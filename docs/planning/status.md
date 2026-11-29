@@ -10,7 +10,7 @@ Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
-FastAPI moved to 0.163.1 on 23 Nov 2026 (#105), checked against its release notes from 0.162.0: no breaking change affects the backend (the one breaking change, dropping Python 3.10, doesn't apply; the backend needs 3.12 or newer).
+FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stays on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
 
 Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1 and pytest-recording 0.15.0 (#102); the app host's TypeScript 7 and Node types 26 (#100). #101 and #103 were closed and held for #71, like #60.
 
@@ -21,7 +21,7 @@ Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 20
 ## Open pull requests
 
 - **#136** (the owner's): registers the Claude GitHub App installation in the register.
-- **Dependabot #122 to #125:** #122 (actions group) and #125 (FastAPI below 0.166) are green; #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) and #124 (the backend's minor and patch group) fail `make check`. #123 stays the tracker for #71: review it as a major update once it turns green. #122 and #125 need a check that they are small updates (no major bump; a `0.x` minor bump counts as major) before they merge on green checks. #124 needs its failure read first.
+- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165) counts as a major update (a `0.x` minor bump): its release notes were read in the PR, and it merges only after Codex reviews its latest commit. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) and #124 (the backend's minor and patch group) fail `make check`. #123 stays the tracker for #71: review it as a major update once it turns green. #124 counts as major too (`holidays` 0.109 and `langsmith` 0.15) and needs its failure read first.
 
 ## The first ticket batch (29 Nov 2026)
 

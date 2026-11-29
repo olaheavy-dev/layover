@@ -29,7 +29,7 @@ The owner approved the packages that `house-template-fastapi` v0.11.1 and `house
 
 | Package and version | Official documentation | Used for, group and licence |
 |---|---|---|
-| fastapi 0.163.1 | https://fastapi.tiangolo.com/ | Backend web framework (backend). MIT ([PyPI](https://pypi.org/project/fastapi/0.163.1/)) |
+| fastapi 0.165.0 | https://fastapi.tiangolo.com/ | Backend web framework (backend). MIT ([PyPI](https://pypi.org/project/fastapi/0.165.0/), read 29 Nov 2026). [Release notes](https://fastapi.tiangolo.com/release-notes/) from 0.163.2 to 0.165.0 checked on 29 Nov 2026 (#125): no breaking change; 0.164.0 adds an optional request body size limit (off unless set) and 0.165.0 makes form parsing limits configurable (Starlette's defaults still apply when they are not set); the backend parses no forms |
 | holidays 0.108 | https://holidays.readthedocs.io/en/latest/ | National public holidays by country, used offline for the `public_holidays` widget (backend). MIT ([PyPI](https://pypi.org/project/holidays/0.108/); released 2 Nov 2026, recorded in `backend/src/app/data/holidays_release.json`) |
 | pydantic-settings 2.16.3 | https://docs.pydantic.dev/latest/concepts/pydantic_settings/ | Backend settings read from the environment (backend). MIT ([PyPI](https://pypi.org/project/pydantic-settings/2.16.3/)) |
 | structlog 26.1.0 | https://www.structlog.org/ | Structured logging (backend). MIT OR Apache-2.0 ([PyPI](https://pypi.org/project/structlog/26.1.0/)) |
