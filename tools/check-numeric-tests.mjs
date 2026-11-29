@@ -80,7 +80,8 @@ function checkFile(root, name, problems) {
       const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
       const comments = commentText(node, sf);
       for (const wanted of LABELS) {
-        if (!comments.includes(wanted)) problems.push(`${name}:${line}: ${label} has no '${wanted}'`);
+        if (!comments.includes(wanted))
+          problems.push(`${name}:${line}: ${label} has no '${wanted}'`);
       }
     }
     ts.forEachChild(node, visit);
