@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 29 Nov 2026, end-of-session overwrite (the first ticket batch in the agent sandbox: #117, #97 and #111).
+Last updated: 29 Nov 2026, end-of-session overwrite (the first ticket batch in the agent sandbox: #117, #97 and #111); updated during the second ticket batch.
 
 ## Stage
 
