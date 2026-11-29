@@ -1,7 +1,7 @@
 """The intent result the supervisor returns, and the departure the brief holds.
 
-`Departure` is one airport (`MAN`) or a city group (London: `LHR`, `LGW`, `STN`), so "from London"
-can search every London airport. Codes are IATA, three capital letters.
+`Departure` is one airport (`MAN`) or a group of a city's airports, so "from" a city
+can search all of them. Codes are IATA, three capital letters.
 """
 
 from typing import Annotated, Literal, Self

@@ -38,11 +38,11 @@ TRAVELLERS = REPO_ROOT / "evals" / "travellers"
 
 def test_parses_all_cases() -> None:
     cases = parse_cases(CASES_MD)
-    assert len(cases) == 54
+    assert len(cases) == 55
     assert all(re.fullmatch(r"[A-Z]+-\d{2,}", c.case_id) for c in cases)
     judged = sorted(c.case_id for c in cases if c.scored_by == "judge")
     assert judged == ["COMPARE-06", "ITIN-02", "ITIN-05"]
-    assert sum(c.scored_by == "code" for c in cases) == 51
+    assert sum(c.scored_by == "code" for c in cases) == 52
 
 
 def test_reads_the_same_ids_as_the_id_checker(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -136,7 +136,7 @@ def test_unbuilt_cases_not_run() -> None:
 
 def test_every_case_has_a_result_and_a_step() -> None:
     results = run_cases(parse_cases(CASES_MD), build_step_map(DIRECTION_MD))
-    assert len(results) == 54
+    assert len(results) == 55
     assert not [r for r in results if r.outcome is Outcome.FAIL]
     assert not [r for r in results if r.outcome is Outcome.PASS]  # no case is fully checked yet
     schema_passed = [r.case.case_id for r in results if r.outcome is Outcome.SCHEMA_PASS]

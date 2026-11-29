@@ -759,3 +759,23 @@ def test_filled_choices_needs_a_source() -> None:
             sources=[{"status": "cached", "source": "OurAirports", "data_date": "2026-11-18"}],
         )
     )
+
+
+def test_choices_options_all_carry_a_departure_or_none_do() -> None:
+    """Owner, 29 Nov 2026: a departure question's options each carry their own departure."""
+    adapter = TypeAdapter(Widget)
+    heathrow = {"kind": "airport", "codes": ["LHR"], "label": "London Heathrow (LHR)"}
+    group = {
+        "kind": "city_group",
+        "codes": ["LHR", "LGW"],
+        "label": "Any London airport",
+    }
+    with_group = [
+        {"label": "Any London airport", "value": "any-london", "departure": group},
+        {**OPTION_A, "departure": heathrow},
+    ]
+    widget = adapter.validate_python(_choices(options=with_group))
+    assert widget.options[0].departure.kind == "city_group"  # type: ignore[union-attr,index]
+    # Some with a departure and some without is a half-finished departure question.
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[with_group[0], OPTION_B]))

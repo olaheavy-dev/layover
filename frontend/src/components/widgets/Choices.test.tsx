@@ -23,6 +23,7 @@ describe("Choices", () => {
       .getAllByRole("button")
       .map((b) => b.textContent);
     expect(names).toEqual([
+      "Any London airport",
       "London Heathrow (LHR)",
       "London Gatwick (LGW)",
       "London Stansted (STN)",
@@ -32,11 +33,16 @@ describe("Choices", () => {
     expect(screen.getByText(/Cached, 3 days old/)).toBeInTheDocument();
     expect(screen.getByText(/OurAirports/)).toBeInTheDocument();
     expect(screen.getByText(/Nothing is searched until you pick one/)).toBeInTheDocument();
+    expect(screen.getByText("Or type your own answer.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /somewhere else/i })).not.toBeInTheDocument();
   });
 
-  it("marks the chosen option as pressed", async () => {
+  it("after a pick: the chosen option is pressed, every button is disabled, the notes go", async () => {
     const widget = { ...(await sampleOf("choices", "filled")), chosen: "LGW" };
     render(<Choices widget={widget} />);
+    for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
+    expect(screen.queryByText(/Nothing is searched until you pick one/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Or type your own answer.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "London Gatwick (LGW)" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -47,9 +53,23 @@ describe("Choices", () => {
     );
   });
 
+  it("two widgets on one page each keep their own question as the group's name", async () => {
+    const filled = await sampleOf("choices", "filled");
+    render(
+      <>
+        <Choices widget={filled} />
+        <Choices widget={{ ...filled, question: "Which airport do you mean?" }} />
+      </>,
+    );
+    expect(
+      screen.getByRole("group", { name: "Which London airport would you fly from?" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Which airport do you mean?" })).toBeInTheDocument();
+  });
+
   it("loading: a busy status and no buttons", async () => {
     render(<Choices widget={await sampleOf("choices", "loading")} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+    expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the airports");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

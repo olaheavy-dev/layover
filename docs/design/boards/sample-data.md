@@ -80,22 +80,24 @@ Used on `vague.html` (four states). Sample messages written for the boards; none
 |---|---|---|
 | Missing detail | "Somewhere warm in May, not too pricey" | "Good start. I have May, somewhere warm, and not too pricey. Nothing is confirmed yet." Question: "Which airport would you fly from?" Quick answers: Manchester (MAN), London Heathrow (LHR), Birmingham (BHX), Somewhere else. Trip name: "Warm break, May". Brief so far: May; Warm; Budget: not too pricey (no amount yet). Not set yet: Departure airport, Length, Travellers |
 | One clarifying question | "Lisbon or Porto?" | "I can do a few things with that." Question: "Do you want to compare the two for a trip, or plan days in one of them?" Choices: Compare them for a trip, Plan days in Lisbon, Plan days in Porto, Something else. Trip name: "New trip" |
-| Which place | "Three days in Valencia" | "More than one place has that name, so I will not guess." Question: "Which Valencia do you mean?" Choices: Valencia, Spain; Valencia, Venezuela; Somewhere else. Both are real places; the board says nothing else about them. Trip name: "New trip" |
+| Which place | "Three days in Valencia" | "More than one place has that name, so I will not guess." Question: "Which Valencia do you mean?" Choices: Valencia, Spain; Valencia, Venezuela, then the line "Or type your own answer" (no "Somewhere else" button, owner 29 Nov 2026). Both are real places; the board says nothing else about them. Its source label is designed in build step 4 (destinations); the board shows none. Trip name: "New trip" |
 | Side answer, no place yet | "How much is £500 in euros?" | The `money` widget in the chat: £1 = €1.15, £500 is about €575 (from the `money` row above: £500 × 1.15 = €575), Live, European Central Bank rate for 18 Nov 2026, Source: Frankfurter. No "Add to trip" (no place yet). "Here is the conversion. Say where you want to go, or what kind of break, and I will start a trip." Trip name: "New trip" |
 
 Empty canvas lines: "It appears here once Layover knows what you want." (clarifying question), "It appears here once you have chosen the place." (which place), "It appears here once you have a place." (side answer).
 
 ## Several airports (the `choices` widget)
 
-Used on the `choices` widget in `widgets-journey.html` and in the chat sample `departure-choices.json`. The traveller writes "A warm break from London in May"; London has more than one airport, so Layover asks and searches nothing until one is picked. Made-up wording, real airport names.
+Used on the `choices` widget in `widgets-journey.html` and in the chat sample `departure-choices.json`. The traveller writes "A warm break from London in May"; London has more than one airport, so Layover asks and searches nothing until one is picked. The names, codes and the group are a marked sample: the real list comes from OurAirports when the departure lookup is built (build step 2), and a real option is always one the dataset gives.
 
 | Item | Sample content |
 |---|---|
 | Layover says | "London has more than one airport, so I will not guess. Nothing is searched until you pick one." |
 | Question | "Which London airport would you fly from?" |
-| Options (label, value) | London Heathrow (LHR), London Gatwick (LGW), London Stansted (STN), London Luton (LTN), London City (LCY) |
+| Options (label, value) | **Any London airport** (the group, first; value `any-london`; the sample group holds LHR, LGW, STN, LTN and LCY), London Heathrow (LHR), London Gatwick (LGW), London Stansted (STN), London Luton (LTN), London City (LCY). Each option carries its departure (owner: "Each option carries its departure (Recommended)", 29 Nov 2026) |
+| Under the options | "Or type your own answer." There is no "Somewhere else" button (owner: "They type their answer (Recommended)", 29 Nov 2026) |
 | Source label | OurAirports, Cached, 3 days old: `captured_at` and `data_date` of 15 Nov 2026 are made-up sample dates (the real download date comes from the departure lookup, build step 2). The label reads "Cached, 3 days old" with "Source: OurAirports" |
-| After a pick | `chosen` is the value, for example "LHR"; the brief's From chip then reads "London Heathrow (LHR)" |
+| After a pick | `chosen` is the value, for example "LHR". The pick is sent as the traveller's message (the option's label), and the buttons are then disabled (owner: "Sent as a message, then locked (Recommended)", 29 Nov 2026). The brief's From chip reads "From London Heathrow (LHR)", or "From any London airport" for the group |
+| Typed answers | "Gatwick" or "LGW" is the same pick as the button. "Any" or "any of them" is the group. A question such as "How far is Gatwick from the centre?" keeps the question open. A name that matches exactly ("London City") is that airport and asks nothing |
 
 ## Where you're staying
 

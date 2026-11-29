@@ -207,6 +207,7 @@ export interface components {
             label: string;
             /** Value */
             value: string;
+            departure?: components["schemas"]["Departure"] | null;
         };
         /** Choices */
         Choices: {
@@ -227,7 +228,7 @@ export interface components {
             /** Question */
             question?: string | null;
             /** Options */
-            options?: components["schemas"]["ChoiceOption"][];
+            options?: components["schemas"]["ChoiceOption"][] | null;
             /** Chosen */
             chosen?: string | null;
         };
@@ -378,6 +379,21 @@ export interface components {
             day_length_minutes?: number | null;
             /** Credit Url */
             credit_url?: string | null;
+        };
+        /**
+         * Departure
+         * @description Where the traveller flies from: one airport, or every airport of a city.
+         */
+        Departure: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "airport" | "city_group";
+            /** Codes */
+            codes: string[];
+            /** Label */
+            label: string;
         };
         /**
          * Fare

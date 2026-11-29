@@ -44,15 +44,14 @@ const EYEBROW: Record<string, string> = {
 
 export function BriefSummary({ widget }: { widget: Brief }) {
   const briefState = widget.brief_state;
-  // A filled brief always has its state (the contract requires it). Any other state has none: the
-  // frame shows its own placeholder, and nothing is guessed.
+  // Only a filled brief has a state, and the contract requires it then.
   if (widget.state !== "filled" || !briefState) {
     return (
       <WidgetFrame
         title="Your brief"
         state={widget.state === "filled" ? "not_known" : widget.state}
         sources={widget.sources}
-        missing={widget.missing ?? "The state of your brief"}
+        missing={widget.missing}
       />
     );
   }

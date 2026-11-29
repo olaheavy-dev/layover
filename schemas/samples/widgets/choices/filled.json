@@ -4,24 +4,74 @@
   "question": "Which London airport would you fly from?",
   "options": [
     {
+      "label": "Any London airport",
+      "value": "any-london",
+      "departure": {
+        "kind": "city_group",
+        "codes": [
+          "LHR",
+          "LGW",
+          "STN",
+          "LTN",
+          "LCY"
+        ],
+        "label": "Any London airport"
+      }
+    },
+    {
       "label": "London Heathrow (LHR)",
-      "value": "LHR"
+      "value": "LHR",
+      "departure": {
+        "kind": "airport",
+        "codes": [
+          "LHR"
+        ],
+        "label": "London Heathrow (LHR)"
+      }
     },
     {
       "label": "London Gatwick (LGW)",
-      "value": "LGW"
+      "value": "LGW",
+      "departure": {
+        "kind": "airport",
+        "codes": [
+          "LGW"
+        ],
+        "label": "London Gatwick (LGW)"
+      }
     },
     {
       "label": "London Stansted (STN)",
-      "value": "STN"
+      "value": "STN",
+      "departure": {
+        "kind": "airport",
+        "codes": [
+          "STN"
+        ],
+        "label": "London Stansted (STN)"
+      }
     },
     {
       "label": "London Luton (LTN)",
-      "value": "LTN"
+      "value": "LTN",
+      "departure": {
+        "kind": "airport",
+        "codes": [
+          "LTN"
+        ],
+        "label": "London Luton (LTN)"
+      }
     },
     {
       "label": "London City (LCY)",
-      "value": "LCY"
+      "value": "LCY",
+      "departure": {
+        "kind": "airport",
+        "codes": [
+          "LCY"
+        ],
+        "label": "London City (LCY)"
+      }
     }
   ],
   "sources": [

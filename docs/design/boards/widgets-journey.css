@@ -184,3 +184,5 @@
 /* ---------- choices ---------- */
 .w-choices .choices > .sk { display: block; width: 100%; height: 2.75rem; }
 .w-choices .choice[aria-pressed="true"] { border-width: 2px; border-color: var(--color-accent-primary); background: var(--color-bg-tertiary); }
+.w-choices .choice:disabled { cursor: default; }
+.w-choices .choice:disabled:not([aria-pressed="true"]) { opacity: 0.6; }

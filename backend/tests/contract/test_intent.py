@@ -42,7 +42,7 @@ def test_airport_departure_has_one_code() -> None:
 
 
 def test_city_group_has_at_least_one_code() -> None:
-    group = Departure(kind="city_group", codes=["LHR", "LGW", "STN"], label="London, any airport")
+    group = Departure(kind="city_group", codes=["LHR", "LGW", "STN"], label="Any London airport")
     assert group.codes == ["LHR", "LGW", "STN"]
     with pytest.raises(ValidationError):
         Departure(kind="city_group", codes=[], label="London")

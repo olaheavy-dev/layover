@@ -3,6 +3,17 @@
     "ChoiceOption": {
       "additionalProperties": false,
       "properties": {
+        "departure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Departure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "label": {
           "minLength": 1,
           "title": "Label",
@@ -19,6 +30,41 @@
         "value"
       ],
       "title": "ChoiceOption",
+      "type": "object"
+    },
+    "Departure": {
+      "additionalProperties": false,
+      "description": "Where the traveller flies from: one airport, or every airport of a city.",
+      "properties": {
+        "codes": {
+          "items": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Codes",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "airport",
+            "city_group"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "codes",
+        "label"
+      ],
+      "title": "Departure",
       "type": "object"
     },
     "SourceLabel": {
@@ -122,13 +168,21 @@
       "title": "Missing"
     },
     "options": {
-      "items": {
-        "$ref": "#/$defs/ChoiceOption"
-      },
-      "maxItems": 8,
-      "minItems": 2,
-      "title": "Options",
-      "type": "array"
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ChoiceOption"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Options"
     },
     "question": {
       "anyOf": [
