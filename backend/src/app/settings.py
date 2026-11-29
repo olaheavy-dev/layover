@@ -8,9 +8,10 @@ with a safe value.
 from __future__ import annotations
 
 import os
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -69,6 +70,98 @@ class Settings(BaseSettings):
     # Commission (partner links and the earnings dashboard) stays off until the owner switches it
     # on; see the "Commission is built but switched off" row in docs/decisions/README.md#register.
     commission_enabled: bool = False
+
+    # The model the gateway calls, "provider:model id", with its prices in app/llm/prices.py. No
+    # default: models and prices change, so you choose one. Unset, the gateway refuses to start with
+    # a message saying so (a bare required field would only say "Field required").
+    # Layover's choice (build plan 2): the gateway's model and the default of the two agent models
+    # below. LLM_MODEL still overrides it.
+    llm_model: str | None = "anthropic:claude-haiku-5-5"
+    # The embedding model gateway.embeddings() calls, "openai:model id", priced in
+    # app/llm/prices.py EMBEDDING_PRICES. OpenAI only (Anthropic has no embeddings), so it needs
+    # OPENAI_API_KEY whichever provider LLM_MODEL names. 1,536 dimensions, as the models use.
+    # No default, like llm_model.
+    # Layover does not embed text yet; the gateway still needs a priced name to start, and gives
+    # embeddings a 503 without OPENAI_API_KEY.
+    embedding_model: str | None = "openai:text-embedding-3-small"
+    # Read by the gateway only; the provider's own variable names, so the usual secret works.
+    anthropic_api_key: SecretStr | None = None
+    # Layover's agents (build plan 2). Bare Anthropic model IDs, never literals in agent code; each
+    # must be priced in app/llm/prices.py under "anthropic:<id>".
+    classifier_model: str = "claude-haiku-5-5"
+    brief_model: str = "claude-haiku-5-5"
+    # The web-search step's key (Tavily); without it the step is unavailable.
+    tavily_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    # Most output tokens per call; the budget reserves for this many.
+    llm_max_tokens: int = Field(default=1024, gt=0)
+    llm_timeout_seconds: float = Field(default=60.0, gt=0)
+    # The provider SDK's retries (rate limits, overload, connection errors): the only retry layer.
+    llm_max_retries: int = Field(default=2, ge=0)
+    # Model spend allowed per UTC day across every process; calls past it get a 503.
+    llm_daily_budget_usd: Decimal = Field(default=Decimal("5"), gt=0)
+    # Each user's share of a day, for calls tagged with their id (Gateway.call_config). Unset
+    # means no per-user cap; set it whenever users can trigger model calls, so one caller can't
+    # spend the whole day's budget.
+    llm_user_daily_budget_usd: Decimal | None = Field(default=None, gt=0)
+    # Most model calls an agent may make in one run. The last one is made without tools, so the
+    # model writes a final answer (app/llm/core/steps.py). The old AGENT_MAX_STEPS counted
+    # LangGraph steps: its default of 25 allowed 13 calls.
+    agent_max_model_calls: int = Field(default=13, gt=0)
+
+    # LangSmith tracing of model calls over OpenTelemetry (app/llm/maf/tracing.py): MAF's spans
+    # and the gateway's llm.call span, never message text. Never on in tests.
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str | None = None
+    # The OpenTelemetry endpoint, without /v1/traces; the US region's by default.
+    langsmith_endpoint: str | None = None
+    # Share of traces sent, 0 to 1: production rarely needs every call.
+    langsmith_tracing_sampling_rate: float = Field(default=1.0, ge=0, le=1)
+    # MAF's switch for putting prompts, answers and tool arguments in spans. It must stay off
+    # while redaction is on (the app refuses to start otherwise): spans would hold the text
+    # redaction keeps from the provider.
+    enable_sensitive_data: bool = False
+    # Personal-data redaction (#78, docs/decisions/0006): before a request goes to the model
+    # provider, contact, bank and ID numbers in common formats and the values the app names
+    # (`redaction_scope`) are replaced by placeholders, and put back in the answer. Not complete,
+    # and not anonymisation. "off" sends text as it is and records no count. With it on, the text
+    # sent for embeddings is cleaned one way.
+    llm_redaction: Literal["on", "off"] = "on"
+    # The detector kinds to run, from app/llm/redaction_rules.py (comma separated). A name no
+    # detector has stops the app starting.
+    llm_redact_kinds: str = "EMAIL,PHONE,NINO,IBAN,SORT_CODE,ACCOUNT,CARD,NHS,DOB"
+
+    @model_validator(mode="before")
+    @classmethod
+    def no_removed_agent_max_steps(cls, data: Any) -> Any:
+        """Refuse to start while the old AGENT_MAX_STEPS is set (environment or backend/.env):
+        keeping its number would silently change what it limits (steps became model calls)."""
+        # Environment names are matched as Settings matches them: without regard to case (this
+        # class sets no env_prefix and is not case_sensitive), so agent_max_steps=5 counts too.
+        if "agent_max_steps" in {name.casefold() for name in os.environ} or (
+            isinstance(data, dict) and "agent_max_steps" in {str(k).casefold() for k in data}
+        ):
+            raise ValueError(
+                "AGENT_MAX_STEPS was replaced by AGENT_MAX_MODEL_CALLS. Delete AGENT_MAX_STEPS "
+                "from backend/.env and from every environment the app runs in. The old value V "
+                "allowed ceil(V / 2) model calls (25 allowed 13); the new setting counts model "
+                "calls and defaults to 13, so set it only to change that."
+            )
+        return data
+
+    @model_validator(mode="after")
+    def no_sensitive_spans_with_redaction(self) -> Settings:
+        """Refuse to start with MAF's sensitive data capture on while redaction is on (the
+        founder's decision on #35): spans would record the prompts, answers and tool arguments
+        that redaction keeps from the provider, in the clear."""
+        if self.enable_sensitive_data and self.llm_redaction == "on":
+            raise ValueError(
+                "ENABLE_SENSITIVE_DATA is on while LLM_REDACTION is on: spans would record the "
+                "text redaction keeps from the provider. Turn ENABLE_SENSITIVE_DATA off (or, only "
+                "where no personal data is sent, turn LLM_REDACTION off)."
+            )
+        return self
 
     @model_validator(mode="after")
     def no_local_defaults_in_production(self) -> Settings:

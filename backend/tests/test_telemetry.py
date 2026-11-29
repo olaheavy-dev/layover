@@ -53,7 +53,8 @@ async def test_no_export_without_endpoint(monkeypatch: pytest.MonkeyPatch) -> No
     async with LifespanManager(app):
         assert app.state.database_traced is False
         assert trace.get_tracer_provider() is before
-        assert isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider)
+        # Not asserted to be the proxy: a model-gateway test may already have installed a global
+        # tracer provider, and what this test shows is that start-up leaves the provider alone.
         assert not PsycopgInstrumentor().is_instrumented_by_opentelemetry
 
 

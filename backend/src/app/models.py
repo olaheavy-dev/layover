@@ -17,5 +17,15 @@ after importing this module, so a model it can't see gets no migration.
 from __future__ import annotations
 
 from app.db import Base
+from app.llm.core.budget import LlmCall, LlmSpendDay, LlmSpendUserDay
+from app.llm.core.checkpoints import WorkflowCheckpointRow
+from app.llm.core.sessions import AgentSessionRow
 
-__all__ = ["Base"]
+__all__ = [
+    "AgentSessionRow",
+    "Base",
+    "LlmCall",
+    "LlmSpendDay",
+    "LlmSpendUserDay",
+    "WorkflowCheckpointRow",
+]

@@ -27,20 +27,15 @@ if not logging.getLogger().handlers:
 target_metadata = app.models.Base.metadata
 
 
-# Tables the model code made, which this project no longer has. A project that ran that code
-# keeps them (tables are never dropped automatically), so autogenerate must neither propose
-# dropping them nor report them as unmodelled.
+# LangGraph's checkpoint tables, which a project that ran the LangChain gateway before moving to
+# MAF keeps (tables are never dropped automatically), so autogenerate must neither propose
+# dropping them nor report them as unmodelled. The budget tables are modelled in app/models.py.
 LEFTOVER_TABLES = frozenset(
     {
-        "agent_session",
-        "llm_call",
-        "llm_spend_day",
-        "llm_spend_user_day",
         "checkpoint_migrations",
         "checkpoints",
         "checkpoint_blobs",
         "checkpoint_writes",
-        "workflow_checkpoint",
     }
 )
 

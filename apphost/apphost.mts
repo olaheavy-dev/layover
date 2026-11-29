@@ -20,7 +20,7 @@ const databaseUrl = refExpr`postgresql+psycopg://${await database.getConnectionP
 // The tables, before the backend starts.
 const migrate = await builder
   .addExecutable("migrate", "uv", "../backend", [
-    "run", "--locked", "--extra", "db", "alembic", "upgrade", "heads",
+    "run", "--locked", "--extra", "db", "--extra", "maf", "alembic", "upgrade", "heads",
   ])
   .withEnvironment("DATABASE_URL", databaseUrl)
   .waitFor(database);
@@ -28,8 +28,8 @@ const migrate = await builder
 // FastAPI's built-in OpenTelemetry sends the traces: it needs the HTTP/protobuf form of OTLP.
 const backend = await builder
   .addUvicornApp("backend", "../backend", "app.main:app")
-  // The installer must keep the database extra, or `uv sync` would remove psycopg.
-  .withUv({ args: ["sync", "--locked", "--extra", "db"] })
+  // The installer must keep the database and model extras, or `uv sync` would remove psycopg.
+  .withUv({ args: ["sync", "--locked", "--extra", "db", "--extra", "maf"] })
   .withHttpEndpoint({ env: "PORT" })
   .withHttpHealthCheck({ path: "/health/live" })
   .withOtlpExporter({ protocol: OtlpProtocol.HttpProtobuf })
