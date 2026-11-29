@@ -309,6 +309,19 @@
           ],
           "default": null
         },
+        "children": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Children"
+        },
         "feel": {
           "anyOf": [
             {
@@ -412,6 +425,107 @@
         "kind"
       ],
       "title": "BriefSummary",
+      "type": "object"
+    },
+    "ChoiceOption": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "ChoiceOption",
+      "type": "object"
+    },
+    "Choices": {
+      "additionalProperties": false,
+      "properties": {
+        "chosen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chosen"
+        },
+        "kind": {
+          "const": "choices",
+          "title": "Kind",
+          "type": "string"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/ChoiceOption"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLabel"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "loading",
+            "filled",
+            "empty",
+            "error",
+            "not_known"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "sources",
+        "kind"
+      ],
+      "title": "Choices",
       "type": "object"
     },
     "ClimateChart": {
@@ -2928,6 +3042,7 @@
             "advice_card": "#/$defs/AdviceCard",
             "booking_approval": "#/$defs/BookingApproval",
             "brief_summary": "#/$defs/BriefSummary",
+            "choices": "#/$defs/Choices",
             "climate_chart": "#/$defs/ClimateChart",
             "comparison_table": "#/$defs/ComparisonTable",
             "cost_estimate": "#/$defs/CostEstimate",
@@ -3008,6 +3123,9 @@
           },
           {
             "$ref": "#/$defs/TransportRoute"
+          },
+          {
+            "$ref": "#/$defs/Choices"
           }
         ]
       },
@@ -3022,6 +3140,7 @@
             "advice_card": "#/$defs/AdviceCard",
             "booking_approval": "#/$defs/BookingApproval",
             "brief_summary": "#/$defs/BriefSummary",
+            "choices": "#/$defs/Choices",
             "climate_chart": "#/$defs/ClimateChart",
             "comparison_table": "#/$defs/ComparisonTable",
             "cost_estimate": "#/$defs/CostEstimate",
@@ -3102,6 +3221,9 @@
           },
           {
             "$ref": "#/$defs/TransportRoute"
+          },
+          {
+            "$ref": "#/$defs/Choices"
           }
         ]
       },

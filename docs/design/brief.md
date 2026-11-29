@@ -129,7 +129,7 @@ All components are new. "Widget" means a block that shows one tool result, tagge
 
 | `kind` | What it shows |
 |---|---|
-| `brief_summary` | The confirmed brief as chips (small labelled tags, one for each field), with an Edit action |
+| `brief_summary` | The confirmed brief as chips (small labelled tags, one for each field), with an Edit action. Adults and children share one chip, for example "2 adults, 1 child"; children's ages are not asked until booking needs them (owner: "Adults and children (Recommended)") |
 | `comparison_table` | Three places side by side: photo, fares, weather, cost estimate, "not known" rows, and a Choose action. On a phone, the places are cards that the traveller swipes or scrolls |
 | `fare_card` | A cached fare range, its age, and a link to check the live price on Aviasales |
 | `climate_chart` | Typical temperature and rain for the month |
@@ -145,6 +145,7 @@ All components are new. "Widget" means a block that shows one tool result, tagge
 | `booking_approval` | The sandbox booking summary that waits for the traveller's approval before any order |
 | `web_results` | Short quotes with links and the retrieval date, labelled "from a web search, not checked by Layover" |
 | `not_known` | A standalone "not known" answer that says what is missing and why |
+| `choices` | "Which one?": two to eight options the source offered, such as the London airports, as buttons. Nothing is searched until the traveller picks one (owner: "New 'choices' widget (Recommended)") |
 
 ### Widget states
 
@@ -181,6 +182,7 @@ The states:
 | `time_difference` | Card shape | Not applicable | The time zone data could not be read | No time zone for this place | Same time as the UK; an hour or more ahead or behind. When the dates are not set, it uses the middle of the month and says so. Cached, with the release date of the time zone database |
 | `fare_list` | Row shapes | No cached fares from this airport for the month: it says what Layover looked for | Travelpayouts failed: no figures, "Try again" | A row says "Not known" when it has no cached fare, never a zero | Cached with its age on each row, lowest first |
 | `transport_route` | Step shapes | Not applicable | TfL failed, with "Try again" | No journey found | Live. When the dates are not set, it plans for the middle of the month and says so |
+| `choices` | Button shapes while the options are looked up | Not applicable: the widget appears only when the source has two or more matches; with none, the chat says it could not find the place, and with one, Layover uses it | Not applicable: a failed lookup is the chat's "Try again" | Not applicable: no option is made up | One option picked (marked as pressed). Cached, with the dataset's date (OurAirports in step 2) |
 
 On a phone, every widget that is also on the canvas has a compact card in the chat: the kind's icon, its title and its label, and a tap opens it in the Trip tab.
 

@@ -15,7 +15,7 @@ Rules:
 |---|---|
 | From | Manchester (MAN) |
 | When | May 2027, 5 nights |
-| Travellers | 2 adults |
+| Travellers | 2 adults, and the number of children when the traveller gives it (the boards leave it unset, so the brief reads "2 adults"). One child reads "2 adults, 1 child"; none reads "2 adults, no children". Children's ages are not asked until booking needs them (owner: "Adults and children (Recommended)") |
 | Budget | £800 in total |
 | Feel | Warm, relaxed, good food |
 | Trip name | "Lisbon, May" after the pick; "Warm break, May" before it; "New trip" before the brief has fields |
@@ -84,6 +84,18 @@ Used on `vague.html` (four states). Sample messages written for the boards; none
 | Side answer, no place yet | "How much is £500 in euros?" | The `money` widget in the chat: £1 = €1.15, £500 is about €575 (from the `money` row above: £500 × 1.15 = €575), Live, European Central Bank rate for 18 Nov 2026, Source: Frankfurter. No "Add to trip" (no place yet). "Here is the conversion. Say where you want to go, or what kind of break, and I will start a trip." Trip name: "New trip" |
 
 Empty canvas lines: "It appears here once Layover knows what you want." (clarifying question), "It appears here once you have chosen the place." (which place), "It appears here once you have a place." (side answer).
+
+## Several airports (the `choices` widget)
+
+Used on the `choices` widget in `widgets-journey.html` and in the chat sample `departure-choices.json`. The traveller writes "A warm break from London in May"; London has more than one airport, so Layover asks and searches nothing until one is picked. Made-up wording, real airport names.
+
+| Item | Sample content |
+|---|---|
+| Layover says | "London has more than one airport, so I will not guess. Nothing is searched until you pick one." |
+| Question | "Which London airport would you fly from?" |
+| Options (label, value) | London Heathrow (LHR), London Gatwick (LGW), London Stansted (STN), London Luton (LTN), London City (LCY) |
+| Source label | OurAirports, Cached, 3 days old: `captured_at` and `data_date` of 15 Nov 2026 are made-up sample dates (the real download date comes from the departure lookup, build step 2). The label reads "Cached, 3 days old" with "Source: OurAirports" |
+| After a pick | `chosen` is the value, for example "LHR"; the brief's From chip then reads "London Heathrow (LHR)" |
 
 ## Where you're staying
 

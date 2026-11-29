@@ -193,11 +193,43 @@ export interface components {
             nights?: number | null;
             /** Adults */
             adults?: number | null;
+            /** Children */
+            children?: number | null;
             budget?: components["schemas"]["MoneyValue"] | null;
             /** Feel */
             feel?: string | null;
             /** Brief State */
             brief_state?: ("waiting" | "editing" | "confirmed") | null;
+        };
+        /** ChoiceOption */
+        ChoiceOption: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** Choices */
+        Choices: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "loading" | "filled" | "empty" | "error" | "not_known";
+            /** Sources */
+            sources: components["schemas"]["SourceLabel"][];
+            /** Missing */
+            missing?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "choices";
+            /** Question */
+            question?: string | null;
+            /** Options */
+            options?: components["schemas"]["ChoiceOption"][];
+            /** Chosen */
+            chosen?: string | null;
         };
         /** ClimateChart */
         ClimateChart: {
@@ -722,7 +754,7 @@ export interface components {
             /** State */
             state: string;
             /** Widget */
-            widget: components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"];
+            widget: components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"];
         };
         /** SeaConditions */
         SeaConditions: {
@@ -882,7 +914,7 @@ export interface components {
              * Place Widgets
              * @default []
              */
-            place_widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"])[];
+            place_widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"])[];
             stay?: components["schemas"]["HotelList"] | null;
             /**
              * Days
@@ -894,7 +926,7 @@ export interface components {
              * Pinned
              * @default []
              */
-            pinned: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"])[];
+            pinned: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"])[];
             share: components["schemas"]["ShareSettings"];
         };
         /**

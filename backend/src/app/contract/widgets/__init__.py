@@ -1,4 +1,4 @@
-"""The 20 widget models, the `Widget` union and the states each kind must show."""
+"""The 21 widget models, the `Widget` union and the states each kind must show."""
 
 from typing import Annotated
 
@@ -7,6 +7,7 @@ from pydantic import Field
 from app.contract.widgets.advice_card import AdviceCard
 from app.contract.widgets.booking_approval import BookingApproval
 from app.contract.widgets.brief_summary import BriefSummary
+from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.comparison_table import ComparisonTable
 from app.contract.widgets.cost_estimate import CostEstimate
@@ -45,7 +46,8 @@ Widget = Annotated[
     | PublicHolidays
     | TimeDifference
     | FareList
-    | TransportRoute,
+    | TransportRoute
+    | Choices,
     Field(discriminator="kind"),
 ]
 
@@ -70,6 +72,7 @@ WIDGET_KINDS: tuple[str, ...] = (
     "time_difference",
     "fare_list",
     "transport_route",
+    "choices",
 )
 
 # For each kind, every state its samples must cover: `filled`, then the states the brief's
@@ -115,6 +118,7 @@ WIDGET_STATES: dict[str, tuple[str, ...]] = {
     "time_difference": ("filled", "loading", "error", "not_known", "same_time", "hours_ahead"),
     "fare_list": ("filled", "loading", "empty", "error", "not_known", "one_place_not_known"),
     "transport_route": ("filled", "loading", "error", "not_known"),
+    "choices": ("filled", "loading"),
 }
 
 __all__ = [
@@ -123,6 +127,7 @@ __all__ = [
     "AdviceCard",
     "BookingApproval",
     "BriefSummary",
+    "Choices",
     "ClimateChart",
     "ComparisonTable",
     "CostEstimate",

@@ -24,7 +24,7 @@ from app.contract.chat import (
     TextMessageStart,
 )
 from app.contract.samples import SamplesUnavailable, load_sample_chat, sample_chat_names
-from app.contract.widgets import NotKnown
+from app.contract.widgets import Choices, NotKnown
 from app.settings import DEFAULT_SAMPLES_DIR
 
 _EVENT: TypeAdapter[ChatEvent] = TypeAdapter(ChatEvent)
@@ -55,17 +55,27 @@ def test_empty_delta_rejected() -> None:
 
 
 def test_choices_snapshot_validates() -> None:
-    # Task 3 adds the choices case (the `choices` widget kind); until then an existing kind.
     event = _EVENT.validate_python(
         {
             "type": "ACTIVITY_SNAPSHOT",
             "messageId": "m1",
-            "activityType": "not_known",
-            "content": _NOT_KNOWN,
+            "activityType": "choices",
+            "content": {
+                "kind": "choices",
+                "state": "filled",
+                "question": "Which airport would you fly from?",
+                "options": [
+                    {"label": "London Heathrow (LHR)", "value": "LHR"},
+                    {"label": "London Gatwick (LGW)", "value": "LGW"},
+                ],
+                "sources": [
+                    {"status": "cached", "source": "OurAirports", "data_date": "2026-11-18"}
+                ],
+            },
         }
     )
     assert isinstance(event, ActivitySnapshot)
-    assert isinstance(event.content, NotKnown)
+    assert isinstance(event.content, Choices)
 
 
 def test_unknown_activity_type_rejected() -> None:
@@ -185,6 +195,7 @@ def test_every_chat_sample_validates() -> None:
             "brief-first-message",
             "clarifying",
             "declined",
+            "departure-choices",
             "not-known-facts",
             "run-error",
             "web-results",

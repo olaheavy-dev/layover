@@ -7,7 +7,7 @@ One JSON file per trip. (JSON, not YAML: PyYAML is only a development package in
 | Field | Type | Meaning |
 |---|---|---|
 | `description` | text, optional | What the trip tests |
-| `answers` | object of text | The traveller's answer to each brief question, keyed by the brief field (departure airport, when, length, people, budget, feel). At least one |
+| `answers` | object of text | The traveller's answer to each brief question, keyed by the brief field: `origin`, `when`, `nights`, `adults`, `children`, `budget`, `feel` (a key that is not a brief field is rejected). At least one |
 | `place_to_pick` | text | The place the traveller picks from the comparison |
 | `approve` | true or false | Whether the traveller approves the booking at the approval step (`false` tests that nothing is booked) |
 

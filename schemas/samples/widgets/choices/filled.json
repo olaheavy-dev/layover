@@ -1,0 +1,36 @@
+{
+  "kind": "choices",
+  "state": "filled",
+  "question": "Which London airport would you fly from?",
+  "options": [
+    {
+      "label": "London Heathrow (LHR)",
+      "value": "LHR"
+    },
+    {
+      "label": "London Gatwick (LGW)",
+      "value": "LGW"
+    },
+    {
+      "label": "London Stansted (STN)",
+      "value": "STN"
+    },
+    {
+      "label": "London Luton (LTN)",
+      "value": "LTN"
+    },
+    {
+      "label": "London City (LCY)",
+      "value": "LCY"
+    }
+  ],
+  "sources": [
+    {
+      "status": "cached",
+      "source": "OurAirports",
+      "source_url": "https://ourairports.com/data/",
+      "captured_at": "2026-11-15T09:00:00Z",
+      "data_date": "2026-11-15"
+    }
+  ]
+}

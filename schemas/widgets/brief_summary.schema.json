@@ -133,6 +133,19 @@
       ],
       "default": null
     },
+    "children": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Children"
+    },
     "feel": {
       "anyOf": [
         {
