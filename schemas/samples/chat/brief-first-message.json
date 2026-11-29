@@ -1,0 +1,55 @@
+{
+  "is_sample": true,
+  "events": [
+    {
+      "type": "RUN_STARTED",
+      "threadId": "sample-trip-new",
+      "runId": "sample-run-1"
+    },
+    {
+      "type": "TEXT_MESSAGE_START",
+      "messageId": "sample-msg-1",
+      "role": "assistant"
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "sample-msg-1",
+      "delta": "I read that as two adults, "
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "sample-msg-1",
+      "delta": "about £800 in total, from Manchester. Is that right? Nothing is searched until you confirm."
+    },
+    {
+      "type": "TEXT_MESSAGE_END",
+      "messageId": "sample-msg-1"
+    },
+    {
+      "type": "ACTIVITY_SNAPSHOT",
+      "messageId": "sample-msg-2",
+      "activityType": "brief_summary",
+      "content": {
+        "kind": "brief_summary",
+        "state": "filled",
+        "trip_name": "Warm break, May",
+        "origin": "Manchester (MAN)",
+        "when": "May 2027",
+        "nights": 5,
+        "adults": 2,
+        "budget": {
+          "amount_minor": 80000,
+          "currency": "GBP"
+        },
+        "feel": "Warm, relaxed, good food",
+        "brief_state": "waiting",
+        "sources": []
+      }
+    },
+    {
+      "type": "RUN_FINISHED",
+      "threadId": "sample-trip-new",
+      "runId": "sample-run-1"
+    }
+  ]
+}

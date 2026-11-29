@@ -1,0 +1,15 @@
+{
+  "is_sample": true,
+  "events": [
+    {
+      "type": "RUN_STARTED",
+      "threadId": "sample-trip-1",
+      "runId": "sample-run-7"
+    },
+    {
+      "type": "RUN_ERROR",
+      "message": "Layover could not finish that just now. Try again.",
+      "code": "sample_error"
+    }
+  ]
+}

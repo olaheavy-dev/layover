@@ -1,0 +1,182 @@
+"""Tests for the chat contract: the request body and the AG-UI events the stream carries.
+
+Expected failure before the models exist: `app.contract.chat` cannot be imported.
+Field names and `type` strings follow `@ag-ui/core` 1.0.5 (camelCase on the wire).
+"""
+
+from pathlib import Path
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from app.contract.chat import (
+    ActivitySnapshot,
+    ChatEvent,
+    ChatInput,
+    RunStarted,
+    SubagentStarted,
+    TextMessageContent,
+)
+from app.contract.samples import SamplesUnavailable, load_sample_chat, sample_chat_names
+from app.contract.widgets import NotKnown
+from app.settings import DEFAULT_SAMPLES_DIR
+
+_EVENT: TypeAdapter[ChatEvent] = TypeAdapter(ChatEvent)
+
+_NOT_KNOWN = {
+    "kind": "not_known",
+    "state": "not_known",
+    "missing": "Local bus fares in Lisbon",
+    "sources": [],
+}
+
+
+def test_snapshot_kind_must_match_widget() -> None:
+    with pytest.raises(ValidationError, match="activity_type"):
+        _EVENT.validate_python(
+            {
+                "type": "ACTIVITY_SNAPSHOT",
+                "messageId": "m1",
+                "activityType": "money",
+                "content": _NOT_KNOWN,
+            }
+        )
+
+
+def test_empty_delta_rejected() -> None:
+    with pytest.raises(ValidationError):
+        TextMessageContent(message_id="m1", delta="")
+
+
+def test_choices_snapshot_validates() -> None:
+    # Task 3 adds the choices case (the `choices` widget kind); until then an existing kind.
+    event = _EVENT.validate_python(
+        {
+            "type": "ACTIVITY_SNAPSHOT",
+            "messageId": "m1",
+            "activityType": "not_known",
+            "content": _NOT_KNOWN,
+        }
+    )
+    assert isinstance(event, ActivitySnapshot)
+    assert isinstance(event.content, NotKnown)
+
+
+def test_unknown_activity_type_rejected() -> None:
+    with pytest.raises(ValidationError):
+        _EVENT.validate_python(
+            {
+                "type": "ACTIVITY_SNAPSHOT",
+                "messageId": "m1",
+                "activityType": "banana",
+                "content": _NOT_KNOWN,
+            }
+        )
+
+
+def test_message_too_long_rejected() -> None:
+    def body(length: int) -> dict[str, object]:
+        return {"runId": "r1", "message": {"id": "u1", "content": "x" * length}}
+
+    with pytest.raises(ValidationError):
+        ChatInput.model_validate(body(4001))
+    assert ChatInput.model_validate(body(4000)).message.content == "x" * 4000
+
+
+def test_empty_message_rejected() -> None:
+    with pytest.raises(ValidationError):
+        ChatInput.model_validate({"runId": "r1", "message": {"id": "u1", "content": ""}})
+
+
+def test_chat_input_thread_id_is_optional_and_camel_case() -> None:
+    first = ChatInput.model_validate({"runId": "r1", "message": {"id": "u1", "content": "Hi"}})
+    assert first.thread_id is None
+    again = ChatInput.model_validate(
+        {"threadId": "t1", "runId": "r2", "message": {"id": "u2", "content": "Hi"}}
+    )
+    assert again.thread_id == "t1"
+    with pytest.raises(ValidationError):  # extra fields are refused
+        ChatInput.model_validate(
+            {"runId": "r1", "message": {"id": "u1", "content": "Hi"}, "extra": 1}
+        )
+
+
+def test_events_use_camel_case_on_the_wire() -> None:
+    started = RunStarted(thread_id="t1", run_id="r1").model_dump(by_alias=True)
+    assert started == {"type": "RUN_STARTED", "threadId": "t1", "runId": "r1"}
+    snapshot = ActivitySnapshot(
+        message_id="m1", activity_type="not_known", content=NotKnown.model_validate(_NOT_KNOWN)
+    ).model_dump(by_alias=True, exclude_none=True)
+    assert snapshot["type"] == "ACTIVITY_SNAPSHOT"
+    assert snapshot["messageId"] == "m1"
+    assert snapshot["activityType"] == "not_known"
+    sub = SubagentStarted(subagent_run_id="s1", name="fares").model_dump(by_alias=True)
+    assert sub["type"] == "SUBAGENT_STARTED"
+    assert sub["subagentRunId"] == "s1"
+
+
+def test_event_type_strings_are_the_ag_ui_ones() -> None:
+    samples = [
+        load_sample_chat(DEFAULT_SAMPLES_DIR, n) for n in sample_chat_names(DEFAULT_SAMPLES_DIR)
+    ]
+    used = {e.type for events in samples for e in events}
+    assert used <= {
+        "RUN_STARTED",
+        "RUN_FINISHED",
+        "RUN_ERROR",
+        "TEXT_MESSAGE_START",
+        "TEXT_MESSAGE_CONTENT",
+        "TEXT_MESSAGE_END",
+        "ACTIVITY_SNAPSHOT",
+        "SUBAGENT_STARTED",
+        "SUBAGENT_FINISHED",
+    }
+
+
+def test_every_chat_sample_validates() -> None:
+    names = sample_chat_names(DEFAULT_SAMPLES_DIR)
+    assert names == sorted(
+        [
+            "brief-confirmed",
+            "brief-first-message",
+            "clarifying",
+            "declined",
+            "not-known-facts",
+            "run-error",
+            "web-results",
+        ]
+    )
+    for name in names:
+        events = load_sample_chat(DEFAULT_SAMPLES_DIR, name)
+        assert isinstance(events[0], RunStarted), name
+        # A run ends with RUN_FINISHED, or with RUN_ERROR (and nothing after it).
+        assert events[-1].type in {"RUN_FINISHED", "RUN_ERROR"}, name
+        for event in events:
+            assert _EVENT.validate_python(event.model_dump(by_alias=True)) == event
+
+
+def test_text_messages_open_stream_and_close_in_order() -> None:
+    for name in sample_chat_names(DEFAULT_SAMPLES_DIR):
+        open_ids: set[str] = set()
+        for event in load_sample_chat(DEFAULT_SAMPLES_DIR, name):
+            if event.type == "TEXT_MESSAGE_START":
+                open_ids.add(event.message_id)
+            elif event.type == "TEXT_MESSAGE_CONTENT":
+                assert event.message_id in open_ids, name
+            elif event.type == "TEXT_MESSAGE_END":
+                open_ids.remove(event.message_id)
+        assert not open_ids, f"{name}: a text message is never closed"
+
+
+def test_chat_samples_are_marked_as_samples(tmp_path: Path) -> None:
+    (tmp_path / "chat").mkdir()
+    (tmp_path / "chat" / "bad.json").write_text('{"events": []}')
+    with pytest.raises(ValidationError):
+        load_sample_chat(tmp_path, "bad")
+
+
+def test_missing_chat_samples_are_reported(tmp_path: Path) -> None:
+    with pytest.raises(SamplesUnavailable):
+        sample_chat_names(tmp_path)
+    with pytest.raises(SamplesUnavailable):
+        load_sample_chat(tmp_path, "nope")
