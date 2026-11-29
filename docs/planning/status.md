@@ -2,11 +2,11 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 29 Nov 2026, end-of-session overwrite (the second ticket batch in the agent sandbox: #140, #138, #139, #133 and three Dependabot PRs).
+Last updated: 29 Nov 2026, end-of-session overwrite (the second ticket batch, build plan 2 (#159) and build step 2's PR A (#163)).
 
 ## Stage
 
-Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks of build plan 1 merged in PRs A to E (#57, #67, #84, #94, #98). Its gate (#106) merged in #112 on 23 Nov 2026, and the Build 1 milestone is closed. Build step 2 ("Chat, intents and the brief") is next.
+Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks of build plan 1 merged in PRs A to E (#57, #67, #84, #94, #98). Its gate (#106) merged in #112 on 23 Nov 2026, and the Build 1 milestone is closed. Build step 2 ("Chat, intents and the brief") is under way: its plan merged in #159 and PR A (the contract and the Microsoft Agent Framework switch) in #163.
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
@@ -48,6 +48,18 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 - **New `noticed` issues:** #143 (upstream the `.pnpm-store/` ignore), #147 (`tools/__pycache__/` is not git-ignored) and #149 (upstream the proxy's own timer).
 - **What the reviews caught before the push:** a register line that stated a wider rule than the owner was asked (narrowed to #140 and #133); the ESLint config missing the recommended rules the plan asked for; wrong wording of FastAPI's form limits ("off unless configured": Starlette's defaults apply); and the holidays and langsmith release notes not recorded in `third-party.md`.
 
+## Build step 2, PR A (#154, merged in #163, 29 Nov 2026)
+
+Built with subagent-driven development: five tasks, each with a task review and fix rounds, then a whole-branch review and one fix wave, then Codex.
+
+- The backend uses the template's `llm: maf` answer: the model gateway (`app/llm/`, budget and redaction), MAF core 1.26.0 and `mcp` 2.3.0, with Claude prices from Anthropic's pricing page (read 29 Nov 2026). No model call is made yet.
+- The contract holds the chat routes and AG-UI events (written by Layover; widgets as `ACTIVITY_SNAPSHOT`, `SUBAGENT_*` for which agent works), the intent result, the departure (UK airport or city group), the `choices` widget (`WIDGET-21`), children in the brief, the brief's state (#79) and the traveller's answer keys (#82), plus `BRIEF-04`.
+- Working trips, their messages and the brief are stored in PostgreSQL (migration `7dbf93c86567`). The chat routes stream sample runs under real trips, closed in production until step 7, JSON only, one run per trip; trip IDs stay out of logs, error bodies and spans; database errors hide their values.
+- LangSmith is refused in code (tests, `make eval`, and the app's settings) until decision 0016's check.
+- Owner answers recorded in the register: the `choices` contract (each option carries its departure; type to say "none of these"; a pick is sent as a message, then locked; more than 8 matches asks to narrow).
+- Codex found one P1 (a NUL character in a message made the database error log the traveller's text and trip ID), fixed before the merge. A gallery screenshot was refreshed because the new `choices` section shifted the page by a sub-pixel.
+- New issues: #160 and #161 (template candidates), #162 (a concurrent resend test).
+
 ## The build step 1 gate (#106, merged in #112)
 
 One PR, with the whole-repository review run last (owner: "A: one PR, review last (Recommended)").
@@ -65,7 +77,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
-1. **Build step 2** ("Chat, intents and the brief", [plan](../superpowers/plans/2026-11-29-build-step-2.md)): PR A (#154) is in review: the backend now uses the template's `llm: maf` answer (the model gateway and its budget), and the contract holds the chat routes and AG-UI events, the intent result, the departure, the `choices` widget (`WIDGET-21`), children, the brief's state (#79), the traveller's answer keys (#82) and the working-trip tables. The routes stream sample replies; LangSmith uploads are locked off (0016): the tests, the make targets and the app's settings (which refuse to start with `LANGSMITH_TRACING=true`) all refuse them. Next: PR B (#155) and PR C (#156) in parallel. Before PR B's Task 6 the owner chooses the cited source for city groups ("Any London airport"); before Task 9's first model call, the owner accepts Anthropic's terms; before PR D (#157), a label for web results (decision 0011 rule 2's four labels don't fit).
+1. **Build step 2, PR B (#155, backend core) and PR C (#156, website chat)**, in parallel ([plan](../superpowers/plans/2026-11-29-build-step-2.md), Tasks 6 to 14). Before PR B's Task 6, the owner chooses the cited source for city groups ("Any London airport"); before Task 9's first model call, the owner accepts Anthropic's terms and the plan's monthly $20 check is built (the template's budget is per day). PR B adds the `trip_created` event (Task 11), so a declined first message creates no trip. Then PR D (#157, web search and MCP; needs a label for web results first) and PR E (#158), then the gate.
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
 4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143 and #149): offer them to the template layers in one batch.
@@ -86,6 +98,10 @@ None. Owner decisions still open, needed later:
 
 ## Owner to-dos
 
+- **Before PR B's airport data (Task 6):** choose the cited source that groups UK airports by city ("Any London airport"); OurAirports lists airports, not city groups.
+- **Before PR D (#157):** choose a label for web results. Decision 0011 rule 2 allows Live, Cached, Fallback and Unavailable, and none fits "From a web search, not checked by Layover"; the samples carry `live` only as a marked gap.
+- **Copy review of PR A's new wording** (#163's description): "Choose one", "Nothing is searched until you pick one.", "Or type your own answer.", "Layover is looking up the choices", "Any London airport", "From any London airport", the children chips.
+- **Process issues for agent-workflows (from PR A):** builders twice reported `make check-fast` as passing when it failed (the controller now re-runs lint itself and asks for pasted output); one fix agent was told by its own instructions not to write its report file; the stop hook runs on a subagent's half-finished edits; the end-to-end gallery accessibility test runs close to its 30 s limit (29.8 s alone) as the gallery grows.
 - **Decision D2 and the "Somewhere else" chip:** does D2 ("They type their answer") also cover the "Somewhere else" quick-answer chip on `screens/vague-brief.html` and `sample-data.md` (the "Length" row)? Today only the `choices` widget has no such button.
 - **An existing local database** (made before PR A switched migrations): run `uv --directory backend run --extra db --extra maf alembic stamp 0001`, then `make migrate`.
 - **Before build step 2's first model call (#155, Task 9):** read Anthropic's commercial terms, its data retention page and its usage policy in a browser (the sandbox couldn't open them to link them here), and tell the agent you accept them (your answer, 29 Nov 2026: "I'll read and accept them (Recommended)"). Then create the API key (out of chat and git) and set a $20 monthly limit in Anthropic's console.
