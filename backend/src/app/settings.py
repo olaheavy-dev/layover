@@ -150,6 +150,17 @@ class Settings(BaseSettings):
         return data
 
     @model_validator(mode="after")
+    def no_langsmith_uploads(self) -> Settings:
+        """Refuse to start with LangSmith tracing on: decision 0016 keeps uploads off, and only a
+        later decision lifts it (tests and make targets already force it off)."""
+        if self.langsmith_tracing:
+            raise ValueError(
+                "LANGSMITH_TRACING is on: decision 0016 keeps LangSmith uploads off until a later "
+                "decision lifts it. Set LANGSMITH_TRACING=false."
+            )
+        return self
+
+    @model_validator(mode="after")
     def no_sensitive_spans_with_redaction(self) -> Settings:
         """Refuse to start with MAF's sensitive data capture on while redaction is on (the
         founder's decision on #35): spans would record the prompts, answers and tool arguments

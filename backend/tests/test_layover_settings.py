@@ -51,3 +51,10 @@ def test_keys_are_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(_env_file=None)
     assert settings.anthropic_api_key is None
     assert settings.tavily_api_key is None
+
+
+def test_langsmith_tracing_is_refused() -> None:
+    # Decision 0016: LangSmith uploads stay off until a later decision lifts it.
+    with pytest.raises(ValueError, match="0016"):
+        Settings(_env_file=None, langsmith_tracing=True)
+    assert Settings(_env_file=None).langsmith_tracing is False
