@@ -115,6 +115,8 @@ export async function forward(
   try {
     upstream = await send(target, init);
   } catch (error) {
+    // The call is over, so the timer has nothing left to cover (on success it stays, for the body).
+    clearTimeout(timer);
     if (error instanceof DOMException && error.name === "TimeoutError") {
       return problem(504, "Gateway Timeout", "The API took too long to answer.");
     }

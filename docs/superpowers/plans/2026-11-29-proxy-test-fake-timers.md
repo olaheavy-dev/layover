@@ -20,7 +20,7 @@
 
 ## Tasks
 
-- [ ] Tests first. Expected failure: under fake timers, `AbortSignal.timeout` never fires, so "1 ms before" passes but "at the limit" stays pending (the test times out).
+- [ ] Tests first. Expected failure: under fake timers, `AbortSignal.timeout` never fires, so both "1 ms before" (at its last step) and "at the limit" fail at once: the call is still unsettled after the clock reaches the limit. The tests check whether the call has settled, so nothing hangs.
 - [ ] Change `proxy.ts` (comment says why it uses its own timer, as in `timeout.ts`). Run the file, then `make check`.
 - [ ] Open an upstream issue "Upstream the proxy's own timer (#133) to house-template-nextjs" (`template-candidate`, `noticed`, Build 2) and add its backlog row; remove #133's row. Status and board as usual. Register: no new line (the template answer is recorded with #140's PR; refer to it).
 - [ ] Pre-flight: search for `AbortSignal.timeout` and "real timer" mentions.
