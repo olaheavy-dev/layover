@@ -7,6 +7,11 @@ const API_PORT = 8100;
 // Set by scripts/e2e-docker.sh (CI, make screenshots-frontend): Chromium in Playwright's Linux
 // image, the one place screenshots are compared, because fonts and rendering differ by machine.
 const BROWSER_SERVER = process.env.PLAYWRIGHT_BROWSER_SERVER;
+// A run starts its own servers and never tests one that is already running (#97): another
+// worktree's servers, or an old build, would pass or fail for the wrong code. A busy port fails
+// with Playwright's "already used" error instead. Set PW_REUSE_SERVER=1 to reuse servers you
+// started on purpose; CI never reuses, even then.
+const REUSE = !CI && process.env.PW_REUSE_SERVER === "1";
 
 // End-to-end tests against the production build, served as the container serves it: the
 // standalone server. `make check` builds first; run them alone with `make e2e-frontend`, or with
@@ -43,7 +48,7 @@ export default defineConfig({
       command: `uv --directory ../backend run --locked --extra db uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT} --no-access-log`,
       url: `http://127.0.0.1:${API_PORT}/health/live`,
       env: { APP_ENV: "local", ENV_FILE: "" },
-      reuseExistingServer: !CI,
+      reuseExistingServer: REUSE,
       timeout: 60_000,
     },
     {
@@ -58,7 +63,7 @@ export default defineConfig({
         // The sample pages read the samples through the API, on every request.
         API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       },
-      reuseExistingServer: !CI,
+      reuseExistingServer: REUSE,
       timeout: 30_000,
     },
   ],
