@@ -20,7 +20,7 @@ from app.api import chat as chat_routes
 from app.contract.chat import ChatEvent
 from app.main import create_app
 from app.settings import Settings
-from app.trips.store import append_message, create_trip
+from app.trips.store import append_message, create_trip, load_trip
 
 pytestmark = pytest.mark.anyio
 
@@ -71,13 +71,23 @@ async def test_bad_input_is_422_problem(db_client: httpx.AsyncClient) -> None:
     assert response.headers["content-type"].startswith("application/problem+json")
     too_long = {"runId": "r", "message": {"id": "m", "content": "x" * 4001}}
     assert (await db_client.post("/v1/chat", json=too_long)).status_code == 422
+    # The IDs are bounded like their database columns (200 characters), and a thread is a trip ID.
+    long_id = {"runId": "r", "message": {"id": "m" * 201, "content": "Hi"}}
+    long_run = {"runId": "r" * 201, "message": {"id": "m", "content": "Hi"}}
+    bad_thread = {**BODY, "threadId": "x" * 23}
+    for bad in (long_id, long_run, bad_thread):
+        response = await db_client.post("/v1/chat", json=bad)
+        assert response.status_code == 422
+        assert response.headers["content-type"].startswith("application/problem+json")
+    edge = {"runId": "r" * 200, "message": {"id": "m" * 200, "content": "Hi"}}
+    assert (await db_client.post("/v1/chat", json=edge)).status_code == 200
 
 
 async def test_thread_id_must_match_path(
     db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
     trip_id = await create_trip(db_session)
-    other = await db_client.post(f"/v1/trips/{trip_id}/chat", json={**BODY, "threadId": "other"})
+    other = await db_client.post(f"/v1/trips/{trip_id}/chat", json={**BODY, "threadId": "o" * 22})
     assert other.status_code == 422
     assert other.headers["content-type"].startswith("application/problem+json")
     same = await db_client.post(f"/v1/trips/{trip_id}/chat", json={**BODY, "threadId": trip_id})
@@ -240,3 +250,99 @@ async def test_an_unexpected_error_on_a_trip_route_logs_no_trip_id(
     out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
     assert "unhandled_error" in out
     assert trip_id not in out
+
+
+async def test_an_llm_error_on_a_trip_route_logs_and_shows_no_trip_id(
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The core llm_error handler (app/llm/core/errors.py) answers a ProviderError with the route
+    template, never the raw path (a trip's ID)."""
+    from app.api import trips as trips_routes
+    from app.llm.core.errors import FailureKind, ProviderError
+
+    trip_id = await create_trip(db_session)
+
+    async def fail(*_: Any, **__: Any) -> None:
+        raise ProviderError(FailureKind.RATE_LIMITED, source="RateLimitError", retry_after="7")
+
+    monkeypatch.setattr(trips_routes, "load_trip", fail)
+    response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 503
+    assert trip_id not in response.text
+    assert response.json()["instance"] == "/trips/{trip_id}"
+    out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+    assert "llm_error" in out
+    assert trip_id not in out
+
+
+async def test_new_trip_chat_creates_and_saves_the_trip(db_client: httpx.AsyncClient) -> None:
+    response = await db_client.post("/v1/chat", json=BODY)
+    events = parse(response.text)
+    trip_id = events[0].thread_id
+    assert len(trip_id) == 22
+    assert events[0].run_id == "run-1"  # the body's runId is echoed
+    assert events[-1].type == "RUN_FINISHED"
+    assert (events[-1].thread_id, events[-1].run_id) == (trip_id, "run-1")
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [(m["role"], m["seq"]) for m in trip["messages"]] == [("traveller", 1), ("layover", 2)]
+    assert trip["messages"][0]["text"] == "A week in Lisbon in May"
+    assert trip["messages"][1]["text"].startswith("I read that as two adults, about")
+    assert [w["kind"] for w in trip["messages"][1]["widgets"]] == ["brief_summary"]
+
+
+async def test_trip_chat_appends_both_messages(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "Earlier", [], "c-0")
+    response = await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
+    events = parse(response.text)
+    assert (events[0].thread_id, events[0].run_id) == (trip_id, "run-1")
+    assert (events[-1].thread_id, events[-1].run_id) == (trip_id, "run-1")
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
+    assert trip["messages"][1]["text"] == "A week in Lisbon in May"
+    assert trip["messages"][2]["text"] == "Brief confirmed. Checking 3 places."
+    # A resend with the same message ID saves the traveller's message once.
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
+    again = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in again["messages"]] == [
+        "traveller",
+        "traveller",
+        "layover",
+        "layover",
+    ]
+
+
+async def test_a_run_error_saves_no_layover_message(
+    db_client: httpx.AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chat_routes, "TRIP_SAMPLE", "run-error")
+    trip_id = await create_trip(db_session)
+    response = await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
+    assert parse(response.text)[-1].type == "RUN_ERROR"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+
+
+async def test_no_transaction_is_open_while_streaming(
+    db_client: httpx.AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The traveller's message is committed before the first event, and nothing is held open."""
+    trip_id = await create_trip(db_session)
+    seen: list[int] = []
+
+    async def peek() -> None:
+        trip = await load_trip(db_session, trip_id)
+        assert trip is not None
+        seen.append(len(trip.messages))
+
+    monkeypatch.setattr(chat_routes, "between_events", peek)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
+    # The traveller's message only, until the reply is saved just before RUN_FINISHED.
+    assert len(seen) > 2
+    assert set(seen[:-1]) == {1}
+    assert seen[-1] == 2

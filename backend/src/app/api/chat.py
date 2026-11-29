@@ -8,6 +8,12 @@ limits the routes are closed (503) in production.
 
 Which sample streams: `POST /v1/chat` streams `NEW_TRIP_SAMPLE` (a first message), and
 `POST /v1/trips/{trip_id}/chat` streams `TRIP_SAMPLE`. PR B replaces both with the real run.
+
+Both routes save as a real run would (so the website's reload works against them): the traveller's
+message before the first event, and the sample reply's text and widgets as one Layover message
+before `RUN_FINISHED` (a `RUN_ERROR` sample saves none). Each save is a short session of its own,
+committed at once: no transaction is open while the stream runs. The sample's `threadId` is
+replaced by the real trip's ID, and the body's `runId` is echoed.
 """
 
 from __future__ import annotations
@@ -18,15 +24,24 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.background import BackgroundTask
 
 from app.api.trips import TripId
 from app.chat.runs import RunInProgress, RunLease, acquire_run
 from app.chat.sse import MEDIA_TYPE, encode_event
-from app.contract.chat import ChatEvent, ChatInput
+from app.contract.chat import (
+    ActivitySnapshot,
+    ChatEvent,
+    ChatInput,
+    RunError,
+    RunFinished,
+    RunStarted,
+    TextMessageContent,
+)
 from app.contract.samples import SamplesUnavailable, load_sample_chat
 from app.problems import Problem
-from app.trips.store import load_trip
+from app.trips.store import append_message, create_trip, load_trip
 
 router = APIRouter(tags=["chat"])
 
@@ -64,9 +79,59 @@ async def _gate(request: Request) -> None:
 Gate = Annotated[None, Depends(_gate)]
 
 
-async def _stream(events: list[ChatEvent], lease: RunLease | None) -> AsyncIterator[bytes]:
+def _for_trip(events: list[ChatEvent], trip_id: str, run_id: str) -> list[ChatEvent]:
+    """The sample's events with the real trip's ID and the request's run ID in the run's start
+    and end."""
+    return [
+        e.model_copy(update={"thread_id": trip_id, "run_id": run_id})
+        if isinstance(e, RunStarted | RunFinished)
+        else e
+        for e in events
+    ]
+
+
+def _reply(events: list[ChatEvent]) -> tuple[str, list[dict[str, Any]]] | None:
+    """The sample reply's text and widgets as one Layover message; None for a run that ended in an
+    error (nothing is saved) or said nothing."""
+    if any(isinstance(e, RunError) for e in events):
+        return None
+    text = "".join(e.delta for e in events if isinstance(e, TextMessageContent))
+    widgets = [e.content.model_dump(mode="json") for e in events if isinstance(e, ActivitySnapshot)]
+    return (text, widgets) if text or widgets else None
+
+
+async def _save(
+    sessions: async_sessionmaker[AsyncSession],
+    trip_id: str,
+    role: str,
+    text: str,
+    widgets: list[dict[str, Any]],
+    client_message_id: str | None,
+) -> None:
+    async with sessions() as session:
+        await append_message(
+            session,
+            trip_id,
+            role,  # type: ignore[arg-type]
+            text,
+            widgets,
+            client_message_id,
+        )
+        await session.commit()
+
+
+async def _stream(
+    events: list[ChatEvent],
+    lease: RunLease | None,
+    sessions: async_sessionmaker[AsyncSession],
+    trip_id: str,
+) -> AsyncIterator[bytes]:
+    reply = _reply(events)
     try:
         for event in events:
+            if isinstance(event, RunFinished) and reply is not None:
+                # Saved (and committed) before the client sees the run finish.
+                await _save(sessions, trip_id, "layover", *reply, None)
             yield encode_event(event)
             await between_events()
     finally:
@@ -74,7 +139,9 @@ async def _stream(events: list[ChatEvent], lease: RunLease | None) -> AsyncItera
             lease.release()
 
 
-def _response(request: Request, name: str, lease: RunLease | None) -> StreamingResponse:
+def _response(
+    request: Request, name: str, lease: RunLease | None, trip_id: str, run_id: str
+) -> StreamingResponse:
     try:
         events = load_sample_chat(request.app.state.settings.samples_dir, name)
     except SamplesUnavailable as exc:
@@ -83,7 +150,7 @@ def _response(request: Request, name: str, lease: RunLease | None) -> StreamingR
         raise Problem(503, detail="Sample data is not available.", headers=RETRY_AFTER) from exc
     # The background task lets go of the trip even if the stream was never read.
     return StreamingResponse(
-        _stream(events, lease),
+        _stream(_for_trip(events, trip_id, run_id), lease, request.app.state.sessionmaker, trip_id),
         media_type=MEDIA_TYPE,
         headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
         background=BackgroundTask(lease.release) if lease else None,
@@ -96,11 +163,18 @@ def _response(request: Request, name: str, lease: RunLease | None) -> StreamingR
     responses={200: {"content": {MEDIA_TYPE: {}}}, **RESPONSES},
     description=(
         "Starts a new trip's first run and streams the events (server-sent events). For now this "
-        "streams a sample run and saves nothing."
+        "streams a sample run; the trip, the message and the sample reply are saved."
     ),
 )
 async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
-    return _response(request, NEW_TRIP_SAMPLE, None)
+    sessions = request.app.state.sessionmaker
+    async with sessions() as session:
+        trip_id = await create_trip(session)
+        await append_message(
+            session, trip_id, "traveller", body.message.content, [], body.message.id
+        )
+        await session.commit()
+    return _response(request, NEW_TRIP_SAMPLE, acquire_run(trip_id), trip_id, body.run_id)
 
 
 @router.post(
@@ -110,7 +184,7 @@ async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
     description=(
         "Sends a message to an existing trip and streams the events (server-sent events). The "
         "body's `threadId`, when given, must equal the path's `trip_id`. For now this streams a "
-        "sample run."
+        "sample run; the message and the sample reply are saved."
     ),
 )
 async def trip_chat(
@@ -118,7 +192,8 @@ async def trip_chat(
 ) -> StreamingResponse:
     if body.thread_id is not None and body.thread_id != trip_id:
         raise Problem(422, detail="threadId must be the trip in the path.")
-    # A short session of its own, closed before streaming starts (no connection held while it runs).
+    # Short sessions of their own, closed before streaming starts (no connection or transaction is
+    # held while it runs).
     async with request.app.state.sessionmaker() as session:
         trip = await load_trip(session, trip_id)
     if trip is None:
@@ -127,4 +202,16 @@ async def trip_chat(
         lease = acquire_run(trip_id)
     except RunInProgress as exc:
         raise Problem(409, detail="This trip already has a run in progress.") from exc
-    return _response(request, TRIP_SAMPLE, lease)
+    try:
+        await _save(
+            request.app.state.sessionmaker,
+            trip_id,
+            "traveller",
+            body.message.content,
+            [],
+            body.message.id,
+        )
+    except BaseException:
+        lease.release()
+        raise
+    return _response(request, TRIP_SAMPLE, lease, trip_id, body.run_id)
