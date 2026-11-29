@@ -52,3 +52,7 @@ Every estimate has an `exact` value and a `shown` value. `shown` is the exact va
 The lines are already whole tens, so their `shown` equals their `exact`: stay £70 × 5 = £350 (35000), £80 × 5 = £400 (40000), meals £12 × 2 × 5 × 2 = £240 (24000), £11 × 2 × 5 × 2 = £220 (22000), £13 × 2 × 5 × 2 = £260 (26000). Flights are exact cached fares, so they carry `is_estimate: false` with equal `exact` and `shown`: £96 × 2 = £192 (19200), £84 × 2 = £168 (16800), £121 × 2 = £242 (24200). Every other estimate above, including each known-costs total, is `is_estimate: true`.
 
 The money conversion is not an estimate: £500 × 1.15 = €575 (50000 pence, 57500 cents).
+
+## The `web_results` label
+
+The `web_results` samples (the widget file and `chat/web-results.json`) carry the status `live` only because the contract has no web-search label yet. Decision 0011 rule 2 allows four statuses (Live, Cached, Fallback, Unavailable), and none fits "From a web search, not checked by Layover". The owner decides the label before PR D (Task 15). The status in the files is unchanged until then.

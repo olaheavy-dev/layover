@@ -13,9 +13,16 @@ Which part is working uses `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`, not `STEP
 the part's name and a run id that other events can point at.
 """
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 from app.contract.widgets import WIDGET_KINDS, Widget
@@ -26,12 +33,43 @@ MAX_MESSAGE_LENGTH = 4000
 WidgetKind = Literal[*WIDGET_KINDS]  # type: ignore[valid-type]
 
 
+def _wire_schema(schema: dict[str, Any]) -> None:
+    """Shape the exported schema like AG-UI's: optional means absent (never null), and the
+    `type` tag is required."""
+    required: list[str] = schema.setdefault("required", [])
+    for name, prop in schema.get("properties", {}).items():
+        options = prop.get("anyOf")
+        if options and any(o == {"type": "null"} for o in options):
+            kept = [o for o in options if o != {"type": "null"}]
+            del prop["anyOf"]
+            prop.update(kept[0] if len(kept) == 1 else {"anyOf": kept})
+            if prop.get("default", 0) is None:
+                del prop["default"]
+        if name == "type" and name not in required:
+            required.insert(0, name)
+    if not required:
+        del schema["required"]
+
+
 class _Wire(BaseModel):
-    """Base for everything here: strict, frozen, camelCase on the wire."""
+    """Base for everything here: strict, frozen, camelCase on the wire.
+
+    An optional field that is not set is left out when dumped, never written as `null`:
+    AG-UI's schemas reject `null` for optional fields.
+    """
 
     model_config = ConfigDict(
-        extra="forbid", frozen=True, alias_generator=to_camel, populate_by_name=True
+        extra="forbid",
+        frozen=True,
+        alias_generator=to_camel,
+        populate_by_name=True,
+        json_schema_extra=_wire_schema,
     )
+
+    @model_serializer(mode="wrap")
+    def _drop_none(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        return {key: value for key, value in data.items() if value is not None}
 
 
 class UserMessage(_Wire):

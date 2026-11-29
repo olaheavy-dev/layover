@@ -4,6 +4,7 @@ Expected failure before the models exist: `app.contract.chat` cannot be imported
 Field names and `type` strings follow `@ag-ui/core` 1.0.5 (camelCase on the wire).
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,14 @@ from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
     ChatInput,
+    RunError,
+    RunFinished,
     RunStarted,
+    SubagentFinished,
     SubagentStarted,
     TextMessageContent,
+    TextMessageEnd,
+    TextMessageStart,
 )
 from app.contract.samples import SamplesUnavailable, load_sample_chat, sample_chat_names
 from app.contract.widgets import NotKnown
@@ -110,9 +116,47 @@ def test_events_use_camel_case_on_the_wire() -> None:
     assert snapshot["type"] == "ACTIVITY_SNAPSHOT"
     assert snapshot["messageId"] == "m1"
     assert snapshot["activityType"] == "not_known"
-    sub = SubagentStarted(subagent_run_id="s1", name="fares").model_dump(by_alias=True)
-    assert sub["type"] == "SUBAGENT_STARTED"
-    assert sub["subagentRunId"] == "s1"
+    sub = SubagentStarted(
+        subagent_run_id="s1", name="fares", description="Checks fares"
+    ).model_dump(by_alias=True)
+    assert sub == {
+        "type": "SUBAGENT_STARTED",
+        "subagentRunId": "s1",
+        "name": "fares",
+        "description": "Checks fares",
+    }
+
+
+def test_unset_optional_fields_are_left_out_not_null() -> None:
+    required_only = [
+        RunStarted(thread_id="t", run_id="r"),
+        RunFinished(thread_id="t", run_id="r"),
+        RunError(message="No"),
+        TextMessageStart(message_id="m"),
+        TextMessageContent(message_id="m", delta="a"),
+        TextMessageEnd(message_id="m"),
+        SubagentStarted(subagent_run_id="s", name="n"),
+        SubagentFinished(subagent_run_id="s"),
+        ActivitySnapshot(
+            message_id="m", activity_type="not_known", content=NotKnown.model_validate(_NOT_KNOWN)
+        ),
+    ]
+    for event in required_only:
+        wire = event.model_dump(by_alias=True)
+        assert None not in wire.values()
+        assert json.loads(event.model_dump_json(by_alias=True)).keys() >= {"type"}
+    assert "null" not in RunError(message="No").model_dump_json(by_alias=True)
+    assert ChatInput.model_validate(
+        {"runId": "r", "message": {"id": "u", "content": "Hi"}}
+    ).model_dump(by_alias=True) == {"runId": "r", "message": {"id": "u", "content": "Hi"}}
+
+
+def test_exported_schema_requires_type_and_has_no_null() -> None:
+    schema = TypeAdapter(ChatEvent).json_schema(by_alias=True)
+    assert "null" not in json.dumps(schema["$defs"]["RunError"]["properties"]["code"])
+    assert "type" in schema["$defs"]["TextMessageEnd"]["required"]
+    assert "type" in schema["$defs"]["RunError"]["required"]
+    assert "null" not in json.dumps(schema["$defs"]["SubagentStarted"]["properties"])
 
 
 def test_event_type_strings_are_the_ag_ui_ones() -> None:

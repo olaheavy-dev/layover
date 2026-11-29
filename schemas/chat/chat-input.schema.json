@@ -35,16 +35,8 @@
       "type": "string"
     },
     "threadId": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Threadid"
+      "title": "Threadid",
+      "type": "string"
     }
   },
   "required": [

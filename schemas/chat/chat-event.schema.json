@@ -132,6 +132,7 @@
         }
       },
       "required": [
+        "type",
         "messageId",
         "activityType",
         "content"
@@ -2367,16 +2368,8 @@
       "additionalProperties": false,
       "properties": {
         "code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Code"
+          "title": "Code",
+          "type": "string"
         },
         "message": {
           "minLength": 1,
@@ -2391,6 +2384,7 @@
         }
       },
       "required": [
+        "type",
         "message"
       ],
       "title": "RunError",
@@ -2415,6 +2409,7 @@
         }
       },
       "required": [
+        "type",
         "threadId",
         "runId"
       ],
@@ -2440,6 +2435,7 @@
         }
       },
       "required": [
+        "type",
         "threadId",
         "runId"
       ],
@@ -2678,6 +2674,7 @@
         }
       },
       "required": [
+        "type",
         "subagentRunId"
       ],
       "title": "SubagentFinished",
@@ -2688,16 +2685,8 @@
       "description": "One part of the agent team (for example the fares part) starts work.",
       "properties": {
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Description"
+          "title": "Description",
+          "type": "string"
         },
         "name": {
           "minLength": 1,
@@ -2716,6 +2705,7 @@
         }
       },
       "required": [
+        "type",
         "subagentRunId",
         "name"
       ],
@@ -2742,6 +2732,7 @@
         }
       },
       "required": [
+        "type",
         "messageId",
         "delta"
       ],
@@ -2763,6 +2754,7 @@
         }
       },
       "required": [
+        "type",
         "messageId"
       ],
       "title": "TextMessageEnd",
@@ -2789,6 +2781,7 @@
         }
       },
       "required": [
+        "type",
         "messageId"
       ],
       "title": "TextMessageStart",
