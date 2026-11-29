@@ -22,19 +22,26 @@
 .shared-head__act { margin-top: var(--space-2); }
 @media (min-width: 40rem) { .shared-head__title { font-size: var(--font-size-3xl); } }
 
-/* The shared trip's map is a banner at the top of the page, not a floating panel. The picture is cropped to the airport, the arc and the places. */
-.canvas.page > .trip-map { display: block; position: relative; height: 36rem; overflow: hidden; background: var(--color-bg-tertiary); }
-.canvas.page > .trip-map > picture > img { object-position: 50% 12%; }
+/* The shared trip's map is a banner at the top of the page: the flight picture and the route picture, stacked on a phone (flight first) and side by side from 40rem. */
+.canvas.page > .trip-map { display: block; position: relative; overflow: hidden; background: var(--color-bg-tertiary); }
+.canvas.page > .trip-map > .trip-map__pair { display: grid; grid-template-columns: 1fr; gap: var(--space-1); }
+.trip-map__view { position: relative; margin: 0; height: 20rem; overflow: hidden; }
+.trip-map__view > picture { display: block; height: 100%; }
+.trip-map__view > picture > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
+.trip-map__view:first-child > picture > img { object-position: 50% 8%; }
+.trip-map__view .trip-map__note { top: var(--space-2); bottom: auto; left: var(--space-2); right: var(--space-2); max-width: none; }
+.canvas.page > .trip-map .trip-map__credit { top: auto; bottom: var(--space-2); right: var(--space-2); max-width: calc(100% - 2 * var(--space-2)); }
 @media (min-width: 40rem) {
   .canvas.page > .trip-map {
     width: min(100% - 2 * var(--space-6), var(--max-width-canvas));
     margin: var(--space-4) auto 0;
     border-radius: var(--border-radius-lg);
   }
-  .canvas.page > .trip-map > picture > img { object-position: 50% 88%; }
+  .canvas.page > .trip-map > .trip-map__pair { grid-template-columns: 1fr 1fr; }
+  .trip-map__view { height: 28rem; }
+  .trip-map__view > picture > img, .trip-map__view:first-child > picture > img { object-position: 100% 50%; }
+  .trip-map__view:last-child > picture > img { object-position: 50% 50%; }
 }
-.canvas.page > .trip-map .trip-map__note { top: var(--space-2); bottom: auto; left: var(--space-2); right: auto; }
-.canvas.page > .trip-map .trip-map__credit { top: auto; bottom: var(--space-2); right: var(--space-2); max-width: calc(100% - 2 * var(--space-2)); }
 
 /* ---------- Notice in the chat (limit reached) ---------- */
 .notice { display: flex; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-status-warning); border-radius: var(--border-radius-md); background: var(--color-bg-secondary); line-height: var(--line-height-snug); }

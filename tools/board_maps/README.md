@@ -33,7 +33,7 @@ To change the MapLibre version, edit both URLs and both hashes in `scene.html`, 
 - Liberty's own label for a city is hidden when a pin names that city (`hideLabels` in `scenes.json`).
 - Arcs end at the city centres in `sample-data.md`, not at the airports (only the home airport MAN is a pin). The plane is placed at 0.92 of its arc and turned along it.
 
-The `day2` scene (the second day's route) was drawn and removed: no board uses it. The `shared` scene (city view with the hotel and the day 1 stops) is used by the shared trip page. Add one back to `scenes.json` when a screen needs it.
+The `day2` scene (the second day's route) was drawn and removed: no board uses it. The `shared` scene (city view with the hotel and the day 1 stops) is used by the shared trip page, beside `lisbon-chosen` (the flight arc from MAN). Add one back to `scenes.json` when a screen needs it.
 
 ## When to recapture
 
