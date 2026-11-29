@@ -48,6 +48,27 @@ GOOD_PAGE = f"""<!doctype html>
 """
 
 
+MAP_PATH = "docs/design/boards/maps/lisbon-1440.jpg"
+CREDIT = '<p class="trip-map__credit">\u00a9 OpenMapTiles \u00a9 OpenStreetMap contributors</p>'
+MAP_IMG = '<img src="../maps/lisbon-1440.jpg" alt="Map of your trip to Lisbon">'
+
+
+def trip_screen(inner: str) -> str:
+    return GOOD_PAGE.replace("<svg>", f'<div class="app workspace">{inner}</div><svg>')
+
+
+def trip_map(img: str = MAP_IMG, credit: str = CREDIT) -> str:
+    return f'<div class="trip-map" aria-label="Map of your trip">{img}{credit}</div>'
+
+
+SCREEN_NO_MAP = trip_screen("<p>Plan</p>")
+SCREEN_MAP_NO_ALT = trip_screen(trip_map(img='<img src="../maps/lisbon-1440.jpg" alt="">'))
+SCREEN_MAP_NO_CREDIT = trip_screen(trip_map(credit='<p class="trip-map__credit">\u00a9 OpenMapTiles</p>'))
+SCREEN_TWO_MAPS = trip_screen(trip_map() + trip_map())
+SCREEN_GOOD_MAP = trip_screen(trip_map())
+SCREEN_WELCOME = GOOD_PAGE
+
+
 class Boards(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -74,6 +95,33 @@ class Boards(unittest.TestCase):
     def page(self, text: str, name: str = "welcome.html") -> list[str]:
         self.write(f"docs/design/boards/{name}", text)
         return cb.problems(self.root)
+
+    # Trip screens open on a map (issue #165)
+
+    def screen(self, text: str) -> list[str]:
+        self.write("docs/assets/README.md", REG_HEAD + reg_row(MAP_PATH, "OpenMapTiles", "ODbL"))
+        self.write(MAP_PATH, "x")
+        return self.page(text, "screens/trip.html")
+
+    def test_trip_screen_without_trip_map_fails(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: has no trip map", self.screen(SCREEN_NO_MAP))
+
+    def test_trip_map_image_without_alt_fails(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text",
+                      self.screen(SCREEN_MAP_NO_ALT))
+
+    def test_trip_map_without_credit_fails(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit",
+                      self.screen(SCREEN_MAP_NO_CREDIT))
+
+    def test_two_trip_maps_fail(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: has 2 trip maps", self.screen(SCREEN_TWO_MAPS))
+
+    def test_trip_screen_with_map_alt_and_credit_passes(self) -> None:
+        self.assertEqual([], self.screen(SCREEN_GOOD_MAP))
+
+    def test_screen_without_workspace_needs_no_map(self) -> None:
+        self.assertEqual([], self.screen(SCREEN_WELCOME))
 
     # Passing cases
 

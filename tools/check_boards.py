@@ -67,6 +67,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 BOARDS = Path("docs/design/boards")
+SCREENS = BOARDS / "screens"
 REGISTER = Path("docs/assets/README.md")
 SCREENSHOTS = Path("frontend/e2e/screenshots")
 LABEL = "Sample data, not real"
@@ -368,6 +369,61 @@ def _refresh_target(content: str) -> str:
     return rest.strip("\"' \t\n\r")
 
 
+class _TripMaps(HTMLParser):
+    """The trip screen's parts: whether it has a workspace, and each .trip-map block with its images and text."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.workspace = False
+        self.maps: list[dict] = []
+        self._depth: list[int] = []  # one counter per open .trip-map block, innermost last
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        pairs = {name.lower(): value or "" for name, value in attrs}
+        classes = pairs.get("class", "").split()
+        self.workspace = self.workspace or "workspace" in classes
+        if "trip-map" in classes:
+            self.maps.append({"alts": [], "text": []})
+            self._depth.append(0)
+        elif self._depth and tag not in VOID_TAGS:
+            self._depth[-1] += 1
+        if self._depth and tag == "img":
+            self.maps[-1]["alts"].append(pairs.get("alt", ""))
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._depth:
+            return
+        if self._depth[-1] == 0:
+            self._depth.pop()
+        else:
+            self._depth[-1] -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._depth:
+            self.maps[-1]["text"].append(data)
+
+
+def _trip_map_problems(rel: Path, text: str) -> list[str]:
+    """Every trip screen (one with a .workspace) opens on exactly one map image, with alt text and the
+    OpenStreetMap credit the map's licence asks for (issue #165)."""
+    page = _TripMaps()
+    page.feed(text)
+    page.close()
+    if not page.workspace:
+        return []
+    if not page.maps:
+        return [f"{rel}: has no trip map"]
+    found: list[str] = []
+    if len(page.maps) > 1:
+        found.append(f"{rel}: has {len(page.maps)} trip maps")
+    for block in page.maps:
+        if not block["alts"] or any(not alt.strip() for alt in block["alts"]):
+            found.append(f"{rel}: trip map image has no alt text")
+        if "OpenStreetMap" not in _words(block["text"]):
+            found.append(f"{rel}: trip map has no OpenStreetMap credit")
+    return sorted(set(found), key=found.index)
+
+
 def _board_problems(root: Path, path: Path) -> list[str]:
     rel = path.relative_to(root)
     suffix = path.suffix.lower()
@@ -436,6 +492,8 @@ def _board_problems(root: Path, path: Path) -> list[str]:
         found.append(f'{rel}: says "{word}"; Layover never calls a place safe (decision 0011, rule 6)')
     if suffix in PAGE_SUFFIXES and LABEL not in SPACE.sub(" ", _words(page.visible)):
         found.append(f'{rel}: needs the label "{LABEL}"')
+    if suffix in PAGE_SUFFIXES and SCREENS in rel.parents:
+        found += _trip_map_problems(rel, text)
     return found
 
 
