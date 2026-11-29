@@ -11,10 +11,10 @@ type ChoicesContract = components["schemas"]["Choices"];
 const OPTION =
   "border-border-control bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60";
 
-// "Which one?": every option comes from cited data (an airport, or a group from a cited source), never one
-// typed by hand. The buttons do nothing yet: the chat wires them up in a later
-// task (build step 2). A pick is sent as the traveller's message and the buttons are then
-// disabled; until then nothing is searched, and the traveller can type their own answer instead.
+// "Which one?": every option comes from cited data (an airport, or a group from a cited source),
+// never one typed by hand. The buttons do nothing yet: the chat wires them up in a later task
+// (build step 2). A pick is sent as the traveller's message and the buttons are then disabled;
+// until then nothing is searched, and the traveller can type their own answer instead.
 export function Choices({ widget }: { widget: ChoicesContract }) {
   const questionId = useId();
   const options = widget.options ?? [];

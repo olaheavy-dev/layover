@@ -804,7 +804,7 @@ def test_airport_option_value_is_its_code() -> None:
 
 
 def test_group_option_value_is_a_key_not_an_iata_code() -> None:
-    """A group's value is a stable key such as "any-london": three capitals would read as an airport."""
+    """A group's value is a key such as "any-london"; three capitals read as an airport."""
     adapter = TypeAdapter(Widget)
     airport = _departure_option("LHR", "airport", ["LHR"])
     group = _departure_option("any-london", "city_group", ["LHR", "LGW"])
