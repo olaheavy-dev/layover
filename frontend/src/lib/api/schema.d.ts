@@ -95,6 +95,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat
+         * @description Starts a new trip's first run and streams the events (server-sent events). For now this streams a sample run and saves nothing.
+         */
+        post: operations["chat_v1_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{trip_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trip Chat
+         * @description Sends a message to an existing trip and streams the events (server-sent events). The body's `threadId`, when given, must equal the path's `trip_id`. For now this streams a sample run.
+         */
+        post: operations["trip_chat_v1_trips__trip_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trips/{trip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trip
+         * @description Returns a working trip with its messages and brief.
+         */
+        get: operations["get_trip_v1_trips__trip_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -200,6 +260,17 @@ export interface components {
             feel?: string | null;
             /** Brief State */
             brief_state?: ("waiting" | "editing" | "confirmed") | null;
+        };
+        /**
+         * ChatInput
+         * @description The body of `POST /v1/trips/{trip_id}/chat`.
+         */
+        ChatInput: {
+            /** Threadid */
+            threadId?: string;
+            /** Runid */
+            runId: string;
+            message: components["schemas"]["UserMessage"];
         };
         /** ChoiceOption */
         ChoiceOption: {
@@ -470,6 +541,11 @@ export interface components {
             search_url?: string | null;
             /** Missing */
             missing?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** Holiday */
         Holiday: {
@@ -945,6 +1021,26 @@ export interface components {
             pinned: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"])[];
             share: components["schemas"]["ShareSettings"];
         };
+        /** UserMessage */
+        UserMessage: {
+            /** Id */
+            id: string;
+            /** Content */
+            content: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
         /**
          * Weather
          * @description Typical weather for the trip month, with its own label (sample-data.md).
@@ -994,6 +1090,34 @@ export interface components {
             results?: components["schemas"]["WebResult"][];
             /** Retrieved At */
             retrieved_at?: string | null;
+        };
+        /** WorkingMessage */
+        WorkingMessage: {
+            /** Seq */
+            seq: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "traveller" | "layover";
+            /** Text */
+            text: string;
+            /** Widgets */
+            widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"])[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** WorkingTrip */
+        WorkingTrip: {
+            /** Id */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["WorkingMessage"][];
+            brief: components["schemas"]["BriefSummary"] | null;
+            departure: components["schemas"]["Departure"] | null;
         };
     };
     responses: never;
@@ -1109,6 +1233,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SampleWidget"][];
+                };
+            };
+        };
+    };
+    chat_v1_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description No such trip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The trip already has a run streaming. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Chat is closed in production, or sample data is missing. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trip_chat_v1_trips__trip_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description No such trip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The trip already has a run streaming. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Chat is closed in production, or sample data is missing. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_trip_v1_trips__trip_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingTrip"];
+                };
+            };
+            /** @description No such trip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

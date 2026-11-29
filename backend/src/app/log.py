@@ -100,6 +100,17 @@ def _route_stdlib_logging(
         logging.getLogger(name).setLevel(max(level, logging.WARNING))
 
 
+def _keep_ids_out_of_the_span(request: Request) -> None:
+    """FastAPI's request span records the raw `url.path` (a trip's ID is in it); put the route's
+    template there instead. A request that matched no route keeps its path: nothing in it is an ID
+    the app issued."""
+    telemetry = request.scope.get("fastapi.telemetry")
+    span = getattr(telemetry, "span", None)
+    template = getattr(telemetry, "route", None)
+    if span is not None and template:
+        span.set_attribute("url.path", template)
+
+
 async def request_context(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
@@ -110,7 +121,10 @@ async def request_context(
     # Kept on the request too: the 500 handler runs outside this middleware and adds it itself.
     request.state.request_id = request_id
     started = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    finally:
+        _keep_ids_out_of_the_span(request)
     response.headers[REQUEST_ID_HEADER] = request_id
     # The route's template (/courses/{course_id}), not the path: ids and other values in URLs
     # stay out of the logs. Unhandled errors are logged by the 500 handler instead.
