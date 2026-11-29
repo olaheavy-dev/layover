@@ -430,7 +430,6 @@ img {
   background: var(--color-border-control);
 }
 
-.trip-map__img,
 .trip-map > img {
   position: absolute;
   inset: 0;
@@ -453,7 +452,7 @@ img {
 }
 
 .trip-map__note {
-  top: var(--space-4);
+  top: calc(var(--space-2) + var(--font-size-xs) * var(--line-height-snug) + var(--space-2) + var(--space-1));
   left: var(--space-4);
   right: var(--space-4);
   width: fit-content;
@@ -461,10 +460,11 @@ img {
   box-shadow: var(--shadow-sm);
 }
 
+/* On the phone the credit sits at the top of the map, clear of the pins and the sheet; the note sits below it. */
 .trip-map__credit {
+  top: var(--space-2);
   right: var(--space-2);
-  bottom: calc(50% + var(--space-2));
-  max-width: 60%;
+  max-width: calc(100% - 2 * var(--space-2));
 }
 
 .trip-map__open {
@@ -511,7 +511,6 @@ img {
 }
 .workspace > .trip-map .trip-map__open { display: none; }
 .workspace[data-view="trip"][data-panel="closed"] > .trip-map .trip-map__open { display: inline-flex; }
-.workspace[data-panel="closed"] > .trip-map .trip-map__credit { bottom: var(--space-2); }
 
 @media (prefers-reduced-motion: no-preference) {
   .workspace > .trip-map ~ main.canvas {
@@ -535,6 +534,10 @@ img {
 @media (min-width: 80rem) {
   .workspace > .trip-map {
     display: block;
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--color-bg-tertiary);
     grid-area: 1 / 2;
   }
   .workspace > .trip-map ~ main.canvas {
@@ -551,10 +554,8 @@ img {
   .workspace > .trip-map ~ main.canvas::before { display: none; }
   .workspace[data-panel="closed"] > .trip-map ~ main.canvas { transform: translateX(calc(-1 * var(--space-6))); }
   .trip-map > img { object-position: 100% 50%; }
-  .trip-map__note { left: auto; }
-  .trip-map__credit,
-  .workspace[data-panel="closed"] > .trip-map .trip-map__credit { bottom: var(--space-2); }
-  .workspace > .trip-map .trip-map__open { display: none; }
+  .trip-map__note { top: var(--space-4); left: auto; }
+  .trip-map__credit { top: auto; bottom: var(--space-2); max-width: 60%; }
   .workspace[data-panel="closed"] > .trip-map .trip-map__open { display: inline-flex; }
 }
 
