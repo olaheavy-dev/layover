@@ -411,25 +411,31 @@ class _TripMaps(HTMLParser):
 
 def _trip_map_problems(rel: Path, text: str) -> list[str]:
     """Every trip screen (one with a .workspace) opens on exactly one map image, with alt text and the
-    OpenStreetMap credit the map's licence asks for (issue #165). The map's error state has no image: it
-    shows a visible <p class="trip-map__failed"> message in its place, and keeps the credit."""
+    OpenMapTiles and OpenStreetMap credit the map's licence asks for (issue #165). The map's error state has
+    no image or tiles: it shows a visible <p class="trip-map__failed"> message in its place, and credits only
+    OpenStreetMap, the source of the places its list shows. A .trip-map on a screen with no .workspace (the
+    shared copy) is held to the same alt and credit rules."""
     page = _TripMaps()
     page.feed(text)
     page.close()
-    if not page.workspace:
-        return []
     if not page.maps:
-        return [f"{rel}: has no trip map"]
+        # Only a workspace screen must open on a map; a screen without one (welcome) needs none.
+        return [f"{rel}: has no trip map"] if page.workspace else []
     found: list[str] = []
     if len(page.maps) > 1:
         found.append(f"{rel}: has {len(page.maps)} trip maps")
     for block in page.maps:
+        shown = _words(block["text"])
         if "".join(block["failed"]).strip() and not block["alts"]:
-            pass  # the error state: a message stands in for the image
-        elif not block["alts"] or any(not alt.strip() for alt in block["alts"]):
-            found.append(f"{rel}: trip map image has no alt text")
-        if "OpenStreetMap" not in _words(block["text"]):
+            failed = True  # the error state: a message stands in for the image, and no tiles are drawn
+        else:
+            failed = False
+            if not block["alts"] or any(not alt.strip() for alt in block["alts"]):
+                found.append(f"{rel}: trip map image has no alt text")
+        if "OpenStreetMap" not in shown:
             found.append(f"{rel}: trip map has no OpenStreetMap credit")
+        elif not failed and "OpenMapTiles" not in shown:
+            found.append(f"{rel}: trip map has no OpenMapTiles credit")
     return sorted(set(found), key=found.index)
 
 

@@ -151,6 +151,30 @@ class Boards(unittest.TestCase):
         found = self.screen(trip_screen(trip_map(img='<p class="trip-map__failed"></p>')))
         self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", found)
 
+    def test_trip_map_with_only_openstreetmap_credit_fails(self) -> None:
+        only = '<p class="trip-map__credit">\u00a9 OpenStreetMap contributors</p>'
+        found = self.screen(trip_screen(trip_map(credit=only)))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenMapTiles credit", found)
+
+    def test_failed_trip_map_with_places_credit_passes(self) -> None:
+        failed = '<p class="trip-map__failed">The map could not load.</p>'
+        places = '<p class="trip-map__credit">Places from OpenStreetMap</p>'
+        self.assertEqual([], self.screen(trip_screen(trip_map(img=failed, credit=places))))
+
+    def test_trip_map_picture_with_alt_passes(self) -> None:
+        picture = ('<picture><source media="(max-width: 79.99rem)" srcset="../maps/lisbon-1440.jpg">'
+                   '<img src="../maps/lisbon-1440.jpg" alt="Map of your trip"></picture>')
+        self.assertEqual([], self.screen(trip_screen(trip_map(img=picture))))
+
+    def test_trip_map_outside_workspace_needs_alt_and_credit(self) -> None:
+        # A screen with a .trip-map but no .workspace (the shared copy) is held to the same credit and alt rules.
+        bare = GOOD_PAGE.replace("<svg>", f"{trip_map(img='<img src=\"../maps/lisbon-1440.jpg\" alt=\"\">', credit='')}<svg>")
+        found = self.screen(bare)
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", found)
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit", found)
+        good = GOOD_PAGE.replace("<svg>", f"{trip_map()}<svg>")
+        self.assertEqual([], self.screen(good))
+
     def test_screen_without_workspace_needs_no_map(self) -> None:
         self.assertEqual([], self.screen(SCREEN_WELCOME))
 
