@@ -10,7 +10,7 @@ Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
-FastAPI moved to 0.163.1 on 23 Nov 2026 (#105), checked against its release notes from 0.162.0: no breaking change affects the backend (the one breaking change, dropping Python 3.10, doesn't apply; the backend needs 3.12 or newer).
+FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 and 0.165.0 add request body and form parsing limits, both off unless configured, and the backend parses no forms). The range stays on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
 
 Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1 and pytest-recording 0.15.0 (#102); the app host's TypeScript 7 and Node types 26 (#100). #101 and #103 were closed and held for #71, like #60.
 
