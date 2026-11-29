@@ -61,7 +61,16 @@
     </section>
 
     <!-- Canvas -->
+    <!-- Map: the base of the trip screen (sample image of the real map; see ../maps/) -->
+    <div class="trip-map" role="region" aria-label="Map of your trip">
+      <img src="../maps/europe-1440.jpg" srcset="../maps/europe-390.jpg 390w, ../maps/europe-1440.jpg 1056w"
+           sizes="(min-width: 80rem) 1056px, 100vw" alt="Map of the UK and southern Europe. No place is marked yet.">
+      <p class="trip-map__credit">© OpenMapTiles © OpenStreetMap contributors</p>
+      <button class="btn btn--secondary trip-map__open" type="button" hidden>Open your trip</button>
+    </div>
+
     <main class="canvas panel" id="top" aria-label="Your trip">
+      <button class="panel__close" type="button" aria-label="Close the trip panel">×</button>
       <div class="canvas__inner">
         <section class="empty" aria-labelledby="empty-title">
           <h2 class="empty__title" id="empty-title">Your trip</h2>
