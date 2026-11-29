@@ -353,6 +353,9 @@
           "name": "Miradouro de Santa Luzia",
           "label": "right"
         }
+      ],
+      "hideLabels": [
+        "Lisbon"
       ]
     },
     "day2": {
@@ -366,7 +369,13 @@
             -9.118,
             38.716
           ]
-        ]
+        ],
+        "padding": {
+          "top": 110,
+          "bottom": 70,
+          "left": 510,
+          "right": 60
+        }
       },
       "routes": [
         {
@@ -399,6 +408,10 @@
           "name": "Mosteiro dos Jerónimos",
           "label": "above"
         }
+      ],
+      "hideLabels": [
+        "Lisbon",
+        "Madalena"
       ]
     },
     "shared": {
@@ -414,10 +427,10 @@
           ]
         ],
         "padding": {
-          "top": 90,
+          "top": 110,
           "bottom": 70,
-          "left": 120,
-          "right": 120
+          "left": 510,
+          "right": 60
         }
       },
       "routes": [
@@ -452,13 +465,14 @@
           "n": 2,
           "at": "SANTA_LUZIA",
           "name": "Miradouro de Santa Luzia",
-          "label": "below",
+          "label": "left",
           "size": 26,
           "offset": [
             9,
             7
           ],
-          "name390": "Miradouro de\nSanta Luzia"
+          "name390": "Miradouro de\nSanta Luzia",
+          "label390": "below"
         },
         {
           "kind": "stop",
@@ -477,16 +491,9 @@
           "size": 26
         }
       ],
-      "view390": {
-        "padding": {
-          "top": 90,
-          "bottom": 60,
-          "left": 110,
-          "right": 70
-        }
-      },
       "hideLabels": [
-        "Lisbon"
+        "Lisbon",
+        "Madalena"
       ]
     }
   }

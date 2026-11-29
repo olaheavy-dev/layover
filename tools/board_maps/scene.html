@@ -78,15 +78,19 @@ async function main() {
   const at = key => data.places[key];
 
   const view = Object.assign({}, scene.view, NARROW ? scene.view390 : {});
+  // The board puts a panel over the left 432 px of the wide image and a sheet over the bottom half of the narrow one,
+  // so the camera keeps everything in the part that stays visible.
+  const padding = (NARROW ? (scene.view390 || {}).padding : scene.view.padding) || (NARROW ? { top: 60, bottom: 430, left: 40, right: 40 } : { top: 110, bottom: 70, left: 470, right: 70 });
   const camera = { style: "https://tiles.openfreemap.org/styles/liberty", container: "map", attributionControl: false, interactive: false, fadeDuration: 0 };
   if (view.bounds) {
     camera.bounds = view.bounds;
-    camera.fitBoundsOptions = { padding: view.padding || (NARROW ? { top: 90, bottom: 60, left: 30, right: 30 } : { top: 110, bottom: 70, left: 70, right: 70 }) };
+    camera.fitBoundsOptions = { padding };
   } else {
     camera.center = Array.isArray(view.center) ? view.center : at(view.center);
     camera.zoom = NARROW ? view.zoom - 0.7 : view.zoom;
   }
   const map = new maplibregl.Map(camera);
+  if (!view.bounds) map.jumpTo({ center: camera.center, zoom: camera.zoom, padding });
 
   const arcPoints = {};
   const bendOf = (id, a) => (scene.arcs || []).find(x => x.id === id && x.bend !== undefined)?.bend ?? a.bend;
@@ -94,6 +98,8 @@ async function main() {
 
   map.on("style.load", () => {
     for (const id of HIDDEN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+    // The airport label and its icon (for example "Lisbon Airport").
+    for (const l of map.getStyle().layers) if (l["source-layer"] === "aerodrome_label") map.setLayoutProperty(l.id, "visibility", "none");
     const hide = (scene.hideLabels || (scene.pins || []).filter(p => p.kind === "photo" || p.kind === "plain").map(p => p.name).concat((scene.pins || []).filter(p => p.kind === "airport").map(p => p.sub)))
       .flatMap(n => [n, ...(LABEL_ALIASES[n] || [])]);
     if (hide.length) {
