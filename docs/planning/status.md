@@ -39,7 +39,8 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 
 - **#140, merged in #145:** `.pnpm-store/` is git-ignored, so `git add .` can't commit pnpm's package store (owner: "Fix here + upstream issue (Recommended)"). Template candidate; upstreaming is #143.
 - **#138, merged in #146:** `tools/check_numeric_tests.py` fails a listed numeric test file that has no `test_` functions (`<file>: no tests found`), the same as the website check.
-- **#139, in #148:** `make check` and `make check-fast` format-check and lint `tools/*.mjs` (`make check-tools-js`) with the website's own Prettier and ESLint, in place, and a small `tools/eslint.config.mjs`; no new dependency (owner: "Prettier + ESLint in place (Recommended)").
+- **#139, merged in #148:** `make check` and `make check-fast` format-check and lint `tools/*.mjs` (`make check-tools-js`) with the website's own Prettier and ESLint, in place, and a small `tools/eslint.config.mjs`; no new dependency (owner: "Prettier + ESLint in place (Recommended)").
+- **#133, PR to follow:** the proxy's 504 test ("answers 504 when the backend is too slow") runs on fake timers, with no real wait: `forward` in `proxy.ts` makes its own timer, as `timeout.ts` does. A new test pins that a caller's cancel is still a 502, not a 504. Upstream issue #149 (owner: "Fix here + upstream issue (Recommended)").
 
 ## The build step 1 gate (#106, merged in #112)
 
