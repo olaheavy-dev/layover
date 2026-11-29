@@ -21,6 +21,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0013](0013-microsoft-agent-framework.md) | Agent framework: Microsoft Agent Framework, in Python | Accepted |
 | [0014](0014-hosting-and-database.md) | Hosting: a shared DigitalOcean server in London, with the database in Neon | Accepted |
 | [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted |
+| [0016](0016-langsmith-check-at-first-use.md) | The LangSmith check happens before Layover first sends anything to LangSmith | Accepted |
 
 ## Register
 

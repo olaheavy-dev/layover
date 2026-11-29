@@ -1,6 +1,6 @@
 # 0013. Agent framework: Microsoft Agent Framework, in Python
 
-Status: Accepted (22 Nov 2026). Supersedes point 2 of [0005](0005-python-and-langgraph.md); its point 1 (Python) stands. Changes how these are built, not what they chose: [0007](0007-agent-design.md) point 2 (booking) and point 3 (parallel research, kept by [0012](0012-agent-team.md) point 1), 0012 point 1 (the agent team), and how [0009](0009-tools-as-mcp-servers.md) connects tools.
+Status: Accepted (22 Nov 2026). Supersedes point 2 of [0005](0005-python-and-langgraph.md); its point 1 (Python) stands. The timing of point 5's LangSmith check is changed by [0016](0016-langsmith-check-at-first-use.md). Changes how these are built, not what they chose: [0007](0007-agent-design.md) point 2 (booking) and point 3 (parallel research, kept by [0012](0012-agent-team.md) point 1), 0012 point 1 (the agent team), and how [0009](0009-tools-as-mcp-servers.md) connects tools.
 
 ## Context
 

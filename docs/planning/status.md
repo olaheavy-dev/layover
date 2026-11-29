@@ -79,7 +79,7 @@ None. Owner decisions still open, needed later:
 - How long a working trip link and a shared trip link last (before step 7).
 - The cost-cap figures, after step 4 measures a whole trip's cost.
 - The vector database (step 3). Hosting and the database are decided ([0014](../decisions/0014-hosting-and-database.md)); Neon's plan, region and cost, deployment, backups and the trace destination are settled in step 7's plan.
-- Before build step 2's first model call: the owner accepts Anthropic's terms and data retention (see Owner to-dos). Prices were confirmed on Anthropic's pricing page on 29 Nov 2026 and the plan records them. LangSmith stays off in step 2 (traces go to Aspire only), so its region, retention and terms wait for step 3's plan, before MAF's sensitive-data setting is turned on ([0013](../decisions/0013-microsoft-agent-framework.md) point 5).
+- Before build step 2's first model call: the owner accepts Anthropic's terms and data retention (see Owner to-dos). Prices were confirmed on Anthropic's pricing page on 29 Nov 2026 and the plan records them. LangSmith stays off in step 2 (traces go to Aspire only); its region, retention and terms are checked before Layover first sends anything to it or turns on MAF's sensitive-data setting ([0016](../decisions/0016-langsmith-check-at-first-use.md), changing 0013 point 5's timing).
 - Build step 4: Layover's own token figures for the agent team against the single-agent baseline (`TRIP-01`); any outside figure quoted before then cites its source.
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
