@@ -22,6 +22,20 @@
 .shared-head__act { margin-top: var(--space-2); }
 @media (min-width: 40rem) { .shared-head__title { font-size: var(--font-size-3xl); } }
 
+/* The shared trip's map is a banner at the top of the page, not a floating panel. The picture is cropped to the stops. */
+.canvas.page > .trip-map { display: block; position: relative; height: 20rem; overflow: hidden; background: var(--color-bg-tertiary); }
+.canvas.page > .trip-map > img { object-position: 50% 8%; }
+@media (min-width: 40rem) {
+  .canvas.page > .trip-map {
+    width: min(100% - 2 * var(--space-6), var(--max-width-canvas));
+    margin: var(--space-4) auto 0;
+    border-radius: var(--border-radius-lg);
+  }
+  .canvas.page > .trip-map > img { object-position: 50% 53%; }
+}
+.canvas.page > .trip-map .trip-map__note { top: var(--space-2); left: var(--space-2); right: auto; }
+.canvas.page > .trip-map .trip-map__credit { top: auto; bottom: var(--space-2); right: var(--space-2); max-width: calc(100% - 2 * var(--space-2)); }
+
 /* ---------- Notice in the chat (limit reached) ---------- */
 .notice { display: flex; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-status-warning); border-radius: var(--border-radius-md); background: var(--color-bg-secondary); line-height: var(--line-height-snug); }
 .notice p + p { margin-top: var(--space-2); }

@@ -562,7 +562,7 @@ img {
 /* ---------- One-figure fact as a row ---------- */
 .fact-row {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
   padding-block: var(--space-3);
@@ -570,17 +570,33 @@ img {
 }
 .fact-row:last-child { border-bottom: 0; }
 .fact-row__label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex: 0 1 45%;
+  min-width: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
+.fact-row__label .deco { height: 2.25rem; margin-left: 0; }
 .fact-row__value {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-1);
+  flex: 1 1 0;
   min-width: 0;
   text-align: right;
 }
+.fact-row__value p { margin: 0; }
+/* The headline figure is a row value, not the big card figure. */
+.fact-row__value .figure {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-snug);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.fact-row__value .figure .approx { font-size: var(--font-size-sm); }
+.fact-row__value .figure__unit { font-size: var(--font-size-sm); margin-top: var(--space-1); }
 .fact-row__value strong,
 .fact-row__figure { font-weight: var(--font-weight-bold); }
 
