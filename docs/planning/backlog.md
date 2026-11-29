@@ -42,6 +42,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 73 | #131 | `guard-bash.py` docstring says a bare push from a feature branch is allowed; the code refuses it | Build 2 | `noticed` in the pre-push review of the PR for #130; template candidate |
 | 74 | #133 | `proxy.test.ts` "answers 504 when the backend is too slow" waits on a real timer | Build 2 | `noticed` in the pre-push review of #117; template candidate |
 | 75 | #135 | Upstream "never reuse a running server" to house-template-nextjs | Build 2 | `noticed` in the fix for #97; template candidate |
+| 76 | #138 | The Python numeric-test check passes a listed file with no tests | Build 2 | `noticed` in the pre-push review of #111 |
+| 77 | #139 | No check lints or formats the JavaScript files in `tools/` | Build 2 | `noticed` in the pre-push review of #111 |
+| 78 | #140 | `.pnpm-store/` at the repository root is not git-ignored | Build 2 | `noticed` in the pre-push review of #111; template candidate |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |

@@ -24,7 +24,7 @@ describe("formatMoney", () => {
 
   it("never rounds: the exact figure is shown as given", () => {
     // Working: 78200 / 100 = 782 remainder 0. 78249 / 100 = 782 remainder 49, kept, not rounded.
-    // Source: the contract's MoneyValue (integer minor units); no rounding rule applies to a display.
+    // Source: the contract's MoneyValue (integer minor units); the frontend never rounds money (the header note in format.ts).
     expect(formatMoney({ amount_minor: 78200, currency: "GBP" })).toBe("£782");
     expect(formatMoney({ amount_minor: 78249, currency: "GBP" })).toBe("£782.49");
   });
@@ -44,7 +44,8 @@ describe("formatMoney", () => {
   it("uses the currency's own symbol, or its code with a space", () => {
     // Working: 2100 / 100 = 21 remainder 0. CHF has no one-character symbol in en-GB.
     // Source: the contract's MoneyValue (integer minor units); currencies.json (EUR has 2 decimals);
-    // the symbols are the en-GB data of the JavaScript Intl API.
+    // the symbols, and CHF's two decimal places (CHF is not in currencies.json), are the en-GB data of
+    // the JavaScript Intl API.
     expect(formatMoney({ amount_minor: 2100, currency: "EUR" })).toBe("€21");
     expect(formatMoney({ amount_minor: 1000, currency: "CHF" })).toBe("CHF 10");
   });

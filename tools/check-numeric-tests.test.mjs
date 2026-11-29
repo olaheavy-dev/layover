@@ -91,4 +91,48 @@ describe("group", () => {
     const problems = check(root, ["t/none.test.ts"]);
     assert.deepEqual(problems, ["t/none.test.ts: missing (numeric tests must exist)"]);
   });
+
+  it("checks modifier forms of it and test", () => {
+    const problems = run(`
+it.concurrent("c", () => {});
+it.only("o", () => {});
+it.skip("s", () => {});
+test.fails("f", () => {});
+it.skipIf(true)("k", () => {});
+test.for([1])("for %s", () => {});
+it.each\`
+  a
+  \${1}
+\`("tagged %s", () => {});
+`);
+    assert.equal(problems.length, 14);
+    for (const name of ["c", "o", "s", "f", "k", "for %s", "tagged %s"]) {
+      assert.ok(problems.some((p) => p.includes(` ${name} has no 'Working:'`)), name);
+    }
+  });
+
+  it("ignores labels in a string literal or the test name", () => {
+    const problems = run(`
+it("Working: Source: in the name", () => {
+  const s = "Working: Source: in a string";
+  expect(s).toBe(s);
+});
+`);
+    assert.equal(problems.length, 2);
+  });
+
+  it("accepts labels in a block comment", () => {
+    const problems = run(`
+it("adds", () => {
+  /* Working: 1 + 1 = 2. Source: arithmetic. */
+  expect(1 + 1).toBe(2);
+});
+`);
+    assert.deepEqual(problems, []);
+  });
+
+  it("fails when a listed file has no tests", () => {
+    const problems = run(`// Working: Source: nothing here\n`);
+    assert.deepEqual(problems, ["t/money.test.ts: no tests found"]);
+  });
 });
