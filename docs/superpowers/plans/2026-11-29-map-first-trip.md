@@ -83,7 +83,6 @@
   | `stay-belem` | Sample Hotel Belém icon pin |
   | `stay-skipped` | Centre pin "Centre of Lisbon" |
   | `day1` | Hotel Alfama → 1 Castelo de São Jorge → 2 Miradouro de Santa Luzia, numbered pins and a route line |
-  | `shared` | `lisbon-city` with the day 1 and day 2 stops, with no hotel pin and no arc |
 
 - [ ] **Step 4: Run `make check`.** Expected: PASS.
 - [ ] **Step 5: Commit** `docs: sample positions, fares and scenes for the map-first boards`.
@@ -238,7 +237,7 @@ def test_screen_without_workspace_needs_no_map(self) -> None:
   | `stay-skipped` | `stay-skipped` |
   | `nav-desktop-days` | `day1` |
   | `place-below` | `lisbon-city` |
-  | `shared-trip` | `shared` |
+  | `shared-trip` | `lisbon-chosen` |
   | every other trip screen (`trip-lisbon*`, `place-*`, `nav-*`, `booking-*`, `chat-*`, `edge-*`) | `lisbon-chosen` |
 
 - [ ] **Step 2: Insert the markup.** A small one-off script in the scratchpad, not committed, inserts Task 4's markup with each screen's scene, alt text and note. Read three changed screens in full to check the result.
@@ -307,7 +306,7 @@ def test_screen_without_workspace_needs_no_map(self) -> None:
   - **Section index:** add "Getting there". Say what the map shows for each section (spec, Rules 9 and "Map scenes").
   - **Component reuse map:** rows in the panel; compact cards and the shared trip unchanged.
   - **The phone sheet.**
-  - **The shared trip:** no airport arc and no hotel pin unless the share tick box includes them. The tick box's line now names them too. Its wording goes to the owner's copy review.
+  - **The shared trip:** shows the airport arc and the hotel pin and names them in the text, like the traveller's own view (owner's reversal, 29 Nov 2026). The tick box covers only the budget and who is travelling.
 - [ ] **Step 3: The register.** One line for each owner choice in the spec's table, with its default, the owner's answer and the reason.
 - [ ] **Step 4: Tasks, backlog and status.**
   - `TASKS.md`: a "Map-first trip (#165)" section, ticked.

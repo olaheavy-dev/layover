@@ -90,9 +90,7 @@ The order of the key facts is the agent's call. Cost and fares come first becaus
 
 Budget and travellers on a shared trip: the "Share trip" step has a tick box "Include my budget and who's travelling", off by default. Without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
 
-The shared map (owner: "Hide them by default (Recommended)", 29 Nov 2026): it shows no home airport arc and no hotel pin unless the traveller ticks to include them. The same tick box covers them, so its line now names the budget, the travellers, the airport and the hotel. Its wording goes to the owner's copy review. Without the tick, the shared map shows the place and the compared or chosen places only.
-
-The text hides them too (owner: "Yes, hide them in text too (Recommended)", 29 Nov 2026): without the tick, the shared copy has no "From" airport chip, no "from" airport on the fare line, no Stay section and no hotel name, and each day says "Days start from the centre of Lisbon".
+The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling.
 
 ### How Layover works (`/how-it-works`)
 
@@ -186,7 +184,7 @@ The owner chose "Yes, one page (Recommended)":
 | Component | Used on | Differences |
 |---|---|---|
 | Top bar | Every screen | The shared trip has no "Share trip". "How it works" has no trip name |
-| Canvas, the map and its section index | Working trip, shared trip | Shared: read only, with no Edit, Choose or Add actions; the map is a banner at the top, with no home airport arc and no hotel pin unless the share tick box includes them |
+| Canvas, the map and its section index | Working trip, shared trip | Shared: read only, with no Edit, Choose or Add actions; the map is a banner at the top, with the home airport arc and the hotel pin as in the traveller's own view |
 | Rows | The trip panel (one-figure facts) | The chat's compact cards and the shared trip page keep their card look. The cost estimate keeps its source labels on its breakdown lines |
 | Widgets | Chat (inline or compact), the trip panel, shared trip | In the panel, rich widgets keep their structure without the card frame. Below 1280 px, a widget that is also on the canvas shows in the chat as a compact card that opens it in the Trip tab. A widget that lives only in the chat (a side answer not added to the trip, or `web_results`) shows in full inline, so that it stays readable without the canvas |
 | Source and age label | Every widget | The shared trip adds "as of" with the share date |

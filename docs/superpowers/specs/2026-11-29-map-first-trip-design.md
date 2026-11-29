@@ -25,7 +25,7 @@ All of these were made on 29 Nov 2026 in prompt windows, after whole-screen samp
 | Phone | "A. Sheet over the map (Recommended)" | The trip slides up over the map: peek, half and full |
 | Breakpoint | "1280 px (Recommended)" | From 1280 px, the chat, panel and map sit side by side. Below that, the Chat and Trip tabs, with the sheet over the map |
 | Strip dates | "Only once dates are given (Recommended)" | With exact dates, the strip shows those days and up to 3 days either side. With only a month, there is no strip |
-| Shared trip | "Hide them by default (Recommended)" | No home-airport arc and no hotel pin, unless the traveller ticks to include them |
+| Shared trip | "Show on map and in text (Recommended)", after first choosing "Hide them by default (Recommended)" | Superseded by the owner's reversal on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose". The shared trip shows the home airport and the hotel on the map and in the text, like the traveller's own view. The tick box covers only the budget and who is travelling |
 | Board maps | "Screenshots of real tiles (Recommended)" | Committed images of the Liberty map, each one registered |
 
 ## Rules
@@ -74,7 +74,7 @@ These come from the design review and the existing rules (decision 0011, the bri
 - a day route with a stop that has no coordinates;
 - the hotel skipped (centre pin);
 - reduced motion (the plane at the end);
-- the shared trip without the airport and the hotel.
+- the shared trip with the airport and the hotel, as in the traveller's own view.
 
 ## Out of scope
 

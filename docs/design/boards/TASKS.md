@@ -50,7 +50,7 @@ The trip screen opens on a map with the trip in a panel over it ([spec](../../su
 
 - [x] **Real map pictures** of OpenFreeMap's Liberty style, each registered in `docs/assets/README.md` with its credit; kept after the terms question (owner: "Accept as is").
 - [x] **The trip screens rebuilt:** the map as the base, the panel with rows for one-figure facts, the section index at the top of the panel, the phone sheet.
-- [x] **New states:** panel open and closed; the map can't load; no airport (no arc); Compare with no place chosen (three arcs); dates given (the strip, with a "Not known" date); a month only (no strip, with the chat offer); a day route with a stop that has no coordinates; the hotel skipped (centre pin); reduced motion; the shared trip without the airport and the hotel.
+- [x] **New states:** panel open and closed; the map can't load; no airport (no arc); Compare with no place chosen (three arcs); dates given (the strip, with a "Not known" date); a month only (no strip, with the chat offer); a day route with a stop that has no coordinates; the hotel skipped (centre pin); reduced motion.
 - [x] **Checks:** `tools/check_boards.py` and the contrast check cover the new pages.
 - [x] **Documents:** the brief, the information architecture and the register match the boards.
 

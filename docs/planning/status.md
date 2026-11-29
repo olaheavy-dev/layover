@@ -24,7 +24,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#165, the map-first trip screen:** in progress on branch `docs/map-first-trip`; PR next. The boards, sample data, map pictures, brief, information architecture and register change to the map-first design (owner, 29 Nov 2026: "this design is much better"; the 20 map screenshots are kept: "Accept as is"). The owner reviews the new wording (the share tick box line, the strip's "Lowest" and "Not known" wording, and "8 facts ready").
+- **#165, the map-first trip screen:** in progress on branch `docs/map-first-trip`; PR next. The boards, sample data, map pictures, brief, information architecture and register change to the map-first design (owner, 29 Nov 2026: "this design is much better"; the 18 map screenshots are kept: "Accept as is"). The owner reviews the new wording (the share tick box line, the strip's "Lowest" and "Not known" wording, and "8 facts ready").
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
