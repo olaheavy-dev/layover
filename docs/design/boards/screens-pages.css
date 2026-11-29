@@ -3,7 +3,7 @@
 
 /* ---------- Page screens: one column, no chat ---------- */
 .app--page { grid-template-rows: auto auto minmax(0, 1fr); }
-@media (min-width: 64rem) { .app--page { grid-template-rows: auto minmax(0, 1fr); } }
+@media (min-width: 80rem) { .app--page { grid-template-rows: auto minmax(0, 1fr); } }
 .subbar--only { justify-content: flex-end; }
 .canvas.page { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
 
