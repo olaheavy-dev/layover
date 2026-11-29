@@ -21,7 +21,7 @@ Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 20
 ## Open pull requests
 
 - **#136** (the owner's): registers the Claude GitHub App installation in the register.
-- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165, a major update because it is a `0.x` minor bump) merged after its release notes were read and Codex reviewed it. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) fails `make check` and stays the tracker for #71: review it as a major update once it turns green. #124 (the backend's minor and patch group) was replaced by #150 when Dependabot regrouped it after #125 merged.
+- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165, a major update because it is a `0.x` minor bump) merged after its release notes were read and Codex reviewed it. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) fails `make check` and stays the tracker for #71: review it as a major update once it turns green. #124 (the backend's minor and patch group) was closed by Dependabot on 29 Nov 2026 after #125 merged ("Looks like these dependencies are updatable in another way") and replaced by #150.
 
 ## The first ticket batch (29 Nov 2026)
 

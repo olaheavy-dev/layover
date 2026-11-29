@@ -261,7 +261,7 @@ requires-dist = [
     { name = "alembic", marker = "extra == 'db'", specifier = ">=1.20.1" },
     { name = "boto3", marker = "extra == 'storage'", specifier = ">=1.43.118" },
     { name = "fastapi", extras = ["standard-no-fastapi-cloud-cli"], specifier = ">=0.165.0,<0.166" },
-    { name = "holidays", specifier = ">=0.108" },
+    { name = "holidays", specifier = ">=0.109" },
     { name = "langchain", marker = "extra == 'langchain'", specifier = ">=1.4.7" },
     { name = "langchain-anthropic", marker = "extra == 'langchain'", specifier = ">=1.7.6" },
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.7.0" },
