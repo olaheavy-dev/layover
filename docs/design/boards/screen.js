@@ -62,6 +62,12 @@
     // again and moves focus back to x.
     var closeButton = document.querySelector(".panel__close");
     var openButton = document.querySelector(".trip-map__open");
+    // Opens the trip panel again. "Open your trip", "View trip" and a card's "View" link all call it,
+    // so a closed panel never hides the trip they point to.
+    var openTripPanel = function () {
+      if (workspace) { workspace.removeAttribute("data-panel"); }
+      if (openButton) { openButton.hidden = true; }
+    };
     if (workspace && closeButton && openButton) {
       closeButton.addEventListener("click", function () {
         workspace.setAttribute("data-panel", "closed");
@@ -69,8 +75,7 @@
         openButton.focus();
       });
       openButton.addEventListener("click", function () {
-        workspace.removeAttribute("data-panel");
-        openButton.hidden = true;
+        openTripPanel();
         closeButton.focus();
       });
     }
@@ -90,6 +95,7 @@
     // "View trip" on the trip strip and "View in trip" on a compact card open the Trip tab.
     Array.prototype.forEach.call(document.querySelectorAll("[data-goto-tab]"), function (b) {
       b.addEventListener("click", function () {
+        openTripPanel();
         showView(b.getAttribute("data-goto-tab"));
         var tab = document.getElementById("tab-" + b.getAttribute("data-goto-tab"));
         if (tab) { tab.focus(); }
@@ -97,6 +103,7 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function (b) {
       b.addEventListener("click", function () {
+        openTripPanel();
         showView("trip");
         // The widget may be missing when its section is folded: fall back to the section
         // named in data-goto-section (its folded row), and never throw.
