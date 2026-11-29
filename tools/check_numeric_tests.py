@@ -2,6 +2,7 @@
 """Check Layover's numeric code against the test-first skill (.claude/skills/test-first/).
 
 Fails when:
+- a listed numeric test file has no test function at all (`<file>: no tests found`);
 - a test function (name starting `test_`) in backend/tests/test_money.py, or in any file listed in
   NUMERIC_TEST_FILES, has no docstring with both "Working:" and "Source:" (a hand-worked expected
   value with its source, AGENTS.md);
@@ -54,12 +55,16 @@ def check_tests(path: Path, problems: list[str]) -> None:
     tree = parse(path, problems)
     if tree is None:
         return
+    count = 0
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            count += 1
             doc = ast.get_docstring(node) or ""
             for label in ("Working:", "Source:"):
                 if label not in doc:
                     problems.append(f"{path}:{node.lineno}: {node.name} has no '{label}' in its docstring")
+    if count == 0:
+        problems.append(f"{path}: no tests found")
 
 
 def check_no_float_in_money_module(path: Path, problems: list[str]) -> None:
