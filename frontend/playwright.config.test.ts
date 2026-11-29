@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // of its two web servers (the backend, then the website) may reuse a server already running.
 async function reuseSettings(env: { CI: string; PW_REUSE_SERVER?: string }) {
   vi.stubEnv("CI", env.CI);
-  vi.stubEnv("PW_REUSE_SERVER", env.PW_REUSE_SERVER ?? "");
+  // undefined removes the variable, so "not set" is a case of its own.
+  vi.stubEnv("PW_REUSE_SERVER", env.PW_REUSE_SERVER);
   vi.resetModules();
   const { default: config } = await import("./playwright.config");
   const servers = config.webServer;

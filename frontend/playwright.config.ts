@@ -8,8 +8,8 @@ const API_PORT = 8100;
 // image, the one place screenshots are compared, because fonts and rendering differ by machine.
 const BROWSER_SERVER = process.env.PLAYWRIGHT_BROWSER_SERVER;
 // A run starts its own servers and never tests one that is already running (#97): another
-// worktree's servers, or an old build, would pass or fail for the wrong code. A busy port fails
-// with Playwright's "already used" error instead. Set PW_REUSE_SERVER=1 to reuse servers you
+// worktree's servers, or an old build, would pass or fail for the wrong code. A busy port makes
+// the run fail instead. Set PW_REUSE_SERVER=1 to reuse servers you
 // started on purpose; CI never reuses, even then.
 const REUSE = !CI && process.env.PW_REUSE_SERVER === "1";
 
