@@ -6,7 +6,8 @@
 // with its source, AGENTS.md). A listed file that is missing, or has no tests, is a failure too.
 //
 // It mirrors tools/check_numeric_tests.py for the backend. Limit: it reads the syntax only, so it
-// can't tell that a working is right. It loads the TypeScript compiler from frontend/node_modules, so
+// can't tell that a working is right, and it does not see a renamed copy of `test` (`const myTest =
+// test.extend({...})`). It loads the TypeScript compiler from frontend/node_modules, so
 // run `pnpm --dir frontend install` first (make install does).
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -35,14 +36,12 @@ function rootName(expr) {
 }
 
 // True for the call that holds a test's name and function: `it("n", fn)`, `it.skip("n", fn)`,
-// `it.each(table)("n", fn)` and so on. The inner `it.each(table)` has no function argument, so it
-// is not counted a second time.
+// `it.each(table)("n", fn)` and so on. A call that is itself the callee of another call (the inner
+// `it.each(table)` or `it.skipIf(c)`) is not counted a second time. A function passed by name
+// (`it("n", checkEur)`) counts too, and fails because it has no comments inside.
 function isTestCall(node) {
-  return (
-    ts.isCallExpression(node) &&
-    TEST_NAMES.has(rootName(node.expression)) &&
-    node.arguments.some((a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a))
-  );
+  if (!ts.isCallExpression(node) || !TEST_NAMES.has(rootName(node.expression))) return false;
+  return !(ts.isCallExpression(node.parent) && node.parent.expression === node);
 }
 
 // The text of the comments inside a node (not strings, not names).

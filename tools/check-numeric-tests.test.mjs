@@ -135,4 +135,14 @@ it("adds", () => {
     const problems = run(`// Working: Source: nothing here\n`);
     assert.deepEqual(problems, ["t/money.test.ts: no tests found"]);
   });
+
+  it("reports a test whose function is passed by name", () => {
+    const problems = run(`
+it("converts EUR", checkEur);
+`);
+    assert.deepEqual(problems, [
+      "t/money.test.ts:2: converts EUR has no 'Working:'",
+      "t/money.test.ts:2: converts EUR has no 'Source:'",
+    ]);
+  });
 });
