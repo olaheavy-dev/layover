@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 29 Nov 2026, end-of-session overwrite (the first ticket batch in the agent sandbox: #117, #97 and #111); updated during the second ticket batch.
+Last updated: 29 Nov 2026, end-of-session overwrite (the second ticket batch in the agent sandbox: #140, #138, #139, #133 and three Dependabot PRs).
 
 ## Stage
 
@@ -11,6 +11,8 @@ Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
 FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stays on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
+
+Dependency updates on 29 Nov 2026: seven action pins (#144, which replaced #122); the backend's minor and patch group (#150, which replaced #124), with `holidays` 0.109 recorded in `holidays_release.json` and its floor raised to `>=0.109`, and `langsmith` 0.16.0, whose release notes show no change the backend uses.
 
 Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1 and pytest-recording 0.15.0 (#102); the app host's TypeScript 7 and Node types 26 (#100). #101 and #103 were closed and held for #71, like #60.
 
@@ -23,7 +25,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 ## Open pull requests
 
 - **#136** (the owner's): registers the Claude GitHub App installation in the register.
-- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165) counts as a major update (a `0.x` minor bump): its release notes were read in the PR, and it merges only after Codex reviews its latest commit. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) and #124 (the backend's minor and patch group) fail `make check`. #123 stays the tracker for #71: review it as a major update once it turns green. #124 counts as major too (`holidays` 0.109 and `langsmith` 0.15) and needs its failure read first.
+- **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
 
@@ -37,11 +39,15 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 
 ## The second ticket batch (29 Nov 2026)
 
-Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/0015-unattended-ticket-batches.md)).
+Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/0015-unattended-ticket-batches.md)). The owner chose the scope and the approach in one prompt window ("All four + Dependabot (Recommended)"); every plan was written first, then each item was built and merged one at a time. Each had a fresh-context pre-push review, and Codex found no issues on the last commit of any of them.
 
 - **#140, merged in #145:** `.pnpm-store/` is git-ignored, so `git add .` can't commit pnpm's package store (owner: "Fix here + upstream issue (Recommended)"). Template candidate; upstreaming is #143.
 - **#138, merged in #146:** `tools/check_numeric_tests.py` fails a listed numeric test file that has no `test_` functions (`<file>: no tests found`), the same as the website check.
-- **#139, in #148:** `make check` and `make check-fast` format-check and lint `tools/*.mjs` (`make check-tools-js`) with the website's own Prettier and ESLint, in place, and a small `tools/eslint.config.mjs`; no new dependency (owner: "Prettier + ESLint in place (Recommended)").
+- **#139, merged in #148:** `make check` and `make check-fast` format-check and lint `tools/*.mjs` (`make check-tools-js`) with the website's own Prettier and ESLint, in place. `tools/eslint.config.mjs` uses ESLint's recommended rules and Node globals, loaded through ESLint's own install, so no dependency was added (owner: "Prettier + ESLint in place (Recommended)").
+- **#133, merged in #151:** the proxy's 504 test runs on fake timers, with no real wait: `forward` in `proxy.ts` makes its own timer, as `timeout.ts` does, and clears it when the call fails. A new test pins that a caller's cancel is still a 502, not a 504. Upstream issue #149 (owner: "Fix here + upstream issue (Recommended)").
+- **Dependabot:** #144 (seven action pins, which replaced #122) merged on green checks. #125 (FastAPI 0.165) and #150 (the backend's minor and patch group, which replaced #124) counted as major updates (`0.x` minor bumps): their release notes were read and summarised in the PR, and each merged after a Codex review (owner: "Fix if small, else stop (Recommended)"; no change was needed).
+- **New `noticed` issues:** #143 (upstream the `.pnpm-store/` ignore), #147 (`tools/__pycache__/` is not git-ignored) and #149 (upstream the proxy's own timer).
+- **What the reviews caught before the push:** a register line that stated a wider rule than the owner was asked (narrowed to #140 and #133); the ESLint config missing the recommended rules the plan asked for; wrong wording of FastAPI's form limits ("off unless configured": Starlette's defaults apply); and the holidays and langsmith release notes not recorded in `third-party.md`.
 
 ## The build step 1 gate (#106, merged in #112)
 
@@ -63,9 +69,10 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 1. **Build plan 2** ("Chat, intents and the brief"): brainstorm, then the plan, which fixes the data contract first. Its first PR changes the template answer `llm: none` to `llm: maf` (0013 point 1).
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
-4. **Template candidates** (labelled `template-candidate`, Build 2): offer them to house-template-base in one batch.
-5. **Watch for upstream support (#71):** OpenTelemetry SDK 3, ESLint 10, TypeScript 7; jsdom 31 moves with that batch.
-6. **Watch: the app host's `vscode-jsonrpc` hold (#100).** The app host moved to TypeScript 7 and Node types 26 on 23 Nov 2026, separately from the website's upgrades in #71. `vscode-jsonrpc` stays on 8.x, and Dependabot ignores its major versions, because Aspire 17's generated transport imports `vscode-jsonrpc/node.js`, which version 10 doesn't export (`aspire run` fails at start-up). Lift the hold when Aspire's generated code supports version 10.
+4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143 and #149): offer them to the template layers in one batch.
+5. **Small Build 2 tickets left for a later batch:** #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #82 waits for the brief contract in build plan 2; #131 is in `.claude/hooks/`, owner-only.
+6. **Watch for upstream support (#71):** OpenTelemetry SDK 3, ESLint 10, TypeScript 7; jsdom 31 moves with that batch.
+7. **Watch: the app host's `vscode-jsonrpc` hold (#100).** The app host moved to TypeScript 7 and Node types 26 on 23 Nov 2026, separately from the website's upgrades in #71. `vscode-jsonrpc` stays on 8.x, and Dependabot ignores its major versions, because Aspire 17's generated transport imports `vscode-jsonrpc/node.js`, which version 10 doesn't export (`aspire run` fails at start-up). Lift the hold when Aspire's generated code supports version 10.
 
 ## Blockers
 
@@ -104,4 +111,8 @@ None. Owner decisions still open, needed later:
   - The sandbox token can't read code-scanning, Dependabot or secret-scanning alerts (HTTP 403), so the merge rule's alert check rested on the PR's own CodeQL and Dependency review checks plus gitleaks, not on the alert lists. Give the token read access to security alerts, or record that the PR checks are enough.
   - Worktrees outside `/workspace` are refused, so the batch worked in the main checkout one branch at a time. A git-ignored worktree folder inside the repository (for example `.worktrees/`) would allow the usual worktree step.
   - The push hook refuses any redirect on `git push` (for example `2>&1`); only the bare form works.
+  - Second batch: the network proxy refuses eslint.org and prettier.io, so the ESLint and Prettier behaviour for #139 was checked against the installed versions and test runs, not the official pages (said in PR #148). fastapi.tiangolo.com, pypi.org and github.com release pages were reachable.
+  - Second batch: when an agent's working directory is a subfolder (for example `frontend/`), the stop hook's `make check-fast` fails with "No rule to make target". The hook should run from the repository root.
+  - Second batch: Dependabot closes a group PR and opens a new one when an earlier merge changes the lock file or a rebase is asked for (#122 became #144, #124 became #150). A batch plan should name the group, not the PR number.
+  - Second batch: updating a reviewed PR's branch from `main` makes a new head commit, so Codex has to review again before the merge (#146). Merging PRs in an order that keeps the next one up to date saves a round.
 - Template updates: add `TEMPLATE_UPDATE_TOKEN` to the `template-update` environment in the repository settings (a fine-grained token with contents and pull-requests write on this repository). Without it, template updates arrive as an issue instead of a pull request.

@@ -49,9 +49,9 @@ def test_portugal_may_2027() -> None:
     label = result.sources[0]
     assert label.status == "cached"
     assert label.source == "holidays (Python library)"
-    assert label.data_date == date(2026, 11, 2)  # the release date in holidays_release.json
+    assert label.data_date == date(2026, 11, 17)  # the release date in holidays_release.json
     # the label links the release page a person can read, not the raw JSON that was read
-    assert str(label.source_url) == "https://pypi.org/project/holidays/0.108/"
+    assert str(label.source_url) == "https://pypi.org/project/holidays/0.109/"
 
 
 def test_country_without_data() -> None:

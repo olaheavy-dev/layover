@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  server.closeAllConnections(); // the slow-backend test leaves one open
+  server.closeAllConnections(); // a test that leaves a connection open must not hang the close
   return new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -160,13 +160,68 @@ describe("the API proxy", () => {
     expect(await response.json()).toMatchObject({ status: 502, title: "Bad Gateway" });
   });
 
-  it("answers 504 when the backend is too slow", async () => {
-    answer = () => {}; // never answers
-    const response = await forward(new Request("http://frontend.test/api/v1/me"), ["v1", "me"], {
-      baseUrl,
-      credentials: {},
-      timeoutMs: 50,
+  // A backend that accepts the call and never answers: it settles only when the signal aborts.
+  const hung: typeof fetch = (_input, init) =>
+    new Promise<Response>((_, reject) => {
+      init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
     });
-    expect(response.status).toBe(504);
+
+  // Records, without waiting, whether the call has settled and with what.
+  function trackCall(options: { timeoutMs: number; signal?: AbortSignal }) {
+    const outcome: { settled: boolean; response?: Response } = { settled: false };
+    forward(
+      new Request("http://frontend.test/api/v1/me", { signal: options.signal }),
+      ["v1", "me"],
+      {
+        baseUrl: "http://backend.test",
+        credentials: {},
+        fetch: hung,
+        timeoutMs: options.timeoutMs,
+      },
+    ).then((response) => {
+      outcome.settled = true;
+      outcome.response = response;
+    });
+    return outcome;
+  }
+
+  // Fake timers, so these tests move the clock by hand and never wait on real time (#133).
+  describe("when the backend never answers", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("is still waiting 1 ms before the time is up", async () => {
+      const outcome = trackCall({ timeoutMs: 50 });
+
+      await vi.advanceTimersByTimeAsync(49);
+      expect(outcome.settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(outcome.settled).toBe(true);
+    });
+
+    it("answers 504 when the backend is too slow", async () => {
+      const outcome = trackCall({ timeoutMs: 50 });
+
+      await vi.advanceTimersByTimeAsync(50);
+      // Checked now, not awaited: a late timer fails here at once instead of hanging.
+      expect(outcome.settled).toBe(true);
+      expect(outcome.response?.status).toBe(504);
+    });
+
+    it("answers 502, not 504, when the caller cancels", async () => {
+      const controller = new AbortController();
+      const outcome = trackCall({ timeoutMs: 50, signal: controller.signal });
+
+      controller.abort(new DOMException("Cancelled by the caller.", "AbortError"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outcome.settled).toBe(true);
+      expect(outcome.response?.status).toBe(502);
+    });
   });
 });

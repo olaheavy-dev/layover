@@ -88,6 +88,17 @@ export async function forward(
   }
   for (const [name, value] of Object.entries(credentials)) headers.set(name, value);
 
+  // Its own timer, not `AbortSignal.timeout`: Node runs that one itself, so tests can't move it
+  // with fake timers. The abort reason is the same `TimeoutError`. The timer is not cleared when
+  // the headers arrive, so it also covers reading the body, and it never keeps Node alive.
+  const timeout = new AbortController();
+  const timer = setTimeout(
+    () => timeout.abort(new DOMException("The operation timed out.", "TimeoutError")),
+    timeoutMs,
+  );
+  // `unref` exists in Node; browsers return a number, which has no such method.
+  if (typeof timer === "object") timer.unref();
+
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,
@@ -97,13 +108,15 @@ export async function forward(
     duplex: hasBody ? "half" : undefined,
     // A redirect goes back to the browser as it is, never followed with the user's credentials.
     redirect: "manual",
-    signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+    signal: AbortSignal.any([request.signal, timeout.signal]),
   };
 
   let upstream: Response;
   try {
     upstream = await send(target, init);
   } catch (error) {
+    // The call is over, so the timer has nothing left to cover (on success it stays, for the body).
+    clearTimeout(timer);
     if (error instanceof DOMException && error.name === "TimeoutError") {
       return problem(504, "Gateway Timeout", "The API took too long to answer.");
     }
