@@ -1,6 +1,7 @@
 """A cap on request bodies, enforced before the app reads them, and baseline security headers.
 
-Neither uvicorn nor FastAPI limits body size, so one large POST could be read whole into memory.
+Uvicorn sets no body size limit, and FastAPI's own `max_body_size` (0.164 and later) is off by
+default, so one large POST could be read whole into memory.
 This middleware answers 413 when the declared Content-Length is over MAX_REQUEST_BYTES, and stops
 reading (also 413) once a body without one streams past it. Large files should not come through
 the API, so the cap can be small.
