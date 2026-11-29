@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,12 +59,11 @@ async def append_message(
 ) -> int:
     """Save a message at the next position and return its `seq` (starting at 1).
 
-    Raises LookupError for an unknown trip.
+    Raises LookupError for an unknown trip. The trip's row is locked until the caller commits, so
+    two writers to one trip take their positions one after the other: never hold the transaction
+    across a model call (.claude/rules/fastapi.md); commit first.
     """
-    # Lock the trip row so two writers to one trip take their positions one after the other.
-    locked = await session.scalar(select(Trip.id).where(Trip.id == trip_id).with_for_update())
-    if locked is None:
-        raise LookupError("unknown trip")
+    await _lock_trip(session, trip_id)
     if client_message_id is not None:
         existing = await session.scalar(
             select(TripMessage.seq).where(
@@ -82,8 +81,7 @@ async def append_message(
     )
     seq = (last or 0) + 1
     await session.execute(
-        insert(TripMessage)
-        .values(
+        insert(TripMessage).values(
             trip_id=trip_id,
             seq=seq,
             role=role,
@@ -91,19 +89,10 @@ async def append_message(
             text=text,
             widgets=widgets,
         )
-        .on_conflict_do_nothing(index_elements=["trip_id", "client_message_id"])
     )
-    if client_message_id is not None:
-        # A resend that raced past the check above lands on the conflict: read the winner back.
-        seq = (
-            await session.scalar(
-                select(TripMessage.seq).where(
-                    TripMessage.trip_id == trip_id,
-                    TripMessage.client_message_id == client_message_id,
-                )
-            )
-            or seq
-        )
+    await session.execute(
+        update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp())
+    )
     return seq
 
 
@@ -144,7 +133,11 @@ async def save_brief(
     brief: BriefSummary,
     departure: Departure | None,
 ) -> None:
-    """Keep the brief (and where the traveller leaves from), replacing any earlier one."""
+    """Keep the brief (and where the traveller leaves from), replacing any earlier one.
+
+    Raises LookupError for an unknown trip.
+    """
+    await _lock_trip(session, trip_id)
     values = {
         "brief": brief.model_dump(mode="json"),
         "state": brief.brief_state,
@@ -153,11 +146,16 @@ async def save_brief(
     await session.execute(
         insert(TripBrief)
         .values(trip_id=trip_id, **values)
-        .on_conflict_do_update(index_elements=["trip_id"], set_={**values, "updated_at": _now()})
+        .on_conflict_do_update(
+            index_elements=["trip_id"], set_={**values, "updated_at": func.clock_timestamp()}
+        )
+    )
+    await session.execute(
+        update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp())
     )
 
 
-def _now() -> Any:
-    from sqlalchemy import func
-
-    return func.now()
+async def _lock_trip(session: AsyncSession, trip_id: str) -> None:
+    locked = await session.scalar(select(Trip.id).where(Trip.id == trip_id).with_for_update())
+    if locked is None:
+        raise LookupError("unknown trip")

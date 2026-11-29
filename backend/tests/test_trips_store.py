@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
+from app.contract.common import MoneyValue
 from app.contract.intent import Departure
 from app.contract.widgets.brief_summary import BriefSummary
+from app.trips.models import Trip
 from app.trips.store import append_message, create_trip, load_trip, save_brief
 
 pytestmark = pytest.mark.anyio
@@ -36,11 +41,14 @@ async def test_unknown_trip_is_none(db_session: AsyncSession) -> None:
 
 async def test_brief_round_trips(db_session: AsyncSession) -> None:
     trip_id = await create_trip(db_session)
+    # Working: £800 is 800 x 100 pence = 80000 minor units.
+    # Source: the pence-per-pound rule in the contract's MoneyValue (integer minor units).
     brief = BriefSummary(
         kind="brief_summary",
         state="filled",
         sources=[],
         trip_name="Lisbon in May",
+        budget=MoneyValue(amount_minor=80000, currency="GBP"),
         nights=4,
         adults=2,
         children=1,
@@ -77,3 +85,53 @@ async def test_resent_message_is_saved_once(db_session: AsyncSession) -> None:
     trip = await load_trip(db_session, trip_id)
     assert trip is not None
     assert [m.text for m in trip.messages] == ["Hi", "Next"]
+
+
+async def test_unknown_trip_cannot_take_a_message_or_a_brief(db_session: AsyncSession) -> None:
+    brief = BriefSummary(kind="brief_summary", state="filled", sources=[], brief_state="waiting")
+    with pytest.raises(LookupError):
+        await append_message(db_session, "no-such-trip", "traveller", "Hi", [])
+    with pytest.raises(LookupError):
+        await save_brief(db_session, "no-such-trip", brief, None)
+
+
+async def test_writing_bumps_the_trips_updated_at(db_session: AsyncSession) -> None:
+    trip_id = await create_trip(db_session)
+    brief = BriefSummary(kind="brief_summary", state="filled", sources=[], brief_state="waiting")
+
+    async def updated_at() -> object:
+        row = await db_session.get(Trip, trip_id)
+        assert row is not None
+        await db_session.refresh(row)
+        return row.updated_at
+
+    first = await updated_at()
+    await append_message(db_session, trip_id, "traveller", "Hi", [])
+    second = await updated_at()
+    await save_brief(db_session, trip_id, brief, None)
+    third = await updated_at()
+    assert first < second < third  # type: ignore[operator]
+
+
+async def test_two_sessions_adding_to_one_trip_get_distinct_positions(database_url: str) -> None:
+    # Two real connections, committed work: the trip's row lock makes the second writer wait for
+    # the first to commit, so each takes its own seq. Cleaned up by hand: no rollback here.
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with AsyncSession(engine, expire_on_commit=False) as setup:
+        trip_id = await create_trip(setup)
+        await setup.commit()
+    try:
+
+        async def add(name: str) -> int:
+            async with AsyncSession(engine, expire_on_commit=False) as session:
+                seq = await append_message(session, trip_id, "traveller", name, [])
+                await session.commit()
+                return seq
+
+        seqs = await asyncio.gather(*(add(f"m{i}") for i in range(6)))
+        assert sorted(seqs) == [1, 2, 3, 4, 5, 6]
+    finally:
+        async with AsyncSession(engine) as cleanup:
+            await cleanup.execute(delete(Trip).where(Trip.id == trip_id))
+            await cleanup.commit()
+        await engine.dispose()
