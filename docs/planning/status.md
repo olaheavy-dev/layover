@@ -18,6 +18,8 @@ Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1
 
 Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 2026): a DigitalOcean server in London, shared with another of the owner's apps, with the database in Neon. Neon's plan, region and cost, deployment, backups and the trace destination are settled in step 7's plan.
 
+The Claude GitHub App is installed on this repository, as on FastPilot and Vestagraph (owner, 29 Nov 2026: "so agents react faster to PR events"; register, 29 Nov 2026). GitHub grants it its full permission set, including write to contents, pull requests, issues, workflows and actions; it acts only when a Claude feature uses it. The agent sandbox keeps its own narrower token.
+
 ## Open pull requests
 
 - **PR for #117:** the timeout test no longer waits on real time. `fetchWithTimeout` makes its own timer instead of `AbortSignal.timeout`, and the test moves a fake clock (owner: "Fake timers (Recommended)", register, 29 Nov 2026). First issue of the ticket batch #117, #97 and #111 (the sandbox rules from #130 merged in #132). Noticed: `proxy.test.ts` has the same real-timer problem ([#133](https://github.com/olaheavy-dev/layover/issues/133)).
