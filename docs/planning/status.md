@@ -18,6 +18,8 @@ Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 20
 
 ## Open pull requests
 
+- **PR for #130 (this change):** unattended ticket batches in the agent sandbox ([0015](../decisions/0015-unattended-ticket-batches.md)): `git push` and `gh pr merge` move from `ask` to `allow`, and `AGENTS.md` gains "Ticket batches (agent sandbox)". Owner merges (`.claude/settings.json`). Next: the first batch, #117, #97 and #111, run from the sandbox once #128 (#127) has merged.
+
 - **#119** (Dependabot, the website's npm-major group): kept open as the tracker for #71 (owner, 23 Nov 2026: "Leave it open as the tracker (Recommended)"). Its `make check` fails on `pnpm peers check` until upstream support lands; when it turns green, review it as a major update. Don't merge it while red.
 
 ## The build step 1 gate (#106, merged in #112)

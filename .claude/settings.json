@@ -21,11 +21,20 @@
       "Bash(gh pr checks *)",
       "Bash(gh pr diff *)",
       "Bash(gh issue view *)",
-      "Bash(gh issue list *)"
-    ],
-    "ask": [
+      "Bash(gh issue list *)",
       "Bash(git push *)",
       "Bash(gh pr merge *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh issue create *)",
+      "Bash(gh issue comment *)",
+      "Bash(gh issue edit *)",
+      "Bash(gh project item-add *)",
+      "Bash(gh project item-edit *)",
+      "Bash(gh api graphql *)"
+    ],
+    "ask": [
       "Bash(gh api -X *)",
       "Bash(gh api --method *)",
       "Bash(gh repo edit *)",
