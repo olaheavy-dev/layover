@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 23 Nov 2026, end-of-session overwrite (the build step 1 gate, the owner's to-dos, the Dependabot updates and decision 0014, hosting).
+Last updated: 29 Nov 2026, end-of-session overwrite (the first ticket batch in the agent sandbox: #117, #97 and #111); updated during the second ticket batch.
 
 ## Stage
 
@@ -10,7 +10,7 @@ Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
-FastAPI moved to 0.163.1 on 23 Nov 2026 (#105), checked against its release notes from 0.162.0: no breaking change affects the backend (the one breaking change, dropping Python 3.10, doesn't apply; the backend needs 3.12 or newer).
+FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stays on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
 
 Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1 and pytest-recording 0.15.0 (#102); the app host's TypeScript 7 and Node types 26 (#100). #101 and #103 were closed and held for #71, like #60.
 
@@ -22,9 +22,26 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **PR for #117:** the timeout test no longer waits on real time. `fetchWithTimeout` makes its own timer instead of `AbortSignal.timeout`, and the test moves a fake clock (owner: "Fake timers (Recommended)", register, 29 Nov 2026). First issue of the ticket batch #117, #97 and #111 (the sandbox rules from #130 merged in #132). Noticed: `proxy.test.ts` has the same real-timer problem ([#133](https://github.com/olaheavy-dev/layover/issues/133)).
+- **#136** (the owner's): registers the Claude GitHub App installation in the register.
+- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165) counts as a major update (a `0.x` minor bump): its release notes were read in the PR, and it merges only after Codex reviews its latest commit. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) and #124 (the backend's minor and patch group) fail `make check`. #123 stays the tracker for #71: review it as a major update once it turns green. #124 counts as major too (`holidays` 0.109 and `langsmith` 0.15) and needs its failure read first.
 
-- **#119** (Dependabot, the website's npm-major group): kept open as the tracker for #71 (owner, 23 Nov 2026: "Leave it open as the tracker (Recommended)"). Its `make check` fails on `pnpm peers check` until upstream support lands; when it turns green, review it as a major update. Don't merge it while red.
+## The first ticket batch (29 Nov 2026)
+
+Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/0015-unattended-ticket-batches.md)). All three were planned first, with the owner's answers in one prompt window, then built and merged one at a time. Each had a fresh-context pre-push review and a Codex review with no findings on its last commit.
+
+- **#117, merged in #134:** `fetchWithTimeout` makes its own timer, so `timeout.test.ts` moves a fake clock and can't time out under load (owner: "Fake timers (Recommended)").
+- **#97, merged in #137:** end-to-end runs never reuse a running server unless `PW_REUSE_SERVER=1` is set outside CI (owner: "Off unless asked (Recommended)"). Template candidate; upstreaming is #135.
+- **#111, merged in #141:** `tools/check-numeric-tests.mjs` fails `make check` when a website money test (in `formatMoney.test.ts`) has no "Working:" or "Source:" in its comments, and a test checks the website's decimal places against `currencies.json` (owner: "Check + matching test (Recommended)"). The pre-push review found that common Vitest forms skipped the check (a P1); fixed before the push.
+- **New `noticed` issues:** #133 (the proxy test waits on a real timer), #135 (upstream #97), #138 (the Python numeric check passes a file with no tests), #139 (nothing lints `tools/*.mjs`) and #140 (`.pnpm-store/` is not git-ignored).
+- **Board:** #97 was missing from the board; it was added. The stale #130 row was removed from the backlog (it merged in #132).
+
+## The second ticket batch (29 Nov 2026)
+
+Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/0015-unattended-ticket-batches.md)).
+
+- **#140, merged in #145:** `.pnpm-store/` is git-ignored, so `git add .` can't commit pnpm's package store (owner: "Fix here + upstream issue (Recommended)"). Template candidate; upstreaming is #143.
+- **#138, merged in #146:** `tools/check_numeric_tests.py` fails a listed numeric test file that has no `test_` functions (`<file>: no tests found`), the same as the website check.
+- **#139, in #148:** `make check` and `make check-fast` format-check and lint `tools/*.mjs` (`make check-tools-js`) with the website's own Prettier and ESLint, in place, and a small `tools/eslint.config.mjs`; no new dependency (owner: "Prettier + ESLint in place (Recommended)").
 
 ## The build step 1 gate (#106, merged in #112)
 
@@ -83,4 +100,8 @@ None. Owner decisions still open, needed later:
 - Travelpayouts project: create it once Layover has a site (Travelpayouts asks for a link to a traffic source). It is needed before commission is switched on, not before.
 - Travelpayouts payouts: set up the payout method yourself when earnings start (agents never enter payment details).
 - Six OpenSSF Scorecard alerts are open on `main`: branch protection, code review, maintained, fuzzing, CII best practices, and pinned dependencies (in the template's `frontend/Dockerfile`). They are repository-health grades and don't block merges (owner: "Exempt Scorecard grades (Recommended)"); improve them when possible.
+- **Sandbox limits found in the ticket batch** (log them as `process` issues in agent-workflows; this session could reach only the layover repository):
+  - The sandbox token can't read code-scanning, Dependabot or secret-scanning alerts (HTTP 403), so the merge rule's alert check rested on the PR's own CodeQL and Dependency review checks plus gitleaks, not on the alert lists. Give the token read access to security alerts, or record that the PR checks are enough.
+  - Worktrees outside `/workspace` are refused, so the batch worked in the main checkout one branch at a time. A git-ignored worktree folder inside the repository (for example `.worktrees/`) would allow the usual worktree step.
+  - The push hook refuses any redirect on `git push` (for example `2>&1`); only the bare form works.
 - Template updates: add `TEMPLATE_UPDATE_TOKEN` to the `template-update` environment in the repository settings (a fine-grained token with contents and pull-requests write on this repository). Without it, template updates arrive as an issue instead of a pull request.

@@ -99,6 +99,32 @@ class NumericTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("test_money.py", out.getvalue())
 
+    def test_stub_file_with_no_tests_fails(self):
+        text = '"""Stub."""\nimport os  # noqa: F401\n'
+        code, out = self.run_check({"backend/tests/test_money.py": text})
+        self.assertEqual(code, 1)
+        self.assertIn("backend/tests/test_money.py: no tests found", out)
+
+    def test_file_with_only_helpers_fails(self):
+        code, out = self.run_check({"backend/tests/test_money.py": "def helper():\n    pass\n"})
+        self.assertEqual(code, 1)
+        self.assertIn("no tests found", out)
+
+    def test_missing_file_reports_missing_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cn.main(Path(tmp))
+        text = out.getvalue()
+        self.assertEqual(text.count("test_money.py: missing"), 1)
+        self.assertNotIn("no tests found", text)
+
+    def test_unparsable_file_does_not_also_say_no_tests(self):
+        code, out = self.run_check({"backend/tests/test_money.py": "def (:\n"})
+        self.assertEqual(code, 1)
+        self.assertIn("cannot read or parse", out)
+        self.assertNotIn("no tests found", out)
+
     def test_float_name_in_money_fails(self):
         code, out = self.run_check({"backend/src/app/money.py": "x = float('1.5')\n"})
         self.assertEqual(code, 1)
