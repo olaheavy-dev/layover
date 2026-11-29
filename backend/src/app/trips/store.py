@@ -1,0 +1,163 @@
+"""Working trips in PostgreSQL: the trip, its messages in order and the brief.
+
+The store never commits: the caller commits once its turn is done. It has no FastAPI in it.
+A traveller message sent again with the same `client_message_id` (the "Try again" button) is
+saved once: the second call returns the first one's `seq`.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Literal
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.contract.intent import Departure
+from app.contract.widgets.brief_summary import BriefSummary
+from app.trips.models import Trip, TripBrief, TripMessage
+
+Role = Literal["traveller", "layover"]
+
+
+@dataclass(frozen=True)
+class StoredMessage:
+    seq: int
+    role: Role
+    text: str
+    widgets: list[dict[str, Any]]
+    client_message_id: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class StoredTrip:
+    id: str
+    messages: list[StoredMessage]
+    brief: BriefSummary | None
+    departure: Departure | None
+
+
+async def create_trip(session: AsyncSession) -> str:
+    """Make a trip with an unguessable ID: 16 random bytes, 22 URL-safe characters."""
+    trip_id = secrets.token_urlsafe(16)
+    session.add(Trip(id=trip_id))
+    await session.flush()
+    return trip_id
+
+
+async def append_message(
+    session: AsyncSession,
+    trip_id: str,
+    role: Role,
+    text: str,
+    widgets: list[dict[str, Any]],
+    client_message_id: str | None = None,
+) -> int:
+    """Save a message at the next position and return its `seq` (starting at 1).
+
+    Raises LookupError for an unknown trip.
+    """
+    # Lock the trip row so two writers to one trip take their positions one after the other.
+    locked = await session.scalar(select(Trip.id).where(Trip.id == trip_id).with_for_update())
+    if locked is None:
+        raise LookupError("unknown trip")
+    if client_message_id is not None:
+        existing = await session.scalar(
+            select(TripMessage.seq).where(
+                TripMessage.trip_id == trip_id,
+                TripMessage.client_message_id == client_message_id,
+            )
+        )
+        if existing is not None:
+            return existing
+    last = await session.scalar(
+        select(TripMessage.seq)
+        .where(TripMessage.trip_id == trip_id)
+        .order_by(TripMessage.seq.desc())
+        .limit(1)
+    )
+    seq = (last or 0) + 1
+    await session.execute(
+        insert(TripMessage)
+        .values(
+            trip_id=trip_id,
+            seq=seq,
+            role=role,
+            client_message_id=client_message_id,
+            text=text,
+            widgets=widgets,
+        )
+        .on_conflict_do_nothing(index_elements=["trip_id", "client_message_id"])
+    )
+    if client_message_id is not None:
+        # A resend that raced past the check above lands on the conflict: read the winner back.
+        seq = (
+            await session.scalar(
+                select(TripMessage.seq).where(
+                    TripMessage.trip_id == trip_id,
+                    TripMessage.client_message_id == client_message_id,
+                )
+            )
+            or seq
+        )
+    return seq
+
+
+async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:
+    """The trip with its messages in order and its brief, or None when there is no such trip."""
+    trip = await session.get(Trip, trip_id)
+    if trip is None:
+        return None
+    rows = (
+        await session.scalars(
+            select(TripMessage).where(TripMessage.trip_id == trip_id).order_by(TripMessage.seq)
+        )
+    ).all()
+    stored = await session.get(TripBrief, trip_id)
+    brief = BriefSummary.model_validate(stored.brief) if stored else None
+    departure = Departure.model_validate(stored.departure) if stored and stored.departure else None
+    return StoredTrip(
+        id=trip_id,
+        messages=[
+            StoredMessage(
+                seq=r.seq,
+                role=r.role,  # type: ignore[arg-type]
+                text=r.text,
+                widgets=r.widgets,
+                client_message_id=r.client_message_id,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ],
+        brief=brief,
+        departure=departure,
+    )
+
+
+async def save_brief(
+    session: AsyncSession,
+    trip_id: str,
+    brief: BriefSummary,
+    departure: Departure | None,
+) -> None:
+    """Keep the brief (and where the traveller leaves from), replacing any earlier one."""
+    values = {
+        "brief": brief.model_dump(mode="json"),
+        "state": brief.brief_state,
+        "departure": departure.model_dump(mode="json") if departure else None,
+    }
+    await session.execute(
+        insert(TripBrief)
+        .values(trip_id=trip_id, **values)
+        .on_conflict_do_update(index_elements=["trip_id"], set_={**values, "updated_at": _now()})
+    )
+
+
+def _now() -> Any:
+    from sqlalchemy import func
+
+    return func.now()
