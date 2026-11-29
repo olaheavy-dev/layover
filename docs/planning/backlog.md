@@ -40,8 +40,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 64 | #109 | Template comments in `backend/pyproject.toml` point at the wrong Layover references | Build 2 | `noticed` in the build step 1 gate review (#106); template candidate |
 | 65 | #110 | `AGENTS.md` has two stale lines (template-owned) | Build 2 | `noticed` in the build step 1 gate review (#106); template candidate |
 | 71 | #129 | Upstream the network-independent ping test to house-template-fastapi | Build 2 | `noticed` in #128 (fix for #127); template candidate |
-| 72 | #130 | Unattended ticket batches in the agent sandbox | Build 2 | Owner's choice, 29 Nov 2026: "A: Allow push + merge (Recommended)" ([0015](../decisions/0015-unattended-ticket-batches.md)); owner merges |
 | 73 | #131 | `guard-bash.py` docstring says a bare push from a feature branch is allowed; the code refuses it | Build 2 | `noticed` in the pre-push review of the PR for #130; template candidate |
+| 74 | #133 | `proxy.test.ts` "answers 504 when the backend is too slow" waits on a real timer | Build 2 | `noticed` in the pre-push review of #117; template candidate |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |

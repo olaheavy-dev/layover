@@ -6,6 +6,18 @@ const hung = (request: Request) =>
     request.signal.addEventListener("abort", () => reject(request.signal.reason));
   });
 
+// Records, without waiting, whether a call has settled and how.
+function trackOutcome(call: Promise<Response>) {
+  const outcome: { settled: boolean; error?: unknown } = { settled: false };
+  call.catch((error: unknown) => {
+    outcome.settled = true;
+    outcome.error = error;
+  });
+  return outcome;
+}
+
+// Not tested: that the timer also covers reading the body. It holds because the timer is never
+// cleared; a test would only restate the code.
 describe("fetchWithTimeout", () => {
   // Fake timers, so the test moves the clock by hand and never waits on real time.
   beforeEach(() => {
@@ -13,6 +25,7 @@ describe("fetchWithTimeout", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -23,25 +36,31 @@ describe("fetchWithTimeout", () => {
   it("is still waiting 1 ms before the time is up", async () => {
     const ms = SERVER_API_TIMEOUT_MS;
     const call = fetchWithTimeout(hung, ms)(new Request("http://api.test/v1/x"));
-    const settled = vi.fn();
-    call.then(settled, settled);
+    const outcome = trackOutcome(call);
 
     await vi.advanceTimersByTimeAsync(ms - 1);
-    expect(settled).not.toHaveBeenCalled();
+    expect(outcome.settled).toBe(false);
 
-    // Settle the call so the test leaves no pending promise behind.
     await vi.advanceTimersByTimeAsync(1);
-    await expect(call).rejects.toThrow();
+    expect(outcome.settled).toBe(true);
   });
 
   it("rejects a call that never answers once the time is up", async () => {
     const ms = SERVER_API_TIMEOUT_MS;
     const call = fetchWithTimeout(hung, ms)(new Request("http://api.test/v1/x"));
-    const outcome = call.catch((error: unknown) => error);
+    const outcome = trackOutcome(call);
 
     await vi.advanceTimersByTimeAsync(ms);
-    const error = await outcome;
-    expect(error).toMatchObject({ name: "TimeoutError" });
+    // Checked now, not awaited: a late timer fails here at once instead of hanging.
+    expect(outcome.settled).toBe(true);
+    expect(outcome.error).toMatchObject({ name: "TimeoutError" });
+  });
+
+  it("does not keep the process alive while it waits", () => {
+    const unref = vi.fn();
+    vi.spyOn(globalThis, "setTimeout").mockReturnValue({ unref } as unknown as NodeJS.Timeout);
+    fetchWithTimeout(hung, 50)(new Request("http://api.test/v1/x")).catch(() => {});
+    expect(unref).toHaveBeenCalledOnce();
   });
 
   it("passes an answer that arrives in time", async () => {
