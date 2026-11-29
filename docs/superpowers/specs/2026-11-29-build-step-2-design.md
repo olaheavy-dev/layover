@@ -24,7 +24,7 @@ Why: the owner's stated aim for the agent design is "Show multi-agent skills" ([
 
 - Comparing places, facts about a place, fares, itineraries, booking and shared links (steps 3 to 7).
 - Public use, the limits per visitor and the cost cap (step 7).
-- A model as judge: all nine step 2 cases are scored by code ([cases](../../evaluations/cases.md)).
+- A model as judge: all twelve step 2 cases are scored by code ([cases](../../evaluations/cases.md)).
 
 **Anti-goals (a failure even if it works)**
 
@@ -80,7 +80,7 @@ All in prompt windows on 29 Nov 2026:
 6. **Departure airports:** "UK airports only (Recommended)". The airport lookup holds UK airports only. A traveller who names an airport outside the UK is told that Layover plans trips from the UK.
 7. **Cities with several airports:** "Any London airport is OK (Recommended)". For a city served by more than one UK airport, Layover offers the whole group ("Any London airport") as well as each airport, so the brief can hold a city group. Which airports form a group comes from a cited dataset, never a hand-typed list (the plan names the source and checks its terms).
 
-Prices quoted to the owner (Haiku 5.5 $0.10 / $0.50, Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20, per million input / output tokens) came from Anthropic's model table cached on 3 Nov 2026. They are confirmed on Anthropic's pricing page, with the date checked, before they are written into `third-party.md` or a cost figure.
+Prices quoted to the owner (Haiku 5.5 $0.10 / $0.50, Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20, per million input / output tokens) came first from Anthropic's model table cached on 3 Nov 2026, then were confirmed on Anthropic's [pricing page](https://platform.claude.com/docs/en/about-claude/pricing), read in the sandbox on 29 Nov 2026 (Haiku's are for prompts up to 100,000 tokens). The plan records them, with that date, before any cost figure uses them.
 
 ## 6. The design
 
@@ -148,19 +148,16 @@ Like build step 1 (PRs A to E), one issue per PR:
    - backend: storage, the supervisor, the classifier, the brief agent and the airport lookup, with recorded model responses;
    - website: the streamed chat, widgets from `ACTIVITY_SNAPSHOT`, the states, the proxy limit.
 3. **Web search and MCP:** the web-search step with the privacy check, then both tools moved into MCP servers.
-4. **Join, baseline and evaluations:** the website and backend joined end to end, the single-agent baseline, the MAF runner and the nine cases, with the first live run inside the budget.
+4. **Join, baseline and evaluations:** the website and backend joined end to end, the single-agent baseline, the MAF runner and the step 2 cases, with the first live run inside the budget.
 5. **The step 2 gate** (AGENTS.md, "Stage gates").
 
 ## 7. Owner decisions still needed before building
 
-Asked in the plan's prompt window on 29 Nov 2026; the answers are in the [plan](../plans/2026-11-29-build-step-2.md#owner-questions) and the register. Packages: approved. Contract: a `choices` widget and children in the brief. Anthropic: the owner reads and accepts the pages in a browser. Still open:
+Asked in the plan's prompt window on 29 Nov 2026; the answers are in the [plan](../plans/2026-11-29-build-step-2.md#owner-questions) and the register: packages approved, a `choices` widget, children in the brief, and Anthropic's pages read and accepted by the owner in a browser. LangSmith stays off in step 2, so its region and retention wait for step 3's plan. Still open:
 
-1. **Anthropic:** the API terms for a public app and the data retention that applies to API calls. The owner creates the API key (kept out of chat and git) and sets the $20 limit in the console.
-2. **LangSmith:** its region (US or EU), retention and terms, or keeping traces in Aspire only for step 2.
-3. **New packages:** the `llm: maf` set (with `mcp`, which 0013 already named), `@ag-ui/client` and `@ag-ui/core` for the website, each with its licence and a `third-party.md` row.
-4. **Tavily:** the owner's free account and key (already an owner to-do).
-5. **The sandbox's network:** the owner adds `docs.ag-ui.com` (and `eslint.org`, `prettier.io`) to the sandbox's allowed hosts. Until then, the AG-UI event types are read from the published `@ag-ui/core` package's own type definitions, and the plan says which official pages were and weren't read.
-6. **Contract changes the plan proposes,** if any: a choices `kind`, children in the brief.
+1. **Anthropic:** the owner confirms acceptance of the commercial terms, data retention and usage policy, creates the API key (kept out of chat and git) and sets the $20 limit in the console, before the first model call.
+2. **Tavily:** the owner's free account and key, before the first web search is recorded.
+3. **The sandbox's network:** the owner allows `docs.ag-ui.com` (and `eslint.org`, `prettier.io`, the Anthropic and LangSmith pages). Until then, the AG-UI event types are read from the published `@ag-ui/core` package's own type definitions, and each PR says which official pages were and weren't read.
 
 ## 8. Left to the builder
 

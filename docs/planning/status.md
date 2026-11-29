@@ -79,7 +79,7 @@ None. Owner decisions still open, needed later:
 - How long a working trip link and a shared trip link last (before step 7).
 - The cost-cap figures, after step 4 measures a whole trip's cost.
 - The vector database (step 3). Hosting and the database are decided ([0014](../decisions/0014-hosting-and-database.md)); Neon's plan, region and cost, deployment, backups and the trace destination are settled in step 7's plan.
-- Before build step 2 (the first model calls): Anthropic's terms for a public app, its data retention and its prices (spending needs the owner's approval; the prices also feed the cost cap); and LangSmith's region (US or EU), retention and terms, before MAF's sensitive-data setting is turned on, because traces would then hold travellers' messages (UK GDPR; [0013](../decisions/0013-microsoft-agent-framework.md) point 5). Build step 1 makes no model calls, so neither blocks it.
+- Before build step 2's first model call: the owner accepts Anthropic's terms and data retention (see Owner to-dos). Prices were confirmed on Anthropic's pricing page on 29 Nov 2026 and the plan records them. LangSmith stays off in step 2 (traces go to Aspire only), so its region, retention and terms wait for step 3's plan, before MAF's sensitive-data setting is turned on ([0013](../decisions/0013-microsoft-agent-framework.md) point 5).
 - Build step 4: Layover's own token figures for the agent team against the single-agent baseline (`TRIP-01`); any outside figure quoted before then cites its source.
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
@@ -87,8 +87,6 @@ None. Owner decisions still open, needed later:
 
 - **Before build step 2's first model call (#155, Task 9):** read Anthropic's commercial terms, its data retention page and its usage policy in a browser (the sandbox couldn't open them to link them here), and tell the agent you accept them (your answer, 29 Nov 2026: "I'll read and accept them (Recommended)"). Then create the API key (out of chat and git) and set a $20 monthly limit in Anthropic's console.
 - **Sandbox network:** open an issue in your infrastructure repository to allow `docs.ag-ui.com`, `eslint.org`, `prettier.io`, `www.anthropic.com`, `privacy.claude.com`, `docs.langchain.com` and `www.langchain.com` (the proxy refused each on 29 Nov 2026; the issue text was given in chat).
-
-- **In build step 2's plan:** settle #79 (the brief's `filled` state). The other missing contract fields are in #114, #115 and #116, one per later step.
 - **Confirm SIX Group's terms in a browser:** the [data sources](../references/data-sources.md) row for the ISO 4217 list summarises an automated read of SIX's [terms of use](https://www.six-group.com/en/services/legal/terms-of-use.html); check the wording matches.
 - Make the mood scenes in ChatGPT from the prompts in [mood-scene-prompts.md](../design/boards/mood-scene-prompts.md) (welcome and "How Layover works" only), and send them to the agent to register before they are committed ([#35](https://github.com/olaheavy-dev/layover/issues/35)).
 - Before Layover goes public: read OpenAI's sharing and publication policy again by hand, for the mood scenes' labelling.
