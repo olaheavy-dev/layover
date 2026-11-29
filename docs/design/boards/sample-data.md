@@ -175,7 +175,7 @@ Used on `map-dates-strip.html`, after the trip had only the month "May 2027". Wo
 
 ### Map scenes
 
-Each ID is the stem of an image file. Only `compare`, `compare-swapped` and `lisbon-chosen` have the home airport MAN. The other scenes show no home airport.
+Each ID is the stem of an image file. Only `compare`, `compare-swapped` and `lisbon-chosen` have the home airport MAN. The other scenes show no home airport (the `shared` scene's page names it in text; see below).
 
 | Scene ID | What it shows |
 |---|---|
@@ -188,6 +188,7 @@ Each ID is the stem of an image file. Only `compare`, `compare-swapped` and `lis
 | `stay-belem` | Sample Hotel Belém icon pin |
 | `stay-skipped` | Centre pin "Centre of Lisbon" |
 | `day1` | Hotel Alfama → 1 Castelo de São Jorge → 2 Miradouro de Santa Luzia, numbered pins and a route line |
+| `shared` | Used by the shared trip page: city zoom with Sample Hotel Alfama and the day 1 stops 1 and 2, numbered pins and a route line. The home airport MAN is in the page text ("From Manchester (MAN)"), not on this still image. Alt text: "Map of Lisbon. A line joins Sample Hotel Alfama, stop 1 Castelo de São Jorge and stop 2 Miradouro de Santa Luzia, in that order." |
 
 ## Booking (sandbox)
 

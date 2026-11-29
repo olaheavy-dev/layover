@@ -237,7 +237,7 @@ def test_screen_without_workspace_needs_no_map(self) -> None:
   | `stay-skipped` | `stay-skipped` |
   | `nav-desktop-days` | `day1` |
   | `place-below` | `lisbon-city` |
-  | `shared-trip` | `lisbon-chosen` |
+  | `shared-trip` | `shared` (city view with the hotel; the home airport is in the page text) |
   | every other trip screen (`trip-lisbon*`, `place-*`, `nav-*`, `booking-*`, `chat-*`, `edge-*`) | `lisbon-chosen` |
 
 - [ ] **Step 2: Insert the markup.** A small one-off script in the scratchpad, not committed, inserts Task 4's markup with each screen's scene, alt text and note. Read three changed screens in full to check the result.
