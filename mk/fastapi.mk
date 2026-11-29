@@ -7,6 +7,7 @@ EXTRAS := --extra db --extra maf
 
 BACKEND := uv --directory backend run --locked $(EXTRAS)
 comma := ,
+# LANGSMITH_* below: no LangSmith upload until decision 0016's check is recorded (tests/langsmith_guard.py).
 # Recording and evals call the real model, so they also read keys from backend/.env when it exists.
 # Variables already set (the budget caps below) win over the file. The tests ignore it.
 LIVE := uv --directory backend run --locked $(EXTRAS) $(if $(wildcard backend/.env),--env-file .env)
@@ -62,7 +63,7 @@ migration: ## Write a migration from model changes: make migration name="add cou
 	$(BACKEND) alembic revision --autogenerate --head app@head -m "$(name)"
 
 record-llm: ## Re-record the cassettes with the models pinned in tests/models.py, with their provider keys set (shell or backend/.env): make record-llm [budget=0.50]
-	env -u LLM_EVAL LLM_DAILY_BUDGET_USD=$(or $(budget),0.50) $(LIVE) pytest -m vcr --record-mode=rewrite
+	env -u LLM_EVAL LANGSMITH_TRACING=false LANGSMITH_TEST_TRACKING=false LLM_DAILY_BUDGET_USD=$(or $(budget),0.50) $(LIVE) pytest -m vcr --record-mode=rewrite
 
-eval: ## Run the evals against the real model, with your LLM_MODEL, EMBEDDING_MODEL and its provider key set (shell or backend/.env): make eval [budget=1] (uploads to LangSmith when LANGSMITH_API_KEY is set)
-	LLM_EVAL=1 LLM_DAILY_BUDGET_USD=$(or $(budget),1) $(LIVE) pytest tests/evals -m eval
+eval: ## Run the evals against the real model, with your LLM_MODEL, EMBEDDING_MODEL and its provider key set (shell or backend/.env): make eval [budget=1] (never uploads to LangSmith: decision 0016)
+	LLM_EVAL=1 LANGSMITH_TRACING=false LANGSMITH_TEST_TRACKING=false LLM_DAILY_BUDGET_USD=$(or $(budget),1) $(LIVE) pytest tests/evals -m eval

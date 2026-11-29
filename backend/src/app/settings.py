@@ -71,16 +71,15 @@ class Settings(BaseSettings):
     # on; see the "Commission is built but switched off" row in docs/decisions/README.md#register.
     commission_enabled: bool = False
 
-    # The model the gateway calls, "provider:model id", with its prices in app/llm/prices.py. No
-    # default: models and prices change, so you choose one. Unset, the gateway refuses to start with
-    # a message saying so (a bare required field would only say "Field required").
+    # The model the gateway calls, "provider:model id", with its prices in app/llm/prices.py. The
+    # template has no default (models and prices change) and the gateway refuses to start without
+    # one; Layover sets defaults so the app, compose, the app host and the e2e server start.
     # Layover's choice (build plan 2): the gateway's model and the default of the two agent models
     # below. LLM_MODEL still overrides it.
     llm_model: str | None = "anthropic:claude-haiku-5-5"
     # The embedding model gateway.embeddings() calls, "openai:model id", priced in
     # app/llm/prices.py EMBEDDING_PRICES. OpenAI only (Anthropic has no embeddings), so it needs
     # OPENAI_API_KEY whichever provider LLM_MODEL names. 1,536 dimensions, as the models use.
-    # No default, like llm_model.
     # Layover does not embed text yet; the gateway still needs a priced name to start, and gives
     # embeddings a 503 without OPENAI_API_KEY.
     embedding_model: str | None = "openai:text-embedding-3-small"

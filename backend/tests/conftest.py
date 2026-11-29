@@ -23,15 +23,14 @@ from app.main import create_app
 from app.settings import Settings
 from tests import db
 from tests.harness import Harness, load
+from tests.langsmith_guard import lock_langsmith_off
 from tests.models import CHAT_MODEL, EMBEDDING_MODEL
 from tests.recording import missing_recording_keys
 
-# Before langsmith first reads them (it caches them): tests never send traces or sync results to
-# LangSmith, whatever the developer's shell exports; the LangSmith pytest plugin the evals use is
-# installed with either framework. Evals (`make eval`, LLM_EVAL=1) upload an experiment (with
-# LangChain, its model calls too) when a LangSmith key is set, from the shell or backend/.env.
-_upload = os.environ.get("LLM_EVAL") == "1" and bool(os.environ.get("LANGSMITH_API_KEY"))
-os.environ["LANGSMITH_TRACING"] = os.environ["LANGSMITH_TEST_TRACKING"] = str(_upload).lower()
+# Before langsmith first reads them (it caches them): tests and evals never send traces or sync
+# results to LangSmith, whatever the shell or the dotenv file holds. Layover's guard (decision
+# 0016): it lifts only by a later decision, not by setting LANGSMITH_API_KEY.
+lock_langsmith_off(os.environ)
 
 
 @pytest.fixture
