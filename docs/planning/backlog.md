@@ -50,7 +50,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 49 | #83 | Recording secret check: false alarms on prose, a few missing key names, and a slow email pattern | Build 4 | `noticed` in PR C's fix-round re-review; needed before the first real provider recording |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
-| 66 | #111 | The numeric-test check covers only the backend | Build 4 | `noticed` in the build step 1 gate review (#106) |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 36 | #65 | No contract state for the booking widget asking for dates | Build 6 | `noticed` in PR B |

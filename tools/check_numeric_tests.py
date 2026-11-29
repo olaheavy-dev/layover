@@ -13,6 +13,8 @@ Fails when:
 Limits: it reads the syntax tree only, so it can't tell that a docstring's working is right, and a
 float reached through an alias (`F = float`) is caught at the alias only. Money fields with other
 names are not found: add a numeric test file or extend MONEY_CLASSES.
+
+The website's money tests are checked by tools/check-numeric-tests.mjs (same rule, run by the same make target).
 """
 
 from __future__ import annotations

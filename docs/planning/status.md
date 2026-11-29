@@ -20,7 +20,7 @@ Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 20
 
 ## Open pull requests
 
-- **PR for #97:** end-to-end runs never reuse a server that is already running; `PW_REUSE_SERVER=1` turns reuse back on outside CI (owner: "Off unless asked (Recommended)", register, 29 Nov 2026). Second issue of the ticket batch #117, #97 and #111. #117 merged in #134. Noticed: carry the change to `house-template-nextjs` ([#135](https://github.com/olaheavy-dev/layover/issues/135)).
+- **PR for #111:** the numeric-test check covers the website: `tools/check-numeric-tests.mjs` fails `make check` when a website money test (now in `formatMoney.test.ts`) has no "Working:" or "Source:", and a new test checks that the website's decimal places for each currency match `currencies.json` (owner: "Check + matching test (Recommended)", register, 29 Nov 2026). Third issue of the ticket batch #117, #97 and #111; #111 moved from Build 4 to Build 2 because the owner listed it for this batch. #97 merged in #137 and #117 merged in #134.
 
 - **#119** (Dependabot, the website's npm-major group): kept open as the tracker for #71 (owner, 23 Nov 2026: "Leave it open as the tracker (Recommended)"). Its `make check` fails on `pnpm peers check` until upstream support lands; when it turns green, review it as a major update. Don't merge it while red.
 
