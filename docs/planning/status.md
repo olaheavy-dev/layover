@@ -14,11 +14,13 @@ FastAPI moved to 0.163.1 on 23 Nov 2026 (#105), checked against its release note
 
 Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1 and pytest-recording 0.15.0 (#102); the app host's TypeScript 7 and Node types 26 (#100). #101 and #103 were closed and held for #71, like #60.
 
+`make check` now passes in the locked-down agent sandbox (#127, 28 Nov 2026): the ping timeout test makes the slow connection itself instead of relying on how the network treats `10.255.255.1`, and a new test checks that a refused connection fails at once. The template still has the old test: #129 upstreams the fix.
+
 Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 2026): a DigitalOcean server in London, shared with another of the owner's apps, with the database in Neon. Neon's plan, region and cost, deployment, backups and the trace destination are settled in step 7's plan.
 
 ## Open pull requests
 
-- **PR for #130 (this change):** unattended ticket batches in the agent sandbox ([0015](../decisions/0015-unattended-ticket-batches.md)): `git push` and `gh pr merge` move from `ask` to `allow`, and `AGENTS.md` gains "Ticket batches (agent sandbox)". Owner merges (`.claude/settings.json`). Next: the first batch, #117, #97 and #111, run from the sandbox once #128 (#127) has merged.
+- **PR for #130 (this change):** unattended ticket batches in the agent sandbox ([0015](../decisions/0015-unattended-ticket-batches.md)): `git push` and `gh pr merge` move from `ask` to `allow`, and `AGENTS.md` gains "Ticket batches (agent sandbox)". Owner merges (`.claude/settings.json`). Next: the first batch, #117, #97 and #111, run from the sandbox once this PR has merged (#127 merged in #128).
 
 - **#119** (Dependabot, the website's npm-major group): kept open as the tracker for #71 (owner, 23 Nov 2026: "Leave it open as the tracker (Recommended)"). Its `make check` fails on `pnpm peers check` until upstream support lands; when it turns green, review it as a major update. Don't merge it while red.
 
