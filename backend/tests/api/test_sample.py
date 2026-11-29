@@ -23,7 +23,7 @@ async def test_sample_widgets_cover_all_kinds(client: httpx.AsyncClient) -> None
     response = await client.get("/v1/sample/widgets")
     assert response.status_code == 200
     assert {item["kind"] for item in response.json()} == set(WIDGET_KINDS)
-    assert len(WIDGET_KINDS) == 20
+    assert len(WIDGET_KINDS) == 21
 
 
 @pytest.mark.parametrize("route", ["/v1/sample/trip", "/v1/sample/widgets"])

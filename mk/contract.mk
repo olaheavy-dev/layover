@@ -6,7 +6,7 @@ CHECKS += check-contract
 .PHONY: export-schemas check-contract
 
 export-schemas: ## Write the JSON Schemas in schemas/ from the contract models
-	uv --directory backend run --locked --extra db python -m app.contract.export
+	uv --directory backend run --locked --extra db --extra maf python -m app.contract.export
 
 check-contract: ## The JSON Schemas in schemas/ match the contract models
-	uv --directory backend run --locked --extra db python -m app.contract.export --check
+	uv --directory backend run --locked --extra db --extra maf python -m app.contract.export --check

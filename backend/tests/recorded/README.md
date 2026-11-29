@@ -38,3 +38,7 @@ date or source is missing.
 - Refresh a recording by running the `live` test that wrote it. The run rewrites the file and its
   `captured_at`. Do this when the provider's API version changes or a `live` run shows its response
   has changed, in a pull request of its own.
+
+## Recorded model replies
+
+Replies from a language model are not kept here. They are the template's VCR cassettes in `tests/cassettes/`, replayed by tests marked `vcr` and recorded only by `make record-llm` (build step 2 uses them from Task 9). A cassette never holds a key or personal data.

@@ -20,11 +20,11 @@ WORKDIR /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-install-project --no-editable --extra db
+    uv sync --locked --no-install-project --no-editable --extra db --extra maf
 COPY . /app
 # --no-editable: the app is installed into the virtualenv, so the source isn't needed at runtime.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-editable --extra db
+    uv sync --locked --no-editable --extra db --extra maf
 
 FROM python:3.14-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
 RUN groupadd --system --gid 10001 app \
@@ -38,9 +38,9 @@ COPY migrations /app/migrations
 # addition to a template-owned file.
 COPY --from=samples . /app/schemas/samples
 # UVICORN_* set uvicorn's options. On SIGTERM it stops accepting connections and gives requests
-# in flight this long to finish: keep it under the platform's grace period (30 s on Kubernetes).
-# FORWARDED_ALLOW_IPS: the proxies whose X-Forwarded-* headers to trust; set it to the load
-# balancer's addresses.
+# in flight this long to finish: keep it under the platform's grace period (30 s on Kubernetes)
+# and above LLM_TIMEOUT_SECONDS for answers worth finishing. FORWARDED_ALLOW_IPS: the proxies
+# whose X-Forwarded-* headers to trust; set it to the load balancer's addresses.
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     APP_ENV=production \

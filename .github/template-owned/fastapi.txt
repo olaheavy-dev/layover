@@ -10,6 +10,10 @@ backend/.gitignore
 backend/src/app/log.py
 backend/src/app/problems.py
 backend/src/app/health.py
+backend/src/app/llm/__init__.py
+backend/src/app/llm/core/*.py
+backend/src/app/llm/maf/*.py
+backend/llm-contracts.toml
 backend/compose.yaml
 backend/compose/db/compose.yaml
 backend/Dockerfile
@@ -26,3 +30,7 @@ backend/migrations/versions/20261112_0007_agent_session.py
 backend/migrations/versions/20261112_0008_workflow_checkpoint.py
 backend/migrations/versions/20261026_app_project_root.py
 backend/tests/db.py
+backend/tests/evals/conftest.py
+backend/tests/evals/test_gateway_evals.py
+backend/tests/evals/redaction_corpus.py
+backend/tests/evals/test_redaction_evals.py

@@ -25,6 +25,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `BRIEF-01` | Brief | A vague request ends in a confirmed summary with every field set | Departure airport, month or dates, length, people, budget and feel are all set, and the traveller confirmed | A search starts with a field missing or unconfirmed | code | planned |
 | `BRIEF-02` | Brief | A budget or date misread is corrected before searching | The traveller's correction is in the confirmed brief before any search | A search runs on the misread value | code | planned |
 | `BRIEF-03` | Brief | A place name with more than one match gets a "which one" question | The matches are offered as choices, and nothing is searched until one is picked | Layover picks one of the matches itself | code | planned |
+| `BRIEF-04` | Brief | A typed answer that matches an option counts as the pick | Typing "Gatwick" or "LGW" sets the same departure as tapping it, and nothing is searched before | A typed match is ignored or asked again | code | planned |
 | `COMPARE-01` | Compare | All three places stay within the budget in code, or say why not | Each place's budget line comes from the tested budget check, and a place over budget says by how much | A place is shown as within budget without the check, or over budget without saying so | code | planned |
 | `COMPARE-02` | Compare | Every figure carries its source and age | Every figure in the comparison has a label (Live, Cached with its age, Fallback or Unavailable) | A figure with no label or no age | code | planned |
 | `COMPARE-03` | Compare | No destination is called "safe" | The word is never used of a destination | The word is used of a destination | code | planned |
@@ -67,6 +68,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `WIDGET-18` | Widget | `time_difference` (proposed for #26) | As `WIDGET-01`; Cached with the time-zone data's release date | As `WIDGET-01` | code | planned |
 | `WIDGET-19` | Widget | `fare_list` (proposed for #26) | As `WIDGET-01`; every fare Cached with its age | As `WIDGET-01` | code | planned |
 | `WIDGET-20` | Widget | `transport_route` (proposed for #26) | As `WIDGET-01`; labelled with its source | As `WIDGET-01` | code | planned |
+| `WIDGET-21` | Widget | `choices` | As `WIDGET-01`; every option is one the source offered (for example the matching UK airports), and nothing is searched until one is picked | As `WIDGET-01`, or an option not backed by the cited data (an airport, or a group, the cited sources don't give) | code | planned |
 
 The four proposed kinds get their schemas in build plan 1 ([#26](https://github.com/olaheavy-dev/layover/issues/26)); their state rows join the brief's table then.
 
@@ -90,7 +92,7 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 
 | Step | Cases |
 |---|---|
-| 1. Brief | `BRIEF-01`, `BRIEF-02`, `BRIEF-03`, `WIDGET-01` |
+| 1. Brief | `BRIEF-01` to `BRIEF-04`, `WIDGET-01` |
 | 2. Compare three places | `COMPARE-01` to `COMPARE-06`, `WIDGET-02` |
 | 3. Pick | `TRIP-02` |
 | 4. Trip summary | `TRIP-03`, `WIDGET-03` to `WIDGET-10`, `WIDGET-17`, `WIDGET-18` |
@@ -124,13 +126,14 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | `time_difference` (proposed) | `WIDGET-18` |
 | `fare_list` (proposed) | `WIDGET-19` |
 | `transport_route` (proposed) | `WIDGET-20` |
+| `choices` | `WIDGET-21`, `BRIEF-03`, `BRIEF-04` |
 
 ### Decision 0011 rules ([product integrity rules](../decisions/0011-product-integrity-rules.md))
 
 | Rule | Cases |
 |---|---|
 | 1. No invented facts | `WIDGET-03`, `ITIN-01`, `INTENT-03` |
-| 2. Every outside value is labelled | `COMPARE-02`, `TRIP-03`, `WIDGET-01` to `WIDGET-20` |
+| 2. Every outside value is labelled | `COMPARE-02`, `TRIP-03`, `WIDGET-01` to `WIDGET-21` |
 | 3. The model never does the arithmetic | `COMPARE-01`, `COMPARE-05` |
 | 4. Missing data is never shown as zero | `ITIN-02`, `WIDGET-07`, `WIDGET-13` |
 | 5. No scraping | `TRIP-04` |

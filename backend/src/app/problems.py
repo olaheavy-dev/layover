@@ -7,6 +7,7 @@ from the client and logs them with the request id.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
@@ -15,10 +16,11 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.log import REQUEST_ID_HEADER
+from app.log import REQUEST_ID_HEADER, route_template
 
 MEDIA_TYPE = "application/problem+json"
 log = structlog.get_logger()
@@ -84,7 +86,7 @@ async def _problem(request: Request, exc: Exception) -> JSONResponse:
         detail=exc.detail,
         type_=exc.type,
         title=exc.title,
-        instance=request.url.path,
+        instance=route_template(request),
         headers=exc.headers,
         **exc.extensions,
     )
@@ -100,7 +102,7 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     return problem_response(
         exc.status_code,
         detail=shown,
-        instance=request.url.path,
+        instance=route_template(request),
         headers=exc.headers,
         **extra,
     )
@@ -111,14 +113,20 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     # Echo where and why, never the submitted values: they may hold personal data.
     errors = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
     return problem_response(
-        422, detail="The request is not valid.", instance=request.url.path, errors=errors
+        422, detail="The request is not valid.", instance=route_template(request), errors=errors
     )
 
 
 async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
     # Called from inside an `except`, so the traceback logged is the original one.
-    log.exception("unhandled_error", path=request.url.path)
-    response = problem_response(500, instance=request.url.path)
+    # A database error's message can quote the statement and its values (a traveller's text, a
+    # trip's ID): log only its type, with no traceback. Any other error keeps its traceback.
+    original = sys.exc_info()[1] or exc
+    if isinstance(original, DBAPIError):
+        log.error("unhandled_error", path=route_template(request), error=type(original).__name__)
+    else:
+        log.exception("unhandled_error", path=route_template(request))
+    response = problem_response(500, instance=route_template(request))
     request_id = getattr(request.state, "request_id", None)
     if request_id:
         response.headers[REQUEST_ID_HEADER] = request_id

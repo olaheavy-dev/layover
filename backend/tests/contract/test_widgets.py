@@ -1,4 +1,4 @@
-"""Tests for the 20 widget models."""
+"""Tests for the 21 widget models."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -37,6 +37,7 @@ EXPECTED_KINDS = (
     "time_difference",
     "fare_list",
     "transport_route",
+    "choices",
 )
 
 SOURCE = {"status": "live", "source": "Open-Meteo"}
@@ -47,6 +48,9 @@ FARE = {
     "captured_at": CAPTURED,
     "source": CACHED,
 }
+
+OPTION_A = {"label": "London Heathrow (LHR)", "value": "LHR"}
+OPTION_B = {"label": "London Gatwick (LGW)", "value": "LGW"}
 
 # The smallest valid payload per kind. Fields without a default are the required ones.
 MINIMAL: dict[str, dict[str, Any]] = {
@@ -73,6 +77,7 @@ MINIMAL: dict[str, dict[str, Any]] = {
     "time_difference": {"place": "Lisbon", "dates_set": True},
     "fare_list": {"origin": "BRS", "month": "2027-03"},
     "transport_route": {"origin": "Paddington", "destination": "Heathrow", "dates_set": True},
+    "choices": {"question": "Which airport?", "options": [OPTION_A, OPTION_B]},
 }
 
 
@@ -82,8 +87,8 @@ def _payload(kind: str) -> dict[str, Any]:
     return {"kind": kind, "state": state, "sources": [], **extra, **MINIMAL[kind]}
 
 
-def test_twenty_kinds() -> None:
-    assert len(WIDGET_KINDS) == 20
+def test_twenty_one_kinds() -> None:
+    assert len(WIDGET_KINDS) == 21
     assert WIDGET_KINDS == EXPECTED_KINDS
 
 
@@ -111,7 +116,7 @@ def test_booking_approval_is_always_sandbox() -> None:
 
 
 def test_no_source_kinds() -> None:
-    BriefSummary(kind="brief_summary", state="filled", sources=[])
+    BriefSummary(kind="brief_summary", state="filled", sources=[], brief_state="waiting")
     with pytest.raises(ValidationError):
         FareCard(
             kind="fare_card",
@@ -697,3 +702,126 @@ def test_budget_gap_needs_a_total() -> None:
     with pytest.raises(ValidationError):
         TypeAdapter(Widget).validate_python(_cost(**core, **gap))
     TypeAdapter(Widget).validate_python(_cost(**core, **gap, total=_total(78200)))
+
+
+def test_filled_brief_needs_a_state() -> None:
+    """#79: a filled brief says whether it waits, is being edited or is confirmed."""
+    base = {"kind": "brief_summary", "state": "filled", "sources": []}
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python(base)
+    TypeAdapter(Widget).validate_python({**base, "brief_state": "waiting"})
+    # A loading brief has no state yet.
+    TypeAdapter(Widget).validate_python({**base, "state": "loading"})
+
+
+def test_children_not_negative() -> None:
+    base = {"kind": "brief_summary", "state": "loading", "sources": []}
+    assert BriefSummary.model_validate({**base, "children": 0}).children == 0
+    assert BriefSummary.model_validate({**base, "children": 2}).children == 2
+    with pytest.raises(ValidationError):
+        BriefSummary.model_validate({**base, "children": -1})
+
+
+def _choices(**over: Any) -> dict[str, Any]:
+    return {**_payload("choices"), **over}
+
+
+def test_choices_needs_two_options() -> None:
+    adapter = TypeAdapter(Widget)
+    adapter.validate_python(_choices())
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[OPTION_A]))
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[]))
+    many = [{"label": f"Airport {n}", "value": f"A{n:02d}"} for n in range(9)]
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=many))
+    adapter.validate_python(_choices(options=many[:8]))
+
+
+def test_choices_chosen_is_one_of_the_options() -> None:
+    adapter = TypeAdapter(Widget)
+    adapter.validate_python(_choices(chosen="LHR"))
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(chosen="STN"))
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[OPTION_A, {"label": "Another", "value": "LHR"}]))
+
+
+def test_filled_choices_needs_a_source() -> None:
+    """The options come from a dataset, so a filled `choices` carries a label (rule 2)."""
+    adapter = TypeAdapter(Widget)
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(state="filled"))
+    adapter.validate_python(
+        _choices(
+            state="filled",
+            sources=[{"status": "cached", "source": "OurAirports", "data_date": "2026-11-18"}],
+        )
+    )
+
+
+def test_choices_options_all_carry_a_departure_or_none_do() -> None:
+    """Owner, 29 Nov 2026: a departure question's options each carry their own departure."""
+    adapter = TypeAdapter(Widget)
+    heathrow = {"kind": "airport", "codes": ["LHR"], "label": "London Heathrow (LHR)"}
+    group = {
+        "kind": "city_group",
+        "codes": ["LHR", "LGW"],
+        "label": "Any London airport",
+    }
+    with_group = [
+        {"label": "Any London airport", "value": "any-london", "departure": group},
+        {**OPTION_A, "departure": heathrow},
+    ]
+    widget = adapter.validate_python(_choices(options=with_group))
+    assert widget.options[0].departure.kind == "city_group"  # type: ignore[union-attr,index]
+    # Some with a departure and some without is a half-finished departure question.
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[with_group[0], OPTION_B]))
+
+
+def _departure_option(value: str, kind: str, codes: list[str]) -> dict[str, Any]:
+    label = "Any London airport" if kind == "city_group" else f"Airport {codes[0]}"
+    return {
+        "label": label,
+        "value": value,
+        "departure": {"kind": kind, "codes": codes, "label": label},
+    }
+
+
+def test_airport_option_value_is_its_code() -> None:
+    """An airport option's value is the code of the departure it carries."""
+    adapter = TypeAdapter(Widget)
+    ok = [
+        _departure_option("LHR", "airport", ["LHR"]),
+        _departure_option("LGW", "airport", ["LGW"]),
+    ]
+    adapter.validate_python(_choices(options=ok))
+    bad = [_departure_option("LHR", "airport", ["LGW"]), ok[1]]
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=bad))
+
+
+def test_group_option_value_is_a_key_not_an_iata_code() -> None:
+    """A group's value is a key such as "any-london"; three capitals read as an airport."""
+    adapter = TypeAdapter(Widget)
+    airport = _departure_option("LHR", "airport", ["LHR"])
+    group = _departure_option("any-london", "city_group", ["LHR", "LGW"])
+    adapter.validate_python(_choices(options=[group, airport]))
+    clash = _departure_option("LON", "city_group", ["LHR", "LGW"])
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[clash, airport]))
+
+
+@pytest.mark.parametrize("state", ["empty", "error", "not_known", "partial", "chosen"])
+def test_choices_allows_only_filled_and_loading(state: str) -> None:
+    """docs/design/brief.md (the `choices` row of the state table): the other states are "Not
+    applicable". A pick is `chosen` on a filled widget, not a state of its own."""
+    adapter = TypeAdapter(Widget)
+    over: dict[str, Any] = {"state": state}
+    if state == "not_known":
+        over["missing"] = "Nothing found."
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(**over))
+    adapter.validate_python(_choices(state="loading"))

@@ -53,7 +53,8 @@ async def test_no_export_without_endpoint(monkeypatch: pytest.MonkeyPatch) -> No
     async with LifespanManager(app):
         assert app.state.database_traced is False
         assert trace.get_tracer_provider() is before
-        assert isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider)
+        # Not asserted to be the proxy: a model-gateway test may already have installed a global
+        # tracer provider, and what this test shows is that start-up leaves the provider alone.
         assert not PsycopgInstrumentor().is_instrumented_by_opentelemetry
 
 
@@ -94,3 +95,21 @@ async def test_database_queries_create_spans(database_url: str) -> None:
     ]
     assert any(s.name == "SELECT" for s in selects)
     assert not PsycopgInstrumentor().is_instrumented_by_opentelemetry
+
+
+async def test_a_request_that_matched_no_route_has_no_raw_path_in_its_span() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    app = create_app(
+        Settings(_env_file=None, app_env="test"), telemetry={"tracer_provider": provider}
+    )
+    async with LifespanManager(app) as manager:
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            await client.get("/v1/trips/SECRET-ID/extra/parts")
+    paths = [
+        str(s.attributes.get("url.path")) for s in exporter.get_finished_spans() if s.attributes
+    ]
+    assert "unmatched" in paths
+    assert not any("SECRET-ID" in p for p in paths)

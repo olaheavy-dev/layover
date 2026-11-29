@@ -10,10 +10,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
+from app.contract.chat import ChatEvent
 from app.contract.trip import Trip
 from app.contract.widgets import Widget
 
 _WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
+_EVENTS: TypeAdapter[list[ChatEvent]] = TypeAdapter(list[ChatEvent])
 
 
 class SamplesUnavailable(Exception):
@@ -57,3 +59,28 @@ def load_sample_widgets(root: Path) -> tuple[SampleWidget, ...]:
         )
         for path in files
     )
+
+
+class _ChatSampleFile(BaseModel):
+    """A chat sample file: a whole run, marked as a sample."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    is_sample: Literal[True]  # a made-up run, never a real conversation
+    events: list[ChatEvent]
+
+
+def sample_chat_names(root: Path) -> list[str]:
+    """The names of the chat samples under `root`, sorted (file names without `.json`)."""
+    names = sorted(path.stem for path in (root / "chat").glob("*.json"))
+    if not names:
+        raise SamplesUnavailable("no sample chat files found")
+    return names
+
+
+def load_sample_chat(root: Path, name: str) -> list[ChatEvent]:
+    """One sample run, `chat/<name>.json` under `root`: events from RUN_STARTED onwards."""
+    path = root / "chat" / f"{name}.json"
+    if not path.is_file():
+        raise SamplesUnavailable(f"missing sample chat file: {path.name}")
+    return list(_ChatSampleFile.model_validate_json(path.read_bytes()).events)

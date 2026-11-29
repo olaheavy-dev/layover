@@ -45,7 +45,7 @@ export default defineConfig({
       // The backend, from source, as `make dev` runs it (uv is installed in CI). The sample routes
       // need no database: it connects lazily, so only /health/ready would fail without one.
       // An empty ENV_FILE keeps a developer's own backend settings file (and its keys) out.
-      command: `uv --directory ../backend run --locked --extra db uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT} --no-access-log`,
+      command: `uv --directory ../backend run --locked --extra db --extra maf uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT} --no-access-log`,
       url: `http://127.0.0.1:${API_PORT}/health/live`,
       env: { APP_ENV: "local", ENV_FILE: "" },
       reuseExistingServer: REUSE,

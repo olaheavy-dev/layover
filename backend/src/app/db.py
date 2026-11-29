@@ -58,6 +58,9 @@ def create_engine(
     return create_async_engine(
         settings.database_url.get_secret_value(),
         pool_pre_ping=True,
+        # An error never carries the bound values (a traveller's text, a trip's ID), so no log
+        # line or traceback can leak them.
+        hide_parameters=True,
         pool_size=settings.db_pool_size if pool_size is None else pool_size,
         max_overflow=settings.db_max_overflow if max_overflow is None else max_overflow,
         # Fail fast instead of queueing for 30 s when the pool is exhausted.

@@ -1,0 +1,52 @@
+{
+  "$defs": {
+    "UserMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Content",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "content"
+      ],
+      "title": "UserMessage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The body of both chat routes: `POST /v1/chat` (a new trip) and\n`POST /v1/trips/{trip_id}/chat`.",
+  "properties": {
+    "message": {
+      "$ref": "#/$defs/UserMessage"
+    },
+    "runId": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Runid",
+      "type": "string"
+    },
+    "threadId": {
+      "pattern": "^[A-Za-z0-9_-]{22}$",
+      "title": "Threadid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "runId",
+    "message"
+  ],
+  "title": "ChatInput",
+  "type": "object"
+}

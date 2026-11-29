@@ -1,0 +1,120 @@
+{
+  "is_sample": true,
+  "events": [
+    {
+      "type": "RUN_STARTED",
+      "threadId": "sample-trip-new",
+      "runId": "sample-run-8"
+    },
+    {
+      "type": "TEXT_MESSAGE_START",
+      "messageId": "sample-msg-11",
+      "role": "assistant"
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "sample-msg-11",
+      "delta": "London has more than one airport, so I will not guess. Nothing is searched until you pick one."
+    },
+    {
+      "type": "TEXT_MESSAGE_END",
+      "messageId": "sample-msg-11"
+    },
+    {
+      "type": "ACTIVITY_SNAPSHOT",
+      "messageId": "sample-msg-12",
+      "activityType": "choices",
+      "content": {
+        "kind": "choices",
+        "state": "filled",
+        "question": "Which London airport would you fly from?",
+        "options": [
+          {
+            "label": "Any London airport",
+            "value": "any-london",
+            "departure": {
+              "kind": "city_group",
+              "codes": [
+                "LHR",
+                "LGW",
+                "STN",
+                "LTN",
+                "LCY"
+              ],
+              "label": "Any London airport"
+            }
+          },
+          {
+            "label": "London Heathrow (LHR)",
+            "value": "LHR",
+            "departure": {
+              "kind": "airport",
+              "codes": [
+                "LHR"
+              ],
+              "label": "London Heathrow (LHR)"
+            }
+          },
+          {
+            "label": "London Gatwick (LGW)",
+            "value": "LGW",
+            "departure": {
+              "kind": "airport",
+              "codes": [
+                "LGW"
+              ],
+              "label": "London Gatwick (LGW)"
+            }
+          },
+          {
+            "label": "London Stansted (STN)",
+            "value": "STN",
+            "departure": {
+              "kind": "airport",
+              "codes": [
+                "STN"
+              ],
+              "label": "London Stansted (STN)"
+            }
+          },
+          {
+            "label": "London Luton (LTN)",
+            "value": "LTN",
+            "departure": {
+              "kind": "airport",
+              "codes": [
+                "LTN"
+              ],
+              "label": "London Luton (LTN)"
+            }
+          },
+          {
+            "label": "London City (LCY)",
+            "value": "LCY",
+            "departure": {
+              "kind": "airport",
+              "codes": [
+                "LCY"
+              ],
+              "label": "London City (LCY)"
+            }
+          }
+        ],
+        "sources": [
+          {
+            "status": "cached",
+            "source": "OurAirports",
+            "source_url": "https://ourairports.com/data/",
+            "captured_at": "2026-11-15T09:00:00Z",
+            "data_date": "2026-11-15"
+          }
+        ]
+      }
+    },
+    {
+      "type": "RUN_FINISHED",
+      "threadId": "sample-trip-new",
+      "runId": "sample-run-8"
+    }
+  ]
+}

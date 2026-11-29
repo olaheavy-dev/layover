@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+# The brief's fields (the keys of `BriefSummary`), in the order the brief agent asks for them.
+BRIEF_FIELDS: tuple[str, ...] = ("origin", "when", "nights", "adults", "children", "budget", "feel")
 
 
 class ScriptedTraveller(BaseModel):
@@ -14,6 +17,14 @@ class ScriptedTraveller(BaseModel):
     answers: dict[str, str] = Field(min_length=1)  # brief field -> the traveller's answer
     place_to_pick: str = Field(min_length=1)
     approve: bool
+
+    @field_validator("answers")
+    @classmethod
+    def _keys_are_brief_fields(cls, answers: dict[str, str]) -> dict[str, str]:
+        unknown = sorted(set(answers) - set(BRIEF_FIELDS))
+        if unknown:
+            raise ValueError(f"not brief fields: {', '.join(unknown)}")
+        return answers
 
 
 def load_traveller(path: Path) -> ScriptedTraveller:

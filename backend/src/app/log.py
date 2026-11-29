@@ -2,7 +2,7 @@
 
 Every request gets a request id (from the X-Request-ID header when a proxy sets one, otherwise
 new), bound to all log lines for that request and echoed in the response header, and one access
-line when it ends. Logs from the standard library (uvicorn, SQLAlchemy, httpx) go
+line when it ends. Logs from the standard library (uvicorn, SQLAlchemy, httpx, Agent Framework) go
 through the same renderer, so production output is JSON throughout.
 """
 
@@ -87,8 +87,39 @@ def _route_stdlib_logging(
         logger.propagate = True
     logging.getLogger("uvicorn.access").disabled = True
     # A line per outgoing HTTP request is noise at INFO.
-    for name in ("httpx", "httpx2", "httpcore", "urllib3"):
+    # agent_framework logs its exceptions' messages, which can hold the provider's text, at DEBUG.
+    for name in (
+        "httpx",
+        "httpx2",
+        "httpcore",
+        "openai",
+        "anthropic",
+        "agent_framework",
+        "urllib3",
+    ):
         logging.getLogger(name).setLevel(max(level, logging.WARNING))
+
+
+UNMATCHED = "unmatched"
+
+
+def route_template(request: Request) -> str:
+    """The route's template (`/v1/trips/{trip_id}`), never the raw path: a trip's ID or any other
+    value in a URL stays out of logs, spans and error bodies. A request that matched no route gets
+    the fixed placeholder `unmatched`."""
+    telemetry = request.scope.get("fastapi.telemetry")
+    template = getattr(telemetry, "route", None)
+    if not template:
+        template = getattr(request.scope.get("route"), "path", None)
+    return template or UNMATCHED
+
+
+def _keep_ids_out_of_the_span(request: Request) -> None:
+    """FastAPI's request span records the raw `url.path` (a trip's ID is in it); put the route's
+    template there instead (the fixed placeholder when no route matched)."""
+    span = getattr(request.scope.get("fastapi.telemetry"), "span", None)
+    if span is not None:
+        span.set_attribute("url.path", route_template(request))
 
 
 async def request_context(
@@ -101,7 +132,10 @@ async def request_context(
     # Kept on the request too: the 500 handler runs outside this middleware and adds it itself.
     request.state.request_id = request_id
     started = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    finally:
+        _keep_ids_out_of_the_span(request)
     response.headers[REQUEST_ID_HEADER] = request_id
     # The route's template (/courses/{course_id}), not the path: ids and other values in URLs
     # stay out of the logs. Unhandled errors are logged by the 500 handler instead.

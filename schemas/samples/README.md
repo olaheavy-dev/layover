@@ -5,6 +5,7 @@ These files are **samples**. They are not real data. Layover never uses them for
 They exist so that every widget has one example in every state. They feed the backend tests, the sample API endpoints (`GET /v1/sample/trip` and `GET /v1/sample/widgets`) and the website's widget gallery.
 
 - `widgets/<kind>/<state>.json`: one file for each widget kind and state in `WIDGET_STATES` (`backend/src/app/contract/widgets/__init__.py`). The file name is the state, for example `swapped.json`. The widget's own `state` field can differ: `swapped` is a `filled` comparison with one swapped card.
+- `chat/<name>.json`: one sample run of the streamed chat (AG-UI events from `RUN_STARTED` to `RUN_FINISHED` or `RUN_ERROR`), written as `{"is_sample": true, "events": [...]}`. Load with `app.contract.samples` (`sample_chat_names(root)`, `load_sample_chat(root, name)`). The widgets inside reuse the widget samples above; the messages are written for these samples, and the figures are the boards' ("The brief", "Web results", "Vague and unclear messages" in `sample-data.md`). `clarifying.json` is text only; `departure-choices.json` shows the `choices` widget ("Several airports" in `sample-data.md`); its "Any London airport" group is a sample group, because how a real group is formed and sourced is an open owner question (decided when the airports data file is built).
 - `trip/sample-lisbon.json`: the sample Lisbon trip, with `is_sample` set to `true`.
 
 Load them with `app.contract.samples` (`load_sample_trip(root)`, `load_sample_widgets(root)`), passing the folder. The API gets the folder from the `SAMPLES_DIR` setting; it defaults to this folder.
@@ -16,6 +17,7 @@ Every value is copied from [`docs/design/boards/sample-data.md`](../../docs/desi
 | Samples | Section of `sample-data.md` |
 |---|---|
 | `brief_summary`, the trip's brief | "The brief" |
+| `choices` | "Several airports (the `choices` widget)"; the `captured_at` and `data_date` of 15 Nov 2026 are made-up sample dates |
 | `comparison_table`, `fare_card`, `cost_estimate`, the cards' weather | "The three places", "Comparison card labels", "Widget gallery: journey widgets" |
 | `cost_estimate` `partial` (fares failed) | "Widget gallery: place widgets" |
 | `money`, `daylight`, `climate_chart`, `place_intro`, `advice_card` | "The chosen place: Lisbon" |
@@ -51,3 +53,7 @@ Every estimate has an `exact` value and a `shown` value. `shown` is the exact va
 The lines are already whole tens, so their `shown` equals their `exact`: stay £70 × 5 = £350 (35000), £80 × 5 = £400 (40000), meals £12 × 2 × 5 × 2 = £240 (24000), £11 × 2 × 5 × 2 = £220 (22000), £13 × 2 × 5 × 2 = £260 (26000). Flights are exact cached fares, so they carry `is_estimate: false` with equal `exact` and `shown`: £96 × 2 = £192 (19200), £84 × 2 = £168 (16800), £121 × 2 = £242 (24200). Every other estimate above, including each known-costs total, is `is_estimate: true`.
 
 The money conversion is not an estimate: £500 × 1.15 = €575 (50000 pence, 57500 cents).
+
+## The `web_results` label
+
+The `web_results` samples (the widget file and `chat/web-results.json`) carry the status `live` only because the contract has no web-search label yet. Decision 0011 rule 2 allows four statuses (Live, Cached, Fallback, Unavailable), and none fits "From a web search, not checked by Layover". The owner decides the label before PR D (Task 15). The status in the files is unchanged until then.

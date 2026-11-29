@@ -18,7 +18,7 @@ Why: the owner's stated aim for the agent design is "Show multi-agent skills" ([
 - `unsupported_travel` gets a Tavily web search shown in the `web_results` widget, with links, the retrieval date and "From a web search, not checked by Layover".
 - The first tools are plain Python functions, then move into Layover's own MCP servers in this step ([0009](../../decisions/0009-tools-as-mcp-servers.md)).
 - The single-agent baseline starts: one agent with the same step 2 tools, run only by the evaluations.
-- Evaluation cases `INTENT-01` to `INTENT-06`, `BRIEF-01` to `BRIEF-03`, `WIDGET-01`, `WIDGET-15` and `WIDGET-16` run, and their results are reported at the step 2 gate.
+- Evaluation cases `INTENT-01` to `INTENT-06`, `BRIEF-01` to `BRIEF-04`, `WIDGET-01`, `WIDGET-15`, `WIDGET-16` and `WIDGET-21` run, and their results are reported at the step 2 gate.
 
 **Non-goals (later steps)**
 
@@ -134,7 +134,7 @@ Fixed in the first PR, as JSON Schema generated from Pydantic models (`backend/s
 ### 6d. Evaluations
 
 - **Runner for MAF.** 0013 left the choice to this step. Proposal: Layover's own runner reads the recorded AG-UI event stream and MAF's run events (not traces, since sensitive data is off), and scores each case in code. The scripted traveller (from step 1) answers the brief's questions.
-- **Cases:** `INTENT-01` to `INTENT-06`, `BRIEF-01` to `BRIEF-03`, `WIDGET-01`, `WIDGET-15`, `WIDGET-16`, each moved from "planned" to built in [cases.md](../../evaluations/cases.md).
+- **Cases:** `INTENT-01` to `INTENT-06`, `BRIEF-01` to `BRIEF-04`, `WIDGET-01`, `WIDGET-15`, `WIDGET-16`, `WIDGET-21`, each moved from "planned" to built in [cases.md](../../evaluations/cases.md).
 - **Runs are `live`:** they call Anthropic and Tavily, so they never run in `make check` or CI. Each run states its trip set's size and its estimated cost before it starts.
 - **The spending meter (agent's call).** Every model call Layover makes, in development and in evaluations, adds its tokens times the confirmed prices to a running total for the month, kept in the model budget store that the template's `llm: maf` answer brings (if it fits; otherwise a small table of Layover's own). A run that would pass $20 stops before its first call and asks the owner. Anthropic's console limit, set by the owner, is the backstop, because only the console knows the true bill.
 - **Report:** Haiku and Sonnet side by side (quality, speed, tokens), and the team against the baseline, written by the runner (`--report`) so no figure is retyped. The step 2 gate compares with [reports/build-1.md](../../evaluations/reports/build-1.md).

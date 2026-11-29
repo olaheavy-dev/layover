@@ -85,3 +85,32 @@ describe("BriefSummary", () => {
     expect(screen.getByText("May 2027 · 1 night")).toBeInTheDocument();
   });
 });
+
+// Children join the adults chip (sample-data.md, "The brief"). Working: 2 adults and 1 child read
+// "2 adults, 1 child"; 0 children read "2 adults, no children"; no number is no mention at all.
+describe("BriefSummary children", () => {
+  it.each([
+    [1, "2 adults, 1 child"],
+    [2, "2 adults, 2 children"],
+    [0, "2 adults, no children"],
+  ])("%s children: the adults chip reads '%s'", async (children, chip) => {
+    const widget = { ...(await sampleOf("brief_summary", "confirmed")), children };
+    render(<BriefSummary widget={widget} />);
+    expect(screen.getByText(chip)).toBeInTheDocument();
+  });
+
+  it("does not mention children when the brief has none set", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "confirmed")} />);
+    expect(screen.queryByText(/child/)).not.toBeInTheDocument();
+  });
+
+  it("shows children alone when there is no adults count yet", async () => {
+    const widget = {
+      ...(await sampleOf("brief_summary", "confirmed")),
+      adults: null,
+      children: 1,
+    };
+    render(<BriefSummary widget={widget} />);
+    expect(screen.getByText("1 child")).toBeInTheDocument();
+  });
+});

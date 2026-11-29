@@ -1,7 +1,7 @@
 """The FastAPI app; `fastapi dev` and `fastapi run` find it through [tool.fastapi].
 
 create_app builds a fresh app (tests build one per test); resources that live as long as the
-process (the database engine) are opened and closed in lifespan.
+process (the database engine, model clients) are opened and closed in lifespan.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from fastapi.telemetry import TelemetryConfig
 
 from app import api, db, health
 from app.limits import BodyLimit, SecurityHeaders
+from app.llm.core.errors import install_failure_handlers
+from app.llm.maf.gateway import Gateway
 from app.log import REQUEST_ID_HEADER, configure_logging, request_context
 from app.problems import UnhandledErrors, install_problem_handlers
 from app.settings import Settings, get_settings
@@ -29,6 +31,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = db.create_engine(app.state.settings)
     app.state.engine = engine
     app.state.sessionmaker = db.create_sessionmaker(engine)
+    settings: Settings = app.state.settings
+    # The budget's own small pool: a request holding a session from the main pool must never
+    # wait on that same pool to reserve or settle a model call.
+    budget_engine = db.create_engine(settings, pool_size=2, max_overflow=3)
+    app.state.budget_sessionmaker = db.create_sessionmaker(budget_engine)
+    # Looked up per call, so tests can swap it after startup.
+    app.state.gateway = Gateway(settings, lambda: app.state.budget_sessionmaker)
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider
     app.state.database_traced = provider is not None or (
@@ -40,6 +49,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         if uninstrument:
             uninstrument()
+        await app.state.gateway.aclose()
+        await budget_engine.dispose()
         await engine.dispose()
 
 
@@ -83,6 +94,8 @@ def create_app(
     install_problem_handlers(app)
     # Registered before request_context, which therefore wraps it: a 413 still gets an access line.
     app.add_middleware(BodyLimit, max_bytes=settings.max_request_bytes)
+    # Model-call failures: the core's neutral errors (the MAF adapter raises no others).
+    install_failure_handlers(app)
     app.middleware("http")(request_context)
     # Outside request_context (so it knows the request id), inside CORS and the headers (so an
     # unexpected 500 still carries them).

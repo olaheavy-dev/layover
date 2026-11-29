@@ -1,0 +1,60 @@
+"""Layover's own model settings (build plan 2, task 1): the agent model IDs, the keys, and that a
+default model has a price. The template's LLM_* settings are tested in test_llm_settings.py."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import SecretStr
+
+from app.llm import prices
+from app.settings import Settings
+
+
+def test_model_ids_default_to_haiku(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Source: the build plan's "Models" constraint (owner, 29 Nov 2026): the classifier and the
+    # brief agent run on claude-haiku-5-5. (The suite's fixture sets LLM_MODEL; unset it to see
+    # the default.)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.classifier_model == "claude-haiku-5-5"
+    assert settings.brief_model == "claude-haiku-5-5"
+    assert settings.llm_model == "anthropic:claude-haiku-5-5"
+
+
+def test_the_default_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    # An unpriced model stops the gateway starting, so each default needs an entry.
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.llm_model in prices.PRICES
+    assert f"anthropic:{settings.classifier_model}" in prices.PRICES
+    assert f"anthropic:{settings.brief_model}" in prices.PRICES
+    assert settings.embedding_model in prices.EMBEDDING_PRICES
+
+
+def test_keys_are_secret() -> None:
+    settings = Settings(
+        _env_file=None,
+        anthropic_api_key=SecretStr("sk-ant-visible-if-leaked"),
+        tavily_api_key=SecretStr("tvly-visible-if-leaked"),
+    )
+    assert "visible-if-leaked" not in repr(settings)
+    assert "visible-if-leaked" not in repr(settings.anthropic_api_key)
+    assert "visible-if-leaked" not in repr(settings.tavily_api_key)
+    assert settings.tavily_api_key is not None
+    assert settings.tavily_api_key.get_secret_value() == "tvly-visible-if-leaked"
+
+
+def test_keys_are_unset_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.anthropic_api_key is None
+    assert settings.tavily_api_key is None
+
+
+def test_langsmith_tracing_is_refused() -> None:
+    # Decision 0016: LangSmith uploads stay off until a later decision lifts it.
+    with pytest.raises(ValueError, match="0016"):
+        Settings(_env_file=None, langsmith_tracing=True)
+    assert Settings(_env_file=None).langsmith_tracing is False

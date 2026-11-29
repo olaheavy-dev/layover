@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 from typing import Any, get_args
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
+from app.contract.chat import ChatEvent, ChatInput
 from app.contract.trip import Trip
 from app.contract.widgets import WIDGET_KINDS, Widget
 
@@ -45,12 +46,20 @@ def expected_files() -> dict[str, str]:
     models = _widget_models()
     for kind in WIDGET_KINDS:
         files[f"widgets/{kind}.schema.json"] = _render(models[kind].model_json_schema())
+    files["chat/chat-input.schema.json"] = _render(ChatInput.model_json_schema(by_alias=True))
+    files["chat/chat-event.schema.json"] = _render(
+        TypeAdapter(ChatEvent).json_schema(by_alias=True)
+    )
     return files
 
 
 def _leftovers(out: Path, files: dict[str, str]) -> list[str]:
     """Schema files in the output folder that no model produces. `samples/` is never looked at."""
-    found = [*out.glob("*.schema.json"), *out.glob("widgets/*.schema.json")]
+    found = [
+        *out.glob("*.schema.json"),
+        *out.glob("widgets/*.schema.json"),
+        *out.glob("chat/*.schema.json"),
+    ]
     return sorted(name for path in found if (name := path.relative_to(out).as_posix()) not in files)
 
 

@@ -24,8 +24,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api import me, sample
+from app.api import chat, me, sample, trips
 
 router = APIRouter(prefix="/v1")
 router.include_router(me.router)
 router.include_router(sample.router)
+router.include_router(chat.router)
+router.include_router(trips.router)

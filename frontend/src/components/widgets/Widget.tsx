@@ -5,6 +5,7 @@ import type { SampleWidget } from "@/lib/samples";
 import { AdviceCard } from "./AdviceCard";
 import { BookingApproval } from "./BookingApproval";
 import { BriefSummary } from "./BriefSummary";
+import { Choices } from "./Choices";
 import { ClimateChart } from "./ClimateChart";
 import { ComparisonTable } from "./ComparisonTable";
 import { CostEstimate } from "./CostEstimate";
@@ -51,6 +52,7 @@ const REGISTRY: Partial<Record<string, ComponentType<{ widget: any }>>> = {
   time_difference: TimeDifference,
   fare_list: FareList,
   transport_route: TransportRoute,
+  choices: Choices,
 };
 
 export function Widget({ widget }: { widget: AnyWidget }) {

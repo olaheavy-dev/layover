@@ -19,7 +19,17 @@ export function chipsOf(brief: Brief): { key: string; text: string }[] {
     brief.nights != null ? plural(brief.nights, "night") : null,
   ].filter(Boolean);
   if (trip.length > 0) chips.push({ key: "when", text: trip.join(" · ") });
-  if (brief.adults != null) chips.push({ key: "adults", text: plural(brief.adults, "adult") });
+  // Children join the adults chip. Zero is something the traveller said, so it is shown; a brief
+  // that never gave the number says nothing about children.
+  const people = [
+    brief.adults != null ? plural(brief.adults, "adult") : null,
+    brief.children == null
+      ? null
+      : brief.children === 0
+        ? "no children"
+        : `${brief.children} ${brief.children === 1 ? "child" : "children"}`,
+  ].filter(Boolean);
+  if (people.length > 0) chips.push({ key: "adults", text: people.join(", ") });
   const budget = brief.budget ? formatMoney(brief.budget) : null;
   if (budget) chips.push({ key: "budget", text: `${budget} in total` });
   if (brief.feel) chips.push({ key: "feel", text: brief.feel });
@@ -33,7 +43,18 @@ const EYEBROW: Record<string, string> = {
 };
 
 export function BriefSummary({ widget }: { widget: Brief }) {
-  const briefState = widget.brief_state ?? "waiting";
+  const briefState = widget.brief_state;
+  // Only a filled brief has a state, and the contract requires it then.
+  if (widget.state !== "filled" || !briefState) {
+    return (
+      <WidgetFrame
+        title="Your brief"
+        state={widget.state === "filled" ? "not_known" : widget.state}
+        sources={widget.sources}
+        missing={widget.missing}
+      />
+    );
+  }
   const chips = chipsOf(widget);
   const editIcon = <Pencil className="size-4" aria-hidden="true" />;
   return (

@@ -1,0 +1,75 @@
+import { render, screen, within } from "@testing-library/react";
+
+import { Choices } from "./Choices";
+import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(TEST_NOW);
+});
+afterAll(() => vi.useRealTimers());
+
+// Source: schemas/samples/widgets/choices and "Several airports" in docs/design/boards/sample-data.md.
+// Working: the sample's data_date is 15 Nov 2026 and "today" is 18 Nov 2026, so 3 days old.
+describe("Choices", () => {
+  it("is tested against every sample state", async () => {
+    expect((await sampleStates("choices")).sort()).toEqual(["chosen", "filled", "loading"]);
+  });
+
+  it("filled: the question, one button for each option the source offered, and the label", async () => {
+    render(<Choices widget={await sampleOf("choices", "filled")} />);
+    const group = screen.getByRole("group", { name: "Which London airport would you fly from?" });
+    const names = within(group)
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(names).toEqual([
+      "Any London airport",
+      "London Heathrow (LHR)",
+      "London Gatwick (LGW)",
+      "London Stansted (STN)",
+      "London Luton (LTN)",
+      "London City (LCY)",
+    ]);
+    expect(screen.getByText(/Cached, 3 days old/)).toBeInTheDocument();
+    expect(screen.getByText(/OurAirports/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is searched until you pick one/)).toBeInTheDocument();
+    expect(screen.getByText("Or type your own answer.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /somewhere else/i })).not.toBeInTheDocument();
+  });
+
+  it("after a pick: the chosen option is pressed, every button is disabled, the notes go", async () => {
+    render(<Choices widget={await sampleOf("choices", "chosen")} />);
+    for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
+    expect(screen.queryByText(/Nothing is searched until you pick one/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Or type your own answer.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "London Gatwick (LGW)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "London Heathrow (LHR)" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("two widgets on one page each keep their own question as the group's name", async () => {
+    const filled = await sampleOf("choices", "filled");
+    render(
+      <>
+        <Choices widget={filled} />
+        <Choices widget={{ ...filled, question: "Which airport do you mean?" }} />
+      </>,
+    );
+    expect(
+      screen.getByRole("group", { name: "Which London airport would you fly from?" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Which airport do you mean?" })).toBeInTheDocument();
+  });
+
+  it("loading: a busy status and no buttons", async () => {
+    render(<Choices widget={await sampleOf("choices", "loading")} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the choices");
+    expect(document.querySelector("section")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
