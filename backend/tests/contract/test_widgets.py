@@ -779,3 +779,36 @@ def test_choices_options_all_carry_a_departure_or_none_do() -> None:
     # Some with a departure and some without is a half-finished departure question.
     with pytest.raises(ValidationError):
         adapter.validate_python(_choices(options=[with_group[0], OPTION_B]))
+
+
+def _departure_option(value: str, kind: str, codes: list[str]) -> dict[str, Any]:
+    label = "Any London airport" if kind == "city_group" else f"Airport {codes[0]}"
+    return {
+        "label": label,
+        "value": value,
+        "departure": {"kind": kind, "codes": codes, "label": label},
+    }
+
+
+def test_airport_option_value_is_its_code() -> None:
+    """An airport option's value is the code of the departure it carries."""
+    adapter = TypeAdapter(Widget)
+    ok = [
+        _departure_option("LHR", "airport", ["LHR"]),
+        _departure_option("LGW", "airport", ["LGW"]),
+    ]
+    adapter.validate_python(_choices(options=ok))
+    bad = [_departure_option("LHR", "airport", ["LGW"]), ok[1]]
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=bad))
+
+
+def test_group_option_value_is_a_key_not_an_iata_code() -> None:
+    """A group's value is a stable key such as "any-london": three capitals would read as an airport."""
+    adapter = TypeAdapter(Widget)
+    airport = _departure_option("LHR", "airport", ["LHR"])
+    group = _departure_option("any-london", "city_group", ["LHR", "LGW"])
+    adapter.validate_python(_choices(options=[group, airport]))
+    clash = _departure_option("LON", "city_group", ["LHR", "LGW"])
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(options=[clash, airport]))

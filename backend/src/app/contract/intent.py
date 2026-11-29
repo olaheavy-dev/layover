@@ -52,7 +52,9 @@ class Departure(BaseModel):
     label: Annotated[str, Field(min_length=1)]
 
     @model_validator(mode="after")
-    def _airport_has_one_code(self) -> Self:
+    def _code_count_fits_the_kind(self) -> Self:
         if self.kind == "airport" and len(self.codes) != 1:
             raise ValueError("an airport departure has exactly one code")
+        if self.kind == "city_group" and len(self.codes) < 2:
+            raise ValueError("a city group has two or more codes")
         return self

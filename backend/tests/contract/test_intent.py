@@ -41,11 +41,13 @@ def test_airport_departure_has_one_code() -> None:
         Departure(kind="airport", codes=[], label="Manchester")
 
 
-def test_city_group_has_at_least_one_code() -> None:
+def test_city_group_has_two_or_more_codes() -> None:
     group = Departure(kind="city_group", codes=["LHR", "LGW", "STN"], label="Any London airport")
     assert group.codes == ["LHR", "LGW", "STN"]
     with pytest.raises(ValidationError):
-        Departure(kind="city_group", codes=[], label="London")
+        Departure(kind="city_group", codes=["LHR"], label="Any London airport")
+    with pytest.raises(ValidationError):
+        Departure(kind="city_group", codes=[], label="Any London airport")
 
 
 def test_codes_are_iata_shaped() -> None:

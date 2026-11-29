@@ -13,7 +13,7 @@ afterAll(() => vi.useRealTimers());
 // Working: the sample's data_date is 15 Nov 2026 and "today" is 18 Nov 2026, so 3 days old.
 describe("Choices", () => {
   it("is tested against every sample state", async () => {
-    expect((await sampleStates("choices")).sort()).toEqual(["filled", "loading"]);
+    expect((await sampleStates("choices")).sort()).toEqual(["chosen", "filled", "loading"]);
   });
 
   it("filled: the question, one button for each option the source offered, and the label", async () => {
@@ -38,8 +38,7 @@ describe("Choices", () => {
   });
 
   it("after a pick: the chosen option is pressed, every button is disabled, the notes go", async () => {
-    const widget = { ...(await sampleOf("choices", "filled")), chosen: "LGW" };
-    render(<Choices widget={widget} />);
+    render(<Choices widget={await sampleOf("choices", "chosen")} />);
     for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
     expect(screen.queryByText(/Nothing is searched until you pick one/)).not.toBeInTheDocument();
     expect(screen.queryByText("Or type your own answer.")).not.toBeInTheDocument();
@@ -70,6 +69,7 @@ describe("Choices", () => {
   it("loading: a busy status and no buttons", async () => {
     render(<Choices widget={await sampleOf("choices", "loading")} />);
     expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the airports");
+    expect(document.querySelector("section")).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

@@ -87,7 +87,7 @@ Empty canvas lines: "It appears here once Layover knows what you want." (clarify
 
 ## Several airports (the `choices` widget)
 
-Used on the `choices` widget in `widgets-journey.html` and in the chat sample `departure-choices.json`. The traveller writes "A warm break from London in May"; London has more than one airport, so Layover asks and searches nothing until one is picked. The names, codes and the group are a marked sample: the real list comes from OurAirports when the departure lookup is built (build step 2), and a real option is always one the dataset gives.
+Used on the `choices` widget in `widgets-journey.html` and in the chat sample `departure-choices.json`. The traveller writes "A warm break from London in May"; London has more than one airport, so Layover asks and searches nothing until one is picked. The names, codes and the group are a marked sample: the real list comes from OurAirports when the departure lookup is built (build step 2), and a real option is always an airport, or a group, from cited data (how a group is formed is decided with the owner when the airports data file is built).
 
 | Item | Sample content |
 |---|---|

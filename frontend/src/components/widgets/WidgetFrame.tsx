@@ -20,6 +20,7 @@ export function WidgetFrame({
   now,
   notice,
   footerNote,
+  loadingBody,
   children,
 }: {
   title: string;
@@ -32,12 +33,14 @@ export function WidgetFrame({
   notice?: React.ReactNode;
   // A short fixed label that sits in the footer beside the source labels.
   footerNote?: React.ReactNode;
+  // Replaces the two grey bars shown while loading, for a widget with its own placeholder shapes.
+  loadingBody?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   let body: React.ReactNode;
   switch (state) {
     case "loading":
-      body = (
+      body = loadingBody ?? (
         <div className="flex flex-col gap-2" role="status">
           <span className="sr-only">Loading {title}</span>
           <div className="bg-bg-tertiary h-4 w-2/3 rounded-sm" aria-hidden="true" />

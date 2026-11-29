@@ -118,7 +118,7 @@ WIDGET_STATES: dict[str, tuple[str, ...]] = {
     "time_difference": ("filled", "loading", "error", "not_known", "same_time", "hours_ahead"),
     "fare_list": ("filled", "loading", "empty", "error", "not_known", "one_place_not_known"),
     "transport_route": ("filled", "loading", "error", "not_known"),
-    "choices": ("filled", "loading"),
+    "choices": ("filled", "loading", "chosen"),
 }
 
 __all__ = [
