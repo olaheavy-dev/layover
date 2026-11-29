@@ -239,3 +239,13 @@ def test_missing_chat_samples_are_reported(tmp_path: Path) -> None:
         sample_chat_names(tmp_path)
     with pytest.raises(SamplesUnavailable):
         load_sample_chat(tmp_path, "nope")
+
+
+def test_message_with_a_nul_character_rejected() -> None:
+    """PostgreSQL text cannot hold NUL (0x00): the insert would fail, so the contract refuses it
+    first. Every other character, new lines and emoji included, is allowed."""
+    body = {"runId": "r1", "message": {"id": "u1", "content": "Lisbon\x00in May"}}
+    with pytest.raises(ValidationError):
+        ChatInput.model_validate(body)
+    ok = {"runId": "r1", "message": {"id": "u1", "content": "Lisbon\nin May \U0001f600"}}
+    assert ChatInput.model_validate(ok).message.content == "Lisbon\nin May \U0001f600"

@@ -5,14 +5,21 @@ from __future__ import annotations
 import asyncio
 import re
 
+import httpx
 import pytest
+from fastapi import FastAPI
+from pydantic import SecretStr
 from sqlalchemy import delete
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.contract.common import MoneyValue
 from app.contract.intent import Departure
 from app.contract.widgets.brief_summary import BriefSummary
+from app.db import create_engine
+from app.problems import install_problem_handlers
+from app.settings import Settings
 from app.trips.models import Trip
 from app.trips.store import append_message, create_trip, load_trip, save_brief
 
@@ -130,6 +137,54 @@ async def test_two_sessions_adding_to_one_trip_get_distinct_positions(database_u
 
         seqs = await asyncio.gather(*(add(f"m{i}") for i in range(6)))
         assert sorted(seqs) == [1, 2, 3, 4, 5, 6]
+    finally:
+        async with AsyncSession(engine) as cleanup:
+            await cleanup.execute(delete(Trip).where(Trip.id == trip_id))
+            await cleanup.commit()
+        await engine.dispose()
+
+
+async def test_a_rejected_insert_hides_its_text_and_trip_id_from_the_error_and_the_log(
+    database_url: str, settings: Settings, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A real insert that PostgreSQL rejects (NUL in a text column, which the contract normally
+    stops first). Expected failure before the fix: the engine showed the bound parameters (the
+    traveller's text and the trip's ID), and the 500 handler logged them with the traceback."""
+    plans = "Lisbon\x00private plans"
+    engine = create_engine(
+        settings.model_copy(update={"database_url": SecretStr(database_url)}), pool_size=2
+    )
+    async with AsyncSession(engine, expire_on_commit=False) as setup:
+        trip_id = await create_trip(setup)
+        await setup.commit()
+    try:
+        app = FastAPI()
+        install_problem_handlers(app)
+
+        @app.post("/trips/{trip_id}/raw")
+        async def raw(trip_id: str) -> None:
+            async with AsyncSession(engine, expire_on_commit=False) as session:
+                await append_message(session, trip_id, "traveller", plans, [])
+                await session.commit()
+
+        # The engine alone: the error has no bound values in it.
+        async with AsyncSession(engine) as session:
+            with pytest.raises(DBAPIError) as caught:
+                await append_message(session, trip_id, "traveller", plans, [])
+        assert "[SQL parameters hidden" in str(caught.value)
+        assert trip_id not in str(caught.value)
+        assert "private plans" not in str(caught.value)
+
+        # Through the 500 handler: neither the answer nor the log holds them.
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post(f"/trips/{trip_id}/raw")
+        assert response.status_code == 500
+        out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+        assert "unhandled_error" in out
+        for hidden in (trip_id, "private plans", "Lisbon"):
+            assert hidden not in out
+            assert hidden not in response.text
     finally:
         async with AsyncSession(engine) as cleanup:
             await cleanup.execute(delete(Trip).where(Trip.id == trip_id))

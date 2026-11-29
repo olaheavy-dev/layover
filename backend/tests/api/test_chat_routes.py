@@ -346,3 +346,17 @@ async def test_no_transaction_is_open_while_streaming(
     assert len(seen) > 2
     assert set(seen[:-1]) == {1}
     assert seen[-1] == 2
+
+
+async def test_a_message_with_a_nul_character_is_a_422_problem(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """PostgreSQL text cannot hold NUL. Expected failure before the fix: the insert failed and the
+    route answered 500."""
+    trip_id = await create_trip(db_session)
+    bad = {"runId": "run-1", "message": {"id": "m-1", "content": "Lisbon\x00in May"}}
+    for path in ("/v1/chat", f"/v1/trips/{trip_id}/chat"):
+        response = await db_client.post(path, json=bad)
+        assert response.status_code == 422, path
+        assert response.headers["content-type"].startswith("application/problem+json")
+        assert "Lisbon" not in response.text

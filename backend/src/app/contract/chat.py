@@ -74,7 +74,10 @@ class _Wire(BaseModel):
 
 class UserMessage(_Wire):
     id: Annotated[str, Field(min_length=1, max_length=200)]  # the database column's size
-    content: Annotated[str, Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)]
+    # No NUL (0x00): PostgreSQL text cannot hold it, so the insert would fail with a 500.
+    content: Annotated[
+        str, Field(min_length=1, max_length=MAX_MESSAGE_LENGTH, pattern=r"^[^\x00]*$")
+    ]
 
 
 class ChatInput(_Wire):

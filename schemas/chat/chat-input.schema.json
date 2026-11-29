@@ -6,6 +6,7 @@
         "content": {
           "maxLength": 4000,
           "minLength": 1,
+          "pattern": "^[^\\x00]*$",
           "title": "Content",
           "type": "string"
         },

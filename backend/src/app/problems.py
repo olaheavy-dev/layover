@@ -7,6 +7,7 @@ from the client and logs them with the request id.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
@@ -15,6 +16,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -117,7 +119,13 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
 
 async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
     # Called from inside an `except`, so the traceback logged is the original one.
-    log.exception("unhandled_error", path=route_template(request))
+    # A database error's message can quote the statement and its values (a traveller's text, a
+    # trip's ID): log only its type, with no traceback. Any other error keeps its traceback.
+    original = sys.exc_info()[1] or exc
+    if isinstance(original, DBAPIError):
+        log.error("unhandled_error", path=route_template(request), error=type(original).__name__)
+    else:
+        log.exception("unhandled_error", path=route_template(request))
     response = problem_response(500, instance=route_template(request))
     request_id = getattr(request.state, "request_id", None)
     if request_id:
