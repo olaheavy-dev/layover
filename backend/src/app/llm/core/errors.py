@@ -30,6 +30,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.log import route_template
 from app.problems import Problem, problem_response
 
 __all__ = [
@@ -175,7 +176,7 @@ def failure_response(
 ) -> JSONResponse:
     """The problem response for a failed model call, logged as llm_error. `error` is what was
     raised; its traceback is logged when the failure is a bug (no outcome)."""
-    path = request.url.path
+    path = route_template(request)  # never the raw path: it can hold a trip's ID
     answer = outcome(kind)
     if answer is None:  # an invalid request the app built: a bug, handled like any other
         # The type names of the error and of what it was raised from, never a traceback: a

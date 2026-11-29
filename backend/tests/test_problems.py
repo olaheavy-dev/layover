@@ -41,7 +41,7 @@ async def test_problem_becomes_rfc9457_json(client: httpx.AsyncClient) -> None:
         "title": "Not Found",
         "status": 404,
         "detail": "No course 7.",
-        "instance": "/courses/7",
+        "instance": "/courses/{course_id}",  # the template, never the raw path
     }
 
 

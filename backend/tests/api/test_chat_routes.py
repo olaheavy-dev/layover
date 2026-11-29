@@ -26,7 +26,7 @@ pytestmark = pytest.mark.anyio
 
 EVENTS = TypeAdapter(ChatEvent)
 BODY = {"runId": "run-1", "message": {"id": "m-1", "content": "A week in Lisbon in May"}}
-UNKNOWN = "no-such-trip-0000000000"
+UNKNOWN = "A" * 22  # well formed, but no such trip
 
 
 def parse(text: str) -> list[Any]:
@@ -39,7 +39,7 @@ async def test_stream_is_server_sent_events(db_client: httpx.AsyncClient) -> Non
     response = await db_client.post("/v1/chat", json=BODY)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
-    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["cache-control"] == "no-store, no-transform"
     assert response.text.endswith("\n\n")
     assert response.text.startswith('data: {"type":"RUN_STARTED","threadId":')
 
@@ -84,7 +84,7 @@ async def test_thread_id_must_match_path(
     assert same.status_code == 200
 
 
-@pytest.mark.parametrize("path", ["/v1/chat", "/v1/trips/anything/chat"])
+@pytest.mark.parametrize("path", ["/v1/chat", f"/v1/trips/{UNKNOWN}/chat"])
 async def test_only_json_is_accepted(db_client: httpx.AsyncClient, path: str) -> None:
     for content_type in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data"):
         response = await db_client.post(
@@ -201,3 +201,42 @@ async def test_logs_and_spans_use_the_route_template(
         assert not any(trip_id in s or UNKNOWN in s for s in shown), span.name
     names = {s.name for s in spans}
     assert {"POST /v1/trips/{trip_id}/chat", "GET /v1/trips/{trip_id}"} <= names
+
+
+async def test_malformed_trip_id_is_422_problem(db_client: httpx.AsyncClient) -> None:
+    """A trip ID is 22 URL-safe characters (what create_trip makes); anything else is refused
+    before the database is asked."""
+    for bad in ("short", "x" * 23, "has.dots.in.it.0000000"):
+        for response in (
+            await db_client.get(f"/v1/trips/{bad}"),
+            await db_client.post(f"/v1/trips/{bad}/chat", json=BODY),
+        ):
+            assert response.status_code == 422, bad
+            assert response.headers["content-type"].startswith("application/problem+json")
+
+
+async def test_an_unexpected_error_on_a_trip_route_logs_no_trip_id(
+    db_client: httpx.AsyncClient,
+    app: FastAPI,
+    db_session: AsyncSession,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Expected failure before the fix: the unhandled_error line and the problem's `instance` held
+    the raw path, so the trip's ID."""
+    from app.api import trips as trips_routes
+
+    trip_id = await create_trip(db_session)
+
+    async def boom(*_: Any, **__: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(trips_routes, "load_trip", boom)
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 500
+    assert trip_id not in response.text
+    out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+    assert "unhandled_error" in out
+    assert trip_id not in out

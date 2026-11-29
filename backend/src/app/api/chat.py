@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
+from app.api.trips import TripId
 from app.chat.runs import RunInProgress, RunLease, acquire_run
 from app.chat.sse import MEDIA_TYPE, encode_event
 from app.contract.chat import ChatEvent, ChatInput
@@ -50,7 +51,9 @@ between_events = no_pause
 
 
 async def _gate(request: Request) -> None:
-    """Runs before the body is read, so a closed chat or a wrong type is refused first."""
+    """A dependency, so it runs before the route's code, but FastAPI reads and decodes the JSON
+    body first: malformed JSON gets a 422 even where chat is closed (503). A body that is not JSON
+    at all is refused here (415) before it is parsed as a ChatInput."""
     if request.app.state.settings.app_env == "production":
         raise Problem(503, detail="Chat is not open yet.", headers=RETRY_AFTER)
     media_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -82,7 +85,7 @@ def _response(request: Request, name: str, lease: RunLease | None) -> StreamingR
     return StreamingResponse(
         _stream(events, lease),
         media_type=MEDIA_TYPE,
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
         background=BackgroundTask(lease.release) if lease else None,
     )
 
@@ -110,7 +113,9 @@ async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
         "sample run."
     ),
 )
-async def trip_chat(request: Request, trip_id: str, _: Gate, body: ChatInput) -> StreamingResponse:
+async def trip_chat(
+    request: Request, trip_id: TripId, _: Gate, body: ChatInput
+) -> StreamingResponse:
     if body.thread_id is not None and body.thread_id != trip_id:
         raise Problem(422, detail="threadId must be the trip in the path.")
     # A short session of its own, closed before streaming starts (no connection held while it runs).

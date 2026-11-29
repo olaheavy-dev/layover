@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Path
 from pydantic import BaseModel
 
 from app.contract.intent import Departure
@@ -17,6 +17,9 @@ from app.problems import Problem
 from app.trips.store import load_trip
 
 router = APIRouter(prefix="/trips", tags=["trips"])
+
+# The IDs `create_trip` makes: 22 URL-safe characters. Anything else is a 422 problem.
+TripId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{22}$")]
 
 
 class WorkingMessage(BaseModel):
@@ -39,7 +42,7 @@ class WorkingTrip(BaseModel):
     responses={404: {"description": "No such trip."}},
     description="Returns a working trip with its messages and brief.",
 )
-async def get_trip(trip_id: str, session: SessionDep) -> WorkingTrip:
+async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
     trip = await load_trip(session, trip_id)
     if trip is None:
         raise Problem(404, detail="No such trip.")

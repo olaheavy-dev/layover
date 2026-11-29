@@ -100,15 +100,26 @@ def _route_stdlib_logging(
         logging.getLogger(name).setLevel(max(level, logging.WARNING))
 
 
+UNMATCHED = "unmatched"
+
+
+def route_template(request: Request) -> str:
+    """The route's template (`/v1/trips/{trip_id}`), never the raw path: a trip's ID or any other
+    value in a URL stays out of logs, spans and error bodies. A request that matched no route gets
+    the fixed placeholder `unmatched`."""
+    telemetry = request.scope.get("fastapi.telemetry")
+    template = getattr(telemetry, "route", None)
+    if not template:
+        template = getattr(request.scope.get("route"), "path", None)
+    return template or UNMATCHED
+
+
 def _keep_ids_out_of_the_span(request: Request) -> None:
     """FastAPI's request span records the raw `url.path` (a trip's ID is in it); put the route's
-    template there instead. A request that matched no route keeps its path: nothing in it is an ID
-    the app issued."""
-    telemetry = request.scope.get("fastapi.telemetry")
-    span = getattr(telemetry, "span", None)
-    template = getattr(telemetry, "route", None)
-    if span is not None and template:
-        span.set_attribute("url.path", template)
+    template there instead (the fixed placeholder when no route matched)."""
+    span = getattr(request.scope.get("fastapi.telemetry"), "span", None)
+    if span is not None:
+        span.set_attribute("url.path", route_template(request))
 
 
 async def request_context(
