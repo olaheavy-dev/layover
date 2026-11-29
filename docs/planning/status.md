@@ -33,6 +33,12 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 - **New `noticed` issues:** #133 (the proxy test waits on a real timer), #135 (upstream #97), #138 (the Python numeric check passes a file with no tests), #139 (nothing lints `tools/*.mjs`) and #140 (`.pnpm-store/` is not git-ignored).
 - **Board:** #97 was missing from the board; it was added. The stale #130 row was removed from the backlog (it merged in #132).
 
+## The second ticket batch (29 Nov 2026)
+
+Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/0015-unattended-ticket-batches.md)).
+
+- **#140, PR to follow:** `.pnpm-store/` is git-ignored, so `git add .` can't commit pnpm's package store (owner: "Fix here + upstream issue (Recommended)"). Template candidate; upstreaming is #143.
+
 ## The build step 1 gate (#106, merged in #112)
 
 One PR, with the whole-repository review run last (owner: "A: one PR, review last (Recommended)").

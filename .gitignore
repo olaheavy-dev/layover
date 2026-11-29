@@ -19,6 +19,8 @@ CLAUDE.local.md
 *.orig
 
 # Tool caches and build output
+# pnpm's package store (the agent sandbox puts it in the repository root)
+.pnpm-store/
 .artifacts/
 .cache/
 coverage/
