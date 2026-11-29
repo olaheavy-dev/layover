@@ -2,7 +2,9 @@
 
 Status: approved by the owner on 19 Nov 2026 ("Approve (Recommended)", prompt window). Issue [#25](https://github.com/olaheavy-dev/layover/issues/25). Amended on 20 Nov 2026 for the boards ([#31](https://github.com/olaheavy-dev/layover/issues/31)): widget states and source labels, images, sample content, the logo and the trip name, and how the fonts are served for the boards. Journey spec: [2026-11-19-layover-journey-design.md](../superpowers/specs/2026-11-19-layover-journey-design.md), §5d.
 
-The owner's answers in this brief come from prompt windows on 19 Nov 2026. They are quoted as chosen. The agent's own proposals are marked **(agent's call)**, and the owner can change them.
+Amended on 29 Nov 2026 for the map-first trip ([#165](https://github.com/olaheavy-dev/layover/issues/165)): the trip screen opens on a big map with the trip in a panel over it. The owner's reason for the whole change: "this design is much better". The amended lines say so; the design is in [2026-11-29-map-first-trip-design.md](../superpowers/specs/2026-11-29-map-first-trip-design.md).
+
+The owner's answers in this brief come from prompt windows on 19 Nov 2026 and 29 Nov 2026. They are quoted as chosen. The agent's own proposals are marked **(agent's call)**, and the owner can change them.
 
 ## Problem
 
@@ -10,11 +12,11 @@ A UK holidaymaker wants a break but has not chosen where to go. Today they open 
 
 ## Solution
 
-The traveller describes the trip they want in a chat. Layover answers in the chat, and at the same time it builds the trip on a canvas beside the chat. The canvas shows the confirmed brief, three places to compare, and then the chosen place with fares, weather, money, advice, a day-by-day plan and a sandbox booking. Every figure shows where it came from and how old it is. When Layover does not know something, it says so plainly. The screens feel like a travel magazine: large photos and confident type in a calm interface. The facts underneath stay clean and easy to check.
+The traveller describes the trip they want in a chat. Layover answers in the chat, and at the same time it builds the trip beside the chat: a big map with the trip in a panel over it (the canvas). The canvas shows the confirmed brief, three places to compare, and then the chosen place with fares, weather, money, advice, a day-by-day plan and a sandbox booking. Every figure shows where it came from and how old it is. When Layover does not know something, it says so plainly. The screens feel like a travel magazine: large photos and confident type in a calm interface. The facts underneath stay clean and easy to check.
 
 ## Experience principles
 
-1. Inspiration on top, evidence underneath. Photos, place names and type carry the warmth. Figures sit in calm, structured cards, and each card shows its source and age. Decoration never hides a source.
+1. Inspiration on top, evidence underneath. Photos, place names and type carry the warmth. A fact with one figure is a row (the label on the left, the figure and its source label on the right; owner: "Rows (Recommended)", 29 Nov 2026). A fact with more parts keeps its structure in the panel, without a card frame **(agent's call)**. Each row or part shows its source and age. Decoration never hides a source.
 2. Honest gaps over smooth guesses. A "not known" state is a designed state with its own look and words, not an error. It never shows a zero, a dash that reads as zero, or a favourable value.
 3. The conversation drives, the canvas keeps. The chat is where the traveller talks. The canvas is where the trip stays, in order, and the shared trip page reuses it.
 
@@ -26,6 +28,7 @@ The traveller describes the trip they want in a chat. Layover answers in the cha
 - Font research: the agent observed the fonts in each site's page source on 19 Nov 2026. Airbnb uses its own font, Airbnb Cereal. Google Flights uses Google Sans and Roboto. Lonely Planet uses paid fonts (ABC Arizona Flare, ABC Monument Grotesk and American Grotesk). Mindtrip uses Inter. Layla uses the fonts of the device. Skyscanner refused the request, so its font, Skyscanner Relative, comes from its public design-system code ([backpack-ios](https://github.com/Skyscanner/backpack-ios)).
 - How the fonts are served: Google's font servers receive each visitor's IP address, and spec §5c treats an IP address as personal data. The OFL allows self-hosting. For the boards, the owner chose "Commit font files (Recommended)" on 20 Nov 2026: the WOFF2 files and their OFL text are committed and registered in `docs/assets/README.md`. The frontend plan reuses them unless it records a reason not to.
 - Colour: the Harbour palette in [tokens.css](tokens.css). It has blue-grey neutrals, one deep harbour blue for actions, one lighter blue for small markers, and one warning colour for problems only. The owner rejected a first round of palettes: "the colros make it look all iver the place and not something that was designed intentionally". The owner then said "Harbour feels like a very good start", saw three refined versions, and chose "Harbour as before". Warmth comes from the photos and the type, not from the interface colours.
+- Colour, the base map (29 Nov 2026): the map is the one place that does not use the Harbour palette. The owner chose "Liberty, as is": OpenFreeMap's Liberty style, not recoloured, although the agent recommended Harbour. The owner asked whether the map needed to change between light and dark ("does the map need to chnage between dark and light, can we not use the same color") and chose "Liberty in both themes (Recommended)". Layover's own marks (the arc, pins and labels) use the Harbour tokens, and their contrast against Liberty's water, land and roads is checked (3:1 for markers, 4.5:1 for labels). The owner also chose "Hide them (Recommended)": Liberty's own points of interest and 3D buildings are off, so only Layover's sourced pins show. Reason for the whole change: "this design is much better".
 - Source labels: Live and Cached use the normal text colours with different dot shapes. Fallback and Unavailable use the warning colour. Not known uses quiet italic text. Words always name the state, so colour never carries the meaning alone.
 - Unavailable and Not known **(agent's call)**: "Unavailable" is one of the four labels in decision 0011, rule 2. It means that Layover asked the source and the source failed. "Not known" means that no source Layover uses has the value. Both follow rule 4: neither shows a zero or a favourable value.
 - Spark (owner: "E: combined (Recommended)", 20 Nov 2026, after comparing six whole-screen versions of the Lisbon screen in both themes): a richer "harbour at night" dark theme (deep navy surfaces, a soft glow from the place photo behind the place header, slightly lifted cards); small photos of the compared places in the folded Compare row and a photo beside the place introduction; editorial type (large serif figures, an italic place line, a small heading above each card title, the place introduction as a pull-quote); and two small line drawings in the highlight blue (a tile band under the place photo, a sun over water in the daylight card). The palette stays one colour family. The owner said: "the dark looks to plain and also i feel like both themes still needs some spark".
@@ -70,13 +73,16 @@ The boards and the design review test these rules:
 3. Layover makes a "cheaper than usual" claim only when it can name the comparison: the period and the data source. Layover never shows crossed-out prices or discount badges.
 4. A total includes every known cost and lists the unknown parts as "not known". The breakdown is one tap away.
 5. When a route or a place has too little data, the widget says "not known" or "too little data". It never shows an old figure as current, and it never shows zero.
-6. On desktop, the canvas keeps fares, stay, money and advice beside the day plan, with no tabs to switch between.
+6. On a wide screen (1280 px and up), the panel beside the map keeps fares, stay, money and advice in one scroll with the day plan, with no tabs to switch between. The map follows the panel. Below 1280 px, the trip is a sheet over the map, as the "Layout" section says.
 7. Every fact in the chat or on the canvas has a visible source link. The model never gives opening hours, travel times or entry rules without one.
 8. Chat replies stay short. Detail goes into widgets, and links appear without the traveller asking.
 9. The welcome screen offers a few example prompts, including one for a traveller who is not sure where to go. It has one main action.
-10. A place leads with its photo and name, but its key facts sit on the first screen of the canvas.
+10. A place leads with its photo and name, but its key facts sit in the open panel on the first screen, beside the map.
 11. One set of tokens makes both themes, with contrast as a setting. Every widget is checked in both themes and at phone and desktop widths.
 12. Loading states are placeholder shapes in the form of the widget. Motion respects the traveller's reduced-motion setting.
+    - The map glides to each selection. With reduced motion, the camera jumps and the plane starts at its end (spec, Rule 6).
+    - The plane flies once, in under 5 seconds, when an arc appears, then rests at the destination (WCAG 2.2.2). The owner chose "Zoom and moving plane (Recommended)" and then "Fly once, then stop (Recommended)", 29 Nov 2026.
+    - The map moves only when the traveller scrolls the panel or selects something, never when new content arrives (spec, Rule 5).
 
 ### Not checked
 
@@ -95,11 +101,13 @@ The repository holds documents and their checks only, so no components, tokens o
 
 ## Layout
 
-The owner chose "1. Chat + trip canvas (Recommended)".
+The owner chose "1. Chat + trip canvas (Recommended)" on 19 Nov 2026. On 29 Nov 2026 the right side became a map with the trip in a panel over it (#165). Layout choices: "Trip or Map switch with the Map the default", then "Map first, no facts panel", then "All three combined (Recommended)"; the panel is "Open, can be closed (Recommended)"; the phone is "A. Sheet over the map (Recommended)"; the breakpoint is "1280 px (Recommended)". Reason: "this design is much better".
 
-- Desktop: the chat sits in a column on the left, and the trip canvas fills the right.
-- Phone: two tabs, Chat and Trip. When a widget appears in the canvas, the chat shows a compact card that opens it in the Trip tab. A widget that lives only in the chat, such as a side answer or web results, shows in full in the chat.
-- Shared trip page: the canvas on its own, without the chat, as a frozen copy with "as of" dates (spec §8, item 2). The "Share trip" step has a tick box "Include my budget and who's travelling", off by default; without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
+- 1280 px and wider: the chat sits in a column on the left (`--width-chat-column`), and the map fills the rest. The trip panel floats over the left of the map, 26rem wide, with the section index at the top of the panel. × closes the panel and leaves the map, and "Open your trip" opens it again. The map follows the panel, and the days are drawn as routes.
+- Below 1280 px: two tabs, Chat and Trip. The Trip tab is the map, with the trip in a sheet over it that starts at half height (peek, half and full). The sheet never covers the map credit.
+- Phone: when a widget appears in the canvas, the chat shows a compact card that opens it in the Trip tab. A widget that lives only in the chat, such as a side answer or web results, shows in full in the chat.
+- Shared trip page: the canvas on its own, without the chat, as a frozen copy with "as of" dates (spec §8, item 2). It keeps its widgets as cards and gets the map as a banner at the top **(agent's call)**. The "Share trip" step has a tick box "Include my budget and who's travelling", off by default; without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026). On 29 Nov 2026 the owner chose "Hide them by default (Recommended)": the same tick box also decides whether the shared map shows the home airport arc and the hotel pin. The tick box's new wording goes to the owner's copy review.
+- The panel's content **(agent's call)**: one-figure facts (`cost_estimate`, `advice_card`, `money`, `daylight`, the weather headline) are rows, made by rearranging the existing words, not rewording them; the cost estimate keeps the source labels on its breakdown lines. Rich widgets (`climate_chart`, `fare_card` with its strip, `hotel_list`, `itinerary_day`, `booking_approval`) keep their structure without the card frame. The chat's compact cards keep their look.
 
 ## Component inventory
 
@@ -110,12 +118,12 @@ All components are new. "Widget" means a block that shows one tool result, tagge
 | Component | Notes |
 |---|---|
 | Top bar | Logo, trip name, "Share trip", "How it works" and "New trip" ([information architecture](information-architecture.md#navigation-model)) |
-| Chat and Trip tabs | Phone only |
+| Chat and Trip tabs | Below 1280 px (phone and tablet) |
 | Chat message | Traveller and Layover messages, streamed |
 | Tool step line | One short line for each tool call, for example "Checked fares for 3 places". The steps for one answer fold into one row ("4 checks · Show") that opens on tap, so a long chat is not a list of steps |
 | Jump to latest | Appears in the chat when the traveller has scrolled up |
-| Trip strip | Phone, Chat tab: a slim bar above the message input once a trip exists, with the place photo, the trip name, what is ready and "View trip" |
-| Compact widget card in chat | Phone: opens the full widget in the Trip tab |
+| Trip strip | Below 1280 px, Chat tab: a slim bar above the message input once a trip exists, with the place photo, the trip name, what is ready and "View trip" |
+| Compact widget card in chat | Below 1280 px: opens the full widget in the Trip tab |
 | Message input | With send, and a stop button while Layover is answering |
 | Source and age label | Shared by every widget: the source name, a link, and Live, Cached (with its age), Fallback or Unavailable (decision 0011, rule 2) |
 | Sample and sandbox label | Marks sandbox bookings and test data. Every board carries "Sample data, not real" (see "Sample content on the boards") |
@@ -123,6 +131,7 @@ All components are new. "Widget" means a block that shows one tool result, tagge
 | Place photo with credit | Unsplash credit on the photo; a designed fallback when no photo exists |
 | Illustration | Welcome, empty and error states |
 | Welcome screen | The first screen for a new visitor: what Layover does, example prompts, and an empty canvas |
+| Trip map and panel | 1280 px and wider: the map with the trip panel over it. Below that: the map with the trip sheet |
 | Limit reached notice | Shown when a visitor reaches the trip limit or the cost cap (spec §5c) |
 
 ### Widgets (one for each `kind`)
@@ -131,14 +140,14 @@ All components are new. "Widget" means a block that shows one tool result, tagge
 |---|---|
 | `brief_summary` | The confirmed brief as chips (small labelled tags, one for each field), with an Edit action. Adults and children share one chip, for example "2 adults, 1 child"; children's ages are not asked until booking needs them (owner: "Adults and children (Recommended)") |
 | `comparison_table` | Three places side by side: photo, fares, weather, cost estimate, "not known" rows, and a Choose action. On a phone, the places are cards that the traveller swipes or scrolls |
-| `fare_card` | A cached fare range, its age, and a link to check the live price on Aviasales |
+| `fare_card` | A cached fare range, its age, and a link to check the live price on Aviasales. With exact dates it also shows the cheapest-day strip: the given days and up to 3 days either side, each with its fare and age (or the strip shows the range of ages). "Lowest" is picked by tested code, never the model, and only when two or more dates are known; a date with no fare says "Not known". Picking a date never sets the trip dates. With only a month there is no strip, only the month's fare, and the chat offers to take the dates (owner: "Only once dates are given (Recommended)", 29 Nov 2026). The wording goes to the owner's copy review |
 | `climate_chart` | Typical temperature and rain for the month |
 | `sea_conditions` | Sea temperature, where relevant |
 | `daylight` | Sunrise, sunset and day length |
 | `money` | The exchange rate, with its date and source |
 | `advice_card` | A link to the FCDO page and its update date. It never says that a place is "safe" (decision 0011, rule 6) |
 | `place_intro` | A short introduction with its Wikivoyage or Wikipedia source |
-| `map` | OpenFreeMap tiles with places and the chosen hotel |
+| `map` | The base of the trip screen, not a card in the panel: OpenFreeMap's Liberty tiles with the flight arc, the places and the chosen hotel. The panel keeps the list of places with links, which is the fallback and the accessible alternative |
 | `itinerary_day` | One day's stops, each linked to its source, with notes where data is missing |
 | `hotel_list` | OpenStreetMap hotels with names and locations and no prices. The traveller picks one as the base |
 | `cost_estimate` | Flights, stay and meals against the budget, with the listing count and page date. Unknown parts say "not known" |
@@ -164,14 +173,14 @@ The states:
 |---|---|---|---|---|---|
 | `brief_summary` | Chip shapes while the brief agent writes | Not applicable: the widget appears only when the brief has fields, and the brief agent asks for missing fields in the chat | Not applicable: no outside source. A failed reply is the chat's "Try again" | Not applicable: a missing field is asked for, never guessed | Waiting for confirmation; editing a chip; confirmed; folded row |
 | `comparison_table` | Three card shapes; each fills in when its research agent finishes | No place fits the brief: it says which part of the brief rules places out, and offers "Edit brief" | One card failed, with "Try again"; the other two cards stay | A row in a card says "Not known" | A place swapped for the traveller's own; chosen, folded to "Compared 3 places: you chose Lisbon"; phone cards in a horizontal scroll |
-| `fare_card` | Card shape | Not applicable: no cached fare for the route and month is "Not known" (bar rule 5) | Travelpayouts failed: no figure, "Try again", and the plain Aviasales search link | No cached fare for this route and month; the Aviasales link is still offered | Cached with its age ("Cached, 3 days old"); an old fare shows its age clearly (the plan sets when a fare is too old to show) |
+| `fare_card` | Card shape | Not applicable: no cached fare for the route and month is "Not known" (bar rule 5) | Travelpayouts failed: no figure, "Try again", and the plain Aviasales search link | No cached fare for this route and month; the Aviasales link is still offered. In the strip, a date with no fare says "Not known", never £0 | Cached with its age ("Cached, 3 days old"); an old fare shows its age clearly (the plan sets when a fare is too old to show); the strip with exact dates (six known dates and one "Not known" on the board); a month only, with no strip and the chat offer |
 | `climate_chart` | Chart frame | Not applicable | Open-Meteo failed | One series (temperature or rain) is not known; the other still shows | The table alternative with the same figures |
 | `sea_conditions` | Card shape | Not applicable | Open-Meteo Marine failed | No sea temperature for this coast | Inland place: the widget is not shown at all, with no empty card |
 | `daylight` | Card shape | Not applicable | sunrise-sunset.org failed | No times for this place and date | — |
 | `money` | Card shape | Not applicable | Frankfurter failed | The currency is not in the European Central Bank's reference rates | A conversion of an amount ("£500 is about …"), worked out by tested code |
 | `advice_card` | Card shape | Not applicable | The FCDO page could not be read: the link to it still shows, with "Layover could not read it just now" | No FCDO page for this place: a link to the FCDO travel advice index | Never says "safe" (rule 6) |
 | `place_intro` | Text lines | Not applicable | Wikivoyage failed | Neither Wikivoyage nor Wikipedia has a page | Fallback: the Wikipedia introduction, labelled "Fallback: Wikipedia" |
-| `map` | Map frame | Not applicable | The map could not load: the places show as a list with links, so the map never holds anything the list does not | Not applicable | The place centre only, before a hotel or stops exist |
+| `map` | Map frame | Not applicable | The map could not load: the places show as a list with links, and the arc and routes are given as text in the panel, so the map never holds anything the list does not | Not applicable | The place centre only, before a hotel or stops exist; no airport given (no arc); Compare with no place chosen (three arcs); several airports (one arc from the airport of the cheapest cached fare shown); day routes, with a stop that has no coordinates listed but not pinned; the hotel skipped (centre pin); reduced motion (the plane at its end) |
 | `itinerary_day` | Stop shapes | Too few sourced places for this day: it says so and suggests a wider area | Overpass or Wikivoyage failed, with "Try again" | One stop's opening times are not known | Days start from the centre ("Days start from the centre of Lisbon") when no hotel is chosen; rebuilt after a hotel change |
 | `hotel_list` | List row shapes | No hotels tagged near the place: it says so, and the days start from the centre | Overpass failed, with "Try again" and "Skip" | Stars or website not tagged: "Not known" in that row | One hotel chosen; skipped; changed (the days rebuild) |
 | `cost_estimate` | Row shapes | Not applicable | A source failed: that line says "Unavailable", and the total says it is partial. A partial total never looks complete | Lines that no source covers (local transport, activities) say "Not known" | Over budget, in words ("about £X over your £800 budget"); estimates with their listing count and page date |
@@ -186,7 +195,7 @@ The states:
 
 How the `choices` widget reads a typed answer (agent's call, 29 Nov 2026; owner: "They type their answer (Recommended)", so there is no "Somewhere else" button, and the widget says "Or type your own answer"). A typed answer that matches an option counts as the pick, the same as tapping it (`BRIEF-04`): "Gatwick" or "LGW" is Gatwick, and "any" is the group. An exact airport name or IATA code wins and asks nothing: "London City" is LCY, not a question about London. An unrelated question leaves the question open and is answered as a side question. The brief agent asks for the number of adults before it shows a chip that has only children.
 
-On a phone, every widget that is also on the canvas has a compact card in the chat: the kind's icon, its title and its label, and a tap opens it in the Trip tab.
+Below 1280 px, every widget that is also on the canvas has a compact card in the chat: the kind's icon, its title and its label, and a tap opens it in the Trip tab.
 
 ### Source labels
 
@@ -209,6 +218,8 @@ How often labels show (owner: "One per card, prices always (Recommended)", 20 No
 | Holidays library and IANA time-zone database (offline, proposed for #26) | Cached, with the data's release date (owner, 20 Nov 2026) |
 | Tavily web search | Its own label: "From a web search, not checked by Layover", with the retrieval date. Never Live or Cached |
 
+Map integrity (29 Nov 2026, from the design review; the owner did not need to choose these): the flight arc is a symbol, the map says the line is not the flight path, and it shows no distance or flight time unless tested code works them out. A day route has the caption "the order of the stops, not a walking route", and a stop with no coordinates is listed but not pinned. Photo pins are only for the compared places and the chosen place, because the photos are Unsplash photos of the named place; stops get numbered pins and the hotel gets an icon pin. With several airports, one arc is drawn from the airport of the cheapest cached fare shown, labelled with its code **(agent's call)**.
+
 Map tiles (OpenFreeMap, with the OpenStreetMap credit) and photos (Unsplash, with the photographer) carry a credit, not a label: they show no figure or fact. A new source gets its row here and in [data sources](../references/data-sources.md) before it is used.
 
 ## Images
@@ -220,7 +231,7 @@ Owner's answers on 20 Nov 2026, after the agent compared homescout's image direc
 | Place photos | Place cards, the chosen place, the shared trip | Unsplash, real photos of the named place (owner: "Download and register (Recommended)"): three or four, downloaded, resized under 1 MB each, with the photographer, the link and the licence in the register. The Unsplash licence is read again before the first download | A photo shows the place it names. When no photo exists, the designed fallback shows |
 | Mood scenes | Welcome and "How Layover works" only | Made by the owner with ChatGPT (OpenAI) from prompts the agent writes, as in homescout (owner: "AI for mood scenes only") | Never a named or recognisable place, never on a place card or next to a result, so no picture suggests a real place. No readable signs, brand logos or faces. The alt text starts "Illustrative photo:", and the page footer says "Some photos on this site are AI-generated illustrations". OpenAI's sharing and publication policy is read again by hand before Layover goes public |
 | Illustrations | Welcome, empty states, errors, link not found | The style the owner picks in the side-by-side test | Decorative, with a text alternative, and never carrying information that the text does not give (as in homescout) |
-| Map pictures | The trip screens on the boards | Screenshots of the real OpenFreeMap map (`docs/design/boards/maps/`) | Each one registered in `docs/assets/README.md`, with the OpenStreetMap credit on the screen |
+| Map pictures | The trip screens on the boards | Committed screenshots of the real OpenFreeMap Liberty map (`docs/design/boards/maps/`), framed for 390 and 1440 px and only cropped in between **(agent's call)** (owner: "Screenshots of real tiles (Recommended)", 29 Nov 2026) | Each one registered in `docs/assets/README.md`, with the OpenStreetMap and OpenMapTiles credit on the screen. OpenFreeMap's terms say users may not "Collect data from the service in automated ways, except for offline downloads" ([terms](https://openfreemap.org/tos/)). The owner chose "Accept as is" on 29 Nov 2026: the line is read as being about bulk data collection, not a few views opened in a browser as a visitor would |
 
 **Why AI only for mood scenes** **(agent's reason)**: a generated picture of Lisbon would be an invented fact about a real place (decision 0011, rule 1). A generated suitcase by a window is not.
 
@@ -255,11 +266,11 @@ Owner: "Marked samples, one file (Recommended)", 20 Nov 2026.
 
 | Width | Behaviour |
 |---|---|
-| Phone (390 px wide is the reference) | Chat and Trip tabs. Widgets are one column. The comparison becomes cards in a horizontal scroll with snap points, and each card shows the same rows in the same order |
-| Tablet (768 px) | Chat and Trip tabs, or chat as a narrow column, decided in the information architecture |
-| Desktop (1024 px and 1440 px) | Chat column on the left and canvas on the right. The comparison shows three columns |
+| Phone (390 px wide is the reference) | Chat and Trip tabs. The Trip tab is the map with the trip in a sheet over it (peek, half, full). Widgets are one column. The comparison becomes cards in a horizontal scroll with snap points, and each card shows the same rows in the same order |
+| Tablet (768 px) and anything below 1280 px | The same as a phone: Chat and Trip tabs, with the sheet over the map (owner: "1280 px (Recommended)", 29 Nov 2026) |
+| 1280 px and wider (1440 px is the reference) | Chat column on the left, then the map with the 26rem trip panel floating over its left. The comparison shows three columns when the panel has room |
 
-The boards are drawn at 390 px and 1440 px. Each board page shows one theme, with a switch between light and dark, because the dark tokens apply to the whole page. The `visual-reviewer` checks 390, 768, 1024 and 1440 px.
+The boards are drawn at 390 px and 1440 px. Each board page shows one theme, with a switch between light and dark, because the dark tokens apply to the whole page. The `visual-reviewer` checks 390, 768, 1024 and 1440 px, and a width just either side of 1280 px.
 
 ## Accessibility requirements
 

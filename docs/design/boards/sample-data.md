@@ -64,7 +64,7 @@ Used on `trip-lisbon-chat.html`. The labels follow the rule in the [brief](../br
 
 | Item | Sample content |
 |---|---|
-| Trip strip | "Lisbon, May", "5 facts ready" (fare, cost estimate, advice, weather, money), "View trip" |
+| Trip strip | "Lisbon, May", "8 facts ready" (5 key facts: fare, cost estimate, advice, weather, money; plus sea, daylight and the introduction; the map is the base, not a card), "View trip" |
 | Trip tab badge | "3 new" |
 | Compact cards | Flights: £96 return per person, Cached, 3 days old. Cost estimate: about £780, estimate, partial, Cached, 3 to 4 days old (the flights are 3 days old and the Wikivoyage lines 4). Travel advice: FCDO advice for Portugal, updated 12 Nov 2026, Cached, 1 day old. Weather in May: highs of 22°C, lows of 14°C, 5 rainy days, Live. Money: £1 = €1.15, rate for 18 Nov 2026, Live |
 | Side question: the beach | "The sea is 17°C in May. Typical highs are 22°C, with 5 rainy days." Source line: Live; Sea: Open-Meteo Marine; Weather: Open-Meteo |
