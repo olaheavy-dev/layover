@@ -21,7 +21,7 @@ Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 20
 ## Open pull requests
 
 - **#136** (the owner's): registers the Claude GitHub App installation in the register.
-- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165, a major update because it is a `0.x` minor bump) merged after its release notes were read and Codex reviewed it. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) and #124 (the backend's minor and patch group) fail `make check`. #123 stays the tracker for #71: review it as a major update once it turns green. #124 counts as major too (`holidays` 0.109 and `langsmith` 0.15) and needs its failure read first.
+- **Dependabot:** #122 (actions group) was replaced by #144, which merged on green checks on 29 Nov 2026 (pin updates only, no major bump). #125 (FastAPI 0.165, a major update because it is a `0.x` minor bump) merged after its release notes were read and Codex reviewed it. #123 (the website's npm-major group, which replaced #119 when Dependabot closed it on 26 Nov 2026) fails `make check` and stays the tracker for #71: review it as a major update once it turns green. #124 (the backend's minor and patch group) was closed by Dependabot on 29 Nov 2026 after #125 merged ("Looks like these dependencies are updatable in another way") and replaced by #150.
 
 ## The first ticket batch (29 Nov 2026)
 
@@ -40,7 +40,8 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 - **#140, merged in #145:** `.pnpm-store/` is git-ignored, so `git add .` can't commit pnpm's package store (owner: "Fix here + upstream issue (Recommended)"). Template candidate; upstreaming is #143.
 - **#138, merged in #146:** `tools/check_numeric_tests.py` fails a listed numeric test file that has no `test_` functions (`<file>: no tests found`), the same as the website check.
 - **#139, merged in #148:** `make check` and `make check-fast` format-check and lint `tools/*.mjs` (`make check-tools-js`) with the website's own Prettier and ESLint, in place, and a small `tools/eslint.config.mjs`; no new dependency (owner: "Prettier + ESLint in place (Recommended)").
-- **#133, in #151:** the proxy's 504 test ("answers 504 when the backend is too slow") runs on fake timers, with no real wait: `forward` in `proxy.ts` makes its own timer, as `timeout.ts` does. A new test pins that a caller's cancel is still a 502, not a 504. Upstream issue #149 (owner: "Fix here + upstream issue (Recommended)").
+- **#133, merged in #151:** the proxy's 504 test ("answers 504 when the backend is too slow") runs on fake timers, with no real wait: `forward` in `proxy.ts` makes its own timer, as `timeout.ts` does. A new test pins that a caller's cancel is still a 502, not a 504. Upstream issue #149 (owner: "Fix here + upstream issue (Recommended)").
+- **#150 (Dependabot, the backend's minor and patch group), in review:** a major update because of `holidays` 0.109 and `langsmith` 0.16 (`0.x` minor bumps). `make check` failed only because `holidays_release.json` still recorded 0.108; it now records 0.109 (released 17 Nov 2026), and the holidays test expects it. Release notes read: `holidays` 0.109 changes holiday data but not Portugal's, and `langsmith` 0.15 and 0.16 break only APIs the backend never imports. The `third-party.md` rows are updated; no licence changed.
 
 ## The build step 1 gate (#106, merged in #112)
 
