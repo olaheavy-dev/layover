@@ -40,6 +40,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 64 | #109 | Template comments in `backend/pyproject.toml` point at the wrong Layover references | Build 2 | `noticed` in the build step 1 gate review (#106); template candidate |
 | 65 | #110 | `AGENTS.md` has two stale lines (template-owned) | Build 2 | `noticed` in the build step 1 gate review (#106); template candidate |
 | 70 | #117 | `timeout.test.ts` can time out under load in `make check` | Build 2 | `noticed` while applying the copy review (#107) |
+| 71 | #129 | Upstream the network-independent ping test to house-template-fastapi | Build 2 | `noticed` in #128 (fix for #127); template candidate |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
