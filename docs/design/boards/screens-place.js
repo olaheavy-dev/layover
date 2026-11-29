@@ -4,7 +4,7 @@
    screen.js sets up the tabs and the section index. */
 (function () {
   function go() {
-    var phone = window.matchMedia("(max-width: 63.99rem)").matches;
+    var phone = window.matchMedia("(max-width: 79.99rem)").matches;
     var id = (phone && document.body.getAttribute("data-scroll-to-phone")) || document.body.getAttribute("data-scroll-to");
     var canvas = document.querySelector(".canvas");
     var target = id && document.getElementById(id);

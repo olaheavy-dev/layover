@@ -14,7 +14,7 @@
   window.addEventListener("hashchange", applyTheme);
 
   document.addEventListener("DOMContentLoaded", function () {
-    var phone = window.matchMedia("(max-width: 63.99rem)");
+    var phone = window.matchMedia("(max-width: 79.99rem)");
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     var workspace = document.querySelector(".workspace");
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
@@ -57,6 +57,23 @@
     }
 
     if (chatLog) { chatLog.scrollTop = chatLog.scrollHeight; }
+
+    // Map first: x closes the trip panel and moves focus to "Open your trip"; that button opens it
+    // again and moves focus back to x.
+    var closeButton = document.querySelector(".panel__close");
+    var openButton = document.querySelector(".trip-map__open");
+    if (workspace && closeButton && openButton) {
+      closeButton.addEventListener("click", function () {
+        workspace.setAttribute("data-panel", "closed");
+        openButton.hidden = false;
+        openButton.focus();
+      });
+      openButton.addEventListener("click", function () {
+        workspace.removeAttribute("data-panel");
+        openButton.hidden = true;
+        closeButton.focus();
+      });
+    }
 
     // "Jump to latest": shows when the traveller has scrolled up in a long chat.
     var jump = document.getElementById("jump");

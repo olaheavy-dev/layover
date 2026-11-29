@@ -268,7 +268,7 @@ img {
   display: none;
 }
 
-@media (max-width: 63.99rem) {
+@media (max-width: 79.99rem) {
   .subbar {
     display: flex;
     align-items: center;
@@ -365,7 +365,7 @@ img {
   display: none;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .app {
     grid-template-rows: auto minmax(0, 1fr);
   }
@@ -388,6 +388,201 @@ img {
   }
 }
 
+/* ---------- Map first: the map is the trip screen's base; the trip sits over it ----------
+   A screen with a .trip-map before its canvas gets this layout. From 80rem the map fills the area beside
+   the chat and the canvas floats over its left as a panel. Below 80rem the Trip tab is the map with the
+   canvas as a sheet over the lower half. Screens without a .trip-map keep the plain two-column layout.
+   The map and the canvas share one grid cell. The sheet and the panel never cover the credit. */
+.trip-map { display: none; }
+
+.workspace > .trip-map { grid-area: 1 / 1; }
+
+.workspace[data-view="trip"] > .trip-map {
+  display: block;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg-tertiary);
+}
+
+.workspace > .trip-map ~ main.canvas {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: end;
+  height: 50%;
+  border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
+  box-shadow: var(--shadow-lg);
+  background: var(--color-bg-primary);
+}
+
+.workspace:has(> .trip-map) {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* The grab bar of the sheet */
+.workspace > .trip-map ~ main.canvas::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: var(--space-2) auto 0;
+  border-radius: var(--border-radius-full);
+  background: var(--color-border-control);
+}
+
+.trip-map__img,
+.trip-map > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.trip-map__note,
+.trip-map__credit {
+  position: absolute;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--border-radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.trip-map__note {
+  top: var(--space-4);
+  left: var(--space-4);
+  right: var(--space-4);
+  width: fit-content;
+  max-width: 20rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.trip-map__credit {
+  right: var(--space-2);
+  bottom: calc(50% + var(--space-2));
+  max-width: 60%;
+}
+
+.trip-map__open {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  box-shadow: var(--shadow-md);
+}
+
+/* The close button sits at the right of the section index and stays there while the panel scrolls. */
+.panel__close { display: none; }
+
+.workspace > .trip-map ~ main.canvas > .panel__close {
+  display: grid;
+  place-items: center;
+  position: sticky;
+  top: var(--space-2);
+  z-index: calc(var(--z-sticky) + 1);
+  float: right;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: var(--space-2) var(--space-2) calc(-1 * var(--target-min)) 0;
+  padding: 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--border-radius-full);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.workspace > .trip-map ~ main.canvas .section-index__list {
+  padding-right: calc(var(--target-min) + var(--space-4));
+}
+
+/* Closed: the panel leaves, the map stays, and "Open your trip" shows. */
+.workspace[data-panel="closed"] > .trip-map ~ main.canvas {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--space-6));
+}
+.workspace > .trip-map .trip-map__open { display: none; }
+.workspace[data-view="trip"][data-panel="closed"] > .trip-map .trip-map__open { display: inline-flex; }
+.workspace[data-panel="closed"] > .trip-map .trip-map__credit { bottom: var(--space-2); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace > .trip-map ~ main.canvas {
+    /* Opening shows the panel at once (so focus can move into it); closing hides it after the fade. */
+    transition: opacity var(--duration-slow) var(--easing-out), transform var(--duration-slow) var(--easing-out), visibility 0s;
+  }
+  .workspace[data-panel="closed"] > .trip-map ~ main.canvas {
+    transition: opacity var(--duration-slow) var(--easing-out), transform var(--duration-slow) var(--easing-out), visibility 0s linear var(--duration-slow);
+  }
+}
+
+/* The widget card frame is dropped inside the panel: one rule here, not one per widget. */
+.workspace > .trip-map ~ main.canvas .widget {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (min-width: 80rem) {
+  .workspace > .trip-map {
+    display: block;
+    grid-area: 1 / 2;
+  }
+  .workspace > .trip-map ~ main.canvas {
+    grid-area: 1 / 2;
+    align-self: stretch;
+    justify-self: start;
+    width: 26rem;
+    height: auto;
+    margin: var(--space-4);
+    border-radius: var(--border-radius-lg);
+    border: 1px solid var(--color-border-primary);
+    transform: none;
+  }
+  .workspace > .trip-map ~ main.canvas::before { display: none; }
+  .workspace[data-panel="closed"] > .trip-map ~ main.canvas { transform: translateX(calc(-1 * var(--space-6))); }
+  .trip-map > img { object-position: 100% 50%; }
+  .trip-map__note { left: auto; }
+  .trip-map__credit,
+  .workspace[data-panel="closed"] > .trip-map .trip-map__credit { bottom: var(--space-2); }
+  .workspace > .trip-map .trip-map__open { display: none; }
+  .workspace[data-panel="closed"] > .trip-map .trip-map__open { display: inline-flex; }
+}
+
+/* ---------- One-figure fact as a row ---------- */
+.fact-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+.fact-row:last-child { border-bottom: 0; }
+.fact-row__label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+.fact-row__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: right;
+}
+.fact-row__value strong,
+.fact-row__figure { font-weight: var(--font-weight-bold); }
+
 /* ---------- Chat column ---------- */
 .chat {
   display: flex;
@@ -396,7 +591,7 @@ img {
   background: var(--color-bg-secondary);
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .chat {
     border-right: 1px solid var(--color-border-primary);
   }
@@ -1605,7 +1800,7 @@ img {
   padding-inline: var(--space-2);
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .added,
   .strip {
     display: none;
@@ -1696,12 +1891,12 @@ img {
 .welcome__honest { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: var(--space-3); font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 .welcome__honest a { font-weight: var(--font-weight-semibold); }
 @media (min-width: 40rem) { .welcome__title { font-size: var(--font-size-3xl); } }
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .welcome-mini { display: none; }
   .welcome .chat__log { padding: var(--space-8) var(--space-5) var(--space-4); }
   .welcome .composer { margin-inline: var(--space-5); }
 }
-@media (max-width: 63.99rem) {
+@media (max-width: 79.99rem) {
   .welcome .canvas__inner { align-content: start; }
 }
 
