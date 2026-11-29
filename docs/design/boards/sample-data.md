@@ -175,7 +175,7 @@ Used on `map-dates-strip.html`, after the trip had only the month "May 2027". Wo
 
 ### Map scenes
 
-Each ID is the stem of an image file. Every scene except `europe` has the home airport MAN.
+Each ID is the stem of an image file. Only `compare`, `compare-swapped` and `lisbon-chosen` have the home airport MAN. The other scenes show no home airport.
 
 | Scene ID | What it shows |
 |---|---|
@@ -188,7 +188,6 @@ Each ID is the stem of an image file. Every scene except `europe` has the home a
 | `stay-belem` | Sample Hotel Belém icon pin |
 | `stay-skipped` | Centre pin "Centre of Lisbon" |
 | `day1` | Hotel Alfama → 1 Castelo de São Jorge → 2 Miradouro de Santa Luzia, numbered pins and a route line |
-| `day2` | Hotel Alfama → 1 Torre de Belém → 2 Mosteiro dos Jerónimos |
 | `shared` | `lisbon-city` with the day 1 and day 2 stops, numbered pins, and route lines between the stops only, starting at stop 1: no hotel pin, no line from the hotel and no arc (the shared trip hides the hotel by default) |
 
 ## Booking (sandbox)
@@ -271,7 +270,7 @@ Used on `booking.html` and `chat-only.html`. Sample messages written for the boa
 | Chat-only question | "Can I take a pushchair on Lisbon trams?" with the two web-result quotes above. "I can't help with that yet. The web search found nothing I can use." is the same question with no usable result, followed by what Layover can do (compare places, show flights, costs, advice, weather and money, plan the days, try a sandbox booking). This is the one wording on every board; the search-failed state in the journey gallery is a different case and says "The web search did not answer just now." with Try again |
 | Not about travel | "Write me a poem about my cat". The decline gives "Three days in Porto" as the example (the welcome prompt) |
 | Lost connection | The unsent message "What does the FCDO say about Lisbon?" |
-| Share trip | Tick box "Include my budget and who’s travelling", unticked, with the line "Unticked, the copy shows places, dates, fares, costs and advice, but not your budget or who is travelling. Tick it to add them." Sample link `layover.example/s/sample-share-link` (not a real address), "as of 18 Nov 2026" |
+| Share trip | Tick box "Include my budget and who’s travelling", unticked, with the line "Unticked, the copy shows places, dates, fares, costs and advice, but not your budget, who is travelling, your home airport or your hotel. Tick it to add them." The words "your home airport or your hotel" in the line are proposed copy for the owner's review. Sample link `layover.example/s/sample-share-link` (not a real address), "as of 18 Nov 2026" |
 | New trip | "Lisbon, May" stays at its working link; no time limit is stated, because how long links last is not decided |
 
 ## Phone and navigation, and pages outside the trip
@@ -284,7 +283,7 @@ Used on `phone-nav.html` and `pages.html`. No new figure is made up. Everything 
 | Folded Lisbon row | "Lisbon: flights, cost estimate, travel advice, weather and money, each with its source." No figure |
 | Folded Stay row | "Sample Hotel Alfama, Alfama. Your base for the days." The hotel is the chosen one in "Where you're staying". "Hotel names and areas only: Layover has no hotel prices" repeats the sources note in the journey widgets |
 | Days on the navigation boards | Day 1 and Day 2 as in "Days" above; Booking is the "waiting for your approval" state, as in "Booking (sandbox)" |
-| Shared trip, what is in the copy | The share step has a tick box "Include my budget and who’s travelling", unticked by default (owner: "Ask when sharing", 20 Nov 2026), with one line saying what it does. The default shared copy shows places, dates, fares, costs and advice, but no budget chip, no traveller chip and no "under or over your budget" line. The flights fare line says "£96 per person" and "£192 in total" so it does not show the traveller count |
+| Shared trip, what is in the copy | The share step has a tick box "Include my budget and who’s travelling", unticked by default (owner: "Ask when sharing", 20 Nov 2026), with one line saying what it does. The default shared copy shows places, dates, fares, costs and advice, but no budget chip, no traveller chip and no "under or over your budget" line. It also leaves out the home airport and the hotel in text (owner: "Yes, hide them in text too (Recommended)", 29 Nov 2026): no "From Manchester (MAN)" chip, no "from Manchester (MAN)" on the fare line, no Stay section and no hotel name, and each day says "Days start from the centre of Lisbon" (the skipped-hotel wording). The flights fare line says "£96 per person" and "£192 in total" so it does not show the traveller count |
 | Shared trip, "as of" rule | Every Live and Cached label adds ", as of 18 Nov 2026" (for example "Cached, 3 days old, as of 18 Nov 2026"). A "Not known" label has no age and stays as it is. The header says "Shared trip, as of 18 Nov 2026" |
 | How Layover works: rules | The six rules of decision 0011, in plain words, with its date (19 Nov 2026) |
 | How Layover works: agent team | The supervisor, the brief agent, the research agents (one for each place), the itinerary agent and the booking steps, as in decision 0012 |

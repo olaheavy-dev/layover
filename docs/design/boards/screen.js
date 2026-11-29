@@ -145,7 +145,14 @@
       var active = links[current];
       var list = active.closest(".section-index__list");
       if (list && list.scrollWidth > list.clientWidth) {
-        list.scrollLeft = active.offsetLeft - list.clientWidth / 2 + active.offsetWidth / 2;
+        // Start the row just after the item before the current one, so no tab is cut mid-word at the left edge.
+        var before = links[current - 1];
+        var start = Math.min(before ? before.offsetLeft + before.offsetWidth : 0, list.scrollWidth - list.clientWidth);
+        // The end of the row stops the scroll: when that leaves a tab cut at the left edge, show that tab whole instead.
+        links.forEach(function (a) {
+          if (a.offsetLeft < start && a.offsetLeft + a.offsetWidth > start) { start = Math.max(0, a.offsetLeft - links[0].offsetLeft); }
+        });
+        list.scrollLeft = start;
       }
     }
     canvas.addEventListener("scroll", mark, { passive: true });

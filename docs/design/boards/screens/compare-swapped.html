@@ -53,8 +53,7 @@
 
     <!-- Map: the base of the trip screen (sample image of the real map; see ../maps/) -->
     <div class="trip-map" role="region" aria-label="Map of your trip">
-      <img src="../maps/compare-swapped-1440.jpg" srcset="../maps/compare-swapped-390.jpg 390w, ../maps/compare-swapped-1440.jpg 1056w"
-           sizes="(min-width: 80rem) 1056px, 100vw" alt="Map of Portugal, Spain and the UK. Lines run from Manchester to Lisbon and Valencia, and a plain pin marks Porto, which has no photo yet.">
+      <picture><source media="(max-width: 79.99rem)" srcset="../maps/compare-swapped-390.jpg"><img src="../maps/compare-swapped-1440.jpg" alt="Map of Portugal, Spain and the UK. Lines run from Manchester to Lisbon and Valencia, and a plain pin marks Porto, which has no photo yet."></picture>
       <p class="trip-map__note">The line is not the flight path.</p>
       <p class="trip-map__credit">© OpenMapTiles © OpenStreetMap contributors</p>
       <button class="btn btn--secondary trip-map__open" type="button" hidden>Open your trip</button>

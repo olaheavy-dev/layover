@@ -9,7 +9,7 @@
   <script src="../screen.js"></script>
   </head>
 <body>
-<!-- The illustration is drawn once here (isometric style: docs/design/boards/illustration-guide.html) and shown twice with <use>: small above the question on a phone, large on the canvas from 1024 px. -->
+<!-- The illustration is drawn once here (isometric style: docs/design/boards/illustration-guide.html) and shown twice with <use>: small above the question on a phone, large on the canvas from 1280 px. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="illus" viewBox="0 0 560 420">
 <g class="illus-sun"><g stroke="var(--illus-sun)" stroke-width="6" stroke-linecap="round"><line x1="518.0" y1="66.0" x2="530.0" y2="66.0"/><line x1="512.6" y1="86.0" x2="518.7" y2="89.5"/><line x1="498.0" y1="100.6" x2="504.0" y2="111.0"/><line x1="478.0" y1="106.0" x2="478.0" y2="113.0"/><line x1="458.0" y1="100.6" x2="452.0" y2="111.0"/><line x1="443.4" y1="86.0" x2="437.3" y2="89.5"/><line x1="438.0" y1="66.0" x2="426.0" y2="66.0"/><line x1="443.4" y1="46.0" x2="437.3" y2="42.5"/><line x1="458.0" y1="31.4" x2="452.0" y2="21.0"/><line x1="478.0" y1="26.0" x2="478.0" y2="19.0"/><line x1="498.0" y1="31.4" x2="504.0" y2="21.0"/><line x1="512.6" y1="46.0" x2="518.7" y2="42.5"/></g><circle cx="478" cy="66" r="30" fill="var(--illus-sun)"/></g>
 <g class="illus-cloud"><g transform="translate(96 70) scale(1.1)" fill="var(--illus-pap-t)" stroke="var(--illus-pap-t)" stroke-width="2" stroke-linejoin="round"><rect x="-34" y="-8" width="68" height="16" rx="8"/><circle cx="-10" cy="-10" r="14"/><circle cx="10" cy="-14" r="17"/><circle cx="24" cy="-6" r="9"/></g></g>
@@ -67,9 +67,7 @@
 
     <!-- Map: the base of the trip screen (sample image of the real map; see ../maps/) -->
     <div class="trip-map" role="region" aria-label="Map of your trip">
-      <img src="../maps/lisbon-chosen-1440.jpg" srcset="../maps/lisbon-chosen-390.jpg 390w, ../maps/lisbon-chosen-1440.jpg 1056w"
-           sizes="(min-width: 80rem) 1056px, 100vw" alt="Map of Portugal and the UK. A solid line runs from Manchester to Lisbon, with a plane resting near Lisbon. Fainter lines run to Valencia and Valletta.">
-      <p class="trip-map__note">The line is not the flight path.</p>
+      <picture><source media="(max-width: 79.99rem)" srcset="../maps/europe-390.jpg"><img src="../maps/europe-1440.jpg" alt="Map of the UK and southern Europe. No place is marked yet."></picture>
       <p class="trip-map__credit">© OpenMapTiles © OpenStreetMap contributors</p>
       <button class="btn btn--secondary trip-map__open" type="button" hidden>Open your trip</button>
     </div>

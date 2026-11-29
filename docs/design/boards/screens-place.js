@@ -12,7 +12,7 @@
     if (!canvas || !target || !canvas.offsetParent) { return; }
     var index = canvas.querySelector(".section-index");
     var offset = index ? index.offsetHeight : 0;
-    canvas.scrollTo({ top: canvas.scrollTop + target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - offset - 8, behavior: "instant" });
+    canvas.scrollTo({ top: canvas.scrollTop + target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - offset - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0), behavior: "instant" });
   }
   // The cheapest-day strip opens with the traveller's date in view (the cells scroll sideways inside the card).
   function showChosenDate() {

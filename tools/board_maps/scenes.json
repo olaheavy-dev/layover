@@ -358,62 +358,6 @@
         "Lisbon"
       ]
     },
-    "day2": {
-      "view": {
-        "bounds": [
-          [
-            -9.226,
-            38.688
-          ],
-          [
-            -9.118,
-            38.716
-          ]
-        ],
-        "padding": {
-          "top": 110,
-          "bottom": 70,
-          "left": 510,
-          "right": 60
-        }
-      },
-      "routes": [
-        {
-          "points": [
-            "HOTEL_ALFAMA",
-            "TORRE",
-            "JERONIMOS"
-          ]
-        }
-      ],
-      "pins": [
-        {
-          "kind": "hotel",
-          "at": "HOTEL_ALFAMA",
-          "name": "Sample Hotel Alfama",
-          "label": "above",
-          "label390": "left"
-        },
-        {
-          "kind": "stop",
-          "n": 1,
-          "at": "TORRE",
-          "name": "Torre de Belém",
-          "label": "below"
-        },
-        {
-          "kind": "stop",
-          "n": 2,
-          "at": "JERONIMOS",
-          "name": "Mosteiro dos Jerónimos",
-          "label": "above"
-        }
-      ],
-      "hideLabels": [
-        "Lisbon",
-        "Madalena"
-      ]
-    },
     "shared": {
       "view": {
         "bounds": [

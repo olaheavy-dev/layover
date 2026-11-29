@@ -83,7 +83,6 @@
   | `stay-belem` | Sample Hotel Belém icon pin |
   | `stay-skipped` | Centre pin "Centre of Lisbon" |
   | `day1` | Hotel Alfama → 1 Castelo de São Jorge → 2 Miradouro de Santa Luzia, numbered pins and a route line |
-  | `day2` | Hotel Alfama → 1 Torre de Belém → 2 Mosteiro dos Jerónimos |
   | `shared` | `lisbon-city` with the day 1 and day 2 stops, with no hotel pin and no arc |
 
 - [ ] **Step 4: Run `make check`.** Expected: PASS.

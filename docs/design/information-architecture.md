@@ -55,7 +55,7 @@ The canvas is the map with the trip panel over it. The panel holds these section
 
 1. Brief: the `brief_summary` widget, with Edit.
 2. Compare: the `comparison_table` widget. After the pick, it folds to a row such as "Compared 3 places: you chose Lisbon".
-3. The chosen place: photo and name first, then the key facts on the first screen (benchmark rule 10). "Getting there" (the `fare_card` and its strip, with the airport arc on the map) comes first. The order is `fare_card`, `cost_estimate`, `advice_card`, `climate_chart`, `money`, then `sea_conditions`, `daylight`, `place_intro` and `map`. The places of `public_holidays` and `time_difference` (proposed for #26) in this order are set in the build step 3 plan.
+3. The chosen place: photo and name first, then the key facts on the first screen (benchmark rule 10). "Getting there" (the `fare_card` and its strip, with the airport arc on the map) comes first. The order is `fare_card`, `cost_estimate`, `advice_card`, `climate_chart`, `money`, then `sea_conditions`, `daylight` and `place_intro`. There is no `map` widget in this order: the map is the base of the screen, behind the panel. The places of `public_holidays` and `time_difference` (proposed for #26) in this order are set in the build step 3 plan.
 4. Stay: the `hotel_list` widget. The chosen hotel becomes the base for the days.
 5. Days: one `itinerary_day` widget for each day, built from the chosen hotel (spec §5, step 5).
 6. Booking: the `booking_approval` widget, with the sandbox label.
@@ -72,8 +72,7 @@ The map is the base of the trip screen. It follows the panel (spec, Rules 5 and 
 |---|---|
 | Brief | The whole map of the first view. With a departure airport, no place yet, nothing is drawn |
 | Compare | Photo pins for the three compared places. With an airport, three arcs of equal weight. With no airport, no arc |
-| The chosen place | The map opens on the place, with one photo pin. After the choice, the chosen arc is solid and the others are faint |
-| Getting there | The airport arc, with its code and the caption that the line is not the flight path. With several airports ("Any London airport"), one arc from the airport of the cheapest cached fare shown, labelled with its code; the others are listed in the panel |
+| The chosen place, including "Getting there" | The map opens on the place, with one photo pin. After the choice, the chosen arc is solid and the others are faint. "Getting there" (see the chosen place above) is the airport arc, with its code and the caption that the line is not the flight path. With several airports ("Any London airport"), one arc from the airport of the cheapest cached fare shown, labelled with its code; the others are listed in the panel |
 | Stay | The hotel as an icon pin. When the hotel is skipped, a centre pin |
 | Days | Numbered pins for the stops, and a route line for each day with two or more stops, with the caption "the order of the stops, not a walking route". A stop with no coordinates is listed but not pinned, with a line saying so |
 | Booking | The map stays on the place |
@@ -92,6 +91,8 @@ The order of the key facts is the agent's call. Cost and fares come first becaus
 Budget and travellers on a shared trip: the "Share trip" step has a tick box "Include my budget and who's travelling", off by default. Without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
 
 The shared map (owner: "Hide them by default (Recommended)", 29 Nov 2026): it shows no home airport arc and no hotel pin unless the traveller ticks to include them. The same tick box covers them, so its line now names the budget, the travellers, the airport and the hotel. Its wording goes to the owner's copy review. Without the tick, the shared map shows the place and the compared or chosen places only.
+
+The text hides them too (owner: "Yes, hide them in text too (Recommended)", 29 Nov 2026): without the tick, the shared copy has no "From" airport chip, no "from" airport on the fare line, no Stay section and no hotel name, and each day says "Days start from the centre of Lisbon".
 
 ### How Layover works (`/how-it-works`)
 

@@ -253,7 +253,7 @@ img {
   display: none;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .topbar .sample-pill {
     display: block;
     margin-left: var(--space-4);
@@ -430,7 +430,11 @@ img {
   background: var(--color-border-control);
 }
 
-.trip-map > img {
+.trip-map > picture {
+  display: contents;
+}
+
+.trip-map > picture > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -553,8 +557,14 @@ img {
   }
   .workspace > .trip-map ~ main.canvas::before { display: none; }
   .workspace[data-panel="closed"] > .trip-map ~ main.canvas { transform: translateX(calc(-1 * var(--space-6))); }
-  .trip-map > img { object-position: 100% 50%; }
-  .trip-map__note { top: var(--space-4); left: auto; }
+  .trip-map > picture > img { object-position: 100% 50%; }
+  /* The note sits at the bottom right, just above the credit, clear of the labels at the top of the map. */
+  .trip-map__note {
+    top: auto;
+    left: auto;
+    right: var(--space-2);
+    bottom: calc(var(--space-2) + var(--font-size-xs) * var(--line-height-snug) + 2 * var(--space-1) + var(--space-1));
+  }
   .trip-map__credit { top: auto; bottom: var(--space-2); max-width: 60%; }
   .workspace[data-panel="closed"] > .trip-map .trip-map__open { display: inline-flex; }
 }
@@ -811,8 +821,9 @@ img {
   text-decoration-color: var(--color-highlight);
 }
 
-.section {
-  scroll-margin-top: var(--space-9);
+/* Anything the section index or a link scrolls to keeps a small gap, so a heading never sits flush under the tab row. */
+.canvas [id] {
+  scroll-margin-top: var(--space-4);
 }
 
 /* Folded section row */

@@ -29,10 +29,12 @@ To change the MapLibre version, edit both URLs and both hashes in `scene.html`, 
 
 - The map's own credit and controls are hidden, because each board page shows the credit as text: "© OpenMapTiles © OpenStreetMap contributors".
 - The Liberty layers `poi_r1`, `poi_r7`, `poi_r20`, `building-3d` and `poi_transit`, and every `aerodrome_label` layer, are hidden, so no shop, sight, bus stop or airport icons or labels show.
-- The camera keeps everything in the part of the image the board leaves visible. The board puts the chat panel over the left 432 px of the wide image, so its padding on the left is 470 px (510 px for `day2` and `shared`). It puts a sheet over the bottom half of the narrow image, so its padding at the bottom is 430 px. Keep new pins and labels out of the covered parts.
+- The camera keeps everything in the part of the image the board leaves visible. The board puts the chat panel over the left 432 px of the wide image, so its padding on the left is 470 px (510 px for `shared`). It puts a sheet over the bottom half of the narrow image, so its padding at the bottom is 430 px. Keep new pins and labels out of the covered parts.
 - Liberty's own label for a city is hidden when a pin names that city (`hideLabels` in `scenes.json`).
 - The `shared` scene moves its two pairs of stop pins a few pixels apart (`offset`), because stops 300 m apart would cover each other at that zoom. It is a picture, not a measurement.
 - Arcs end at the city centres in `sample-data.md`, not at the airports (only the home airport MAN is a pin). The plane is placed at 0.92 of its arc and turned along it.
+
+A `day2` scene (the second day's route) was drawn and removed: no board uses it. Add it back to `scenes.json` when a screen needs it.
 
 ## When to recapture
 

@@ -67,8 +67,7 @@
 
     <!-- Map: the base of the trip screen (sample image of the real map; see ../maps/) -->
     <div class="trip-map" role="region" aria-label="Map of your trip">
-      <img src="../maps/day1-1440.jpg" srcset="../maps/day1-390.jpg 390w, ../maps/day1-1440.jpg 1056w"
-           sizes="(min-width: 80rem) 1056px, 100vw" alt="Map of Lisbon for day 1. A line joins Sample Hotel Alfama, stop 1 Castelo de São Jorge and stop 2 Miradouro de Santa Luzia, in that order.">
+      <picture><source media="(max-width: 79.99rem)" srcset="../maps/day1-390.jpg"><img src="../maps/day1-1440.jpg" alt="Map of Lisbon for day 1. A line joins Sample Hotel Alfama, stop 1 Castelo de São Jorge and stop 2 Miradouro de Santa Luzia, in that order."></picture>
       <p class="trip-map__note">The line shows the order of the stops, not a walking route.</p>
       <p class="trip-map__credit">© OpenMapTiles © OpenStreetMap contributors</p>
       <button class="btn btn--secondary trip-map__open" type="button" hidden>Open your trip</button>
