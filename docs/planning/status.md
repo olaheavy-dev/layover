@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 29 Nov 2026, end-of-session overwrite (the first ticket batch in the agent sandbox: #117, #97 and #111).
+Last updated: 29 Nov 2026, end-of-session overwrite (the first ticket batch in the agent sandbox: #117, #97 and #111); updated during the second ticket batch.
 
 ## Stage
 
@@ -32,6 +32,12 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 - **#111, merged in #141:** `tools/check-numeric-tests.mjs` fails `make check` when a website money test (in `formatMoney.test.ts`) has no "Working:" or "Source:" in its comments, and a test checks the website's decimal places against `currencies.json` (owner: "Check + matching test (Recommended)"). The pre-push review found that common Vitest forms skipped the check (a P1); fixed before the push.
 - **New `noticed` issues:** #133 (the proxy test waits on a real timer), #135 (upstream #97), #138 (the Python numeric check passes a file with no tests), #139 (nothing lints `tools/*.mjs`) and #140 (`.pnpm-store/` is not git-ignored).
 - **Board:** #97 was missing from the board; it was added. The stale #130 row was removed from the backlog (it merged in #132).
+
+## The second ticket batch (29 Nov 2026)
+
+Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/0015-unattended-ticket-batches.md)).
+
+- **#140, in #145:** `.pnpm-store/` is git-ignored, so `git add .` can't commit pnpm's package store (owner: "Fix here + upstream issue (Recommended)"). Template candidate; upstreaming is #143.
 
 ## The build step 1 gate (#106, merged in #112)
 
