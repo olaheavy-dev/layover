@@ -64,7 +64,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
-1. **Build plan 2** ("Chat, intents and the brief"): brainstorm, then the plan, which fixes the data contract first. Its first PR changes the template answer `llm: none` to `llm: maf` (0013 point 1).
+1. **Build plan 2** ("Chat, intents and the brief"): designed and planned on 29 Nov 2026 ([design](../superpowers/specs/2026-11-29-build-step-2-design.md), [plan](../superpowers/plans/2026-11-29-build-step-2.md), #153). Next: PR A (#154), the contract and the `llm: maf` switch; its Tasks 1 to 5 make no model call. Then PR B (#155) and PR C (#156) in parallel, PR D (#157), PR E (#158) and the gate.
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
 4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143 and #149): offer them to the template layers in one batch.
@@ -85,6 +85,9 @@ None. Owner decisions still open, needed later:
 
 ## Owner to-dos
 
+- **Before build step 2's first model call (#155, Task 9):** read Anthropic's commercial terms, its data retention page and its usage policy in a browser (the sandbox couldn't open them to link them here), and tell the agent you accept them (your answer, 29 Nov 2026: "I'll read and accept them (Recommended)"). Then create the API key (out of chat and git) and set a $20 monthly limit in Anthropic's console.
+- **Sandbox network:** open an issue in your infrastructure repository to allow `docs.ag-ui.com`, `eslint.org`, `prettier.io`, `www.anthropic.com`, `privacy.claude.com`, `docs.langchain.com` and `www.langchain.com` (the proxy refused each on 29 Nov 2026; the issue text was given in chat).
+
 - **In build step 2's plan:** settle #79 (the brief's `filled` state). The other missing contract fields are in #114, #115 and #116, one per later step.
 - **Confirm SIX Group's terms in a browser:** the [data sources](../references/data-sources.md) row for the ISO 4217 list summarises an automated read of SIX's [terms of use](https://www.six-group.com/en/services/legal/terms-of-use.html); check the wording matches.
 - Make the mood scenes in ChatGPT from the prompts in [mood-scene-prompts.md](../design/boards/mood-scene-prompts.md) (welcome and "How Layover works" only), and send them to the agent to register before they are committed ([#35](https://github.com/olaheavy-dev/layover/issues/35)).
@@ -99,7 +102,7 @@ None. Owner decisions still open, needed later:
 - Watch Portugal's Proposta de Lei 77/XVII/1 (labour reform) in case it changes article 234 of the Labour Code, the list the holidays test relies on.
 - Travelpayouts: join the Aviasales programme and find the API token (Profile → API token). Keep the token out of chat and out of git.
 - Duffel: create a test-mode account and token (`duffel_test_...`).
-- Tavily: create a free account and API key when the web-search step is built.
+- Tavily: create a free account and API key before build step 2's PR D (#157) records its first search.
 - Nuitee: create an account and sandbox key before build step 6 (owner's call, 21 Nov 2026: use the sandbox without asking Nuitee, #46).
 - Before build step 4: read the Travelpayouts partner agreement (or ask the agent to read it in a browser) to confirm fares may link to Aviasales without a partner marker.
 - Travelpayouts project: create it once Layover has a site (Travelpayouts asks for a link to a traffic source). It is needed before commission is switched on, not before.

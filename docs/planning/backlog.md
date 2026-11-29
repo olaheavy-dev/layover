@@ -44,6 +44,12 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 2 | `noticed` in the fix for #140; template candidate |
 | 80 | #147 | `tools/__pycache__/` is not git-ignored | Build 2 | `noticed` while building #139; carry with #143 |
 | 81 | #149 | Upstream the proxy's own timer (#133) to house-template-nextjs | Build 2 | `noticed` in the fix for #133; template candidate |
+| 82 | #153 | Build plan 2: the design and plan for build step 2 | Build 2 | This PR |
+| 83 | #154 | Build 2 PR A: contract and the `llm: maf` switch | Build 2 | Plan Tasks 1 to 5; closes #79 and #82 |
+| 84 | #155 | Build 2 PR B: backend core | Build 2 | Plan Tasks 6 to 11; in parallel with #156 after #154 |
+| 85 | #156 | Build 2 PR C: website chat | Build 2 | Plan Tasks 12 to 14; in parallel with #155 after #154 |
+| 86 | #157 | Build 2 PR D: web search and MCP | Build 2 | Plan Tasks 15 to 17; after #155 |
+| 87 | #158 | Build 2 PR E: join, baseline and evaluations | Build 2 | Plan Tasks 18 to 21; after #156 and #157 |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
