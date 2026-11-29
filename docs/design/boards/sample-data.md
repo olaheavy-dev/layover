@@ -117,6 +117,68 @@ The chosen state uses Sample Hotel Alfama. The skipped state says "Days start fr
 | Day 2 | Torre de Belém (opening times Not known), Mosteiro dos Jerónimos (10:00 to 17:30) | Draws the row-level "Not known" |
 | Day 3 | Too few sourced places for the afternoon | Draws the Empty state of `itinerary_day` |
 
+## Map
+
+Used on the map-first boards ([#165](https://github.com/olaheavy-dev/layover/issues/165)). Positions are written as longitude, latitude (the order map tools use), rounded to 4 decimal places. The fares and ages below are made up for the boards.
+
+### Map positions
+
+Real places take their position from the item's coordinate (property P625) on [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), a source already listed in `docs/references/data-sources.md`. Each was checked on 29 Nov 2026. Porto uses the municipality item, because that is the item with the city's centre point.
+
+| Name | Longitude | Latitude | Source |
+|---|---|---|---|
+| Manchester Airport (MAN) | -2.2750 | 53.3539 | Wikidata Q8694, checked 29 Nov 2026 |
+| Lisbon Airport | -9.1342 | 38.7742 | Wikidata Q403671, checked 29 Nov 2026 |
+| Valencia Airport | -0.4817 | 39.4894 | Wikidata Q20455825, checked 29 Nov 2026 |
+| Malta International Airport | 14.4775 | 35.8575 | Wikidata Q672289, checked 29 Nov 2026 |
+| Lisbon (city centre) | -9.1390 | 38.7080 | Wikidata Q597, checked 29 Nov 2026 |
+| Valencia (city centre) | -0.3764 | 39.4700 | Wikidata Q8818, checked 29 Nov 2026 |
+| Valletta (city centre) | 14.5125 | 35.8978 | Wikidata Q23800, checked 29 Nov 2026 |
+| Porto (city centre) | -8.6108 | 41.1500 | Wikidata Q36433, checked 29 Nov 2026 |
+| Castelo de São Jorge | -9.1333 | 38.7139 | Wikidata Q636780, checked 29 Nov 2026 |
+| Miradouro de Santa Luzia | -9.1302 | 38.7117 | Wikidata Q6837314, checked 29 Nov 2026 |
+| Torre de Belém | -9.2158 | 38.6914 | Wikidata Q215003, checked 29 Nov 2026 |
+| Mosteiro dos Jerónimos | -9.2056 | 38.6978 | Wikidata Q272781, checked 29 Nov 2026 |
+| Sample Hotel Alfama | -9.1288 | 38.7108 | Made up, not a real position (in Alfama) |
+| Sample Hotel Belém | -9.2085 | 38.6955 | Made up, not a real position (in Belém) |
+| A walk through Alfama | Not pinned | Not pinned | No single position: it is a walk. It is the "listed but not pinned" example |
+
+### Cheapest each day
+
+Used for the dates-given state: outbound Wed 12 May 2027, MAN to Lisbon, return, per person. Working: 1 May 2027 is a Saturday, so 8 May is a Saturday and 12 May 2027 is a Wednesday. Source for every row: made up for the boards.
+
+| Date | Fare | Age |
+|---|---|---|
+| Sun 9 May 2027 | £104 | Cached, 2 days old |
+| Mon 10 May 2027 | £112 | Cached, 3 days old |
+| Tue 11 May 2027 | £99 | Cached, 3 days old |
+| Wed 12 May 2027 (chosen) | £96 | Cached, 3 days old (the existing Lisbon fare) |
+| Thu 13 May 2027 | £88 | Cached, 4 days old |
+| Fri 14 May 2027 | Not known (no cached fare) | — |
+| Sat 15 May 2027 | £131 | Cached, 2 days old |
+
+- The lowest known fare is £88 on Thu 13 May. It is marked "Lowest" because six dates are known (at least two are needed).
+- The ages run from 2 to 4 days.
+- The chosen date stays Wed 12 May: picking a cell never changes the trip dates.
+
+### Map scenes
+
+Each ID is the stem of an image file. Every scene except `europe` has the home airport MAN.
+
+| Scene ID | What it shows |
+|---|---|
+| `europe` | The UK and southern Europe, no pins (before any place) |
+| `compare` | Three equal arcs MAN → Lisbon, Valencia, Valletta, with photo pins |
+| `compare-swapped` | Arcs to Lisbon and Valencia, plus Porto with a plain pin (no photo yet) |
+| `lisbon-chosen` | Lisbon solid arc with the plane resting near Lisbon, faint arcs to the other two |
+| `lisbon-city` | Lisbon at city zoom, Lisbon photo pin, no arc |
+| `stay-alfama` | Sample Hotel Alfama icon pin at street zoom |
+| `stay-belem` | Sample Hotel Belém icon pin |
+| `stay-skipped` | Centre pin "Centre of Lisbon" |
+| `day1` | Hotel Alfama → 1 Castelo de São Jorge → 2 Miradouro de Santa Luzia, numbered pins and a route line |
+| `day2` | Hotel Alfama → 1 Torre de Belém → 2 Mosteiro dos Jerónimos |
+| `shared` | `lisbon-city` with the day 1 and day 2 stops, numbered pins, and route lines between the stops only, starting at stop 1: no hotel pin, no line from the hotel and no arc (the shared trip hides the hotel by default) |
+
 ## Booking (sandbox)
 
 | Field | Sample value |
