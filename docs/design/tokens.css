@@ -169,7 +169,7 @@
   --max-width-page: 90rem;       /* 1440px */
   --target-min: 2.75rem;         /* 44px: above the WCAG 2.5.8 minimum of 24px */
   /* Breakpoints (CSS variables cannot be used in media queries, so these are the reference):
-     phone 390px (boards), tablet 768px, two-column layout from 1024px, wide 1440px. */
+     phone 390px (boards), tablet 768px, the trip layout (chat, panel and map side by side) from 1280px (owner, 29 Nov 2026, #165), wide 1440px. */
 
   /* ---------- Shape ---------- */
   --border-radius-sm: 3px;    /* chips, labels */
