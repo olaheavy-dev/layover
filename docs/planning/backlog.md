@@ -35,11 +35,15 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 56 | #91 | Template drift from PR D: proxy, the API proxy rename and the e2e page list | Build 2 | `noticed` in PR D's reviews; template candidate |
 | 57 | #92 | Website layout drift from the approved boards | Build 2 | `noticed` in PR D's visual review |
 | 59 | #96 | Aspire hosting packages in apphost/aspire.config.json get no update alerts | Build 2 | `noticed` in PR E's final review |
-| 60 | #97 | Local end-to-end runs can reuse a stale server from another worktree | Build 2 | `noticed` in PR E's final review; template candidate |
 | 63 | #108 | Widget polish: small consistency and visual points from build step 1 | Build 2 | `noticed`, deferred in the build step 1 reviews (gate #106) |
 | 64 | #109 | Template comments in `backend/pyproject.toml` point at the wrong Layover references | Build 2 | `noticed` in the build step 1 gate review (#106); template candidate |
 | 65 | #110 | `AGENTS.md` has two stale lines (template-owned) | Build 2 | `noticed` in the build step 1 gate review (#106); template candidate |
-| 70 | #117 | `timeout.test.ts` can time out under load in `make check` | Build 2 | `noticed` while applying the copy review (#107) |
+| 71 | #129 | Upstream the network-independent ping test to house-template-fastapi | Build 2 | `noticed` in #128 (fix for #127); template candidate |
+| 73 | #131 | `guard-bash.py` docstring says a bare push from a feature branch is allowed; the code refuses it | Build 2 | `noticed` in the pre-push review of the PR for #130; template candidate |
+| 74 | #133 | `proxy.test.ts` "answers 504 when the backend is too slow" waits on a real timer | Build 2 | `noticed` in the pre-push review of #117; template candidate |
+| 75 | #135 | Upstream "never reuse a running server" to house-template-nextjs | Build 2 | `noticed` in the fix for #97; template candidate |
+| 77 | #139 | No check lints or formats the JavaScript files in `tools/` | Build 2 | `noticed` in the pre-push review of #111 |
+| 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 2 | `noticed` in the fix for #140; template candidate |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
@@ -48,7 +52,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 49 | #83 | Recording secret check: false alarms on prose, a few missing key names, and a slow email pattern | Build 4 | `noticed` in PR C's fix-round re-review; needed before the first real provider recording |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
-| 66 | #111 | The numeric-test check covers only the backend | Build 4 | `noticed` in the build step 1 gate review (#106) |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 36 | #65 | No contract state for the booking widget asking for dates | Build 6 | `noticed` in PR B |

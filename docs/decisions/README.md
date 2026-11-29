@@ -20,6 +20,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0012](0012-agent-team.md) | Agent design: a team of agents, measured against a single-agent baseline | Accepted; built with MAF (0013) |
 | [0013](0013-microsoft-agent-framework.md) | Agent framework: Microsoft Agent Framework, in Python | Accepted |
 | [0014](0014-hosting-and-database.md) | Hosting: a shared DigitalOcean server in London, with the database in Neon | Accepted |
+| [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted |
 
 ## Register
 
@@ -117,3 +118,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | 2026-11-23 | Copy review of #107: the load error reads "This part of the trip couldn't load." until a retry control exists; sandbox prices read "(Sandbox price, not the real fare)" and "These are sandbox prices, not real fares."; a cost line with no figure and no reason shows "Not known" once; "Layover could not reach the Duffel sandbox just now. Nothing was ordered." and the climate chart's fallback and screen-reader label stay as they are | Owner chose, in prompt windows: "Drop the instruction (Recommended)", ""not the real fare" (Recommended)", "Keep "Duffel sandbox" (Recommended)", ""Not known" (Recommended)" and "Approve both (Recommended)"; no further reason was given |
 | 2026-11-23 | The `dependencies` label exists, created by the agent with `gh label create`, so Dependabot can label its PRs as `.github/dependabot.yml` asks | The owner asked: "create the label" |
 | 2026-11-23 | Dependabot's website npm-major group (#119) stays open as the tracker for #71 instead of being closed or ignored; it is reviewed as a major update once its `make check` turns green | Owner chose "Leave it open as the tracker (Recommended)" in a prompt window; no further reason was given |
+| 2026-11-29 | The timeout test uses fake timers: `fetchWithTimeout` makes its own timer instead of `AbortSignal.timeout`, so the test moves the clock by hand and never waits on real time (#117) | Owner chose "Fake timers (Recommended)" in a prompt window; no further reason was given |
+| 2026-11-29 | End-to-end runs never reuse a server that is already running, in `make check` or `make e2e-frontend`; `PW_REUSE_SERVER=1` turns reuse back on outside CI (#97) | Owner chose "Off unless asked (Recommended)" in a prompt window; no further reason was given |
+| 2026-11-29 | The numeric-test check covers the website: its money tests state their Working and Source, and a test checks that the website's decimal places match `currencies.json` (#111) | Owner chose "Check + matching test (Recommended)" in a prompt window; no further reason was given |
+| 2026-11-29 | In the second ticket batch, the two template-owned fixes (#140, #133) are made here and also carried upstream as `template-candidate` issues: `.pnpm-store/` is git-ignored here, and #143 adds it to house-template-base (#140) | Owner chose "Fix here + upstream issue (Recommended)" in a prompt window, asked about #140 and #133 only; no further reason was given |
