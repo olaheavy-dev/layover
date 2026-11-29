@@ -1926,3 +1926,114 @@ img {
   align-items: center;
   min-height: 1.5rem;
 }
+
+/* ---------- The cheapest-day strip (fare_card, only once exact dates are given) ----------
+   One cell per date. On a phone the cells sit in one row that scrolls sideways inside the widget only,
+   so the page never scrolls sideways. "Lowest" and "Your date" are words, never colour alone. */
+.fare-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.fare-strip__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.fare-strip__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+}
+
+.fare-strip__list {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fare-strip__cell {
+  display: flex;
+  flex: 0 0 6rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-bg-secondary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.fare-strip__cell--chosen {
+  border: 2px solid var(--color-accent-primary);
+  padding: calc(var(--space-2) - 1px);
+}
+
+.fare-strip__day {
+  color: var(--color-text-secondary);
+}
+
+.fare-strip__fare {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.fare-strip__fare--unknown {
+  font-size: var(--font-size-sm);
+  font-style: italic;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-secondary);
+}
+
+.fare-strip__age {
+  color: var(--color-text-secondary);
+}
+
+.fare-strip__tag {
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--border-radius-full);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.fare-strip__cell--chosen .fare-strip__tag {
+  border-color: var(--color-accent-primary);
+  background: var(--color-accent-primary);
+  color: var(--color-text-on-accent);
+}
+
+.fare-strip__scroll:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.trip-map__failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  margin: 0;
+  padding: var(--space-10) var(--space-6) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  text-align: center;
+}
+
+/* From 80rem the panel covers the left of the map: the message sits in the open part. */
+@media (min-width: 80rem) {
+  .trip-map__failed {
+    place-items: center;
+    padding: var(--space-6) var(--space-6) var(--space-6) calc(26rem + var(--space-8));
+  }
+}

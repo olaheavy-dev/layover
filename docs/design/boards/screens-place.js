@@ -14,9 +14,18 @@
     var offset = index ? index.offsetHeight : 0;
     canvas.scrollTo({ top: canvas.scrollTop + target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - offset - 8, behavior: "instant" });
   }
+  // The cheapest-day strip opens with the traveller's date in view (the cells scroll sideways inside the card).
+  function showChosenDate() {
+    var chosen = document.querySelectorAll(".fare-strip__cell--chosen");
+    for (var i = 0; i < chosen.length; i++) {
+      var scroller = chosen[i].closest(".fare-strip__scroll");
+      if (scroller) { scroller.scrollLeft = chosen[i].offsetLeft - (scroller.clientWidth - chosen[i].offsetWidth) / 2; }
+    }
+  }
   window.addEventListener("load", function () {
+    showChosenDate();
     go();
     var tab = document.getElementById("tab-trip");
-    if (tab) { tab.addEventListener("click", function () { setTimeout(go, 0); }); }
+    if (tab) { tab.addEventListener("click", function () { setTimeout(function () { showChosenDate(); go(); }, 0); }); }
   });
 })();
