@@ -27,7 +27,7 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
       missing={widget.missing}
       loadingBody={
         <div className="flex flex-col gap-2" role="status">
-          <span className="sr-only">Layover is looking up the airports</span>
+          <span className="sr-only">Layover is looking up the choices</span>
           {[0, 1, 2].map((n) => (
             <Skeleton key={n} className="h-11 w-full rounded-md" />
           ))}

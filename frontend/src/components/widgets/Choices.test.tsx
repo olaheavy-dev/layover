@@ -68,7 +68,7 @@ describe("Choices", () => {
 
   it("loading: a busy status and no buttons", async () => {
     render(<Choices widget={await sampleOf("choices", "loading")} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the airports");
+    expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the choices");
     expect(document.querySelector("section")).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
