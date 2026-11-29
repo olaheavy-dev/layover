@@ -137,6 +137,20 @@ class Boards(unittest.TestCase):
                  + '<button class="btn" type="button" hidden>Open your trip</button></div>')
         self.assertEqual([], self.screen(trip_screen(inner)))
 
+    def test_failed_trip_map_without_image_passes(self) -> None:
+        failed = '<p class="trip-map__failed">The map could not load.</p>'
+        page = trip_screen(trip_map(img=failed))
+        self.assertEqual([], self.screen(page))
+
+    def test_failed_trip_map_without_credit_fails(self) -> None:
+        failed = '<p class="trip-map__failed">The map could not load.</p>'
+        found = self.screen(trip_screen(trip_map(img=failed, credit="")))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit", found)
+
+    def test_failed_trip_map_with_empty_message_fails(self) -> None:
+        found = self.screen(trip_screen(trip_map(img='<p class="trip-map__failed"></p>')))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", found)
+
     def test_screen_without_workspace_needs_no_map(self) -> None:
         self.assertEqual([], self.screen(SCREEN_WELCOME))
 
