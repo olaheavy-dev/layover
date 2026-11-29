@@ -1,22 +1,24 @@
-// ESLint config for the plain Node scripts in tools/ (run by `make check-numeric`, through the website's ESLint).
-// It imports nothing (a config in tools/ cannot resolve the website's packages), so it needs no package beyond ESLint itself. The website's own config
-// (frontend/eslint.config.mjs) is for Next.js and TypeScript and does not apply here.
-const nodeGlobals = {
-  console: "readonly",
-  process: "readonly",
-  URL: "readonly",
-  Buffer: "readonly",
-  setTimeout: "readonly",
-  clearTimeout: "readonly",
-};
+// ESLint config for the plain Node scripts in tools/, run by `make check-tools-js` with the
+// website's ESLint. The website's own config (frontend/eslint.config.mjs) is for Next.js and
+// TypeScript, so it does not apply here.
+//
+// tools/ has no node_modules, so a bare `import` can't find packages. The config loads ESLint's
+// recommended rules (`@eslint/js`) and the Node globals list (`globals`) from ESLint's own
+// install instead. Both are packages ESLint itself depends on, so no new dependency is added.
+import { createRequire } from "node:module";
+
+const fromFrontend = createRequire(new URL("../frontend/package.json", import.meta.url));
+const fromEslint = createRequire(fromFrontend.resolve("eslint"));
+const js = fromEslint("@eslint/js");
+const globals = fromEslint("globals");
 
 export default [
   {
     files: ["**/*.mjs"],
-    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: nodeGlobals },
+    ...js.configs.recommended,
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
     rules: {
-      "no-unused-vars": "error",
-      "no-undef": "error",
+      ...js.configs.recommended.rules,
       "prefer-const": "error",
       eqeqeq: "error",
     },
