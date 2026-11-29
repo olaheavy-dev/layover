@@ -107,7 +107,10 @@ it.each\`
 `);
     assert.equal(problems.length, 14);
     for (const name of ["c", "o", "s", "f", "k", "for %s", "tagged %s"]) {
-      assert.ok(problems.some((p) => p.includes(` ${name} has no 'Working:'`)), name);
+      assert.ok(
+        problems.some((p) => p.includes(` ${name} has no 'Working:'`)),
+        name,
+      );
     }
   });
 
