@@ -166,6 +166,15 @@ class Boards(unittest.TestCase):
                    '<img src="../maps/lisbon-1440.jpg" alt="Map of your trip"></picture>')
         self.assertEqual([], self.screen(trip_screen(trip_map(img=picture))))
 
+    def test_trip_map_with_two_pictures_needs_alt_on_each(self) -> None:
+        # The shared trip's banner holds a flight picture and a route picture in one trip map.
+        flight = '<picture><img src="../maps/lisbon-chosen-1440.jpg" alt="Map of the flight"></picture>'
+        route = '<picture><img src="../maps/shared-1440.jpg" alt="{alt}"></picture>'
+        good = trip_screen(trip_map(img=flight + route.format(alt="Map of the route")))
+        self.assertEqual([], self.screen(good))
+        bad = trip_screen(trip_map(img=flight + route.format(alt="")))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", self.screen(bad))
+
     def test_trip_map_outside_workspace_needs_alt_and_credit(self) -> None:
         # A screen with a .trip-map but no .workspace (the shared copy) is held to the same credit and alt rules.
         bare = GOOD_PAGE.replace("<svg>", f"{trip_map(img='<img src=\"../maps/lisbon-1440.jpg\" alt=\"\">', credit='')}<svg>")
