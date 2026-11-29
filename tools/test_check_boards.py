@@ -120,6 +120,23 @@ class Boards(unittest.TestCase):
     def test_trip_screen_with_map_alt_and_credit_passes(self) -> None:
         self.assertEqual([], self.screen(SCREEN_GOOD_MAP))
 
+    def test_self_closing_trip_map_image_passes(self) -> None:
+        page = trip_screen(trip_map(img='<img src="../maps/lisbon-1440.jpg" alt="Map of your trip" />'))
+        self.assertEqual([], self.screen(page))
+
+    def test_hidden_trip_map_credit_fails(self) -> None:
+        for hidden in ('<p hidden>\u00a9 OpenStreetMap</p>', '<p style="display:none">OpenStreetMap</p>',
+                       '<script>OpenStreetMap</script>', '<style>.x::after{content:"OpenStreetMap"}</style>'):
+            with self.subTest(hidden=hidden):
+                found = self.screen(trip_screen(trip_map(credit=hidden)))
+                self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit", found)
+
+    def test_trip_map_with_note_credit_and_hidden_button_passes(self) -> None:
+        inner = ('<div class="trip-map" aria-label="Map of your trip">' + MAP_IMG
+                 + '<p class="trip-map__note">Lisbon</p>' + CREDIT
+                 + '<button class="btn" type="button" hidden>Open your trip</button></div>')
+        self.assertEqual([], self.screen(trip_screen(inner)))
+
     def test_screen_without_workspace_needs_no_map(self) -> None:
         self.assertEqual([], self.screen(SCREEN_WELCOME))
 

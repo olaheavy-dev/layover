@@ -370,36 +370,38 @@ def _refresh_target(content: str) -> str:
 
 
 class _TripMaps(HTMLParser):
-    """The trip screen's parts: whether it has a workspace, and each .trip-map block with its images and text."""
+    """The trip screen's parts: whether it has a workspace, and each .trip-map block with its images and the
+    text a visitor sees in it (hidden elements, <script> and <style> do not count)."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.workspace = False
         self.maps: list[dict] = []
-        self._depth: list[int] = []  # one counter per open .trip-map block, innermost last
+        self._stack: list[tuple[str, bool, bool]] = []  # tag, hidden, is a .trip-map block
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         pairs = {name.lower(): value or "" for name, value in attrs}
         classes = pairs.get("class", "").split()
         self.workspace = self.workspace or "workspace" in classes
-        if "trip-map" in classes:
+        is_map = "trip-map" in classes
+        if is_map:
             self.maps.append({"alts": [], "text": []})
-            self._depth.append(0)
-        elif self._depth and tag not in VOID_TAGS:
-            self._depth[-1] += 1
-        if self._depth and tag == "img":
+        if any(m for _, _, m in self._stack) and tag == "img":
             self.maps[-1]["alts"].append(pairs.get("alt", ""))
+        if tag in VOID_TAGS:
+            return
+        hidden = tag in NOT_SHOWN_TAGS or any(_hides(name, value) for name, value in pairs.items())
+        self._stack.append((tag, hidden, is_map))
 
     def handle_endtag(self, tag: str) -> None:
-        if not self._depth:
+        if tag in VOID_TAGS:  # "<img />" arrives as a start tag then an end tag
             return
-        if self._depth[-1] == 0:
-            self._depth.pop()
-        else:
-            self._depth[-1] -= 1
+        if any(name == tag for name, _, _ in self._stack):
+            while self._stack and self._stack.pop()[0] != tag:
+                pass
 
     def handle_data(self, data: str) -> None:
-        if self._depth:
+        if any(m for _, _, m in self._stack) and not any(h for _, h, _ in self._stack):
             self.maps[-1]["text"].append(data)
 
 
