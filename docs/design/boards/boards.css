@@ -1960,7 +1960,7 @@ img {
 
 .fare-strip__cell {
   display: flex;
-  flex: 0 0 6rem;
+  flex: 0 0 5rem;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
@@ -2011,6 +2011,12 @@ img {
   border-color: var(--color-accent-primary);
   background: var(--color-accent-primary);
   color: var(--color-text-on-accent);
+}
+
+/* From 80rem the panel is 26rem wide and the cells wrap into rows, so every date shows without sideways scrolling. */
+@media (min-width: 80rem) {
+  .fare-strip__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); }
+  .fare-strip__cell { flex: none; }
 }
 
 .fare-strip__scroll:focus-visible {

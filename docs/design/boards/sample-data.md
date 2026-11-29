@@ -160,6 +160,18 @@ Used for the dates-given state: outbound Wed 12 May 2027, MAN to Lisbon, return,
 - The lowest known fare is £88 on Thu 13 May. It is marked "Lowest" because six dates are known (at least two are needed).
 - The ages run from 2 to 4 days.
 - The chosen date stays Wed 12 May: picking a cell never changes the trip dates.
+- The variant with fewer than two known dates (drawn on the Place widgets board): only Wed 12 May keeps its fare, £96, Cached, 3 days old (the same row as above). The other six dates say Not known. Nothing is marked "Lowest", because at least two known dates are needed.
+
+### Dates given
+
+Used on `map-dates-strip.html`, after the trip had only the month "May 2027". Working: 12 May 2027 is a Wednesday (shown above). The boards give no return date, so none is shown.
+
+| Item | Sample content |
+|---|---|
+| Brief chip | "Out Wed 12 May 2027 · 5 nights" (replaces "May 2027 · 5 nights") |
+| Traveller says | "I fly out on Wed 12 May" |
+| Layover says | "Thanks. Flights now show the cheapest cached fare for each day around Wed 12 May. Your date is marked, and a day with no cached fare says Not known." |
+| Flights card | £96 return, per person, from Manchester (MAN), going out Wed 12 May 2027, Cached, 3 days old; £192 for 2 adults. Strip title "Cheapest each day, return, per person"; line under it "The lowest known fare is £88, on Thu 13 May. Your date stays Wed 12 May." The words "Lowest" and "Your date" are proposed copy for the owner's review |
 
 ### Map scenes
 
@@ -287,16 +299,16 @@ Used on `place.html` and `stay-days.html` (the side-answer screens are `place-si
 
 | Item | Sample content |
 |---|---|
-| Trip strip counts | "9 facts ready": the five key facts (fare, cost estimate, advice, weather, money) plus the sea, daylight, place introduction and map (5 + 4 = 9). "Stay and 3 days ready" once the hotel is chosen or skipped |
+| Trip strip counts | "8 facts ready": the five key facts (fare, cost estimate, advice, weather, money) plus the sea, daylight and place introduction (5 + 3 = 8). The map is the base of the screen, not a card, so it is not counted. "Stay and 3 days ready" once the hotel is chosen or skipped |
 | Trip tab badge | "1 new", on the Chat tab after a side answer is pinned |
 | Side answer: the time difference | Traveller: "What’s the time difference with Lisbon?". The answer is the proposed `time_difference` widget: "Same time as the UK" on 15 May, the middle of the month (the dates are not set yet), label "Cached, release of 1 Nov 2026 (sample date)", source the IANA time zone database. The figures and their working are in "Widget gallery: proposed widgets" (`time_difference`, Lisbon): not repeated here. Layover words: "There is no clock change to make: on 15 May, the middle of the month, Lisbon and the UK are on the same time. Your dates are not set yet." It is not on the canvas, so the chat offers "Add to trip" (hint: "Adds this card to Lisbon, under “Added from the chat”.") and, once added, the card sits under "Added from the chat" |
 | Side answer already on the canvas: the beach | Traveller: "Is May a good time for the beach?". The sea card (17°C, Live, Open-Meteo Marine) is on the canvas, so the chat shows it with "Typical highs are 22°C, with 5 rainy days. You decide if that suits you." (weather source: Open-Meteo, Live; all figures from the tables above), then "Already in your trip · View" in place of "Add to trip". View opens the sea card on the canvas (the Trip tab on a phone) |
-| Side answer boards | The canvas on all three side-answer screens is the approved one, with the sea card (the "9 facts ready" count includes it) |
+| Side answer boards | The canvas on all three side-answer screens is the approved one, with the sea card (the "8 facts ready" count includes it) |
 | Chat messages | Traveller: "Plan three days in Lisbon", "Choose Sample Hotel Alfama", "Skip the hotel", "Choose Sample Hotel Belém instead", "Three days in Lisbon". They are choices and requests, not facts |
 | Days after a hotel change | Day 1 keeps the same three stops as in "Days" above and Day 2 keeps its two stops. The sample does not model how stops move when the base changes. Day 1 and Day 2 each carry the note that they were rebuilt |
 | Days when the hotel is skipped | The same stops as "Days" above. Day 1 shows the banner "Days start from the centre of Lisbon", Day 2 a quiet line |
-| Itinerary-only trip | "Three days in Lisbon" with Lisbon sample data, because there are no Porto days (the information architecture's example is Porto). Trip name "Lisbon", with no month because none was given. The place shows only its introduction and the map, then one quiet line: "Fares, costs, weather and daylight for Lisbon appear here once you give dates or an airport." The chat offers: "Tell me your dates to add weather and daylight, or your airport to add fares." Nothing is guessed |
-| Map for Sample Hotel Belém | The drawn sample map moves its pin to another block. The position is not real |
+| Itinerary-only trip | "Three days in Lisbon" with Lisbon sample data, because there are no Porto days (the information architecture's example is Porto). Trip name "Lisbon", with no month because none was given. The place shows only its introduction, then one quiet line: "Fares, costs, weather and daylight for Lisbon appear here once you give dates or an airport." The chat offers: "Tell me your dates to add weather and daylight, or your airport to add fares." Nothing is guessed |
+| Map for Sample Hotel Belém | The hotel pin moves to Sample Hotel Belém (the made-up position in "Map positions"). The position is not real |
 
 ## Comparison card labels
 

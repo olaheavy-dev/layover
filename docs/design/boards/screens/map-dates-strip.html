@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="../../tokens.css">
   <link rel="stylesheet" href="../boards.css">
   <script src="../screen.js"></script>
+  <script src="../screens-journey.js"></script>
   <script src="../screens-place.js"></script>
 </head>
-<body data-scroll-to="fare-title">
+<body data-scroll-to="strip-title" data-scroll-exact>
 <div class="app">
 
   <header class="topbar">
@@ -89,7 +90,7 @@
             <div class="fold__body">
               <ul class="chips" aria-label="Your confirmed brief">
                 <li class="chip">From Manchester (MAN)</li>
-                <li class="chip">From Wed 12 May 2027 · 5 nights</li>
+                <li class="chip">Out Wed 12 May 2027 · 5 nights</li>
                 <li class="chip">2 adults</li>
                 <li class="chip">£800 in total</li>
                 <li class="chip">Warm, relaxed, good food</li>
@@ -148,8 +149,8 @@
                       <li class="fare-strip__cell"><span class="fare-strip__day">Mon 10 May</span><span class="fare-strip__fare">£112</span><span class="fare-strip__age">3 days old</span></li>
                       <li class="fare-strip__cell"><span class="fare-strip__day">Tue 11 May</span><span class="fare-strip__fare">£99</span><span class="fare-strip__age">3 days old</span></li>
                       <li class="fare-strip__cell fare-strip__cell--chosen"><span class="fare-strip__day">Wed 12 May</span><span class="fare-strip__fare">£96</span><span class="fare-strip__age">3 days old</span><span class="fare-strip__tag">Your date</span></li>
-                      <li class="fare-strip__cell"><span class="fare-strip__day">Thu 13 May</span><span class="fare-strip__fare">£88</span><span class="fare-strip__age">4 days old</span><span class="fare-strip__tag">Lowest</span></li>
-                      <li class="fare-strip__cell"><span class="fare-strip__day">Fri 14 May</span><span class="fare-strip__fare fare-strip__fare--unknown">Not known</span><span class="fare-strip__age">No cached fare</span></li>
+                      <li class="fare-strip__cell fare-strip__cell--lowest"><span class="fare-strip__day">Thu 13 May</span><span class="fare-strip__fare">£88</span><span class="fare-strip__age">4 days old</span><span class="fare-strip__tag">Lowest</span></li>
+                      <li class="fare-strip__cell fare-strip__cell--unknown"><span class="fare-strip__day">Fri 14 May</span><span class="fare-strip__fare fare-strip__fare--unknown">Not known</span><span class="fare-strip__age">No cached fare</span></li>
                       <li class="fare-strip__cell"><span class="fare-strip__day">Sat 15 May</span><span class="fare-strip__fare">£131</span><span class="fare-strip__age">2 days old</span></li>
                     </ol>
                   </div>
