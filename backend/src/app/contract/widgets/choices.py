@@ -33,6 +33,9 @@ class Choices(WidgetBase):
 
     @model_validator(mode="after")
     def _check_options(self) -> Self:
+        # docs/design/brief.md: only these two states apply (a pick is `chosen`, not a state).
+        if self.state not in ("filled", "loading"):
+            raise ValueError("a choices widget is either filled or loading")
         options = self.options or []
         if self.state == "filled" and (not self.question or not options):
             raise ValueError("a filled choices widget needs its question and its options")

@@ -73,15 +73,17 @@ class _Wire(BaseModel):
 
 
 class UserMessage(_Wire):
-    id: Annotated[str, Field(min_length=1)]
+    id: Annotated[str, Field(min_length=1, max_length=200)]  # the database column's size
     content: Annotated[str, Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)]
 
 
 class ChatInput(_Wire):
-    """The body of `POST /v1/trips/{trip_id}/chat`."""
+    """The body of both chat routes: `POST /v1/chat` (a new trip) and
+    `POST /v1/trips/{trip_id}/chat`."""
 
-    thread_id: str | None = None  # absent on the first message of a new trip
-    run_id: Annotated[str, Field(min_length=1)]
+    # A trip ID (22 URL-safe characters); absent on the first message of a new trip.
+    thread_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{22}$")] | None = None
+    run_id: Annotated[str, Field(min_length=1, max_length=200)]
     message: UserMessage
 
 

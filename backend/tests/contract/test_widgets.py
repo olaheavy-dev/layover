@@ -812,3 +812,16 @@ def test_group_option_value_is_a_key_not_an_iata_code() -> None:
     clash = _departure_option("LON", "city_group", ["LHR", "LGW"])
     with pytest.raises(ValidationError):
         adapter.validate_python(_choices(options=[clash, airport]))
+
+
+@pytest.mark.parametrize("state", ["empty", "error", "not_known", "partial", "chosen"])
+def test_choices_allows_only_filled_and_loading(state: str) -> None:
+    """docs/design/brief.md (the `choices` row of the state table): the other states are "Not
+    applicable". A pick is `chosen` on a filled widget, not a state of its own."""
+    adapter = TypeAdapter(Widget)
+    over: dict[str, Any] = {"state": state}
+    if state == "not_known":
+        over["missing"] = "Nothing found."
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_choices(**over))
+    adapter.validate_python(_choices(state="loading"))

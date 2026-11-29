@@ -108,9 +108,13 @@ def test_chat_input_thread_id_is_optional_and_camel_case() -> None:
     first = ChatInput.model_validate({"runId": "r1", "message": {"id": "u1", "content": "Hi"}})
     assert first.thread_id is None
     again = ChatInput.model_validate(
-        {"threadId": "t1", "runId": "r2", "message": {"id": "u2", "content": "Hi"}}
+        {"threadId": "a" * 22, "runId": "r2", "message": {"id": "u2", "content": "Hi"}}
     )
-    assert again.thread_id == "t1"
+    assert again.thread_id == "a" * 22
+    with pytest.raises(ValidationError):  # a thread is a trip ID: 22 URL-safe characters
+        ChatInput.model_validate(
+            {"threadId": "t1", "runId": "r2", "message": {"id": "u2", "content": "Hi"}}
+        )
     with pytest.raises(ValidationError):  # extra fields are refused
         ChatInput.model_validate(
             {"runId": "r1", "message": {"id": "u1", "content": "Hi"}, "extra": 1}
