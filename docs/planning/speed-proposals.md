@@ -1,6 +1,6 @@
 # Ways to move faster (proposals)
 
-Written on 30 Nov 2026, after a session that fixed #170 and #173 and decided the city-group source. Nothing here is adopted yet. Each proposal says whether it needs the owner's decision. A rule change follows rule 8 of `AGENTS.md` (a prompt window, then a register line or decision record). Process changes for every project belong in [agent-workflows](https://github.com/olaheavy-dev/agent-workflows) as `process` issues; the agent sandbox can't reach that repository, so the owner copies them there (owner to-do in `status.md`).
+Written on 30 Nov 2026, after a session that fixed #170 and #173 and decided the city-group source. Nothing here is adopted yet. Each proposal says whether it needs the owner's decision; proposals 2 to 4 need it for unattended ticket batches, where decision 0015 says to build one issue at a time. A rule change follows rule 8 of `AGENTS.md` (a prompt window, then a register line or decision record). Process changes for every project belong in [agent-workflows](https://github.com/olaheavy-dev/agent-workflows) as `process` issues; the agent sandbox can't reach that repository, so the owner copies them there (owner to-do in `status.md`).
 
 ## Where the time went on 30 Nov 2026
 
@@ -26,13 +26,14 @@ The server has two heavy-work slots shared by all sandboxes (`/etc/claude-code/C
 - **Risk:** a docs change can still fail a docs check (for example the evaluation-ID check in `make check-design`). CI catches it before the merge, but later. `check-fast` includes `check-design`, so most such failures are still caught before the push.
 - **Changes:** the "One check command" rule in the house rules and `AGENTS.md` ("Checks"), so it is a convention change with a recorded reason.
 
-### 2. Run independent tickets in parallel, at most two at a time (no rule change)
+### 2. Run independent tickets in parallel, at most two at a time (owner decision for unattended batches)
 
 - **What:** one agent per ticket, each in its own git worktree (a second checkout of the repository on its own branch), so their files don't collide. At most two at once, because of the two heavy-work slots.
 - **Next use:** build step 2's PR B (#155, backend) and PR C (#156, website). The plan already says they run in parallel.
 - **Cost:** agent time rises with the number of agents.
+- **Rule:** fine in a session the owner directs (the build step 2 plan already runs PR B and PR C in parallel). In an unattended ticket batch it changes the rule "Build, one issue at a time" (`AGENTS.md`, decision [0015](../decisions/0015-unattended-ticket-batches.md)), so it needs the owner's decision first.
 
-### 3. Split PR B's tasks by what they need (no rule change)
+### 3. Split PR B's tasks by what they need (owner decision for unattended batches)
 
 From the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md):
 
@@ -43,11 +44,11 @@ From the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md):
 | C | Task 9's set-up: the monthly $20 check and one gateway per model | Nothing; the model call itself waits for the key wiring |
 | Then | Task 9's model call, Task 10 (brief agent), Task 11 (supervisor) | Streams A to C |
 
-Streams A to C can be built at the same time, then joined before Task 9's first model call.
+Streams A to C can be built at the same time, then joined before Task 9's first model call. As for proposal 2, this is fine in a session the owner directs; in an unattended batch it needs the owner's decision first.
 
-### 4. Use waiting time (no rule change)
+### 4. Use waiting time (owner decision for unattended batches)
 
-While one PR waits for Codex or CI, start the next item's plan and failing tests. Never merge or push from that waiting state without the checks the merge rules need.
+While one PR waits for Codex or CI, start the next item's plan and failing tests. Never merge or push from that waiting state without the checks the merge rules need. In an unattended ticket batch this breaks "Build, one issue at a time" (each issue is merged before the next starts, [0015](../decisions/0015-unattended-ticket-batches.md)), so there it needs the owner's decision first; elsewhere it needs none.
 
 ### 5. Group small docs changes in one PR (already allowed)
 
@@ -63,5 +64,5 @@ While one PR waits for Codex or CI, start the next item's plan and failing tests
 ## Suggested order
 
 1. Proposal 1, if the owner agrees (it saves the most time for the least risk).
-2. Proposals 2 and 3 for build step 2's PR B and PR C.
-3. Proposals 4 to 6 from now on; they need no decision.
+2. Proposals 2 and 3 for build step 2's PR B and PR C, in a session the owner directs. For unattended batches, proposals 2 to 4 wait for the owner's decision on changing decision 0015.
+3. Proposals 5 and 6 from now on; they need no decision.
