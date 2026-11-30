@@ -1,40 +1,17 @@
+"use client";
+
 import { CircleCheck, Pencil } from "lucide-react";
 
+import { useChatActions } from "@/components/chat/actions";
 import type { components } from "@/lib/api/schema";
 
-import { formatMoney, plural } from "./format";
+import { chipsOf } from "./briefChips";
+import { formatMoney } from "./format";
 import { PreviewForm } from "./PreviewForm";
 import { ActionButton, Actions, CHIP, Chips } from "./WidgetParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type Brief = components["schemas"]["BriefSummary"];
-
-// The chips come only from fields the brief has. A missing field gets no chip: the chat asks for
-// it, and the widget never guesses one (journey board, "Your brief").
-export function chipsOf(brief: Brief): { key: string; text: string }[] {
-  const chips: { key: string; text: string }[] = [];
-  if (brief.origin) chips.push({ key: "origin", text: `From ${brief.origin}` });
-  const trip = [
-    brief.when ?? null,
-    brief.nights != null ? plural(brief.nights, "night") : null,
-  ].filter(Boolean);
-  if (trip.length > 0) chips.push({ key: "when", text: trip.join(" · ") });
-  // Children join the adults chip. Zero is something the traveller said, so it is shown; a brief
-  // that never gave the number says nothing about children.
-  const people = [
-    brief.adults != null ? plural(brief.adults, "adult") : null,
-    brief.children == null
-      ? null
-      : brief.children === 0
-        ? "no children"
-        : `${brief.children} ${brief.children === 1 ? "child" : "children"}`,
-  ].filter(Boolean);
-  if (people.length > 0) chips.push({ key: "adults", text: people.join(", ") });
-  const budget = brief.budget ? formatMoney(brief.budget) : null;
-  if (budget) chips.push({ key: "budget", text: `${budget} in total` });
-  if (brief.feel) chips.push({ key: "feel", text: brief.feel });
-  return chips;
-}
 
 const EYEBROW: Record<string, string> = {
   waiting: "Waiting for your OK",
@@ -42,7 +19,11 @@ const EYEBROW: Record<string, string> = {
   confirmed: "Confirmed",
 };
 
+// In the chat, Confirm sends "Confirm" as the traveller's message; the brief agent reads it as the
+// OK, and the next brief it sends is the confirmed one. An older brief's Confirm is disabled. The
+// Edit buttons are not wired yet: the traveller types the change instead.
 export function BriefSummary({ widget }: { widget: Brief }) {
+  const actions = useChatActions();
   const briefState = widget.brief_state;
   // Only a filled brief has a state, and the contract requires it then.
   if (widget.state !== "filled" || !briefState) {
@@ -138,6 +119,8 @@ export function BriefSummary({ widget }: { widget: Brief }) {
               <ActionButton
                 variant="primary"
                 icon={<CircleCheck className="size-4" aria-hidden="true" />}
+                onClick={actions ? () => actions.send("Confirm") : undefined}
+                disabled={actions?.locked === true}
               >
                 Confirm brief
               </ActionButton>

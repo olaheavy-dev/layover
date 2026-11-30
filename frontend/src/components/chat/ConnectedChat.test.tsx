@@ -1,0 +1,221 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+import { ChatColumn } from "@/components/layout/ChatColumn";
+import type { ChatMessage } from "@/lib/chat/client";
+import { fakeFetch, sampleRun, withTripCreated } from "@/lib/chat/testing";
+
+const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
+
+function renderChat(
+  replies: Parameters<typeof fakeFetch>[0],
+  options: {
+    tripId?: string | null;
+    initialMessages?: ChatMessage[];
+    onTripCreated?: (id: string) => void;
+  } = {},
+) {
+  const fake = fakeFetch(replies);
+  render(
+    <ChatColumn
+      chat={{
+        tripId: options.tripId === undefined ? TRIP : options.tripId,
+        initialMessages: options.initialMessages,
+        onTripCreated: options.onTripCreated,
+        fetch: fake.fetch,
+      }}
+    />,
+  );
+  return fake;
+}
+
+async function type(text: string) {
+  fireEvent.change(screen.getByLabelText("Message to Layover"), { target: { value: text } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  });
+}
+
+const log = () => screen.getByRole("log", { name: "Conversation with Layover" });
+
+describe("the connected chat", () => {
+  it("shows the traveller's message and Layover's reply built from its deltas", async () => {
+    renderChat([{ events: sampleRun("brief-first-message") }]);
+    await type("Somewhere warm in May");
+    expect(within(log()).getByText("Somewhere warm in May")).toBeInTheDocument();
+    expect(
+      await within(log()).findByText(
+        "I read that as two adults, about £800 in total, from Manchester. Is that right? Nothing is searched until you confirm.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("draws each ACTIVITY_SNAPSHOT's widget in the reply", async () => {
+    renderChat([{ events: sampleRun("brief-first-message") }]);
+    await type("Somewhere warm in May");
+    expect(await within(log()).findByText("Your brief")).toBeInTheDocument();
+    expect(within(log()).getByText("Waiting for your OK")).toBeInTheDocument();
+  });
+
+  it('the brief\'s Confirm sends "Confirm" and the confirmed brief shows', async () => {
+    const fake = renderChat([
+      { events: sampleRun("brief-first-message") },
+      { events: sampleRun("brief-confirmed") },
+    ]);
+    await type("Somewhere warm in May");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Confirm brief" }));
+    });
+    expect(fake.seen[1]?.body).toMatchObject({ message: { content: "Confirm" } });
+    expect(await screen.findByText("Confirmed by you")).toBeInTheDocument();
+    // The older brief can't be confirmed a second time.
+    expect(screen.getByRole("button", { name: "Confirm brief" })).toBeDisabled();
+  });
+
+  it("the which-one options are buttons that send their label, and lock after the answer", async () => {
+    const fake = renderChat([
+      { events: sampleRun("departure-choices") },
+      { events: sampleRun("brief-first-message") },
+    ]);
+    await type("From London");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "London Gatwick (LGW)" }));
+    });
+    expect(fake.seen[1]?.body).toMatchObject({ message: { content: "London Gatwick (LGW)" } });
+    await screen.findByText("Your brief");
+    const gatwick = screen.getByRole("button", { name: "London Gatwick (LGW)" });
+    expect(gatwick).toBeDisabled();
+    expect(gatwick).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(gatwick);
+    expect(fake.seen).toHaveLength(2);
+  });
+
+  it("a web_results reply has no Add to trip button (WIDGET-15)", async () => {
+    renderChat([{ events: sampleRun("web-results") }]);
+    await type("Can I take a pushchair on Lisbon trams?");
+    expect(await within(log()).findByText(/From a web search/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add to trip/i })).not.toBeInTheDocument();
+  });
+
+  it("a not_known reply shows the not-known widget, never a zero", async () => {
+    renderChat([{ events: sampleRun("not-known-facts") }]);
+    await type("How much are buses in Lisbon?");
+    expect((await within(log()).findAllByText(/Local bus fares in Lisbon/)).length).toBeGreaterThan(
+      0,
+    );
+    expect(within(log()).queryByText(/£0/)).not.toBeInTheDocument();
+  });
+
+  it("disables the message box while Layover is answering", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const events = sampleRun("declined");
+    render(
+      <ChatColumn
+        chat={{
+          tripId: TRIP,
+          fetch: async () => {
+            await gate;
+            return new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""), {
+              headers: { "content-type": "text/event-stream" },
+            });
+          },
+        }}
+      />,
+    );
+    await type("Hello");
+    expect(screen.getByLabelText("Message to Layover")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Layover is answering");
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByLabelText("Message to Layover")).toBeEnabled());
+  });
+
+  it("keeps the log a polite live region", () => {
+    renderChat([]);
+    expect(log()).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("shows Try again when the stream ends without RUN_FINISHED, and Try again resends the message", async () => {
+    const fake = renderChat([
+      { events: sampleRun("brief-first-message").slice(0, 3) },
+      { events: sampleRun("brief-first-message") },
+    ]);
+    await type("Somewhere warm in May");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Layover could not finish this answer.",
+    );
+    // The partial reply stays on screen.
+    expect(within(log()).getByText("I read that as two adults,")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(fake.seen).toHaveLength(2);
+    expect(fake.seen[1]?.body).toMatchObject({
+      message: (fake.seen[0]?.body as { message: unknown }).message,
+    });
+    expect(await screen.findByText("Your brief")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(log()).getAllByText("Somewhere warm in May")).toHaveLength(1);
+  });
+
+  it("a RUN_ERROR shows the same Try again", async () => {
+    renderChat([{ events: sampleRun("run-error") }]);
+    await type("Hello");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Layover could not finish this answer.",
+    );
+  });
+
+  it("a message that never reached Layover is marked Not sent, with its text kept", async () => {
+    renderChat([{ error: new TypeError("Failed to fetch") }]);
+    await type("Hello");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Lost connection. Layover could not be reached, so your message was not sent.",
+    );
+    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
+    expect(within(log()).getByText("Hello")).toBeInTheDocument();
+  });
+
+  it("tells the page about a new trip once its first run has finished", async () => {
+    const onTripCreated = vi.fn();
+    renderChat([{ events: withTripCreated(sampleRun("brief-first-message"), TRIP) }], {
+      tripId: null,
+      onTripCreated,
+    });
+    await type("Somewhere warm in May");
+    await waitFor(() => expect(onTripCreated).toHaveBeenCalledWith(TRIP));
+  });
+
+  it("a declined first message creates no trip and stays put", async () => {
+    const onTripCreated = vi.fn();
+    renderChat([{ events: sampleRun("declined") }], { tripId: null, onTripCreated });
+    await type("Write me a poem about my cat");
+    expect(await within(log()).findByText(/I can't help with that/)).toBeInTheDocument();
+    expect(onTripCreated).not.toHaveBeenCalled();
+  });
+
+  it("shows a reloaded trip's messages, with an older widget locked", async () => {
+    const brief = (
+      sampleRun("brief-first-message").find((e) => e.type === "ACTIVITY_SNAPSHOT") as unknown as {
+        content: unknown;
+      }
+    ).content;
+    renderChat([], {
+      initialMessages: [
+        { id: "1", role: "traveller", text: "Somewhere warm in May" },
+        {
+          id: "2",
+          role: "layover",
+          parts: [
+            { type: "text", id: "2-text", text: "Is that right?" },
+            { type: "widget", id: "2-0", widget: brief as never },
+          ],
+        },
+        { id: "3", role: "traveller", text: "Make it 4 nights" },
+      ],
+    });
+    expect(within(log()).getByText("Make it 4 nights")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm brief" })).toBeDisabled();
+  });
+});

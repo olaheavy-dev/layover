@@ -1,5 +1,5 @@
 import { Canvas } from "@/components/layout/Canvas";
-import { chipsOf } from "@/components/widgets/BriefSummary";
+import { chipsOf } from "@/components/widgets/briefChips";
 import { plural, shortDate } from "@/components/widgets/format";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { Widget } from "@/components/widgets/Widget";
