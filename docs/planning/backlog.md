@@ -52,6 +52,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 93 | #167 | `.gitignore` does not ignore `__pycache__` | Build 2 | `noticed` in #165's review; sits with the other template-file fixes |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 2 | `noticed` in #165's review |
 | 95 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 2 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
+| 96 | #173 | `make check` runs the `tools/` checks on the system `python3`, so it fails on Python 3.11 | Build 2 | `noticed` while merging `main` into #172 |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
