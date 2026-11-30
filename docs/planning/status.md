@@ -60,6 +60,14 @@ Built with subagent-driven development: five tasks, each with a task review and 
 - Codex found one P1 (a NUL character in a message made the database error log the traveller's text and trip ID), fixed before the merge. A gallery screenshot was refreshed because the new `choices` section shifted the page by a sub-pixel.
 - New issues: #160 and #161 (template candidates), #162 (a concurrent resend test).
 
+## Tests that failed on slow machines (#170, 30 Nov 2026)
+
+On the agent sandbox's 2-CPU server, two backend tests failed while CI passed. The cause was in the tests, not the product code. This closes point (4) of #161.
+
+- **The redaction timing tests** checked a fixed number of seconds. Now five tests in `test_llm_core_redaction.py` time a small input and one 16 times larger, and check the ratio (`grows_linearly`): under 32 passes, and 64 or more fails at once. Linear code measured 15 to 26 times, idle and with both CPUs busy; a simulated quadratic slowdown measured 172 to 177 times. A slowdown that stays linear (the same factor at every size) is no longer caught; #170 accepted that.
+- **The dropped-stream test** read the database while the background settle used the same connection, which broke the settle's savepoint. It now waits for the closing task before it reads.
+- Both files came from house-template-fastapi, so the PR is a template candidate.
+
 ## The build step 1 gate (#106, merged in #112)
 
 One PR, with the whole-repository review run last (owner: "A: one PR, review last (Recommended)").
@@ -80,7 +88,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 1. **Build step 2, PR B (#155, backend core) and PR C (#156, website chat)**, in parallel ([plan](../superpowers/plans/2026-11-29-build-step-2.md), Tasks 6 to 14). Before PR B's Task 6, the owner chooses the cited source for city groups ("Any London airport"); before Task 9's first model call, the owner accepts Anthropic's terms and the plan's monthly $20 check is built (the template's budget is per day). PR B adds the `trip_created` event (Task 11), so a declined first message creates no trip. Then PR D (#157, web search and MCP; needs a label for web results first) and PR E (#158), then the gate.
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
-4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143 and #149): offer them to the template layers in one batch.
+4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143, #149 and the fix for #170): offer them to the template layers in one batch.
 5. **Small Build 2 tickets left for a later batch:** #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #131 is in `.claude/hooks/`, owner-only.
 6. **Watch for upstream support (#71):** OpenTelemetry SDK 3, ESLint 10, TypeScript 7; jsdom 31 moves with that batch.
 7. **Watch: the app host's `vscode-jsonrpc` hold (#100).** The app host moved to TypeScript 7 and Node types 26 on 23 Nov 2026, separately from the website's upgrades in #71. `vscode-jsonrpc` stays on 8.x, and Dependabot ignores its major versions, because Aspire 17's generated transport imports `vscode-jsonrpc/node.js`, which version 10 doesn't export (`aspire run` fails at start-up). Lift the hold when Aspire's generated code supports version 10.

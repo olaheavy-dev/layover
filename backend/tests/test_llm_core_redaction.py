@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
@@ -926,16 +926,47 @@ def test_passing_in_known_and_allowed_values_never_leaks_a_detected_or_known_val
 # --- 27: linear time -----------------------------------------------------------------------
 
 
+def grows_linearly[T, R](make: Callable[[int], T], run: Callable[[T], R], size: int) -> R:
+    """Fail when `run` on an input of `size` takes far more than 16 times as long as on one of
+    size // 16; return its result on the large input. Linear code takes about 16 times as long
+    (15 to 26 times, measured on a 2-vCPU host, idle and with both CPUs busy); quadratic code
+    about 256 times (172 to 177 measured). A ratio rather than a number of seconds, so a slow or
+    busy machine doesn't fail it (#170). The small input is run once untimed (warm-up), then
+    timed five times with the fastest kept: a delay only ever adds time. On a busy machine the
+    load comes and goes between the two timings, so a ratio between 32 and 64 is measured again,
+    up to three times; one of 64 or more fails at once, as load alone never gets that far."""
+    small, large = make(size // 16), make(size)
+    run(small)
+    ratios: list[float] = []
+    for _ in range(3):
+        started = time.perf_counter()
+        result = run(large)
+        took = time.perf_counter() - started
+        ratios.append(took / min(seconds(run, small) for _ in range(5)))
+        if ratios[-1] < 32:
+            return result
+        if ratios[-1] >= 64:
+            break
+    pytest.fail(f"took {', '.join(f'{r:.0f}' for r in ratios)} times as long at 16 times the size")
+
+
+def seconds[T](run: Callable[[T], object], value: T) -> float:
+    started = time.perf_counter()
+    run(value)
+    return time.perf_counter() - started
+
+
 @pytest.mark.parametrize(
     "unit",
     ["@", "1", "a", "0", " ", "1 ", "1-", "a@", "1.", "a.", "(", "GB82", "-", "9 4", "/", "0 "],
 )
 def test_the_default_patterns_run_in_linear_time(unit: str) -> None:
     # About 1 MiB of one repeated unit: a pattern that backtracks badly takes minutes here.
-    text = unit * ((1 << 20) // len(unit))
-    started = time.perf_counter()
-    one(text)
-    assert time.perf_counter() - started < 2.0, unit
+    grows_linearly(lambda size: unit * (size // len(unit)), one, 1 << 20)
+
+
+def phones(size: int) -> str:
+    return "07700900123, " * (size // 2 // 13) + "07700 900123, " * (size // 2 // 14)
 
 
 def test_many_spans_of_two_lengths_run_in_linear_time() -> None:
@@ -943,19 +974,15 @@ def test_many_spans_of_two_lengths_run_in_linear_time() -> None:
     # match). Each later span is longer, which once made the overlap step insert at the front of
     # a list for every span: about 12 s at 4 MiB.
     size = 4 << 20
-    text = "07700900123, " * (size // 2 // 13) + "07700 900123, " * (size // 2 // 14)
-    started = time.perf_counter()
-    result = one(text)
-    assert time.perf_counter() - started < 4.0
-    assert result.counts == {"PHONE": size // 2 // 13 + size // 2 // 14}
+    assert grows_linearly(phones, one, size).counts == {"PHONE": size // 2 // 13 + size // 2 // 14}
 
 
 def test_known_values_run_in_linear_time_too() -> None:
-    text = "a" + " " * (1 << 20)
-    started = time.perf_counter()
-    with capture_logs():
-        REDACTOR.redact([text], scope=Scope(known={"NAME": ["a b"]}))
-    assert time.perf_counter() - started < 2.0
+    def run(text: str) -> None:
+        with capture_logs():
+            REDACTOR.redact([text], scope=Scope(known={"NAME": ["a b"]}))
+
+    grows_linearly(lambda size: "a" + " " * size, run, 1 << 20)
 
 
 # --- choosing detectors by kind (LLM_REDACT_KINDS) ------------------------------------------
@@ -1135,8 +1162,6 @@ async def test_redact_each_builds_the_scopes_patterns_once_however_many_texts(
 
 
 def test_redact_each_runs_in_linear_time_over_many_texts() -> None:
-    texts = ["Mail a@example.com or call 07700 900123 today. "] * 20_000
-    started = time.perf_counter()
-    result = REDACTOR.redact_each(texts)
-    assert time.perf_counter() - started < 4.0
+    text = "Mail a@example.com or call 07700 900123 today. "
+    result = grows_linearly(lambda count: [text] * count, REDACTOR.redact_each, 20_000)
     assert result.kinds == {"EMAIL": 20_000, "PHONE": 20_000}
