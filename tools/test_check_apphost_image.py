@@ -1,4 +1,4 @@
-"""Tests for tools/check_apphost_image.py. Run with: python3 -m unittest discover -s tools -p 'test_*.py'."""
+"""Tests for tools/check_apphost_image.py. Run with: make check-design."""
 
 from __future__ import annotations
 
