@@ -29,7 +29,9 @@ def cassette_needed(request: pytest.FixtureRequest) -> None:
     recording = request.config.getoption("--record-mode") not in (None, "none")
     path = CASSETTES / request.node.module.__name__.split(".")[-1] / f"{request.node.name}.yaml"
     if not recording and not path.exists():
-        pytest.fail(f"no recorded answer at {path.relative_to(CASSETTES.parent)}: make record-agents")
+        pytest.fail(
+            f"no recorded answer at {path.relative_to(CASSETTES.parent)}: make record-agents"
+        )
 
 
 @pytest.fixture

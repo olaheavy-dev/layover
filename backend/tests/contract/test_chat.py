@@ -22,6 +22,8 @@ from app.contract.chat import (
     TextMessageContent,
     TextMessageEnd,
     TextMessageStart,
+    TripCreated,
+    TripCreatedValue,
 )
 from app.contract.samples import SamplesUnavailable, load_sample_chat, sample_chat_names
 from app.contract.widgets import Choices, NotKnown
@@ -188,7 +190,31 @@ def test_event_type_strings_are_the_ag_ui_ones() -> None:
         "ACTIVITY_SNAPSHOT",
         "SUBAGENT_STARTED",
         "SUBAGENT_FINISHED",
+        "CUSTOM",
     }
+
+
+def test_trip_created_is_an_ag_ui_custom_event() -> None:
+    """Plan Task 11: AG-UI's CUSTOM event, named trip_created, with the trip's ID."""
+    event = TripCreated(value=TripCreatedValue(trip_id="A" * 22))
+    assert event.model_dump(by_alias=True) == {
+        "type": "CUSTOM",
+        "name": "trip_created",
+        "value": {"tripId": "A" * 22},
+    }
+    with pytest.raises(ValidationError):
+        TripCreatedValue(trip_id="../admin")
+
+
+def test_new_trip_samples_announce_the_trip_and_the_decline_does_not() -> None:
+    for name in ("brief-first-message", "clarifying", "departure-choices"):
+        events = load_sample_chat(DEFAULT_SAMPLES_DIR, name)
+        [created] = [e for e in events if isinstance(e, TripCreated)]
+        started = events[0]
+        assert isinstance(started, RunStarted)
+        assert created.value.trip_id == started.thread_id, name
+    declined = load_sample_chat(DEFAULT_SAMPLES_DIR, "declined")
+    assert not [e for e in declined if isinstance(e, TripCreated)]
 
 
 def test_every_chat_sample_validates() -> None:

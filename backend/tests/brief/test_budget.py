@@ -269,5 +269,5 @@ def test_format_pounds_refuses_another_currency() -> None:
 
     Source: decision 0011 rule 3 (no conversion outside tested code); the brief holds pounds only.
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="pounds only"):
         format_pounds(MoneyValue(amount_minor=80_000, currency="EUR"))

@@ -64,7 +64,8 @@ async def test_a_whole_request_is_read_through_the_tools(models: AgentModels) ->
     assert got.budget == Pounds(MoneyValue(amount_minor=80_000, currency="GBP"))
     assert got.nights == 5
     assert got.adults == 2
-    assert got.when and "May" in got.when
+    assert got.when
+    assert "May" in got.when
 
 
 @pytest.mark.vcr
@@ -124,7 +125,8 @@ def test_a_choice_is_a_choices_widget_backed_by_the_data() -> None:
     [widget] = reply.widgets
     assert isinstance(widget, Choices)
     assert [o.departure for o in widget.options or []] == london.options
-    assert widget.options and widget.options[0].value == "any-london"
+    assert widget.options
+    assert widget.options[0].value == "any-london"
     assert {s.source for s in widget.sources} == {"OurAirports", "Wikidata"}
     assert all(s.status == "cached" and s.data_date for s in widget.sources)
 
@@ -135,16 +137,19 @@ def test_the_summary_restates_the_brief_from_its_values() -> None:
     reply = reply_for(next_step(state, Extracted(feel="warm and relaxed")))
     assert "Manchester (MAN)" in reply.text
     assert "£800 in total" in reply.text
-    assert "5 nights" in reply.text and "2 adults" in reply.text
+    assert "5 nights" in reply.text
+    assert "2 adults" in reply.text
     [widget] = reply.widgets
-    assert isinstance(widget, BriefSummary) and widget.brief_state == "waiting"
+    assert isinstance(widget, BriefSummary)
+    assert widget.brief_state == "waiting"
 
 
 def test_confirming_keeps_the_brief_and_says_compare_is_not_built() -> None:
     reply = reply_for(next_step(waiting(), Extracted(confirms=True)))
     assert reply.text == CONFIRMED_TEXT
     [widget] = reply.widgets
-    assert isinstance(widget, BriefSummary) and widget.brief_state == "confirmed"
+    assert isinstance(widget, BriefSummary)
+    assert widget.brief_state == "confirmed"
 
 
 def test_a_problem_is_said_before_the_question_again() -> None:

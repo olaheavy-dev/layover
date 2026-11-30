@@ -187,7 +187,9 @@ def next_step(state: BriefState, reply: Extracted) -> BriefStep:
     return BriefStep(replace(new, brief_state="waiting"), "summary")
 
 
-_CONFIRM = re.compile(r"^(confirm|confirmed|yes|yes please|that's right|that is right|correct)[.!]?$")
+_CONFIRM = re.compile(
+    r"^(confirm|confirmed|yes|yes please|that's right|that is right|correct)[.!]?$"
+)
 
 
 def is_confirmation(text: str) -> bool:
@@ -210,7 +212,9 @@ def match_choice(text: str, options: tuple[Departure, ...]) -> Departure | None:
         if words == _words(option.label):
             return option
     groups = [option for option in options if option.kind == "city_group"]
-    if groups and (words in {"any", "any of them", "any airport", "either"} or words.startswith("any ")):
+    if groups and (
+        words in {"any", "any of them", "any airport", "either"} or words.startswith("any ")
+    ):
         return groups[0] if len(groups) == 1 else None
     match find_departure(text):
         case Found(departure=departure) if departure in options:

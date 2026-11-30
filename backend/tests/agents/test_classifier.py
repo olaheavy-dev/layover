@@ -79,7 +79,8 @@ async def test_an_unclear_message_asks_one_question(models: AgentModels) -> None
     result = await classify("Lisbon or Porto?", [], models=models)
     assert not result.confident
     assert result.intent is None
-    assert result.clarifying_question and result.clarifying_question.strip()
+    assert result.clarifying_question
+    assert result.clarifying_question.strip()
 
 
 def test_an_unsure_reply_without_a_question_is_an_error() -> None:
@@ -104,5 +105,6 @@ def test_the_conversation_keeps_only_the_last_turns() -> None:
     history = [TurnSummary("traveller", f"turn {n}") for n in range(10)]
     text = conversation("now", history)
     assert "turn 3" not in text
-    assert "turn 4" in text and "turn 9" in text
+    assert "turn 4" in text
+    assert "turn 9" in text
     assert text.endswith("Latest message from the traveller: now")

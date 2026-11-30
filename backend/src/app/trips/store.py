@@ -41,9 +41,15 @@ class StoredTrip:
     departure: Departure | None
 
 
-async def create_trip(session: AsyncSession) -> str:
-    """Make a trip with an unguessable ID: 16 random bytes, 22 URL-safe characters."""
-    trip_id = secrets.token_urlsafe(16)
+def new_trip_id() -> str:
+    """An unguessable trip ID: 16 random bytes, 22 URL-safe characters."""
+    return secrets.token_urlsafe(16)
+
+
+async def create_trip(session: AsyncSession, trip_id: str | None = None) -> str:
+    """Make a trip with an unguessable ID (`new_trip_id`), or with one made earlier by
+    `new_trip_id` (the chat names the trip in `RUN_STARTED` before it knows whether to keep it)."""
+    trip_id = trip_id or new_trip_id()
     session.add(Trip(id=trip_id))
     await session.flush()
     return trip_id
@@ -94,6 +100,54 @@ async def append_message(
         update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp())
     )
     return seq
+
+
+async def reply_to(
+    session: AsyncSession, trip_id: str, client_message_id: str
+) -> StoredMessage | None:
+    """Layover's saved reply to the traveller message with this `client_message_id`: the message
+    right after it, when that is Layover's. None when there is no such reply yet."""
+    seq = await session.scalar(
+        select(TripMessage.seq).where(
+            TripMessage.trip_id == trip_id, TripMessage.client_message_id == client_message_id
+        )
+    )
+    if seq is None:
+        return None
+    row = await session.scalar(
+        select(TripMessage).where(
+            TripMessage.trip_id == trip_id,
+            TripMessage.seq == seq + 1,
+            TripMessage.role == "layover",
+        )
+    )
+    if row is None:
+        return None
+    return StoredMessage(
+        seq=row.seq,
+        role="layover",
+        text=row.text,
+        widgets=row.widgets,
+        client_message_id=row.client_message_id,
+        created_at=row.created_at,
+    )
+
+
+async def append_reply(
+    session: AsyncSession,
+    trip_id: str,
+    client_message_id: str,
+    text: str,
+    widgets: list[dict[str, Any]],
+) -> bool:
+    """Save Layover's reply to one traveller message, once: a reply already saved for it (a "Try
+    again" after the client lost the end of the stream) is kept and nothing is added. Returns
+    whether this call saved it. Raises LookupError for an unknown trip."""
+    await _lock_trip(session, trip_id)
+    if await reply_to(session, trip_id, client_message_id) is not None:
+        return False
+    await append_message(session, trip_id, "layover", text, widgets)
+    return True
 
 
 async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:

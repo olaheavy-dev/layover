@@ -1,0 +1,241 @@
+"""The chat routes running the supervisor (build plan 2, Task 11), with a scripted team in place of
+the model calls (the classifier and the brief agent's reading are tested on recorded answers in
+tests/agents/). Real database, real routes, real graph."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from pydantic import TypeAdapter
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
+from app.agents.classifier import TurnSummary
+from app.agents.models import MonthlyBudgetExhausted
+from app.agents.supervisor import DECLINE_TEXT, Team
+from app.brief.state import BriefState, Extracted
+from app.chat.run import ERROR_TEXT
+from app.contract.chat import ChatEvent
+from app.contract.common import MoneyValue
+from app.contract.intent import Intent, IntentResult
+from app.settings import Settings
+from app.tools.airports import Found, find_departure
+from app.trips.models import Trip
+from app.trips.store import create_trip, save_brief
+
+pytestmark = pytest.mark.anyio
+
+EVENTS: TypeAdapter[ChatEvent] = TypeAdapter(ChatEvent)
+
+
+@pytest.fixture
+def settings(settings: Settings) -> Settings:
+    return settings.model_copy(update={"chat_replies": "agents"})
+
+
+class Scripted:
+    def __init__(self, intent: Intent | None = "plan_trip", extracted: Extracted | None = None):
+        self.intent = intent
+        self.extracted = extracted or Extracted()
+        self.calls: list[str] = []
+        self.fail: BaseException | None = None
+
+    def team(self) -> Team:
+        async def classify(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+            self.calls.append("classify")
+            if self.intent is None:
+                return IntentResult(intent=None, confident=False, clarifying_question="Which?")
+            return IntentResult(intent=self.intent, confident=True)
+
+        async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
+            self.calls.append("extract")
+            if self.fail:
+                raise self.fail
+            return self.extracted
+
+        return Team(classify, extract)
+
+
+def use(app: FastAPI, script: Scripted) -> None:
+    app.state.team = script.team()
+
+
+def body(text: str, message_id: str = "m-1") -> dict[str, Any]:
+    return {"runId": "run-1", "message": {"id": message_id, "content": text}}
+
+
+def parse(text: str) -> list[Any]:
+    frames = [f for f in text.split("\n\n") if f]
+    assert all(f.startswith("data: ") for f in frames)
+    return [EVENTS.validate_json(f.removeprefix("data: ")) for f in frames]
+
+
+def said(events: list[Any]) -> str:
+    return "".join(e.delta for e in events if e.type == "TEXT_MESSAGE_CONTENT")
+
+
+async def trips(db_session: AsyncSession) -> int:
+    return int(await db_session.scalar(select(func.count()).select_from(Trip)) or 0)
+
+
+async def test_not_travel_creates_no_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Review focus 1: a declined first message keeps nothing and sends no trip_created."""
+    use(app, Scripted("not_travel"))
+    before = await trips(db_session)
+    events = parse((await db_client.post("/v1/chat", json=body("Should I buy shares?"))).text)
+    assert said(events) == DECLINE_TEXT
+    assert not [e for e in events if e.type == "CUSTOM"]
+    assert events[-1].type == "RUN_FINISHED"
+    assert await trips(db_session) == before
+    assert (await db_client.get(f"/v1/trips/{events[0].thread_id}")).status_code == 404
+
+
+async def test_plan_trip_creates_a_trip_and_starts_the_brief(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    use(app, Scripted("plan_trip", Extracted(when="May 2027")))
+    events = parse((await db_client.post("/v1/chat", json=body("A trip in May 2027"))).text)
+    [created] = [e for e in events if e.type == "CUSTOM"]
+    assert created.value.trip_id == events[0].thread_id
+    names = [e.name for e in events if e.type == "SUBAGENT_STARTED"]
+    assert names == ["classify", "brief"]
+    trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+    assert trip["messages"][1]["text"] == "Which UK airport would you fly from?"
+    assert trip["brief"]["when"] == "May 2027"
+    assert trip["brief"]["brief_state"] == "editing"
+
+
+async def test_facts_question_gets_not_known(app: FastAPI, db_client: httpx.AsyncClient) -> None:
+    """Owner: "Honest 'not yet'". WIDGET-16: with what is missing, why, and what instead."""
+    use(app, Scripted("destination_facts"))
+    events = parse((await db_client.post("/v1/chat", json=body("Visa for Turkey?"))).text)
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.activity_type == "not_known"
+    assert snapshot.content.reason
+    assert snapshot.content.instead
+    assert snapshot.content.missing
+
+
+async def test_unsure_message_runs_no_tool(app: FastAPI, db_client: httpx.AsyncClient) -> None:
+    """INTENT-06: one question; the brief agent (which has tools) never runs."""
+    script = Scripted(None)
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("Lisbon or Porto?"))).text)
+    assert said(events) == "Which?"
+    assert script.calls == ["classify"]
+
+
+async def test_confirmed_brief_says_compare_comes_next(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    trip_id = await create_trip(db_session)
+    waiting = BriefState(
+        origin=man.departure,
+        when="May 2027",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+    await save_brief(db_session, trip_id, waiting.summary(), waiting.origin)
+    script = Scripted("not_travel")
+    use(app, script)
+    events = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Confirm"))).text)
+    assert said(events) == CONFIRMED_TEXT
+    assert script.calls == []  # "Confirm" on a waiting summary needs no model
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["brief"]["brief_state"] == "confirmed"
+    assert trip["departure"]["codes"] == ["MAN"]
+
+
+async def test_run_error_saves_no_half_message(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Review focus 3: a failing run ends in RUN_ERROR, saves no Layover message, and says nothing
+    of the error's own text; resending the same message then works and saves one reply."""
+    trip_id = await create_trip(db_session)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("secret traveller words")
+    use(app, script)
+    events = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    assert events[-1].type == "RUN_ERROR"
+    assert events[-1].message == ERROR_TEXT
+    assert "secret" not in str(events)
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    script.fail = None
+    events = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    assert events[-1].type == "RUN_FINISHED"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_retry_after_a_dropped_finish_saves_one_reply(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Final review of PR A: the reply is kept once per traveller message. A resend of a message
+    already answered sends the saved reply again and runs nothing."""
+    trip_id = await create_trip(db_session)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    first = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    assert said(again) == said(first)
+    assert again[-1].type == "RUN_FINISHED"
+    assert script.calls == ["classify", "extract"]
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_a_pick_after_a_reload_continues_the_brief(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """BRIEF-03 then BRIEF-04, across two requests: the choices are read back from the store."""
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("London"))))
+    events = parse((await db_client.post("/v1/chat", json=body("From London"))).text)
+    assert said(events) == CHOOSE_TEXT
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.activity_type == "choices"
+    trip_id = events[0].thread_id
+    script = Scripted("not_travel")
+    use(app, script)
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("LGW", "m-2"))).text
+    )
+    assert script.calls == []
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"]["codes"] == ["LGW"]
+    assert trip["brief"]["origin"] == "London Gatwick (LGW)"
+
+
+async def test_a_used_up_month_ends_the_run_with_its_own_code(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    script = Scripted("plan_trip")
+    script.fail = MonthlyBudgetExhausted(date(2026, 1, 8))
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("A trip please"))).text)
+    assert events[-1].type == "RUN_ERROR"
+    assert events[-1].code == "model_budget_used_up"
+
+
+async def test_every_event_validates(app: FastAPI, db_client: httpx.AsyncClient) -> None:
+    """Each frame parses as the contract's ChatEvent (parse() validates), starts with RUN_STARTED
+    and ends with RUN_FINISHED."""
+    for intent in ("plan_trip", "not_travel", "itinerary", None):
+        use(app, Scripted(intent))
+        events = parse((await db_client.post("/v1/chat", json=body("Hello there"))).text)
+        assert events[0].type == "RUN_STARTED"
+        assert events[-1].type == "RUN_FINISHED"

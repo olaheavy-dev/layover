@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+
 from pydantic import BaseModel, ConfigDict
 
 from app.agents.models import ANONYMOUS, AgentModels
@@ -201,8 +202,7 @@ def choices_widget(step: BriefStep) -> Choices:
 def reply_for(step: BriefStep) -> BriefReply:
     """Layover's words and widgets for a brief step."""
     if step.action == "ask":
-        assert step.ask is not None
-        question = QUESTIONS[step.ask]
+        question = QUESTIONS[step.ask or "origin"]
         text = f"{PROBLEMS[step.problem]} {question}" if step.problem else question
         return BriefReply(text, [], step.state)
     if step.action == "choose":
