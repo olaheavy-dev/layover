@@ -74,7 +74,7 @@ All in prompt windows on 29 Nov 2026:
 
 1. **Routes not built yet:** "Honest 'not yet' (Recommended)". After the traveller confirms the brief, Layover keeps it and says that comparing places isn't built yet. A `destination_facts`, `itinerary` or `fares_and_transport` question gets the `not_known` widget: what's missing, why, and what Layover can do now. Later steps replace each "not yet" with the real route.
 2. **Models:** "Can we start with haiku and measure against sonnet if it will improve". The classifier and the brief agent use Claude Haiku 5.5 (`claude-haiku-5-5`) first. The evaluations run the same cases with Claude Sonnet 5.5 (`claude-sonnet-5-5`), and the report puts quality, speed and tokens side by side. A model change after that is one setting.
-3. **Spending:** "$20 a month (Recommended)" for development and evaluation runs. The owner sets the same limit in Anthropic's console (an owner step; agents have no access to it).
+3. **Spending:** "$20 a month (Recommended)" for development and evaluation runs. The owner sets the same limit in Anthropic's console (an owner step; agents have no access to it). (30 Nov 2026: the key is shared with the owner's other apps and has a limit of its own, so the plan's monthly check is the only limit that is Layover's; register.)
 4. **Streaming:** "AG-UI events, our own mapping".
 5. **Storage:** "PostgreSQL (Recommended)".
 6. **Departure airports:** "UK airports only (Recommended)". The airport lookup holds UK airports only. A traveller who names an airport outside the UK is told that Layover plans trips from the UK.
