@@ -56,7 +56,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
-| 91 | #165 | Map-first trip screen: the boards, the brief and the information architecture | Build 3 | Design; before #93 |
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; with #93; check #156's plan first |
 | 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register) |
 | 67 | #114 | Contract fields for the place widgets (from #79) | Build 3 | `noticed`; step 3's plan proposes them for the owner |

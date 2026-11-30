@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 29 Nov 2026, end-of-session overwrite (the second ticket batch, build plan 2 (#159) and build step 2's PR A (#163)).
+Last updated: 30 Nov 2026, end-of-session update (the fix for #170, merged in #172; the map-first trip design, merged in #169).
 
 ## Stage
 
@@ -24,7 +24,6 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#165, the map-first trip screen:** in review in PR #169 (branch `docs/map-first-trip`). The boards, sample data, map pictures, brief, information architecture and register change to the map-first design (owner, 29 Nov 2026: "this design is much better"; the 18 map screenshots are kept: "Accept as is"). The owner reviews the new wording (the arc note, the strip's "Lowest" and "Not known" wording, and "8 facts ready").
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -61,9 +60,9 @@ Built with subagent-driven development: five tasks, each with a task review and 
 - Codex found one P1 (a NUL character in a message made the database error log the traveller's text and trip ID), fixed before the merge. A gallery screenshot was refreshed because the new `choices` section shifted the page by a sub-pixel.
 - New issues: #160 and #161 (template candidates), #162 (a concurrent resend test).
 
-## Tests that failed on slow machines (#170, 30 Nov 2026)
+## Tests that failed on slow machines (#170, merged in #172, 30 Nov 2026)
 
-On the agent sandbox's 2-CPU server, two backend tests failed while CI passed. The cause was in the tests, not the product code. This closes point (4) of #161.
+On the agent sandbox's 2-CPU server, two backend tests failed while CI passed. The cause was in the tests, not the product code. This closes point (4) of #161. Codex found no issues on the last commit; every check passed.
 
 - **The redaction timing tests** checked a fixed number of seconds. Now five tests in `test_llm_core_redaction.py` time a small input and one 16 times larger, and check the ratio (`grows_linearly`): under 32 passes, and 64 or more fails at once. Linear code measured 15 to 26 times, idle and with both CPUs busy; a simulated quadratic slowdown measured 172 to 177 times. A slowdown that stays linear (the same factor at every size) is no longer caught; #170 accepted that.
 - **The dropped-stream test** read the database while the background settle used the same connection, which broke the settle's savepoint. It now waits for the closing task before it reads.
@@ -87,13 +86,13 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
-0. **Map-first trip (#165):** PR #169 is open with `@codex review` requested. After it merges, #93 builds the real map with MapLibre and OpenFreeMap (Liberty, with `poi_r1`, `poi_r7`, `poi_r20` and `building-3d` off), and #115 and #116 add the contract fields for the arc, the strip and the routes.
+0. **Map-first trip (#165, merged in #169 on 30 Nov 2026):** next, #93 builds the real map with MapLibre and OpenFreeMap (Liberty, with `poi_r1`, `poi_r7`, `poi_r20` and `building-3d` off), and #115 and #116 add the contract fields for the arc, the strip and the routes.
 0b. **Build the map-first layout in the website (#166, with #93):** risk: #156 (PR C, website chat) may build the old canvas. Check its plan against the map-first boards before it starts, so it does not build a layout that #166 then replaces. Also noticed in #165: #167 (`.gitignore` lacks `__pycache__`) and #168 (board pages scroll sideways at 390 px).
 1. **Build step 2, PR B (#155, backend core) and PR C (#156, website chat)**, in parallel ([plan](../superpowers/plans/2026-11-29-build-step-2.md), Tasks 6 to 14). Before PR B's Task 6, the owner chooses the cited source for city groups ("Any London airport"); before Task 9's first model call, the owner accepts Anthropic's terms and the plan's monthly $20 check is built (the template's budget is per day). PR B adds the `trip_created` event (Task 11), so a declined first message creates no trip. Then PR D (#157, web search and MCP; needs a label for web results first) and PR E (#158), then the gate.
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
 4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143, #149 and the fix for #170): offer them to the template layers in one batch.
-5. **Small Build 2 tickets left for a later batch:** #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #131 is in `.claude/hooks/`, owner-only.
+5. **Small Build 2 tickets left for a later batch:** #173 (`make check` runs the `tools/` checks on the system Python, so it fails on 3.11; first, as it breaks `make check` on such machines), #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #131 and #171 are in `.claude/hooks/`, owner-only.
 6. **Watch for upstream support (#71):** OpenTelemetry SDK 3, ESLint 10, TypeScript 7; jsdom 31 moves with that batch.
 7. **Watch: the app host's `vscode-jsonrpc` hold (#100).** The app host moved to TypeScript 7 and Node types 26 on 23 Nov 2026, separately from the website's upgrades in #71. `vscode-jsonrpc` stays on 8.x, and Dependabot ignores its major versions, because Aspire 17's generated transport imports `vscode-jsonrpc/node.js`, which version 10 doesn't export (`aspire run` fails at start-up). Lift the hold when Aspire's generated code supports version 10.
 
@@ -110,6 +109,9 @@ None. Owner decisions still open, needed later:
 
 ## Owner to-dos
 
+- **Check the agent sandbox's Python (#173):** since #169, `make check` fails where the system `python3` is 3.11 (this cloud session had 3.11; CI has 3.12). If the sandbox has 3.11, fix #173 before the next unattended batch.
+- **Security alerts after #172:** the cloud session's token could not read code-scanning, Dependabot or secret-scanning alerts; CodeQL and dependency review passed on #172. Glance at the alerts page.
+- **Process issues for agent-workflows (from #170):** the stop hook runs `make check-fast` in the session's current folder (#171 here); the cloud session had no `pre-commit` and no git identity, so `make check` failed until `make install-base` ran; the cloud session's GitHub access reaches only this repository, so it could not open these issues itself.
 - **Before PR B's airport data (Task 6):** choose the cited source that groups UK airports by city ("Any London airport"); OurAirports lists airports, not city groups.
 - **Before PR D (#157):** choose a label for web results. Decision 0011 rule 2 allows Live, Cached, Fallback and Unavailable, and none fits "From a web search, not checked by Layover"; the samples carry `live` only as a marked gap.
 - **Copy review of PR A's new wording** (#163's description): "Choose one", "Nothing is searched until you pick one.", "Or type your own answer.", "Layover is looking up the choices", "Any London airport", "From any London airport", the children chips.
