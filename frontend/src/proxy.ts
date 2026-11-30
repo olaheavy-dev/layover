@@ -4,18 +4,23 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { connectOrigins, contentSecurityPolicy, usesNonce } from "@/lib/csp";
 import { galleryEnabled, isGalleryPath } from "@/lib/gallery";
-import { isDeadLink } from "@/lib/links";
+import { isDeadLink, workingTripId } from "@/lib/links";
+import { tripIsMissing } from "@/lib/trips";
 
 const CSP = "content-security-policy";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const options = {
     dev: process.env.NODE_ENV === "development",
     // Read per request, like API_BASE_URL, so one build serves every environment.
     connectSrc: connectOrigins(process.env.CSP_CONNECT_SRC),
   };
   const pathname = request.nextUrl.pathname;
-  if (isDeadLink(pathname) || (isGalleryPath(pathname) && !galleryEnabled())) {
+  // A working trip's link works only if the backend has the trip (GET /v1/trips/{id}).
+  const tripId = workingTripId(pathname);
+  const missingTrip =
+    tripId !== null && (await tripIsMissing(tripId, { baseUrl: process.env.API_BASE_URL }));
+  if (isDeadLink(pathname) || missingTrip || (isGalleryPath(pathname) && !galleryEnabled())) {
     // A link that does not work, or the gallery while it is off: show the not-found page at this
     // address, with status 404, before any streaming starts. No route has this path, so Next.js renders app/not-found.tsx.
     const response = NextResponse.rewrite(new URL("/link-not-found", request.url), { status: 404 });

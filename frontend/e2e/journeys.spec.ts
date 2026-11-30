@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { newTrip, streamSample } from "./chat";
 
 // What a visitor does on each page, against the production build. The accessibility, CSP and
 // screenshot checks for every page are in pages.spec.ts.
@@ -142,4 +143,60 @@ test("the welcome screen has the chat and the empty canvas", async ({ page, isMo
   await expect(
     page.getByText("Every figure shows where it came from and how old it is."),
   ).toBeVisible();
+});
+
+test.describe("the chat", () => {
+  test("a trip request opens its own trip page, with the conversation", async ({ page }) => {
+    // trip_created is added to the real stream until PR B sends it (e2e/chat.ts).
+    await newTrip(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Warm break, May");
+    const log = page.getByRole("log", { name: "Conversation with Layover" });
+    await expect(log.getByText("Somewhere warm in May, about £800 for two")).toBeVisible();
+    await expect(log.getByText("Waiting for your OK")).toBeVisible();
+  });
+
+  test("a declined first message stays on the welcome page", async ({ page }) => {
+    // Until PR B (#155): the sample route makes a trip for every first message and can't stream a
+    // decline, so the declined sample run is served here instead (e2e/chat.ts).
+    await streamSample(page, "**/api/v1/chat", "declined");
+    await page.goto("/");
+    await page.getByLabel("Message to Layover").fill("Write me a poem about my cat");
+    await page.getByRole("button", { name: "Send" }).click();
+    const log = page.getByRole("log", { name: "Conversation with Layover" });
+    await expect(log.getByText(/I can't help with that/)).toBeVisible();
+    await expect(page.getByLabel("Message to Layover")).toBeEnabled();
+    expect(new URL(page.url()).pathname).toBe("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Where to next?");
+  });
+
+  test("reload continues the brief", async ({ page }) => {
+    const tripId = await newTrip(page);
+    await page.reload();
+    const log = page.getByRole("log", { name: "Conversation with Layover" });
+    // The same messages and the brief's chips come back from the saved trip.
+    await expect(log.getByText("Somewhere warm in May, about £800 for two")).toBeVisible();
+    await expect(log.getByText("From Manchester (MAN)")).toBeVisible();
+    await expect(log.getByText("Waiting for your OK")).toBeVisible();
+    // The next answer goes on with the same trip.
+    await log.getByRole("button", { name: "Confirm brief" }).click();
+    await expect(log.getByText("Confirmed by you")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
+    await page.reload();
+    await expect(log.getByText("Confirmed by you")).toBeVisible();
+    await expect(log.getByRole("button", { name: "Confirm brief" })).toBeDisabled();
+  });
+
+  test("which one? shows choices that send their label", async ({ page }) => {
+    const tripId = await newTrip(page);
+    // Until PR B (#155): the sample route can't stream "which one?", so its sample run is served.
+    await streamSample(page, `**/api/v1/trips/${tripId}/chat`, "departure-choices");
+    await page.getByLabel("Message to Layover").fill("From London");
+    await page.getByRole("button", { name: "Send" }).click();
+    const choices = page.getByRole("group", { name: "Which London airport would you fly from?" });
+    await expect(choices.getByRole("button")).toHaveCount(6);
+    await choices.getByRole("button", { name: "London Gatwick (LGW)" }).click();
+    const log = page.getByRole("log", { name: "Conversation with Layover" });
+    await expect(log.getByText("London Gatwick (LGW)", { exact: true }).last()).toBeVisible();
+    await expect(choices.getByRole("button", { name: "London Gatwick (LGW)" })).toBeDisabled();
+  });
 });

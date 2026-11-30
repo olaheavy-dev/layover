@@ -1,0 +1,56 @@
+// Working trips: whether one exists (asked by the proxy before a /trip/{id} page streams) and its
+// saved messages as the chat's. Not server-only: the proxy (src/proxy.ts) reads it too.
+import type { components } from "@/lib/api/schema";
+import { SERVER_API_TIMEOUT_MS } from "@/lib/api/timeout";
+import type { ChatMessage } from "@/lib/chat/client";
+
+type WorkingMessage = components["schemas"]["WorkingMessage"];
+
+/**
+ * True only when the backend answers 404 for `GET /v1/trips/{id}`. Anything else (the trip is
+ * there, the backend fails or can't be reached, no API_BASE_URL) is left to the page, which shows
+ * the trip or the error page.
+ */
+export async function tripIsMissing(
+  tripId: string,
+  {
+    baseUrl,
+    fetch: send = fetch,
+  }: {
+    baseUrl: string | undefined;
+    fetch?: (url: string, init?: RequestInit) => Promise<Response>;
+  },
+): Promise<boolean> {
+  if (!baseUrl) return false;
+  const base = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
+  try {
+    const response = await send(`${base}/v1/trips/${encodeURIComponent(tripId)}`, {
+      signal: AbortSignal.timeout(SERVER_API_TIMEOUT_MS),
+      headers: { accept: "application/json" },
+    });
+    await response.body?.cancel();
+    return response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
+/** The saved messages as the chat shows them: each Layover reply's text, then its widgets. */
+export function toChatMessages(messages: WorkingMessage[]): ChatMessage[] {
+  return messages.map((message): ChatMessage => {
+    const id = `saved-${message.seq}`;
+    if (message.role === "traveller") return { id, role: "traveller", text: message.text };
+    return {
+      id,
+      role: "layover",
+      parts: [
+        ...(message.text ? [{ type: "text" as const, id: `${id}-text`, text: message.text }] : []),
+        ...message.widgets.map((widget, index) => ({
+          type: "widget" as const,
+          id: `${id}-${index}`,
+          widget,
+        })),
+      ],
+    };
+  });
+}
