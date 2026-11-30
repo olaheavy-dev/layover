@@ -4,7 +4,9 @@ Every expected figure is worked by hand from the traveller's words. Pence rule: 
 (GBP's minor-unit exponent 2, backend/src/app/data/currencies.json, ISO 4217 List One).
 """
 
-from app.brief.budget import OtherCurrency, Pounds, Unclear, parse_budget
+import pytest
+
+from app.brief.budget import OtherCurrency, Pounds, Unclear, format_pounds, parse_budget
 from app.contract.common import MoneyValue
 
 
@@ -242,3 +244,30 @@ def test_parse_budget_ignores_case_and_spaces() -> None:
     """
     for text in ("  £800  ", "800 POUNDS", "gbp   800", "£ 800", "800Pounds"):
         assert parse_budget(text) == pence(80_000), text
+
+
+def test_format_pounds_whole_pounds_has_no_pence() -> None:
+    """Working: 80,000 pence / 100 = 800 pounds exactly, shown "£800" (no ".00").
+
+    Source: the brief's figure 80,000 pence; 1 pound = 100 pence (GBP's minor-unit exponent 2,
+    backend/src/app/data/currencies.json).
+    """
+    assert format_pounds(MoneyValue(amount_minor=80_000, currency="GBP")) == "£800"
+
+
+def test_format_pounds_thousands_and_pence() -> None:
+    """Working: 125,050 pence / 100 = 1,250.50 pounds, shown "£1,250.50" with a thousands comma.
+
+    Source: the brief's figure 125,050 pence; 1 pound = 100 pence (GBP's minor-unit exponent 2,
+    backend/src/app/data/currencies.json).
+    """
+    assert format_pounds(MoneyValue(amount_minor=125_050, currency="GBP")) == "£1,250.50"
+
+
+def test_format_pounds_refuses_another_currency() -> None:
+    """Working: 80,000 cents of EUR is not pounds, so nothing is shown as "£" (never converted).
+
+    Source: decision 0011 rule 3 (no conversion outside tested code); the brief holds pounds only.
+    """
+    with pytest.raises(ValueError):
+        format_pounds(MoneyValue(amount_minor=80_000, currency="EUR"))

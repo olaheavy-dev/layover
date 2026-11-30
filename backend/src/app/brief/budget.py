@@ -81,3 +81,13 @@ def parse_budget(text: str) -> BudgetParse:
             return Unclear(text)
         return _pounds(text, amount) if code == "GBP" else OtherCurrency(code)
     return Unclear(text)
+
+
+def format_pounds(value: MoneyValue) -> str:
+    """A pounds figure as the brief's text shows it: "£800", or "£1,250.50" with pence."""
+    if value.currency != "GBP":
+        raise ValueError("the brief shows pounds only")
+    pounds = exact(value)
+    if pounds == pounds.to_integral_value():
+        return f"£{int(pounds):,}"
+    return f"£{pounds:,.2f}"

@@ -22,6 +22,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from app.contract.common import SourceLabel
 from app.contract.intent import Departure
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "uk_airports.json"
@@ -96,6 +97,7 @@ class _Group:
 
 @dataclass(frozen=True)
 class _Data:
+    labels: tuple[SourceLabel, SourceLabel]
     airports: tuple[_Airport, ...]
     groups: tuple[_Group, ...]
     elsewhere_codes: frozenset[str]
@@ -131,6 +133,7 @@ def _load() -> _Data:
         for row in raw["city_groups"]
     )
     return _Data(
+        labels=(_label(raw["airports_source"]), _label(raw["city_groups_source"])),
         airports=airports,
         groups=groups,
         elsewhere_codes=frozenset(row["iata"] for row in raw["elsewhere"]),
@@ -138,6 +141,23 @@ def _load() -> _Data:
             p for row in raw["elsewhere"] for p in _pieces(row["municipality"])
         ),
     )
+
+
+def _label(source: dict[str, Any]) -> SourceLabel:
+    """A dataset's Cached label: its name, page and the day the file was downloaded."""
+    return SourceLabel(
+        status="cached",
+        source=source["name"],
+        source_url=source["page"],
+        data_date=source["downloaded"],
+    )
+
+
+def source_labels(with_groups: bool) -> list[SourceLabel]:
+    """The labels for options from this file: OurAirports, and Wikidata when a group is offered
+    (decision 0011, rule 2: a cached value shows its age)."""
+    airports, groups = _load().labels
+    return [airports, groups] if with_groups else [airports]
 
 
 def group_value(departure: Departure) -> str:
