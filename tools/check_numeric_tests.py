@@ -24,7 +24,7 @@ import ast
 import sys
 from pathlib import Path
 
-NUMERIC_TEST_FILES = ["backend/tests/test_money.py"]
+NUMERIC_TEST_FILES = ["backend/tests/test_money.py", "backend/tests/brief/test_budget.py"]
 MONEY_MODULE = "backend/src/app/money.py"
 CONTRACT_DIR = "backend/src/app/contract"
 MONEY_CLASSES = {"MoneyValue", "MoneyEstimate"}
