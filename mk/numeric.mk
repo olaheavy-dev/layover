@@ -9,7 +9,7 @@ FAST_CHECKS += check-numeric check-tools-js
 .PHONY: check-numeric check-tools-js
 
 check-numeric: ## Numeric tests (backend and website) state their Working and Source; money code and money contract fields use no float
-	PYTHONDONTWRITEBYTECODE=1 python3 tools/check_numeric_tests.py
+	PYTHONDONTWRITEBYTECODE=1 $(TOOLS_PYTHON) tools/check_numeric_tests.py
 	node --test tools/check-numeric-tests.test.mjs
 	node tools/check-numeric-tests.mjs
 

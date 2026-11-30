@@ -60,6 +60,10 @@ Built with subagent-driven development: five tasks, each with a task review and 
 - Codex found one P1 (a NUL character in a message made the database error log the traveller's text and trip ID), fixed before the merge. A gallery screenshot was refreshed because the new `choices` section shifted the page by a sub-pixel.
 - New issues: #160 and #161 (template candidates), #162 (a concurrent resend test).
 
+## `make check` on the pinned Python (#173, 30 Nov 2026)
+
+The project's make files (`mk/design.mk`, `mk/numeric.mk`, `mk/aspire.mk`) ran the `tools/` checks with the machine's own `python3`: 3.11 on the agent sandbox, 3.12 in CI. Since #169, `tools/test_check_boards.py` needs 3.12 or later, so `make check` failed on the sandbox. They now run `$(TOOLS_PYTHON)` (`mk/tools-python.mk`): the version in `.python-version`, through uv. `tools/test_project_make_python.py` fails if a project make file calls `python3` directly again. This session also corrected the earlier "cloud session" wording: the work on 30 Nov 2026 ran in the agent sandbox.
+
 ## Tests that failed on slow machines (#170, merged in #172, 30 Nov 2026)
 
 On the agent sandbox's 2-CPU server, two backend tests failed while CI passed. The cause was in the tests, not the product code. This closes point (4) of #161. Codex found no issues on the last commit; every check passed.
@@ -88,11 +92,12 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 0. **Map-first trip (#165, merged in #169 on 30 Nov 2026):** next, #93 builds the real map with MapLibre and OpenFreeMap (Liberty, with `poi_r1`, `poi_r7`, `poi_r20` and `building-3d` off), and #115 and #116 add the contract fields for the arc, the strip and the routes.
 0b. **Build the map-first layout in the website (#166, with #93):** risk: #156 (PR C, website chat) may build the old canvas. Check its plan against the map-first boards before it starts, so it does not build a layout that #166 then replaces. Also noticed in #165: #167 (`.gitignore` lacks `__pycache__`) and #168 (board pages scroll sideways at 390 px).
+0c. **City groups for PR B's Task 6 ("Any London airport"):** research started 30 Nov 2026. OurAirports (already approved) tags Heathrow, Gatwick, Stansted, Luton and City with "LON" in its free-text `keywords`, but not Southend, and has no other city groups. IATA's city codes are a paid database whose website terms allow only personal, non-commercial use. Wikidata's "place served by transport hub" (P931; CC0, already approved) is the owner's choice to check next ("Open Wikidata, then compare (Recommended)"), once the sandbox may reach it. Travelpayouts' `airports.json` is unchecked (its partner agreement is unread).
 1. **Build step 2, PR B (#155, backend core) and PR C (#156, website chat)**, in parallel ([plan](../superpowers/plans/2026-11-29-build-step-2.md), Tasks 6 to 14). Before PR B's Task 6, the owner chooses the cited source for city groups ("Any London airport"); before Task 9's first model call, the owner accepts Anthropic's terms and the plan's monthly $20 check is built (the template's budget is per day). PR B adds the `trip_created` event (Task 11), so a declined first message creates no trip. Then PR D (#157, web search and MCP; needs a label for web results first) and PR E (#158), then the gate.
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
 4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143, #149 and the fix for #170): offer them to the template layers in one batch.
-5. **Small Build 2 tickets left for a later batch:** #173 (`make check` runs the `tools/` checks on the system Python, so it fails on 3.11; first, as it breaks `make check` on such machines), #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #131 and #171 are in `.claude/hooks/`, owner-only.
+5. **Small Build 2 tickets left for a later batch:** #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #131 and #171 are in `.claude/hooks/`, owner-only.
 6. **Watch for upstream support (#71):** OpenTelemetry SDK 3, ESLint 10, TypeScript 7; jsdom 31 moves with that batch.
 7. **Watch: the app host's `vscode-jsonrpc` hold (#100).** The app host moved to TypeScript 7 and Node types 26 on 23 Nov 2026, separately from the website's upgrades in #71. `vscode-jsonrpc` stays on 8.x, and Dependabot ignores its major versions, because Aspire 17's generated transport imports `vscode-jsonrpc/node.js`, which version 10 doesn't export (`aspire run` fails at start-up). Lift the hold when Aspire's generated code supports version 10.
 
@@ -109,9 +114,9 @@ None. Owner decisions still open, needed later:
 
 ## Owner to-dos
 
-- **Check the agent sandbox's Python (#173):** since #169, `make check` fails where the system `python3` is 3.11 (this cloud session had 3.11; CI has 3.12). If the sandbox has 3.11, fix #173 before the next unattended batch.
-- **Security alerts after #172:** the cloud session's token could not read code-scanning, Dependabot or secret-scanning alerts; CodeQL and dependency review passed on #172. Glance at the alerts page.
-- **Process issues for agent-workflows (from #170):** the stop hook runs `make check-fast` in the session's current folder (#171 here); the cloud session had no `pre-commit` and no git identity, so `make check` failed until `make install-base` ran; the cloud session's GitHub access reaches only this repository, so it could not open these issues itself.
+- **Allow Wikidata for the agent sandbox:** open an issue in your infrastructure repository to allow `query.wikidata.org` and `www.wikidata.org` (read-only; the proxy refused both on 30 Nov 2026; the issue text was given in chat). Then the city-group research for PR B's Task 6 continues (see Next steps).
+- **Security alerts after #172:** the agent sandbox's token could not read code-scanning, Dependabot or secret-scanning alerts; CodeQL and dependency review passed on #172. Glance at the alerts page.
+- **Process issues for agent-workflows (from #170):** the stop hook runs `make check-fast` in the session's current folder (#171 here); the agent sandbox session had no `pre-commit` and no git identity, so `make check` failed until `make install-base` ran; the sandbox's GitHub access reaches only this repository, so it could not open these issues itself.
 - **Before PR B's airport data (Task 6):** choose the cited source that groups UK airports by city ("Any London airport"); OurAirports lists airports, not city groups.
 - **Before PR D (#157):** choose a label for web results. Decision 0011 rule 2 allows Live, Cached, Fallback and Unavailable, and none fits "From a web search, not checked by Layover"; the samples carry `live` only as a marked gap.
 - **Copy review of PR A's new wording** (#163's description): "Choose one", "Nothing is searched until you pick one.", "Or type your own answer.", "Layover is looking up the choices", "Any London airport", "From any London airport", the children chips.

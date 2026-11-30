@@ -11,4 +11,4 @@ dev-all: ## Run PostgreSQL, the backend and the website together under Aspire, w
 	cd apphost && npm ci --ignore-scripts && aspire run
 
 check-apphost-image: ## The app host's PostgreSQL image is the one in backend/compose/db/compose.yaml
-	PYTHONDONTWRITEBYTECODE=1 python3 tools/check_apphost_image.py
+	PYTHONDONTWRITEBYTECODE=1 $(TOOLS_PYTHON) tools/check_apphost_image.py
