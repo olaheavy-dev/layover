@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Chat
-         * @description Starts a new trip's first run and streams the events (server-sent events). For now this streams a sample run; the trip, the message and the sample reply are saved.
+         * @description Starts a new trip's first run and streams the events (server-sent events). A message about travel creates the trip (the `trip_created` event); a `not_travel` one creates nothing. With CHAT_REPLIES=samples it streams a sample run instead.
          */
         post: operations["chat_v1_chat_post"];
         delete?: never;
@@ -126,7 +126,7 @@ export interface paths {
         put?: never;
         /**
          * Trip Chat
-         * @description Sends a message to an existing trip and streams the events (server-sent events). The body's `threadId`, when given, must equal the path's `trip_id`. For now this streams a sample run; the message and the sample reply are saved.
+         * @description Sends a message to an existing trip and streams the events (server-sent events). The body's `threadId`, when given, must equal the path's `trip_id`. With CHAT_REPLIES=samples it streams a sample run instead.
          */
         post: operations["trip_chat_v1_trips__trip_id__chat_post"];
         delete?: never;
