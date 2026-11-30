@@ -62,7 +62,7 @@ Built with subagent-driven development: five tasks, each with a task review and 
 
 ## `make check` on the pinned Python (#173, 30 Nov 2026)
 
-The project's make files (`mk/design.mk`, `mk/numeric.mk`, `mk/aspire.mk`) ran the `tools/` checks with the machine's own `python3`: 3.11 on the agent sandbox, 3.12 in CI. Since #169, `tools/test_check_boards.py` needs 3.12 or later, so `make check` failed on the sandbox. They now run `$(TOOLS_PYTHON)` (`mk/tools-python.mk`): the version in `.python-version`, through uv. `tools/test_project_make_python.py` fails if a project make file calls `python3` directly again. This session also corrected the earlier "cloud session" wording: the work on 30 Nov 2026 ran in the agent sandbox.
+The project's make files (`mk/design.mk`, `mk/numeric.mk`, `mk/aspire.mk`) ran the `tools/` checks with the machine's own `python3`: 3.11 on the agent sandbox, 3.12 in CI. Since #169, `tools/test_check_boards.py` needs 3.12 or later, so `make check` failed on the sandbox. They now run `$(TOOLS_PYTHON)` (`mk/tools-python.mk`): the version in `.python-version`, through uv. CI now runs them on that version too (3.14, which uv downloads), not 3.12. `tools/test_project_make_python.py` fails if a project make file calls `python3` directly again, and checks that the tools tests ran on the pinned version. This session also corrected the earlier "cloud session" wording: the work on 30 Nov 2026 ran in the agent sandbox.
 
 ## Tests that failed on slow machines (#170, merged in #172, 30 Nov 2026)
 

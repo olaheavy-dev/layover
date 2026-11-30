@@ -1,9 +1,10 @@
 """The project's make files run Python tools with the pinned Python, never the machine's own
-python3 (#173). Run with: python3 -m unittest discover -s tools -p 'test_*.py'."""
+python3 (#173). Run with: make check-design."""
 
 from __future__ import annotations
 
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -12,7 +13,15 @@ ROOT = Path(__file__).resolve().parent.parent
 PROJECT_MAKE_FILES = sorted(
     path for path in (ROOT / "mk").glob("*.mk") if "not a template layer" in path.read_text("utf-8")
 )
-BARE_PYTHON = re.compile(r"(^|[\s;&|(])python3?(\s|$)")
+BARE_PYTHON = re.compile(r"(^|\s)python3?(\s|$)")
+COMMANDS = re.compile(r"&&|\|\||[;|]")
+SETTINGS = re.compile(r"^[\s@+-]*(?:\w+=\S*\s+)*")  # make's @+- prefixes and NAME=value settings
+
+
+def calls_system_python(command: str) -> bool:
+    """True for a command that runs python3 directly. One run through uv (for example the
+    backend's `uv --directory backend run ... python`) already gets the pinned Python."""
+    return bool(BARE_PYTHON.search(command)) and not SETTINGS.sub("", command).startswith("uv ")
 
 
 class ProjectMakePython(unittest.TestCase):
@@ -27,17 +36,22 @@ class ProjectMakePython(unittest.TestCase):
             f"{path.name}:{number}: {line.strip()}"
             for path in PROJECT_MAKE_FILES
             for number, line in enumerate(path.read_text("utf-8").splitlines(), start=1)
-            # A command run through uv (for example the backend's `uv --directory backend run ...
-            # python`) already gets the pinned Python.
-            if line.startswith("\t") and BARE_PYTHON.search(line) and "uv " not in line
+            if line.startswith("\t") and any(map(calls_system_python, COMMANDS.split(line)))
         ]
         self.assertEqual(found, [], "use $(TOOLS_PYTHON) instead of python3")
 
-    def test_tools_python_is_the_pinned_version(self) -> None:
+    def test_each_command_on_a_line_is_checked(self) -> None:
+        self.assertTrue(calls_system_python("\tPYTHONDONTWRITEBYTECODE=1 python3 tools/x.py"))
+        self.assertTrue(any(map(calls_system_python, COMMANDS.split("\tuv sync && python3 x.py"))))
+        self.assertFalse(calls_system_python("\tuv --directory backend run python -m app"))
+        self.assertFalse(calls_system_python("\t@A=1 $(TOOLS_PYTHON) tools/x.py"))
+
+    def test_this_suite_runs_on_the_pinned_python(self) -> None:
+        # make check-design runs this file with $(TOOLS_PYTHON), so this proves the pinned
+        # interpreter ran, not the machine's own python3.
         pinned = (ROOT / ".python-version").read_text("utf-8").strip()
-        setting = (ROOT / "mk" / "tools-python.mk").read_text("utf-8")
-        self.assertIn("--python $(shell cat .python-version)", setting)
-        self.assertTrue(pinned, ".python-version is empty")
+        running = f"{sys.version_info.major}.{sys.version_info.minor}"
+        self.assertEqual(running, pinned, "run with make check-design")
 
 
 if __name__ == "__main__":
