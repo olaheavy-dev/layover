@@ -2,7 +2,7 @@
    Tokens only (see ../tokens.css): no literal colours. */
 
 /* widgets-journey.css sets the gallery's top strip. On a working screen the strip holds the Chat and Trip tabs. */
-@media (max-width: 63.99rem) {
+@media (max-width: 79.99rem) {
   .subbar { justify-content: space-between; padding: 0 var(--space-4); }
 }
 
@@ -11,7 +11,7 @@
 .sj-start .empty { min-height: 0; max-width: 28rem; width: 100%; gap: var(--space-2); padding-block: var(--space-6); }
 .sj-start .empty__line { font-size: var(--font-size-md); }
 .sj-illus { --ticket-display: none; display: block; width: min(20rem, 80%); height: auto; margin: 0 auto var(--space-3); }
-@media (max-width: 63.99rem) {
+@media (max-width: 79.99rem) {
   .sj-start .canvas__inner { align-content: start; }
 }
 

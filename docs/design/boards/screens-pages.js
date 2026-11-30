@@ -20,7 +20,7 @@ window.addEventListener("load", function () {
   if (target && match[1] === "fare") { target = target.closest(".widget"); }
   if (!target) { return; }
   function go() {
-    var offset = (index ? index.offsetHeight : 0) + 8;
+    var offset = (index ? index.offsetHeight : 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
     canvas.scrollTo({ top: canvas.scrollTop + target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - offset, behavior: "instant" });
   }
   go();

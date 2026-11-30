@@ -117,6 +117,79 @@ The chosen state uses Sample Hotel Alfama. The skipped state says "Days start fr
 | Day 2 | Torre de Belém (opening times Not known), Mosteiro dos Jerónimos (10:00 to 17:30) | Draws the row-level "Not known" |
 | Day 3 | Too few sourced places for the afternoon | Draws the Empty state of `itinerary_day` |
 
+## Map
+
+Used on the map-first boards ([#165](https://github.com/olaheavy-dev/layover/issues/165)). Positions are written as longitude, latitude (the order map tools use), rounded to 4 decimal places. The fares and ages below are made up for the boards.
+
+### Map positions
+
+Real places take their position from the item's coordinate (property P625) on [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), a source already listed in `docs/references/data-sources.md`. Each was checked on 29 Nov 2026. Porto uses the municipality item, because that is the item with the city's centre point.
+
+| Name | Longitude | Latitude | Source |
+|---|---|---|---|
+| Manchester Airport (MAN) | -2.2750 | 53.3539 | Wikidata Q8694, checked 29 Nov 2026 |
+| Lisbon Airport | -9.1342 | 38.7742 | Wikidata Q403671, checked 29 Nov 2026 |
+| Valencia Airport | -0.4817 | 39.4894 | Wikidata Q20455825, checked 29 Nov 2026 |
+| Malta International Airport | 14.4775 | 35.8575 | Wikidata Q672289, checked 29 Nov 2026 |
+| Lisbon (city centre) | -9.1390 | 38.7080 | Wikidata Q597, checked 29 Nov 2026 |
+| Valencia (city centre) | -0.3764 | 39.4700 | Wikidata Q8818, checked 29 Nov 2026 |
+| Valletta (city centre) | 14.5125 | 35.8978 | Wikidata Q23800, checked 29 Nov 2026 |
+| Porto (city centre) | -8.6108 | 41.1500 | Wikidata Q36433, checked 29 Nov 2026 |
+| Castelo de São Jorge | -9.1333 | 38.7139 | Wikidata Q636780, checked 29 Nov 2026 |
+| Miradouro de Santa Luzia | -9.1302 | 38.7117 | Wikidata Q6837314, checked 29 Nov 2026 |
+| Torre de Belém | -9.2158 | 38.6914 | Wikidata Q215003, checked 29 Nov 2026 |
+| Mosteiro dos Jerónimos | -9.2056 | 38.6978 | Wikidata Q272781, checked 29 Nov 2026 |
+| Sample Hotel Alfama | -9.1288 | 38.7108 | Made up, not a real position (in Alfama) |
+| Sample Hotel Belém | -9.2085 | 38.6955 | Made up, not a real position (in Belém) |
+| A walk through Alfama | Not pinned | Not pinned | No single position: it is a walk. It is the "listed but not pinned" example |
+
+### Cheapest each day
+
+Used for the dates-given state: outbound Wed 12 May 2027, MAN to Lisbon, return, per person. Working: 1 May 2027 is a Saturday, so 8 May is a Saturday and 12 May 2027 is a Wednesday. Source for every row: made up for the boards.
+
+| Date | Fare | Age |
+|---|---|---|
+| Sun 9 May 2027 | £104 | Cached, 2 days old |
+| Mon 10 May 2027 | £112 | Cached, 3 days old |
+| Tue 11 May 2027 | £99 | Cached, 3 days old |
+| Wed 12 May 2027 (chosen) | £96 | Cached, 3 days old (the existing Lisbon fare) |
+| Thu 13 May 2027 | £88 | Cached, 4 days old |
+| Fri 14 May 2027 | Not known (no cached fare) | — |
+| Sat 15 May 2027 | £131 | Cached, 2 days old |
+
+- The lowest known fare is £88 on Thu 13 May. It is marked "Lowest" because six dates are known (at least two are needed).
+- The ages run from 2 to 4 days.
+- The chosen date stays Wed 12 May: picking a cell never changes the trip dates.
+- The variant with fewer than two known dates (drawn on the Place widgets board): only Wed 12 May keeps its fare, £96, Cached, 3 days old (the same row as above). The other six dates say Not known. Nothing is marked "Lowest", because at least two known dates are needed.
+
+### Dates given
+
+Used on `map-dates-strip.html`, after the trip had only the month "May 2027". Working: 12 May 2027 is a Wednesday (shown above). The boards give no return date, so none is shown.
+
+| Item | Sample content |
+|---|---|
+| Brief chip | "Out Wed 12 May 2027 · 5 nights" (replaces "May 2027 · 5 nights") |
+| Traveller says | "I fly out on Wed 12 May" |
+| Layover says | "Thanks. Flights now show the cheapest cached fare for each day around Wed 12 May. Your date is marked, and a day with no cached fare says Not known." |
+| Flights card | £96 return, per person, from Manchester (MAN), going out Wed 12 May 2027, Cached, 3 days old; £192 for 2 adults. Strip title "Cheapest each day, return, per person"; line under it "The lowest known fare is £88, on Thu 13 May. Your date stays Wed 12 May." The words "Lowest" and "Your date" are proposed copy for the owner's review |
+
+### Map scenes
+
+Each ID is the stem of an image file. Only `compare`, `compare-swapped` and `lisbon-chosen` have the home airport MAN. The other scenes show no home airport. The shared trip page shows `lisbon-chosen` (the flight) and `shared` (the hotel and route) together in its banner.
+
+| Scene ID | What it shows |
+|---|---|
+| `europe` | The UK and southern Europe, no pins (before any place) |
+| `compare` | Three equal arcs MAN → Lisbon, Valencia, Valletta, with photo pins |
+| `compare-swapped` | Arcs to Lisbon and Valencia, plus Porto with a plain pin (no photo yet) |
+| `lisbon-chosen` | Lisbon solid arc with the plane resting near Lisbon, faint arcs to the other two |
+| `lisbon-city` | Lisbon at city zoom, Lisbon photo pin, no arc |
+| `stay-alfama` | Sample Hotel Alfama icon pin at street zoom |
+| `stay-belem` | Sample Hotel Belém icon pin |
+| `stay-skipped` | Centre pin "Centre of Lisbon" |
+| `day1` | Hotel Alfama → 1 Castelo de São Jorge → 2 Miradouro de Santa Luzia, numbered pins and a route line |
+| `shared` | Used by the shared trip page, beside `lisbon-chosen`: city zoom with Sample Hotel Alfama and the day 1 stops 1 and 2, numbered pins and a route line. This still image has no home airport; the banner's other picture, `lisbon-chosen`, shows MAN and the arc. Alt text: "Map of Lisbon. A line joins Sample Hotel Alfama, stop 1 Castelo de São Jorge and stop 2 Miradouro de Santa Luzia, in that order." |
+
 ## Booking (sandbox)
 
 | Field | Sample value |
@@ -210,7 +283,7 @@ Used on `phone-nav.html` and `pages.html`. No new figure is made up. Everything 
 | Folded Lisbon row | "Lisbon: flights, cost estimate, travel advice, weather and money, each with its source." No figure |
 | Folded Stay row | "Sample Hotel Alfama, Alfama. Your base for the days." The hotel is the chosen one in "Where you're staying". "Hotel names and areas only: Layover has no hotel prices" repeats the sources note in the journey widgets |
 | Days on the navigation boards | Day 1 and Day 2 as in "Days" above; Booking is the "waiting for your approval" state, as in "Booking (sandbox)" |
-| Shared trip, what is in the copy | The share step has a tick box "Include my budget and who’s travelling", unticked by default (owner: "Ask when sharing", 20 Nov 2026), with one line saying what it does. The default shared copy shows places, dates, fares, costs and advice, but no budget chip, no traveller chip and no "under or over your budget" line. The flights fare line says "£96 per person" and "£192 in total" so it does not show the traveller count |
+| Shared trip, what is in the copy | The share step has a tick box "Include my budget and who’s travelling", unticked by default (owner: "Ask when sharing", 20 Nov 2026), with one line saying what it does. The default shared copy shows places, dates, fares, costs and advice, but no budget chip, no traveller chip and no "under or over your budget" line. The flights fare line says "£96 per person" and "£192 in total" so it does not show the traveller count. The shared copy still shows the home airport and the hotel, on the map and in the text, like the traveller's own view (owner: "Show on map and in text (Recommended)", 29 Nov 2026); the tick box covers only the budget and who is travelling |
 | Shared trip, "as of" rule | Every Live and Cached label adds ", as of 18 Nov 2026" (for example "Cached, 3 days old, as of 18 Nov 2026"). A "Not known" label has no age and stays as it is. The header says "Shared trip, as of 18 Nov 2026" |
 | How Layover works: rules | The six rules of decision 0011, in plain words, with its date (19 Nov 2026) |
 | How Layover works: agent team | The supervisor, the brief agent, the research agents (one for each place), the itinerary agent and the booking steps, as in decision 0012 |
@@ -225,16 +298,16 @@ Used on `place.html` and `stay-days.html` (the side-answer screens are `place-si
 
 | Item | Sample content |
 |---|---|
-| Trip strip counts | "9 facts ready": the five key facts (fare, cost estimate, advice, weather, money) plus the sea, daylight, place introduction and map (5 + 4 = 9). "Stay and 3 days ready" once the hotel is chosen or skipped |
+| Trip strip counts | "8 facts ready": the five key facts (fare, cost estimate, advice, weather, money) plus the sea, daylight and place introduction (5 + 3 = 8). The map is the base of the screen, not a card, so it is not counted. "Stay and 3 days ready" once the hotel is chosen or skipped |
 | Trip tab badge | "1 new", on the Chat tab after a side answer is pinned |
 | Side answer: the time difference | Traveller: "What’s the time difference with Lisbon?". The answer is the proposed `time_difference` widget: "Same time as the UK" on 15 May, the middle of the month (the dates are not set yet), label "Cached, release of 1 Nov 2026 (sample date)", source the IANA time zone database. The figures and their working are in "Widget gallery: proposed widgets" (`time_difference`, Lisbon): not repeated here. Layover words: "There is no clock change to make: on 15 May, the middle of the month, Lisbon and the UK are on the same time. Your dates are not set yet." It is not on the canvas, so the chat offers "Add to trip" (hint: "Adds this card to Lisbon, under “Added from the chat”.") and, once added, the card sits under "Added from the chat" |
 | Side answer already on the canvas: the beach | Traveller: "Is May a good time for the beach?". The sea card (17°C, Live, Open-Meteo Marine) is on the canvas, so the chat shows it with "Typical highs are 22°C, with 5 rainy days. You decide if that suits you." (weather source: Open-Meteo, Live; all figures from the tables above), then "Already in your trip · View" in place of "Add to trip". View opens the sea card on the canvas (the Trip tab on a phone) |
-| Side answer boards | The canvas on all three side-answer screens is the approved one, with the sea card (the "9 facts ready" count includes it) |
+| Side answer boards | The canvas on all three side-answer screens is the approved one, with the sea card (the "8 facts ready" count includes it) |
 | Chat messages | Traveller: "Plan three days in Lisbon", "Choose Sample Hotel Alfama", "Skip the hotel", "Choose Sample Hotel Belém instead", "Three days in Lisbon". They are choices and requests, not facts |
 | Days after a hotel change | Day 1 keeps the same three stops as in "Days" above and Day 2 keeps its two stops. The sample does not model how stops move when the base changes. Day 1 and Day 2 each carry the note that they were rebuilt |
 | Days when the hotel is skipped | The same stops as "Days" above. Day 1 shows the banner "Days start from the centre of Lisbon", Day 2 a quiet line |
-| Itinerary-only trip | "Three days in Lisbon" with Lisbon sample data, because there are no Porto days (the information architecture's example is Porto). Trip name "Lisbon", with no month because none was given. The place shows only its introduction and the map, then one quiet line: "Fares, costs, weather and daylight for Lisbon appear here once you give dates or an airport." The chat offers: "Tell me your dates to add weather and daylight, or your airport to add fares." Nothing is guessed |
-| Map for Sample Hotel Belém | The drawn sample map moves its pin to another block. The position is not real |
+| Itinerary-only trip | "Three days in Lisbon" with Lisbon sample data, because there are no Porto days (the information architecture's example is Porto). Trip name "Lisbon", with no month because none was given. The place shows only its introduction, then one quiet line: "Fares, costs, weather and daylight for Lisbon appear here once you give dates or an airport." The chat offers: "Tell me your dates to add weather and daylight, or your airport to add fares." Nothing is guessed |
+| Map for Sample Hotel Belém | The hotel pin moves to Sample Hotel Belém (the made-up position in "Map positions"). The position is not real |
 
 ## Comparison card labels
 

@@ -1,0 +1,410 @@
+{
+  "_about": "Positions are longitude, latitude, from docs/design/boards/sample-data.md, section Map positions. Edit there first, then here.",
+  "places": {
+    "MAN": [
+      -2.275,
+      53.3539
+    ],
+    "LIS": [
+      -9.139,
+      38.708
+    ],
+    "VLC": [
+      -0.3764,
+      39.47
+    ],
+    "MLA": [
+      14.5125,
+      35.8978
+    ],
+    "OPO": [
+      -8.6108,
+      41.15
+    ],
+    "HOTEL_ALFAMA": [
+      -9.1288,
+      38.7108
+    ],
+    "HOTEL_BELEM": [
+      -9.2085,
+      38.6955
+    ],
+    "CASTELO": [
+      -9.1333,
+      38.7139
+    ],
+    "SANTA_LUZIA": [
+      -9.1302,
+      38.7117
+    ],
+    "TORRE": [
+      -9.2158,
+      38.6914
+    ],
+    "JERONIMOS": [
+      -9.2056,
+      38.6978
+    ]
+  },
+  "arcs": {
+    "lis": {
+      "from": "MAN",
+      "to": "LIS",
+      "bend": -0.18
+    },
+    "vlc": {
+      "from": "MAN",
+      "to": "VLC",
+      "bend": -0.12
+    },
+    "mla": {
+      "from": "MAN",
+      "to": "MLA",
+      "bend": -0.15
+    },
+    "opo": {
+      "from": "MAN",
+      "to": "OPO",
+      "bend": -0.18
+    }
+  },
+  "scenes": {
+    "europe": {
+      "view": {
+        "bounds": [
+          [
+            -11,
+            34.5
+          ],
+          [
+            16.5,
+            55.5
+          ]
+        ]
+      }
+    },
+    "compare": {
+      "view": {
+        "bounds": [
+          [
+            -11,
+            34.5
+          ],
+          [
+            16.5,
+            55.5
+          ]
+        ]
+      },
+      "arcs": [
+        {
+          "id": "lis"
+        },
+        {
+          "id": "vlc"
+        },
+        {
+          "id": "mla"
+        }
+      ],
+      "pins": [
+        {
+          "kind": "airport",
+          "at": "MAN",
+          "name": "MAN",
+          "sub": "Manchester",
+          "label": "right"
+        },
+        {
+          "kind": "photo",
+          "at": "LIS",
+          "photo": "lisbon",
+          "name": "Lisbon"
+        },
+        {
+          "kind": "photo",
+          "at": "VLC",
+          "photo": "valencia",
+          "name": "Valencia"
+        },
+        {
+          "kind": "photo",
+          "at": "MLA",
+          "photo": "valletta",
+          "name": "Valletta"
+        }
+      ]
+    },
+    "compare-swapped": {
+      "view": {
+        "bounds": [
+          [
+            -11.5,
+            36.5
+          ],
+          [
+            4,
+            54.5
+          ]
+        ]
+      },
+      "arcs": [
+        {
+          "id": "lis",
+          "bend": -0.3
+        },
+        {
+          "id": "vlc"
+        },
+        {
+          "id": "opo",
+          "bend": -0.08
+        }
+      ],
+      "pins": [
+        {
+          "kind": "airport",
+          "at": "MAN",
+          "name": "MAN",
+          "sub": "Manchester",
+          "label": "right"
+        },
+        {
+          "kind": "photo",
+          "at": "LIS",
+          "photo": "lisbon",
+          "name": "Lisbon"
+        },
+        {
+          "kind": "photo",
+          "at": "VLC",
+          "photo": "valencia",
+          "name": "Valencia"
+        },
+        {
+          "kind": "plain",
+          "at": "OPO",
+          "name": "Porto",
+          "label": "left"
+        }
+      ]
+    },
+    "lisbon-chosen": {
+      "view": {
+        "bounds": [
+          [
+            -11,
+            34.5
+          ],
+          [
+            16.5,
+            55.5
+          ]
+        ]
+      },
+      "arcs": [
+        {
+          "id": "lis",
+          "style": "solid"
+        },
+        {
+          "id": "vlc",
+          "style": "faint"
+        },
+        {
+          "id": "mla",
+          "style": "faint"
+        }
+      ],
+      "plane": {
+        "arc": "lis",
+        "at": 0.92
+      },
+      "pins": [
+        {
+          "kind": "airport",
+          "at": "MAN",
+          "name": "MAN",
+          "sub": "Manchester",
+          "label": "right"
+        },
+        {
+          "kind": "photo",
+          "at": "LIS",
+          "photo": "lisbon",
+          "name": "Lisbon"
+        },
+        {
+          "kind": "photo",
+          "at": "VLC",
+          "photo": "valencia",
+          "name": "Valencia",
+          "small": true
+        },
+        {
+          "kind": "photo",
+          "at": "MLA",
+          "photo": "valletta",
+          "name": "Valletta",
+          "small": true
+        }
+      ]
+    },
+    "lisbon-city": {
+      "view": {
+        "center": "LIS",
+        "zoom": 11.6
+      },
+      "pins": [
+        {
+          "kind": "photo",
+          "at": "LIS",
+          "photo": "lisbon",
+          "name": "Lisbon"
+        }
+      ],
+      "hideLabels": [
+        "Lisbon",
+        "Madalena"
+      ]
+    },
+    "stay-alfama": {
+      "view": {
+        "center": "HOTEL_ALFAMA",
+        "zoom": 15.6
+      },
+      "pins": [
+        {
+          "kind": "hotel",
+          "at": "HOTEL_ALFAMA",
+          "name": "Sample Hotel Alfama"
+        }
+      ]
+    },
+    "stay-belem": {
+      "view": {
+        "center": "HOTEL_BELEM",
+        "zoom": 15.6
+      },
+      "pins": [
+        {
+          "kind": "hotel",
+          "at": "HOTEL_BELEM",
+          "name": "Sample Hotel Belém"
+        }
+      ]
+    },
+    "stay-skipped": {
+      "view": {
+        "center": "LIS",
+        "zoom": 13.2
+      },
+      "pins": [
+        {
+          "kind": "centre",
+          "at": "LIS",
+          "name": "Centre of Lisbon"
+        }
+      ],
+      "hideLabels": [
+        "Lisbon"
+      ]
+    },
+    "day1": {
+      "view": {
+        "bounds": [
+          [
+            -9.137,
+            38.709
+          ],
+          [
+            -9.1235,
+            38.7165
+          ]
+        ]
+      },
+      "routes": [
+        {
+          "points": [
+            "HOTEL_ALFAMA",
+            "CASTELO",
+            "SANTA_LUZIA"
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "kind": "hotel",
+          "at": "HOTEL_ALFAMA",
+          "name": "Sample Hotel Alfama",
+          "label": "below"
+        },
+        {
+          "kind": "stop",
+          "n": 1,
+          "at": "CASTELO",
+          "name": "Castelo de São Jorge",
+          "label": "above"
+        },
+        {
+          "kind": "stop",
+          "n": 2,
+          "at": "SANTA_LUZIA",
+          "name": "Miradouro de Santa Luzia",
+          "label": "right"
+        }
+      ],
+      "hideLabels": [
+        "Lisbon"
+      ]
+    },
+    "shared": {
+      "view": {
+        "bounds": [
+          [
+            -9.137,
+            38.709
+          ],
+          [
+            -9.1235,
+            38.7165
+          ]
+        ]
+      },
+      "routes": [
+        {
+          "points": [
+            "HOTEL_ALFAMA",
+            "CASTELO",
+            "SANTA_LUZIA"
+          ]
+        }
+      ],
+      "pins": [
+        {
+          "kind": "hotel",
+          "at": "HOTEL_ALFAMA",
+          "name": "Sample Hotel Alfama",
+          "label": "below"
+        },
+        {
+          "kind": "stop",
+          "n": 1,
+          "at": "CASTELO",
+          "name": "Castelo de São Jorge",
+          "label": "above"
+        },
+        {
+          "kind": "stop",
+          "n": 2,
+          "at": "SANTA_LUZIA",
+          "name": "Miradouro de Santa Luzia",
+          "label": "right"
+        }
+      ],
+      "hideLabels": [
+        "Lisbon"
+      ]
+    }
+  }
+}

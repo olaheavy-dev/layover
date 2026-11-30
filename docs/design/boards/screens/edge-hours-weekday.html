@@ -61,7 +61,17 @@
       </form>
     </section>
 
-<main class="canvas panel" id="top" aria-label="Your trip"><div class="canvas__inner">
+    <!-- Map: the base of the trip screen (sample image of the real map; see ../maps/) -->
+    <div class="trip-map" role="region" aria-label="Map of your trip">
+      <picture><source media="(max-width: 79.99rem)" srcset="../maps/lisbon-chosen-390.jpg"><img src="../maps/lisbon-chosen-1440.jpg" alt="Map of Portugal and the UK. A solid line runs from Manchester to Lisbon, with a plane resting near Lisbon. Fainter lines run to Valencia and Valletta."></picture>
+      <p class="trip-map__note">The line is not the flight path.</p>
+      <p class="trip-map__credit">© OpenMapTiles © OpenStreetMap contributors</p>
+      <button class="btn btn--secondary trip-map__open" type="button" hidden>Open your trip</button>
+    </div>
+
+<main class="canvas panel" id="top" aria-label="Your trip">
+      <button class="panel__close" type="button" aria-label="Close the trip panel">×</button>
+<div class="canvas__inner">
         <section class="section" id="brief" aria-labelledby="brief-title">
           <div class="fold">
             <h2 class="fold__title" id="brief-title">Brief</h2>

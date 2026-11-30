@@ -48,6 +48,27 @@ GOOD_PAGE = f"""<!doctype html>
 """
 
 
+MAP_PATH = "docs/design/boards/maps/lisbon-1440.jpg"
+CREDIT = '<p class="trip-map__credit">\u00a9 OpenMapTiles \u00a9 OpenStreetMap contributors</p>'
+MAP_IMG = '<img src="../maps/lisbon-1440.jpg" alt="Map of your trip to Lisbon">'
+
+
+def trip_screen(inner: str) -> str:
+    return GOOD_PAGE.replace("<svg>", f'<div class="app workspace">{inner}</div><svg>')
+
+
+def trip_map(img: str = MAP_IMG, credit: str = CREDIT) -> str:
+    return f'<div class="trip-map" aria-label="Map of your trip">{img}{credit}</div>'
+
+
+SCREEN_NO_MAP = trip_screen("<p>Plan</p>")
+SCREEN_MAP_NO_ALT = trip_screen(trip_map(img='<img src="../maps/lisbon-1440.jpg" alt="">'))
+SCREEN_MAP_NO_CREDIT = trip_screen(trip_map(credit='<p class="trip-map__credit">\u00a9 OpenMapTiles</p>'))
+SCREEN_TWO_MAPS = trip_screen(trip_map() + trip_map())
+SCREEN_GOOD_MAP = trip_screen(trip_map())
+SCREEN_WELCOME = GOOD_PAGE
+
+
 class Boards(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -74,6 +95,97 @@ class Boards(unittest.TestCase):
     def page(self, text: str, name: str = "welcome.html") -> list[str]:
         self.write(f"docs/design/boards/{name}", text)
         return cb.problems(self.root)
+
+    # Trip screens open on a map (issue #165)
+
+    def screen(self, text: str) -> list[str]:
+        self.write("docs/assets/README.md", REG_HEAD + reg_row(MAP_PATH, "OpenMapTiles", "ODbL"))
+        self.write(MAP_PATH, "x")
+        return self.page(text, "screens/trip.html")
+
+    def test_trip_screen_without_trip_map_fails(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: has no trip map", self.screen(SCREEN_NO_MAP))
+
+    def test_trip_map_image_without_alt_fails(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text",
+                      self.screen(SCREEN_MAP_NO_ALT))
+
+    def test_trip_map_without_credit_fails(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit",
+                      self.screen(SCREEN_MAP_NO_CREDIT))
+
+    def test_two_trip_maps_fail(self) -> None:
+        self.assertIn("docs/design/boards/screens/trip.html: has 2 trip maps", self.screen(SCREEN_TWO_MAPS))
+
+    def test_trip_screen_with_map_alt_and_credit_passes(self) -> None:
+        self.assertEqual([], self.screen(SCREEN_GOOD_MAP))
+
+    def test_self_closing_trip_map_image_passes(self) -> None:
+        page = trip_screen(trip_map(img='<img src="../maps/lisbon-1440.jpg" alt="Map of your trip" />'))
+        self.assertEqual([], self.screen(page))
+
+    def test_hidden_trip_map_credit_fails(self) -> None:
+        for hidden in ('<p hidden>\u00a9 OpenStreetMap</p>', '<p style="display:none">OpenStreetMap</p>',
+                       '<script>OpenStreetMap</script>', '<style>.x::after{content:"OpenStreetMap"}</style>'):
+            with self.subTest(hidden=hidden):
+                found = self.screen(trip_screen(trip_map(credit=hidden)))
+                self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit", found)
+
+    def test_trip_map_with_note_credit_and_hidden_button_passes(self) -> None:
+        inner = ('<div class="trip-map" aria-label="Map of your trip">' + MAP_IMG
+                 + '<p class="trip-map__note">Lisbon</p>' + CREDIT
+                 + '<button class="btn" type="button" hidden>Open your trip</button></div>')
+        self.assertEqual([], self.screen(trip_screen(inner)))
+
+    def test_failed_trip_map_without_image_passes(self) -> None:
+        failed = '<p class="trip-map__failed">The map could not load.</p>'
+        page = trip_screen(trip_map(img=failed))
+        self.assertEqual([], self.screen(page))
+
+    def test_failed_trip_map_without_credit_fails(self) -> None:
+        failed = '<p class="trip-map__failed">The map could not load.</p>'
+        found = self.screen(trip_screen(trip_map(img=failed, credit="")))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit", found)
+
+    def test_failed_trip_map_with_empty_message_fails(self) -> None:
+        found = self.screen(trip_screen(trip_map(img='<p class="trip-map__failed"></p>')))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", found)
+
+    def test_trip_map_with_only_openstreetmap_credit_fails(self) -> None:
+        only = '<p class="trip-map__credit">\u00a9 OpenStreetMap contributors</p>'
+        found = self.screen(trip_screen(trip_map(credit=only)))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenMapTiles credit", found)
+
+    def test_failed_trip_map_with_places_credit_passes(self) -> None:
+        failed = '<p class="trip-map__failed">The map could not load.</p>'
+        places = '<p class="trip-map__credit">Places from OpenStreetMap</p>'
+        self.assertEqual([], self.screen(trip_screen(trip_map(img=failed, credit=places))))
+
+    def test_trip_map_picture_with_alt_passes(self) -> None:
+        picture = ('<picture><source media="(max-width: 79.99rem)" srcset="../maps/lisbon-1440.jpg">'
+                   '<img src="../maps/lisbon-1440.jpg" alt="Map of your trip"></picture>')
+        self.assertEqual([], self.screen(trip_screen(trip_map(img=picture))))
+
+    def test_trip_map_with_two_pictures_needs_alt_on_each(self) -> None:
+        # The shared trip's banner holds a flight picture and a route picture in one trip map.
+        flight = '<picture><img src="../maps/lisbon-chosen-1440.jpg" alt="Map of the flight"></picture>'
+        route = '<picture><img src="../maps/shared-1440.jpg" alt="{alt}"></picture>'
+        good = trip_screen(trip_map(img=flight + route.format(alt="Map of the route")))
+        self.assertEqual([], self.screen(good))
+        bad = trip_screen(trip_map(img=flight + route.format(alt="")))
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", self.screen(bad))
+
+    def test_trip_map_outside_workspace_needs_alt_and_credit(self) -> None:
+        # A screen with a .trip-map but no .workspace (the shared copy) is held to the same credit and alt rules.
+        bare = GOOD_PAGE.replace("<svg>", f"{trip_map(img='<img src=\"../maps/lisbon-1440.jpg\" alt=\"\">', credit='')}<svg>")
+        found = self.screen(bare)
+        self.assertIn("docs/design/boards/screens/trip.html: trip map image has no alt text", found)
+        self.assertIn("docs/design/boards/screens/trip.html: trip map has no OpenStreetMap credit", found)
+        good = GOOD_PAGE.replace("<svg>", f"{trip_map()}<svg>")
+        self.assertEqual([], self.screen(good))
+
+    def test_screen_without_workspace_needs_no_map(self) -> None:
+        self.assertEqual([], self.screen(SCREEN_WELCOME))
 
     # Passing cases
 

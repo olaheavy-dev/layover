@@ -56,7 +56,17 @@
       </form>
     </section>
 
-<main class="canvas panel" id="top" aria-label="Your trip"><div class="canvas__inner">
+    <!-- Map: the base of the trip screen (sample image of the real map; see ../maps/) -->
+    <div class="trip-map" role="region" aria-label="Map of your trip">
+      <picture><source media="(max-width: 79.99rem)" srcset="../maps/lisbon-chosen-390.jpg"><img src="../maps/lisbon-chosen-1440.jpg" alt="Map of Portugal and the UK. A solid line runs from Manchester to Lisbon, with a plane resting near Lisbon. Fainter lines run to Valencia and Valletta."></picture>
+      <p class="trip-map__note">The line is not the flight path.</p>
+      <p class="trip-map__credit">© OpenMapTiles © OpenStreetMap contributors</p>
+      <button class="btn btn--secondary trip-map__open" type="button" hidden>Open your trip</button>
+    </div>
+
+<main class="canvas panel" id="top" aria-label="Your trip">
+      <button class="panel__close" type="button" aria-label="Close the trip panel">×</button>
+<div class="canvas__inner">
         <section class="section" id="brief" aria-labelledby="brief-title">
           <div class="fold">
             <h2 class="fold__title" id="brief-title">Brief</h2>
@@ -73,11 +83,13 @@
           </div>
         </section>
         <section class="section section--lead" id="money" aria-labelledby="money-title"><article class="widget w-money" aria-labelledby="money-title">
-            <div class="widget__head"><span class="widget__icon"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" /><path d="M15 6h1v4" /><path d="m6.134 14.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></svg></span><div class="widget__titles"><span class="eyebrow">Spending</span><h3 class="widget__title" id="money-title">Money</h3></div></div>
-            <div class="widget__body">
-              <p class="edge-gbp">This place uses pounds sterling, so there is no exchange rate to show.</p>
+            <div class="fact-row">
+              <div class="fact-row__label"><span class="widget__icon"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" /><path d="M15 6h1v4" /><path d="m6.134 14.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></svg></span><div class="widget__titles"><span class="eyebrow">Spending</span><h3 class="widget__title" id="money-title">Money</h3></div></div>
+              <div class="fact-row__value">
+                <p class="edge-gbp">This place uses pounds sterling, so there is no exchange rate to show.</p>
+              </div>
             </div>
-          </article></section>
+            </article></section>
       </div></main>
 
   </div>

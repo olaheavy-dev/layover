@@ -3,7 +3,7 @@
 
 /* ---------- Page screens: one column, no chat ---------- */
 .app--page { grid-template-rows: auto auto minmax(0, 1fr); }
-@media (min-width: 64rem) { .app--page { grid-template-rows: auto minmax(0, 1fr); } }
+@media (min-width: 80rem) { .app--page { grid-template-rows: auto minmax(0, 1fr); } }
 .subbar--only { justify-content: flex-end; }
 .canvas.page { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
 
@@ -21,6 +21,27 @@
 .shared-head__line { max-width: 40rem; color: var(--color-text-secondary); }
 .shared-head__act { margin-top: var(--space-2); }
 @media (min-width: 40rem) { .shared-head__title { font-size: var(--font-size-3xl); } }
+
+/* The shared trip's map is a banner at the top of the page: the flight picture and the route picture, stacked on a phone (flight first) and side by side from 40rem. */
+.canvas.page > .trip-map { display: block; position: relative; overflow: hidden; background: var(--color-bg-tertiary); }
+.canvas.page > .trip-map > .trip-map__pair { display: grid; grid-template-columns: 1fr; gap: var(--space-1); }
+.trip-map__view { position: relative; margin: 0; height: 20rem; overflow: hidden; }
+.trip-map__view > picture { display: block; height: 100%; }
+.trip-map__view > picture > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
+.trip-map__view:first-child > picture > img { object-position: 50% 8%; }
+.trip-map__view .trip-map__note { top: var(--space-2); bottom: auto; left: var(--space-2); right: var(--space-2); max-width: none; }
+.canvas.page > .trip-map .trip-map__credit { top: auto; bottom: var(--space-2); right: var(--space-2); max-width: calc(100% - 2 * var(--space-2)); }
+@media (min-width: 40rem) {
+  .canvas.page > .trip-map {
+    width: min(100% - 2 * var(--space-6), var(--max-width-canvas));
+    margin: var(--space-4) auto 0;
+    border-radius: var(--border-radius-lg);
+  }
+  .canvas.page > .trip-map > .trip-map__pair { grid-template-columns: 1fr 1fr; }
+  .trip-map__view { height: 28rem; }
+  .trip-map__view > picture > img, .trip-map__view:first-child > picture > img { object-position: 100% 50%; }
+  .trip-map__view:last-child > picture > img { object-position: 50% 50%; }
+}
 
 /* ---------- Notice in the chat (limit reached) ---------- */
 .notice { display: flex; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-status-warning); border-radius: var(--border-radius-md); background: var(--color-bg-secondary); line-height: var(--line-height-snug); }

@@ -5,7 +5,7 @@
     var canvas = document.querySelector(".canvas");
     var section = document.getElementById("booking");
     var index = document.querySelector(".section-index");
-    if (!canvas || !section || !index || !window.matchMedia("(max-width: 63.99rem)").matches) { return; }
+    if (!canvas || !section || !index || !window.matchMedia("(max-width: 79.99rem)").matches) { return; }
     canvas.scrollTo({ top: section.offsetTop - index.offsetHeight, behavior: "instant" });
   }
   window.addEventListener("load", function () {

@@ -48,6 +48,7 @@
         <li class="idx__item"><span class="idx__no">15</span><div><h3 class="idx__name"><a href="widgets-proposed.html">Proposed widgets</a></h3><p class="idx__group">Widgets: proposed (#26)</p><p class="idx__states">Four proposed kinds (public holidays, time difference, fares to anywhere, transport to the airport), each in its loading, error, Not known and empty states, with their compact cards.</p></div></li>
         <li class="idx__item"><span class="idx__no">16</span><div><h3 class="idx__name"><a href="logo.html">The Layover logo</a></h3><p class="idx__group">Logo</p><p class="idx__states">The chosen suitcase mark: the lockup, the mark and its small form, one colour, clear space and smallest size, in both themes.</p></div></li>
         <li class="idx__item"><span class="idx__no">17</span><div><h3 class="idx__name"><a href="illustration-guide.html">Illustration guide: isometric</a></h3><p class="idx__group">Illustration guide</p><p class="idx__states">The rules for the chosen isometric style: grid, shapes, light and colour, line, the cast, scale on a phone, accessibility and honesty.</p></div></li>
+        <li class="idx__item"><span class="idx__no">18</span><div><h3 class="idx__name"><a href="map-first.html">The map-first trip, new states</a></h3><p class="idx__group">Map-first states (map-first)</p><p class="idx__states">Seven states: the trip panel closed; the map could not load (the places as a list with links, the line and routes as text); no airport given (no arc, no strip); the cheapest-day strip with one date Not known; a month only (no strip, with the chat offer); a day route with a stop that has no position; reduced motion.</p></div></li>
         </ol>
       </section>
 
@@ -75,6 +76,13 @@
 <tr><td>How Layover works (“no evaluation results yet”)</td><td><a href="pages.html">Pages outside the trip</a> states 2 and 3</td><td>Drawn</td></tr>
 <tr><td>Link not found</td><td><a href="pages.html">Pages outside the trip</a> state 4</td><td>Drawn</td></tr>
 <tr><td>Limit reached (wording with no figures)</td><td><a href="pages.html">Pages outside the trip</a> state 5</td><td>Drawn</td></tr>
+<tr><td>Panel closed, with “Open your trip”</td><td><a href="map-first.html">The map-first trip</a> state 1</td><td>Drawn</td></tr>
+<tr><td>The map cannot load (places as a list with links, the line and routes as text)</td><td><a href="map-first.html">The map-first trip</a> state 2</td><td>Drawn</td></tr>
+<tr><td>No airport given (no arc, no strip)</td><td><a href="map-first.html">The map-first trip</a> state 3</td><td>Drawn</td></tr>
+<tr><td>Dates given: the cheapest-day strip, with a “Not known” date</td><td><a href="map-first.html">The map-first trip</a> state 4</td><td>Drawn</td></tr>
+<tr><td>A month only (no strip, with the chat offer)</td><td><a href="map-first.html">The map-first trip</a> state 5</td><td>Drawn</td></tr>
+<tr><td>A day route with a stop that has no coordinates</td><td><a href="map-first.html">The map-first trip</a> state 6</td><td>Drawn</td></tr>
+<tr><td>Reduced motion (the plane at the end)</td><td><a href="map-first.html">The map-first trip</a> state 7</td><td>Drawn</td></tr>
 <tr><td>Welcome mood scenes (plan item; prompts in <code>mood-scene-prompts.md</code>)</td><td>None yet</td><td><strong class="idx__gap">Gap</strong> Waits for the owner’s images. The welcome board says so.</td></tr>
             </tbody>
           </table>
@@ -90,14 +98,14 @@
             <tbody>
 <tr><td><code>brief_summary</code></td><td><a href="widgets-journey.html">Journey widgets</a></td><td>Loading; waiting for confirmation; editing a chip; confirmed; folded row</td><td>Empty, Error and Not known: not applicable</td></tr>
 <tr><td><code>comparison_table</code></td><td><a href="widgets-journey.html">Journey widgets</a>; <a href="compare.html">Comparing</a></td><td>Loading; filled with a “Not known” row; no place fits; one card failed; a swapped place; chosen and folded; phone cards in a scroll</td><td>Complete</td></tr>
-<tr><td><code>fare_card</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled (Cached); an older fare; loading; error; Not known</td><td>Empty: not applicable</td></tr>
+<tr><td><code>fare_card</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled (Cached, a month only); an older fare; loading; error; Not known; with exact dates, the cheapest-day strip (one date Not known; fewer than two known, so no “Lowest”)</td><td>Empty: not applicable</td></tr>
 <tr><td><code>climate_chart</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled; table alternative; one series Not known; loading; error</td><td>Empty: not applicable</td></tr>
 <tr><td><code>sea_conditions</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled; loading; error; Not known; inland place (a dashed note, no card)</td><td>Empty: not applicable</td></tr>
 <tr><td><code>daylight</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled; loading; error; Not known</td><td>Empty: not applicable</td></tr>
 <tr><td><code>money</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled; a conversion of an amount; loading; error; Not known (currency not covered)</td><td>Empty: not applicable</td></tr>
 <tr><td><code>advice_card</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled (Cached, with the FCDO date); loading; error (link still shows); Not known (no FCDO page)</td><td>Empty: not applicable</td></tr>
 <tr><td><code>place_intro</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled (Wikivoyage); Fallback (Wikipedia); loading; error; Not known</td><td>Empty: not applicable</td></tr>
-<tr><td><code>map</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled; place centre only; loading; error (a list of places)</td><td>Not known and Empty: not applicable</td></tr>
+<tr><td><code>map</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Loading; error (a list of places, the map’s fallback). The map itself is the base of every trip screen: <a href="map-first.html">The map-first trip</a></td><td>Not known and Empty: not applicable</td></tr>
 <tr><td><code>itinerary_day</code></td><td><a href="widgets-journey.html">Journey widgets</a></td><td>Loading; filled; one stop’s opening times Not known; too few places (Empty); error with “Try again”; days from the centre; rebuilt after a hotel change</td><td>Complete</td></tr>
 <tr><td><code>hotel_list</code></td><td><a href="widgets-journey.html">Journey widgets</a></td><td>Loading; filled with “Not known” rows; Empty (none tagged); error with “Try again” and “Skip”; chosen; skipped; changed</td><td>Complete</td></tr>
 <tr><td><code>cost_estimate</code></td><td><a href="widgets-place.html">Place widgets</a></td><td>Filled; over budget in words; partial (a line Unavailable); “Not known” lines; loading</td><td>Complete</td></tr>

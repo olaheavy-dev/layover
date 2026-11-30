@@ -24,7 +24,7 @@ Already in place, reused as they are: `tokens.css` (both themes), `sample-data.m
 
 Every `kind` with every state in the [state table](../brief.md#widget-states) that is not "not applicable", plus the extra states, at canvas width and phone width, in both themes.
 
-- [x] **Place widgets**: `fare_card`, `cost_estimate`, `advice_card`, `climate_chart` (with its table alternative), `money`, `sea_conditions`, `daylight`, `place_intro` (with Fallback) and `map` (the drawn sample map). Covers: filled, loading, error (Unavailable), not known, and each kind's extra states. _Reuses: the widget card and source label._
+- [x] **Place widgets**: `fare_card`, `cost_estimate`, `advice_card`, `climate_chart` (with its table alternative), `money`, `sea_conditions`, `daylight`, `place_intro` (with Fallback) and `map` (drawn then as a sample map; since #165 it is the base map, see "Map-first trip" below). Covers: filled, loading, error (Unavailable), not known, and each kind's extra states. _Reuses: the widget card and source label._
 - [x] **Journey widgets**: `brief_summary`, `comparison_table` (including the phone cards in a horizontal scroll), `hotel_list`, `itinerary_day`, `booking_approval`, `web_results` and `not_known`, plus the phone compact card in the chat. Covers: every state in the table, including empty, the folded rows and every booking state.
 - [x] **Proposals for the kinds without a `kind`** ([#26](https://github.com/olaheavy-dev/layover/issues/26)): local holidays, the time difference, fares "to anywhere" and TfL journeys, each drawn as a widget with its source label. The figures they need are added to `sample-data.md` first. Plan 1 fixes the schemas.
 
@@ -43,6 +43,16 @@ Each screen follows the checklist in [#28](https://github.com/olaheavy-dev/layov
 - [x] **Chat-only replies and interruptions**: `web_results` in the chat; "I can't help with that yet"; the `not_travel` decline; lost connection with "Try again"; the "New trip" confirmation; the "Share trip" step.
 - [x] **Phone and navigation**: Chat and Trip tabs, the Trip tab badge, compact widget cards, the sideways section index; folded sections and the section index on desktop. Part drawn: the long chat (grouped checks, "Jump to latest"), the trip strip, the compact cards and the "3 new" badge are on `trip-lisbon-chat.html`. Drawn on `phone-nav.html` (the badge, the sideways index, two folded states on desktop).
 - [x] **Pages outside the trip**: the shared trip (`/s/{share_id}`) with "as of" dates; How Layover works with "no evaluation results yet"; link not found; limit reached, with wording that needs no figure. Drawn on `pages.html`.
+
+## Map-first trip (#165)
+
+The trip screen opens on a map with the trip in a panel over it ([spec](../../superpowers/specs/2026-11-29-map-first-trip-design.md); owner, 29 Nov 2026: "this design is much better").
+
+- [x] **Real map pictures** of OpenFreeMap's Liberty style, each registered in `docs/assets/README.md` with its credit; kept after the terms question (owner: "Accept as is").
+- [x] **The trip screens rebuilt:** the map as the base, the panel with rows for one-figure facts, the section index at the top of the panel, the phone sheet.
+- [x] **New states:** panel open and closed; the map can't load; no airport (no arc); Compare with no place chosen (three arcs); dates given (the strip, with a "Not known" date); a month only (no strip, with the chat offer); a day route with a stop that has no coordinates; the hotel skipped (centre pin); reduced motion.
+- [x] **Checks:** `tools/check_boards.py` and the contrast check cover the new pages.
+- [x] **Documents:** the brief, the information architecture and the register match the boards.
 
 ## Review and handover
 

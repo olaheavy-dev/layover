@@ -24,6 +24,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+- **#165, the map-first trip screen:** in review in PR #169 (branch `docs/map-first-trip`). The boards, sample data, map pictures, brief, information architecture and register change to the map-first design (owner, 29 Nov 2026: "this design is much better"; the 18 map screenshots are kept: "Accept as is"). The owner reviews the new wording (the arc note, the strip's "Lowest" and "Not known" wording, and "8 facts ready").
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -86,6 +87,8 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
+0. **Map-first trip (#165):** PR #169 is open with `@codex review` requested. After it merges, #93 builds the real map with MapLibre and OpenFreeMap (Liberty, with `poi_r1`, `poi_r7`, `poi_r20` and `building-3d` off), and #115 and #116 add the contract fields for the arc, the strip and the routes.
+0b. **Build the map-first layout in the website (#166, with #93):** risk: #156 (PR C, website chat) may build the old canvas. Check its plan against the map-first boards before it starts, so it does not build a layout that #166 then replaces. Also noticed in #165: #167 (`.gitignore` lacks `__pycache__`) and #168 (board pages scroll sideways at 390 px).
 1. **Build step 2, PR B (#155, backend core) and PR C (#156, website chat)**, in parallel ([plan](../superpowers/plans/2026-11-29-build-step-2.md), Tasks 6 to 14). Before PR B's Task 6, the owner chooses the cited source for city groups ("Any London airport"); before Task 9's first model call, the owner accepts Anthropic's terms and the plan's monthly $20 check is built (the template's budget is per day). PR B adds the `trip_created` event (Task 11), so a declined first message creates no trip. Then PR D (#157, web search and MCP; needs a label for web results first) and PR E (#158), then the gate.
 2. **Step 2: check the full trace.** The first step with a database route checks that one Aspire trace runs from the website through the backend to PostgreSQL (register, 22 Nov 2026).
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
