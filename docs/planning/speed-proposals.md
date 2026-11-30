@@ -1,10 +1,10 @@
 # Ways to move faster (proposals)
 
-Written on 30 Nov 2026, after a session that fixed #170 and #173 and decided the city-group source. Nothing here is adopted yet. Each proposal says whether it needs the owner's decision; proposals 2 to 4 need it for unattended ticket batches, where decision 0015 says to build one issue at a time. A rule change follows rule 8 of `AGENTS.md` (a prompt window, then a register line or decision record). Process changes for every project belong in [agent-workflows](https://github.com/olaheavy-dev/agent-workflows) as `process` issues; the agent sandbox can't reach that repository, so the owner copies them there (owner to-do in `status.md`).
+Written on 30 Nov 2026, after a session that fixed #170 and #173 and decided the city-group source. Nothing here is adopted yet. Each proposal says whether it needs the owner's decision; proposals 2 to 4 need it for unattended ticket batches, where decision 0015 says to build one issue at a time. A rule change follows rule 8 of `AGENTS.md` (a prompt window, then a register line or decision record). Process changes for every project belong in [agent-workflows](https://github.com/olaheavy-dev/agent-workflows) as `process` issues; the points here are on agent-workflows #73.
 
 ## Where the time went on 30 Nov 2026
 
-These are observations from that one session, measured in the agent sandbox (2 CPUs).
+These are observations from that one session in the agent sandbox, taken from the session's own command timings and its PRs.
 
 | What | Time | Why it repeated |
 |---|---|---|
@@ -13,9 +13,9 @@ These are observations from that one session, measured in the agent sandbox (2 C
 | Work done one item at a time | — | One ticket, its review and its PR, then the next |
 | Rework | one full check-and-review round each | A merge conflict with `main` (#172), a lint error, a wrong PR title (#176) and a claim without a source that Codex caught (#175) |
 
-## The limit: two heavy-work slots
+## The limit: shared heavy-work slots
 
-The server has two heavy-work slots shared by all sandboxes (`/etc/claude-code/CLAUDE.md`). `make`, `docker build` and `docker compose up` wait for a free slot. So at most two agents can run `make check` at once; a third waits. Codex reviews and CI run on GitHub and don't use a slot.
+The agent sandbox lets only a small number of heavy commands (`make`, `docker build`, `docker compose up`) run at once across all sandboxes; the others wait for a free slot. So only a few agents can run `make check` at the same time; more just wait. Codex reviews and CI run on GitHub and don't use a slot.
 
 ## Proposals
 
@@ -28,7 +28,7 @@ The server has two heavy-work slots shared by all sandboxes (`/etc/claude-code/C
 
 ### 2. Run independent tickets in parallel, at most two at a time (owner decision for unattended batches)
 
-- **What:** one agent per ticket, each in its own git worktree (a second checkout of the repository on its own branch), so their files don't collide. At most two at once, because of the two heavy-work slots.
+- **What:** one agent per ticket, each in its own git worktree (a second checkout of the repository on its own branch), so their files don't collide. At most two at once, because of the shared heavy-work slots.
 - **Next use:** build step 2's PR B (#155, backend) and PR C (#156, website). The plan already says they run in parallel.
 - **Cost:** agent time rises with the number of agents.
 - **Rule:** fine in a session the owner directs (the build step 2 plan already runs PR B and PR C in parallel). In an unattended ticket batch it changes the rule "Build, one issue at a time" (`AGENTS.md`, decision [0015](../decisions/0015-unattended-ticket-batches.md)), so it needs the owner's decision first.
