@@ -47,8 +47,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 86 | #157 | Build 2 PR D: web search and MCP | Build 2 | Plan Tasks 15 to 17; after #155 |
 | 87 | #158 | Build 2 PR E: join, baseline and evaluations | Build 2 | Plan Tasks 18 to 21; after #156 and #157 |
 | 88 | #160 | Template: keep IDs out of problem instances, error logs and spans | Build 2 | `noticed` in #154; template candidate |
-| 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 2 | `noticed` in #154; template candidate |
+| 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 2 | `noticed` in #154; template candidate; point (4) fixed with #170 |
 | 90 | #162 | Trip store: test a concurrent resend with the same client message ID, with a barrier forcing overlap | Build 2 | `noticed` in #154 (Task 4's review) |
+| 91 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 2 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |

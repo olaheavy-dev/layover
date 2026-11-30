@@ -67,6 +67,7 @@ On the agent sandbox's 2-CPU server, two backend tests failed while CI passed. T
 - **The redaction timing tests** checked a fixed number of seconds. Now five tests in `test_llm_core_redaction.py` time a small input and one 16 times larger, and check the ratio (`grows_linearly`): under 32 passes, and 64 or more fails at once. Linear code measured 15 to 26 times, idle and with both CPUs busy; a simulated quadratic slowdown measured 172 to 177 times. A slowdown that stays linear (the same factor at every size) is no longer caught; #170 accepted that.
 - **The dropped-stream test** read the database while the background settle used the same connection, which broke the settle's savepoint. It now waits for the closing task before it reads.
 - Both files came from house-template-fastapi, so the PR is a template candidate.
+- New issue: #171 (the stop hook runs `make check-fast` in the current folder, so it fails from `backend/`; owner-only).
 
 ## The build step 1 gate (#106, merged in #112)
 
