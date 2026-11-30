@@ -77,10 +77,18 @@ async def test_a_stream_dropped_without_closing_still_settles(
 
     await read_one()
     gc.collect()
-    for _ in range(20):  # the finalizer's aclose runs as a task on the loop
-        await asyncio.sleep(0.01)
-        if (await rows(db_session))[0].status != "reserved":
+    before = asyncio.all_tasks()
+    # The finalizer's aclose runs as a new task on the loop, and the settle runs inside it. Wait
+    # for that task to end before reading: the settle and this test share one connection, so a
+    # read during the settle breaks its savepoint, and on a slow machine a fixed wait is too
+    # short (#170).
+    for _ in range(100):  # the loop creates the task on its next turn
+        await asyncio.sleep(0)
+        if closing := asyncio.all_tasks() - before:
             break
+    assert closing, "the dropped stream was never closed"
+    async with asyncio.timeout(5):
+        await asyncio.gather(*closing)
     [row] = await rows(db_session)
     assert row.status == "failed"
     assert row.cost_micro_usd == row.reserved_micro_usd
