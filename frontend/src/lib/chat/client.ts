@@ -1,0 +1,289 @@
+/**
+ * The chat client: sends the traveller's message to the backend's chat routes (through the
+ * website's own `/api` proxy) and reads the reply as an AG-UI event stream with `@ag-ui/client`.
+ *
+ * - `LayoverAgent` is AG-UI's `HttpAgent` with one change: the request body is the contract's
+ *   `ChatInput` (`{threadId?, runId, message: {id, content}}`), not AG-UI's `RunAgentInput`. The
+ *   server keeps the history, so the client sends only the new message (design §6a).
+ * - `chatReducer` turns the events into Layover's own messages: the traveller's text, and each
+ *   Layover reply as text and widgets in the order they arrived.
+ * - `useChat` ties the two together for a React component.
+ *
+ * Docs: AG-UI's events and HttpAgent (https://docs.ag-ui.com/concepts/events,
+ * https://docs.ag-ui.com/sdk/js/client/http-agent), read here from the installed package's own
+ * type definitions (`@ag-ui/client` 1.0.5, `dist/index.d.mts`), because the sandbox can't open
+ * docs.ag-ui.com.
+ */
+import { HttpAgent, type BaseEvent, type RunAgentInput } from "@ag-ui/client";
+import { useCallback, useEffect, useReducer, useRef } from "react";
+
+import type { components } from "@/lib/api/schema";
+
+export type ChatWidget = components["schemas"]["SampleWidget"]["widget"];
+
+export type ChatPart =
+  { type: "text"; id: string; text: string } | { type: "widget"; id: string; widget: ChatWidget };
+
+export type ChatMessage =
+  | { id: string; role: "traveller"; text: string; unsent?: boolean }
+  | { id: string; role: "layover"; parts: ChatPart[] };
+
+export type ChatStatus = "idle" | "sending" | "streaming" | "error";
+
+// Why the last run failed: the message never reached a run (`not_sent`), or the run started and
+// stopped before it finished (`unfinished`: a RUN_ERROR, or a stream that ended early).
+export type ChatFailure = "not_sent" | "unfinished";
+
+// The longest message the chat routes take (the contract's `UserMessage.content`, checked against
+// schemas/chat/chat-input.schema.json in contract.test.ts).
+export const MAX_MESSAGE_LENGTH = 4000;
+
+// The IDs the backend makes for trips (`create_trip`: 22 URL-safe characters). A `trip_created`
+// event with anything else is ignored: the ID goes into a URL.
+const TRIP_ID = /^[A-Za-z0-9_-]{22}$/;
+
+export function isTripId(value: unknown): value is string {
+  return typeof value === "string" && TRIP_ID.test(value);
+}
+
+export function chatUrl(tripId: string | null): string {
+  return tripId ? `/api/v1/trips/${encodeURIComponent(tripId)}/chat` : "/api/v1/chat";
+}
+
+/** AG-UI's HttpAgent, sending the contract's `ChatInput` instead of `RunAgentInput`. */
+export class LayoverAgent extends HttpAgent {
+  constructor(
+    private readonly tripId: string | null,
+    fetchFn?: (url: string, init: RequestInit) => Promise<Response>,
+  ) {
+    super({ url: chatUrl(tripId), ...(fetchFn ? { fetch: fetchFn } : {}) });
+  }
+
+  protected override requestInit(input: RunAgentInput): RequestInit {
+    const init = super.requestInit(input);
+    const message = input.messages.findLast((m) => m.role === "user");
+    if (!message || typeof message.content !== "string") {
+      throw new Error("LayoverAgent: a run needs the traveller's message");
+    }
+    // AbstractAgent always has a threadId (it makes one up), so the trip's own ID is used, and
+    // left out on a new trip's first message.
+    const body = {
+      ...(this.tripId ? { threadId: this.tripId } : {}),
+      runId: input.runId,
+      message: { id: message.id, content: message.content },
+    };
+    return { ...init, body: JSON.stringify(body) };
+  }
+}
+
+export type ChatState = {
+  messages: ChatMessage[];
+  status: ChatStatus;
+  failure: ChatFailure | null;
+  tripId: string | null;
+  // Set while a run is going: whether RUN_STARTED, RUN_FINISHED or RUN_ERROR has arrived.
+  run: { started: boolean; finished: boolean; errored: boolean; replyId: string } | null;
+};
+
+export type ChatAction =
+  | { type: "send"; message: { id: string; text: string }; replyId: string }
+  | { type: "event"; event: BaseEvent }
+  | { type: "ended"; error: boolean };
+
+export function initialChat(messages: ChatMessage[], tripId: string | null = null): ChatState {
+  return { messages, status: "idle", failure: null, tripId, run: null };
+}
+
+// The reply being written: the last message when it is this run's, otherwise a new one.
+function withReply(state: ChatState, change: (parts: ChatPart[]) => ChatPart[]): ChatState {
+  if (!state.run) return state;
+  const { replyId } = state.run;
+  const last = state.messages.at(-1);
+  if (last && last.role === "layover" && last.id === replyId) {
+    return {
+      ...state,
+      messages: [...state.messages.slice(0, -1), { ...last, parts: change(last.parts) }],
+    };
+  }
+  return {
+    ...state,
+    messages: [...state.messages, { id: replyId, role: "layover", parts: change([]) }],
+  };
+}
+
+function applyEvent(state: ChatState, event: BaseEvent): ChatState {
+  if (!state.run) return state;
+  const e = event as BaseEvent & Record<string, unknown>;
+  switch (event.type) {
+    case "RUN_STARTED":
+      return { ...state, status: "streaming", run: { ...state.run, started: true } };
+    case "RUN_FINISHED":
+      return { ...state, run: { ...state.run, finished: true } };
+    case "RUN_ERROR":
+      return { ...state, run: { ...state.run, errored: true } };
+    case "TEXT_MESSAGE_START": {
+      const id = String(e.messageId);
+      return withReply(state, (parts) =>
+        parts.some((part) => part.id === id) ? parts : [...parts, { type: "text", id, text: "" }],
+      );
+    }
+    case "TEXT_MESSAGE_CONTENT": {
+      const id = String(e.messageId);
+      const delta = typeof e.delta === "string" ? e.delta : "";
+      return withReply(state, (parts) =>
+        parts.some((part) => part.id === id)
+          ? parts.map((part) =>
+              part.id === id && part.type === "text" ? { ...part, text: part.text + delta } : part,
+            )
+          : [...parts, { type: "text", id, text: delta }],
+      );
+    }
+    case "ACTIVITY_SNAPSHOT": {
+      const id = String(e.messageId);
+      // The widget as the contract sends it: `content` is the widget and `activityType` its kind
+      // (the backend checks they match). A kind the website doesn't know shows Not known.
+      const widget = e.content as ChatWidget;
+      return withReply(state, (parts) =>
+        parts.some((part) => part.id === id)
+          ? parts.map((part) => (part.id === id ? { type: "widget", id, widget } : part))
+          : [...parts, { type: "widget", id, widget }],
+      );
+    }
+    case "CUSTOM": {
+      // A first message that creates a trip says so with `trip_created` (plan, Task 11). Only a
+      // new trip's run can name one; a trip never changes its ID.
+      const value = e.value as { tripId?: unknown } | undefined;
+      if (e.name === "trip_created" && state.tripId === null && isTripId(value?.tripId)) {
+        return { ...state, tripId: value.tripId };
+      }
+      return state;
+    }
+    default:
+      return state;
+  }
+}
+
+export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case "send": {
+      // "Try again" sends the same message again: it stays once, and the unfinished reply after
+      // it goes, since the new run writes the reply again.
+      const index = state.messages.findIndex(
+        (m) => m.role === "traveller" && m.id === action.message.id,
+      );
+      const kept =
+        index === -1
+          ? [
+              ...state.messages,
+              { id: action.message.id, role: "traveller" as const, text: action.message.text },
+            ]
+          : [
+              ...state.messages.slice(0, index),
+              { id: action.message.id, role: "traveller" as const, text: action.message.text },
+            ];
+      return {
+        ...state,
+        messages: kept,
+        status: "sending",
+        failure: null,
+        run: { started: false, finished: false, errored: false, replyId: action.replyId },
+      };
+    }
+    case "event":
+      return applyEvent(state, action.event);
+    case "ended": {
+      if (!state.run) return state;
+      const { started, finished, errored } = state.run;
+      if (finished && !errored && !action.error) {
+        return { ...state, status: "idle", failure: null, run: null };
+      }
+      if (!started) {
+        // Nothing reached a run: the traveller's message is marked as not sent.
+        const messages = state.messages.map((m, i) =>
+          i === state.messages.length - 1 && m.role === "traveller" ? { ...m, unsent: true } : m,
+        );
+        return { ...state, messages, status: "error", failure: "not_sent", run: null };
+      }
+      return { ...state, status: "error", failure: "unfinished", run: null };
+    }
+  }
+}
+
+export type UseChatOptions = {
+  initialMessages?: ChatMessage[];
+  // Tests pass their own fetch; the website uses the browser's.
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
+};
+
+export function useChat(tripId: string | null, options: UseChatOptions = {}) {
+  const [state, dispatch] = useReducer(
+    chatReducer,
+    initialChat(options.initialMessages ?? [], tripId),
+  );
+  // The latest state for callbacks, without making them change on every event.
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+  const running = useRef<LayoverAgent | null>(null);
+  const fetchFn = options.fetch;
+
+  // Leaving the page stops a run that is still going.
+  useEffect(() => () => running.current?.abortRun(), []);
+
+  const run = useCallback(
+    async (message: { id: string; text: string }) => {
+      if (running.current) return;
+      const agent = new LayoverAgent(latest.current.tripId, fetchFn);
+      running.current = agent;
+      agent.addMessage({ id: message.id, role: "user", content: message.text });
+      dispatch({ type: "send", message, replyId: crypto.randomUUID() });
+      let error = false;
+      try {
+        await agent.runAgent(
+          { runId: crypto.randomUUID() },
+          {
+            onEvent: ({ event }) => {
+              dispatch({ type: "event", event });
+            },
+            // A failed request (network, an error status) also rejects runAgent, caught below.
+            onRunFailed: () => {
+              error = true;
+            },
+          },
+        );
+      } catch {
+        error = true;
+      } finally {
+        running.current = null;
+        dispatch({ type: "ended", error });
+      }
+    },
+    [fetchFn],
+  );
+
+  const send = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || running.current) return;
+      await run({ id: crypto.randomUUID(), text: trimmed });
+    },
+    [run],
+  );
+
+  // Sends the last traveller message again, with the same id: the backend saves it once.
+  const retry = useCallback(async () => {
+    const last = latest.current.messages.findLast((m) => m.role === "traveller");
+    if (!last || last.role !== "traveller" || latest.current.status !== "error") return;
+    await run({ id: last.id, text: last.text });
+  }, [run]);
+
+  return {
+    messages: state.messages,
+    status: state.status,
+    failure: state.failure,
+    tripId: state.tripId,
+    send,
+    retry,
+  };
+}
