@@ -1,6 +1,6 @@
 # Information architecture: Layover
 
-Status: approved by the owner on 19 Nov 2026 ("Approve (Recommended)", prompt window). Issue [#25](https://github.com/olaheavy-dev/layover/issues/25). Amended on 20 Nov 2026 for the boards ([#31](https://github.com/olaheavy-dev/layover/issues/31)): one section order for the itinerary-only trip, and one place for pinned answers. It follows the approved [design brief](brief.md) and the [journey spec](../superpowers/specs/2026-11-19-layover-journey-design.md).
+Status: approved by the owner on 19 Nov 2026 ("Approve (Recommended)", prompt window). Issue [#25](https://github.com/olaheavy-dev/layover/issues/25). Amended on 20 Nov 2026 for the boards ([#31](https://github.com/olaheavy-dev/layover/issues/31)): one section order for the itinerary-only trip, and one place for pinned answers. Amended on 29 Nov 2026 for the map-first trip ([#165](https://github.com/olaheavy-dev/layover/issues/165); the owner's reason: "this design is much better"): the trip screen opens on a big map, with the trip in a panel over it. It follows the approved [design brief](brief.md) and the [journey spec](../superpowers/specs/2026-11-19-layover-journey-design.md).
 
 The owner's answers here come from prompt windows on 19 Nov 2026. They are quoted as chosen. The agent's own proposals are marked **(agent's call)**.
 
@@ -26,10 +26,11 @@ What each link stores:
 ## Navigation model
 
 - Primary navigation: none in the usual sense. Layover has one main task, so the top bar holds the logo (a link to `/`), the trip name, "Share trip" and "How it works".
-- Secondary navigation: the section index on the canvas. The owner chose "One scroll + section index (Recommended)". Sections stack in journey order, and a small sticky index jumps between them: Brief, Compare, the chosen place, Stay, Days, Booking. A section appears in the index only when it has content. The current section is bold and underlined, so colour is never the only cue.
+- Secondary navigation: the section index at the top of the trip panel. The owner chose "One scroll + section index (Recommended)". Sections stack in journey order, and a small sticky index jumps between them: Brief, Compare, the chosen place, Stay, Days, Booking. "Getting there" is the part of the chosen place that holds the fares and the arc; the boards show it as the label above the `fare_card`, not as an index entry **(agent's call)**. A section appears in the index only when it has content. The current section is bold and underlined, so colour is never the only cue.
+- The map and the index (29 Nov 2026): the map follows the section the traveller scrolls to or selects, as the table under "The map for each section" says. It never moves when new content arrives, and panning by hand pauses the following until the next selection.
 - Utility navigation: "How it works", and "New trip", which starts again at `/` after a confirmation inside the page.
-- Phone and tablet, below 1024 px **(agent's call)**: two tabs, Chat and Trip. The Trip tab shows a labelled badge, such as "3 new", when new content arrives. Once a trip exists, a trip strip sits above the message input on the Chat tab, with the place photo, the trip name, what is ready (for example "5 facts ready") and "View trip" (owner: "Trip strip + cards (Recommended)", 20 Nov 2026). The section index scrolls sideways at the top of the Trip tab.
-- Desktop, from 1024 px **(agent's call)**: the chat column on the left and the canvas on the right. Both scroll on their own.
+- Phone and tablet, below 1280 px (owner: "1280 px (Recommended)", 29 Nov 2026; it was 1024 px **(agent's call)** before): two tabs, Chat and Trip. The Trip tab is the map, with the trip in a sheet over it (see "The phone sheet"). It shows a labelled badge, such as "3 new", when new content arrives. Once a trip exists, a trip strip sits above the message input on the Chat tab, with the place photo, the trip name, what is ready (for example "5 facts ready") and "View trip" (owner: "Trip strip + cards (Recommended)", 20 Nov 2026). The section index scrolls sideways at the top of the Trip tab.
+- Desktop, from 1280 px: the chat column on the left, then the map, with the trip panel (26rem wide) floating over the left of the map. The chat and the panel scroll on their own. × closes the panel and leaves the map, and "Open your trip" opens it again; focus moves between the two (owner: "Open, can be closed (Recommended)").
 
 ## Content hierarchy
 
@@ -50,27 +51,46 @@ The chat column holds:
 3. Answers to side questions, inline.
 4. The message input, always visible.
 
-The canvas holds these sections, in journey order. Earlier sections fold to a short row when the traveller moves on:
+The canvas is the map with the trip panel over it. The panel holds these sections, in journey order. Earlier sections fold to a short row when the traveller moves on:
 
 1. Brief: the `brief_summary` widget, with Edit.
 2. Compare: the `comparison_table` widget. After the pick, it folds to a row such as "Compared 3 places: you chose Lisbon".
-3. The chosen place: photo and name first, then the key facts on the first screen (benchmark rule 10). The order is `fare_card`, `cost_estimate`, `advice_card`, `climate_chart`, `money`, then `sea_conditions`, `daylight`, `place_intro` and `map`. The places of `public_holidays` and `time_difference` (proposed for #26) in this order are set in the build step 3 plan.
+3. The chosen place: photo and name first, then the key facts on the first screen (benchmark rule 10). "Getting there" (the `fare_card` and its strip, with the airport arc on the map) comes first. The order is `fare_card`, `cost_estimate`, `advice_card`, `climate_chart`, `money`, then `sea_conditions`, `daylight` and `place_intro`. There is no `map` widget in this order: the map is the base of the screen, behind the panel. The places of `public_holidays` and `time_difference` (proposed for #26) in this order are set in the build step 3 plan.
 4. Stay: the `hotel_list` widget. The chosen hotel becomes the base for the days.
 5. Days: one `itinerary_day` widget for each day, built from the chosen hotel (spec §5, step 5).
 6. Booking: the `booking_approval` widget, with the sandbox label.
 
 Pinned answers: side answers that the traveller adds with "Add to trip" go at the end of the chosen place section, under the heading "Added from the chat". They have no index entry of their own, because they belong to the place **(agent's call, 20 Nov 2026, #31)**.
 
+One-figure facts are rows in the panel (owner: "Rows (Recommended)"): `cost_estimate`, `advice_card`, `money`, `daylight` and the weather headline. Rich widgets keep their structure without the card frame (agent's call).
+
+### The map for each section
+
+The map is the base of the trip screen. It follows the panel (spec, Rules 5 and 9, "Which arc is drawn"):
+
+| Section | What the map shows |
+|---|---|
+| Brief | The whole map of the first view. With a departure airport, no place yet, nothing is drawn |
+| Compare | Photo pins for the three compared places. With an airport, three arcs of equal weight. With no airport, no arc |
+| The chosen place, including "Getting there" | The map opens on the place, with one photo pin. After the choice, the chosen arc is solid and the others are faint. "Getting there" (see the chosen place above) is the airport arc, with its code and the caption that the line is not the flight path. With several airports ("Any London airport"), one arc from the airport of the cheapest cached fare shown, labelled with its code; the others are listed in the panel |
+| Stay | The hotel as an icon pin. When the hotel is skipped, a centre pin |
+| Days | Numbered pins for the stops, and a route line for each day with two or more stops, with the caption "the order of the stops, not a walking route". A stop with no coordinates is listed but not pinned, with a line saying so |
+| Booking | The map stays on the place |
+
+When the map can't load, the list of places with links stays, and the arc and the routes are given as text in the panel (spec, Rule 10).
+
 The order of the key facts is the agent's call. Cost and fares come first because the brief has a budget, and FCDO advice comes next because it can stop a trip.
 
 ### Shared trip (`/s/{share_id}`)
 
 1. A header: the trip name, "Shared trip, as of" a date, and a line saying that fares and advice can change.
-2. The same canvas sections as the working trip, read only, with no chat and no input.
+2. The map as a banner at the top, then the same canvas sections as the working trip, read only, with no chat and no input. The widgets keep their card look **(agent's call)**.
 3. Each fare and advice date stays as it was when the trip was shared, with its "as of" date.
 4. A "Plan your own trip" link to `/`.
 
 Budget and travellers on a shared trip: the "Share trip" step has a tick box "Include my budget and who's travelling", off by default. Without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
+
+The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling.
 
 ### How Layover works (`/how-it-works`)
 
@@ -164,11 +184,24 @@ The owner chose "Yes, one page (Recommended)":
 | Component | Used on | Differences |
 |---|---|---|
 | Top bar | Every screen | The shared trip has no "Share trip". "How it works" has no trip name |
-| Canvas and its section index | Working trip, shared trip | Shared: read only, with no Edit, Choose or Add actions |
-| Widgets | Chat (inline or compact), canvas, shared trip | On a phone, a widget that is also on the canvas shows in the chat as a compact card that opens it in the Trip tab. A widget that lives only in the chat (a side answer not added to the trip, or `web_results`) shows in full inline, so that it stays readable without the canvas |
+| Canvas, the map and its section index | Working trip, shared trip | Shared: read only, with no Edit, Choose or Add actions; the map is a banner at the top, with the home airport arc and the hotel pin as in the traveller's own view |
+| Rows | The trip panel (one-figure facts) | The chat's compact cards and the shared trip page keep their card look. The cost estimate keeps its source labels on its breakdown lines |
+| Widgets | Chat (inline or compact), the trip panel, shared trip | In the panel, rich widgets keep their structure without the card frame. Below 1280 px, a widget that is also on the canvas shows in the chat as a compact card that opens it in the Trip tab. A widget that lives only in the chat (a side answer not added to the trip, or `web_results`) shows in full inline, so that it stays readable without the canvas |
 | Source and age label | Every widget | The shared trip adds "as of" with the share date |
 | Chat column | Welcome, working trip | Welcome shows the example prompts |
+| Trip sheet | Below 1280 px, Trip tab | The trip panel's content in a sheet over the map: peek, half (the start) and full. It never covers the map credit. See "The phone sheet" |
 | Illustration | Welcome, empty states, errors, link not found | |
+
+## The phone sheet
+
+Owner: "A. Sheet over the map (Recommended)", 29 Nov 2026. Below 1280 px, the Trip tab is the map, and the trip slides up over it in three heights.
+
+- **Peek:** a slim bar with the trip name and "Open your trip". The map shows nearly in full.
+- **Half:** the start height. The section index and the first section show, and the map stays visible above.
+- **Full:** the sheet fills the screen. The map is behind it.
+- The traveller drags or taps the handle to move between heights, and a button does the same, so a keyboard works. Focus returns between "Open your trip" and × as on a wide screen.
+- The camera `padding` frames the view in the visible part of the map above the sheet. The sheet never covers the map credit.
+- The map moves only when the traveller scrolls the sheet or selects something, not when new content arrives (the "3 new" badge says it did).
 
 ## Content growth
 

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en-GB" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Board: the map-first trip, new states · Layover</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="boards.css">
+  <link rel="stylesheet" href="board.css">
+  <link rel="stylesheet" href="screens-journey.css">
+  <link rel="stylesheet" href="screens-place.css">
+  <script src="board.js" defer></script>
+</head>
+<body>
+  <p class="sample-pill board__sample">Sample data, not real</p>
+  <div class="board">
+    <header class="board__head">
+      <div class="board__intro">
+        <p class="board__kicker">Layover boards · The map-first trip, new states</p>
+        <h1 class="board__title">The map-first trip, new states</h1>
+        <p class="board__lead">Every trip screen opens on a map, with the trip in a panel over it (a sheet on a phone). These are the states that came with that change: the panel closed, the map that could not load, a trip with no airport, the cheapest-day strip, a month with no strip, a day route with a stop that has no position, and reduced motion. Every figure comes from the sample data file.</p>
+        <p class="board__lead">These boards show still pictures of the map, framed for 390 px and 1440 px. At widths in between, the picture is only cropped; the real map reframes itself so nothing sits under the trip panel or sheet.</p>
+      </div>
+      <div class="board__tools">
+        <div class="switch" role="group" aria-label="Theme of all frames"><button class="btn" type="button" data-theme-choice="light" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>Light</button><button class="btn" type="button" data-theme-choice="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg>Dark</button></div>
+      </div>
+    </header>
+
+    <div class="board__frames">
+      <article class="state" aria-labelledby="state-1">
+        <h2 class="state__title" id="state-1">1. The trip panel closed</h2>
+        <p class="state__line">The × on the panel closes it and leaves the map. “Open your trip” comes back at the bottom left of the map and opens the panel again. On a phone the sheet leaves and the map is all that shows on the Trip tab.</p>
+        <section aria-labelledby="desktop-label-1">
+          <span class="board__label" id="desktop-label-1">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="The trip panel closed, 1440 px wide" data-screen="screens/map-panel-closed.html" src="screens/map-panel-closed.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="The trip panel closed, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p1-0">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="The trip panel closed, 390 px, Trip tab" data-screen="screens/map-panel-closed.html?tab=trip" src="screens/map-panel-closed.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>The map keeps its credit line and its note that the line is not the flight path. Nothing about the trip is lost: the panel only hides.</li><li>“Open your trip” is a real button. The close button and “Open your trip” hand focus to each other.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+      <article class="state" aria-labelledby="state-2">
+        <h2 class="state__title" id="state-2">2. The map could not load</h2>
+        <p class="state__line">The map cannot load, so the map area says so, keeps its credit line, and the panel lists the places with links, with the line and the routes as text.</p>
+        <section aria-labelledby="desktop-label-2">
+          <span class="board__label" id="desktop-label-2">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="The map could not load, 1440 px wide" data-screen="screens/map-failed.html" src="screens/map-failed.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="The map could not load, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p2-0">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="The map could not load, 390 px, Trip tab" data-screen="screens/map-failed.html?tab=trip" src="screens/map-failed.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>The map area says “The map could not load.” and keeps the credit line, so the licence wording never goes missing.</li><li>The panel opens with the places as a list with links, the line from the airport to Lisbon as text (a symbol, not the flight path) and the routes as text. Nothing is missing because the map failed.</li><li>This is the map’s error state. It matches the “Error (Unavailable)” state of the map widget on the Place widgets board.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+      <article class="state" aria-labelledby="state-3">
+        <h2 class="state__title" id="state-3">3. No airport given</h2>
+        <p class="state__line">A trip with no airport (the itinerary-only trip, “Three days in Lisbon”): the map opens on the city, with no arc and no fare strip.</p>
+        <section aria-labelledby="desktop-label-3">
+          <span class="board__label" id="desktop-label-3">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="No airport given, 1440 px wide" data-screen="screens/map-no-airport.html" src="screens/map-no-airport.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="No airport given, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p3-0">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="No airport given, 390 px, Trip tab" data-screen="screens/map-no-airport.html?tab=trip" src="screens/map-no-airport.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>No airport means no arc: the map opens on Lisbon, with its photo pin.</li><li>The place shows its introduction, then one quiet line saying what appears once dates or an airport are given. The fare strip is not drawn, and nothing is guessed.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+      <article class="state" aria-labelledby="state-4">
+        <h2 class="state__title" id="state-4">4. The cheapest-day strip</h2>
+        <p class="state__line">Once exact dates are given, the flights card shows the cheapest cached fare for each day around the chosen one.</p>
+        <section aria-labelledby="desktop-label-4">
+          <span class="board__label" id="desktop-label-4">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="The cheapest-day strip, 1440 px wide" data-screen="screens/map-dates-strip.html" src="screens/map-dates-strip.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="The cheapest-day strip, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p4-0">390 px, Chat tab</span><div class="frame frame--phone"><iframe title="The cheapest-day strip, 390 px, Chat tab" data-screen="screens/map-dates-strip.html" src="screens/map-dates-strip.html#light"></iframe></div></div><div><span class="board__label" id="p4-259">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="The cheapest-day strip, 390 px, Trip tab" data-screen="screens/map-dates-strip.html?tab=trip" src="screens/map-dates-strip.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>One cell per date: weekday and day, the fare or “Not known”, and its age. Fri 14 May has no cached fare, so it says “Not known” and is never shown as £0.</li><li>“Lowest” marks Thu 13 May, £88, the lowest of the six known dates. “Your date” and a thicker border mark Wed 12 May, the date the traveller gave. Both are words, not colour alone.</li><li>The strip’s label is “Cached, 2 to 4 days old · Travelpayouts”, from the ages in the sample data. On a phone the seven cells scroll sideways inside the card, and the page does not.</li><li>“Lowest” and “Your date” are proposed wording, for the owner’s copy review.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+      <article class="state" aria-labelledby="state-5">
+        <h2 class="state__title" id="state-5">5. A month only, no strip</h2>
+        <p class="state__line">With only a month, there is one cached fare and no strip. The chat offers the cheapest day once the traveller gives dates.</p>
+        <section aria-labelledby="desktop-label-5">
+          <span class="board__label" id="desktop-label-5">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="A month only, no strip, 1440 px wide" data-screen="screens/map-month-only.html" src="screens/map-month-only.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="A month only, no strip, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p5-0">390 px, Chat tab</span><div class="frame frame--phone"><iframe title="A month only, no strip, 390 px, Chat tab" data-screen="screens/map-month-only.html" src="screens/map-month-only.html#light"></iframe></div></div><div><span class="board__label" id="p5-257">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="A month only, no strip, 390 px, Trip tab" data-screen="screens/map-month-only.html?tab=trip" src="screens/map-month-only.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>The card shows the month’s cached fare, as before. There is no strip, because a strip needs exact dates.</li><li>The chat offers the cheapest day once the traveller gives dates: “Tell me your dates to see the cheapest day”.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+      <article class="state" aria-labelledby="state-6">
+        <h2 class="state__title" id="state-6">6. A day route with a stop that has no position</h2>
+        <p class="state__line">A day route on the map joins the stops in order. A stop with no single position is listed but not pinned, with a line that says so.</p>
+        <section aria-labelledby="desktop-label-6">
+          <span class="board__label" id="desktop-label-6">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="A day route with a stop that has no position, 1440 px wide" data-screen="screens/map-day-route.html" src="screens/map-day-route.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="A day route with a stop that has no position, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p6-0">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="A day route with a stop that has no position, 390 px, Trip tab" data-screen="screens/map-day-route.html?tab=trip" src="screens/map-day-route.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>Day 1 lists three stops. “A walk through Alfama” is a walk, so it has no single position: it is listed with “Not on the map: this stop has no single position”, and the map has two numbered pins and the line between them.</li><li>The line carries its note on the map: it shows the order of the stops, not a walking route.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+      <article class="state" aria-labelledby="state-7">
+        <h2 class="state__title" id="state-7">7. Reduced motion</h2>
+        <p class="state__line">With reduced motion the plane starts at the end of the arc and the camera jumps instead of gliding.</p>
+        <section aria-labelledby="desktop-label-7">
+          <span class="board__label" id="desktop-label-7">1440 px</span>
+          <div class="frame frame--desktop">
+            <div class="frame__viewport">
+              <iframe title="Reduced motion, 1440 px wide" data-screen="screens/map-reduced-motion.html" src="screens/map-reduced-motion.html#light"></iframe>
+            </div>
+          </div>
+        </section>
+        <section class="board__phone-row" aria-label="Reduced motion, phone">
+          <div class="sj-pair"><div><span class="board__label" id="p7-0">390 px, Trip tab</span><div class="frame frame--phone"><iframe title="Reduced motion, 390 px, Trip tab" data-screen="screens/map-reduced-motion.html?tab=trip" src="screens/map-reduced-motion.html?tab=trip#light"></iframe></div></div></div>
+          <div class="board__notes">
+            <h3>What to look at</h3>
+            <ul>
+            <li>This is the plane at the end of its arc, near Lisbon. With reduced motion the plane starts there and does not fly, and the camera jumps to each selection instead of gliding (MapLibre does this for <code>flyTo</code> without <code>essential</code>).</li><li>The board shows a still picture, so the screen looks the same as the chosen place. The difference is the motion, which a still cannot show.</li>
+            </ul>
+          </div>
+        </section>
+      </article>
+
+    </div>
+  </div>
+</body>
+</html>

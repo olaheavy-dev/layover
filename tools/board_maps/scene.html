@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map scene (capture tool)</title>
+<!-- One pinned script from a CDN (unpkg), with a Subresource Integrity hash. Hand-run tool, not part of the boards. -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css"
+      integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"
+        integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="../../docs/design/boards/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body, #map { margin: 0; height: 100%; width: 100%; }
+  body { font-family: "Source Sans 3", system-ui, sans-serif; color: #17202B; overflow: hidden; }
+  .pin { position: relative; width: 0; height: 0; }
+  .pin__dot { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center;
+              border: 3px solid #fff; box-shadow: 0 2px 8px rgba(23, 32, 43, .35); background: #12436E; color: #fff; }
+  .pin__lbl { position: absolute; background: #fff; border-radius: 8px; padding: 3px 10px; box-shadow: 0 2px 8px rgba(23, 32, 43, .3);
+              font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-align: center; }
+  .pin__lbl small { display: block; font-weight: 400; font-size: 12px; color: #56606B; }
+  .pin--below .pin__lbl { left: 0; transform: translateX(-50%); }
+  .pin--above .pin__lbl { left: 0; transform: translate(-50%, -100%); }
+  .pin--right .pin__lbl { top: 0; transform: translateY(-50%); }
+  .pin--left .pin__lbl { top: 0; transform: translate(-100%, -50%); }
+  .pin--photo .pin__dot { width: 56px; height: 56px; background-size: cover; background-position: center; }
+  .pin--photo.pin--small .pin__dot { width: 40px; height: 40px; opacity: .9; }
+  .pin--plain .pin__dot { width: 30px; height: 30px; }
+  .pin--stop .pin__dot { width: 32px; height: 32px; font-weight: 700; font-size: 16px; }
+  .pin--hotel .pin__dot { width: 36px; height: 36px; background: #fff; color: #12436E; border-color: #12436E; }
+  .pin--centre .pin__dot { width: 22px; height: 22px; }
+  .pin--airport .pin__dot { width: 16px; height: 16px; border-width: 3px; }
+  .pin--airport .pin__lbl b { letter-spacing: .04em; }
+  .plane { width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(23, 32, 43, .35); display: grid; place-items: center; }
+  .compact .pin__lbl { font-size: 12.5px; padding: 2px 8px; }
+  .compact .pin--photo .pin__dot { width: 44px; height: 44px; }
+  .compact .pin--photo.pin--small .pin__dot { width: 32px; height: 32px; }
+  .compact .pin--stop .pin__dot { width: 28px; height: 28px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+// Draws one scene from scenes.json. Opened by capture.mjs as scene.html?scene=<id>&w=<width>.
+const params = new URLSearchParams(location.search);
+const SCENE = params.get("scene");
+const WIDTH = Number(params.get("w") || 1440);
+const NARROW = WIDTH < 600;
+const PHOTOS = "../../docs/design/boards/photos/";
+const BED = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>';
+const PLANE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="#12436E" stroke="#12436E" stroke-width="1.2" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>';
+const INK = "#12436E";
+// The four layers named in the plan, plus poi_transit (bus stop and airport icons), which the pins make noise of.
+const HIDDEN_LAYERS = ["poi_r1", "poi_r7", "poi_r20", "building-3d", "poi_transit"];
+// Liberty's own label for a city is hidden when a pin names that city, so the pin does not sit on a cut-off word.
+const LABEL_ALIASES = { Lisbon: ["Lisboa"], Valencia: ["València"] };
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// A curve between two points: a quadratic Bezier drawn in longitude and latitude.
+function curve(a, b, bend) {
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1];
+  const c = [mx - dy * bend, my + dx * bend], pts = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    pts.push([(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]]);
+  }
+  return pts;
+}
+const line = coords => ({ type: "Feature", geometry: { type: "LineString", coordinates: coords } });
+
+async function main() {
+  const data = await (await fetch("scenes.json")).json();
+  const scene = data.scenes[SCENE];
+  if (!scene) throw new Error("Unknown scene: " + SCENE);
+  if (NARROW) document.body.classList.add("compact");
+  const at = key => data.places[key];
+
+  const view = Object.assign({}, scene.view, NARROW ? scene.view390 : {});
+  // The board puts a panel over the left 432 px of the wide image and a sheet over the bottom half of the narrow one,
+  // so the camera keeps everything in the part that stays visible.
+  const padding = (NARROW ? (scene.view390 || {}).padding : scene.view.padding) || (NARROW ? { top: 60, bottom: 430, left: 40, right: 40 } : { top: 110, bottom: 70, left: 470, right: 70 });
+  const camera = { style: "https://tiles.openfreemap.org/styles/liberty", container: "map", attributionControl: false, interactive: false, fadeDuration: 0 };
+  if (view.bounds) {
+    camera.bounds = view.bounds;
+    camera.fitBoundsOptions = { padding };
+  } else {
+    camera.center = Array.isArray(view.center) ? view.center : at(view.center);
+    camera.zoom = NARROW ? view.zoom - 0.7 : view.zoom;
+  }
+  const map = new maplibregl.Map(camera);
+  if (!view.bounds) map.jumpTo({ center: camera.center, zoom: camera.zoom, padding });
+
+  const arcPoints = {};
+  const bendOf = (id, a) => (scene.arcs || []).find(x => x.id === id && x.bend !== undefined)?.bend ?? a.bend;
+  for (const [id, a] of Object.entries(data.arcs)) arcPoints[id] = curve(at(a.from), at(a.to), bendOf(id, a));
+
+  map.on("style.load", () => {
+    for (const id of HIDDEN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+    // The airport label and its icon (for example "Lisbon Airport").
+    for (const l of map.getStyle().layers) if (l["source-layer"] === "aerodrome_label") map.setLayoutProperty(l.id, "visibility", "none");
+    const hide = (scene.hideLabels || (scene.pins || []).filter(p => p.kind === "photo" || p.kind === "plain").map(p => p.name).concat((scene.pins || []).filter(p => p.kind === "airport").map(p => p.sub)))
+      .flatMap(n => [n, ...(LABEL_ALIASES[n] || [])]);
+    if (hide.length) {
+      const keep = ["all", ...["name", "name:latin", "name_en"].map(k => ["!", ["in", ["coalesce", ["get", k], ""], ["literal", hide]]])];
+      for (const l of map.getStyle().layers) {
+        if (l.type === "symbol" && l["source-layer"] === "place") map.setFilter(l.id, l.filter ? ["all", l.filter, keep] : keep);
+      }
+    }
+    // Lines go under the labels of Liberty only if they are added first; pins are HTML, so they always sit on top.
+    (scene.arcs || []).forEach((arc, i) => {
+      const sid = "arc-" + i, faint = arc.style === "faint";
+      map.addSource(sid, { type: "geojson", data: line(arcPoints[arc.id]) });
+      map.addLayer({ id: sid, type: "line", source: sid, layout: { "line-cap": "round" },
+        paint: faint ? { "line-color": INK, "line-opacity": 0.6, "line-width": 2.5, "line-dasharray": [0.5, 3] }
+                     : arc.style === "solid" ? { "line-color": INK, "line-width": 4 }
+                     : { "line-color": INK, "line-width": 3.5, "line-dasharray": [2, 1.6] } });
+    });
+    (scene.routes || []).forEach((route, i) => {
+      const sid = "route-" + i;
+      map.addSource(sid, { type: "geojson", data: line(route.points.map(at)) });
+      map.addLayer({ id: sid, type: "line", source: sid, layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": INK, "line-width": 4, "line-opacity": 0.85, "line-dasharray": [1.5, 1.2] } });
+    });
+  });
+
+  // Pins: HTML markers whose element is a zero-size anchor at the point, so the dot is centred on it.
+  const photos = [];
+  for (const p of scene.pins || []) {
+    const side = (NARROW && p.label390) || p.label || "below";
+    const el = document.createElement("div");
+    el.className = `pin pin--${p.kind} pin--${side}${p.small ? " pin--small" : ""}`;
+    const sub = p.sub ? `<small>${esc(p.sub)}</small>` : "";
+    const text = esc((NARROW && p.name390) || p.name).replace(/\n/g, "<br>");
+    const name = p.kind === "airport" ? `<b>${text}</b>` : text;
+    let inner = "";
+    if (p.kind === "photo") { photos.push(PHOTOS + p.photo + ".jpg"); inner = `style="background-image:url('${PHOTOS}${p.photo}.jpg')"></div>`; }
+    else inner = `>${p.kind === "stop" ? p.n : p.kind === "hotel" ? BED : ""}</div>`;
+    const gap = p.size ? p.size / 2 + 8 : p.kind === "photo" ? (p.small ? (NARROW ? 18 : 22) : (NARROW ? 26 : 30)) : p.kind === "hotel" ? 22 : 20;
+    el.innerHTML = `<div class="pin__dot" ${inner}<div class="pin__lbl" style="${side === "below" ? `top:${gap}px` : side === "above" ? `top:-${gap}px` : side === "right" ? `left:${gap}px` : `left:-${gap}px`}">${name}${sub}</div>`;
+    if (p.size) el.firstElementChild.style.cssText += `;width:${p.size}px;height:${p.size}px;font-size:${Math.round(p.size * 0.5)}px`;
+    const offset = (NARROW && p.offset390) || p.offset || [0, 0];
+    new maplibregl.Marker({ element: el, anchor: "center", offset }).setLngLat(at(p.at)).addTo(map);
+  }
+
+  // The plane sits on its arc and points along it, using the projected neighbours on the screen.
+  if (scene.plane) {
+    const pts = arcPoints[scene.plane.arc], i = Math.round(scene.plane.at * (pts.length - 1));
+    const el = document.createElement("div");
+    el.className = "plane"; el.innerHTML = PLANE;
+    new maplibregl.Marker({ element: el }).setLngLat(pts[i]).addTo(map);
+    const a = map.project(pts[i - 2]), b = map.project(pts[Math.min(i + 2, pts.length - 1)]);
+    el.firstElementChild.style.transform = `rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 45}deg)`;
+  }
+
+  await Promise.all([document.fonts.ready, ...photos.map(src => new Promise(res => { const im = new Image(); im.onload = im.onerror = res; im.src = src; }))]);
+  map.once("idle", () => setTimeout(() => { window.__sceneReady = true; }, 700));
+  map.triggerRepaint();
+}
+main().catch(e => { window.__sceneError = String(e); });
+</script>
+</body>
+</html>

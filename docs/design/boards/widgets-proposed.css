@@ -64,7 +64,7 @@
 .pp-step__icon .icon { width: 1.125rem; height: 1.125rem; }
 .pp-step__min { font-weight: var(--font-weight-semibold); white-space: nowrap; font-variant-numeric: var(--font-numeric); }
 
-/* Compact cards: boards.css hides them from 64rem (a phone cue); the gallery shows them at every width */
+/* Compact cards: boards.css hides them from 80rem (a phone cue); the gallery shows them at every width */
 .pp-chat {
   max-width: 24rem;
   padding: var(--space-4);
