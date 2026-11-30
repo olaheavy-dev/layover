@@ -14,9 +14,14 @@ container=$(docker run --detach --rm --shm-size 256m \
   -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app \
   --publish 127.0.0.1::5432 "$image")
 api=""
+# Never stops early (errexit is off here): the container must go even when the API has exited.
 stop() {
-  [ -n "$api" ] && kill "$api" 2> /dev/null && wait "$api" 2> /dev/null
-  docker stop --time 1 "$container" > /dev/null || true
+  set +e
+  if [ -n "$api" ]; then
+    kill "$api" 2> /dev/null
+    wait "$api" 2> /dev/null
+  fi
+  docker stop --time 1 "$container" > /dev/null
 }
 trap stop EXIT
 trap 'exit 143' TERM INT
@@ -24,10 +29,18 @@ trap 'exit 143' TERM INT
 db_port=$(docker port "$container" 5432/tcp | head -n 1 | sed 's/.*://')
 # Over TCP, as the compose file's health check does: on first start the image runs a temporary
 # socket-only server while it sets itself up.
+ready=""
 for _ in $(seq 60); do
-  docker exec "$container" pg_isready -h 127.0.0.1 -U app -d app > /dev/null 2>&1 && break
+  if docker exec "$container" pg_isready -h 127.0.0.1 -U app -d app > /dev/null 2>&1; then
+    ready=1
+    break
+  fi
   sleep 1
 done
+if [ -z "$ready" ]; then
+  echo "e2e-backend.sh: PostgreSQL did not become ready in 60 s" >&2
+  exit 1
+fi
 
 export DATABASE_URL="postgresql+psycopg://app:app@127.0.0.1:${db_port}/app"
 uv run --locked --extra db --extra maf alembic upgrade heads

@@ -1,9 +1,9 @@
 "use client";
 
-import { Send } from "lucide-react";
+import { Send, Square } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { ChatLog } from "@/components/chat/ChatLog";
+import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import {
   MAX_MESSAGE_LENGTH,
   useChat,
@@ -56,11 +56,12 @@ function ConnectedChat({
   headingAs: "h1" | "h2";
   chat: ChatConnection;
 }) {
-  const { messages, status, failure, tripId, send, retry } = useChat(chat.tripId, {
+  const { messages, status, failure, tripId, send, retry, stop } = useChat(chat.tripId, {
     initialMessages: chat.initialMessages,
     fetch: chat.fetch,
   });
   const busy = status === "sending" || status === "streaming";
+  const composer = useRef<HTMLInputElement>(null);
   const { onTripCreated } = chat;
   const started = chat.tripId;
 
@@ -77,17 +78,19 @@ function ConnectedChat({
       // A trip's chat with messages drops the welcome; the welcome page keeps it above the log.
       showWelcome={headingAs === "h1" || messages.length === 0}
       onSend={(text) => void send(text)}
+      onStop={stop}
       busy={busy}
+      inputRef={composer}
       log={
         <ChatLog
           messages={messages}
-          status={status}
-          failure={failure}
+          busy={busy}
           onSend={(text) => void send(text)}
-          onRetry={() => void retry()}
+          focusComposer={() => composer.current?.focus()}
         />
       }
-      empty={messages.length === 0 && !busy}
+      now={<ChatNow status={status} failure={failure} onRetry={() => void retry()} />}
+      empty={messages.length === 0}
     />
   );
 }
@@ -99,7 +102,10 @@ function OfflineChat({ strip, headingAs }: { strip?: React.ReactNode; headingAs:
     setMessages((previous) => [
       ...previous,
       { from: "traveller", text },
-      { from: "layover", text: "The chat isn't connected yet" },
+      {
+        from: "layover",
+        text: "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",
+      },
     ]);
   }
   return (
@@ -126,36 +132,61 @@ function OfflineChat({ strip, headingAs }: { strip?: React.ReactNode; headingAs:
   );
 }
 
+// How close to the bottom (in pixels) the traveller must be for a new message to scroll the chat:
+// someone who scrolled up to reread is left where they are.
+const STICK_TO_BOTTOM_PX = 80;
+
 function ChatFrame({
   strip,
   headingAs: Heading,
   showWelcome,
   onSend,
+  onStop,
   busy,
   empty,
   log,
+  now,
+  inputRef,
 }: {
   strip?: React.ReactNode;
   headingAs: "h1" | "h2";
   showWelcome: boolean;
   onSend: (text: string) => void;
+  onStop?: () => void;
   busy: boolean;
   empty: boolean;
   log: React.ReactNode;
+  // What is happening now (Layover answering, a failed reply): outside the log, so it is
+  // announced once by its own role and not again as part of the conversation.
+  now?: React.ReactNode;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   const [draft, setDraft] = useState("");
   const promptsId = useId();
   const scroller = useRef<HTMLDivElement>(null);
+  const ownInput = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? ownInput;
+  const atBottom = useRef(true);
+  // Whether the traveller was typing when the reply started: the box is disabled while Layover
+  // answers, which drops its focus, so it is given back when the reply ends.
+  const refocus = useRef(false);
 
-  // The newest message stays in view as the reply streams in.
   useEffect(() => {
     const element = scroller.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [log]);
+    if (element && atBottom.current) element.scrollTop = element.scrollHeight;
+  });
+
+  useEffect(() => {
+    if (!busy && refocus.current) {
+      refocus.current = false;
+      input.current?.focus();
+    }
+  }, [busy, input]);
 
   function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
+    refocus.current = document.activeElement === input.current;
     onSend(trimmed);
     setDraft("");
   }
@@ -168,6 +199,11 @@ function ChatFrame({
         role="region"
         aria-label="Chat messages and examples"
         tabIndex={0}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          atBottom.current =
+            element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX;
+        }}
         className="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
       >
         {showWelcome ? (
@@ -204,12 +240,14 @@ function ChatFrame({
           role="log"
           aria-live="polite"
           aria-label="Conversation with Layover"
+          aria-busy={busy || undefined}
           // An empty log is still a flex child, so the column's gap would add 12px below the
           // prompts. A negative top margin cancels that gap until there are messages.
           className={empty ? "-mt-3 flex flex-col gap-3" : "flex flex-col gap-3"}
         >
           {log}
         </div>
+        {now}
       </div>
       {strip ? <div className="px-4 pb-2">{strip}</div> : null}
       <form
@@ -223,6 +261,7 @@ function ChatFrame({
           Message to Layover
         </label>
         <input
+          ref={input}
           id="chat-message"
           type="text"
           value={draft}
@@ -233,14 +272,30 @@ function ChatFrame({
           maxLength={MAX_MESSAGE_LENGTH}
           className="border-border-control min-h-11 flex-1 rounded-md border px-3 text-sm disabled:opacity-60"
         />
-        <button
-          type="submit"
-          aria-label="Send"
-          disabled={busy}
-          className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex min-h-11 min-w-11 items-center justify-center rounded-md disabled:opacity-60"
-        >
-          <Send className="size-4" aria-hidden="true" />
-        </button>
+        {busy && onStop ? (
+          // While Layover answers, Stop takes Send's place (boards: chat-stop.html).
+          <button
+            type="button"
+            onClick={() => {
+              refocus.current = true;
+              onStop();
+            }}
+            aria-label="Stop the answer"
+            className="border-border-control text-text-primary inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-4 text-sm font-medium"
+          >
+            <Square className="size-4" aria-hidden="true" />
+            <span>Stop</span>
+          </button>
+        ) : (
+          <button
+            type="submit"
+            aria-label="Send"
+            disabled={busy}
+            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex min-h-11 min-w-11 items-center justify-center rounded-md disabled:opacity-60"
+          >
+            <Send className="size-4" aria-hidden="true" />
+          </button>
+        )}
       </form>
     </section>
   );

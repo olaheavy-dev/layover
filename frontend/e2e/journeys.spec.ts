@@ -177,7 +177,9 @@ test.describe("the chat", () => {
     await expect(log.getByText("Somewhere warm in May, about £800 for two")).toBeVisible();
     await expect(log.getByText("From Manchester (MAN)")).toBeVisible();
     await expect(log.getByText("Waiting for your OK")).toBeVisible();
-    // The next answer goes on with the same trip.
+    // The next answer goes on with the same trip. The sample route answers every later message
+    // with the confirmed brief, so this checks that the answer reaches the same trip and its reply
+    // is saved, not what the brief agent makes of it (that waits for PR B and Task 18).
     await log.getByRole("button", { name: "Confirm brief" }).click();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);

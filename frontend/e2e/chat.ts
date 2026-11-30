@@ -9,7 +9,9 @@ import type { Page } from "@playwright/test";
 // - `announceNewTrips`: the backend's sample route creates a trip for every first message but
 //   does not yet send the `trip_created` event the website waits for. This adds it to the real
 //   stream (after RUN_STARTED, with the trip the route really created), so the rest of the journey
-//   runs against the real routes and database. Remove it once PR B sends the event.
+//   runs against the real routes and database. It adds nothing to a stream that already has the
+//   event, and fails the test once PR B has merged and sends it, so it can't outlive its use.
+//   Remove it once PR B sends the event.
 // - `streamSample`: answers one chat request with a shared sample run (schemas/samples/chat), for
 //   runs the sample routes can't stream yet (a declined first message, "which one?"). Remove each
 //   use once PR B can stream that run.
@@ -33,6 +35,11 @@ export async function announceNewTrips(page: Page) {
     const response = await route.fetch();
     const frames = (await response.text()).split("\n\n").filter(Boolean);
     const events = frames.map((frame) => JSON.parse(frame.replace(/^data: /, "")));
+    if (events.some((event) => event.type === "CUSTOM" && event.name === "trip_created")) {
+      throw new Error(
+        "The backend now sends trip_created (PR B, #155): remove announceNewTrips from e2e/chat.ts",
+      );
+    }
     const [started, ...rest] = events;
     const tripCreated = {
       type: "CUSTOM",

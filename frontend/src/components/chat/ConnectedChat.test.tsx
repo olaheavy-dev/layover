@@ -124,7 +124,8 @@ describe("the connected chat", () => {
     );
     await type("Hello");
     expect(screen.getByLabelText("Message to Layover")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop the answer" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Layover is answering");
     await act(async () => release());
     await waitFor(() => expect(screen.getByLabelText("Message to Layover")).toBeEnabled());
@@ -217,5 +218,70 @@ describe("the connected chat", () => {
     });
     expect(within(log()).getByText("Make it 4 nights")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm brief" })).toBeDisabled();
+  });
+
+  it("an error answer from the route says the message was not sent, not that the connection was lost", async () => {
+    renderChat([{ status: 409 }]);
+    await type("Hello");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Layover could not take your message just now, so it was not sent.",
+    );
+    expect(alert).not.toHaveTextContent("Lost connection");
+  });
+
+  it("puts Stop in Send's place while answering; Stop keeps the partial reply and offers Ask again", async () => {
+    const encoder = new TextEncoder();
+    const events = sampleRun("brief-first-message").slice(0, 3);
+    render(
+      <ChatColumn
+        chat={{
+          tripId: TRIP,
+          fetch: async (_url, init) =>
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  for (const event of events) {
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+                  }
+                  init.signal?.addEventListener("abort", () =>
+                    controller.error(new DOMException("Aborted", "AbortError")),
+                  );
+                },
+              }),
+              { headers: { "content-type": "text/event-stream" } },
+            ),
+        }}
+      />,
+    );
+    await type("Somewhere warm in May");
+    await within(log()).findByText("I read that as two adults,");
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Stop the answer" }));
+    });
+    expect(await screen.findByText("You stopped this answer.")).toBeInTheDocument();
+    expect(within(log()).getByText("I read that as two adults,")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask again" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Message to Layover")).toBeEnabled();
+  });
+
+  it("gives the message box its focus back when the reply ends", async () => {
+    renderChat([{ events: sampleRun("declined") }]);
+    const input = screen.getByLabelText("Message to Layover");
+    input.focus();
+    fireEvent.change(input, { target: { value: "Hello" } });
+    await act(async () => {
+      fireEvent.submit(input.closest("form")!);
+    });
+    await within(log()).findByText(/I can't help with that/);
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
+  it("keeps what is happening now outside the log, so it is not read twice", async () => {
+    renderChat([{ events: sampleRun("run-error") }]);
+    await type("Hello");
+    const alert = await screen.findByRole("alert");
+    expect(log()).not.toContainElement(alert);
   });
 });

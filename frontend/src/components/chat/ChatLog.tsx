@@ -9,49 +9,58 @@ import type { ChatFailure, ChatMessage, ChatStatus } from "@/lib/chat/client";
 import { ChatActions } from "./actions";
 
 // The conversation: the traveller's messages on the right, Layover's replies (text and widgets,
-// in the order they arrived) on the left, then what is happening now: Layover answering, or a
-// failed reply with "Try again". Copy for the failures comes from the boards
-// (docs/design/boards/screens/chat-lost-connection.html) where they have it.
+// in the order they arrived) on the left. `ChatNow` says what is happening now: Layover answering,
+// or a failed reply with "Try again". Copy comes from the boards where they have it
+// (screens/chat-lost-connection.html, screens/edge-after-stop.html).
 export function ChatLog({
   messages,
-  status,
-  failure,
+  busy,
   onSend,
-  onRetry,
+  focusComposer,
 }: {
   messages: ChatMessage[];
+  busy: boolean;
+  onSend: (text: string) => void;
+  focusComposer: () => void;
+}) {
+  return messages.map((message, index) => {
+    if (message.role === "traveller") {
+      return <TravellerMessage key={message.id} text={message.text} unsent={message.unsent} />;
+    }
+    // The traveller's next message answers this reply's question, if there is one.
+    const next = messages.slice(index + 1).find((m) => m.role === "traveller");
+    const answer = next && next.role === "traveller" ? next.text : null;
+    return (
+      <ChatActions
+        key={message.id}
+        value={{ send: onSend, locked: busy || answer !== null, answer, focusComposer }}
+      >
+        <LayoverMessage parts={message.parts} />
+      </ChatActions>
+    );
+  });
+}
+
+// What is happening now, below the log: Layover answering, or why the last reply failed, with a
+// way to send it again.
+export function ChatNow({
+  status,
+  failure,
+  onRetry,
+}: {
   status: ChatStatus;
   failure: ChatFailure | null;
-  onSend: (text: string) => void;
   onRetry: () => void;
 }) {
-  const busy = status === "sending" || status === "streaming";
-  return (
-    <>
-      {messages.map((message, index) => {
-        if (message.role === "traveller") {
-          return <TravellerMessage key={message.id} text={message.text} unsent={message.unsent} />;
-        }
-        // The traveller's next message answers this reply's question, if there is one.
-        const next = messages.slice(index + 1).find((m) => m.role === "traveller");
-        const answer = next && next.role === "traveller" ? next.text : null;
-        return (
-          <ChatActions
-            key={message.id}
-            value={{ send: onSend, locked: busy || answer !== null, answer }}
-          >
-            <LayoverMessage parts={message.parts} />
-          </ChatActions>
-        );
-      })}
-      {busy ? (
-        <p role="status" className="text-text-secondary text-sm">
-          Layover is answering…
-        </p>
-      ) : null}
-      {status === "error" && failure ? <FailureNotice failure={failure} onRetry={onRetry} /> : null}
-    </>
-  );
+  if (status === "sending" || status === "streaming") {
+    return (
+      <p role="status" className="text-text-secondary text-sm">
+        Layover is answering…
+      </p>
+    );
+  }
+  if (status === "error" && failure) return <FailureNotice failure={failure} onRetry={onRetry} />;
+  return null;
 }
 
 function TravellerMessage({ text, unsent }: { text: string; unsent?: boolean }) {
@@ -86,33 +95,35 @@ function LayoverMessage({ parts }: { parts: Extract<ChatMessage, { role: "layove
 }
 
 function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: () => void }) {
+  const notSent = failure === "lost" || failure === "refused";
   return (
     <div
-      role="alert"
+      role={failure === "stopped" ? "status" : "alert"}
       className="border-border-primary bg-bg-primary flex gap-2 rounded-md border p-3 text-sm"
     >
-      {failure === "not_sent" ? (
+      {failure === "lost" ? (
         <WifiOff className="mt-0.5 size-4 flex-none" aria-hidden="true" />
       ) : null}
       <div className="flex flex-col gap-2">
-        {failure === "not_sent" ? (
-          <>
-            <p>
-              <strong>Lost connection.</strong> Layover could not be reached, so your message was
-              not sent.
-            </p>
-            <p className="text-text-secondary">Your text is kept above.</p>
-          </>
-        ) : (
-          <p>Layover could not finish this answer.</p>
-        )}
+        {failure === "lost" ? (
+          <p>
+            <strong>Lost connection.</strong> Layover could not be reached, so your message was not
+            sent.
+          </p>
+        ) : null}
+        {failure === "refused" ? (
+          <p>Layover could not take your message just now, so it was not sent.</p>
+        ) : null}
+        {notSent ? <p className="text-text-secondary">Your text is kept above.</p> : null}
+        {failure === "unfinished" ? <p>Layover could not finish this answer.</p> : null}
+        {failure === "stopped" ? <p>You stopped this answer.</p> : null}
         <div>
           <ActionButton
             variant="secondary"
             icon={<RefreshCw className="size-4" aria-hidden="true" />}
             onClick={onRetry}
           >
-            Try again
+            {failure === "stopped" ? "Ask again" : "Try again"}
           </ActionButton>
         </div>
       </div>

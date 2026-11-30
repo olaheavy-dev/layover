@@ -30,9 +30,20 @@ export type ChatMessage =
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
-// Why the last run failed: the message never reached a run (`not_sent`), or the run started and
-// stopped before it finished (`unfinished`: a RUN_ERROR, or a stream that ended early).
-export type ChatFailure = "not_sent" | "unfinished";
+// Why the last run failed:
+// - `lost`: Layover could not be reached (a network error, or the proxy's 502 or 504), so the
+//   message was not sent;
+// - `refused`: the route answered with an error status (for example 503 while chat is closed, or
+//   409 while another reply is still running), so the message was not sent;
+// - `unfinished`: the run started and ended before it finished (a RUN_ERROR, or a stream that
+//   ended early);
+// - `stopped`: the traveller pressed Stop.
+export type ChatFailure = "lost" | "refused" | "unfinished" | "stopped";
+
+/** The failure for a request that never reached a run: its HTTP status, if it had one. */
+export function failureOf(status: number | undefined): "lost" | "refused" {
+  return status === undefined || status === 502 || status === 504 ? "lost" : "refused";
+}
 
 // The longest message the chat routes take (the contract's `UserMessage.content`, checked against
 // schemas/chat/chat-input.schema.json in contract.test.ts).
@@ -88,7 +99,7 @@ export type ChatState = {
 export type ChatAction =
   | { type: "send"; message: { id: string; text: string }; replyId: string }
   | { type: "event"; event: BaseEvent }
-  | { type: "ended"; error: boolean };
+  | { type: "ended"; error: boolean; status?: number; stopped?: boolean };
 
 export function initialChat(messages: ChatMessage[], tripId: string | null = null): ChatState {
   return { messages, status: "idle", failure: null, tripId, run: null };
@@ -141,8 +152,13 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
     case "ACTIVITY_SNAPSHOT": {
       const id = String(e.messageId);
       // The widget as the contract sends it: `content` is the widget and `activityType` its kind
-      // (the backend checks they match). A kind the website doesn't know shows Not known.
-      const widget = e.content as ChatWidget;
+      // (the backend checks they match). A kind the website doesn't know shows Not known; a
+      // snapshot with no widget at all is left out rather than breaking the chat.
+      const content = e.content as { kind?: unknown } | null | undefined;
+      if (!content || typeof content !== "object" || typeof content.kind !== "string") {
+        return state;
+      }
+      const widget = content as ChatWidget;
       return withReply(state, (parts) =>
         parts.some((part) => part.id === id)
           ? parts.map((part) => (part.id === id ? { type: "widget", id, widget } : part))
@@ -197,12 +213,19 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       if (finished && !errored && !action.error) {
         return { ...state, status: "idle", failure: null, run: null };
       }
+      if (action.stopped) return { ...state, status: "error", failure: "stopped", run: null };
       if (!started) {
         // Nothing reached a run: the traveller's message is marked as not sent.
         const messages = state.messages.map((m, i) =>
           i === state.messages.length - 1 && m.role === "traveller" ? { ...m, unsent: true } : m,
         );
-        return { ...state, messages, status: "error", failure: "not_sent", run: null };
+        return {
+          ...state,
+          messages,
+          status: "error",
+          failure: failureOf(action.status),
+          run: null,
+        };
       }
       return { ...state, status: "error", failure: "unfinished", run: null };
     }
@@ -226,6 +249,7 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
     latest.current = state;
   });
   const running = useRef<LayoverAgent | null>(null);
+  const stopping = useRef(false);
   const fetchFn = options.fetch;
 
   // Leaving the page stops a run that is still going.
@@ -238,7 +262,9 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
       running.current = agent;
       agent.addMessage({ id: message.id, role: "user", content: message.text });
       dispatch({ type: "send", message, replyId: crypto.randomUUID() });
+      stopping.current = false;
       let error = false;
+      let status: number | undefined;
       try {
         await agent.runAgent(
           { runId: crypto.randomUUID() },
@@ -247,16 +273,19 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
               dispatch({ type: "event", event });
             },
             // A failed request (network, an error status) also rejects runAgent, caught below.
-            onRunFailed: () => {
+            // @ag-ui/client puts an error status on the error as `status` (run/http-request.ts).
+            onRunFailed: ({ error: failed }) => {
               error = true;
+              status = (failed as Error & { status?: number }).status;
             },
           },
         );
-      } catch {
+      } catch (failed) {
         error = true;
+        status ??= (failed as { status?: number } | null)?.status;
       } finally {
         running.current = null;
-        dispatch({ type: "ended", error });
+        dispatch({ type: "ended", error, status, stopped: stopping.current });
       }
     },
     [fetchFn],
@@ -270,6 +299,13 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
     },
     [run],
   );
+
+  // Stops the reply that is streaming: the part already shown stays, marked as stopped.
+  const stop = useCallback(() => {
+    if (!running.current) return;
+    stopping.current = true;
+    running.current.abortRun();
+  }, []);
 
   // Sends the last traveller message again, with the same id: the backend saves it once.
   const retry = useCallback(async () => {
@@ -285,5 +321,6 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
     tripId: state.tripId,
     send,
     retry,
+    stop,
   };
 }

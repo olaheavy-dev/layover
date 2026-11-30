@@ -94,17 +94,77 @@ describe("useChat", () => {
     });
   });
 
-  it("a request that fails before the run starts marks the message not sent", async () => {
+  it("a request that fails before the run starts marks the message not sent (lost)", async () => {
     const { result } = await sendWith([{ error: new TypeError("Failed to fetch") }], TRIP);
     expect(result.current.status).toBe("error");
-    expect(result.current.failure).toBe("not_sent");
+    expect(result.current.failure).toBe("lost");
     expect(result.current.messages).toHaveLength(1);
     expect(nth(result.current.messages, 0)).toMatchObject({ role: "traveller", unsent: true });
   });
 
-  it("an error status from the route marks the message not sent", async () => {
-    const { result } = await sendWith([{ status: 503 }], TRIP);
-    expect(result.current.failure).toBe("not_sent");
+  it.each([503, 409, 404, 422])(
+    "an error status %i from the route marks the message not sent (refused, not lost)",
+    async (status) => {
+      const { result } = await sendWith([{ status }], TRIP);
+      expect(result.current.failure).toBe("refused");
+      expect(nth(result.current.messages, 0)).toMatchObject({ unsent: true });
+    },
+  );
+
+  it.each([502, 504])(
+    "the proxy's %i (backend unreachable or too slow) is a lost connection",
+    async (status) => {
+      const { result } = await sendWith([{ status }], TRIP);
+      expect(result.current.failure).toBe("lost");
+    },
+  );
+
+  it("stop ends the reply, keeps what arrived and marks it stopped", async () => {
+    const encoder = new TextEncoder();
+    const events = sampleRun("brief-first-message").slice(0, 3);
+    const fetchOpen = async (_url: string, init: RequestInit) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (const event of events) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+            }
+            init.signal?.addEventListener("abort", () =>
+              controller.error(new DOMException("Aborted", "AbortError")),
+            );
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const { result } = renderHook(() => useChat(TRIP, { fetch: fetchOpen }));
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = result.current.send("Hello");
+    });
+    await waitFor(() => expect(result.current.status).toBe("streaming"));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await act(async () => {
+      result.current.stop();
+      await sending;
+    });
+    expect(result.current.status).toBe("error");
+    expect(result.current.failure).toBe("stopped");
+    expect(nth(layoverParts(result.current.messages), 0)).toMatchObject({
+      text: "I read that as two adults, ",
+    });
+  });
+
+  it("leaves out a snapshot that carries no widget", () => {
+    let state = chatReducer(initialChat([]), {
+      type: "send",
+      message: { id: "m1", text: "Hi" },
+      replyId: "r1",
+    });
+    state = chatReducer(state, {
+      type: "event",
+      event: { type: "ACTIVITY_SNAPSHOT", messageId: "x", activityType: "map" } as never,
+    });
+    expect(state.messages).toHaveLength(1);
   });
 
   it("retry resends the same message (same id), drops the partial reply and adds no second message", async () => {

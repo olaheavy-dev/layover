@@ -11,6 +11,8 @@ export type ChatActionsValue = {
   locked: boolean;
   // The traveller's next message after this widget, if any: how an older question was answered.
   answer: string | null;
+  // Moves focus to the message box, for a change the traveller types (the brief's chips).
+  focusComposer: () => void;
 };
 
 const Context = createContext<ChatActionsValue | null>(null);
