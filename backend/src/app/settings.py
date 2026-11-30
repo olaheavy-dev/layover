@@ -89,6 +89,19 @@ class Settings(BaseSettings):
     # must be priced in app/llm/prices.py under "anthropic:<id>".
     classifier_model: str = "claude-haiku-5-5"
     brief_model: str = "claude-haiku-5-5"
+    # The evaluations run every case on this model too, for the side-by-side report (owner, 29 Nov
+    # 2026). Never used by the website.
+    comparison_model: str = "claude-sonnet-5-5"
+    # Layover's own monthly limit on model spending for development and evaluation runs, summed
+    # over the gateway's daily totals for the UTC month (owner, 29 Nov 2026: "$20 a month"). The
+    # gateway's daily budget (LLM_DAILY_BUDGET_USD) still applies inside it. A call that would
+    # start past it is refused before it is sent (app/agents/models.py).
+    llm_monthly_budget_usd: Decimal = Field(default=Decimal("20"), gt=0)
+    # Where the chat's replies come from: "agents" (the supervisor and its model calls) or
+    # "samples" (the sample runs in schemas/samples/chat, for the website's end-to-end tests,
+    # which run with no model key). Unset: the agents when ANTHROPIC_API_KEY is set, otherwise
+    # the samples. Production refuses "samples".
+    chat_replies: Literal["agents", "samples"] | None = None
     # The web-search step's key (Tavily); without it the step is unavailable.
     tavily_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
@@ -182,9 +195,18 @@ class Settings(BaseSettings):
         problems = []
         if self.database_url.get_secret_value() == LOCAL_DATABASE_URL:
             problems.append("DATABASE_URL is the local default")
+        if self.chat_replies == "samples":
+            problems.append("CHAT_REPLIES=samples streams sample runs, never real replies")
         if problems:
             raise ValueError("production settings: " + "; ".join(problems))
         return self
+
+    @property
+    def chat_uses_agents(self) -> bool:
+        """Whether the chat routes run the agents (see `chat_replies`)."""
+        if self.chat_replies is not None:
+            return self.chat_replies == "agents"
+        return self.anthropic_api_key is not None or self.app_env == "production"
 
     @property
     def docs_on(self) -> bool:

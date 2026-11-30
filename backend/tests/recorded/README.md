@@ -41,4 +41,9 @@ date or source is missing.
 
 ## Recorded model replies
 
-Replies from a language model are not kept here. They are the template's VCR cassettes in `tests/cassettes/`, replayed by tests marked `vcr` and recorded only by `make record-llm` (build step 2 uses them from Task 9). A cassette never holds a key or personal data.
+Replies from a language model are not kept here. They are VCR cassettes, replayed by tests marked `vcr` with the network blocked, and never recorded by `make check`:
+
+- the template's gateway tests: `tests/cassettes/`, recorded by `make record-llm`;
+- Layover's agents (the intent classifier and the brief agent, build step 2): `tests/agents/cassettes/<test module>/`, recorded by `make record-agents` with `ANTHROPIC_API_KEY` set. It records only the answers that are missing (`mode=rewrite` records them all again), under a daily cap (`budget=`, $0.50 by default) and Layover's monthly limit. A changed prompt changes the request, so its tests fail until their cassettes are recorded again. A missing cassette fails its test.
+
+The request and response bodies are kept; the key header and every response header except the content type are removed before a cassette is written. Check each new cassette for keys and personal data before committing it. Each response's capture date is the cassette's commit date.
