@@ -1,0 +1,292 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+
+import { nth } from "@/components/widgets/testing";
+
+import { chatReducer, initialChat, useChat, type ChatMessage } from "./client";
+import { fakeFetch, sampleRun, tripCreated, withTripCreated } from "./testing";
+
+const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
+
+function layoverParts(messages: ChatMessage[]) {
+  const last = messages.at(-1);
+  if (!last || last.role !== "layover") throw new Error("the last message is not Layover's");
+  return last.parts;
+}
+
+async function sendWith(
+  replies: Parameters<typeof fakeFetch>[0],
+  tripId: string | null = null,
+  text = "Somewhere warm in May",
+) {
+  const fake = fakeFetch(replies);
+  const hook = renderHook(() => useChat(tripId, { fetch: fake.fetch }));
+  await act(async () => {
+    await hook.result.current.send(text);
+  });
+  return { ...hook, seen: fake.seen };
+}
+
+describe("useChat", () => {
+  it("sends the contract's ChatInput to the new-trip route, not AG-UI's RunAgentInput", async () => {
+    const { seen } = await sendWith([{ events: sampleRun("brief-first-message") }]);
+    expect(seen).toHaveLength(1);
+    expect(nth(seen, 0).url).toBe("/api/v1/chat");
+    const body = nth(seen, 0).body as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["message", "runId"]);
+    expect(body.message).toEqual({ id: expect.any(String), content: "Somewhere warm in May" });
+  });
+
+  it("sends later messages to the trip's route with its threadId", async () => {
+    const { seen } = await sendWith([{ events: sampleRun("brief-confirmed") }], TRIP, "Confirm");
+    expect(nth(seen, 0).url).toBe(`/api/v1/trips/${TRIP}/chat`);
+    expect(nth(seen, 0).body).toMatchObject({ threadId: TRIP, message: { content: "Confirm" } });
+  });
+
+  it("builds the reply's text from the deltas and draws its widget (brief-first-message)", async () => {
+    const { result } = await sendWith([{ events: sampleRun("brief-first-message") }]);
+    expect(result.current.status).toBe("idle");
+    expect(nth(result.current.messages, 0)).toMatchObject({
+      role: "traveller",
+      text: "Somewhere warm in May",
+    });
+    const parts = layoverParts(result.current.messages);
+    expect(nth(parts, 0)).toEqual({
+      type: "text",
+      id: "sample-msg-1",
+      text: "I read that as two adults, about £800 in total, from Manchester. Is that right? Nothing is searched until you confirm.",
+    });
+    expect(nth(parts, 1)).toMatchObject({
+      type: "widget",
+      widget: { kind: "brief_summary", brief_state: "waiting" },
+    });
+  });
+
+  it.each([
+    ["brief-confirmed", ["widget", "text"]],
+    ["web-results", ["widget", "text"]],
+    ["not-known-facts", ["text", "widget"]],
+    ["declined", ["text"]],
+    ["clarifying", ["text"]],
+    ["departure-choices", ["text", "widget"]],
+  ])(
+    "%s: the reply's parts arrive in the stream's order and the run ends idle",
+    async (name, kinds) => {
+      const { result } = await sendWith([{ events: sampleRun(name) }], TRIP);
+      expect(result.current.status).toBe("idle");
+      expect(result.current.failure).toBeNull();
+      expect(layoverParts(result.current.messages).map((part) => part.type)).toEqual(kinds);
+    },
+  );
+
+  it("a RUN_ERROR ends in error, with the reply marked unfinished (run-error)", async () => {
+    const { result } = await sendWith([{ events: sampleRun("run-error") }], TRIP);
+    expect(result.current.status).toBe("error");
+    expect(result.current.failure).toBe("unfinished");
+  });
+
+  it("a stream that ends without RUN_FINISHED ends in error and keeps the partial reply", async () => {
+    const cut = sampleRun("brief-first-message").slice(0, 3); // started, text start, one delta
+    const { result } = await sendWith([{ events: cut }], TRIP);
+    expect(result.current.status).toBe("error");
+    expect(result.current.failure).toBe("unfinished");
+    expect(nth(layoverParts(result.current.messages), 0)).toMatchObject({
+      text: "I read that as two adults, ",
+    });
+  });
+
+  it("a request that fails before the run starts marks the message not sent (lost)", async () => {
+    const { result } = await sendWith([{ error: new TypeError("Failed to fetch") }], TRIP);
+    expect(result.current.status).toBe("error");
+    expect(result.current.failure).toBe("lost");
+    expect(result.current.messages).toHaveLength(1);
+    expect(nth(result.current.messages, 0)).toMatchObject({ role: "traveller", unsent: true });
+  });
+
+  it.each([503, 409, 404, 422])(
+    "an error status %i from the route marks the message not sent (refused, not lost)",
+    async (status) => {
+      const { result } = await sendWith([{ status }], TRIP);
+      expect(result.current.failure).toBe("refused");
+      expect(nth(result.current.messages, 0)).toMatchObject({ unsent: true });
+    },
+  );
+
+  it.each([502, 504])(
+    "the proxy's %i (backend unreachable or too slow) is a lost connection",
+    async (status) => {
+      const { result } = await sendWith([{ status }], TRIP);
+      expect(result.current.failure).toBe("lost");
+    },
+  );
+
+  it("stop ends the reply, keeps what arrived and marks it stopped", async () => {
+    const encoder = new TextEncoder();
+    const events = sampleRun("brief-first-message").slice(0, 3);
+    const fetchOpen = async (_url: string, init: RequestInit) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (const event of events) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+            }
+            init.signal?.addEventListener("abort", () =>
+              controller.error(new DOMException("Aborted", "AbortError")),
+            );
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    const { result } = renderHook(() => useChat(TRIP, { fetch: fetchOpen }));
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = result.current.send("Hello");
+    });
+    await waitFor(() => expect(result.current.status).toBe("streaming"));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await act(async () => {
+      result.current.stop();
+      await sending;
+    });
+    expect(result.current.status).toBe("error");
+    expect(result.current.failure).toBe("stopped");
+    expect(nth(layoverParts(result.current.messages), 0)).toMatchObject({
+      text: "I read that as two adults, ",
+    });
+  });
+
+  it("leaves out a snapshot that carries no widget", () => {
+    let state = chatReducer(initialChat([]), {
+      type: "send",
+      message: { id: "m1", text: "Hi" },
+      replyId: "r1",
+    });
+    state = chatReducer(state, {
+      type: "event",
+      event: { type: "ACTIVITY_SNAPSHOT", messageId: "x", activityType: "map" } as never,
+    });
+    expect(state.messages).toHaveLength(1);
+  });
+
+  it("retry resends the same message (same id), drops the partial reply and adds no second message", async () => {
+    const cut = sampleRun("brief-first-message").slice(0, 3);
+    const fake = fakeFetch([{ events: cut }, { events: sampleRun("brief-first-message") }]);
+    const { result } = renderHook(() => useChat(TRIP, { fetch: fake.fetch }));
+    await act(async () => {
+      await result.current.send("Somewhere warm in May");
+    });
+    await act(async () => {
+      await result.current.retry();
+    });
+    const first = nth(fake.seen, 0).body as { runId: string; message: { id: string } };
+    const second = nth(fake.seen, 1).body as { runId: string; message: { id: string } };
+    expect(second.message).toEqual(first.message);
+    expect(second.runId).not.toBe(first.runId);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.messages.map((m) => m.role)).toEqual(["traveller", "layover"]);
+    expect(layoverParts(result.current.messages)).toHaveLength(2);
+  });
+
+  it("learns the new trip only from the trip_created event", async () => {
+    const run = withTripCreated(sampleRun("brief-first-message"), TRIP);
+    const { result } = await sendWith([{ events: run }]);
+    expect(result.current.tripId).toBe(TRIP);
+  });
+
+  it("a first message without trip_created leaves no trip, even though RUN_STARTED has a threadId", async () => {
+    const { result } = await sendWith([{ events: sampleRun("declined") }]);
+    expect(result.current.tripId).toBeNull();
+  });
+
+  it("sends the next message to the trip that trip_created named", async () => {
+    const run = withTripCreated(sampleRun("brief-first-message"), TRIP);
+    const fake = fakeFetch([{ events: run }, { events: sampleRun("brief-confirmed") }]);
+    const { result } = renderHook(() => useChat(null, { fetch: fake.fetch }));
+    await act(async () => {
+      await result.current.send("Somewhere warm in May");
+    });
+    await act(async () => {
+      await result.current.send("Confirm");
+    });
+    expect(nth(fake.seen, 1).url).toBe(`/api/v1/trips/${TRIP}/chat`);
+  });
+
+  it("ignores a trip_created whose id is not a trip id", async () => {
+    const run = [
+      nth(sampleRun("declined"), 0),
+      tripCreated("../admin"),
+      ...sampleRun("declined").slice(1),
+    ];
+    const { result } = await sendWith([{ events: run }]);
+    expect(result.current.tripId).toBeNull();
+  });
+
+  it("starts from the messages it is given (a reloaded trip)", () => {
+    const initial: ChatMessage[] = [{ id: "t-1", role: "traveller", text: "Hello" }];
+    const { result } = renderHook(() => useChat(TRIP, { initialMessages: initial }));
+    expect(result.current.messages).toEqual(initial);
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("is sending until the run starts, then streaming", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const events = sampleRun("declined");
+    const fetchSlow = async () => {
+      await gate;
+      const encoder = new TextEncoder();
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(events[0])}\n\n`));
+            // The rest never comes in this test: the run stays open.
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    };
+    const { result } = renderHook(() => useChat(TRIP, { fetch: fetchSlow }));
+    act(() => {
+      void result.current.send("Hello");
+    });
+    expect(result.current.status).toBe("sending");
+    release();
+    await waitFor(() => expect(result.current.status).toBe("streaming"));
+  });
+
+  it("ignores a send while a run is going", async () => {
+    const fake = fakeFetch([{ events: sampleRun("declined") }]);
+    const { result } = renderHook(() => useChat(TRIP, { fetch: fake.fetch }));
+    await act(async () => {
+      const first = result.current.send("One");
+      void result.current.send("Two");
+      await first;
+    });
+    expect(fake.seen).toHaveLength(1);
+  });
+
+  it("ignores an empty message", async () => {
+    const fake = fakeFetch([]);
+    const { result } = renderHook(() => useChat(TRIP, { fetch: fake.fetch }));
+    await act(async () => {
+      await result.current.send("   ");
+    });
+    expect(fake.seen).toHaveLength(0);
+    expect(result.current.messages).toHaveLength(0);
+  });
+});
+
+describe("chatReducer", () => {
+  it("adds deltas to the text part they belong to", () => {
+    let state = chatReducer(initialChat([]), {
+      type: "send",
+      message: { id: "m1", text: "Hi" },
+      replyId: "r1",
+    });
+    for (const event of sampleRun("brief-first-message").slice(0, 4)) {
+      state = chatReducer(state, { type: "event", event });
+    }
+    expect(nth(layoverParts(state.messages), 0)).toMatchObject({
+      text: "I read that as two adults, about £800 in total, from Manchester. Is that right? Nothing is searched until you confirm.",
+    });
+  });
+});

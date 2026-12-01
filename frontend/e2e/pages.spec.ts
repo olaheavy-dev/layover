@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { newTrip } from "./chat";
+
 // Every page of the product, so each is checked for accessibility, CSP violations and errors in
 // light, dark and mobile, and compared with its screenshot. Add each new page here (with real ids
 // for dynamic routes), then make its screenshots with `make screenshots-frontend`.
@@ -135,4 +137,25 @@ test("the Source Serif 4 and Source Sans 3 fonts load", async ({ page }) => {
         .map((face) => face.family.replaceAll('"', ""));
     });
   await expect.poll(loaded).toEqual(expect.arrayContaining(["Source Serif 4", "Source Sans 3"]));
+});
+
+// A working trip's page has an ID made when the trip is, so it is checked here rather than in
+// PAGES: made through the welcome page, then checked like every other page.
+test("/trip/{id}, a working trip, is accessible, runs within its CSP and fits the screen", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await newTrip(page);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }))).toEqual([]);
+  expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
+  expect(errors).toEqual([]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page).toHaveTitle("Warm break, May · Layover");
+  const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(scroll).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  await expect(page).toHaveScreenshot("trip-working.png", { fullPage: true });
 });

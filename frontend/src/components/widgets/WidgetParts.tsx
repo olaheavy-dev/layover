@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
 // Buttons and links shared by the widgets. They are plain controls over Layover's tokens.
-// The actions are not wired to the backend yet (the chat and the trip store come in later steps).
+// In the chat, some send the traveller's answer (components/chat/actions.tsx); the rest are not
+// wired to the backend yet.
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2 disabled:cursor-default disabled:opacity-60";
 
 const VARIANTS = {
   primary:
@@ -17,6 +18,7 @@ export function ActionButton({
   label,
   icon,
   onClick,
+  disabled = false,
   iconOnlyOnPhone = false,
   children,
 }: {
@@ -24,6 +26,7 @@ export function ActionButton({
   label?: string;
   icon?: ReactNode;
   onClick?: () => void;
+  disabled?: boolean;
   // Below `sm` only the icon shows, in a 44 px square; the words stay as the accessible name.
   iconOnlyOnPhone?: boolean;
   children: ReactNode;
@@ -34,6 +37,7 @@ export function ActionButton({
       className={`${BASE} ${iconOnlyOnPhone ? `min-w-11 ${VARIANTS[variant].replace("px-4", "px-0 sm:px-4")}` : VARIANTS[variant]}`}
       aria-label={label}
       onClick={onClick}
+      disabled={disabled}
     >
       {icon}
       {iconOnlyOnPhone ? (
