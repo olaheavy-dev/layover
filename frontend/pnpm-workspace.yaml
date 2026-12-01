@@ -7,7 +7,9 @@ allowBuilds:
   unrs-resolver: false
 
 # minimatch 10.2.6 (GHSA-g3hv-75wg-m249, moderate) comes in through eslint-config-next >
-# typescript-eslint > @typescript-eslint/typescript-estree. Force the patched 11.0.1 (BlueOak-1.0.0).
+# typescript-eslint > @typescript-eslint/typescript-estree. Force a patched 11.x (BlueOak-1.0.0).
+# 11.0.9: 11.0.0 to 11.0.6 have GHSA-cf2h-pxjq-68xw (high; fixed in 11.0.7). 11.0.9 was published on
+# 16 Nov 2026, so it is past the seven-day wait for new releases.
 # Remove this when typescript-eslint moves to minimatch 11. The 3.x and 5.x copies are unaffected.
 overrides:
-  "minimatch@10": "11.0.1"
+  "minimatch@10": "11.0.9"
