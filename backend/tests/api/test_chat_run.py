@@ -283,3 +283,62 @@ async def test_a_resend_with_other_words_runs_the_saved_words(
     app.state.team = Team(team.classify, extract)
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Something else"))
     assert seen == ["June"]
+
+
+async def test_an_open_choice_survives_a_later_answer_across_requests(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Codex round 1 (comment 4754754064), through the routes and the store: a correction to
+    London after a Manchester summary, then "seven nights too", still offers London's choices and
+    keeps no Manchester departure."""
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    trip_id = await create_trip(db_session)
+    waiting = BriefState(
+        origin=man.departure,
+        when="May 2027",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+    await save_brief(db_session, trip_id, waiting.summary(), waiting.origin)
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("London"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From London, actually"))
+    use(app, Scripted("plan_trip", Extracted(nights=7)))
+    events = parse(
+        (
+            await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Seven nights too", "m-2"))
+        ).text
+    )
+    assert said(events) == CHOOSE_TEXT
+    assert [e.activity_type for e in events if e.type == "ACTIVITY_SNAPSHOT"] == ["choices"]
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"] is None
+    assert trip["brief"]["origin"] is None
+    assert trip["brief"]["nights"] == 7
+
+
+async def test_retrying_an_older_message_saves_one_reply_and_keeps_the_newer_brief(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Codex round 1 (comment 4754754073): A fails, B is answered, A is retried twice. A gets one
+    reply, the second retry replays it with no model call, and A's older turn never overwrites
+    the brief that B's newer turn saved."""
+    trip_id = await create_trip(db_session)
+    failing = Scripted("plan_trip", Extracted(when="July"))
+    failing.fail = RuntimeError("model down")
+    use(app, failing)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
+    use(app, Scripted("plan_trip", Extracted(when="June")))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June", "b"))
+    retry = Scripted("plan_trip", Extracted(when="July"))
+    use(app, retry)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
+    calls = list(retry.calls)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
+    assert retry.calls == calls  # the second retry ran nothing
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover", "layover"]
+    assert trip["brief"]["when"] == "June"

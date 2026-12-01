@@ -60,6 +60,7 @@ from app.trips.store import (
     append_message,
     append_reply,
     create_trip,
+    is_latest_traveller_message,
     load_trip,
     new_trip_id,
     reply_to,
@@ -203,7 +204,14 @@ async def run_chat(
                     reply.text,
                     [w.model_dump(mode="json") for w in reply.widgets],
                 )
-                if saved_now and reply.brief is not None and reply.brief.has_fields:
+                # Only the newest turn changes the brief: a retried older message gets its
+                # reply, but can't overwrite what a newer message saved (Codex round 1).
+                if (
+                    saved_now
+                    and reply.brief is not None
+                    and reply.brief.has_fields
+                    and await is_latest_traveller_message(session, thread_id, message.id)
+                ):
                     await save_brief(session, thread_id, reply.brief.summary(), reply.brief.origin)
                 await session.commit()
         for event in reply_events(f"{run_id}-{uuid.uuid4().hex[:8]}", reply.text, reply.widgets):

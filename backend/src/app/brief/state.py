@@ -136,18 +136,25 @@ def next_step(state: BriefState, reply: Extracted) -> BriefStep:
     changes: dict[str, object] = {}
     problem: Problem | None = None
     problem_field: Field | None = None
-    options: tuple[Departure, ...] = ()
+    # An open "which one?" stays open until a departure is picked or the traveller names another
+    # place (Codex round 1): an answer about another field never drops it.
+    options: tuple[Departure, ...] = state.pending_choices
 
+    # Any departure the traveller names replaces the old one. Until it resolves to one airport or
+    # group, the brief holds none, so a summary can never fall back to the old airport (BRIEF-02).
     match reply.origin:
         case Found(departure=departure):
-            changes["origin"] = departure
+            changes["origin"], options = departure, ()
         case Choose(options=matches) if len(matches) > MAX_OPTIONS:
+            changes["origin"], options = None, ()
             problem, problem_field = "too_many", "origin"
         case Choose(options=matches):
-            options = tuple(matches)
+            changes["origin"], options = None, tuple(matches)
         case NotUK():
+            changes["origin"], options = None, ()
             problem, problem_field = "not_uk", "origin"
         case NoMatch():
+            changes["origin"], options = None, ()
             problem, problem_field = "no_match", "origin"
 
     match reply.budget:
@@ -174,10 +181,12 @@ def next_step(state: BriefState, reply: Extracted) -> BriefStep:
     if changed or problem or options:
         new = replace(new, brief_state="editing")
 
+    if options:
+        # The choice comes first: the open departure is what blocks the summary. A budget problem
+        # in the same message leaves the budget unset, so it is asked for after the pick.
+        return BriefStep(replace(new, pending_choices=options), "choose", options=options)
     if problem is not None:
         return BriefStep(new, "ask", ask=problem_field, problem=problem)
-    if options:
-        return BriefStep(replace(new, pending_choices=options), "choose", options=options)
     if new.missing:
         return BriefStep(new, "ask", ask=new.missing[0])
     if state.brief_state == "confirmed" and not changed:

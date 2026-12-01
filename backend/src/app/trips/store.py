@@ -62,8 +62,10 @@ async def append_message(
     text: str,
     widgets: list[dict[str, Any]],
     client_message_id: str | None = None,
+    reply_to_client_message_id: str | None = None,
 ) -> int:
-    """Save a message at the next position and return its `seq` (starting at 1).
+    """Save a message at the next position and return its `seq` (starting at 1). A Layover reply
+    names the traveller message it answers in `reply_to_client_message_id` (see `append_reply`).
 
     Raises LookupError for an unknown trip. The trip's row is locked until the caller commits, so
     two writers to one trip take their positions one after the other: never hold the transaction
@@ -92,6 +94,7 @@ async def append_message(
             seq=seq,
             role=role,
             client_message_id=client_message_id,
+            reply_to_client_message_id=reply_to_client_message_id,
             text=text,
             widgets=widgets,
         )
@@ -105,20 +108,12 @@ async def append_message(
 async def reply_to(
     session: AsyncSession, trip_id: str, client_message_id: str
 ) -> StoredMessage | None:
-    """Layover's saved reply to the traveller message with this `client_message_id`: the message
-    right after it, when that is Layover's. None when there is no such reply yet."""
-    seq = await session.scalar(
-        select(TripMessage.seq).where(
-            TripMessage.trip_id == trip_id, TripMessage.client_message_id == client_message_id
-        )
-    )
-    if seq is None:
-        return None
+    """Layover's saved reply to the traveller message with this `client_message_id`, found by the
+    link the reply carries, wherever it sits in the conversation. None when there is none yet."""
     row = await session.scalar(
         select(TripMessage).where(
             TripMessage.trip_id == trip_id,
-            TripMessage.seq == seq + 1,
-            TripMessage.role == "layover",
+            TripMessage.reply_to_client_message_id == client_message_id,
         )
     )
     if row is None:
@@ -133,6 +128,20 @@ async def reply_to(
     )
 
 
+async def is_latest_traveller_message(
+    session: AsyncSession, trip_id: str, client_message_id: str
+) -> bool:
+    """Whether no traveller message came after this one: only the newest turn may change the
+    brief, so a retried older message can't overwrite what a newer one saved."""
+    newest = await session.scalar(
+        select(TripMessage.client_message_id)
+        .where(TripMessage.trip_id == trip_id, TripMessage.role == "traveller")
+        .order_by(TripMessage.seq.desc())
+        .limit(1)
+    )
+    return newest == client_message_id
+
+
 async def append_reply(
     session: AsyncSession,
     trip_id: str,
@@ -140,13 +149,17 @@ async def append_reply(
     text: str,
     widgets: list[dict[str, Any]],
 ) -> bool:
-    """Save Layover's reply to one traveller message, once: a reply already saved for it (a "Try
-    again" after the client lost the end of the stream) is kept and nothing is added. Returns
-    whether this call saved it. Raises LookupError for an unknown trip."""
+    """Save Layover's reply to one traveller message, once, linked to that message's ID: a reply
+    already saved for it (a "Try again" after the client lost the end of the stream, or a retry of
+    an older message after a newer one was answered) is kept and nothing is added. The unique
+    constraint on the link backs this up. Returns whether this call saved it. Raises LookupError
+    for an unknown trip."""
     await _lock_trip(session, trip_id)
     if await reply_to(session, trip_id, client_message_id) is not None:
         return False
-    await append_message(session, trip_id, "layover", text, widgets)
+    await append_message(
+        session, trip_id, "layover", text, widgets, reply_to_client_message_id=client_message_id
+    )
     return True
 
 

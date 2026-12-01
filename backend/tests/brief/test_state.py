@@ -173,3 +173,38 @@ def test_a_stored_brief_round_trips() -> None:
     state = replace(full(), brief_state="waiting")
     summary = state.summary()
     assert BriefState.from_stored(summary, state.origin) == state
+
+
+def test_a_departure_correction_to_a_group_drops_the_old_airport() -> None:
+    """Codex round 1 (comment 4754754064), BRIEF-02 and BRIEF-03: "from London, actually" after a
+    Manchester summary offers London's choices and keeps no departure until one is picked."""
+    assert isinstance(LONDON, Choose)
+    waiting = replace(full(), brief_state="waiting")
+    step = next_step(waiting, Extracted(origin=LONDON))
+    assert step.action == "choose"
+    assert step.state.origin is None
+    assert step.state.pending_choices == tuple(LONDON.options)
+
+
+def test_an_unresolved_choice_survives_an_answer_to_another_field() -> None:
+    """Codex round 1: a later "seven nights too" keeps the London choice open; the summary never
+    comes back with Manchester, so it can't be confirmed."""
+    assert isinstance(LONDON, Choose)
+    choosing = next_step(replace(full(), brief_state="waiting"), Extracted(origin=LONDON)).state
+    step = next_step(choosing, Extracted(nights=7))
+    assert step.action == "choose"
+    assert step.options == tuple(LONDON.options)
+    assert step.state.origin is None
+    assert step.state.nights == 7
+    confirm = next_step(step.state, Extracted(confirms=True))
+    assert confirm.action == "choose"
+    assert confirm.state.brief_state != "confirmed"
+
+
+def test_a_failed_departure_correction_does_not_keep_the_old_airport() -> None:
+    """Codex round 1: "from Paris, actually" asks again and keeps no Manchester to fall back on."""
+    step = next_step(
+        replace(full(), brief_state="waiting"), Extracted(origin=find_departure("Paris"))
+    )
+    assert (step.action, step.ask, step.problem) == ("ask", "origin", "not_uk")
+    assert step.state.origin is None

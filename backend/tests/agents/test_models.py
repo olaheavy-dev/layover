@@ -4,6 +4,7 @@ step 2: "$20 a month", owner, 29 Nov 2026)."""
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -105,3 +106,45 @@ async def test_the_brief_agent_checks_the_month_before_its_call(
     await spent(db_session, **{"2026-01-08": 20_000_000})
     with pytest.raises(MonthlyBudgetExhausted):
         await extract("From Manchester", BriefState(), None, models=models)
+
+
+async def test_the_month_and_the_day_come_from_one_snapshot(
+    models: AgentModels, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex round 1 (comment 4754754048): a reservation made by another chat between reading the
+    month's total and today's must not loosen today's cap.
+
+    Working: limit 20,000,000 micro-USD; before the check, the month holds 19,000,000 (all on 2 Jan)
+    and today 0, so 1,000,000 is left and today's cap is 0 + 1,000,000 = 1,000,000. A concurrent
+    1,000,000 reservation today, landing after the first read: two separate reads see a month of
+    19,000,000 but a day of 1,000,000, so the cap would be 1,000,000 + 1,000,000 = 2,000,000 and
+    the month could reach 21,000,000. One snapshot gives (19,000,000, 0) and the cap 1,000,000.
+    Source: the owner's "$20 a month" (build plan 2, Spending); the rows written here.
+    """
+    from sqlalchemy import update
+
+    await spent(db_session, **{"2026-01-02": 19_000_000, "2026-01-08": 0})
+    originals: dict[str, Any] = {"scalar": AsyncSession.scalar, "execute": AsyncSession.execute}
+    state = {"reads": 0, "writing": False}
+
+    def interleaved(name: str):  # type: ignore[no-untyped-def]
+        async def call(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+            result = await originals[name](self, *args, **kwargs)
+            if not state["writing"] and state["reads"] == 0:
+                state["reads"] += 1
+                state["writing"] = True
+                await originals["execute"](
+                    db_session,
+                    update(LlmSpendDay)
+                    .where(LlmSpendDay.day == date(2026, 1, 8))
+                    .values(committed_micro_usd=LlmSpendDay.committed_micro_usd + 1_000_000),
+                )
+                state["writing"] = False
+            return result
+
+        return call
+
+    monkeypatch.setattr(AsyncSession, "scalar", interleaved("scalar"))
+    monkeypatch.setattr(AsyncSession, "execute", interleaved("execute"))
+    gateway = await models.gateway("classifier")
+    assert gateway.meter.cap == 1_000_000

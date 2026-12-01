@@ -26,6 +26,8 @@ class TripMessage(Base):
     __table_args__ = (
         UniqueConstraint("trip_id", "seq", name="uq_trip_messages_seq"),
         UniqueConstraint("trip_id", "client_message_id", name="uq_trip_messages_client_message_id"),
+        # One Layover reply per traveller message, linked by that message's ID (not its position).
+        UniqueConstraint("trip_id", "reply_to_client_message_id", name="uq_trip_messages_reply_to"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -33,6 +35,8 @@ class TripMessage(Base):
     seq: Mapped[int] = mapped_column(Integer)
     role: Mapped[str] = mapped_column(String(16))
     client_message_id: Mapped[str | None] = mapped_column(String(200))
+    # On a Layover reply: the `client_message_id` of the traveller message it answers.
+    reply_to_client_message_id: Mapped[str | None] = mapped_column(String(200))
     text: Mapped[str] = mapped_column(Text)
     widgets: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, server_default=sa_text("'[]'::jsonb")

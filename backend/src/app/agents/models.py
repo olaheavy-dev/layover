@@ -54,17 +54,23 @@ class MonthlyBudgetExhausted(Problem):
 
 
 async def month_spend(session: AsyncSession, today: date) -> tuple[int, int]:
-    """The spend so far this UTC month and today, in micro-USD (reserved and settled)."""
+    """The spend so far this UTC month and today, in micro-USD (reserved and settled).
+
+    One statement, so both totals come from one snapshot: read apart, another chat's reservation
+    could land between them and make today look larger than the month allows for (Codex round 1).
+    """
     first = today.replace(day=1)
-    month = await session.scalar(
-        select(func.coalesce(func.sum(LlmSpendDay.committed_micro_usd), 0)).where(
-            LlmSpendDay.day >= first, LlmSpendDay.day <= today
+    row = (
+        await session.execute(
+            select(
+                func.coalesce(func.sum(LlmSpendDay.committed_micro_usd), 0),
+                func.coalesce(
+                    func.sum(LlmSpendDay.committed_micro_usd).filter(LlmSpendDay.day == today), 0
+                ),
+            ).where(LlmSpendDay.day >= first, LlmSpendDay.day <= today)
         )
-    )
-    day = await session.scalar(
-        select(LlmSpendDay.committed_micro_usd).where(LlmSpendDay.day == today)
-    )
-    return int(month or 0), int(day or 0)
+    ).one()
+    return int(row[0]), int(row[1])
 
 
 class AgentModels:
