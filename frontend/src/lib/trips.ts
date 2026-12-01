@@ -5,6 +5,24 @@ import { SERVER_API_TIMEOUT_MS } from "@/lib/api/timeout";
 import type { ChatMessage } from "@/lib/chat/client";
 
 type WorkingMessage = components["schemas"]["WorkingMessage"];
+type WorkingTrip = components["schemas"]["WorkingTrip"];
+
+// A working trip's name before any brief has one.
+export const UNNAMED_TRIP = "A new trip";
+
+/**
+ * The trip's name: the saved brief's, or else the last brief the chat showed (the sample routes
+ * save each reply's widgets but not the brief itself), or else "A new trip".
+ */
+export function tripNameOf(trip: WorkingTrip): string {
+  if (trip.brief?.trip_name) return trip.brief.trip_name;
+  for (const message of [...trip.messages].reverse()) {
+    for (const widget of [...message.widgets].reverse()) {
+      if (widget.kind === "brief_summary" && widget.trip_name) return widget.trip_name;
+    }
+  }
+  return UNNAMED_TRIP;
+}
 
 /**
  * True only when the backend answers 404 for `GET /v1/trips/{id}`. Anything else (the trip is

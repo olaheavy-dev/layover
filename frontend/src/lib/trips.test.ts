@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { tripIsMissing, toChatMessages } from "./trips";
+import { tripIsMissing, toChatMessages, tripNameOf } from "./trips";
 
 const ID = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -72,5 +72,42 @@ describe("toChatMessages", () => {
       },
       { id: "saved-3", role: "layover", parts: [{ type: "widget", id: "saved-3-0", widget }] },
     ]);
+  });
+});
+
+describe("tripNameOf", () => {
+  const brief = (name: string) => ({ kind: "brief_summary", state: "filled", trip_name: name });
+  const at = (seq: number, widgets: unknown[]) => ({
+    seq,
+    role: "layover" as const,
+    text: "",
+    widgets: widgets as never,
+    created_at: "2026-11-30T09:00:00Z",
+  });
+
+  it("is the saved brief's name first", () => {
+    expect(
+      tripNameOf({
+        id: "x",
+        brief: brief("Saved") as never,
+        departure: null,
+        messages: [at(1, [brief("Shown")])],
+      }),
+    ).toBe("Saved");
+  });
+
+  it("is the last brief the chat showed when none is saved", () => {
+    expect(
+      tripNameOf({
+        id: "x",
+        brief: null,
+        departure: null,
+        messages: [at(1, [brief("Older")]), at(2, [brief("Newer")])],
+      }),
+    ).toBe("Newer");
+  });
+
+  it("is 'A new trip' with no brief at all", () => {
+    expect(tripNameOf({ id: "x", brief: null, departure: null, messages: [] })).toBe("A new trip");
   });
 });

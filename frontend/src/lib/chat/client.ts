@@ -14,6 +14,9 @@
  * type definitions (`@ag-ui/client` 1.0.5, `dist/index.d.mts`), because the sandbox can't open
  * docs.ag-ui.com.
  */
+// First: zod (inside @ag-ui/client) must not probe for eval under the CSP. See zodJitless.ts.
+import "./zodJitless";
+
 import { HttpAgent, type BaseEvent, type RunAgentInput } from "@ag-ui/client";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
