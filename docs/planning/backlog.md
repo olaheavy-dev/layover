@@ -42,8 +42,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 2 | `noticed` in the fix for #140; template candidate |
 | 80 | #147 | `tools/__pycache__/` is not git-ignored | Build 2 | `noticed` while building #139; carry with #143 |
 | 81 | #149 | Upstream the proxy's own timer (#133) to house-template-nextjs | Build 2 | `noticed` in the fix for #133; template candidate |
-| 84 | #155 | Build 2 PR B: backend core | Build 2 | Plan Tasks 6 to 11; PR C (#156) merged in #187 |
-| 86 | #157 | Build 2 PR D: web search and MCP | Build 2 | Plan Tasks 15 to 17; after #155 |
+| 86 | #157 | Build 2 PR D: web search and MCP | Build 2 | Plan Tasks 15 to 17; #155 merged in #189; needs the owner's label for web results first |
 | 87 | #158 | Build 2 PR E: join, baseline and evaluations | Build 2 | Plan Tasks 18 to 21; after #157 (#156 merged in #187) |
 | 88 | #160 | Template: keep IDs out of problem instances, error logs and spans | Build 2 | `noticed` in #154; template candidate |
 | 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 2 | `noticed` in #154; template candidate; point (4) fixed with #170 |
@@ -53,6 +52,12 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 95 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 2 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
 | 96 | #178 | Retrying a first message whose `trip_created` was lost starts a second trip | Build 2 | `noticed` in PR B (#155); PR C's #181 closed into it |
 | 97 | #179 | `make record-llm` also re-records the agents' cassettes with the template's pinned models | Build 2 | `noticed` in PR B (#155); `mk/fastapi.mk` is template-owned |
+| 98 | #180 | Gallery tests time out at 30 s when the sandbox is busy | Build 2 | `noticed` in the third ticket batch |
+| 99 | #182 | A reloaded chat reply shows text before widgets, unlike the live stream | Build 2 | `noticed` in PR C (#156) |
+| 100 | #183 | Measure real chat replies and set the proxy's chat limit from them | Build 2 | `noticed` in PR C (#156); with Task 18 (#158) |
+| 101 | #184 | Quick-answer chips need contract data | Build 2 | `noticed` in PR C (#156); the owner chose "Keep it on quick answers" (register, 30 Nov 2026) |
+| 102 | #185 | Chat: say which part is working, and the board's after-Stop options | Build 2 | `noticed` in PR C (#156) |
+| 103 | #186 | Edit the brief in place in the chat | Build 2 | `noticed` in PR C (#156) |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
