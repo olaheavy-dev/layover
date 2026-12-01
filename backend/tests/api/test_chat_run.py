@@ -418,6 +418,9 @@ async def test_clearing_the_briefs_only_budget_is_saved(
     assert trip["brief"]["budget"] == {"amount_minor": 80_000, "currency": "GBP"}
     use(app, Scripted("plan_trip", Extracted(budget=parse_budget("800 euros"))))
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Actually 800 euros", "m-2"))
+    cleared = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert cleared["brief"] is None
+    assert cleared["departure"] is None
     use(app, Scripted("plan_trip", Extracted(origin=find_departure("MAN"))))
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From MAN", "m-3"))
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
@@ -435,6 +438,9 @@ async def test_clearing_the_briefs_only_departure_is_saved(
     trip_id = events[0].thread_id
     use(app, Scripted("plan_trip", Extracted(origin=find_departure("Paris"))))
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Actually from Paris", "m-2"))
+    cleared = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert cleared["brief"] is None
+    assert cleared["departure"] is None
     use(app, Scripted("plan_trip", Extracted(when="June")))
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("In June", "m-3"))
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
