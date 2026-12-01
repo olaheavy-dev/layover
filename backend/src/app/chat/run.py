@@ -60,6 +60,7 @@ from app.trips.store import (
     append_message,
     append_reply,
     create_trip,
+    delete_brief,
     is_latest_traveller_message,
     load_trip,
     new_trip_id,
@@ -114,7 +115,8 @@ def history_of(messages: Sequence[StoredMessage]) -> list[TurnSummary]:
 
 
 def reply_events(message_id: str, text: str, widgets: Sequence[Widget]) -> list[ChatEvent]:
-    """The reply as events: the text in sentence-sized deltas, then each widget."""
+    """The reply as events: the text in sentence-sized deltas, then each widget under an ID of its
+    own (`<message_id>-w<index>`)."""
     events: list[ChatEvent] = []
     if text:
         events.append(TextMessageStart(message_id=message_id))
@@ -123,8 +125,12 @@ def reply_events(message_id: str, text: str, widgets: Sequence[Widget]) -> list[
             delta = part if index == len(parts) - 1 else part + " "
             events.append(TextMessageContent(message_id=message_id, delta=delta))
         events.append(TextMessageEnd(message_id=message_id))
+    # Each widget has its own ID: the website replaces a part that shares an ID, so a widget under
+    # the text's ID would erase the text (Codex round 2). The IDs follow from the reply's ID and
+    # the widget's place, so a replayed reply gets the same ones and nothing needs storing.
     events += [
-        ActivitySnapshot(message_id=message_id, activity_type=w.kind, content=w) for w in widgets
+        ActivitySnapshot(message_id=f"{message_id}-w{index}", activity_type=w.kind, content=w)
+        for index, w in enumerate(widgets)
     ]
     return events
 
@@ -226,13 +232,20 @@ async def run_chat(
                 )
                 # Only the newest turn changes the brief: a retried older message gets its
                 # reply, but can't overwrite what a newer message saved (Codex round 1).
+                # Any brief the turn returns is kept, an empty one too: a correction that clears
+                # the last field must not leave the old value to come back (Codex round 2). An
+                # empty brief removes the saved one (`reply.brief is None` means unchanged).
                 if (
                     saved_now
                     and reply.brief is not None
-                    and reply.brief.has_fields
                     and await is_latest_traveller_message(session, thread_id, message.id)
                 ):
-                    await save_brief(session, thread_id, reply.brief.summary(), reply.brief.origin)
+                    if reply.brief.has_fields:
+                        await save_brief(
+                            session, thread_id, reply.brief.summary(), reply.brief.origin
+                        )
+                    else:
+                        await delete_brief(session, thread_id)
                 await session.commit()
         for event in reply_events(f"{run_id}-{uuid.uuid4().hex[:8]}", reply.text, reply.widgets):
             yield event

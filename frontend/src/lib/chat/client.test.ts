@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { nth } from "@/components/widgets/testing";
 
+import type { BaseEvent } from "@ag-ui/core";
+
 import { chatReducer, initialChat, useChat, type ChatMessage } from "./client";
 import { fakeFetch, sampleRun, tripCreated, withTripCreated } from "./testing";
 
@@ -27,6 +29,32 @@ async function sendWith(
 }
 
 describe("useChat", () => {
+  it("keeps a reply's text and its widgets when each has its own message ID, as the backend sends them", async () => {
+    // The shape of the backend's reply_events (backend/src/app/chat/run.py): the text under the
+    // reply's ID, then each widget under `<id>-w<index>` (Codex round 2 on #189).
+    const choices = nth(
+      sampleRun("departure-choices").filter((event) => event.type === "ACTIVITY_SNAPSHOT"),
+      0,
+    ) as BaseEvent & { content: unknown; activityType: string };
+    const run = [
+      { type: "RUN_STARTED", threadId: TRIP, runId: "run-1" },
+      { type: "TEXT_MESSAGE_START", messageId: "run-1-ab12", role: "assistant" },
+      {
+        type: "TEXT_MESSAGE_CONTENT",
+        messageId: "run-1-ab12",
+        delta: "London has more than one airport.",
+      },
+      { type: "TEXT_MESSAGE_END", messageId: "run-1-ab12" },
+      { ...choices, messageId: "run-1-ab12-w0" },
+      { ...choices, messageId: "run-1-ab12-w1" },
+      { type: "RUN_FINISHED", threadId: TRIP, runId: "run-1" },
+    ] as BaseEvent[];
+    const { result } = await sendWith([{ events: run }], TRIP);
+    const parts = layoverParts(result.current.messages);
+    expect(parts.map((part) => part.type)).toEqual(["text", "widget", "widget"]);
+    expect(nth(parts, 0)).toMatchObject({ text: "London has more than one airport." });
+  });
+
   it("sends the contract's ChatInput to the new-trip route, not AG-UI's RunAgentInput", async () => {
     const { seen } = await sendWith([{ events: sampleRun("brief-first-message") }]);
     expect(seen).toHaveLength(1);

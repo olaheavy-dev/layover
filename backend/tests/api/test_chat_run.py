@@ -19,9 +19,16 @@ from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import DECLINE_TEXT, Team
+from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT
-from app.contract.chat import ChatEvent
+from app.contract.chat import (
+    ActivitySnapshot,
+    ChatEvent,
+    TextMessageContent,
+    TextMessageEnd,
+    TextMessageStart,
+)
 from app.contract.common import MoneyValue
 from app.contract.intent import Intent, IntentResult
 from app.settings import Settings
@@ -349,3 +356,88 @@ async def test_retrying_an_overtaken_message_runs_nothing_and_saves_nothing(
     assert retry.calls == []  # the pick answered B's open choice in code
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert trip["departure"]["codes"] == ["LGW"]
+
+
+def test_each_widget_has_its_own_message_id() -> None:
+    """Codex round 2 (comment 4758583473): the website replaces a part with the same message ID,
+    so a widget that reused the text's ID erased the text, and two widgets erased each other."""
+    from app.chat.run import reply_events
+
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    brief = BriefState(origin=man.departure).summary()
+    events = reply_events("reply-1", "Some words. More words.", [brief, brief])
+    text_ids = {
+        e.message_id
+        for e in events
+        if isinstance(e, TextMessageStart | TextMessageContent | TextMessageEnd)
+    }
+    widget_ids = [e.message_id for e in events if isinstance(e, ActivitySnapshot)]
+    assert len(text_ids) == 1
+    assert len(widget_ids) == 2
+    assert len(set(widget_ids)) == 2
+    assert not text_ids & set(widget_ids)
+    # The same reply sent again (a replay) gets the same IDs.
+    again = reply_events("reply-1", "Some words. More words.", [brief, brief])
+    assert again == events
+
+
+async def test_a_streamed_reply_keeps_its_text_and_widget_ids_apart(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Codex round 2, through the route: "which one?" sends its words and its choices under
+    different message IDs, live and when replayed."""
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("London"))))
+    events = parse((await db_client.post("/v1/chat", json=body("From London"))).text)
+    text_id = next(e.message_id for e in events if e.type == "TEXT_MESSAGE_START")
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.message_id != text_id
+    trip_id = events[0].thread_id
+    replay = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From London"))).text
+    )
+    replay_text = next(e.message_id for e in replay if e.type == "TEXT_MESSAGE_START")
+    [replayed] = [e for e in replay if e.type == "ACTIVITY_SNAPSHOT"]
+    assert replayed.message_id != replay_text
+
+
+async def test_clearing_the_briefs_only_budget_is_saved(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Codex round 2 (comment 4758583481): a brief that holds only a budget, corrected to another
+    currency, is saved without it, so a later answer never brings the old £800 back.
+
+    Working: "£800" is 800 x 100 = 80,000 pence (parse_budget); "800 euros" is another currency,
+    never converted, so the budget is cleared and asked for again in pounds.
+    Source: the traveller's words; 1 pound = 100 pence (backend/src/app/data/currencies.json).
+    """
+    use(app, Scripted("plan_trip", Extracted(budget=parse_budget("£800"))))
+    events = parse((await db_client.post("/v1/chat", json=body("About £800"))).text)
+    trip_id = events[0].thread_id
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["brief"]["budget"] == {"amount_minor": 80_000, "currency": "GBP"}
+    use(app, Scripted("plan_trip", Extracted(budget=parse_budget("800 euros"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Actually 800 euros", "m-2"))
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("MAN"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From MAN", "m-3"))
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["brief"]["budget"] is None
+    assert trip["departure"]["codes"] == ["MAN"]
+
+
+async def test_clearing_the_briefs_only_departure_is_saved(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Codex round 2: a brief that holds only Manchester, corrected to Paris (not a UK airport),
+    is saved without it, so a later answer never brings Manchester back."""
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("MAN"))))
+    events = parse((await db_client.post("/v1/chat", json=body("From Manchester"))).text)
+    trip_id = events[0].thread_id
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("Paris"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Actually from Paris", "m-2"))
+    use(app, Scripted("plan_trip", Extracted(when="June")))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("In June", "m-3"))
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"] is None
+    assert trip["brief"]["origin"] is None
+    assert trip["brief"]["when"] == "June"

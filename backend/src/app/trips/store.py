@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -217,6 +217,16 @@ async def save_brief(
             index_elements=["trip_id"], set_={**values, "updated_at": func.clock_timestamp()}
         )
     )
+    await session.execute(
+        update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp())
+    )
+
+
+async def delete_brief(session: AsyncSession, trip_id: str) -> None:
+    """Remove the trip's brief: a turn cleared its last field. Raises LookupError for an unknown
+    trip."""
+    await _lock_trip(session, trip_id)
+    await session.execute(delete(TripBrief).where(TripBrief.trip_id == trip_id))
     await session.execute(
         update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp())
     )
