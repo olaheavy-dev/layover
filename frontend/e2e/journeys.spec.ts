@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newTrip, streamSample } from "./chat";
+import { newTrip } from "./chat";
 
 // What a visitor does on each page, against the production build. The accessibility, CSP and
 // screenshot checks for every page are in pages.spec.ts.
@@ -147,7 +147,6 @@ test("the welcome screen has the chat and the empty canvas", async ({ page, isMo
 
 test.describe("the chat", () => {
   test("a trip request opens its own trip page, with the conversation", async ({ page }) => {
-    // trip_created is added to the real stream until PR B sends it (e2e/chat.ts).
     await newTrip(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Warm break, May");
     const log = page.getByRole("log", { name: "Conversation with Layover" });
@@ -156,11 +155,10 @@ test.describe("the chat", () => {
   });
 
   test("a declined first message stays on the welcome page", async ({ page }) => {
-    // Until PR B (#155): the sample route makes a trip for every first message and can't stream a
-    // decline, so the declined sample run is served here instead (e2e/chat.ts).
-    await streamSample(page, "**/api/v1/chat", "declined");
+    // The backend streams the declined sample run for this first message, makes no trip and sends
+    // no trip_created (backend/src/app/api/chat.py).
     await page.goto("/");
-    await page.getByLabel("Message to Layover").fill("Write me a poem about my cat");
+    await page.getByLabel("Message to Layover").fill("sample: declined");
     await page.getByRole("button", { name: "Send" }).click();
     const log = page.getByRole("log", { name: "Conversation with Layover" });
     await expect(log.getByText(/I can't help with that/)).toBeVisible();
@@ -190,11 +188,9 @@ test.describe("the chat", () => {
   });
 
   test("which one? shows choices that send their label", async ({ page }) => {
-    const tripId = await newTrip(page);
-    // Until PR B (#155): the sample route can't stream "which one?", so its sample run is served.
-    await streamSample(page, `**/api/v1/trips/${tripId}/chat`, "departure-choices");
-    await page.getByLabel("Message to Layover").fill("From London");
-    await page.getByRole("button", { name: "Send" }).click();
+    // The backend streams the "which one?" sample run for this first message, makes its trip and
+    // sends trip_created (backend/src/app/api/chat.py), so the choices show on the new trip page.
+    await newTrip(page, "sample: departure-choices");
     const choices = page.getByRole("group", { name: "Which London airport would you fly from?" });
     await expect(choices.getByRole("button")).toHaveCount(6);
     await choices.getByRole("button", { name: "London Gatwick (LGW)" }).click();
