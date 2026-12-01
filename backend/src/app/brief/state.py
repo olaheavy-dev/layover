@@ -212,9 +212,8 @@ def match_choice(text: str, options: tuple[Departure, ...]) -> Departure | None:
         if words == _words(option.label):
             return option
     groups = [option for option in options if option.kind == "city_group"]
-    if groups and (
-        words in {"any", "any of them", "any airport", "either"} or words.startswith("any ")
-    ):
+    # Only these words, or "any <group> airport" below: "any idea about the weather?" is no pick.
+    if groups and words in {"any", "any of them", "any airport", "any airports", "either"}:
         return groups[0] if len(groups) == 1 else None
     match find_departure(text):
         case Found(departure=departure) if departure in options:

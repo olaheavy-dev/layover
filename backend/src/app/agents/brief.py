@@ -214,8 +214,10 @@ def reply_for(step: BriefStep) -> BriefReply:
     return BriefReply(CONFIRMED_TEXT, [step.state.summary()], step.state)
 
 
-def last_question(state: BriefState) -> str | None:
-    """What Layover asked last, as the model is told it."""
+def last_question(state: BriefState, asked_before: bool = True) -> str | None:
+    """What Layover asked last, as the model is told it: None before Layover has said anything."""
+    if not asked_before:
+        return None
     if state.pending_choices:
         return CHOOSE_QUESTION
     if state.brief_state == "waiting":

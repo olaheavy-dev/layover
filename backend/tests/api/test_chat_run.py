@@ -239,3 +239,47 @@ async def test_every_event_validates(app: FastAPI, db_client: httpx.AsyncClient)
         events = parse((await db_client.post("/v1/chat", json=body("Hello there"))).text)
         assert events[0].type == "RUN_STARTED"
         assert events[-1].type == "RUN_FINISHED"
+
+
+async def test_a_first_message_that_fails_after_trip_created_can_be_retried(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Review focus 3 on the welcome page: the trip is kept with the message, then "Try again" on
+    the trip saves the message once and one reply."""
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("model down")
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("June please"))).text)
+    types = [e.type for e in events]
+    assert types.index("CUSTOM") < types.index("RUN_ERROR")
+    trip_id = events[0].thread_id
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    script.fail = None
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June please"))).text
+    )
+    assert events[-1].type == "RUN_FINISHED"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_a_resend_with_other_words_runs_the_saved_words(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await create_trip(db_session)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("model down")
+    seen: list[str] = []
+    use(app, script)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))
+    script.fail = None
+    team = script.team()
+
+    async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
+        seen.append(text)
+        return await team.extract(text, state, last)
+
+    app.state.team = Team(team.classify, extract)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Something else"))
+    assert seen == ["June"]

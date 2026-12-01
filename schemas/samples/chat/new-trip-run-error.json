@@ -1,0 +1,38 @@
+{
+  "is_sample": true,
+  "events": [
+    {
+      "type": "RUN_STARTED",
+      "threadId": "sample-trip-new-000001",
+      "runId": "sample-run-9"
+    },
+    {
+      "type": "SUBAGENT_STARTED",
+      "subagentRunId": "sample-sub-2",
+      "name": "classify",
+      "description": "Sorts your message"
+    },
+    {
+      "type": "SUBAGENT_FINISHED",
+      "subagentRunId": "sample-sub-2"
+    },
+    {
+      "type": "CUSTOM",
+      "name": "trip_created",
+      "value": {
+        "tripId": "sample-trip-new-000001"
+      }
+    },
+    {
+      "type": "SUBAGENT_STARTED",
+      "subagentRunId": "sample-sub-3",
+      "name": "brief",
+      "description": "Gathers your brief"
+    },
+    {
+      "type": "RUN_ERROR",
+      "message": "Layover could not finish that just now. Try again.",
+      "code": "sample_error"
+    }
+  ]
+}

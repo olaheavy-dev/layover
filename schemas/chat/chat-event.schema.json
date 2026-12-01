@@ -3192,7 +3192,6 @@
       "properties": {
         "name": {
           "const": "trip_created",
-          "default": "trip_created",
           "title": "Name",
           "type": "string"
         },
@@ -3208,6 +3207,7 @@
       },
       "required": [
         "type",
+        "name",
         "value"
       ],
       "title": "TripCreated",

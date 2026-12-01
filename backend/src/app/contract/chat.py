@@ -168,7 +168,7 @@ class TripCreated(_Wire):
     """AG-UI's `CUSTOM` event, used for one thing: a first message created a working trip."""
 
     type: Literal["CUSTOM"] = "CUSTOM"
-    name: Literal["trip_created"] = "trip_created"
+    name: Literal["trip_created"]  # required on the wire, so no default
     value: TripCreatedValue
 
 

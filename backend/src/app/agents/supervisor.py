@@ -182,8 +182,9 @@ class Supervisor:
         elif routed.confirm:
             extracted = Extracted(confirms=True)
         else:
+            asked = any(t.role == "layover" for t in turn.history)
             extracted = await self._team.extract(
-                turn.text, turn.brief, brief_agent.last_question(turn.brief)
+                turn.text, turn.brief, brief_agent.last_question(turn.brief, asked)
             )
         reply = brief_agent.reply_for(next_step(turn.brief, extracted))
         return Reply(reply.text, reply.widgets, reply.state)

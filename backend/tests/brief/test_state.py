@@ -109,6 +109,9 @@ def test_a_typed_answer_that_matches_an_option_counts_as_the_pick() -> None:
     assert match_choice("Any London airport", options) == options[0]
     assert match_choice("Manchester", options) is None
     assert match_choice("something else", options) is None
+    # Review finding: a sentence that starts with "any" is no pick of the group.
+    assert match_choice("any idea about the weather?", options) is None
+    assert match_choice("any cheaper from Bristol", options) is None
 
 
 def test_a_pick_sets_the_departure_and_clears_the_choice() -> None:

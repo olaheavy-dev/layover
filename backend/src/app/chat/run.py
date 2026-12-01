@@ -29,7 +29,7 @@ import uuid
 from collections.abc import AsyncIterator, Sequence
 
 import structlog
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.classifier import TurnSummary
@@ -70,8 +70,20 @@ log = structlog.get_logger()
 
 ERROR_TEXT = "Layover could not finish that just now. Try again."
 BUDGET_TEXT = "Layover has used its model budget for this month. Try again next month."
-_WIDGETS: TypeAdapter[list[Widget]] = TypeAdapter(list[Widget])
+_WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
 _SENTENCE = re.compile(r"(?<=[.?!])\s+")
+
+
+def valid_widgets(stored: Sequence[dict[str, object]]) -> list[Widget]:
+    """The stored widgets today's contract still reads. One saved under an older shape is left out
+    (and logged by kind only), so it can't stop every later message to the trip."""
+    widgets: list[Widget] = []
+    for raw in stored:
+        try:
+            widgets.append(_WIDGET.validate_python(raw))
+        except ValidationError:
+            log.warning("stored_widget_skipped", kind=str(raw.get("kind", "")))
+    return widgets
 
 
 def pending_choices(messages: Sequence[StoredMessage]) -> tuple[Departure, ...]:
@@ -79,7 +91,7 @@ def pending_choices(messages: Sequence[StoredMessage]) -> tuple[Departure, ...]:
     it holds a `choices` widget."""
     if not messages or messages[-1].role != "layover":
         return ()
-    for widget in _WIDGETS.validate_python(messages[-1].widgets):
+    for widget in valid_widgets(messages[-1].widgets):
         if isinstance(widget, Choices) and widget.options:
             return tuple(o.departure for o in widget.options if o.departure is not None)
     return ()
@@ -130,16 +142,19 @@ async def run_chat(
                 await session.commit()
             if saved is not None:
                 for event in reply_events(
-                    f"{run_id}-reply", saved.text, _WIDGETS.validate_python(saved.widgets)
+                    f"{run_id}-reply", saved.text, valid_widgets(saved.widgets)
                 ):
                     yield event
                 yield RunFinished(thread_id=thread_id, run_id=run_id)
                 return
 
-        # The conversation before this message (on a resend it is already saved: leave it out).
-        messages = [
-            m for m in (stored.messages if stored else []) if m.client_message_id != message.id
-        ]
+        # The conversation before this message. On a resend it is already saved: the run reads its
+        # saved text (a resend with other words under the same ID can't change what was kept), and
+        # only the messages before it.
+        all_messages = stored.messages if stored else []
+        this = next((m for m in all_messages if m.client_message_id == message.id), None)
+        text = this.text if this is not None else message.content
+        messages = [m for m in all_messages if this is None or m.seq < this.seq]
         brief = BriefState.from_stored(
             stored.brief if stored else None,
             stored.departure if stored else None,
@@ -158,7 +173,7 @@ async def run_chat(
                 await session.commit()
             created = True
 
-        turn = Turn(message.content, history_of(messages), brief, routed=keep)
+        turn = Turn(text, history_of(messages), brief, routed=keep)
         reply: Reply | None = None
         async for step in Supervisor(team).run(turn):
             sub_id = f"{run_id}-{step.step_id}"
@@ -171,7 +186,9 @@ async def run_chat(
             elif step.kind == "finished":
                 yield SubagentFinished(subagent_run_id=sub_id)
                 if step.step_id == "classify" and created:
-                    yield TripCreated(value=TripCreatedValue(trip_id=thread_id))
+                    yield TripCreated(
+                        name="trip_created", value=TripCreatedValue(trip_id=thread_id)
+                    )
             else:
                 reply = step.value
         if reply is None:

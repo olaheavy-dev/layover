@@ -196,7 +196,7 @@ def test_event_type_strings_are_the_ag_ui_ones() -> None:
 
 def test_trip_created_is_an_ag_ui_custom_event() -> None:
     """Plan Task 11: AG-UI's CUSTOM event, named trip_created, with the trip's ID."""
-    event = TripCreated(value=TripCreatedValue(trip_id="A" * 22))
+    event = TripCreated(name="trip_created", value=TripCreatedValue(trip_id="A" * 22))
     assert event.model_dump(by_alias=True) == {
         "type": "CUSTOM",
         "name": "trip_created",
@@ -207,7 +207,7 @@ def test_trip_created_is_an_ag_ui_custom_event() -> None:
 
 
 def test_new_trip_samples_announce_the_trip_and_the_decline_does_not() -> None:
-    for name in ("brief-first-message", "clarifying", "departure-choices"):
+    for name in ("brief-first-message", "clarifying", "departure-choices", "new-trip-run-error"):
         events = load_sample_chat(DEFAULT_SAMPLES_DIR, name)
         [created] = [e for e in events if isinstance(e, TripCreated)]
         started = events[0]
@@ -226,6 +226,7 @@ def test_every_chat_sample_validates() -> None:
             "clarifying",
             "declined",
             "departure-choices",
+            "new-trip-run-error",
             "not-known-facts",
             "run-error",
             "web-results",

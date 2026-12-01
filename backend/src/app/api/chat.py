@@ -6,9 +6,9 @@ Layover has no accounts (decision register, 19 Nov 2026), so these routes delibe
 and the gateway's budget and user tag use one fixed subject, `anonymous`. Until step 7's limits the
 routes are closed (503) in production.
 
-Which runs: `Settings.chat_uses_agents` (CHAT_REPLIES; unset, the agents when ANTHROPIC_API_KEY
-is set). The sample runs need no model key, so the website's end-to-end tests use them until the
-join (build plan 2, Task 18):
+Which runs: `Settings.chat_uses_agents` (CHAT_REPLIES; unset, the samples everywhere except
+production, so model calls, which cost money, are opt-in). The sample runs need no model key, so
+the website's end-to-end tests use them until the join (build plan 2, Task 18):
 
 - `POST /v1/chat` streams `NEW_TRIP_SAMPLE`, or the sample a message names as `sample: <name>`
   (for example `sample: declined`). A sample with a `trip_created` event creates the trip and
@@ -58,7 +58,7 @@ NEW_TRIP_SAMPLE = "brief-first-message"
 TRIP_SAMPLE = "brief-confirmed"
 # The samples a first message may name ("sample: declined"): those that start a conversation.
 FIRST_MESSAGE_SAMPLES = frozenset(
-    {"brief-first-message", "clarifying", "declined", "departure-choices"}
+    {"brief-first-message", "clarifying", "declined", "departure-choices", "new-trip-run-error"}
 )
 
 RETRY_AFTER = {"Retry-After": "300"}
@@ -100,7 +100,7 @@ def _for_trip(events: list[ChatEvent], trip_id: str, run_id: str) -> list[ChatEv
         if isinstance(e, RunStarted | RunFinished):
             e = e.model_copy(update={"thread_id": trip_id, "run_id": run_id})
         elif isinstance(e, TripCreated):
-            e = TripCreated(value=TripCreatedValue(trip_id=trip_id))
+            e = TripCreated(name="trip_created", value=TripCreatedValue(trip_id=trip_id))
         out.append(e)
     return out
 

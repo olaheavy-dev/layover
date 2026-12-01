@@ -35,6 +35,10 @@ the owner's decision allows `--accept-group-change`.
 File shape: `source` (names both sources), `airports_source` and `city_groups_source` (name, page,
 url, downloaded, licence; the second also holds the SPARQL `query`), `airports`, `city_groups`,
 `elsewhere`. There are no top-level `page`, `downloaded` or `licence`: each source has its own.
+
+User-Agent: Wikimedia's policy asks for a User-Agent that names the client and gives a contact.
+Set WIKIDATA_USER_AGENT to one with your contact details before a refresh; the default names no
+person or project and is held to the lower rate limit (docs/references/data-sources.md).
 """
 
 from __future__ import annotations

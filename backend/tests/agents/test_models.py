@@ -79,3 +79,29 @@ async def test_the_daily_budget_still_applies_when_the_month_has_room(
 
 def test_the_monthly_limit_defaults_to_twenty_dollars() -> None:
     assert Settings(_env_file=None).llm_monthly_budget_usd == 20
+
+
+@pytest.mark.block_network
+async def test_the_classifier_checks_the_month_before_its_call(
+    models: AgentModels, db_session: AsyncSession
+) -> None:
+    """Working: 20,000,000 micro-USD spent this month = the $20 limit, so nothing is sent (the
+    network is blocked: a call would fail differently). Source: build plan 2, Spending."""
+    from app.agents.classifier import classify
+
+    await spent(db_session, **{"2026-01-08": 20_000_000})
+    with pytest.raises(MonthlyBudgetExhausted):
+        await classify("A week in Lisbon", [], models=models)
+
+
+@pytest.mark.block_network
+async def test_the_brief_agent_checks_the_month_before_its_call(
+    models: AgentModels, db_session: AsyncSession
+) -> None:
+    """Working: as above, 20,000,000 of 20,000,000 micro-USD used. Source: build plan 2."""
+    from app.agents.brief import extract
+    from app.brief.state import BriefState
+
+    await spent(db_session, **{"2026-01-08": 20_000_000})
+    with pytest.raises(MonthlyBudgetExhausted):
+        await extract("From Manchester", BriefState(), None, models=models)
