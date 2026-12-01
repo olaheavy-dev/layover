@@ -52,7 +52,7 @@ export function failureOf(status: number | undefined): "lost" | "refused" {
 // schemas/chat/chat-input.schema.json in contract.test.ts).
 export const MAX_MESSAGE_LENGTH = 4000;
 
-// The IDs the backend makes for trips (`create_trip`: 22 URL-safe characters). A `trip_created`
+// The IDs the backend makes for trips (`create_trip`: 22 characters: letters, digits, "-" and "_"). A `trip_created`
 // event with anything else is ignored: the ID goes into a URL.
 const TRIP_ID = /^[A-Za-z0-9_-]{22}$/;
 

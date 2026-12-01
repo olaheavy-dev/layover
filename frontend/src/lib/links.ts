@@ -1,7 +1,7 @@
 // Which trip and share links work. Not server-only: the proxy reads it too.
 //
 // - The sample trip (`sample-lisbon`) is a trip and a share link.
-// - A working trip is `/trip/{id}` with an ID the backend made (22 URL-safe characters); only the
+// - A working trip is `/trip/{id}` with an ID the backend made (22 characters: letters, digits, "-" and "_"); only the
 //   backend knows whether it exists, so the proxy asks it (`workingTripId`, then
 //   `tripIsMissing` in src/lib/trips.ts).
 // - Shared trips arrive later (build step 7), so any other `/s/{id}` is a link that does not work.
