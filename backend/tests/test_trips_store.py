@@ -190,3 +190,25 @@ async def test_a_rejected_insert_hides_its_text_and_trip_id_from_the_error_and_t
             await cleanup.execute(delete(Trip).where(Trip.id == trip_id))
             await cleanup.commit()
         await engine.dispose()
+
+
+async def test_a_reply_is_found_by_its_message_id_not_its_position(
+    db_session: AsyncSession,
+) -> None:
+    """Codex round 1 (comment 4754754073): message A failed, B was answered, then A is retried.
+    A's reply lands after B's, and must still be found as A's reply, and saved only once."""
+    from app.trips.store import append_reply, reply_to
+
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "July", [], "a")
+    await append_message(db_session, trip_id, "traveller", "June", [], "b")
+    assert await append_reply(db_session, trip_id, "b", "Reply to B", [])
+    assert await append_reply(db_session, trip_id, "a", "Reply to A", [])
+    reply = await reply_to(db_session, trip_id, "a")
+    assert reply is not None
+    assert reply.text == "Reply to A"
+    assert not await append_reply(db_session, trip_id, "a", "Reply to A again", [])
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert [m.text for m in trip.messages].count("Reply to A") == 1
+    assert "Reply to A again" not in [m.text for m in trip.messages]

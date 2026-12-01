@@ -1,0 +1,259 @@
+"""One chat run: the traveller's message in, AG-UI events out (build plan 2, Task 11).
+
+    async for event in run_chat(sessions, team, trip_id, message, run_id):
+        ...
+
+Order of a run, and what is saved when (each save a short session of its own, committed at once:
+no transaction is held across a model call, .claude/rules/fastapi.md):
+
+1. `RUN_STARTED`. A first message has no trip yet, so its `threadId` is a new trip ID that is used
+   only if the trip is kept.
+2. An existing trip saves the traveller's message first (a resend with the same message ID is
+   saved once). If Layover already replied to that message (the client lost the end of the
+   stream and pressed "Try again"), the saved reply is sent again and nothing runs or is saved.
+3. The supervisor's graph runs; each step is a `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`. On a
+   first message, once the route is known, the trip is created and the message saved, and
+   `trip_created` is sent; a `not_travel` first message creates nothing and sends none.
+4. The reply and the brief are saved together, once per traveller message.
+5. The reply's text and widgets, then `RUN_FINISHED`.
+
+Any failure ends the run with `RUN_ERROR` and saves no reply: no half message is kept, and "Try
+again" runs the message again. Errors are logged by type only: their text can hold the
+traveller's words.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from collections.abc import AsyncIterator, Sequence
+
+import structlog
+from pydantic import TypeAdapter, ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.agents.classifier import TurnSummary
+from app.agents.models import MonthlyBudgetExhausted
+from app.agents.supervisor import STEP_NAMES, Reply, Route, Supervisor, Team, Turn
+from app.brief.state import BriefState
+from app.contract.chat import (
+    ActivitySnapshot,
+    ChatEvent,
+    RunError,
+    RunFinished,
+    RunStarted,
+    SubagentFinished,
+    SubagentStarted,
+    TextMessageContent,
+    TextMessageEnd,
+    TextMessageStart,
+    TripCreated,
+    TripCreatedValue,
+    UserMessage,
+)
+from app.contract.intent import Departure
+from app.contract.widgets import Widget
+from app.contract.widgets.choices import Choices
+from app.trips.store import (
+    StoredMessage,
+    StoredTrip,
+    append_message,
+    append_reply,
+    create_trip,
+    delete_brief,
+    is_latest_traveller_message,
+    load_trip,
+    new_trip_id,
+    reply_to,
+    save_brief,
+)
+
+log = structlog.get_logger()
+
+ERROR_TEXT = "Layover could not finish that just now. Try again."
+OVERTAKEN_TEXT = (
+    "A later message has already been answered, so Layover won't answer this one now. "
+    "Send it again if you still need it."
+)
+BUDGET_TEXT = "Layover has used its model budget for this month. Try again next month."
+_WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
+_SENTENCE = re.compile(r"(?<=[.?!])\s+")
+
+
+def valid_widgets(stored: Sequence[dict[str, object]]) -> list[Widget]:
+    """The stored widgets today's contract still reads. One saved under an older shape is left out
+    (and logged by kind only), so it can't stop every later message to the trip."""
+    widgets: list[Widget] = []
+    for raw in stored:
+        try:
+            widgets.append(_WIDGET.validate_python(raw))
+        except ValidationError:
+            log.warning("stored_widget_skipped", kind=str(raw.get("kind", "")))
+    return widgets
+
+
+async def _is_latest(
+    sessions: async_sessionmaker[AsyncSession], trip_id: str, client_message_id: str
+) -> bool:
+    async with sessions() as session:
+        return await is_latest_traveller_message(session, trip_id, client_message_id)
+
+
+def pending_choices(messages: Sequence[StoredMessage]) -> tuple[Departure, ...]:
+    """The options of a "which one?" question still waiting: the latest message is Layover's, and
+    it holds a `choices` widget."""
+    if not messages or messages[-1].role != "layover":
+        return ()
+    for widget in valid_widgets(messages[-1].widgets):
+        if isinstance(widget, Choices) and widget.options:
+            return tuple(o.departure for o in widget.options if o.departure is not None)
+    return ()
+
+
+def history_of(messages: Sequence[StoredMessage]) -> list[TurnSummary]:
+    return [TurnSummary(m.role, m.text) for m in messages]
+
+
+def reply_events(message_id: str, text: str, widgets: Sequence[Widget]) -> list[ChatEvent]:
+    """The reply as events: the text in sentence-sized deltas, then each widget under an ID of its
+    own (`<message_id>-w<index>`)."""
+    events: list[ChatEvent] = []
+    if text:
+        events.append(TextMessageStart(message_id=message_id))
+        parts = _SENTENCE.split(text)
+        for index, part in enumerate(parts):
+            delta = part if index == len(parts) - 1 else part + " "
+            events.append(TextMessageContent(message_id=message_id, delta=delta))
+        events.append(TextMessageEnd(message_id=message_id))
+    # Each widget has its own ID: the website replaces a part that shares an ID, so a widget under
+    # the text's ID would erase the text (Codex round 2). The IDs follow from the reply's ID and
+    # the widget's place, so a replayed reply gets the same ones and nothing needs storing.
+    events += [
+        ActivitySnapshot(message_id=f"{message_id}-w{index}", activity_type=w.kind, content=w)
+        for index, w in enumerate(widgets)
+    ]
+    return events
+
+
+async def run_chat(
+    sessions: async_sessionmaker[AsyncSession],
+    team: Team,
+    trip_id: str | None,
+    message: UserMessage,
+    run_id: str,
+    *,
+    new_id: str | None = None,
+) -> AsyncIterator[ChatEvent]:
+    """Run one message. `trip_id` is None for a first message (`POST /v1/chat`), whose trip, if
+    kept, gets `new_id` (made here when not given). The route has already checked that an
+    existing trip exists, and holds the trip's run lease."""
+    thread_id = trip_id or new_id or new_trip_id()
+    yield RunStarted(thread_id=thread_id, run_id=run_id)
+    created = False
+    try:
+        stored: StoredTrip | None = None
+        if trip_id is not None:
+            async with sessions() as session:
+                await append_message(session, trip_id, "traveller", message.content, [], message.id)
+                saved = await reply_to(session, trip_id, message.id)
+                stored = await load_trip(session, trip_id)
+                await session.commit()
+            overtaken = saved is None and not await _is_latest(sessions, trip_id, message.id)
+            if overtaken:
+                # A retried message that a newer one has overtaken: answering it now would put an
+                # out-of-order reply after the newer one, and its older turn could undo the newer
+                # brief or open choice. Nothing runs and nothing is saved (Codex round 1).
+                for event in reply_events(f"{run_id}-reply", OVERTAKEN_TEXT, []):
+                    yield event
+                yield RunFinished(thread_id=thread_id, run_id=run_id)
+                return
+            if saved is not None:
+                for event in reply_events(
+                    f"{run_id}-reply", saved.text, valid_widgets(saved.widgets)
+                ):
+                    yield event
+                yield RunFinished(thread_id=thread_id, run_id=run_id)
+                return
+
+        # The conversation before this message. On a resend it is already saved: the run reads its
+        # saved text (a resend with other words under the same ID can't change what was kept), and
+        # only the messages before it.
+        all_messages = stored.messages if stored else []
+        this = next((m for m in all_messages if m.client_message_id == message.id), None)
+        text = this.text if this is not None else message.content
+        messages = [m for m in all_messages if this is None or m.seq < this.seq]
+        brief = BriefState.from_stored(
+            stored.brief if stored else None,
+            stored.departure if stored else None,
+            pending_choices(messages),
+        )
+
+        async def keep(route: Route) -> None:
+            nonlocal created
+            if trip_id is not None or route == "decline":
+                return
+            async with sessions() as session:
+                await create_trip(session, thread_id)
+                await append_message(
+                    session, thread_id, "traveller", message.content, [], message.id
+                )
+                await session.commit()
+            created = True
+
+        turn = Turn(text, history_of(messages), brief, routed=keep)
+        reply: Reply | None = None
+        async for step in Supervisor(team).run(turn):
+            sub_id = f"{run_id}-{step.step_id}"
+            if step.kind == "started":
+                yield SubagentStarted(
+                    subagent_run_id=sub_id,
+                    name=step.step_id,
+                    description=STEP_NAMES.get(step.step_id),
+                )
+            elif step.kind == "finished":
+                yield SubagentFinished(subagent_run_id=sub_id)
+                if step.step_id == "classify" and created:
+                    yield TripCreated(
+                        name="trip_created", value=TripCreatedValue(trip_id=thread_id)
+                    )
+            else:
+                reply = step.value
+        if reply is None:
+            raise RuntimeError("the graph gave no reply")
+
+        if trip_id is not None or created:
+            async with sessions() as session:
+                saved_now = await append_reply(
+                    session,
+                    thread_id,
+                    message.id,
+                    reply.text,
+                    [w.model_dump(mode="json") for w in reply.widgets],
+                )
+                # Only the newest turn changes the brief: a retried older message gets its
+                # reply, but can't overwrite what a newer message saved (Codex round 1).
+                # Any brief the turn returns is kept, an empty one too: a correction that clears
+                # the last field must not leave the old value to come back (Codex round 2). An
+                # empty brief removes the saved one (`reply.brief is None` means unchanged).
+                if (
+                    saved_now
+                    and reply.brief is not None
+                    and await is_latest_traveller_message(session, thread_id, message.id)
+                ):
+                    if reply.brief.has_fields:
+                        await save_brief(
+                            session, thread_id, reply.brief.summary(), reply.brief.origin
+                        )
+                    else:
+                        await delete_brief(session, thread_id)
+                await session.commit()
+        for event in reply_events(f"{run_id}-{uuid.uuid4().hex[:8]}", reply.text, reply.widgets):
+            yield event
+        yield RunFinished(thread_id=thread_id, run_id=run_id)
+    except Exception as exc:  # every failure ends the run the same way, with no text of its own
+        budget = isinstance(exc, MonthlyBudgetExhausted)
+        log.warning("chat_run_failed", error=type(exc).__name__)
+        yield RunError(
+            message=BUDGET_TEXT if budget else ERROR_TEXT,
+            code="model_budget_used_up" if budget else "run_failed",
+        )

@@ -8,3 +8,8 @@ To record with another model, change CHAT_MODEL (and EMBEDDING_MODEL) here, then
 
 CHAT_MODEL = "openai:gpt-6-luna"
 EMBEDDING_MODEL = "openai:text-embedding-3-small"
+
+# Layover's agents call Anthropic with the models their settings name (CLASSIFIER_MODEL and
+# BRIEF_MODEL, app/agents/models.py); a recording run of their cassettes (`make record-agents`)
+# needs this provider's key only.
+AGENT_RECORDING_MODEL = "anthropic:claude-haiku-5-5"

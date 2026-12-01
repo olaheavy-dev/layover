@@ -1,0 +1,449 @@
+"""The chat routes running the supervisor (build plan 2, Task 11), with a scripted team in place of
+the model calls (the classifier and the brief agent's reading are tested on recorded answers in
+tests/agents/). Real database, real routes, real graph."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from pydantic import TypeAdapter
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
+from app.agents.classifier import TurnSummary
+from app.agents.models import MonthlyBudgetExhausted
+from app.agents.supervisor import DECLINE_TEXT, Team
+from app.brief.budget import parse_budget
+from app.brief.state import BriefState, Extracted
+from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT
+from app.contract.chat import (
+    ActivitySnapshot,
+    ChatEvent,
+    TextMessageContent,
+    TextMessageEnd,
+    TextMessageStart,
+)
+from app.contract.common import MoneyValue
+from app.contract.intent import Intent, IntentResult
+from app.settings import Settings
+from app.tools.airports import Found, find_departure
+from app.trips.models import Trip
+from app.trips.store import create_trip, save_brief
+
+pytestmark = pytest.mark.anyio
+
+EVENTS: TypeAdapter[ChatEvent] = TypeAdapter(ChatEvent)
+
+
+@pytest.fixture
+def settings(settings: Settings) -> Settings:
+    return settings.model_copy(update={"chat_replies": "agents"})
+
+
+class Scripted:
+    def __init__(self, intent: Intent | None = "plan_trip", extracted: Extracted | None = None):
+        self.intent = intent
+        self.extracted = extracted or Extracted()
+        self.calls: list[str] = []
+        self.fail: BaseException | None = None
+
+    def team(self) -> Team:
+        async def classify(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+            self.calls.append("classify")
+            if self.intent is None:
+                return IntentResult(intent=None, confident=False, clarifying_question="Which?")
+            return IntentResult(intent=self.intent, confident=True)
+
+        async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
+            self.calls.append("extract")
+            if self.fail:
+                raise self.fail
+            return self.extracted
+
+        return Team(classify, extract)
+
+
+def use(app: FastAPI, script: Scripted) -> None:
+    app.state.team = script.team()
+
+
+def body(text: str, message_id: str = "m-1") -> dict[str, Any]:
+    return {"runId": "run-1", "message": {"id": message_id, "content": text}}
+
+
+def parse(text: str) -> list[Any]:
+    frames = [f for f in text.split("\n\n") if f]
+    assert all(f.startswith("data: ") for f in frames)
+    return [EVENTS.validate_json(f.removeprefix("data: ")) for f in frames]
+
+
+def said(events: list[Any]) -> str:
+    return "".join(e.delta for e in events if e.type == "TEXT_MESSAGE_CONTENT")
+
+
+async def trips(db_session: AsyncSession) -> int:
+    return int(await db_session.scalar(select(func.count()).select_from(Trip)) or 0)
+
+
+async def test_not_travel_creates_no_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Review focus 1: a declined first message keeps nothing and sends no trip_created."""
+    use(app, Scripted("not_travel"))
+    before = await trips(db_session)
+    events = parse((await db_client.post("/v1/chat", json=body("Should I buy shares?"))).text)
+    assert said(events) == DECLINE_TEXT
+    assert not [e for e in events if e.type == "CUSTOM"]
+    assert events[-1].type == "RUN_FINISHED"
+    assert await trips(db_session) == before
+    assert (await db_client.get(f"/v1/trips/{events[0].thread_id}")).status_code == 404
+
+
+async def test_plan_trip_creates_a_trip_and_starts_the_brief(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    use(app, Scripted("plan_trip", Extracted(when="May 2027")))
+    events = parse((await db_client.post("/v1/chat", json=body("A trip in May 2027"))).text)
+    [created] = [e for e in events if e.type == "CUSTOM"]
+    assert created.value.trip_id == events[0].thread_id
+    names = [e.name for e in events if e.type == "SUBAGENT_STARTED"]
+    assert names == ["classify", "brief"]
+    trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+    assert trip["messages"][1]["text"] == "Which UK airport would you fly from?"
+    assert trip["brief"]["when"] == "May 2027"
+    assert trip["brief"]["brief_state"] == "editing"
+
+
+async def test_facts_question_gets_not_known(app: FastAPI, db_client: httpx.AsyncClient) -> None:
+    """Owner: "Honest 'not yet'". WIDGET-16: with what is missing, why, and what instead."""
+    use(app, Scripted("destination_facts"))
+    events = parse((await db_client.post("/v1/chat", json=body("Visa for Turkey?"))).text)
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.activity_type == "not_known"
+    assert snapshot.content.reason
+    assert snapshot.content.instead
+    assert snapshot.content.missing
+
+
+async def test_unsure_message_runs_no_tool(app: FastAPI, db_client: httpx.AsyncClient) -> None:
+    """INTENT-06: one question; the brief agent (which has tools) never runs."""
+    script = Scripted(None)
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("Lisbon or Porto?"))).text)
+    assert said(events) == "Which?"
+    assert script.calls == ["classify"]
+
+
+async def test_confirmed_brief_says_compare_comes_next(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    trip_id = await create_trip(db_session)
+    waiting = BriefState(
+        origin=man.departure,
+        when="May 2027",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+    await save_brief(db_session, trip_id, waiting.summary(), waiting.origin)
+    script = Scripted("not_travel")
+    use(app, script)
+    events = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Confirm"))).text)
+    assert said(events) == CONFIRMED_TEXT
+    assert script.calls == []  # "Confirm" on a waiting summary needs no model
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["brief"]["brief_state"] == "confirmed"
+    assert trip["departure"]["codes"] == ["MAN"]
+
+
+async def test_run_error_saves_no_half_message(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Review focus 3: a failing run ends in RUN_ERROR, saves no Layover message, and says nothing
+    of the error's own text; resending the same message then works and saves one reply."""
+    trip_id = await create_trip(db_session)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("secret traveller words")
+    use(app, script)
+    events = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    assert events[-1].type == "RUN_ERROR"
+    assert events[-1].message == ERROR_TEXT
+    assert "secret" not in str(events)
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    script.fail = None
+    events = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    assert events[-1].type == "RUN_FINISHED"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_retry_after_a_dropped_finish_saves_one_reply(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Final review of PR A: the reply is kept once per traveller message. A resend of a message
+    already answered sends the saved reply again and runs nothing."""
+    trip_id = await create_trip(db_session)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    first = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))).text)
+    assert said(again) == said(first)
+    assert again[-1].type == "RUN_FINISHED"
+    assert script.calls == ["classify", "extract"]
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_a_pick_after_a_reload_continues_the_brief(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """BRIEF-03 then BRIEF-04, across two requests: the choices are read back from the store."""
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("London"))))
+    events = parse((await db_client.post("/v1/chat", json=body("From London"))).text)
+    assert said(events) == CHOOSE_TEXT
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.activity_type == "choices"
+    trip_id = events[0].thread_id
+    script = Scripted("not_travel")
+    use(app, script)
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("LGW", "m-2"))).text
+    )
+    assert script.calls == []
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"]["codes"] == ["LGW"]
+    assert trip["brief"]["origin"] == "London Gatwick (LGW)"
+
+
+async def test_a_used_up_month_ends_the_run_with_its_own_code(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    script = Scripted("plan_trip")
+    script.fail = MonthlyBudgetExhausted(date(2026, 1, 8))
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("A trip please"))).text)
+    assert events[-1].type == "RUN_ERROR"
+    assert events[-1].code == "model_budget_used_up"
+
+
+async def test_every_event_validates(app: FastAPI, db_client: httpx.AsyncClient) -> None:
+    """Each frame parses as the contract's ChatEvent (parse() validates), starts with RUN_STARTED
+    and ends with RUN_FINISHED."""
+    for intent in ("plan_trip", "not_travel", "itinerary", None):
+        use(app, Scripted(intent))
+        events = parse((await db_client.post("/v1/chat", json=body("Hello there"))).text)
+        assert events[0].type == "RUN_STARTED"
+        assert events[-1].type == "RUN_FINISHED"
+
+
+async def test_a_first_message_that_fails_after_trip_created_can_be_retried(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Review focus 3 on the welcome page: the trip is kept with the message, then "Try again" on
+    the trip saves the message once and one reply."""
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("model down")
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("June please"))).text)
+    types = [e.type for e in events]
+    assert types.index("CUSTOM") < types.index("RUN_ERROR")
+    trip_id = events[0].thread_id
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    script.fail = None
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June please"))).text
+    )
+    assert events[-1].type == "RUN_FINISHED"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_a_resend_with_other_words_runs_the_saved_words(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await create_trip(db_session)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("model down")
+    seen: list[str] = []
+    use(app, script)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June"))
+    script.fail = None
+    team = script.team()
+
+    async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
+        seen.append(text)
+        return await team.extract(text, state, last)
+
+    app.state.team = Team(team.classify, extract)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Something else"))
+    assert seen == ["June"]
+
+
+async def test_an_open_choice_survives_a_later_answer_across_requests(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Codex round 1 (comment 4754754064), through the routes and the store: a correction to
+    London after a Manchester summary, then "seven nights too", still offers London's choices and
+    keeps no Manchester departure."""
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    trip_id = await create_trip(db_session)
+    waiting = BriefState(
+        origin=man.departure,
+        when="May 2027",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+    await save_brief(db_session, trip_id, waiting.summary(), waiting.origin)
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("London"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From London, actually"))
+    use(app, Scripted("plan_trip", Extracted(nights=7)))
+    events = parse(
+        (
+            await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Seven nights too", "m-2"))
+        ).text
+    )
+    assert said(events) == CHOOSE_TEXT
+    assert [e.activity_type for e in events if e.type == "ACTIVITY_SNAPSHOT"] == ["choices"]
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"] is None
+    assert trip["brief"]["origin"] is None
+    assert trip["brief"]["nights"] == 7
+
+
+async def test_retrying_an_overtaken_message_runs_nothing_and_saves_nothing(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Codex round 1 (comment 4754754073) and its review: A fails, B is answered with a "which
+    one?" choice, then A is retried. A newer message has overtaken A, so the retry runs no model,
+    saves no reply and leaves B's brief and B's open choice as they were: a later pick still
+    answers B's choice with no model call."""
+    trip_id = await create_trip(db_session)
+    failing = Scripted("plan_trip", Extracted(when="July"))
+    failing.fail = RuntimeError("model down")
+    use(app, failing)
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
+    use(app, Scripted("plan_trip", Extracted(when="June", origin=find_departure("London"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June, from London", "b"))
+    retry = Scripted("plan_trip", Extracted(when="July"))
+    use(app, retry)
+    for _ in range(2):
+        response = await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
+        events = parse(response.text)
+        assert events[-1].type == "RUN_FINISHED"
+        assert said(events) == OVERTAKEN_TEXT
+    assert retry.calls == []
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
+    assert trip["brief"]["when"] == "June"
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Gatwick", "c"))
+    assert retry.calls == []  # the pick answered B's open choice in code
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"]["codes"] == ["LGW"]
+
+
+def test_each_widget_has_its_own_message_id() -> None:
+    """Codex round 2 (comment 4758583473): the website replaces a part with the same message ID,
+    so a widget that reused the text's ID erased the text, and two widgets erased each other."""
+    from app.chat.run import reply_events
+
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    brief = BriefState(origin=man.departure).summary()
+    events = reply_events("reply-1", "Some words. More words.", [brief, brief])
+    text_ids = {
+        e.message_id
+        for e in events
+        if isinstance(e, TextMessageStart | TextMessageContent | TextMessageEnd)
+    }
+    widget_ids = [e.message_id for e in events if isinstance(e, ActivitySnapshot)]
+    assert len(text_ids) == 1
+    assert len(widget_ids) == 2
+    assert len(set(widget_ids)) == 2
+    assert not text_ids & set(widget_ids)
+    # The same reply sent again (a replay) gets the same IDs.
+    again = reply_events("reply-1", "Some words. More words.", [brief, brief])
+    assert again == events
+
+
+async def test_a_streamed_reply_keeps_its_text_and_widget_ids_apart(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Codex round 2, through the route: "which one?" sends its words and its choices under
+    different message IDs, live and when replayed."""
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("London"))))
+    events = parse((await db_client.post("/v1/chat", json=body("From London"))).text)
+    text_id = next(e.message_id for e in events if e.type == "TEXT_MESSAGE_START")
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.message_id != text_id
+    trip_id = events[0].thread_id
+    replay = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From London"))).text
+    )
+    replay_text = next(e.message_id for e in replay if e.type == "TEXT_MESSAGE_START")
+    [replayed] = [e for e in replay if e.type == "ACTIVITY_SNAPSHOT"]
+    assert replayed.message_id != replay_text
+
+
+async def test_clearing_the_briefs_only_budget_is_saved(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Codex round 2 (comment 4758583481): a brief that holds only a budget, corrected to another
+    currency, is saved without it, so a later answer never brings the old £800 back.
+
+    Working: "£800" is 800 x 100 = 80,000 pence (parse_budget); "800 euros" is another currency,
+    never converted, so the budget is cleared and asked for again in pounds.
+    Source: the traveller's words; 1 pound = 100 pence (backend/src/app/data/currencies.json).
+    """
+    use(app, Scripted("plan_trip", Extracted(budget=parse_budget("£800"))))
+    events = parse((await db_client.post("/v1/chat", json=body("About £800"))).text)
+    trip_id = events[0].thread_id
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["brief"]["budget"] == {"amount_minor": 80_000, "currency": "GBP"}
+    use(app, Scripted("plan_trip", Extracted(budget=parse_budget("800 euros"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Actually 800 euros", "m-2"))
+    cleared = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert cleared["brief"] is None
+    assert cleared["departure"] is None
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("MAN"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("From MAN", "m-3"))
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["brief"]["budget"] is None
+    assert trip["departure"]["codes"] == ["MAN"]
+
+
+async def test_clearing_the_briefs_only_departure_is_saved(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """Codex round 2: a brief that holds only Manchester, corrected to Paris (not a UK airport),
+    is saved without it, so a later answer never brings Manchester back."""
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("MAN"))))
+    events = parse((await db_client.post("/v1/chat", json=body("From Manchester"))).text)
+    trip_id = events[0].thread_id
+    use(app, Scripted("plan_trip", Extracted(origin=find_departure("Paris"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Actually from Paris", "m-2"))
+    cleared = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert cleared["brief"] is None
+    assert cleared["departure"] is None
+    use(app, Scripted("plan_trip", Extracted(when="June")))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("In June", "m-3"))
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"] is None
+    assert trip["brief"]["origin"] is None
+    assert trip["brief"]["when"] == "June"

@@ -17,6 +17,8 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.telemetry import TelemetryConfig
 
 from app import api, db, health
+from app.agents.models import AgentModels
+from app.agents.supervisor import Team
 from app.limits import BodyLimit, SecurityHeaders
 from app.llm.core.errors import install_failure_handlers
 from app.llm.maf.gateway import Gateway
@@ -38,6 +40,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.budget_sessionmaker = db.create_sessionmaker(budget_engine)
     # Looked up per call, so tests can swap it after startup.
     app.state.gateway = Gateway(settings, lambda: app.state.budget_sessionmaker)
+    # Layover's agents: one gateway per model, under the monthly limit (app/agents/models.py).
+    # The chat routes read `team` per request, so tests can swap it.
+    app.state.agent_models = AgentModels(settings, lambda: app.state.budget_sessionmaker)
+    app.state.team = Team.on(app.state.agent_models)
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider
     app.state.database_traced = provider is not None or (
@@ -50,6 +56,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if uninstrument:
             uninstrument()
         await app.state.gateway.aclose()
+        await app.state.agent_models.aclose()
         await budget_engine.dispose()
         await engine.dispose()
 

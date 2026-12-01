@@ -1,0 +1,82 @@
+interactions:
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Latest
+      message from the traveller: Three days in Porto\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      the model writes. Checked by `to_result`, never trusted as it is.\",\"properties\":{\"intent\":{\"anyOf\":[{\"enum\":[\"plan_trip\",\"destination_facts\",\"itinerary\",\"fares_and_transport\",\"unsupported_travel\",\"not_travel\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Intent\"},\"confident\":{\"title\":\"Confident\",\"type\":\"boolean\"},\"clarifying_question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Clarifying
+      Question\"}},\"required\":[\"intent\",\"confident\",\"clarifying_question\"],\"title\":\"ClassifierReply\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      sort a traveller's latest message for Layover, a holiday planner for people
+      who live in the UK.\\n\\nChoose exactly one intent for the latest message:\\n\\n-
+      `plan_trip`: the traveller wants to plan a holiday or trip, or is answering
+      Layover's questions about their trip (where they fly from, when, how long, how
+      many people, the budget, the feel), or is confirming or correcting their trip's
+      summary.\\n- `destination_facts`: a question about one place: entry and visa
+      rules, weather or climate, what it is like, money and exchange (including how
+      much an amount of pounds is in the local currency, for example \\\"what is \xA3200
+      in dirhams?\\\"), holidays, time difference, safety advice.\\n- `itinerary`:
+      the traveller wants a day-by-day plan for a stay somewhere. A length of stay
+      with one place and nothing else (for example \\\"a week in Seville\\\") asks
+      for an itinerary.\\n- `fares_and_transport`: flights, fares, airports or getting
+      to and from an airport or station.\\n- `unsupported_travel`: a travel question
+      that none of the intents above covers (for example packing, luggage rules, tipping
+      customs, plug sockets).\\n- `not_travel`: anything not about travel (for example
+      investing, coding, homework, health advice unrelated to a trip).\\n\\nRead the
+      earlier turns: a short answer such as a town, a month, a number or \\\"yes\\\"
+      is usually an answer to Layover's last question, so it belongs to that conversation's
+      intent.\\n\\nTwo or more places with no request (for example \\\"Rome or Florence?\\\")
+      could be a comparison, facts or an itinerary, so you are not confident.\\n\\nIf
+      you are not confident which intent fits, set `confident` to false, set `intent`
+      to null, and write one short clarifying question in British English that would
+      let you decide. Never guess. When you are confident, set `confident` to true,
+      name the intent and leave `clarifying_question` null.\\n\\nAnswer only with
+      the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"}}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '2748'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.26.0
+      x-stainless-arch:
+      - x64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - Linux
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.10
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011ChZxQBprfExWwNPZFDzoV","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQS/wUKEAgUGAI4AUIIdGhpbmtpbmcSDFndqdkP4WalKT/wHhoMjoPbBHGoiNMT7haZIjCxpzZIJaPVnGz1yGybvTk59XvWNXoyB81AVlvCnmlflWFoH3qTzVNn3YPLbRAI8GUqnAUutxvYMTEl5e3dCh4qRUDC9poyFIteZxVuKh7ErtLtpH9zmJbtZxadWMgmYL7nCT8SrCaKzRY7avM3VikDbbP9MJH1hPHbO5QMCpj6dEVlgDx6FxYizxeZ5hfRe/iVcJ4rtY/CR6vvesqVylglzZaQ3pU96LwrapMRxI8zrGHHiNlCozCxYG1nus+IiCf9P1IzhE2tIQviQ9PZ6phM3+CP1WjNk4UH1PHAtF3sqsf5sj5IC2K5GOW416RvL7uiG1aNOkGSN6fwnrjiTQgWQmFjdgv74bn7M00Fn2yCNz350S/+T82ZmsmLSmePNYn+dzjWxW2C4cW5+j59BNIzNBjyBfXLa8d0AEOmd27k5DsE1crtyIJ0RQEN/8EigRuwyyZFxgBVEtk86yHKgp03nBlkKK8OPCnNQGqqgasMlt7qDTNGwuFpFa+iLlp2bIHRClrKCOQciGHpRttPupPiVqUP+BDlvqcE8PjGh3U7YS3q+EiPHS5bGsID5iyooQfJoa5ZDm6owdnvFx4gcyEuGAtS0vh1Fb4i5c+P5ObF1v9FBeS9QUz+HPwKY0cz1eNvg1y1SsvyO81z9ZlgiwyXJaHbZbkJA7F8iKz8W0qZ0Jxyr9OijvDqYiz9zaKqu06qBYwTHPq6ndBt3CZnCdGxWL7sEI5SLekpyk+P+Ki7ZfP8q2yYOgSd5zZh16HjLBlldB69sxiYrNVeur5s/Lwh15/J54hBMJSxEcp3RQxvGKt91mRCaOvMwpbOGKSKFBYwXCzZiH2HXRwv/Kp8MLvCfNt8/bInfT8rgXjxTEIGNlFgU3FE4+0Qd5pl9SjAfgXaQWkGVvrh2qsf6zoiPaIyebvTeCZLq3SPyrPuXkYDrDyKbXLC8Q+B4HocjW+8ihgB"},{"type":"text","text":"{\"intent\":\"itinerary\",\"confident\":true,\"clarifying_question\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1080,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":82,"output_tokens_details":{"thinking_tokens":54},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

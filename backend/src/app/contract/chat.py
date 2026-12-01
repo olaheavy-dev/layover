@@ -5,9 +5,12 @@ field names are camelCase on the wire and the `type` strings are AG-UI's. Python
 snake_case; `model_dump(by_alias=True)` and `model_validate` use the wire names.
 
 A widget travels as an `ACTIVITY_SNAPSHOT` whose `activityType` is the widget's `kind` and
-whose `content` is the widget. A new trip is announced by the first `RUN_STARTED`, whose
-`threadId` is the new trip's id (no custom event). On `POST /v1/trips/{trip_id}/chat` the
-path's `trip_id` wins: a body `threadId` that differs is a 422 problem (checked by the route).
+whose `content` is the widget. A new trip is announced by AG-UI's `CUSTOM` event named
+`trip_created`, whose `value` is `{"tripId": ...}`: `RUN_STARTED` comes first, before Layover knows
+whether the message is about travel, so its `threadId` alone can't say a trip was made (plan,
+Task 11). A `not_travel` first message creates no trip and sends no `trip_created`. On
+`POST /v1/trips/{trip_id}/chat` the path's `trip_id` wins: a body `threadId` that differs is a 422
+problem (checked by the route).
 
 Which part is working uses `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`, not `STEP_*`: they carry
 the part's name and a run id that other events can point at.
@@ -157,6 +160,18 @@ class SubagentFinished(_Wire):
     subagent_run_id: str
 
 
+class TripCreatedValue(_Wire):
+    trip_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{22}$")]
+
+
+class TripCreated(_Wire):
+    """AG-UI's `CUSTOM` event, used for one thing: a first message created a working trip."""
+
+    type: Literal["CUSTOM"] = "CUSTOM"
+    name: Literal["trip_created"]  # required on the wire, so no default
+    value: TripCreatedValue
+
+
 ChatEvent = Annotated[
     RunStarted
     | RunFinished
@@ -166,7 +181,8 @@ ChatEvent = Annotated[
     | TextMessageEnd
     | ActivitySnapshot
     | SubagentStarted
-    | SubagentFinished,
+    | SubagentFinished
+    | TripCreated,
     Field(discriminator="type"),
 ]
 
@@ -183,5 +199,7 @@ __all__ = [
     "TextMessageContent",
     "TextMessageEnd",
     "TextMessageStart",
+    "TripCreated",
+    "TripCreatedValue",
     "UserMessage",
 ]

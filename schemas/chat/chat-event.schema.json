@@ -3186,6 +3186,48 @@
       "title": "TransportRoute",
       "type": "object"
     },
+    "TripCreated": {
+      "additionalProperties": false,
+      "description": "AG-UI's `CUSTOM` event, used for one thing: a first message created a working trip.",
+      "properties": {
+        "name": {
+          "const": "trip_created",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "CUSTOM",
+          "default": "CUSTOM",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/TripCreatedValue"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "value"
+      ],
+      "title": "TripCreated",
+      "type": "object"
+    },
+    "TripCreatedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "tripId": {
+          "pattern": "^[A-Za-z0-9_-]{22}$",
+          "title": "Tripid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tripId"
+      ],
+      "title": "TripCreatedValue",
+      "type": "object"
+    },
     "Weather": {
       "additionalProperties": false,
       "description": "Typical weather for the trip month, with its own label (sample-data.md).",
@@ -3352,6 +3394,7 @@
   "discriminator": {
     "mapping": {
       "ACTIVITY_SNAPSHOT": "#/$defs/ActivitySnapshot",
+      "CUSTOM": "#/$defs/TripCreated",
       "RUN_ERROR": "#/$defs/RunError",
       "RUN_FINISHED": "#/$defs/RunFinished",
       "RUN_STARTED": "#/$defs/RunStarted",
@@ -3390,6 +3433,9 @@
     },
     {
       "$ref": "#/$defs/SubagentFinished"
+    },
+    {
+      "$ref": "#/$defs/TripCreated"
     }
   ]
 }

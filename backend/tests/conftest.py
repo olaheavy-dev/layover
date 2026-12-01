@@ -24,7 +24,7 @@ from app.settings import Settings
 from tests import db
 from tests.harness import Harness, load
 from tests.langsmith_guard import lock_langsmith_off
-from tests.models import CHAT_MODEL, EMBEDDING_MODEL
+from tests.models import AGENT_RECORDING_MODEL, CHAT_MODEL, EMBEDDING_MODEL
 from tests.recording import missing_recording_keys
 
 # Before langsmith first reads them (it caches them): tests and evals never send traces or sync
@@ -66,7 +66,12 @@ def live_runs_need_models_and_a_key(request: pytest.FixtureRequest) -> None:
     # Replaying needs no key. Recording with a placeholder key would save the provider's 401, and
     # evals with no model chosen would have nothing to call.
     if is_recording(request.config):
-        absent = missing_recording_keys(CHAT_MODEL, EMBEDDING_MODEL, os.environ)
+        # Layover's agent cassettes (`make record-agents`) call Anthropic only, with the agents'
+        # own models (app/agents/models.py), so they need its key and not the pinned models' keys.
+        pinned = (CHAT_MODEL, EMBEDDING_MODEL)
+        agents = (AGENT_RECORDING_MODEL, AGENT_RECORDING_MODEL)
+        models = agents if os.environ.get("RECORD_AGENTS") == "1" else pinned
+        absent = missing_recording_keys(*models, os.environ)
         if absent:
             pytest.exit(
                 f"recording calls the real models: set {' and '.join(absent)}", returncode=2

@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { nth } from "@/components/widgets/testing";
 
+import type { BaseEvent } from "@ag-ui/core";
+
 import { chatReducer, initialChat, useChat, type ChatMessage } from "./client";
 import { fakeFetch, sampleRun, tripCreated, withTripCreated } from "./testing";
 
@@ -27,6 +29,32 @@ async function sendWith(
 }
 
 describe("useChat", () => {
+  it("keeps a reply's text and its widgets when each has its own message ID, as the backend sends them", async () => {
+    // The shape of the backend's reply_events (backend/src/app/chat/run.py): the text under the
+    // reply's ID, then each widget under `<id>-w<index>` (Codex round 2 on #189).
+    const choices = nth(
+      sampleRun("departure-choices").filter((event) => event.type === "ACTIVITY_SNAPSHOT"),
+      0,
+    ) as BaseEvent & { content: unknown; activityType: string };
+    const run = [
+      { type: "RUN_STARTED", threadId: TRIP, runId: "run-1" },
+      { type: "TEXT_MESSAGE_START", messageId: "run-1-ab12", role: "assistant" },
+      {
+        type: "TEXT_MESSAGE_CONTENT",
+        messageId: "run-1-ab12",
+        delta: "London has more than one airport.",
+      },
+      { type: "TEXT_MESSAGE_END", messageId: "run-1-ab12" },
+      { ...choices, messageId: "run-1-ab12-w0" },
+      { ...choices, messageId: "run-1-ab12-w1" },
+      { type: "RUN_FINISHED", threadId: TRIP, runId: "run-1" },
+    ] as BaseEvent[];
+    const { result } = await sendWith([{ events: run }], TRIP);
+    const parts = layoverParts(result.current.messages);
+    expect(parts.map((part) => part.type)).toEqual(["text", "widget", "widget"]);
+    expect(nth(parts, 0)).toMatchObject({ text: "London has more than one airport." });
+  });
+
   it("sends the contract's ChatInput to the new-trip route, not AG-UI's RunAgentInput", async () => {
     const { seen } = await sendWith([{ events: sampleRun("brief-first-message") }]);
     expect(seen).toHaveLength(1);
@@ -85,7 +113,7 @@ describe("useChat", () => {
   });
 
   it("a stream that ends without RUN_FINISHED ends in error and keeps the partial reply", async () => {
-    const cut = sampleRun("brief-first-message").slice(0, 3); // started, text start, one delta
+    const cut = sampleRun("brief-first-message").slice(0, 4); // started, trip_created, text start, one delta
     const { result } = await sendWith([{ events: cut }], TRIP);
     expect(result.current.status).toBe("error");
     expect(result.current.failure).toBe("unfinished");
@@ -121,7 +149,7 @@ describe("useChat", () => {
 
   it("stop ends the reply, keeps what arrived and marks it stopped", async () => {
     const encoder = new TextEncoder();
-    const events = sampleRun("brief-first-message").slice(0, 3);
+    const events = sampleRun("brief-first-message").slice(0, 4);
     const fetchOpen = async (_url: string, init: RequestInit) =>
       new Response(
         new ReadableStream({
@@ -168,7 +196,7 @@ describe("useChat", () => {
   });
 
   it("retry resends the same message (same id), drops the partial reply and adds no second message", async () => {
-    const cut = sampleRun("brief-first-message").slice(0, 3);
+    const cut = sampleRun("brief-first-message").slice(0, 4);
     const fake = fakeFetch([{ events: cut }, { events: sampleRun("brief-first-message") }]);
     const { result } = renderHook(() => useChat(TRIP, { fetch: fake.fetch }));
     await act(async () => {
@@ -282,7 +310,7 @@ describe("chatReducer", () => {
       message: { id: "m1", text: "Hi" },
       replyId: "r1",
     });
-    for (const event of sampleRun("brief-first-message").slice(0, 4)) {
+    for (const event of sampleRun("brief-first-message").slice(0, 5)) {
       state = chatReducer(state, { type: "event", event });
     }
     expect(nth(layoverParts(state.messages), 0)).toMatchObject({

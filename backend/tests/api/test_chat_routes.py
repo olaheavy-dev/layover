@@ -1,4 +1,5 @@
-"""The chat and trip routes: until the agents exist, they stream a sample run (step 2, PR A)."""
+"""The chat and trip routes streaming sample runs (CHAT_REPLIES=samples, as the website's
+end-to-end tests run them). The real runs are tested in test_chat_run.py."""
 
 from __future__ import annotations
 
@@ -27,6 +28,11 @@ pytestmark = pytest.mark.anyio
 EVENTS = TypeAdapter(ChatEvent)
 BODY = {"runId": "run-1", "message": {"id": "m-1", "content": "A week in Lisbon in May"}}
 UNKNOWN = "A" * 22  # well formed, but no such trip
+
+
+@pytest.fixture
+def settings(settings: Settings) -> Settings:
+    return settings.model_copy(update={"chat_replies": "samples"})
 
 
 def parse(text: str) -> list[Any]:
@@ -306,15 +312,11 @@ async def test_trip_chat_appends_both_messages(
     assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
     assert trip["messages"][1]["text"] == "A week in Lisbon in May"
     assert trip["messages"][2]["text"] == "Brief confirmed. Checking 3 places."
-    # A resend with the same message ID saves the traveller's message once.
+    # A resend with the same message ID saves the traveller's message and its reply once (the
+    # reply is linked to the message's ID, as a real run's is).
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
     again = (await db_client.get(f"/v1/trips/{trip_id}")).json()
-    assert [m["role"] for m in again["messages"]] == [
-        "traveller",
-        "traveller",
-        "layover",
-        "layover",
-    ]
+    assert [m["role"] for m in again["messages"]] == ["traveller", "traveller", "layover"]
 
 
 async def test_a_run_error_saves_no_layover_message(
@@ -360,3 +362,35 @@ async def test_a_message_with_a_nul_character_is_a_422_problem(
         assert response.status_code == 422, path
         assert response.headers["content-type"].startswith("application/problem+json")
         assert "Lisbon" not in response.text
+
+
+async def test_a_declined_sample_creates_no_trip(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Plan Task 11: the sample stub streams `declined` for the website's e2e, and keeps nothing."""
+    body = {"runId": "run-1", "message": {"id": "m-1", "content": "sample: declined"}}
+    events = parse((await db_client.post("/v1/chat", json=body)).text)
+    assert not [e for e in events if e.type == "CUSTOM"]
+    assert events[-1].type == "RUN_FINISHED"
+    assert (await db_client.get(f"/v1/trips/{events[0].thread_id}")).status_code == 404
+
+
+async def test_a_new_trip_sample_announces_the_real_trip(db_client: httpx.AsyncClient) -> None:
+    events = parse((await db_client.post("/v1/chat", json=BODY)).text)
+    [created] = [e for e in events if e.type == "CUSTOM"]
+    assert created.value.trip_id == events[0].thread_id
+    assert (await db_client.get(f"/v1/trips/{created.value.trip_id}")).status_code == 200
+
+
+async def test_a_choices_sample_starts_its_trip_with_the_choices(
+    db_client: httpx.AsyncClient,
+) -> None:
+    """The e2e "which one?" journey starts its trip with this first message."""
+    body = {"runId": "run-1", "message": {"id": "m-1", "content": "sample: departure-choices"}}
+    events = parse((await db_client.post("/v1/chat", json=body)).text)
+    [created] = [e for e in events if e.type == "CUSTOM"]
+    assert created.value.trip_id == events[0].thread_id
+    assert [e.activity_type for e in events if e.type == "ACTIVITY_SNAPSHOT"] == ["choices"]
+    trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+    assert [w["kind"] for w in trip["messages"][1]["widgets"]] == ["choices"]

@@ -1,0 +1,181 @@
+interactions:
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
+      so far: {\\\"origin\\\": \\\"Manchester (MAN)\\\", \\\"when\\\": \\\"May 2027\\\",
+      \\\"nights\\\": 5, \\\"adults\\\": 2, \\\"feel\\\": \\\"warm and relaxed\\\"}\\nLayover
+      asked last: What is your total budget in pounds?\\nTraveller's latest message:
+      800 euros\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      the model copies out of the traveller's latest message.\",\"properties\":{\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
+      Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
+      Text\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      read a traveller's latest message for Layover, a holiday planner for people
+      who live in the UK, and copy out the trip details it gives.\\n\\nYou get the
+      brief so far, the question Layover asked last, and the traveller's latest message.
+      Fill in only what the latest message says, including corrections to the brief
+      so far. Leave everything else null. Never guess, never fill in a value the traveller
+      did not give, and never do arithmetic.\\n\\n- `origin_text`: the traveller's
+      own words for where they would fly from (a town, an airport or a code), for
+      example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool `check_departure`
+      to see whether the words name a UK airport, but copy the traveller's words,
+      not the tool's answer.\\n- `when`: the traveller's words for when they want
+      to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
+      a date they did not give.\\n- `nights`: the number of nights, only when they
+      give it as a number of nights or a number of days or weeks you can read without
+      arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise null.\\n- `adults`
+      and `children`: how many adults and children are going, only when the message
+      says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\" is 2 adults).\\n-
+      `budget_text`: the traveller's own words for their total budget, for example
+      \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `check_budget` to see
+      whether the words are a clear amount in pounds, but copy the traveller's words,
+      not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
+      for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
+      message agrees that the summary Layover showed is right, with no change.\\n\\nAnswer
+      only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"check_departure\",\"description\":\"Check
+      whether the traveller's words name a UK airport Layover knows.\\n\\nReturns
+      \\\"one UK airport\\\", \\\"several UK airports\\\", \\\"outside the UK\\\"
+      or \\\"not found\\\".\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"check_departure_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"check_budget\",\"description\":\"Check
+      whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
+      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"check_budget_input\",\"type\":\"object\"}}]}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '3725'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.26.0
+      x-stainless-arch:
+      - x64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - Linux
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.10
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011ChZxtPJh6YTyTtz9jAWJ6","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQSwQYKEAgUGAI4AUIIdGhpbmtpbmcSDGXDneAZWnju0PPUyRoM1MP4lyPexrEDBW75IjAq/sNFVZdQafQod9nd9E8D7wWtrvCQWV7ynpoUtwwNvxZd801ah2JHavHDI34arn0q3gVZsVsm7Pio6NbISLyPN1caea6zhnrGHF4yiOJmtWizZuKeUpTP+j0p9FnQeP+M2MHX+wR/fX6qSP+C6TuiMDtu7OVxVepCGW5cZ3tatRKCFewh04F4IQplxFrj8C8zL+4SLC6wbA1VjRowdZfaMby4DuUJcdawK2DZVbZAvE/KvAHuPo9K/AsOlcjqqO1SXLCLZtUMJmQIWU9CEHTAUw7x5h6vPbDzMA5FosWUIQCxN9hw1YDXjMFKZLT0dOPGLUWwgbyKjdOg5m9Vy4NyfLkPHecbvhmzHzmSviixwpf7jsyysytS0f4GyWMA3k5WzAHX8rbsIraD/sYyjm/4FV5qf72yi4DZ2RkWIxv1XKqNV13WhVKxsMZIvuteKos+Fz451+ARWJg4FUJBZoj1eb81VHRn8xddjZlt4qOSHavih4wFZRxpe1YS5h271Zmabydiugd39mt/N/U+OlE9wNlhFLQpajkXmSQpGqMKLzUcohs1ar7MQ0OsfvA60EpXlK0zKKZ1n6g6cDcKsLc7MH823qAPn1MiyVxyYSrhYLB4Z49bIpMc+KdxSfd0HvApyMBzFj8uvUNH78iVelJspfYLt3vWzs7v8rFvcfozSfe5xbla8+N1Y9NOPhPcEv+ZMYSbnLGSUA7TWuh+JV4T3LuMS35f8Fa1QoEUEogwxksl0WsCj9PEfneKR2V0F1TBBhXSLHKvu1KWPtXca6H5e/gVmUEcqe4ntzWndSvBFaY2lkpc5kNZTOci/VqpbXNJQ5QLxsCnlyzSL4OD234XBQctaKAeLQxcP0DEWBrL95+I8+1m+6hc6MSERRHdgEJ38s9EFM5E6pG9t/0eeiomuxnGUdtsF0VryywVaLsqBsNGuE2qymQBYBVAYpYfxSNVkAXhbz9rbBZP4jqrNFxr1LOAUPIFyrV+sVeJT6Tk3B7+OL6b23x7U75HUXztOGjFm/AG2965c7MZGld7FJ2NWRgB"},{"type":"tool_use","id":"toolu_014NdDT13Wh556zqzCZ3WRXN","name":"check_budget","input":{"text":"800
+        euros"},"caller":{"type":"direct"}}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1925,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":136,"output_tokens_details":{"thinking_tokens":84},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
+      so far: {\\\"origin\\\": \\\"Manchester (MAN)\\\", \\\"when\\\": \\\"May 2027\\\",
+      \\\"nights\\\": 5, \\\"adults\\\": 2, \\\"feel\\\": \\\"warm and relaxed\\\"}\\nLayover
+      asked last: What is your total budget in pounds?\\nTraveller's latest message:
+      800 euros\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSwQYKEAgUGAI4AUIIdGhpbmtpbmcSDGXDneAZWnju0PPUyRoM1MP4lyPexrEDBW75IjAq/sNFVZdQafQod9nd9E8D7wWtrvCQWV7ynpoUtwwNvxZd801ah2JHavHDI34arn0q3gVZsVsm7Pio6NbISLyPN1caea6zhnrGHF4yiOJmtWizZuKeUpTP+j0p9FnQeP+M2MHX+wR/fX6qSP+C6TuiMDtu7OVxVepCGW5cZ3tatRKCFewh04F4IQplxFrj8C8zL+4SLC6wbA1VjRowdZfaMby4DuUJcdawK2DZVbZAvE/KvAHuPo9K/AsOlcjqqO1SXLCLZtUMJmQIWU9CEHTAUw7x5h6vPbDzMA5FosWUIQCxN9hw1YDXjMFKZLT0dOPGLUWwgbyKjdOg5m9Vy4NyfLkPHecbvhmzHzmSviixwpf7jsyysytS0f4GyWMA3k5WzAHX8rbsIraD/sYyjm/4FV5qf72yi4DZ2RkWIxv1XKqNV13WhVKxsMZIvuteKos+Fz451+ARWJg4FUJBZoj1eb81VHRn8xddjZlt4qOSHavih4wFZRxpe1YS5h271Zmabydiugd39mt/N/U+OlE9wNlhFLQpajkXmSQpGqMKLzUcohs1ar7MQ0OsfvA60EpXlK0zKKZ1n6g6cDcKsLc7MH823qAPn1MiyVxyYSrhYLB4Z49bIpMc+KdxSfd0HvApyMBzFj8uvUNH78iVelJspfYLt3vWzs7v8rFvcfozSfe5xbla8+N1Y9NOPhPcEv+ZMYSbnLGSUA7TWuh+JV4T3LuMS35f8Fa1QoEUEogwxksl0WsCj9PEfneKR2V0F1TBBhXSLHKvu1KWPtXca6H5e/gVmUEcqe4ntzWndSvBFaY2lkpc5kNZTOci/VqpbXNJQ5QLxsCnlyzSL4OD234XBQctaKAeLQxcP0DEWBrL95+I8+1m+6hc6MSERRHdgEJ38s9EFM5E6pG9t/0eeiomuxnGUdtsF0VryywVaLsqBsNGuE2qymQBYBVAYpYfxSNVkAXhbz9rbBZP4jqrNFxr1LOAUPIFyrV+sVeJT6Tk3B7+OL6b23x7U75HUXztOGjFm/AG2965c7MZGld7FJ2NWRgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_014NdDT13Wh556zqzCZ3WRXN\",\"name\":\"check_budget\",\"input\":{\"text\":\"800
+      euros\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_014NdDT13Wh556zqzCZ3WRXN\",\"content\":[{\"type\":\"text\",\"text\":\"another
+      currency\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      the model copies out of the traveller's latest message.\",\"properties\":{\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
+      Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
+      Text\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      read a traveller's latest message for Layover, a holiday planner for people
+      who live in the UK, and copy out the trip details it gives.\\n\\nYou get the
+      brief so far, the question Layover asked last, and the traveller's latest message.
+      Fill in only what the latest message says, including corrections to the brief
+      so far. Leave everything else null. Never guess, never fill in a value the traveller
+      did not give, and never do arithmetic.\\n\\n- `origin_text`: the traveller's
+      own words for where they would fly from (a town, an airport or a code), for
+      example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool `check_departure`
+      to see whether the words name a UK airport, but copy the traveller's words,
+      not the tool's answer.\\n- `when`: the traveller's words for when they want
+      to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
+      a date they did not give.\\n- `nights`: the number of nights, only when they
+      give it as a number of nights or a number of days or weeks you can read without
+      arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise null.\\n- `adults`
+      and `children`: how many adults and children are going, only when the message
+      says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\" is 2 adults).\\n-
+      `budget_text`: the traveller's own words for their total budget, for example
+      \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `check_budget` to see
+      whether the words are a clear amount in pounds, but copy the traveller's words,
+      not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
+      for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
+      message agrees that the summary Layover showed is right, with no change.\\n\\nAnswer
+      only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"check_departure\",\"description\":\"Check
+      whether the traveller's words name a UK airport Layover knows.\\n\\nReturns
+      \\\"one UK airport\\\", \\\"several UK airports\\\", \\\"outside the UK\\\"
+      or \\\"not found\\\".\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"check_departure_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"check_budget\",\"description\":\"Check
+      whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
+      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"check_budget_input\",\"type\":\"object\"}}]}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '5205'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.26.0
+      x-stainless-arch:
+      - x64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - Linux
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.10
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011ChZxtYWb1Zwi8FFBstASi","type":"message","role":"assistant","content":[{"type":"text","text":"{\"origin_text\":
+        null, \"when\": null, \"nights\": null, \"adults\": null, \"children\": null,
+        \"budget_text\": \"800 euros\", \"feel\": null, \"confirms\": false}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2069,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":58,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

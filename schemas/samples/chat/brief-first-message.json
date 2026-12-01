@@ -3,8 +3,15 @@
   "events": [
     {
       "type": "RUN_STARTED",
-      "threadId": "sample-trip-new",
+      "threadId": "sample-trip-new-000000",
       "runId": "sample-run-1"
+    },
+    {
+      "type": "CUSTOM",
+      "name": "trip_created",
+      "value": {
+        "tripId": "sample-trip-new-000000"
+      }
     },
     {
       "type": "TEXT_MESSAGE_START",
@@ -48,7 +55,7 @@
     },
     {
       "type": "RUN_FINISHED",
-      "threadId": "sample-trip-new",
+      "threadId": "sample-trip-new-000000",
       "runId": "sample-run-1"
     }
   ]
