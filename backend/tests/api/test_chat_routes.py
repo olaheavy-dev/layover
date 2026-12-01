@@ -384,3 +384,17 @@ async def test_a_new_trip_sample_announces_the_real_trip(db_client: httpx.AsyncC
     [created] = [e for e in events if e.type == "CUSTOM"]
     assert created.value.trip_id == events[0].thread_id
     assert (await db_client.get(f"/v1/trips/{created.value.trip_id}")).status_code == 200
+
+
+async def test_a_choices_sample_starts_its_trip_with_the_choices(
+    db_client: httpx.AsyncClient,
+) -> None:
+    """The e2e "which one?" journey starts its trip with this first message."""
+    body = {"runId": "run-1", "message": {"id": "m-1", "content": "sample: departure-choices"}}
+    events = parse((await db_client.post("/v1/chat", json=body)).text)
+    [created] = [e for e in events if e.type == "CUSTOM"]
+    assert created.value.trip_id == events[0].thread_id
+    assert [e.activity_type for e in events if e.type == "ACTIVITY_SNAPSHOT"] == ["choices"]
+    trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+    assert [w["kind"] for w in trip["messages"][1]["widgets"]] == ["choices"]

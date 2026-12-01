@@ -2,11 +2,11 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 30 Nov 2026, by the PR B agent (build step 2's backend core, #155, in review). The earlier update the same day covered the fix for #170 (#172), the map-first trip design (#169), the pinned Python for the tools (#175), and the city-group source, Anthropic's terms and the speed-up proposals (#176).
+Last updated: 1 Dec 2026, by the PR B agent (build step 2's backend core, #155, in review), after PR C merged in #187. The earlier update the same day covered the fix for #170 (#172), the map-first trip design (#169), the pinned Python for the tools (#175), and the city-group source, Anthropic's terms and the speed-up proposals (#176).
 
 ## Stage
 
-Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks of build plan 1 merged in PRs A to E (#57, #67, #84, #94, #98). Its gate (#106) merged in #112 on 23 Nov 2026, and the Build 1 milestone is closed. Build step 2 ("Chat, intents and the brief") is under way: its plan merged in #159 and PR A (the contract and the Microsoft Agent Framework switch) in #163. PR B (#155, the backend core) is in review, and PR C (#156, the website chat) is being built at the same time in its own worktree (register, 30 Nov 2026: "Two in parallel (Recommended)").
+Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks of build plan 1 merged in PRs A to E (#57, #67, #84, #94, #98). Its gate (#106) merged in #112 on 23 Nov 2026, and the Build 1 milestone is closed. Build step 2 ("Chat, intents and the brief") is under way: its plan merged in #159 and PR A (the contract and the Microsoft Agent Framework switch) in #163. PR C (#156, the website chat) merged in #187 on 1 Dec 2026, and PR B (#155, the backend core) is in review; the two were built at the same time in their own worktrees (register, 30 Nov 2026: "Two in parallel (Recommended)").
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
@@ -83,6 +83,8 @@ Built by one agent in its own worktree (`.worktrees/pr-b`), while another built 
 - **Classifier and spending (Task 9):** one structured call on `CLASSIFIER_MODEL`; one gateway per model; Layover's own $20 monthly limit (`LLM_MONTHLY_BUDGET_USD`) is checked before every model call. Model answers are recorded cassettes (`make record-agents`).
 - **Brief (Task 10):** tested code decides each step (ask, "which one?", summary, confirmed); the model only reads the traveller's words, through the airport and budget tools.
 - **Supervisor and stream (Task 11):** a MAF graph (classify, then brief, decline, "not yet" or one clarifying question); the `trip_created` event; a declined first message creates no trip; a reply is saved once per traveller message. The routes stream the samples unless `CHAT_REPLIES=agents` (production always runs the agents), so model calls, which cost money, are opt-in; `sample: declined` streams the declined sample for the website's end-to-end tests.
+- PR C's e2e stand-ins (`announceNewTrips`, `streamSample`) are removed: the journeys use the backend's own `trip_created` and the `sample: declined` and `sample: departure-choices` runs.
+- New issues: #178 (a lost `trip_created` on a retried first message) and #179 (`make record-llm` scope).
 
 ## `make check` on the pinned Python (#173, 30 Nov 2026)
 
