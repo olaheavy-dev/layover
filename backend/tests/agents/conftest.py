@@ -9,8 +9,10 @@ cassette holds no key or personal data.
 Spending while recording: each test's budget rows live in the test database and are rolled back,
 so neither the gateway's daily budget nor Layover's monthly check can see a recording run's spend.
 `cassette_needed` below adds up what every recorded call cost (the gateway's own `llm_call` rows,
-read before each rollback) and stops the run once it reaches LLM_DAILY_BUDGET_USD (`budget=` on
-`make record-agents`, $0.50 by default). The month's real spend is Anthropic's console's to show;
+read before each rollback; a replayed cassette is not counted) and, once the total reaches
+LLM_DAILY_BUDGET_USD (`budget=` on `make record-agents`, $0.50 by default), stops the run before
+its next test. The test that crosses the cap still finishes, so a run can go past it by up to one
+test's calls. The month's real spend is Anthropic's console's to show;
 count a recording run's cost from its cassettes' usage and say it in the PR.
 """
 
@@ -64,6 +66,8 @@ async def cassette_needed(
             )
         yield
         return
+    # In "once" mode an existing cassette is replayed and costs nothing, so it is not counted.
+    new = request.config.getoption("--record-mode") != "once" or not path.exists()
     cap = int(settings.llm_daily_budget_usd * 1_000_000)
     if _RECORDED["micro_usd"] >= cap:
         pytest.exit(f"recording stopped: this run's calls reached the cap ({cap} micro-USD)", 2)
@@ -75,4 +79,5 @@ async def cassette_needed(
             )
         )
     )
-    _RECORDED["micro_usd"] += int(spent or 0)
+    if new:
+        _RECORDED["micro_usd"] += int(spent or 0)
