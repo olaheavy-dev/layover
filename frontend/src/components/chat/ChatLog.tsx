@@ -23,17 +23,30 @@ export function ChatLog({
   onSend: (text: string) => void;
   focusComposer: () => void;
 }) {
+  // Only the newest brief can be confirmed or changed; an older one stays as a record.
+  const lastBrief = messages.findLastIndex(
+    (m) =>
+      m.role === "layover" &&
+      m.parts.some((p) => p.type === "widget" && p.widget.kind === "brief_summary"),
+  );
   return messages.map((message, index) => {
     if (message.role === "traveller") {
       return <TravellerMessage key={message.id} text={message.text} unsent={message.unsent} />;
     }
-    // The traveller's next message answers this reply's question, if there is one.
-    const next = messages.slice(index + 1).find((m) => m.role === "traveller");
+    // The traveller's next message that reached Layover answers this reply's question, if there
+    // is one; a message marked "Not sent" answers nothing, so the buttons stay usable.
+    const next = messages.slice(index + 1).find((m) => m.role === "traveller" && !m.unsent);
     const answer = next && next.role === "traveller" ? next.text : null;
     return (
       <ChatActions
         key={message.id}
-        value={{ send: onSend, locked: busy || answer !== null, answer, focusComposer }}
+        value={{
+          send: onSend,
+          locked: busy || answer !== null,
+          answer,
+          focusComposer,
+          superseded: index < lastBrief,
+        }}
       >
         <LayoverMessage parts={message.parts} />
       </ChatActions>
@@ -86,6 +99,14 @@ function LayoverMessage({ parts }: { parts: Extract<ChatMessage, { role: "layove
           <p key={part.id} className="text-sm whitespace-pre-wrap">
             {part.text}
           </p>
+        ) : part.widget.kind === "web_results" ? (
+          // Web results are never added to the trip (decision 0011; boards: chat-web-results.html).
+          <div key={part.id} className="flex flex-col gap-2">
+            <Widget widget={part.widget} />
+            <p className="text-text-secondary text-sm">
+              Web results stay in the chat. They are not added to your trip.
+            </p>
+          </div>
         ) : (
           <Widget key={part.id} widget={part.widget} />
         ),

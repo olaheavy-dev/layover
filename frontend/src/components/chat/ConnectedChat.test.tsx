@@ -67,8 +67,8 @@ describe("the connected chat", () => {
     });
     expect(fake.seen[1]?.body).toMatchObject({ message: { content: "Confirm" } });
     expect(await screen.findByText("Confirmed by you")).toBeInTheDocument();
-    // The older brief can't be confirmed a second time.
-    expect(screen.getByRole("button", { name: "Confirm brief" })).toBeDisabled();
+    // The older brief can't be confirmed a second time: it is now a record.
+    expect(screen.queryByRole("button", { name: "Confirm brief" })).not.toBeInTheDocument();
   });
 
   it("the which-one options are buttons that send their label, and lock after the answer", async () => {
@@ -283,5 +283,61 @@ describe("the connected chat", () => {
     await type("Hello");
     const alert = await screen.findByRole("alert");
     expect(log()).not.toContainElement(alert);
+  });
+
+  it("an older brief becomes an earlier version once a newer one arrives, with nothing to press", async () => {
+    renderChat([
+      { events: sampleRun("brief-first-message") },
+      { events: sampleRun("brief-confirmed") },
+    ]);
+    await type("Somewhere warm in May");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Confirm brief" }));
+    });
+    expect(await screen.findByText("Confirmed by you")).toBeInTheDocument();
+    expect(screen.getByText("Earlier version")).toBeInTheDocument();
+    expect(screen.queryByText("Waiting for your OK")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm brief" })).not.toBeInTheDocument();
+  });
+
+  it("says web results stay in the chat", async () => {
+    renderChat([{ events: sampleRun("web-results") }]);
+    await type("Can I take a pushchair on Lisbon trams?");
+    expect(
+      await within(log()).findByText(
+        "Web results stay in the chat. They are not added to your trip.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("a message that was not sent does not lock the brief before it", async () => {
+    renderChat([{ events: sampleRun("brief-first-message") }, { status: 409 }]);
+    await type("Somewhere warm in May");
+    await screen.findByText("Waiting for your OK");
+    await type("Make it 4 nights");
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Confirm brief" })).toBeEnabled();
+  });
+
+  it("moves focus to the message box after Confirm, once the reply ends", async () => {
+    renderChat([
+      { events: sampleRun("brief-first-message") },
+      { events: sampleRun("brief-confirmed") },
+    ]);
+    await type("Somewhere warm in May");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Confirm brief" }));
+    });
+    await screen.findByText("Confirmed by you");
+    await waitFor(() => expect(screen.getByLabelText("Message to Layover")).toHaveFocus());
+  });
+
+  it("on the welcome page, the examples follow the conversation once it has started", async () => {
+    const fake = fakeFetch([{ events: sampleRun("declined") }]);
+    render(<ChatColumn headingAs="h1" chat={{ tripId: null, fetch: fake.fetch }} />);
+    await type("Write me a poem about my cat");
+    await within(log()).findByText(/I can't help with that/);
+    const examples = screen.getByRole("group", { name: "Or try one of these" });
+    expect(log().compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

@@ -13,6 +13,9 @@ export type ChatActionsValue = {
   answer: string | null;
   // Moves focus to the message box, for a change the traveller types (the brief's chips).
   focusComposer: () => void;
+  // True for a widget a later one of the same kind replaced (an older brief): shown as a record,
+  // with nothing to press.
+  superseded?: boolean;
 };
 
 const Context = createContext<ChatActionsValue | null>(null);

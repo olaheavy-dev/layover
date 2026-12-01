@@ -62,6 +62,19 @@ function ConnectedChat({
   });
   const busy = status === "sending" || status === "streaming";
   const composer = useRef<HTMLInputElement>(null);
+  // A button in the chat (a widget's answer, Try again) is disabled or goes once pressed, which
+  // drops the keyboard's focus: it moves to the message box when the reply ends.
+  const focusAfter = useRef(false);
+  const answer = (text: string) => {
+    focusAfter.current = true;
+    void send(text);
+  };
+  useEffect(() => {
+    if (!busy && focusAfter.current) {
+      focusAfter.current = false;
+      composer.current?.focus();
+    }
+  }, [busy]);
   const { onTripCreated } = chat;
   const started = chat.tripId;
 
@@ -85,11 +98,20 @@ function ConnectedChat({
         <ChatLog
           messages={messages}
           busy={busy}
-          onSend={(text) => void send(text)}
+          onSend={answer}
           focusComposer={() => composer.current?.focus()}
         />
       }
-      now={<ChatNow status={status} failure={failure} onRetry={() => void retry()} />}
+      now={
+        <ChatNow
+          status={status}
+          failure={failure}
+          onRetry={() => {
+            focusAfter.current = true;
+            void retry();
+          }}
+        />
+      }
       empty={messages.length === 0}
     />
   );
@@ -191,6 +213,27 @@ function ChatFrame({
     setDraft("");
   }
 
+  const examples = (
+    <>
+      <p id={promptsId} className="text-sm font-medium">
+        Or try one of these
+      </p>
+      <div role="group" aria-labelledby={promptsId} className="flex flex-col items-start gap-2">
+        {EXAMPLE_PROMPTS.map((prompt) => (
+          <button
+            key={prompt}
+            type="button"
+            onClick={() => send(prompt)}
+            disabled={busy}
+            className="border-border-control rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60"
+          >
+            {prompt}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
   return (
     <section aria-label="Chat" className="bg-bg-secondary flex min-h-0 flex-1 flex-col">
       {/* Focusable, so the keyboard can scroll the chat once the prompts scroll away. */}
@@ -212,26 +255,7 @@ function ChatFrame({
             <p className="text-text-secondary text-base">
               Tell me about the trip you have in mind, in your own words.
             </p>
-            <p id={promptsId} className="text-sm font-medium">
-              Or try one of these
-            </p>
-            <div
-              role="group"
-              aria-labelledby={promptsId}
-              className="flex flex-col items-start gap-2"
-            >
-              {EXAMPLE_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => send(prompt)}
-                  disabled={busy}
-                  className="border-border-control rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60"
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
+            {empty ? examples : null}
           </>
         ) : (
           <Heading className="sr-only">Chat</Heading>
@@ -248,6 +272,8 @@ function ChatFrame({
           {log}
         </div>
         {now}
+        {/* Once the conversation has started, the examples follow it (boards: chat-not-travel.html). */}
+        {showWelcome && !empty && !busy ? examples : null}
       </div>
       {strip ? <div className="px-4 pb-2">{strip}</div> : null}
       <form

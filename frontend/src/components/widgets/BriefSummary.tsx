@@ -45,6 +45,30 @@ export function BriefSummary({ widget }: { widget: Brief }) {
     );
   }
   const chips = chipsOf(widget);
+  if (actions?.superseded) {
+    // A brief the chat has since replaced: a record of what it said, with nothing to press.
+    return (
+      <WidgetFrame
+        title="Your brief"
+        state={widget.state}
+        sources={widget.sources}
+        missing={widget.missing}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">
+            Earlier version
+          </p>
+          <Chips label="An earlier version of your brief">
+            {chips.map((chip) => (
+              <li key={chip.key} className={CHIP}>
+                {chip.text}
+              </li>
+            ))}
+          </Chips>
+        </div>
+      </WidgetFrame>
+    );
+  }
   const editIcon = <Pencil className="size-4" aria-hidden="true" />;
   return (
     <WidgetFrame

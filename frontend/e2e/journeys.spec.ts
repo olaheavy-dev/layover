@@ -185,7 +185,8 @@ test.describe("the chat", () => {
     expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
     await page.reload();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
-    await expect(log.getByRole("button", { name: "Confirm brief" })).toBeDisabled();
+    await expect(log.getByText("Earlier version")).toBeVisible();
+    await expect(log.getByRole("button", { name: "Confirm brief" })).toHaveCount(0);
   });
 
   test("which one? shows choices that send their label", async ({ page }) => {
