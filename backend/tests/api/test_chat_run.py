@@ -20,7 +20,7 @@ from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import DECLINE_TEXT, Team
 from app.brief.state import BriefState, Extracted
-from app.chat.run import ERROR_TEXT
+from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT
 from app.contract.chat import ChatEvent
 from app.contract.common import MoneyValue
 from app.contract.intent import Intent, IntentResult
@@ -320,25 +320,32 @@ async def test_an_open_choice_survives_a_later_answer_across_requests(
     assert trip["brief"]["nights"] == 7
 
 
-async def test_retrying_an_older_message_saves_one_reply_and_keeps_the_newer_brief(
+async def test_retrying_an_overtaken_message_runs_nothing_and_saves_nothing(
     app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
-    """Codex round 1 (comment 4754754073): A fails, B is answered, A is retried twice. A gets one
-    reply, the second retry replays it with no model call, and A's older turn never overwrites
-    the brief that B's newer turn saved."""
+    """Codex round 1 (comment 4754754073) and its review: A fails, B is answered with a "which
+    one?" choice, then A is retried. A newer message has overtaken A, so the retry runs no model,
+    saves no reply and leaves B's brief and B's open choice as they were: a later pick still
+    answers B's choice with no model call."""
     trip_id = await create_trip(db_session)
     failing = Scripted("plan_trip", Extracted(when="July"))
     failing.fail = RuntimeError("model down")
     use(app, failing)
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
-    use(app, Scripted("plan_trip", Extracted(when="June")))
-    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June", "b"))
+    use(app, Scripted("plan_trip", Extracted(when="June", origin=find_departure("London"))))
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June, from London", "b"))
     retry = Scripted("plan_trip", Extracted(when="July"))
     use(app, retry)
-    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
-    calls = list(retry.calls)
-    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
-    assert retry.calls == calls  # the second retry ran nothing
+    for _ in range(2):
+        response = await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("July", "a"))
+        events = parse(response.text)
+        assert events[-1].type == "RUN_FINISHED"
+        assert said(events) == OVERTAKEN_TEXT
+    assert retry.calls == []
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
-    assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover", "layover"]
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
     assert trip["brief"]["when"] == "June"
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Gatwick", "c"))
+    assert retry.calls == []  # the pick answered B's open choice in code
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["departure"]["codes"] == ["LGW"]

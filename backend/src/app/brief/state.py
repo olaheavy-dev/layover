@@ -160,9 +160,13 @@ def next_step(state: BriefState, reply: Extracted) -> BriefStep:
     match reply.budget:
         case Pounds(value=value):
             changes["budget"] = value
+        # A budget the traveller gives replaces the old one even when it can't be used: it is asked
+        # for again, never silently kept (the same rule as a departure).
         case OtherCurrency():
+            changes["budget"] = None
             problem, problem_field = problem or "other_currency", problem_field or "budget"
         case Unclear():
+            changes["budget"] = None
             problem, problem_field = problem or "unclear_budget", problem_field or "budget"
 
     if (when := _clean(reply.when)) is not None:
@@ -183,8 +187,10 @@ def next_step(state: BriefState, reply: Extracted) -> BriefStep:
 
     if options:
         # The choice comes first: the open departure is what blocks the summary. A budget problem
-        # in the same message leaves the budget unset, so it is asked for after the pick.
-        return BriefStep(replace(new, pending_choices=options), "choose", options=options)
+        # in the same message is said with it, and the budget is asked for after the pick.
+        return BriefStep(
+            replace(new, pending_choices=options), "choose", problem=problem, options=options
+        )
     if problem is not None:
         return BriefStep(new, "ask", ask=problem_field, problem=problem)
     if new.missing:

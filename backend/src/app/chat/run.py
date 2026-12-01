@@ -70,6 +70,10 @@ from app.trips.store import (
 log = structlog.get_logger()
 
 ERROR_TEXT = "Layover could not finish that just now. Try again."
+OVERTAKEN_TEXT = (
+    "A later message has already been answered, so Layover won't answer this one now. "
+    "Send it again if you still need it."
+)
 BUDGET_TEXT = "Layover has used its model budget for this month. Try again next month."
 _WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
 _SENTENCE = re.compile(r"(?<=[.?!])\s+")
@@ -85,6 +89,13 @@ def valid_widgets(stored: Sequence[dict[str, object]]) -> list[Widget]:
         except ValidationError:
             log.warning("stored_widget_skipped", kind=str(raw.get("kind", "")))
     return widgets
+
+
+async def _is_latest(
+    sessions: async_sessionmaker[AsyncSession], trip_id: str, client_message_id: str
+) -> bool:
+    async with sessions() as session:
+        return await is_latest_traveller_message(session, trip_id, client_message_id)
 
 
 def pending_choices(messages: Sequence[StoredMessage]) -> tuple[Departure, ...]:
@@ -141,6 +152,15 @@ async def run_chat(
                 saved = await reply_to(session, trip_id, message.id)
                 stored = await load_trip(session, trip_id)
                 await session.commit()
+            overtaken = saved is None and not await _is_latest(sessions, trip_id, message.id)
+            if overtaken:
+                # A retried message that a newer one has overtaken: answering it now would put an
+                # out-of-order reply after the newer one, and its older turn could undo the newer
+                # brief or open choice. Nothing runs and nothing is saved (Codex round 1).
+                for event in reply_events(f"{run_id}-reply", OVERTAKEN_TEXT, []):
+                    yield event
+                yield RunFinished(thread_id=thread_id, run_id=run_id)
+                return
             if saved is not None:
                 for event in reply_events(
                     f"{run_id}-reply", saved.text, valid_widgets(saved.widgets)

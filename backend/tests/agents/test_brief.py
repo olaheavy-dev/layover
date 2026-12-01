@@ -156,3 +156,13 @@ def test_a_problem_is_said_before_the_question_again() -> None:
     reply = reply_for(next_step(BriefState(), Extracted(origin=find_departure("Paris"))))
     assert reply.text.endswith(QUESTIONS["origin"])
     assert "UK airports only" in reply.text
+
+
+def test_a_choice_says_the_budget_problem_first() -> None:
+    london = find_departure("London")
+    assert isinstance(london, Choose)
+    reply = reply_for(
+        next_step(BriefState(), Extracted(origin=london, budget=OtherCurrency("EUR")))
+    )
+    assert reply.text.startswith("Layover plans budgets in pounds only")
+    assert reply.text.endswith(CHOOSE_TEXT)

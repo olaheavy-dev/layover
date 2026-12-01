@@ -208,3 +208,18 @@ def test_a_failed_departure_correction_does_not_keep_the_old_airport() -> None:
     )
     assert (step.action, step.ask, step.problem) == ("ask", "origin", "not_uk")
     assert step.state.origin is None
+
+
+def test_a_budget_problem_with_an_open_choice_is_said_and_asked_again() -> None:
+    """Review of Codex round 1: "From London, budget €3000" after a £800 brief offers the choice,
+    says why the budget can't be used, and keeps no old budget to fall back on."""
+    assert isinstance(LONDON, Choose)
+    step = next_step(
+        replace(full(), brief_state="waiting"),
+        Extracted(origin=LONDON, budget=OtherCurrency("EUR")),
+    )
+    assert step.action == "choose"
+    assert step.problem == "other_currency"
+    assert step.state.budget is None
+    pick = next_step(step.state, Extracted(origin=Found(LONDON.options[1])))
+    assert (pick.action, pick.ask) == ("ask", "budget")

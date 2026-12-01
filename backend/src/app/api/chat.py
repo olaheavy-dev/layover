@@ -50,7 +50,7 @@ from app.contract.chat import (
 )
 from app.contract.samples import SamplesUnavailable, load_sample_chat
 from app.problems import Problem
-from app.trips.store import append_message, create_trip, load_trip, new_trip_id
+from app.trips.store import append_message, append_reply, create_trip, load_trip, new_trip_id
 
 router = APIRouter(tags=["chat"])
 
@@ -141,6 +141,7 @@ async def _stream(
     sessions: async_sessionmaker[AsyncSession],
     trip_id: str,
     save: bool,
+    reply_to: str,
 ) -> AsyncIterator[bytes]:
     # A first-message sample with no `trip_created` (declined) made no trip, so it saves nothing.
     reply = _reply(events) if save else None
@@ -148,7 +149,10 @@ async def _stream(
         for event in events:
             if isinstance(event, RunFinished) and reply is not None:
                 # Saved (and committed) before the client sees the run finish.
-                await _save(sessions, trip_id, "layover", *reply, None)
+                # Linked to the traveller's message, once, as a real run saves it.
+                async with sessions() as session:
+                    await append_reply(session, trip_id, reply_to, *reply)
+                    await session.commit()
             yield encode_event(event)
             await between_events()
     finally:
@@ -181,12 +185,14 @@ def _response(
     lease: RunLease | None,
     trip_id: str,
     run_id: str,
+    reply_to: str,
     *,
     save: bool = True,
 ) -> StreamingResponse:
     sessions = request.app.state.sessionmaker
     return _streaming(
-        _stream(_for_trip(events, trip_id, run_id), lease, sessions, trip_id, save), lease
+        _stream(_for_trip(events, trip_id, run_id), lease, sessions, trip_id, save, reply_to),
+        lease,
     )
 
 
@@ -244,7 +250,7 @@ async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
         except BaseException:
             lease.release()
             raise
-    return _response(request, events, lease, trip_id, body.run_id, save=keeps_trip)
+    return _response(request, events, lease, trip_id, body.run_id, body.message.id, save=keeps_trip)
 
 
 @router.post(
@@ -287,4 +293,4 @@ async def trip_chat(
     except BaseException:
         lease.release()
         raise
-    return _response(request, events, lease, trip_id, body.run_id)
+    return _response(request, events, lease, trip_id, body.run_id, body.message.id)

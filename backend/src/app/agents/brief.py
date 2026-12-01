@@ -206,7 +206,8 @@ def reply_for(step: BriefStep) -> BriefReply:
         text = f"{PROBLEMS[step.problem]} {question}" if step.problem else question
         return BriefReply(text, [], step.state)
     if step.action == "choose":
-        return BriefReply(CHOOSE_TEXT, [choices_widget(step)], step.state)
+        text = f"{PROBLEMS[step.problem]} {CHOOSE_TEXT}" if step.problem else CHOOSE_TEXT
+        return BriefReply(text, [choices_widget(step)], step.state)
     if step.action == "summary":
         return BriefReply(
             f"{summary_sentence(step.state)} {SUMMARY_TEXT}", [step.state.summary()], step.state

@@ -312,15 +312,11 @@ async def test_trip_chat_appends_both_messages(
     assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
     assert trip["messages"][1]["text"] == "A week in Lisbon in May"
     assert trip["messages"][2]["text"] == "Brief confirmed. Checking 3 places."
-    # A resend with the same message ID saves the traveller's message once.
+    # A resend with the same message ID saves the traveller's message and its reply once (the
+    # reply is linked to the message's ID, as a real run's is).
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
     again = (await db_client.get(f"/v1/trips/{trip_id}")).json()
-    assert [m["role"] for m in again["messages"]] == [
-        "traveller",
-        "traveller",
-        "layover",
-        "layover",
-    ]
+    assert [m["role"] for m in again["messages"]] == ["traveller", "traveller", "layover"]
 
 
 async def test_a_run_error_saves_no_layover_message(
