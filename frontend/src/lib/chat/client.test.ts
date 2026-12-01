@@ -85,7 +85,7 @@ describe("useChat", () => {
   });
 
   it("a stream that ends without RUN_FINISHED ends in error and keeps the partial reply", async () => {
-    const cut = sampleRun("brief-first-message").slice(0, 3); // started, text start, one delta
+    const cut = sampleRun("brief-first-message").slice(0, 4); // started, trip_created, text start, one delta
     const { result } = await sendWith([{ events: cut }], TRIP);
     expect(result.current.status).toBe("error");
     expect(result.current.failure).toBe("unfinished");
@@ -121,7 +121,7 @@ describe("useChat", () => {
 
   it("stop ends the reply, keeps what arrived and marks it stopped", async () => {
     const encoder = new TextEncoder();
-    const events = sampleRun("brief-first-message").slice(0, 3);
+    const events = sampleRun("brief-first-message").slice(0, 4);
     const fetchOpen = async (_url: string, init: RequestInit) =>
       new Response(
         new ReadableStream({
@@ -168,7 +168,7 @@ describe("useChat", () => {
   });
 
   it("retry resends the same message (same id), drops the partial reply and adds no second message", async () => {
-    const cut = sampleRun("brief-first-message").slice(0, 3);
+    const cut = sampleRun("brief-first-message").slice(0, 4);
     const fake = fakeFetch([{ events: cut }, { events: sampleRun("brief-first-message") }]);
     const { result } = renderHook(() => useChat(TRIP, { fetch: fake.fetch }));
     await act(async () => {
@@ -282,7 +282,7 @@ describe("chatReducer", () => {
       message: { id: "m1", text: "Hi" },
       replyId: "r1",
     });
-    for (const event of sampleRun("brief-first-message").slice(0, 4)) {
+    for (const event of sampleRun("brief-first-message").slice(0, 5)) {
       state = chatReducer(state, { type: "event", event });
     }
     expect(nth(layoverParts(state.messages), 0)).toMatchObject({

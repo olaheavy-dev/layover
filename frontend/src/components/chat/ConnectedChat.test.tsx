@@ -138,7 +138,7 @@ describe("the connected chat", () => {
 
   it("shows Try again when the stream ends without RUN_FINISHED, and Try again resends the message", async () => {
     const fake = renderChat([
-      { events: sampleRun("brief-first-message").slice(0, 3) },
+      { events: sampleRun("brief-first-message").slice(0, 4) },
       { events: sampleRun("brief-first-message") },
     ]);
     await type("Somewhere warm in May");
@@ -232,7 +232,7 @@ describe("the connected chat", () => {
 
   it("puts Stop in Send's place while answering; Stop keeps the partial reply and offers Ask again", async () => {
     const encoder = new TextEncoder();
-    const events = sampleRun("brief-first-message").slice(0, 3);
+    const events = sampleRun("brief-first-message").slice(0, 4);
     render(
       <ChatColumn
         chat={{
