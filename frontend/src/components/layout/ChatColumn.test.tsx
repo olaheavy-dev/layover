@@ -24,12 +24,16 @@ describe("ChatColumn", () => {
     expect(screen.getByLabelText("Message to Layover")).toBeInTheDocument();
   });
 
-  it("says the chat isn't connected yet when a message is sent, and makes no network call", () => {
+  it("says a sample trip can't answer when a message is sent, and makes no network call", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<ChatColumn />);
     fireEvent.change(screen.getByLabelText("Message to Layover"), { target: { value: "Hello" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(screen.getByText("The chat isn't connected yet")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("Hello")).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -38,14 +42,22 @@ describe("ChatColumn", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<ChatColumn />);
     fireEvent.click(screen.getByRole("button", { name: "Three days in Porto" }));
-    expect(screen.getByText("The chat isn't connected yet")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",
+      ),
+    ).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("ignores an empty message", () => {
     render(<ChatColumn />);
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(screen.queryByText("The chat isn't connected yet")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it("clears the box after sending", () => {
@@ -74,7 +86,11 @@ describe("ChatColumn", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const log = screen.getByRole("log", { name: "Conversation with Layover" });
     expect(log).toContainElement(screen.getByText("Hello"));
-    expect(log).toContainElement(screen.getByText("The chat isn't connected yet"));
+    expect(log).toContainElement(
+      screen.getByText(
+        "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",
+      ),
+    );
   });
 
   it("cancels the column's gap while the log is empty, and not once there are messages", () => {

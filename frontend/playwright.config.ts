@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const CI = Boolean(process.env.CI);
 const PORT = 3100;
-// The backend the sample pages read their samples from (GET /v1/sample/*).
+// The backend: the sample pages read their samples from it (GET /v1/sample/*), and the chat
+// journeys create working trips through it.
 const API_PORT = 8100;
 // Set by scripts/e2e-docker.sh (CI, make screenshots-frontend): Chromium in Playwright's Linux
 // image, the one place screenshots are compared, because fonts and rendering differ by machine.
@@ -42,14 +43,16 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // The backend, from source, as `make dev` runs it (uv is installed in CI). The sample routes
-      // need no database: it connects lazily, so only /health/ready would fail without one.
-      // An empty ENV_FILE keeps a developer's own backend settings file (and its keys) out.
-      command: `uv --directory ../backend run --locked --extra db --extra maf uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT} --no-access-log`,
+      // The backend, from source, as `make dev` runs it (uv is installed in CI), with a throwaway
+      // PostgreSQL in Docker (scripts/e2e-backend.sh): the chat routes save working trips. An
+      // empty ENV_FILE keeps a developer's own backend settings file (and its keys) out. SIGTERM
+      // lets the script stop its database container.
+      command: `scripts/e2e-backend.sh ${API_PORT}`,
       url: `http://127.0.0.1:${API_PORT}/health/live`,
       env: { APP_ENV: "local", ENV_FILE: "" },
       reuseExistingServer: REUSE,
-      timeout: 60_000,
+      timeout: 180_000,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     },
     {
       // The standalone server serves .next/static only once it is copied in (the image does the same).

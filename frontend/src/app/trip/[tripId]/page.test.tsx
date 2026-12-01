@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { getSampleTrip } from "@/lib/samples";
+import { getWorkingTrip } from "@/lib/workingTrip";
 
 import TripPage, { generateMetadata } from "./page";
+
+vi.mock("@/lib/workingTrip", () => ({ getWorkingTrip: vi.fn() }));
 
 vi.mock("@/lib/samples", async (original) => ({
   ...(await original<object>()),
@@ -83,5 +86,80 @@ describe("/trip/{trip_id}", () => {
   it("fails when the API cannot give the sample trip, so the error page shows", async () => {
     vi.mocked(getSampleTrip).mockRejectedValueOnce(new Error("The sample trip could not be read."));
     await expect(open("sample-lisbon")).rejects.toThrow("could not be read");
+  });
+});
+
+describe("/trip/{trip_id} for a working trip", () => {
+  const ID = "AbCdEfGhIjKlMnOpQrStUv";
+  const brief = {
+    kind: "brief_summary",
+    state: "filled",
+    trip_name: "Warm break, May",
+    origin: "Manchester (MAN)",
+    when: "May 2027",
+    nights: 5,
+    adults: 2,
+    budget: { amount_minor: 80000, currency: "GBP" },
+    feel: "Warm, relaxed, good food",
+    brief_state: "waiting",
+    sources: [],
+  };
+
+  afterEach(() => vi.mocked(getWorkingTrip).mockReset());
+
+  it("shows the saved messages and the brief, with the chat connected, and one h1", async () => {
+    vi.mocked(getWorkingTrip).mockResolvedValue({
+      id: ID,
+      messages: [
+        {
+          seq: 1,
+          role: "traveller",
+          text: "Somewhere warm in May",
+          widgets: [],
+          created_at: "2026-11-30T09:00:00Z",
+        },
+        {
+          seq: 2,
+          role: "layover",
+          text: "Is that right?",
+          widgets: [brief as never],
+          created_at: "2026-11-30T09:00:01Z",
+        },
+      ],
+      brief: brief as never,
+      departure: null,
+    });
+    await open(ID);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Warm break, May");
+    const log = screen.getByRole("log", { name: "Conversation with Layover" });
+    expect(within(log).getByText("Somewhere warm in May")).toBeInTheDocument();
+    expect(within(log).getByText("Is that right?")).toBeInTheDocument();
+    expect(within(log).getByRole("button", { name: "Confirm brief" })).toBeEnabled();
+    expect(screen.queryByText("Sample trip")).not.toBeInTheDocument();
+  });
+
+  it("names a trip with no brief yet 'A new trip'", async () => {
+    vi.mocked(getWorkingTrip).mockResolvedValue({
+      id: ID,
+      messages: [],
+      brief: null,
+      departure: null,
+    });
+    await open(ID);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A new trip");
+    expect(await generateMetadata({ params: Promise.resolve({ tripId: ID }) })).toEqual({
+      title: "A new trip",
+    });
+  });
+
+  it("is not found when the backend has no such trip", async () => {
+    vi.mocked(getWorkingTrip).mockResolvedValue(null);
+    await expect(open(ID)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  });
+
+  it("fails, so the error page shows, when the backend can't give the trip", async () => {
+    vi.mocked(getWorkingTrip).mockRejectedValue(new Error("The trip could not be read"));
+    await expect(open(ID)).rejects.toThrow("could not be read");
   });
 });

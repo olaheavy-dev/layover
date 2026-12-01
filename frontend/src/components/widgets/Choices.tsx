@@ -1,5 +1,9 @@
+"use client";
+
 import { ChevronRight } from "lucide-react";
 import { useId } from "react";
+
+import { useChatActions } from "@/components/chat/actions";
 
 import type { components } from "@/lib/api/schema";
 
@@ -12,13 +16,22 @@ const OPTION =
   "border-border-control bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60";
 
 // "Which one?": every option comes from cited data (an airport, or a group from a cited source),
-// never one typed by hand. The buttons do nothing yet: the chat wires them up in a later task
-// (build step 2). A pick is sent as the traveller's message and the buttons are then disabled;
-// until then nothing is searched, and the traveller can type their own answer instead.
+// never one typed by hand. In the chat, a pick is sent as the traveller's message (its label), and
+// once the traveller has written after the question the buttons are disabled, so an older pick is
+// never sent twice; the pressed one is the option they picked, if their answer was one. Until then
+// nothing is searched, and the traveller can type their own answer instead (owner, D2: no
+// "Somewhere else" button on this widget). Outside the chat the buttons send nothing.
 export function Choices({ widget }: { widget: ChoicesContract }) {
   const questionId = useId();
+  const actions = useChatActions();
   const options = widget.options ?? [];
-  const picked = widget.chosen != null;
+  const answered = actions?.locked && actions.answer !== null;
+  const pressed = (option: { value: string; label: string }) =>
+    widget.chosen != null
+      ? widget.chosen === option.value
+      : answered === true && actions?.answer === option.label;
+  const picked = widget.chosen != null || answered === true;
+  const disabled = picked || actions?.locked === true;
   return (
     <WidgetFrame
       title="Choose one"
@@ -44,8 +57,9 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
               key={option.value}
               type="button"
               className={OPTION}
-              aria-pressed={widget.chosen === option.value}
-              disabled={picked}
+              aria-pressed={pressed(option)}
+              disabled={disabled}
+              onClick={actions ? () => actions.send(option.label) : undefined}
             >
               {option.label}
               <ChevronRight className="text-text-secondary size-4 flex-none" aria-hidden="true" />

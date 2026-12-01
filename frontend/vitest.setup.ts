@@ -45,3 +45,18 @@ vi.mock("@/lib/api/server", async () => {
     }),
   };
 });
+
+// Client Components that move between pages (the welcome page opens a new trip) call useRouter,
+// which needs the App Router mounted. The tests have none, so it stands in with spies; everything
+// else in next/navigation (notFound, ...) is the real thing.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));

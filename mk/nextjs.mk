@@ -5,6 +5,8 @@
 FRONTEND := pnpm --dir frontend
 # The end-to-end tests' browser: Chromium in Playwright's Linux image (needs Docker), which also
 # compares the screenshots, when E2E_DOCKER is set (CI sets it); otherwise Chromium installed here.
+# Layover: the end-to-end tests always need Docker, for the backend's throwaway PostgreSQL
+# (frontend/scripts/e2e-backend.sh), because the chat journeys save working trips.
 E2E_DOCKER ?= $(CI)
 E2E := $(FRONTEND) $(if $(E2E_DOCKER),e2e:docker,e2e)
 
