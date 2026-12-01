@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 1 Dec 2026, by the PR B agent (build step 2's backend core, #155, in review), after PR C merged in #187. The earlier update the same day covered the fix for #170 (#172), the map-first trip design (#169), the pinned Python for the tools (#175), and the city-group source, Anthropic's terms and the speed-up proposals (#176).
+Last updated: 1 Dec 2026, by the PR B agent (build step 2's backend core, #155, PR #189 in review, after Codex round 1), after PR C merged in #187. The earlier update the same day covered the fix for #170 (#172), the map-first trip design (#169), the pinned Python for the tools (#175), and the city-group source, Anthropic's terms and the speed-up proposals (#176).
 
 ## Stage
 
@@ -85,6 +85,7 @@ Built by one agent in its own worktree (`.worktrees/pr-b`), while another built 
 - **Supervisor and stream (Task 11):** a MAF graph (classify, then brief, decline, "not yet" or one clarifying question); the `trip_created` event; a declined first message creates no trip; a reply is saved once per traveller message. The routes stream the samples unless `CHAT_REPLIES=agents` (production always runs the agents), so model calls, which cost money, are opt-in; `sample: declined` streams the declined sample for the website's end-to-end tests.
 - PR C's e2e stand-ins (`announceNewTrips`, `streamSample`) are removed: the journeys use the backend's own `trip_created` and the `sample: declined` and `sample: departure-choices` runs.
 - New issues: #178 (a lost `trip_created` on a retried first message) and #179 (`make record-llm` scope).
+- Codex round 1 (on `c20979f`, three P1s, fixed): the month and the day's spend are read in one statement; an open airport choice stays open and a replaced departure never falls back to the old one; each reply is linked to its traveller message (`reply_to_client_message_id`, migration `186a21c3c5ed`), a retry that a newer message has overtaken runs nothing, and only the newest turn changes the brief. #178 stays open.
 
 ## `make check` on the pinned Python (#173, 30 Nov 2026)
 
