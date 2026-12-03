@@ -71,7 +71,8 @@ def _result(raw: object) -> WebResult | None:
     if not (isinstance(title, str) and isinstance(url, str) and isinstance(content, str)):
         return None
     title, quote = " ".join(title.split()), _quote(content)
-    if not title or not quote:
+    # A snippet that is raw data (a page's JSON) is not a quote a traveller can read.
+    if not title or not quote or quote[0] in "{[":
         return None
     try:
         link = _URL.validate_python(url)

@@ -30,7 +30,7 @@ date or source is missing.
     `password`, `passwd`, `pwd`, `credential`, `credentials`, `authorization`, `cookie`,
     `session_id` or `signature`, alone or after `-` or `_`, in any case and at any depth, or a key
     named only `key` (`tokens_used`, `session_count` and `signature_dish` are fine);
-  - a key or value that contains `duffel_test_` or `duffel_live_`, an email address, a JWT (starts
+  - a key or value that contains `duffel_test_`, `duffel_live_` or a Tavily key (`tvly-`), an email address, a JWT (starts
     `eyJ`), or a query parameter named `token`, `api_key`, `access_token`, `key` or `signature` in
     a URL; or a value that is only `Bearer` or `Basic` followed by a credential (prose such as
     "Basic information about baggage" is fine) (#83).

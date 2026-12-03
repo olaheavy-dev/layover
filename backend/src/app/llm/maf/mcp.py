@@ -27,7 +27,11 @@ async def mcp_tools(
     server: MCPServer, *, allowed: Sequence[str]
 ) -> AsyncIterator[MCPStreamableHTTPTool]:
     """The server's `allowed` tools as one MAF tool, connected for the length of the block. Its
-    prompts are not loaded."""
+    prompts are not loaded.
+
+    The server's tasks start when the client connects and keep the trip bound then
+    (`app.tools.query_check.bind_trip`): open this inside the run's `bind_trip` block, once per
+    run, and never reuse it for another trip."""
     async with (
         Client(server) as client,
         MCPStreamableHTTPTool(

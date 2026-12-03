@@ -201,18 +201,7 @@ unmatched_ignore_imports_alerting = "none"
 [[tool.importlinter.contracts]]
 name = "Only the checked web search calls Tavily"
 type = "forbidden"
-source_modules = [
-    "app.agents",
-    "app.api",
-    "app.brief",
-    "app.chat",
-    "app.contract",
-    "app.evals",
-    "app.llm",
-    "app.main",
-    "app.mcp",
-    "app.sources",
-    "app.trips",
-]
+source_modules = ["app"]
 forbidden_modules = ["app.tools.web_search"]
+ignore_imports = ["app.tools.query_check -> app.tools.web_search"]
 allow_indirect_imports = true

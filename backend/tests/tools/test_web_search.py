@@ -56,7 +56,13 @@ async def search(transport: httpx.AsyncBaseTransport, question: str = QUESTION) 
 
 
 async def test_results_map_to_title_url_and_quote() -> None:
-    recorded = load_recording("tavily", RECORDING).response["results"]
+    # A snippet that is raw JSON (the first recorded result is) is left out.
+    recorded = [
+        r
+        for r in load_recording("tavily", RECORDING).response["results"]
+        if not r["content"].lstrip().startswith(("{", "["))
+    ]
+    assert recorded
     widget = await search(replay())
     assert widget.state == "filled"
     assert widget.question == QUESTION
@@ -107,6 +113,7 @@ async def test_results_with_no_usable_link_or_words_are_left_out() -> None:
             {"title": "", "url": "https://example.org/b", "content": "words"},
             {"title": "C", "url": "https://example.org/c", "content": "   "},
             {"title": "D", "url": "ftp://example.org/d", "content": "words"},
+            {"title": "E", "url": "https://example.org/e", "content": '{"temp_c": 18}'},
             "not a result",
         ]
     }

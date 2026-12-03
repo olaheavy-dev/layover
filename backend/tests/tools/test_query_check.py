@@ -294,3 +294,63 @@ def test_a_bound_trip_ends_with_its_block() -> None:
     with bind_trip("trip-a"):
         assert bound_trip() == "trip-a"
     assert bound_trip() is None
+
+
+# Pre-push review (PR D): lower-case names, stay lengths, more party words, and more dates.
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("i'm sarah, going to lisbon", "does sarah need a visa for lisbon?"),
+        ("im sarah, trams in lisbon?", "can sarah ride the trams?"),
+        ("going with tom and ana", "can ana surf in lisbon?"),
+    ],
+)
+def test_lower_case_names_are_caught(earlier: str, query: str) -> None:
+    assert "name" in found(query, EMPTY, [earlier, query])
+
+
+def test_lower_case_words_after_im_that_are_not_names_are_left_alone() -> None:
+    for message in ("i'm going to lisbon", "i'm looking for trams", "i'm not sure", "i'm new here"):
+        assert found("Are Lisbon trams busy?", EMPTY, [message]) == [], message
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Is one night in Lisbon enough?",
+        "Is one week in Lisbon enough?",
+        "Is a night in Porto worth it?",
+    ],
+)
+def test_more_stay_lengths_are_found(query: str) -> None:
+    assert "nights" in found(query)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can my grandson come to Lisbon?",
+        "Is Lisbon OK with my newborn?",
+        "Me and my mate want Lisbon trams info",
+        "Is Lisbon ok for a hen do?",
+        "Lisbon for the over-sixties?",
+        "Is Porto good with my sister?",
+    ],
+)
+def test_more_party_words_are_found(query: str) -> None:
+    assert "party" in found(query)
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["lisbon rainy may?", "Lisbon in the fall", "Lisbon at Halloween", "Porto on Valentine's"],
+)
+def test_more_dates_are_found(query: str) -> None:
+    assert "date" in found(query)
+
+
+@pytest.mark.parametrize("query", ["Lisbon for a fiver?", "Is a tenner enough for trams?"])
+def test_more_money_words_are_found(query: str) -> None:
+    assert "money" in found(query)

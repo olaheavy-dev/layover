@@ -1,9 +1,11 @@
 """Keep the trip out of web searches (build plan 2, Task 16; design 6b.5; `INTENT-05`).
 
 Tavily keeps every query under a "perpetual, and irrevocable" licence (data sources), so a query
-must never hold any part of the trip or anything the traveller has said about themselves: money in
-any written form and any other number, months and dates, how long they stay, UK airport names and
-codes, party words, the trip name, and any person's name the traveller gave. The check reads the
+must never hold any part of the trip. The check looks for the kinds the plan lists (`INTENT-05`):
+money in any written form and any other number, months and dates, how long they stay, UK airport
+names and codes, party words, the trip name, and any person's name the traveller gave. It is a
+word-list check, so it covers those kinds only: other personal details (health, contact details)
+are not looked for yet (#199). The check reads the
 saved brief and every traveller message in the trip so far, the current one included, so a first
 message with an empty brief is covered.
 
@@ -74,7 +76,7 @@ def _words(text: str) -> frozenset[str]:
 
 # Money: a currency sign anywhere, or a currency word.
 _MONEY = re.compile(
-    r"[£$€¥]|\b(pounds?|quid|gbp|eur|euros?|usd|dollars?|grand|sterling|pence|p\.?p\.?)\b",
+    r"[£$€¥]|\b(pounds?|quid|gbp|eur|euros?|usd|dollars?|grand|sterling|pence|p\.?p\.?|fiver|tenner)\b",
     re.IGNORECASE,
 )
 _DIGIT = re.compile(r"\d")
@@ -89,7 +91,7 @@ _MONTHS = _words(
 )
 _DATE_WORDS = _words(
     "today tomorrow tonight yesterday monday tuesday wednesday thursday friday saturday sunday "
-    "christmas easter whitsun spring summer autumn winter"
+    "christmas easter whitsun spring summer autumn winter fall halloween valentine valentines"
 )
 _DATE_PHRASES = (
     "next week",
@@ -108,12 +110,26 @@ _BEFORE_MAY = _words(
     "in on of during early late mid until till through by since from before after next this "
     "last end"
 )
-_NIGHTS = ("fortnight", "a week", "weeks", "weekend", "nights", "overnight")
+_NIGHTS = (
+    "fortnight",
+    "a week",
+    "one week",
+    "weeks",
+    "weekend",
+    "a night",
+    "one night",
+    "per night",
+    "nights",
+    "overnight",
+)
 _PARTY_WORDS = _words(
     "kids kid children child toddler toddlers baby babies infant infants teenager teenagers "
     "teens adults family families solo alone couple honeymoon wife husband partner girlfriend "
     "boyfriend fiance fiancee grandchildren grandparents parents mum mom dad son daughter sons "
-    "daughters friends"
+    "daughters friends friend mate mates sister sisters brother brothers cousin cousins niece "
+    "nieces nephew nephews grandson granddaughter grandsons granddaughters grandma grandad "
+    "grandpa granny nan nana newborn colleague colleagues hen stag pensioner pensioners "
+    "sixties seventies"
 )
 _PARTY_PHRASES = re.compile(
     r"\bfor (one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b"
@@ -124,15 +140,23 @@ _NOT_NAMES = _words(
     "a an the my our your his her their its this that these those some any no not so very just "
     "really also here there back off away in on at to from for of about with without and or but "
     "me us him them it you i we they one two three four five six kids children family friends "
-    "partner wife husband"
+    "partner wife husband going looking planning thinking flying travelling traveling visiting "
+    "staying heading hoping trying wondering interested keen new sure unsure happy glad sorry "
+    "afraid worried curious after only still already currently based retired married single "
+    "free available off out up down over back home here there doing booking writing asking "
+    "trip holiday family the please hi hello thanks"
 )
-# A name is the word after one of these (in the traveller's own words). After "I'm", "I am" and
-# "with" the word must start with a capital; after "my name is" and "call me" any case counts.
+# A name is the word after one of these (in the traveller's own words), in any case, unless it is
+# a common word (`_NOT_NAMES`, and any word ending in "ing" or "ed"). After "with", a word in lower
+# case counts only when another follows it with "and" ("with tom and ana"), because "with" is
+# followed by so many ordinary nouns; a capitalised word after "with" always counts.
 _NAME_ANY_CASE = re.compile(
     r"\b(?:my name is|my name's|name's|call me)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE
 )
-_NAME_CAPITAL = re.compile(r"\b(?:[Ii]'?m|[Ii] am|this is|[Ww]ith)\s+([A-Z][A-Za-z'-]*)")
-_NAME_AND = re.compile(r"^\s*(?:,|and|&)\s+([A-Z][A-Za-z'-]*)")
+_NAME_IDENTITY = re.compile(r"\b(?:i'?m|im|i am)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE)
+_NAME_CAPITAL = re.compile(r"\b[Ww]ith\s+([A-Z][A-Za-z'-]*)")
+_NAME_PAIR = re.compile(r"\bwith\s+([a-z][a-z'-]*)\s+(?:and|&)\s+([a-z][a-z'-]*)", re.IGNORECASE)
+_NAME_AND = re.compile(r"^\s*(?:,|and|&)\s+([A-Za-z][A-Za-z'-]*)")
 # A word right after these in the query is the place being asked about, not a person.
 _PLACE_BEFORE = frozenset(["in", "to", "at", "near", "around", "visit", "visiting"])
 
@@ -170,14 +194,18 @@ def _airports() -> _Airports:
 def _name(word: str) -> str | None:
     """The word as a name, or None when it is a common word ("I'd" is "i", never a name)."""
     first = _normalise(word).split(" ")[0]
-    return first if len(first) >= 2 and first not in _NOT_NAMES else None
+    if len(first) < 2 or first in _NOT_NAMES or first.endswith(("ing", "ed")):
+        return None
+    return first
 
 
 def _names_given(text: str) -> set[str]:
     """Names in one message: the word after "I'm", "my name is", "call me" or "with", and any more
     joined by "and" or a comma ("with Tom and Ana")."""
     names: set[str] = set()
-    for pattern in (_NAME_ANY_CASE, _NAME_CAPITAL):
+    for first, second in _NAME_PAIR.findall(text):
+        names.update(n for n in (_name(first), _name(second)) if n)
+    for pattern in (_NAME_ANY_CASE, _NAME_IDENTITY, _NAME_CAPITAL):
         for match in pattern.finditer(text):
             name = _name(match.group(1))
             if name is None:
@@ -198,7 +226,8 @@ def _is_month_may(original: str) -> bool:
         before = words[index - 1].casefold() if index else ""
         after = words[index + 1] if index + 1 < len(words) else ""
         sentence_start = index == 0 or before in (".", "!", "?")
-        if before in _BEFORE_MAY or after[:1].isdigit():
+        # "May" ends its sentence only as a month: the verb always has words after it.
+        if before in _BEFORE_MAY or after[:1].isdigit() or after in ("", ".", "!", "?"):
             return True
         if word == "May" and not sentence_start:
             return True
@@ -279,7 +308,10 @@ def bound_trip() -> str | None:
 @contextmanager
 def bind_trip(trip_id: str) -> Iterator[None]:
     """Bind the run's trip on the server, before any tool runs. Tasks started inside the block
-    (an in-process MCP server's, for one) see it; nothing a model sends can change it."""
+    (an in-process MCP server's, for one) see it; nothing a model sends can change it.
+
+    An in-process MCP connection copies the binding when it opens: open it inside this block,
+    once per run, and never share it between runs (`app.llm.maf.mcp.mcp_tools`)."""
     token = _bound.set(trip_id)
     try:
         yield

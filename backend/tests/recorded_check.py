@@ -25,12 +25,12 @@ SECRET_KEY = re.compile(
     r"|^key$",
     re.IGNORECASE,
 )
-# Values that look like a credential or personal data: a Duffel key, an email address (its local
-# part bounded, so a long value with no "@" is checked in linear time), a value that is only a
-# Bearer or Basic credential (prose such as "Basic information" is fine), a JWT, or a key, token or
+# Values that look like a credential or personal data: a Duffel or Tavily key, an email address
+# (its local part bounded, so a long value with no "@" is checked in linear time), a value that is
+# only a Bearer or Basic credential (prose such as "Basic information" is fine), a JWT, or a key, token or
 # signature in a URL's query string.
 SECRET_VALUE = re.compile(
-    r"duffel_(test|live)_"
+    r"duffel_(test|live)_|tvly-[A-Za-z0-9]"
     r"|[\w.+-]{1,64}@[\w-]+\.[\w.-]+"
     r"|^\s*Bearer\s+\S+\s*$"
     r"|^\s*Basic\s+[A-Za-z0-9+/]{8,}={0,2}\s*$"

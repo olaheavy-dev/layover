@@ -175,3 +175,70 @@ async def test_the_http_server_is_closed_in_production(
     assert response.headers["content-type"] == "application/problem+json"
     assert response.headers["retry-after"]
     assert "find_departure" not in response.text
+
+
+async def test_an_http_client_can_never_search(app: FastAPI) -> None:
+    """Over HTTP there is no bound trip, so web_search is refused and Tavily is never called, even
+    when the client names a trip."""
+    raw = Raw()
+    async with LifespanManager(app) as manager:
+        app.state.web_search = WebSearch(app.state.sessionmaker, raw)
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
+            response = await http.post(
+                "/mcp/",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "web_search",
+                        "arguments": {"query": "Trams in Lisbon?", "trip_id": "x" * 22},
+                    },
+                },
+                headers=MCP_HEADERS,
+            )
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["structuredContent"]["result"]["reason"] == "no_trip"
+    assert raw.questions == []
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [({"Host": "evil.example"}, 421), ({"Origin": "https://evil.example"}, 403)],
+)
+async def test_dns_rebinding_protection_is_on(
+    app: FastAPI, headers: dict[str, str], status: int
+) -> None:
+    """The SDK's default: only local host names and origins (the streamable HTTP server is for
+    local and test runs)."""
+    async with LifespanManager(app) as manager:
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
+            response = await http.post(
+                "/mcp/",
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                headers={**MCP_HEADERS, **headers},
+            )
+    assert response.status_code == status
+
+
+async def test_a_connection_sees_the_trip_bound_when_it_opened(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """Each run opens its own connection inside `bind_trip`: trip B's query is checked against
+    trip B, never against the trip of an earlier connection."""
+    trip_a = await create_trip(db_session)
+    await append_message(db_session, trip_a, "traveller", "Trams in Lisbon?", [], "m-0")
+    trip_b = await create_trip(db_session)
+    await append_message(db_session, trip_b, "traveller", "I'm Priya, trams?", [], "m-0")
+    await db_session.commit()
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
+    query = "Can Priya ride the Lisbon trams?"
+    with bind_trip(trip_b):
+        refused = await call(server, "web_search", {"query": query})
+    assert refused["result"]["reason"] == "trip_details"
+    with bind_trip(trip_a):
+        await call(server, "web_search", {"query": query})
+    assert raw.questions == [query]

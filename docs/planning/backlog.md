@@ -58,6 +58,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 101 | #184 | Quick-answer chips need contract data | Build 2 | `noticed` in PR C (#156); the owner chose "Keep it on quick answers" (register, 30 Nov 2026) |
 | 102 | #185 | Chat: say which part is working, and the board's after-Stop options | Build 2 | `noticed` in PR C (#156) |
 | 103 | #186 | Edit the brief in place in the chat | Build 2 | `noticed` in PR C (#156) |
+| 104 | #197 | Web search refuses clean questions that name a month or a number | Build 2 | `noticed` in PR D (#157); measure in PR E's evaluations first |
+| 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
+| 106 | #199 | Web search check: health and contact details are not looked for | Build 2 | `noticed` in PR D's pre-push review (#157); your decision |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |

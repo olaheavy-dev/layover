@@ -67,7 +67,9 @@ class ClosedInProduction:
         self._is_production = is_production
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and self._is_production():
+        if scope["type"] != "lifespan" and self._is_production():
+            if scope["type"] != "http":
+                return  # nothing else is served; the connection is never accepted
             response = problem_response(
                 503, detail="Layover's tools are not open yet.", headers=RETRY_AFTER
             )

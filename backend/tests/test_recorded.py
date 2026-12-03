@@ -173,3 +173,7 @@ def test_a_long_value_with_no_at_sign_is_checked_quickly() -> None:
     # Generous bound: the bounded pattern takes milliseconds; the old one took about 2 seconds
     # at 40,000 characters (#83).
     assert time.perf_counter() - start < 0.5
+
+
+def test_a_tavily_key_is_caught_anywhere_in_a_value() -> None:
+    assert find_secrets({"note": "the key was tvly-" + "x" * 8 + " in a command"}) != []
