@@ -505,3 +505,32 @@ def test_places_after_prepositions_pass_when_no_known_name_matches() -> None:
     query = "Are Lisbon trams accessible to wheelchairs?"
     assert found(query, EMPTY, ["I'm Sarah", query]) == []
     assert "name" not in found("Is it warm in Lisbon in winter?", EMPTY, ["I'm Sarah"])
+
+
+# Review of the Codex round 2 fix: "with" after a word of approval or comparison names a place,
+# not a companion; "go with" stays a name (it can mean either), the safe failure.
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("I'm happy with Lisbon", "Things to do in Lisbon"),
+        ("Compare Lisbon with Porto and Faro", "Is it warm in Porto?"),
+        ("Fine with Porto", "What is there to do in Porto?"),
+    ],
+)
+def test_a_place_after_happy_with_or_compare_with_is_not_a_name(earlier: str, query: str) -> None:
+    assert "name" not in found(query, EMPTY, [earlier, query])
+
+
+def test_go_with_a_capitalised_word_is_still_a_name() -> None:
+    """ "Let's go with Lisbon" and "I'll go with Tom" look the same, so both count as a name:
+    later searches about Lisbon are refused (over-refusal is allowed under INTENT-05)."""
+    query = "What is there to do in Lisbon?"
+    assert "name" in found(query, EMPTY, ["Let's go with Lisbon", query])
+    assert "name" in found("Can Tom surf?", EMPTY, ["I'll go with Tom", "Can Tom surf?"])
+
+
+def test_happy_with_does_not_hide_a_companion_given_another_way() -> None:
+    query = "Can Tom surf in Porto?"
+    assert "name" in found(query, EMPTY, ["I'm happy with Porto", "I'm going with Tom", query])

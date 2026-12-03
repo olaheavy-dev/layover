@@ -249,17 +249,40 @@ def _name(word: str) -> set[str]:
     return {p for p in parts if len(p) >= 2 and p not in _NOT_NAMES}
 
 
+# "happy with Lisbon", "compare Lisbon with Porto": after these, "with" names a place, not a
+# companion. "go with" is not here: "go with Lisbon" and "go with Tom" look the same, so it stays a
+# name (the safe failure; over-refusal is allowed under INTENT-05).
+_APPROVAL = _words(
+    "happy fine ok okay pleased satisfied content compare compared comparing versus vs"
+)
+
+
+def _with_names_a_place(text: str, start: int) -> bool:
+    """Whether the "with" at `start` follows a word of approval, or a comparison earlier in the
+    same sentence."""
+    sentence = re.split(r"[.!?]", text[:start])[-1]
+    before = _normalise(sentence).split()
+    return bool(before) and (before[-1] in _APPROVAL or "compare" in before)
+
+
 def _names_given(text: str) -> set[str]:
     """Names in one message: the word after "I'm", "my name is", "call me" or "with", and any more
     joined by "and" or a comma ("with Tom and Ana")."""
     text = _invisible_removed(text).translate(_APOSTROPHES)
     names: set[str] = set()
-    for first, second in _NAME_PAIR.findall(text):
-        names |= _name(first) | _name(second)
+    for pair in _NAME_PAIR.finditer(text):
+        if not _with_names_a_place(text, pair.start()):
+            names |= _name(pair.group(1)) | _name(pair.group(2))
     for pattern in (_NAME_ANY_CASE, _NAME_IDENTITY, _NAME_CAPITAL):
         for match in pattern.finditer(text):
             word = match.group(1)
-            if pattern is _NAME_CAPITAL and not word[:1].isupper():
+            if pattern is _NAME_CAPITAL and (
+                not word[:1].isupper()
+                or (
+                    match.group(0)[:4].lower() == "with"
+                    and _with_names_a_place(text, match.start())
+                )
+            ):
                 continue
             found = _name(word)
             if not found:
