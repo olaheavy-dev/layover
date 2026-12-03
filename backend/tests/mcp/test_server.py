@@ -1,0 +1,135 @@
+"""Layover's own MCP server (build plan 2, Task 17; decision 0009): the tools any MCP client sees.
+
+Clients connect in process (`mcp.Client(server)`), as the agents will; nothing here calls Tavily.
+"""
+
+from __future__ import annotations
+
+import inspect
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.contract.common import SourceLabel
+from app.contract.widgets.web_results import WebResult, WebResults
+from app.mcp.server import TOOLS, build_server
+from app.tools.airports import departure_answer
+from app.tools.query_check import WebSearch, bind_trip
+from app.trips.store import append_message, create_trip
+from mcp import Client
+
+pytestmark = pytest.mark.anyio
+
+NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
+
+
+class Raw:
+    """Stands in for Tavily and counts its calls."""
+
+    def __init__(self) -> None:
+        self.questions: list[str] = []
+
+    async def __call__(self, question: str) -> WebResults:
+        self.questions.append(question)
+        return WebResults(
+            kind="web_results",
+            state="filled",
+            question=question,
+            retrieved_at=NOW,
+            results=[WebResult(title="T", url="https://example.org/t", quote="Q")],
+            sources=[SourceLabel(status="web_search", source="Tavily web search", captured_at=NOW)],
+        )
+
+
+@pytest.fixture
+def sessions(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+
+
+async def call(server: Any, name: str, arguments: dict[str, Any]) -> Any:
+    async with Client(server) as client:
+        result = await client.call_tool(name, arguments)
+    assert not result.is_error
+    return result.structured_content
+
+
+async def test_the_server_lists_find_departure_and_web_search_only(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """The checked web_search is served; raw_search never is."""
+    async with Client(build_server(WebSearch(sessions, Raw()))) as client:
+        tools = (await client.list_tools()).tools
+    assert sorted(t.name for t in tools) == ["find_departure", "web_search"]
+    assert TOOLS == ("find_departure", "web_search")
+    web = next(t for t in tools if t.name == "web_search")
+    # The query is the only argument: no trip, key or URL can be passed in.
+    assert list(web.input_schema["properties"]) == ["query"]
+    departure = next(t for t in tools if t.name == "find_departure")
+    assert list(departure.input_schema["properties"]) == ["place"]
+
+
+@pytest.mark.parametrize("place", ["Bristol", "London", "Paris", "Atlantis", "MAN"])
+async def test_find_departure_through_mcp_is_the_function(
+    place: str, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    server = build_server(WebSearch(sessions, Raw()))
+    assert await call(server, "find_departure", {"place": place}) == departure_answer(
+        place
+    ).model_dump(mode="json")
+
+
+async def test_web_search_through_mcp_is_the_function(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "Lisbon please", [], "m-0")
+    await db_session.commit()
+    raw = Raw()
+    search = WebSearch(sessions, raw)
+    query = "Can I take a pushchair on Lisbon trams?"
+    with bind_trip(trip_id):
+        through_mcp = await call(build_server(search), "web_search", {"query": query})
+        direct = await search(query)
+    assert through_mcp == {"result": direct.model_dump(mode="json")}
+    assert raw.questions == [query, query]
+
+
+async def test_mcp_search_refuses_trip_details(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """INTENT-05 for any MCP client: the check runs inside the served tool, and a trip ID passed
+    as an argument is ignored (the trip is bound on the server)."""
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "I'm Sarah, Lisbon in May?", [], "m-0")
+    await db_session.commit()
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
+    with bind_trip(trip_id):
+        refused = await call(server, "web_search", {"query": "Is Lisbon rainy for Sarah?"})
+    assert refused["result"]["kind"] == "search_refused"
+    assert refused["result"]["reason"] == "trip_details"
+    unbound = await call(
+        server, "web_search", {"query": "What is the weather like?", "trip_id": trip_id}
+    )
+    assert unbound["result"]["reason"] == "no_trip"
+    assert raw.questions == []
+
+
+async def test_keys_come_from_settings_never_from_tool_arguments(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """Decision 0009: no tool takes a key, a link or a trip as an argument, and the server's code
+    names no key: Tavily's comes from settings, inside the `WebSearch` it is built with."""
+    import app.mcp.server as module
+
+    async with Client(build_server(WebSearch(sessions, Raw()))) as client:
+        tools = (await client.list_tools()).tools
+    arguments = {name for t in tools for name in t.input_schema["properties"]}
+    assert arguments == {"place", "query"}
+    source = inspect.getsource(module)
+    for word in ("api_key", "tavily_api_key", "SecretStr", "get_settings", "environ"):
+        assert word not in source, word

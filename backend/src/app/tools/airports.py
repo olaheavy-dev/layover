@@ -20,7 +20,9 @@ import unicodedata
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict
 
 from app.contract.common import SourceLabel
 from app.contract.intent import Departure
@@ -213,3 +215,27 @@ def find_departure(text: str) -> DepartureMatch:
     if text.strip().upper() in data.elsewhere_codes or words in data.elsewhere_places:
         return NotUK(text)
     return NoMatch(text)
+
+
+class DepartureAnswer(BaseModel):
+    """`find_departure`'s answer as data, for an MCP client: one airport or group (`found`), the
+    options to choose from (`choose`), a place outside the UK (`not_uk`), or nothing (`no_match`).
+    Every option comes from the data file."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    result: Literal["found", "choose", "not_uk", "no_match"]
+    options: list[Departure] = []
+
+
+def departure_answer(text: str) -> DepartureAnswer:
+    """`find_departure` for an MCP client (Layover's MCP server serves this)."""
+    match find_departure(text):
+        case Found(departure):
+            return DepartureAnswer(result="found", options=[departure])
+        case Choose(options):
+            return DepartureAnswer(result="choose", options=options)
+        case NotUK():
+            return DepartureAnswer(result="not_uk")
+        case NoMatch():
+            return DepartureAnswer(result="no_match")
