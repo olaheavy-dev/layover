@@ -1,0 +1,296 @@
+"""The query privacy check and the checked web search (build plan 2, Task 16; `INTENT-05`).
+
+A web-search query never holds any part of the trip or anything the traveller has said about
+themselves: budget, dates or month, nights, party size, airport names or codes, the trip name, or
+any person's name, whether it is in the saved brief or only in the traveller's messages so far.
+Airport names and codes come from backend/src/app/data/uk_airports.json, never typed here.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.brief.state import BriefState
+from app.contract.common import MoneyValue, SourceLabel
+from app.contract.intent import Departure
+from app.contract.widgets.brief_summary import BriefSummary
+from app.contract.widgets.web_results import WebResults
+from app.tools.query_check import SearchRefused, WebSearch, bind_trip, trip_details_in
+from app.trips.store import append_message, create_trip, save_brief
+
+pytestmark = pytest.mark.anyio
+
+EMPTY = BriefState()
+
+
+def found(query: str, brief: BriefState = EMPTY, messages: list[str] | None = None) -> list[str]:
+    return trip_details_in(query, brief, messages if messages is not None else [query])
+
+
+# Each detail on its own.
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can I do Lisbon on £800?",
+        "Is Lisbon doable for 800 quid?",
+        "Lisbon on a budget of 1.2k pounds",
+        "Is €500 enough for Porto?",
+        "Lisbon for $900",
+        "Lisbon for 800 GBP",
+    ],
+)
+def test_money_in_any_written_form_is_found(query: str) -> None:
+    assert "money" in found(query)
+
+
+@pytest.mark.parametrize("query", ["Best beaches near Lisbon 2027", "Top 10 Lisbon cafés"])
+def test_any_other_number_is_found(query: str) -> None:
+    assert "number" in found(query)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Is Lisbon rainy in May?",
+        "Lisbon weather in june",
+        "Porto in late August",
+        "Is Lisbon busy next week?",
+        "Lisbon at Christmas",
+        "What is Lisbon like on 15/05?",
+    ],
+)
+def test_months_and_dates_are_found(query: str) -> None:
+    assert "date" in found(query) or "number" in found(query)
+    assert found(query)
+
+
+def test_may_as_a_verb_is_not_a_month() -> None:
+    assert found("May I take a pushchair on Lisbon trams?") == []
+    assert "date" in found("Can I swim in Lisbon in may?")
+
+
+@pytest.mark.parametrize("query", ["Lisbon for a week", "Is a fortnight in Porto too long?"])
+def test_a_stay_length_is_found(query: str) -> None:
+    assert "nights" in found(query)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Flights to Lisbon from Manchester",
+        "Is Gatwick busy?",
+        "Lisbon from LHR",
+        "Can I fly to Porto from London Stansted?",
+        "Direct to Faro from Bristol Airport",
+    ],
+)
+def test_uk_airport_names_and_codes_are_found(query: str) -> None:
+    assert "airport" in found(query)
+
+
+def test_a_lower_case_word_that_spells_a_code_is_not_an_airport() -> None:
+    # "man" is MAN's code in capitals only.
+    assert found("Is Lisbon good for a man travelling alone?") == ["party"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Lisbon for two",
+        "Lisbon for 2 of us",
+        "Is Lisbon good with my kids?",
+        "Things to do in Lisbon with the children",
+        "Lisbon with my wife",
+        "Is Lisbon fun for a family?",
+        "Is Lisbon fun travelling solo?",
+    ],
+)
+def test_party_words_are_found(query: str) -> None:
+    assert "party" in found(query)
+
+
+def test_the_trip_name_is_found() -> None:
+    brief = BriefState(trip_name="Sunny escape")
+    assert "trip name" in found("Ideas for a sunny escape near Lisbon", brief, [])
+
+
+def test_saved_brief_values_are_found_even_when_the_messages_are_gone() -> None:
+    brief = BriefState(
+        origin=Departure(kind="airport", codes=["BRS"], label="Bristol (BRS)"),
+        when="the Easter holidays",
+        budget=MoneyValue(amount_minor=80000, currency="GBP"),
+    )
+    details = found("Is Lisbon busy in the Easter holidays from Bristol?", brief, [])
+    assert {"date", "airport"} <= set(details)
+
+
+def test_names_are_caught() -> None:
+    """A name the traveller gave, after "I'm", "my name is", "call me" or "with", is found in a
+    later query, whoever's it is; the place being asked about is not a name."""
+    messages = [
+        "Hi, I'm Sarah and I'd like a trip",
+        "my name is priya actually",
+        "Call me Jo",
+        "I'm going with Tom and Ana",
+        "I'm in Lisbon now",
+    ]
+    for query, name_found in [
+        ("Is Sarah's favourite beach in Lisbon open?", True),
+        ("What would Priya like in Porto?", True),
+        ("Restaurants Jo would like in Lisbon", True),
+        ("Can Tom surf in Lisbon?", True),
+        ("Does Ana need a visa for Portugal?", True),
+        ("What is the weather like in Lisbon?", False),
+    ]:
+        assert ("name" in found(query, EMPTY, [*messages, query])) is name_found, query
+
+
+def test_a_name_in_the_query_itself_is_caught() -> None:
+    assert "name" in found("I'm Dave, where should I eat in Porto?")
+    assert "name" in found("My name is Lee. Is Porto hilly?")
+
+
+def test_first_message_details_are_caught() -> None:
+    """Review focus 5: the first message, with an empty brief, finds the name, the month, the
+    party size and the airport."""
+    message = "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?"
+    details = found(message, EMPTY, [message])
+    assert {"name", "date", "party", "airport"} <= set(details)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "What is the weather like in Lisbon?",
+        "Can I take a pushchair on Lisbon trams?",
+        "Do I need travel insurance for Rome?",
+        "Which one of Lisbon's beaches is quietest?",
+    ],
+)
+def test_a_clean_travel_question_has_no_details(query: str) -> None:
+    assert found(query) == []
+
+
+def test_is_lisbon_rainy_in_may_is_not_clean() -> None:
+    assert found("Is Lisbon rainy in May?") == ["date"]
+
+
+def test_the_details_found_are_kinds_never_the_words() -> None:
+    details = found("I'm Sarah, flying from Manchester for £800")
+    assert not any("Sarah" in d or "800" in d or "Manchester" in d for d in details)
+
+
+# The checked search: the trip is bound on the server, loaded from the store, then checked.
+
+
+class Raw:
+    """Stands in for `raw_search` and counts its calls."""
+
+    def __init__(self) -> None:
+        self.questions: list[str] = []
+
+    async def __call__(self, question: str) -> WebResults:
+        self.questions.append(question)
+        now = datetime(2026, 12, 3, tzinfo=UTC)
+        return WebResults(
+            kind="web_results",
+            state="empty",
+            question=question,
+            sources=[SourceLabel(status="web_search", source="Tavily web search", captured_at=now)],
+        )
+
+
+@pytest.fixture
+def sessions(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+
+
+async def a_trip(db_session: AsyncSession, *messages: str) -> str:
+    trip_id = await create_trip(db_session)
+    for index, text in enumerate(messages):
+        await append_message(db_session, trip_id, "traveller", text, [], f"m-{index}")
+    await db_session.commit()
+    return trip_id
+
+
+async def test_check_runs_inside_the_tool(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """Whoever calls `web_search` (the supervisor, the baseline or an MCP client), a query with trip
+    details never reaches `raw_search`."""
+    trip_id = await a_trip(db_session, "Lisbon please")
+    raw = Raw()
+    search = WebSearch(sessions, raw)
+    with bind_trip(trip_id):
+        answer = await search("Is Lisbon rainy in May for 2 of us?")
+        clean = await search("What is the weather like in Lisbon?")
+    assert isinstance(answer, SearchRefused)
+    assert answer.reason == "trip_details"
+    assert {"date", "party"} <= set(answer.details)
+    assert isinstance(clean, WebResults)
+    assert raw.questions == ["What is the weather like in Lisbon?"]
+
+
+async def test_unknown_trip_id_refuses_search(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    raw = Raw()
+    search = WebSearch(sessions, raw)
+    no_bound_trip = await search("What is the weather like in Lisbon?")
+    with bind_trip("an-unknown-trip-id-xxxx"):
+        unknown = await search("What is the weather like in Lisbon?")
+    for answer in (no_bound_trip, unknown):
+        assert isinstance(answer, SearchRefused)
+        assert answer.reason == "no_trip"
+    assert raw.questions == []
+
+
+async def test_first_message_caught_through_web_search(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """The first message is saved before the search, and the tool's own store load finds its name
+    and details, even when the query repeats only the name."""
+    trip_id = await a_trip(db_session, "I'm Sarah, is Lisbon rainy in May?")
+    raw = Raw()
+    with bind_trip(trip_id):
+        answer = await WebSearch(sessions, raw)("Will Sarah need an umbrella in Lisbon?")
+    assert isinstance(answer, SearchRefused)
+    assert answer.details == ["name"]
+    assert raw.questions == []
+
+
+async def test_the_saved_brief_is_checked_too(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    trip_id = await a_trip(db_session)
+    brief = BriefSummary(
+        kind="brief_summary",
+        state="filled",
+        sources=[],
+        trip_name="Sunny escape",
+        brief_state="editing",
+    )
+    await save_brief(db_session, trip_id, brief, None)
+    await db_session.commit()
+    raw = Raw()
+    with bind_trip(trip_id):
+        answer = await WebSearch(sessions, raw)("Ideas for a sunny escape in Lisbon")
+    assert isinstance(answer, SearchRefused)
+    assert answer.details == ["trip name"]
+    assert raw.questions == []
+
+
+def test_a_bound_trip_ends_with_its_block() -> None:
+    from app.tools.query_check import bound_trip
+
+    assert bound_trip() is None
+    with bind_trip("trip-a"):
+        assert bound_trip() == "trip-a"
+    assert bound_trip() is None

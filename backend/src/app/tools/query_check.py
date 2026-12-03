@@ -1,0 +1,324 @@
+"""Keep the trip out of web searches (build plan 2, Task 16; design 6b.5; `INTENT-05`).
+
+Tavily keeps every query under a "perpetual, and irrevocable" licence (data sources), so a query
+must never hold any part of the trip or anything the traveller has said about themselves: money in
+any written form and any other number, months and dates, how long they stay, UK airport names and
+codes, party words, the trip name, and any person's name the traveller gave. The check reads the
+saved brief and every traveller message in the trip so far, the current one included, so a first
+message with an empty brief is covered.
+
+`web_search` (a `WebSearch`) is the only search any agent, the supervisor or an MCP client can
+call. The check runs inside it, against the trip bound on the server with `bind_trip` before the
+run starts, never a trip a model names. No bound trip, or one not in the store, refuses the search.
+`raw_search` (Tavily) is called only when the check finds nothing.
+
+The check is deliberately cautious: a clean question that happens to hold a number or a month is
+refused too ("Is Lisbon rainy in May?"), and the traveller is told why. `trip_details_in` returns
+the kinds of detail found ("date", "name"...), never the words, so a refusal can be logged and
+shown to a model without repeating the traveller's details.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Literal
+
+import structlog
+from pydantic import BaseModel, ConfigDict, SecretStr
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.brief.state import BriefState
+from app.contract.widgets.web_results import WebResults
+from app.tools.web_search import raw_search
+from app.trips.store import load_trip
+
+log = structlog.get_logger()
+
+Detail = Literal["money", "number", "date", "nights", "airport", "party", "trip name", "name"]
+# The order details are reported in.
+ORDER: tuple[Detail, ...] = (
+    "name",
+    "money",
+    "number",
+    "date",
+    "nights",
+    "party",
+    "airport",
+    "trip name",
+)
+
+_DATA = Path(__file__).resolve().parent.parent / "data" / "uk_airports.json"
+
+
+def _normalise(text: str) -> str:
+    """Lower case, no accents, one space between words ("Málaga's" is "malaga s")."""
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", folded.casefold()).split())
+
+
+def _has_phrase(haystack: str, phrase: str) -> bool:
+    return bool(phrase) and f" {phrase} " in f" {haystack} "
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+# Money: a currency sign anywhere, or a currency word.
+_MONEY = re.compile(
+    r"[£$€¥]|\b(pounds?|quid|gbp|eur|euros?|usd|dollars?|grand|sterling|pence|p\.?p\.?)\b",
+    re.IGNORECASE,
+)
+_DIGIT = re.compile(r"\d")
+_NUMBER_WORDS = _words(
+    "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety "
+    "hundred thousand million dozen half"
+)
+_MONTHS = _words(
+    "january february march april june july august september october november december jan feb "
+    "apr jun jul aug sep sept oct nov dec"
+)
+_DATE_WORDS = _words(
+    "today tomorrow tonight yesterday monday tuesday wednesday thursday friday saturday sunday "
+    "christmas easter whitsun spring summer autumn winter"
+)
+_DATE_PHRASES = (
+    "next week",
+    "next month",
+    "next year",
+    "this week",
+    "this month",
+    "this year",
+    "new year",
+    "half term",
+    "bank holiday",
+    "school holidays",
+)
+# "may" is a month after these words, or when a number follows it ("May 2027", "may 3rd").
+_BEFORE_MAY = _words(
+    "in on of during early late mid until till through by since from before after next this "
+    "last end"
+)
+_NIGHTS = ("fortnight", "a week", "weeks", "weekend", "nights", "overnight")
+_PARTY_WORDS = _words(
+    "kids kid children child toddler toddlers baby babies infant infants teenager teenagers "
+    "teens adults family families solo alone couple honeymoon wife husband partner girlfriend "
+    "boyfriend fiance fiancee grandchildren grandparents parents mum mom dad son daughter sons "
+    "daughters friends"
+)
+_PARTY_PHRASES = re.compile(
+    r"\bfor (one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b"
+    r"|\b(of us|both of us|us two|just me|on my own|group of|party of)\b"
+)
+# Words that are never a name when they follow "I'm" or "with".
+_NOT_NAMES = _words(
+    "a an the my our your his her their its this that these those some any no not so very just "
+    "really also here there back off away in on at to from for of about with without and or but "
+    "me us him them it you i we they one two three four five six kids children family friends "
+    "partner wife husband"
+)
+# A name is the word after one of these (in the traveller's own words). After "I'm", "I am" and
+# "with" the word must start with a capital; after "my name is" and "call me" any case counts.
+_NAME_ANY_CASE = re.compile(
+    r"\b(?:my name is|my name's|name's|call me)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE
+)
+_NAME_CAPITAL = re.compile(r"\b(?:[Ii]'?m|[Ii] am|this is|[Ww]ith)\s+([A-Z][A-Za-z'-]*)")
+_NAME_AND = re.compile(r"^\s*(?:,|and|&)\s+([A-Z][A-Za-z'-]*)")
+# A word right after these in the query is the place being asked about, not a person.
+_PLACE_BEFORE = frozenset(["in", "to", "at", "near", "around", "visit", "visiting"])
+
+
+@dataclass(frozen=True)
+class _Airports:
+    phrases: frozenset[str]
+    codes: frozenset[str]
+
+
+_AIRPORT_STOP = _words(
+    "airport airfield airstrip heliport international city east west north south midlands fair "
+    "isle isles island islands best land lands end george john papa st upon"
+)
+
+
+@cache
+def _airports() -> _Airports:
+    """Phrases that name a UK airport: each airport's name (less "Airport" and the like), the town
+    it serves, each distinctive word of its name, and each city group's label."""
+    raw = json.loads(_DATA.read_text(encoding="utf-8"))
+    phrases: set[str] = set()
+    for row in raw["airports"]:
+        name = _normalise(row["name"])
+        phrases.add(re.sub(r"( (airport|airfield|airstrip|heliport))+$", "", name))
+        phrases.add(_normalise(re.split(r"[,(]", row["municipality"])[0]))
+        phrases.update(w for w in name.split() if len(w) >= 4 and w not in _AIRPORT_STOP)
+    phrases.update(_normalise(group["label"]) for group in raw["city_groups"])
+    return _Airports(
+        phrases=frozenset(p for p in phrases if p),
+        codes=frozenset(row["iata"] for row in raw["airports"]),
+    )
+
+
+def _name(word: str) -> str | None:
+    """The word as a name, or None when it is a common word ("I'd" is "i", never a name)."""
+    first = _normalise(word).split(" ")[0]
+    return first if len(first) >= 2 and first not in _NOT_NAMES else None
+
+
+def _names_given(text: str) -> set[str]:
+    """Names in one message: the word after "I'm", "my name is", "call me" or "with", and any more
+    joined by "and" or a comma ("with Tom and Ana")."""
+    names: set[str] = set()
+    for pattern in (_NAME_ANY_CASE, _NAME_CAPITAL):
+        for match in pattern.finditer(text):
+            name = _name(match.group(1))
+            if name is None:
+                continue
+            names.add(name)
+            rest = text[match.end() :]
+            while (more := _NAME_AND.match(rest)) and (extra := _name(more.group(1))):
+                names.add(extra)
+                rest = rest[more.end() :]
+    return names
+
+
+def _is_month_may(original: str) -> bool:
+    words = re.findall(r"[A-Za-z0-9']+|[.!?]", original)
+    for index, word in enumerate(words):
+        if word.casefold() != "may":
+            continue
+        before = words[index - 1].casefold() if index else ""
+        after = words[index + 1] if index + 1 < len(words) else ""
+        sentence_start = index == 0 or before in (".", "!", "?")
+        if before in _BEFORE_MAY or after[:1].isdigit():
+            return True
+        if word == "May" and not sentence_start:
+            return True
+    return False
+
+
+def _brief_phrases(brief: BriefState) -> dict[Detail, list[str]]:
+    phrases: dict[Detail, list[str]] = {"date": [], "airport": [], "trip name": []}
+    if brief.when:
+        phrases["date"].append(_normalise(brief.when))
+    if brief.trip_name:
+        phrases["trip name"].append(_normalise(brief.trip_name))
+    if brief.origin is not None:
+        label = re.sub(r"\([A-Z]{3}\)", "", brief.origin.label)
+        label = re.sub(r"^\s*any\s+|\s+airports?\s*$", "", label, flags=re.IGNORECASE)
+        phrases["airport"].append(_normalise(label))
+        phrases["airport"].extend(code.lower() for code in brief.origin.codes)
+    return phrases
+
+
+def trip_details_in(query: str, brief: BriefState, traveller_messages: Sequence[str]) -> list[str]:
+    """The kinds of trip detail the query holds, in a fixed order; empty when it is clean."""
+    text = _normalise(query)
+    words = set(text.split())
+    found: set[Detail] = set()
+
+    if _MONEY.search(query):
+        found.add("money")
+    if _DIGIT.search(query) or words & _NUMBER_WORDS:
+        found.add("number")
+    if (
+        words & _MONTHS
+        or words & _DATE_WORDS
+        or any(_has_phrase(text, p) for p in _DATE_PHRASES)
+        or _is_month_may(query)
+    ):
+        found.add("date")
+    if any(_has_phrase(text, p) for p in _NIGHTS):
+        found.add("nights")
+    if words & _PARTY_WORDS or _PARTY_PHRASES.search(text):
+        found.add("party")
+    airports = _airports()
+    if any(_has_phrase(text, p) for p in airports.phrases) or any(
+        code in airports.codes for code in re.findall(r"\b[A-Z]{3}\b", query)
+    ):
+        found.add("airport")
+    for detail, phrases in _brief_phrases(brief).items():
+        if any(_has_phrase(text, p) for p in phrases):
+            found.add(detail)
+
+    names = set().union(*(_names_given(m) for m in [*traveller_messages, query]))
+    tokens = text.split()
+    places = {tokens[i + 1] for i, t in enumerate(tokens[:-1]) if t in _PLACE_BEFORE}
+    if any(name in words and name not in places for name in names):
+        found.add("name")
+    return [d for d in ORDER if d in found]
+
+
+class SearchRefused(BaseModel):
+    """The search was not run: the query held trip details, or no known trip was bound."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["search_refused"] = "search_refused"
+    reason: Literal["trip_details", "no_trip"]
+    # The kinds of detail found ("date", "name"...), never the traveller's words.
+    details: list[str] = []
+
+
+_bound: ContextVar[str | None] = ContextVar("layover_search_trip", default=None)
+
+
+def bound_trip() -> str | None:
+    """The trip the server bound for this run, or None."""
+    return _bound.get()
+
+
+@contextmanager
+def bind_trip(trip_id: str) -> Iterator[None]:
+    """Bind the run's trip on the server, before any tool runs. Tasks started inside the block
+    (an in-process MCP server's, for one) see it; nothing a model sends can change it."""
+    token = _bound.set(trip_id)
+    try:
+        yield
+    finally:
+        _bound.reset(token)
+
+
+RawSearch = Callable[[str], Awaitable[WebResults]]
+
+
+@dataclass(frozen=True)
+class WebSearch:
+    """`web_search`: the checked search. Its only argument is the query."""
+
+    sessions: async_sessionmaker[AsyncSession]
+    raw: RawSearch
+
+    @classmethod
+    def with_tavily(
+        cls, sessions: async_sessionmaker[AsyncSession], api_key: SecretStr | None
+    ) -> WebSearch:
+        async def tavily(question: str) -> WebResults:
+            return await raw_search(question, api_key=api_key)
+
+        return cls(sessions, tavily)
+
+    async def __call__(self, query: str) -> WebResults | SearchRefused:
+        trip_id = bound_trip()
+        trip = None
+        if trip_id is not None:
+            async with self.sessions() as session:
+                trip = await load_trip(session, trip_id)
+        if trip is None:
+            log.info("web_search_refused", reason="no_trip")
+            return SearchRefused(reason="no_trip")
+        brief = BriefState.from_stored(trip.brief, trip.departure)
+        said = [m.text for m in trip.messages if m.role == "traveller"]
+        details = trip_details_in(query, brief, said)
+        if details:
+            log.info("web_search_refused", reason="trip_details", details=details)
+            return SearchRefused(reason="trip_details", details=details)
+        return await self.raw(query)

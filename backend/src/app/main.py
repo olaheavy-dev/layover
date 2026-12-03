@@ -25,6 +25,7 @@ from app.llm.maf.gateway import Gateway
 from app.log import REQUEST_ID_HEADER, configure_logging, request_context
 from app.problems import UnhandledErrors, install_problem_handlers
 from app.settings import Settings, get_settings
+from app.tools.query_check import WebSearch
 from app.tracing import export_requested, instrument_database
 
 
@@ -43,7 +44,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Layover's agents: one gateway per model, under the monthly limit (app/agents/models.py).
     # The chat routes read `team` per request, so tests can swap it.
     app.state.agent_models = AgentModels(settings, lambda: app.state.budget_sessionmaker)
-    app.state.team = Team.on(app.state.agent_models)
+    # The checked web search (app/tools/query_check.py): Tavily's key from settings only.
+    search = WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
+    app.state.team = Team.on(app.state.agent_models, search=search)
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider
     app.state.database_traced = provider is not None or (

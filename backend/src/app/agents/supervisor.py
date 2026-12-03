@@ -3,17 +3,24 @@
 A MAF graph workflow (`app.llm.maf.graph.RoutingGraph`, MAF's `WorkflowBuilder` underneath):
 
     classify ──▶ brief      (plan_trip: the brief agent)
+             ├─▶ search     (unsupported_travel: the checked web search, a tool step, Task 16)
              ├─▶ decline    (not_travel: a polite no, and no web search, INTENT-02 and INTENT-04)
-             ├─▶ not_yet    (destination_facts, itinerary, fares_and_transport, and, until the web
-             │               search step exists (PR D), unsupported_travel: the `not_known` widget)
+             ├─▶ not_yet    (destination_facts, itinerary, fares_and_transport: `not_known`)
              └─▶ clarify    (not confident: one question, and no tool runs, INTENT-06)
 
 Two answers skip the classifier, because tested code can read them exactly: a typed or tapped pick
 from a "which one?" question (BRIEF-04), and "Confirm" when the brief's summary is waiting.
 
-The model calls are behind `Team` (the classifier and the brief agent's reading of a message), so
-tests can run the graph with no model. The trip's state is loaded and saved by the caller
-(app/chat/run.py), never kept in the graph.
+The model calls are behind `Team` (the classifier and the brief agent's reading of a message), and
+so is the web search, so tests can run the graph with no model and no Tavily call.
+
+The search step sends the traveller's message as the query, through the checked `web_search`
+(app/tools/query_check.py), with the trip bound on the server from `Turn.trip_id` (never a value a
+model gives). The chat run saves the message before any step runs, so the check sees it. A query
+holding trip details is refused, and the reply says why: the step does not ask a model to rewrite
+the question (the plan's other option), so no detail can slip through a rewrite.
+
+The trip's state is loaded and saved by the caller (app/chat/run.py), never kept in the graph.
 """
 
 from __future__ import annotations
@@ -29,13 +36,16 @@ from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.contract.intent import Departure, Intent, IntentResult
 from app.contract.widgets import Widget
 from app.contract.widgets.not_known import NotKnown
+from app.contract.widgets.web_results import WebResults
 from app.llm.maf.graph import GraphEvent, RoutingGraph, Step
 from app.tools.airports import Found
+from app.tools.query_check import SearchRefused, bind_trip
 
-Route = Literal["brief", "decline", "not_yet", "clarify"]
+Route = Literal["brief", "search", "decline", "not_yet", "clarify"]
 
 ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[IntentResult]]
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
+SearchFn = Callable[[str], Awaitable[WebResults | SearchRefused]]
 
 
 @dataclass(frozen=True)
@@ -44,16 +54,19 @@ class Team:
 
     classify: ClassifyFn
     extract: ExtractFn
+    # The checked web search (`WebSearch`); None: the search step answers "I can't help with
+    # that yet" and searches nothing.
+    search: SearchFn | None = None
 
     @classmethod
-    def on(cls, models: AgentModels) -> Team:
+    def on(cls, models: AgentModels, search: SearchFn | None = None) -> Team:
         async def classify_with(text: str, history: Sequence[TurnSummary]) -> IntentResult:
             return await classify(text, history, models=models)
 
         async def extract_with(text: str, state: BriefState, last: str | None) -> Extracted:
             return await brief_agent.extract(text, state, last, models=models)
 
-        return cls(classify=classify_with, extract=extract_with)
+        return cls(classify=classify_with, extract=extract_with, search=search)
 
 
 @dataclass(frozen=True)
@@ -66,6 +79,8 @@ class Turn:
     # Called once the route is known, before any route step runs: the chat run creates the trip
     # and saves the traveller's message here (a `not_travel` first message creates nothing).
     routed: Callable[[Route], Awaitable[None]] | None = None
+    # The trip this message belongs to, set by the server: the web search checks against it.
+    trip_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -108,15 +123,22 @@ NOT_YET: dict[Intent, tuple[str, str, str]] = {
         "Fares and transport",
         "Layover can't look up fares or transport yet",
     ),
-    "unsupported_travel": (
-        "Layover can't answer that kind of travel question yet. It can help you plan a trip.",
-        "An answer to this travel question",
-        "Layover can't search for answers to other travel questions yet",
-    ),
 }
+# The web search's replies (listed in the PR for the owner's copy review). "I can't help with that
+# yet" is the approved wording (information architecture, "Web search").
+WEB_TEXT = (
+    "These results come from a web search. Layover has not checked them. "
+    "Layover can also help you plan a trip."
+)
+CANT_HELP_TEXT = "I can't help with that yet."
+REFUSED_TEXT = (
+    "I can't help with that yet. Layover never sends your trip details to a web search, so ask "
+    "again without names, dates, numbers, who is going or the airport you fly from."
+)
 STEP_NAMES: dict[str, str] = {
     "classify": "Sorts your message",
     "brief": "Gathers your brief",
+    "search": "Searches the web for your question",
     "decline": "Says what Layover can do",
     "not_yet": "Says what Layover can't do yet",
     "clarify": "Asks what you meant",
@@ -143,6 +165,7 @@ class Supervisor:
             start=Step("classify", self._classify),
             routes={
                 "brief": Step("brief", self._brief),
+                "search": Step("search", self._search),
                 "decline": Step("decline", self._decline),
                 "not_yet": Step("not_yet", self._not_yet),
                 "clarify": Step("clarify", self._clarify),
@@ -170,9 +193,11 @@ class Supervisor:
         result = await self._team.classify(turn.text, turn.history)
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify", question=result.clarifying_question)
-        route: Route = {"plan_trip": "brief", "not_travel": "decline"}.get(  # type: ignore[assignment]
-            result.intent, "not_yet"
-        )
+        route: Route = {  # type: ignore[assignment]
+            "plan_trip": "brief",
+            "not_travel": "decline",
+            "unsupported_travel": "search",
+        }.get(result.intent, "not_yet")
         return Routed(turn, route, intent=result.intent)
 
     async def _brief(self, routed: Routed) -> Reply:
@@ -189,11 +214,28 @@ class Supervisor:
         reply = brief_agent.reply_for(next_step(turn.brief, extracted))
         return Reply(reply.text, reply.widgets, reply.state)
 
+    async def _search(self, routed: Routed) -> Reply:
+        turn = routed.turn
+        if self._team.search is None or turn.trip_id is None:
+            return Reply(CANT_HELP_TEXT)
+        # The traveller's question is the query; the check inside web_search refuses it if it holds
+        # any part of the trip (INTENT-05).
+        with bind_trip(turn.trip_id):
+            answer = await self._team.search(turn.text)
+        if isinstance(answer, SearchRefused):
+            return Reply(REFUSED_TEXT if answer.reason == "trip_details" else CANT_HELP_TEXT)
+        if answer.state == "filled":
+            return Reply(WEB_TEXT, [answer])
+        if answer.state == "error":
+            # The widget's error state says "I can't help with that yet", with Try again.
+            return Reply("", [answer])
+        return Reply(CANT_HELP_TEXT)  # nothing usable: no widget (information architecture)
+
     async def _decline(self, routed: Routed) -> Reply:
         return Reply(DECLINE_TEXT)
 
     async def _not_yet(self, routed: Routed) -> Reply:
-        return not_known(routed.intent or "unsupported_travel")
+        return not_known(routed.intent or "destination_facts")
 
     async def _clarify(self, routed: Routed) -> Reply:
         # The classifier's contract (IntentResult) requires the question when it is unsure.

@@ -201,7 +201,8 @@ async def run_chat(
                 await session.commit()
             created = True
 
-        turn = Turn(text, history_of(messages), brief, routed=keep)
+        # The trip is bound here, on the server: the web search checks against this trip only.
+        turn = Turn(text, history_of(messages), brief, routed=keep, trip_id=thread_id)
         reply: Reply | None = None
         async for step in Supervisor(team).run(turn):
             sub_id = f"{run_id}-{step.step_id}"

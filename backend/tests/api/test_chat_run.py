@@ -5,6 +5,7 @@ tests/agents/). Real database, real routes, real graph."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
-from app.agents.supervisor import DECLINE_TEXT, Team
+from app.agents.supervisor import DECLINE_TEXT, REFUSED_TEXT, Team
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
@@ -31,8 +32,10 @@ from app.contract.chat import (
 )
 from app.contract.common import MoneyValue
 from app.contract.intent import Intent, IntentResult
+from app.contract.widgets.web_results import WebResults
 from app.settings import Settings
 from app.tools.airports import Found, find_departure
+from app.tools.query_check import WebSearch
 from app.trips.models import Trip
 from app.trips.store import append_message, create_trip, save_brief
 
@@ -455,7 +458,7 @@ async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
     """Task 15 step 2: web results saved before decision 0017 carry `live` (the sample runs saved
     them). The trip still loads, and the label is read as Web search."""
     trip_id = await create_trip(db_session)
-    old = {
+    old: dict[str, object] = {
         "kind": "web_results",
         "state": "filled",
         "question": "Can I take a pushchair on Lisbon trams?",
@@ -476,3 +479,23 @@ async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
     assert widget["sources"][0]["status"] == "web_search"
     # The chat run reads the same stored widget too (a "Try again" resends it).
     assert [w.kind for w in valid_widgets([old])] == ["web_results"]
+
+
+async def test_a_first_web_question_with_details_never_reaches_tavily(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Review focus 5 through the real route: the first message is saved before the search step,
+    the tool loads it from the store, finds the details and never calls Tavily."""
+    asked: list[str] = []
+
+    async def raw(question: str) -> WebResults:
+        asked.append(question)
+        raise AssertionError("Tavily must not be called")
+
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    text = "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?"
+    events = parse((await db_client.post("/v1/chat", json=body(text))).text)
+    assert said(events) == REFUSED_TEXT
+    assert asked == []
+    assert events[-1].type == "RUN_FINISHED"
