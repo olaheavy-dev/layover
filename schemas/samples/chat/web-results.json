@@ -39,7 +39,7 @@
         ],
         "sources": [
           {
-            "status": "live",
+            "status": "web_search",
             "source": "Tavily web search",
             "captured_at": "2026-11-18T09:00:00Z"
           }

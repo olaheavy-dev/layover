@@ -134,3 +134,42 @@ def test_secret_variants_are_caught(data: object) -> None:
 def test_names_that_only_contain_a_secret_word_are_clean() -> None:
     clean = {"tokens_used": 3, "keyboard": "x", "passwordless": True, "monkey": 1}
     assert find_secrets(clean) == []
+
+
+# Issue #83: no false alarms on prose or ordinary key names, more credential names, and a bounded
+# email pattern.
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"content": "Basic information about baggage allowances"},
+        {"content": "Bearer of good news: the trams run late"},
+        {"session_count": 2},
+        {"signature_dish": "pastel de nata"},
+        {"session": "morning"},
+    ],
+    ids=lambda d: next(iter(d)),
+)
+def test_prose_and_ordinary_names_are_not_secrets(data: object) -> None:
+    assert find_secrets(data) == []
+
+
+@pytest.mark.parametrize(
+    "key", ["client_key", "private_key", "credentials", "credential", "key", "pwd", "session_id"]
+)
+def test_more_credential_names_are_caught(key: str) -> None:
+    assert find_secrets({key: "x"}) != []
+
+
+def test_a_header_value_that_is_only_a_credential_is_caught() -> None:
+    assert find_secrets({"note": "  Bearer sk_abc123 "}) != []
+    assert find_secrets({"note": "Basic dXNlcjpwYXNzd29yZA=="}) != []
+
+
+def test_a_long_value_with_no_at_sign_is_checked_quickly() -> None:
+    import time
+
+    start = time.perf_counter()
+    assert find_secrets({"body": "a" * 40_000}) == []
+    # Generous bound: the bounded pattern takes milliseconds; the old one took about 2 seconds
+    # at 40,000 characters (#83).
+    assert time.perf_counter() - start < 0.5

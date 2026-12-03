@@ -16,12 +16,13 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0008](0008-retrieval-no-knowledge-graph.md) | Retrieval over official advice and guides; no knowledge graph | Accepted |
 | [0009](0009-tools-as-mcp-servers.md) | Tools become MCP servers from build step 2 | Accepted |
 | [0010](0010-repository-and-stages.md) | Repository: code name Layover, public, design before code | Accepted |
-| [0011](0011-product-integrity-rules.md) | Product integrity rules | Accepted |
+| [0011](0011-product-integrity-rules.md) | Product integrity rules | Accepted; rule 2 amended by 0017 |
 | [0012](0012-agent-team.md) | Agent design: a team of agents, measured against a single-agent baseline | Accepted; built with MAF (0013) |
 | [0013](0013-microsoft-agent-framework.md) | Agent framework: Microsoft Agent Framework, in Python | Accepted |
 | [0014](0014-hosting-and-database.md) | Hosting: a shared DigitalOcean server in London, with the database in Neon | Accepted |
 | [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted |
 | [0016](0016-langsmith-check-at-first-use.md) | The LangSmith check happens before Layover first sends anything to LangSmith | Accepted |
+| [0017](0017-web-search-label.md) | A fifth source label, Web search, for web search results | Accepted |
 
 ## Register
 

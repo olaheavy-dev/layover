@@ -83,6 +83,31 @@ describe("SourceLabel", () => {
     expect(screen.getByText("Frankfurter")).toBeInTheDocument();
   });
 
+  it("shows the Web search label with its retrieval date, never Live or Cached", () => {
+    // Decision 0017. Working: captured_at 2026-11-18T09:00:00Z is 18 Nov 2026 (UTC).
+    const label: Label = {
+      status: "web_search",
+      source: "Tavily web search",
+      captured_at: "2026-11-18T09:00:00Z",
+    };
+    const { container } = render(
+      <TimeProvider now={NOW} asOf>
+        <SourceLabel label={label} />
+      </TimeProvider>,
+    );
+    expect(
+      screen.getByText("From a web search, not checked by Layover, retrieved 18 Nov 2026"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Tavily web search")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Live|Cached|as of/);
+  });
+
+  it("never invents a retrieval date for a Web search label without one", () => {
+    const label: Label = { status: "web_search", source: "Tavily web search", captured_at: "bad" };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByText("From a web search, not checked by Layover")).toBeInTheDocument();
+  });
+
   it("never prints NaN or throws for an unparseable captured_at or data_date", () => {
     const bad: Label = { status: "cached", source: "S", captured_at: "bad", data_date: "bad" };
     expect(() => render(<SourceLabel label={bad} now={NOW} />)).not.toThrow();

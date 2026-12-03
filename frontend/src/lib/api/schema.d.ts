@@ -894,7 +894,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "live" | "cached" | "fallback" | "unavailable";
+            status: "live" | "cached" | "fallback" | "unavailable" | "web_search";
             /** Source */
             source: string;
             /** Source Url */

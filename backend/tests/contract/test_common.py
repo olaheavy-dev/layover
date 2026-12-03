@@ -128,3 +128,29 @@ def test_estimate_currencies_must_match() -> None:
 def test_missing_is_never_an_empty_string(state: str) -> None:
     with pytest.raises(ValidationError):
         _Widget(kind="x", state=state, sources=[_label()], missing="")
+
+
+# Decision 0017 (amends 0011 rule 2): a fifth label, Web search, used only by `web_results`.
+
+
+def _web_label(**extra: object) -> SourceLabel:
+    return SourceLabel.model_validate(
+        {
+            "status": "web_search",
+            "source": "Tavily web search",
+            "captured_at": "2026-11-18T09:00:00Z",
+            **extra,
+        }
+    )
+
+
+def test_web_search_label_carries_its_retrieval_date() -> None:
+    assert _web_label().captured_at == datetime(2026, 11, 18, 9, tzinfo=UTC)
+    with pytest.raises(ValidationError, match="retrieval"):
+        SourceLabel(status="web_search", source="Tavily web search")
+
+
+def test_web_search_label_is_only_for_web_results() -> None:
+    with pytest.raises(ValidationError, match="web_results"):
+        _Widget(kind="weather", state="filled", sources=[_web_label()])
+    assert _Widget(kind="web_results", state="filled", sources=[_web_label()]).sources

@@ -54,6 +54,7 @@ from app.contract.chat import (
 from app.contract.intent import Departure
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
+from app.contract.widgets.web_results import upgrade_stored_widget
 from app.trips.store import (
     StoredMessage,
     StoredTrip,
@@ -86,7 +87,7 @@ def valid_widgets(stored: Sequence[dict[str, object]]) -> list[Widget]:
     widgets: list[Widget] = []
     for raw in stored:
         try:
-            widgets.append(_WIDGET.validate_python(raw))
+            widgets.append(_WIDGET.validate_python(upgrade_stored_widget(raw)))
         except ValidationError:
             log.warning("stored_widget_skipped", kind=str(raw.get("kind", "")))
     return widgets

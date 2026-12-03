@@ -36,7 +36,7 @@ Why: the owner's stated aim for the agent design is "Show multi-agent skills" ([
 ## 3. Constraints
 
 - **Who it's for:** UK-based holidaymakers ([0003](../../decisions/0003-purpose-and-traveller.md)); departures are UK airports only (decision 6 below).
-- **Product integrity** ([0011](../../decisions/0011-product-integrity-rules.md)): every outside value labelled Live, Cached (with its age), Fallback or Unavailable; no model arithmetic; FCDO and "safe" rules (no destination facts are shown in step 2, but the copy check still applies).
+- **Product integrity** ([0011](../../decisions/0011-product-integrity-rules.md)): every outside value labelled Live, Cached (with its age), Fallback or Unavailable, and web search results Web search ([0017](../../decisions/0017-web-search-label.md), 3 Dec 2026); no model arithmetic; FCDO and "safe" rules (no destination facts are shown in step 2, but the copy check still applies).
 - **Framework:** MAF in Python, graph workflows (`WorkflowBuilder`), the Anthropic connector `agent-framework-anthropic` (a pre-release; every update is reviewed as a major update, 0013).
 - **Template answer:** step 2's first PR changes `llm: none` to `llm: maf` (0013 point 1).
 - **Tests:** no live service in `make check` or CI. Tests that call Anthropic or Tavily are marked `live`; the merge check uses recorded responses in `backend/tests/recorded/<provider>/` with their capture date and source, and no key, token or personal data (AGENTS.md).

@@ -21,7 +21,7 @@ from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import DECLINE_TEXT, Team
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
-from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT
+from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
@@ -34,7 +34,7 @@ from app.contract.intent import Intent, IntentResult
 from app.settings import Settings
 from app.tools.airports import Found, find_departure
 from app.trips.models import Trip
-from app.trips.store import create_trip, save_brief
+from app.trips.store import append_message, create_trip, save_brief
 
 pytestmark = pytest.mark.anyio
 
@@ -447,3 +447,32 @@ async def test_clearing_the_briefs_only_departure_is_saved(
     assert trip["departure"] is None
     assert trip["brief"]["origin"] is None
     assert trip["brief"]["when"] == "June"
+
+
+async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Task 15 step 2: web results saved before decision 0017 carry `live` (the sample runs saved
+    them). The trip still loads, and the label is read as Web search."""
+    trip_id = await create_trip(db_session)
+    old = {
+        "kind": "web_results",
+        "state": "filled",
+        "question": "Can I take a pushchair on Lisbon trams?",
+        "retrieved_at": "2026-11-18T09:00:00Z",
+        "results": [{"title": "T", "url": "https://example.org/a", "quote": "Q"}],
+        "sources": [
+            {"status": "live", "source": "Tavily web search", "captured_at": "2026-11-18T09:00:00Z"}
+        ],
+    }
+    await append_message(db_session, trip_id, "traveller", "Pushchairs on trams?", [], "m-0")
+    await append_message(
+        db_session, trip_id, "layover", "", [old], reply_to_client_message_id="m-0"
+    )
+    await db_session.commit()
+    response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    widget = response.json()["messages"][1]["widgets"][0]
+    assert widget["sources"][0]["status"] == "web_search"
+    # The chat run reads the same stored widget too (a "Try again" resends it).
+    assert [w.kind for w in valid_widgets([old])] == ["web_results"]

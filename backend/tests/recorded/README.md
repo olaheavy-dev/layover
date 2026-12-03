@@ -2,7 +2,7 @@
 
 The merge check (`make check`, CI) never calls a real outside service. It reads the recordings in
 this folder instead. A test that does call a real service (Travelpayouts, Duffel, Open-Meteo,
-exchange rates, FCDO) is marked `live` and is left out of the merge check.
+exchange rates, FCDO, Tavily) is marked `live` and is left out of the merge check.
 
 The `sample/example.json` file is only a sample. It shows the format and is not real provider data.
 
@@ -25,13 +25,15 @@ date or source is missing.
 
 - A recording never holds a key, a token or personal data. `test_no_secrets_in_recordings` fails
   on:
-  - a key (or the first item of a `[name, value]` pair, such as a header) whose name is, or has
-    between `-` or `_`, one of `token`, `access_token`, `api_key`, `apikey`, `secret`,
-    `client_secret`, `password`, `authorization`, `cookie`, `session` or `signature`, in any case
-    and at any depth (`tokens_used` is fine);
-  - a key or value that contains `duffel_test_` or `duffel_live_`, an email address, `Bearer` or
-    `Basic` followed by a credential, a JWT (starts `eyJ`), or a query parameter named `token`,
-    `api_key`, `access_token`, `key` or `signature` in a URL.
+  - a key (or the first item of a `[name, value]` pair, such as a header) whose name ends with
+    `token`, `api_key`, `apikey`, `client_key`, `private_key`, `secret`, `client_secret`,
+    `password`, `passwd`, `pwd`, `credential`, `credentials`, `authorization`, `cookie`,
+    `session_id` or `signature`, alone or after `-` or `_`, in any case and at any depth, or a key
+    named only `key` (`tokens_used`, `session_count` and `signature_dish` are fine);
+  - a key or value that contains `duffel_test_` or `duffel_live_`, an email address, a JWT (starts
+    `eyJ`), or a query parameter named `token`, `api_key`, `access_token`, `key` or `signature` in
+    a URL; or a value that is only `Bearer` or `Basic` followed by a credential (prose such as
+    "Basic information about baggage" is fine) (#83).
 
   Remove or replace the value before committing. The provider name in the file must match its
   folder, and a file with a field that is not in the format table is rejected.

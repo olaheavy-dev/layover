@@ -98,7 +98,8 @@
             "live",
             "cached",
             "fallback",
-            "unavailable"
+            "unavailable",
+            "web_search"
           ],
           "title": "Status",
           "type": "string"

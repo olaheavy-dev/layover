@@ -56,4 +56,4 @@ The money conversion is not an estimate: £500 × 1.15 = €575 (50000 pence, 57
 
 ## The `web_results` label
 
-The `web_results` samples (the widget file and `chat/web-results.json`) carry the status `live` only because the contract has no web-search label yet. Decision 0011 rule 2 allows four statuses (Live, Cached, Fallback, Unavailable), and none fits "From a web search, not checked by Layover". The owner decides the label before PR D (Task 15). The status in the files is unchanged until then.
+The `web_results` samples (the widget file and `chat/web-results.json`) carry the status `web_search`, the fifth label that [decision 0017](../../docs/decisions/0017-web-search-label.md) added to 0011 rule 2 on 3 Dec 2026. It is shown as "From a web search, not checked by Layover" with the retrieval date (`captured_at`), and only `web_results` may use it. Until then the samples carried `live` as a marked gap; a trip saved with that old label is read as `web_search`.
