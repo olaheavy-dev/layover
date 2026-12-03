@@ -147,14 +147,15 @@ _NOT_NAMES = _words(
     "trip holiday family the please hi hello thanks"
 )
 # A name is the word after one of these (in the traveller's own words), in any case, unless it is
-# a common word (`_NOT_NAMES`, and any word ending in "ing" or "ed"). After "with", a word in lower
+# a common word (`_NOT_NAMES`, and a lower-case word ending in "ing" or "ed"). After "with" and
+# "this is", a capitalised word always counts; after "with", a word in lower
 # case counts only when another follows it with "and" ("with tom and ana"), because "with" is
 # followed by so many ordinary nouns; a capitalised word after "with" always counts.
 _NAME_ANY_CASE = re.compile(
     r"\b(?:my name is|my name's|name's|call me)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE
 )
 _NAME_IDENTITY = re.compile(r"\b(?:i'?m|im|i am)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE)
-_NAME_CAPITAL = re.compile(r"\b[Ww]ith\s+([A-Z][A-Za-z'-]*)")
+_NAME_CAPITAL = re.compile(r"\b(?:[Ww]ith|[Tt]his is)\s+([A-Z][A-Za-z'-]*)")
 _NAME_PAIR = re.compile(r"\bwith\s+([a-z][a-z'-]*)\s+(?:and|&)\s+([a-z][a-z'-]*)", re.IGNORECASE)
 _NAME_AND = re.compile(r"^\s*(?:,|and|&)\s+([A-Za-z][A-Za-z'-]*)")
 # A word right after these in the query is the place being asked about, not a person.
@@ -194,7 +195,10 @@ def _airports() -> _Airports:
 def _name(word: str) -> str | None:
     """The word as a name, or None when it is a common word ("I'd" is "i", never a name)."""
     first = _normalise(word).split(" ")[0]
-    if len(first) < 2 or first in _NOT_NAMES or first.endswith(("ing", "ed")):
+    if len(first) < 2 or first in _NOT_NAMES:
+        return None
+    # "going", "interested": a lower-case word ending so is a verb; "Fred" or "Ahmed" is a name.
+    if word[:1].islower() and first.endswith(("ing", "ed")):
         return None
     return first
 

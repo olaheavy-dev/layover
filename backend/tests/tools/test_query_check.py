@@ -354,3 +354,20 @@ def test_more_dates_are_found(query: str) -> None:
 @pytest.mark.parametrize("query", ["Lisbon for a fiver?", "Is a tenner enough for trams?"])
 def test_more_money_words_are_found(query: str) -> None:
     assert "money" in found(query)
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("I'm Fred, Lisbon please", "Does Fred need a visa for Lisbon?"),
+        ("Travelling with Ahmed", "Can Ahmed surf in Lisbon?"),
+        ("I'm Mohammed", "Is Lisbon good for Mohammed?"),
+        ("I'm Ed", "Would Ed like Porto?"),
+        ("Hi, this is Sarah", "Does Sarah need a visa for Lisbon?"),
+    ],
+)
+def test_capitalised_names_ending_in_ed_or_ing_and_this_is_are_caught(
+    earlier: str, query: str
+) -> None:
+    """Re-review of PR D: the "ing"/"ed" filter is for lower-case words only."""
+    assert "name" in found(query, EMPTY, [earlier, query])
