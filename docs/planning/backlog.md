@@ -61,6 +61,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 104 | #197 | Web search refuses clean questions that name a month or a number | Build 2 | `noticed` in PR D (#157); measure in PR E's evaluations first |
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
 | 106 | #199 | Web search check: health and contact details are not looked for | Build 2 | `noticed` in PR D's pre-push review (#157); your decision |
+| 107 | #202 | Weigh building web-search queries from the place and a fixed topic, not the traveller's words | Build 2 | `noticed` in Codex round 3 on #200 (option B); measure refusals in PR E first |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
