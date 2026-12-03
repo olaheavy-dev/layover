@@ -14,7 +14,7 @@ interactions:
       so far. Leave everything else null. Never guess, never fill in a value the traveller
       did not give, and never do arithmetic.\\n\\n- `origin_text`: the traveller's
       own words for where they would fly from (a town, an airport or a code), for
-      example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool `check_departure`
+      example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool `find_departure`
       to see whether the words name a UK airport, but copy the traveller's words,
       not the tool's answer.\\n- `when`: the traveller's words for when they want
       to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
@@ -29,12 +29,12 @@ interactions:
       not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
       for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
       message agrees that the summary Layover showed is right, with no change.\\n\\nAnswer
-      only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"check_departure\",\"description\":\"Check
-      whether the traveller's words name a UK airport Layover knows.\\n\\nReturns
-      \\\"one UK airport\\\", \\\"several UK airports\\\", \\\"outside the UK\\\"
-      or \\\"not found\\\".\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"check_departure_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"check_budget\",\"description\":\"Check
+      only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"check_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
-      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"check_budget_input\",\"type\":\"object\"}}]}"
+      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"check_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
+      whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
+      the UK, or nothing Layover knows. Returns the matching options from Layover's\\nairport
+      data.\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"find_departureArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -47,7 +47,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '3697'
+      - '3722'
       content-type:
       - application/json
       host:
@@ -78,8 +78,8 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011ChZxshvM6PVcMUdG85R8T\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSygUKEAgUGAI4AUIIdGhpbmtpbmcSDBN76ASn9i+cmEF2/hoMQVg/8QrAiuz9aKOfIjDgnePwrcmbk25dBihZ4DlLven58YSuSP6Thp8nckSV7eNCOT2w7P1BF/rJHlrzZzMq5wRsyFNyhd9PNvNYzipL54V3ZmcVtEKMP/railvfx5gvh9265xDp7FN4l/kj6IXZ7OpL1JbGKiTYicZFyLpzYLIsRDVulzefbuilr7Tug7VOgPQKC4wFMF7mD5apVO8NTmmU0c8WX8cY7S2YBzfXra7WbHweF/DRFKuzXtNaCnEJxfFlraYHXKyAkRhs/+3WKIO+II5N73lqPoD0XvBa5rv9Feb7qPn31YCfXg1OOutq+fHO3MfRbMlxkxk39mRcS+eRl06DyQS1TDRGYjZYdK+Wc4sWuT3csCgJmiHXbg1RpG2ccW55So/tt5rllAs4toSqvMsfnWeOtgg1+tfWVyCqPLGWDTNdRRHoAPphHvWh1qvUmG0IwxJZ2Lus+UlK0YWL+nA2NT/d0nJw14UDzO2AlrOexeSizzjJ5YgUL7SqECmYrh+ZhsQj9S+LsEI5MtSwLIowKVPtGHFXUXeWk/3oJDkX04NyJ9CPrST66pnRJmbDYkHwB5lbwYIIHgwsRoQsFstkUObx+Q15RY/OIxrI6RpjnlqD3XXmr5CdLLuqIDq7kCUPP5PvHWq38fGw00y/9PdfvfOg8+PL5RvsQD1DXyGCdtDM+Izpp2opUBykQT8gSC2LiiMSQWqsOXEY9N8VKFtTD2DlRMA3ssqaAMEUtSLEIFEGmZNo3f4axESU3z1KVleBIcrgmryTDs4Pv9oqTACo6EzcQgOfdyuFIuv9fIBjUFTvCaoNSPfh/XSK23iF7hOoI1bJ3PhZtqnsSanYmk4e72CMO4gJR/Gi6Wn5n8tnl5UzQFXg/wwJyqiegwMh8o3kMKYYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01FayL3K1zqULv6p4jyWHMgU\",\"name\":\"check_departure\",\"input\":{\"place\":\"Manchester\"},\"caller\":{\"type\":\"direct\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01Kd2s2rUvSE5XhWZFef4rL9\",\"name\":\"check_budget\",\"input\":{\"text\":\"about
-        \xA3800\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":1910,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":137,\"output_tokens_details\":{\"thinking_tokens\":38},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011Cheoi5WpBttCcpoAGJFtv\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS7gYKEAgUGAI4AUIIdGhpbmtpbmcSDEuRHctNsSUh6VWlchoMAFnLWx8w8ebf5ZTmIjCsSNZxHBsj909KS+//zejWV0S8XwwWmcY6XqMNcpBT+S6444Hiov0qOQpisqZWI5YqiwZsXSgeH55aRwZEW9eyNB+7Zdy6zEmo8Os1bzS0C1ZYjHhkD9BCQzr+Pyg93PKSok1AyXDhpaVnG+n524xcLdo1ub0dSzgeJ13S1yWWFpLScyzXRvxvuceggGDdO0Yvu9txCcKINVQ5Q7ItLDil0udm3Nyxsx9EOifEcv7zkbGXCGRbHR7cqFbBxJvRNqBTpypE/fs86qPRKEO2Un9I19LlHd7jyLFGSy31mL85TIzyuR00xKhlZgqIdzjKb4Pl7Q9zLKNfwhP+3HzSwX4gZOFapwt4b/72YMaw9R0PG61hqqKuYsQYC06RZgt/lINbFe0qbusPHtMyB/KA8nQt04ou3/RJABpatKScRkW1x2dXAD5YNQPrkiiCPhKu7q+H+W4+tFZ1vVGziXs3i0DzlQ6OOVHtH1HBAEH61hJa0SUXwsOaeWW0OHmi7NxBzF9GnNLpSq3KSmphdcFj4Q2/0nZNXpdOS2IRsZB12QcBR6xJnHWDl8XiC2Oo/2CAH15mwD8OheMqw6InoXVD7QngbePQ3vClwWqsUPzAqHz760+TMeWJ5G3T1bld+2kFmfR2FtN/W97+Ob51ARTWNaK4nue25GUOmbXBptbngMHI27Bf+IqKd0iPSxB7OyZ7NY4zAhB9JO1pwi4jv+m94NEJztLG0ICVLXfJzyLD4UDPRc3HMdDbW/RdpFJRVvZg00gM8njuwGpiQkrOYOKeHlqei9K37Cu87/QY3g+xDw5UjNkD2aWk6VXBDy47r+FlrQOyIhO89klrImr0GQ23juGXOmI2GT958fWHelCwVgPmjHMObW5c61c8BelOx36B9aZwZl2ffhpwWlLXH6/U6VMW26DfGlXPjamIrG4VNtFmDn5EUT9nIA6u9EKisvyQTpU6hQhH+lbn/rfpWPFcDsWzxJyOjOj4gm7rr2oHh8jjSTYUpR22rhup+ShK5GEdAz5aqIZt2ipCyviTEJi6SlVBH5XhuEtkrrK+hDV+7jr/Cq78RkmX2up5QQbMtIZGh9X50FDs0q5K7yxCCxoNFxgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_01YCM8kpXJWBX2H9VzsVAaLR\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"},\"caller\":{\"type\":\"direct\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01ThyCeWctAUZS3sSCtnA3tZ\",\"name\":\"check_budget\",\"input\":{\"text\":\"about
+        \xA3800\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":1911,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":185,\"output_tokens_details\":{\"thinking_tokens\":86},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json
@@ -90,9 +90,10 @@ interactions:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
       so far: {}\\nLayover asked last: Which UK airport would you fly from?\\nTraveller's
       latest message: Somewhere warm and relaxed in May 2027 for 5 nights, two of
-      us, about \xA3800, flying from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSygUKEAgUGAI4AUIIdGhpbmtpbmcSDBN76ASn9i+cmEF2/hoMQVg/8QrAiuz9aKOfIjDgnePwrcmbk25dBihZ4DlLven58YSuSP6Thp8nckSV7eNCOT2w7P1BF/rJHlrzZzMq5wRsyFNyhd9PNvNYzipL54V3ZmcVtEKMP/railvfx5gvh9265xDp7FN4l/kj6IXZ7OpL1JbGKiTYicZFyLpzYLIsRDVulzefbuilr7Tug7VOgPQKC4wFMF7mD5apVO8NTmmU0c8WX8cY7S2YBzfXra7WbHweF/DRFKuzXtNaCnEJxfFlraYHXKyAkRhs/+3WKIO+II5N73lqPoD0XvBa5rv9Feb7qPn31YCfXg1OOutq+fHO3MfRbMlxkxk39mRcS+eRl06DyQS1TDRGYjZYdK+Wc4sWuT3csCgJmiHXbg1RpG2ccW55So/tt5rllAs4toSqvMsfnWeOtgg1+tfWVyCqPLGWDTNdRRHoAPphHvWh1qvUmG0IwxJZ2Lus+UlK0YWL+nA2NT/d0nJw14UDzO2AlrOexeSizzjJ5YgUL7SqECmYrh+ZhsQj9S+LsEI5MtSwLIowKVPtGHFXUXeWk/3oJDkX04NyJ9CPrST66pnRJmbDYkHwB5lbwYIIHgwsRoQsFstkUObx+Q15RY/OIxrI6RpjnlqD3XXmr5CdLLuqIDq7kCUPP5PvHWq38fGw00y/9PdfvfOg8+PL5RvsQD1DXyGCdtDM+Izpp2opUBykQT8gSC2LiiMSQWqsOXEY9N8VKFtTD2DlRMA3ssqaAMEUtSLEIFEGmZNo3f4axESU3z1KVleBIcrgmryTDs4Pv9oqTACo6EzcQgOfdyuFIuv9fIBjUFTvCaoNSPfh/XSK23iF7hOoI1bJ3PhZtqnsSanYmk4e72CMO4gJR/Gi6Wn5n8tnl5UzQFXg/wwJyqiegwMh8o3kMKYYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01FayL3K1zqULv6p4jyWHMgU\",\"name\":\"check_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01Kd2s2rUvSE5XhWZFef4rL9\",\"name\":\"check_budget\",\"input\":{\"text\":\"about
-      \xA3800\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01FayL3K1zqULv6p4jyWHMgU\",\"content\":[{\"type\":\"text\",\"text\":\"one
-      UK airport\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01Kd2s2rUvSE5XhWZFef4rL9\",\"content\":[{\"type\":\"text\",\"text\":\"clear
+      us, about \xA3800, flying from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS7gYKEAgUGAI4AUIIdGhpbmtpbmcSDEuRHctNsSUh6VWlchoMAFnLWx8w8ebf5ZTmIjCsSNZxHBsj909KS+//zejWV0S8XwwWmcY6XqMNcpBT+S6444Hiov0qOQpisqZWI5YqiwZsXSgeH55aRwZEW9eyNB+7Zdy6zEmo8Os1bzS0C1ZYjHhkD9BCQzr+Pyg93PKSok1AyXDhpaVnG+n524xcLdo1ub0dSzgeJ13S1yWWFpLScyzXRvxvuceggGDdO0Yvu9txCcKINVQ5Q7ItLDil0udm3Nyxsx9EOifEcv7zkbGXCGRbHR7cqFbBxJvRNqBTpypE/fs86qPRKEO2Un9I19LlHd7jyLFGSy31mL85TIzyuR00xKhlZgqIdzjKb4Pl7Q9zLKNfwhP+3HzSwX4gZOFapwt4b/72YMaw9R0PG61hqqKuYsQYC06RZgt/lINbFe0qbusPHtMyB/KA8nQt04ou3/RJABpatKScRkW1x2dXAD5YNQPrkiiCPhKu7q+H+W4+tFZ1vVGziXs3i0DzlQ6OOVHtH1HBAEH61hJa0SUXwsOaeWW0OHmi7NxBzF9GnNLpSq3KSmphdcFj4Q2/0nZNXpdOS2IRsZB12QcBR6xJnHWDl8XiC2Oo/2CAH15mwD8OheMqw6InoXVD7QngbePQ3vClwWqsUPzAqHz760+TMeWJ5G3T1bld+2kFmfR2FtN/W97+Ob51ARTWNaK4nue25GUOmbXBptbngMHI27Bf+IqKd0iPSxB7OyZ7NY4zAhB9JO1pwi4jv+m94NEJztLG0ICVLXfJzyLD4UDPRc3HMdDbW/RdpFJRVvZg00gM8njuwGpiQkrOYOKeHlqei9K37Cu87/QY3g+xDw5UjNkD2aWk6VXBDy47r+FlrQOyIhO89klrImr0GQ23juGXOmI2GT958fWHelCwVgPmjHMObW5c61c8BelOx36B9aZwZl2ffhpwWlLXH6/U6VMW26DfGlXPjamIrG4VNtFmDn5EUT9nIA6u9EKisvyQTpU6hQhH+lbn/rfpWPFcDsWzxJyOjOj4gm7rr2oHh8jjSTYUpR22rhup+ShK5GEdAz5aqIZt2ipCyviTEJi6SlVBH5XhuEtkrrK+hDV+7jr/Cq78RkmX2up5QQbMtIZGh9X50FDs0q5K7yxCCxoNFxgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_01YCM8kpXJWBX2H9VzsVAaLR\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01ThyCeWctAUZS3sSCtnA3tZ\",\"name\":\"check_budget\",\"input\":{\"text\":\"about
+      \xA3800\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01YCM8kpXJWBX2H9VzsVAaLR\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
+      \\\"found\\\", \\\"options\\\": [{\\\"kind\\\": \\\"airport\\\", \\\"codes\\\":
+      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01ThyCeWctAUZS3sSCtnA3tZ\",\"content\":[{\"type\":\"text\",\"text\":\"clear
       amount in pounds\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
       the model copies out of the traveller's latest message.\",\"properties\":{\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
@@ -104,7 +105,7 @@ interactions:
       so far. Leave everything else null. Never guess, never fill in a value the traveller
       did not give, and never do arithmetic.\\n\\n- `origin_text`: the traveller's
       own words for where they would fly from (a town, an airport or a code), for
-      example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool `check_departure`
+      example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool `find_departure`
       to see whether the words name a UK airport, but copy the traveller's words,
       not the tool's answer.\\n- `when`: the traveller's words for when they want
       to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
@@ -119,12 +120,12 @@ interactions:
       not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
       for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
       message agrees that the summary Layover showed is right, with no change.\\n\\nAnswer
-      only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"check_departure\",\"description\":\"Check
-      whether the traveller's words name a UK airport Layover knows.\\n\\nReturns
-      \\\"one UK airport\\\", \\\"several UK airports\\\", \\\"outside the UK\\\"
-      or \\\"not found\\\".\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"check_departure_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"check_budget\",\"description\":\"Check
+      only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"check_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
-      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"check_budget_input\",\"type\":\"object\"}}]}"
+      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"check_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
+      whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
+      the UK, or nothing Layover knows. Returns the matching options from Layover's\\nairport
+      data.\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"find_departureArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -137,7 +138,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '5282'
+      - '5626'
       content-type:
       - application/json
       host:
@@ -168,10 +169,10 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011ChZxsyTFHkA9nePFjpswt\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"origin_text\\\":
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CheoiTvwiKmNzNVQDFxj3\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"origin_text\\\":
         \\\"Manchester\\\", \\\"when\\\": \\\"May 2027\\\", \\\"nights\\\": 5, \\\"adults\\\":
         2, \\\"children\\\": null, \\\"budget_text\\\": \\\"about \xA3800\\\", \\\"feel\\\":
-        \\\"warm and relaxed\\\", \\\"confirms\\\": false}\"}],\"container\":null,\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":2118,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":74,\"output_tokens_details\":{\"thinking_tokens\":0},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+        \\\"warm and relaxed\\\", \\\"confirms\\\": false}\"}],\"container\":null,\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":2210,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":74,\"output_tokens_details\":{\"thinking_tokens\":0},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json

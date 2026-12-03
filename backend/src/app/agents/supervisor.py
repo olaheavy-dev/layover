@@ -29,6 +29,8 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from mcp.server.mcpserver import MCPServer
+
 from app.agents import brief as brief_agent
 from app.agents.classifier import TurnSummary, classify
 from app.agents.models import AgentModels
@@ -59,12 +61,15 @@ class Team:
     search: SearchFn | None = None
 
     @classmethod
-    def on(cls, models: AgentModels, search: SearchFn | None = None) -> Team:
+    def on(cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None) -> Team:
+        """The model-backed team. The brief agent reaches `find_departure` through Layover's MCP
+        server (`server`); the search step calls the checked `search` directly (a tool step)."""
+
         async def classify_with(text: str, history: Sequence[TurnSummary]) -> IntentResult:
             return await classify(text, history, models=models)
 
         async def extract_with(text: str, state: BriefState, last: str | None) -> Extracted:
-            return await brief_agent.extract(text, state, last, models=models)
+            return await brief_agent.extract(text, state, last, models=models, server=server)
 
         return cls(classify=classify_with, extract=extract_with, search=search)
 

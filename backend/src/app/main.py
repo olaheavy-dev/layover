@@ -23,6 +23,8 @@ from app.limits import BodyLimit, SecurityHeaders
 from app.llm.core.errors import install_failure_handlers
 from app.llm.maf.gateway import Gateway
 from app.log import REQUEST_ID_HEADER, configure_logging, request_context
+from app.mcp.server import build_server
+from app.mcp.server import http_app as mcp_http_app
 from app.problems import UnhandledErrors, install_problem_handlers
 from app.settings import Settings, get_settings
 from app.tools.query_check import WebSearch
@@ -44,9 +46,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Layover's agents: one gateway per model, under the monthly limit (app/agents/models.py).
     # The chat routes read `team` per request, so tests can swap it.
     app.state.agent_models = AgentModels(settings, lambda: app.state.budget_sessionmaker)
-    # The checked web search (app/tools/query_check.py): Tavily's key from settings only.
-    search = WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
-    app.state.team = Team.on(app.state.agent_models, search=search)
+    # The checked web search (app/tools/query_check.py): Tavily's key from settings only. Layover's
+    # MCP server (built in create_app) serves it, and the agents reach the server in process.
+    app.state.web_search = WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
+    app.state.team = Team.on(
+        app.state.agent_models, server=app.state.mcp_server, search=app.state.web_search
+    )
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider
     app.state.database_traced = provider is not None or (
@@ -54,7 +59,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     uninstrument = instrument_database(provider) if app.state.database_traced else None
     try:
-        yield
+        # The MCP server's streamable HTTP sessions (served at /mcp/; closed in production).
+        async with app.state.mcp_server.session_manager.run():
+            yield
     finally:
         if uninstrument:
             uninstrument()
@@ -125,6 +132,13 @@ def create_app(
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     app.include_router(health.router)
     app.include_router(api.router)
+    # Layover's own MCP server (decision 0009): its web search is looked up per call, so tests can
+    # swap it after startup.
+    app.state.mcp_server = build_server(lambda query: app.state.web_search(query))
+    app.mount(
+        "/mcp",
+        mcp_http_app(app.state.mcp_server, lambda: app.state.settings.app_env == "production"),
+    )
     health.add_readiness_check(app, "database", lambda: _database_ready(app))
     return app
 

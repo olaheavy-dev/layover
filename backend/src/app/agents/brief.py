@@ -1,7 +1,8 @@
 """The brief agent: reads the traveller's words, then tested code decides what Layover says.
 
 The model makes one structured-output run (`BriefExtraction`) with two tools it may call to check
-what it reads: `check_departure` (`find_departure`) and `check_budget` (`parse_budget`). The values
+what it reads: `find_departure`, served by Layover's MCP server through MAF's MCP tool (Task 17),
+and `check_budget` (`parse_budget`), a function. The values
 it hands back are never used as they are: its departure and budget words go through the same two
 functions again here, and `app.brief.state.next_step` decides the next step (Task 10, step 2).
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, ConfigDict
 
 from app.agents.models import ANONYMOUS, AgentModels
@@ -22,12 +24,9 @@ from app.brief.state import BriefState, BriefStep, Extracted, Field
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import ChoiceOption, Choices
 from app.llm.core.errors import SchemaMismatch
+from app.llm.maf.mcp import mcp_tools
 from app.llm.maf.prompts import load_prompt
 from app.tools.airports import (
-    Choose,
-    Found,
-    NoMatch,
-    NotUK,
     find_departure,
     group_value,
     source_labels,
@@ -53,21 +52,6 @@ class BriefExtraction(BaseModel):
 
 class BriefAgentError(Exception):
     """The model's answer could not be read."""
-
-
-def check_departure(place: str) -> str:
-    """Check whether the traveller's words name a UK airport Layover knows.
-
-    Returns "one UK airport", "several UK airports", "outside the UK" or "not found"."""
-    match find_departure(place):
-        case Found():
-            return "one UK airport"
-        case Choose():
-            return "several UK airports"
-        case NotUK():
-            return "outside the UK"
-        case NoMatch():
-            return "not found"
 
 
 def check_budget(text: str) -> str:
@@ -105,11 +89,15 @@ def _brief_so_far(state: BriefState) -> str:
 
 
 async def extract(
-    text: str, state: BriefState, last_question: str | None, *, models: AgentModels
+    text: str,
+    state: BriefState,
+    last_question: str | None,
+    *,
+    models: AgentModels,
+    server: MCPServer,
 ) -> Extracted:
     gateway = await models.gateway("brief")
     prompt = load_prompt("brief")
-    agent = gateway.agent([check_departure, check_budget], instructions=prompt.text, name="brief")
     message = "\n".join(
         [
             f"Brief so far: {_brief_so_far(state)}",
@@ -118,8 +106,12 @@ async def extract(
         ]
     )
     try:
-        with gateway.call_options(ANONYMOUS, FEATURE, prompt):
-            response = await agent.run(message, options={"response_format": BriefExtraction})
+        async with mcp_tools(server, allowed=["find_departure"]) as departures:
+            agent = gateway.agent(
+                [departures, check_budget], instructions=prompt.text, name="brief"
+            )
+            with gateway.call_options(ANONYMOUS, FEATURE, prompt):
+                response = await agent.run(message, options={"response_format": BriefExtraction})
         value = response.value
     except SchemaMismatch:
         raise BriefAgentError("SchemaMismatch") from None

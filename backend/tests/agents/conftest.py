@@ -23,12 +23,15 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from mcp.server.mcpserver import MCPServer
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.models import AgentModels
 from app.llm.core.budget import LlmCall
+from app.mcp.server import build_server
 from app.settings import Settings
+from app.tools.query_check import SearchRefused
 
 CASSETTES = Path(__file__).parent / "cassettes"
 # A fixed UTC day for the budget rows, so the month check never meets real spend.
@@ -81,3 +84,14 @@ async def cassette_needed(
     )
     if new:
         _RECORDED["micro_usd"] += int(spent or 0)
+
+
+@pytest.fixture
+def server() -> MCPServer:
+    """Layover's MCP server for the brief agent's `find_departure`. Its search is never called here
+    and refuses if it is."""
+
+    async def no_search(query: str) -> SearchRefused:
+        return SearchRefused(reason="no_trip")
+
+    return build_server(no_search)

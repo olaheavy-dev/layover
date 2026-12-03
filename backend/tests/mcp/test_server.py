@@ -9,7 +9,10 @@ import inspect
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
+from asgi_lifespan import LifespanManager
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.contract.common import SourceLabel
@@ -133,3 +136,42 @@ async def test_keys_come_from_settings_never_from_tool_arguments(
     source = inspect.getsource(module)
     for word in ("api_key", "tavily_api_key", "SecretStr", "get_settings", "environ"):
         assert word not in source, word
+
+
+# Served over streamable HTTP at /mcp (local and test runs), closed in production.
+
+MCP_HEADERS = {
+    "Accept": "application/json, text/event-stream",
+    "Content-Type": "application/json",
+    "MCP-Protocol-Version": "2025-06-18",
+}
+
+
+async def test_the_server_is_served_over_http_at_mcp(app: FastAPI) -> None:
+    async with LifespanManager(app) as manager:
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
+            response = await http.post(
+                "/mcp/",
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                headers=MCP_HEADERS,
+            )
+    assert response.status_code == 200, response.text
+    names = sorted(t["name"] for t in response.json()["result"]["tools"])
+    assert names == ["find_departure", "web_search"]
+
+
+async def test_the_http_server_is_closed_in_production(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    """Like the chat routes until step 7's limits: a 503 problem when APP_ENV=production."""
+    app.state.settings = app.state.settings.model_copy(update={"app_env": "production"})
+    response = await client.post(
+        "/mcp/",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+        headers={**MCP_HEADERS, "Host": "127.0.0.1:8000"},
+    )
+    assert response.status_code == 503
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.headers["retry-after"]
+    assert "find_departure" not in response.text
