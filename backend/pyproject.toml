@@ -191,3 +191,25 @@ ignore_imports = [
 # app.llm.core.openai_embeddings is renamed, say): update the ignores whenever the gateway's modules
 # move.
 unmatched_ignore_imports_alerting = "none"
+
+# Build plan 2, Task 15: `raw_search` sends any question to Tavily, so only the checked
+# `web_search` (app.tools.query_check, which refuses a question holding trip details, INTENT-05)
+# may import it. Everything else imports query_check; indirect imports through it are fine.
+[[tool.importlinter.contracts]]
+name = "Only the checked web search calls Tavily"
+type = "forbidden"
+source_modules = [
+    "app.agents",
+    "app.api",
+    "app.brief",
+    "app.chat",
+    "app.contract",
+    "app.evals",
+    "app.llm",
+    "app.main",
+    "app.mcp",
+    "app.sources",
+    "app.trips",
+]
+forbidden_modules = ["app.tools.web_search"]
+allow_indirect_imports = true
