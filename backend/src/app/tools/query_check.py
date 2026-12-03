@@ -60,9 +60,32 @@ ORDER: tuple[Detail, ...] = (
 _DATA = Path(__file__).resolve().parent.parent / "data" / "uk_airports.json"
 
 
+# Letters that NFKD does not split into a base letter and an accent.
+_FOLD = str.maketrans(
+    {
+        "ł": "l",
+        "Ł": "L",
+        "ø": "o",
+        "Ø": "O",
+        "đ": "d",
+        "Đ": "D",
+        "ß": "ss",
+        "æ": "ae",
+        "Æ": "AE",
+        "œ": "oe",
+        "Œ": "OE",
+        "ı": "i",
+    }
+)
+# Typographic apostrophes, written as "'" before names are read ("I’m" is "I'm").
+_APOSTROPHES = str.maketrans(dict.fromkeys("\u2019\u2018\u02bc\u2032\u00b4\u0060\uff07", "'"))
+
+
 def _normalise(text: str) -> str:
-    """Lower case, no accents, one space between words ("Málaga's" is "malaga s")."""
-    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    """Lower case, no accents, one space between words ("Málaga's" is "malaga s", "Łukasz" is
+    "lukasz")."""
+    folded = unicodedata.normalize("NFKD", text.translate(_APOSTROPHES).translate(_FOLD))
+    folded = folded.encode("ascii", "ignore").decode("ascii")
     return " ".join(re.sub(r"[^a-z0-9]+", " ", folded.casefold()).split())
 
 
@@ -151,13 +174,14 @@ _NOT_NAMES = _words(
 # "this is", a capitalised word always counts; after "with", a word in lower
 # case counts only when another follows it with "and" ("with tom and ana"), because "with" is
 # followed by so many ordinary nouns; a capitalised word after "with" always counts.
-_NAME_ANY_CASE = re.compile(
-    r"\b(?:my name is|my name's|name's|call me)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE
-)
-_NAME_IDENTITY = re.compile(r"\b(?:i'?m|im|i am)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE)
-_NAME_CAPITAL = re.compile(r"\b(?:[Ww]ith|[Tt]his is)\s+([A-Z][A-Za-z'-]*)")
-_NAME_PAIR = re.compile(r"\bwith\s+([a-z][a-z'-]*)\s+(?:and|&)\s+([a-z][a-z'-]*)", re.IGNORECASE)
-_NAME_AND = re.compile(r"^\s*(?:,|and|&)\s+([A-Za-z][A-Za-z'-]*)")
+# A name: a letter in any alphabet ("José", "Łukasz"), then letters, hyphens or apostrophes.
+_WORD = r"([^\W\d_](?:[^\W\d_]|['-])*)"
+_NAME_ANY_CASE = re.compile(rf"\b(?:my name is|my name's|name's|call me)\s+{_WORD}", re.IGNORECASE)
+_NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am)\s+{_WORD}", re.IGNORECASE)
+# After "with" and "this is" the word must start with a capital (checked in `_names_given`).
+_NAME_CAPITAL = re.compile(rf"\b(?:with|this is)\s+{_WORD}", re.IGNORECASE)
+_NAME_PAIR = re.compile(rf"\bwith\s+{_WORD}\s+(?:and|&)\s+{_WORD}", re.IGNORECASE)
+_NAME_AND = re.compile(rf"^\s*(?:,|and|&)\s+{_WORD}")
 # A word right after these in the query is the place being asked about, not a person.
 _PLACE_BEFORE = frozenset(["in", "to", "at", "near", "around", "visit", "visiting"])
 
@@ -192,32 +216,40 @@ def _airports() -> _Airports:
     )
 
 
-def _name(word: str) -> str | None:
-    """The word as a name, or None when it is a common word ("I'd" is "i", never a name)."""
-    first = _normalise(word).split(" ")[0]
-    if len(first) < 2 or first in _NOT_NAMES:
-        return None
+def _name(word: str) -> set[str]:
+    """The word as a name, in the query's normal form: each part of at least two letters
+    ("O'Neill" gives "neill", "Anne-Marie" gives "anne" and "marie"). Empty when it is a common
+    word ("I'd" is "i", never a name)."""
+    parts = _normalise(word).split()
+    if not parts or parts[0] in _NOT_NAMES:
+        return set()
     # "going", "interested": a lower-case word ending so is a verb; "Fred" or "Ahmed" is a name.
-    if word[:1].islower() and first.endswith(("ing", "ed")):
-        return None
-    return first
+    if word[:1].islower() and parts[-1].endswith(("ing", "ed")):
+        return set()
+    return {p for p in parts if len(p) >= 2 and p not in _NOT_NAMES}
 
 
 def _names_given(text: str) -> set[str]:
     """Names in one message: the word after "I'm", "my name is", "call me" or "with", and any more
     joined by "and" or a comma ("with Tom and Ana")."""
+    text = text.translate(_APOSTROPHES)
     names: set[str] = set()
     for first, second in _NAME_PAIR.findall(text):
-        names.update(n for n in (_name(first), _name(second)) if n)
+        names |= _name(first) | _name(second)
     for pattern in (_NAME_ANY_CASE, _NAME_IDENTITY, _NAME_CAPITAL):
         for match in pattern.finditer(text):
-            name = _name(match.group(1))
-            if name is None:
+            word = match.group(1)
+            if pattern is _NAME_CAPITAL and not word[:1].isupper():
                 continue
-            names.add(name)
+            found = _name(word)
+            if not found:
+                continue
+            names |= found
             rest = text[match.end() :]
             while (more := _NAME_AND.match(rest)) and (extra := _name(more.group(1))):
-                names.add(extra)
+                if not more.group(1)[:1].isupper() and pattern is _NAME_CAPITAL:
+                    break
+                names |= extra
                 rest = rest[more.end() :]
     return names
 

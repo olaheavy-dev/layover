@@ -371,3 +371,40 @@ def test_capitalised_names_ending_in_ed_or_ing_and_this_is_are_caught(
 ) -> None:
     """Re-review of PR D: the "ing"/"ed" filter is for lower-case words only."""
     assert "name" in found(query, EMPTY, [earlier, query])
+
+
+# Codex round 1 (PR #200): typographic apostrophes and names with letters outside A to Z.
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "I’m Sarah, can I take a pushchair on Lisbon trams?",
+        "I'm José, can I take a pushchair on Lisbon trams?",
+        "I’m Zoë, can I take a pushchair on Lisbon trams?",
+        "My name’s Siobhán, can I take a pushchair on Lisbon trams?",
+        "i’m łukasz, can i take a pushchair on lisbon trams?",
+        "This is Anne-Marie, can I take a pushchair on Lisbon trams?",
+        "I’m O’Neill, can I take a pushchair on Lisbon trams?",
+    ],
+)
+def test_a_first_message_with_a_unicode_name_or_curly_apostrophe_is_caught(message: str) -> None:
+    assert "name" in found(message, EMPTY, [message])
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("I’m Sarah, Lisbon please", "Does Sarah need a visa for Lisbon?"),
+        ("I'm José", "Can José ride the Lisbon trams?"),
+        ("my name is Zoë", "Does Zoë need a visa for Lisbon?"),
+        ("Call me Siobhán", "Is Lisbon good for Siobhán?"),
+        ("This is Łukasz", "Can Łukasz surf in Lisbon?"),
+        ("Travelling with Anne-Marie", "Does Anne-Marie need a visa for Lisbon?"),
+        ("Going with O’Neill", "Can O’Neill ride the trams?"),
+        ("going with josé and zoë", "Can Zoë surf in Lisbon?"),
+        ("I’m Fred", "Would Fred like Porto?"),
+    ],
+)
+def test_a_unicode_name_given_earlier_is_caught(earlier: str, query: str) -> None:
+    assert "name" in found(query, EMPTY, [earlier, query])
