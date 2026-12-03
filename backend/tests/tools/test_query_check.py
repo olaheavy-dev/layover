@@ -549,3 +549,25 @@ def test_a_companion_after_compare_is_caught_in_the_first_message() -> None:
 def test_a_companion_after_compare_is_remembered_for_later_queries() -> None:
     query = "Is Sarah allowed on the tram?"
     assert "name" in found(query, EMPTY, [CODEX_3, query])
+
+
+# Review of the Codex round 3 fix: other ways a traveller names a companion.
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("travelling with my wife Sarah", "Is Sarah allowed on the tram?"),
+        ("Sarah and I are going to Lisbon", "Is Sarah allowed on the tram?"),
+        ("me and Sarah are going", "Is Sarah allowed on the tram?"),
+        ("with (Sarah)", "Is Sarah allowed on the tram?"),
+        ("with—Sarah", "Is Sarah allowed on the tram?"),
+        ("travelling with: Sarah", "Is Sarah allowed on the tram?"),
+        ("with Dr Sarah Jones", "Is Sarah allowed on the tram?"),
+        ("with Dr Sarah Jones", "Is Jones allowed on the tram?"),
+        ("with Mr. Smith", "Is Smith allowed on the tram?"),
+        ("I'm Sarah Jones", "Is Jones allowed on the tram?"),
+    ],
+)
+def test_more_ways_of_naming_a_companion_are_caught(earlier: str, query: str) -> None:
+    assert "name" in found(query, EMPTY, [earlier, query])

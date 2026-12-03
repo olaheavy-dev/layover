@@ -191,14 +191,30 @@ _NOT_NAMES = _words(
 # followed by so many ordinary nouns; a capitalised word after "with" always counts.
 # A name: a letter in any alphabet ("José", "Łukasz"), then letters, hyphens or apostrophes.
 _WORD = r"([^\W\d_](?:[^\W\d_]|['-])*)"
-# A name may be quoted: I'm "Sarah", I'm «Sarah».
-_QUOTE = "[\"\u201c\u201e\u00ab']?"
+# A name may be quoted or bracketed, or follow a colon or a dash: I'm "Sarah", with (Sarah),
+# with: Sarah, with—Sarah. A title before it is passed over: with Dr Sarah Jones, with Mr. Smith.
+_GAP = r"(?:\s+|\s*[:\u2014\u2013]\s*)"
+_QUOTE = "[\"\u201c\u201e\u00ab'(\\[]?"
+_TITLE = r"(?:(?:dr|mr|mrs|ms|miss|mx|prof|sir|dame)\.?\s+)?"
 _NAME_ANY_CASE = re.compile(
-    rf"\b(?:my name is|my name's|name's|call me)\s+{_QUOTE}{_WORD}", re.IGNORECASE
+    rf"\b(?:my name is|my name's|name's|call me){_GAP}{_QUOTE}{_TITLE}{_WORD}", re.IGNORECASE
 )
-_NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am)\s+{_QUOTE}{_WORD}", re.IGNORECASE)
-# After "with" and "this is" the word must start with a capital (checked in `_names_given`).
-_NAME_CAPITAL = re.compile(rf"\b(?:with|this is)\s+{_QUOTE}{_WORD}", re.IGNORECASE)
+_NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am){_GAP}{_QUOTE}{_TITLE}{_WORD}", re.IGNORECASE)
+# After "with", "this is", "my wife" (any party word) and in "Sarah and I", "me and Sarah" the
+# word must start with a capital (checked in `_names_given`). Every capitalised word after "with"
+# counts, even after "happy with" or "compare ... with": "go with Lisbon" and "go with Tom" look
+# the same, so the check refuses when unsure (owner, 3 Dec 2026: "A: tighten and refuse more
+# (Recommended)"; register). Over-refusal: #197.
+_NAME_CAPITAL = re.compile(
+    rf"\b(?:with|this is|me and){_GAP}{_QUOTE}{_TITLE}{_WORD}", re.IGNORECASE
+)
+_NAME_PARTY = re.compile(
+    rf"\b(?:my|our)\s+(?:{'|'.join(sorted(_PARTY_WORDS))}){_GAP}{_QUOTE}{_TITLE}{_WORD}",
+    re.IGNORECASE,
+)
+_NAME_BEFORE_I = re.compile(rf"{_WORD}\s+and\s+(?:[Ii]|me)\b")
+# A capitalised word straight after a name is a surname: "Sarah Jones".
+_SURNAME = re.compile(rf"^\s+{_WORD}")
 _NAME_PAIR = re.compile(rf"\bwith\s+{_WORD}\s+(?:and|&)\s+{_WORD}", re.IGNORECASE)
 _NAME_AND = re.compile(rf"^\s*(?:,|and|&)\s+{_WORD}")
 
@@ -249,28 +265,31 @@ def _name(word: str) -> set[str]:
     return {p for p in parts if len(p) >= 2 and p not in _NOT_NAMES}
 
 
-# Every capitalised word after "with" counts as a name, even after "happy with" or "compare ...
-# with": "go with Lisbon" and "go with Tom" look the same, so the check refuses when unsure (owner,
-# 3 Dec 2026: "A: tighten and refuse more (Recommended)"; register). Over-refusal: #197.
-
-
 def _names_given(text: str) -> set[str]:
-    """Names in one message: the word after "I'm", "my name is", "call me" or "with", and any more
-    joined by "and" or a comma ("with Tom and Ana")."""
+    """Names in one message: the word after "I'm", "my name is", "call me", "with", "this is",
+    "me and" or "my <party word>" ("my wife Sarah"), the word before "and I", any more joined by
+    "and" or a comma ("with Tom and Ana"), and a capitalised word straight after a name (a
+    surname)."""
     text = _invisible_removed(text).translate(_APOSTROPHES)
     names: set[str] = set()
     for pair in _NAME_PAIR.finditer(text):
         names |= _name(pair.group(1)) | _name(pair.group(2))
-    for pattern in (_NAME_ANY_CASE, _NAME_IDENTITY, _NAME_CAPITAL):
+    for before in _NAME_BEFORE_I.finditer(text):
+        if before.group(1)[:1].isupper():
+            names |= _name(before.group(1))
+    for pattern in (_NAME_ANY_CASE, _NAME_IDENTITY, _NAME_CAPITAL, _NAME_PARTY):
         for match in pattern.finditer(text):
             word = match.group(1)
-            if pattern is _NAME_CAPITAL and not word[:1].isupper():
+            if pattern in (_NAME_CAPITAL, _NAME_PARTY) and not word[:1].isupper():
                 continue
             found = _name(word)
             if not found:
                 continue
             names |= found
             rest = text[match.end() :]
+            while (surname := _SURNAME.match(rest)) and surname.group(1)[:1].isupper():
+                names |= _name(surname.group(1))
+                rest = rest[surname.end() :]
             while (more := _NAME_AND.match(rest)) and (extra := _name(more.group(1))):
                 names |= extra
                 rest = rest[more.end() :]
