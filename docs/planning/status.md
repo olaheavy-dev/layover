@@ -12,6 +12,8 @@ The build order is in [01 §4](../product/01-research-and-direction.md#4-build-o
 
 FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stays on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
 
+Dependency updates on 3 Dec 2026 (Dependabot): `types-pyyaml` 6.0.12.20261122 (#196); the backend's patch group, `langchain-anthropic` 1.7.13, `langchain-core` 1.8.5, `langsmith` 0.16.2 and `boto3` 1.44.12 (#195); the app host's `@types/node` 26.6.11 (#192); the zizmor pre-commit hook 1.33.1 (#193); and five action pins (#194), including `zizmor-action` 0.9.2. Under the `0.x` rule that counts as a major update, so it had a Codex review and a `third-party.md` row; the workflow still pins the zizmor scanner at 1.31.1. The version rows in `third-party.md` were brought up to date afterwards.
+
 Dependency updates on 29 Nov 2026: seven action pins (#144, which replaced #122); the backend's minor and patch group (#150, which replaced #124), with `holidays` 0.109 recorded in `holidays_release.json` and its floor raised to `>=0.109`, and `langsmith` 0.16.0, whose release notes show no change the backend uses.
 
 Other dependency updates on 23 Nov 2026: tsx 4.23.15 (#99); langchain-core 1.8.1 and pytest-recording 0.15.0 (#102); the app host's TypeScript 7 and Node types 26 (#100). #101 and #103 were closed and held for #71, like #60.
