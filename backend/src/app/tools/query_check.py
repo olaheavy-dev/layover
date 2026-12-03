@@ -193,9 +193,9 @@ _NOT_NAMES = _words(
 _WORD = r"([^\W\d_](?:[^\W\d_]|['-])*)"
 # A name may be quoted or bracketed, or follow a colon or a dash: I'm "Sarah", with (Sarah),
 # with: Sarah, with—Sarah. A title before it is passed over: with Dr Sarah Jones, with Mr. Smith.
-_GAP = r"(?:\s+|\s*[:\u2014\u2013]\s*)"
+_GAP = r"(?:\s+|\s*[:,\u2014\u2013]\s*)"
 _QUOTE = "[\"\u201c\u201e\u00ab'(\\[]?"
-_TITLE = r"(?:(?:dr|mr|mrs|ms|miss|mx|prof|sir|dame)\.?\s+)?"
+_TITLE = r"(?:(?i:dr|mr|mrs|ms|miss|mx|prof|sir|dame)\.?\s+)?"
 _NAME_ANY_CASE = re.compile(
     rf"\b(?:my name is|my name's|name's|call me){_GAP}{_QUOTE}{_TITLE}{_WORD}", re.IGNORECASE
 )
@@ -206,17 +206,26 @@ _NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am){_GAP}{_QUOTE}{_TITLE}{_WORD}",
 # the same, so the check refuses when unsure (owner, 3 Dec 2026: "A: tighten and refuse more
 # (Recommended)"; register). Over-refusal: #197.
 _NAME_CAPITAL = re.compile(
-    rf"\b(?:with|this is|me and){_GAP}{_QUOTE}{_TITLE}{_WORD}", re.IGNORECASE
+    rf"\b(?:with|this is|me\s+(?:and|&)){_GAP}{_QUOTE}{_TITLE}{_WORD}", re.IGNORECASE
 )
 _NAME_PARTY = re.compile(
     rf"\b(?:my|our)\s+(?:{'|'.join(sorted(_PARTY_WORDS))}){_GAP}{_QUOTE}{_TITLE}{_WORD}",
     re.IGNORECASE,
 )
-_NAME_BEFORE_I = re.compile(rf"{_WORD}\s+and\s+(?:[Ii]|me)\b")
-# A capitalised word straight after a name is a surname: "Sarah Jones".
+_NAME_BEFORE_I = re.compile(rf"{_WORD}\s+(?:and|&)\s+(?:[Ii]|me)\b")
+# A capitalised word straight after a name is a surname: "Sarah Jones" (one at most).
 _SURNAME = re.compile(rf"^\s+{_WORD}")
+# Words that start a sentence or a question, never taken as a surname or as the name in "X and I"
+# ("Hi I'm Sarah Is it warm?", "Great and I love food"). They stay possible first names after
+# "I'm" or "with" (a "Will" or a "May" is real).
+_NOT_SURNAMES = _words(
+    "is are am was were be can could do does did will would should shall may might must have has "
+    "had what where when why how which who whom whose it i you we they he she this that there "
+    "yes no great ok okay well then now also so but hi hello hey thanks thank please and or if "
+    "just really maybe"
+)
 _NAME_PAIR = re.compile(rf"\bwith\s+{_WORD}\s+(?:and|&)\s+{_WORD}", re.IGNORECASE)
-_NAME_AND = re.compile(rf"^\s*(?:,|and|&)\s+{_WORD}")
+_NAME_AND = re.compile(rf"^\s*(?:,|and|&)\s+{_TITLE}{_WORD}")
 
 
 @dataclass(frozen=True)
@@ -275,8 +284,9 @@ def _names_given(text: str) -> set[str]:
     for pair in _NAME_PAIR.finditer(text):
         names |= _name(pair.group(1)) | _name(pair.group(2))
     for before in _NAME_BEFORE_I.finditer(text):
-        if before.group(1)[:1].isupper():
-            names |= _name(before.group(1))
+        word = before.group(1)
+        if word[:1].isupper() and _normalise(word) not in _NOT_SURNAMES:
+            names |= _name(word)
     for pattern in (_NAME_ANY_CASE, _NAME_IDENTITY, _NAME_CAPITAL, _NAME_PARTY):
         for match in pattern.finditer(text):
             word = match.group(1)
@@ -287,7 +297,12 @@ def _names_given(text: str) -> set[str]:
                 continue
             names |= found
             rest = text[match.end() :]
-            while (surname := _SURNAME.match(rest)) and surname.group(1)[:1].isupper():
+            surname = _SURNAME.match(rest)
+            if (
+                surname
+                and surname.group(1)[:1].isupper()
+                and _normalise(surname.group(1)) not in _NOT_SURNAMES
+            ):
                 names |= _name(surname.group(1))
                 rest = rest[surname.end() :]
             while (more := _NAME_AND.match(rest)) and (extra := _name(more.group(1))):

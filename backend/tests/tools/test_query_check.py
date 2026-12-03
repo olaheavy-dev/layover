@@ -571,3 +571,34 @@ def test_a_companion_after_compare_is_remembered_for_later_queries() -> None:
 )
 def test_more_ways_of_naming_a_companion_are_caught(earlier: str, query: str) -> None:
     assert "name" in found(query, EMPTY, [earlier, query])
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("Hi I'm Sarah Is it warm in Lisbon?", "Is it warm in Porto?"),
+        ("I am going with Tom Can I surf?", "Can I surf in Porto?"),
+        ("Great and I love food", "Great places to eat in Lisbon"),
+        ("Yes and I want trams", "Yes, which Lisbon trams are step-free?"),
+    ],
+)
+def test_question_and_common_words_are_never_taken_as_names(earlier: str, query: str) -> None:
+    assert "name" not in found(query, EMPTY, [earlier, query])
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("Sarah & I are going", "Is Sarah allowed on the tram?"),
+        ("me & Sarah are going", "Is Sarah allowed on the tram?"),
+        ("travelling with my wife, Sarah", "Is Sarah allowed on the tram?"),
+        ("with Sarah and Dr Tom", "Can Tom surf in Lisbon?"),
+    ],
+)
+def test_ampersands_commas_and_titles_after_and_are_caught(earlier: str, query: str) -> None:
+    assert "name" in found(query, EMPTY, [earlier, query])
+
+
+def test_a_companion_named_after_a_party_word_in_the_first_message_is_caught() -> None:
+    message = "Is Lisbon OK for my wife Sarah?"
+    assert "name" in found(message, EMPTY, [message])
