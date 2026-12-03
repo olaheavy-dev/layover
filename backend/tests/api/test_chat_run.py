@@ -566,3 +566,45 @@ async def test_an_empty_web_search_is_still_a_saved_reply(
     )
     assert events[-1].type == "RUN_FINISHED"
     assert said(events) == CANT_HELP_TEXT
+
+
+async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """The first message: the trip is kept with the traveller's message only, `trip_created` comes
+    before RUN_ERROR, and Try again on the trip searches again."""
+    asked: list[str] = []
+
+    async def raw(question: str) -> WebResults:
+        asked.append(question)
+        if len(asked) == 1:
+            return WebResults(
+                kind="web_results",
+                state="error",
+                question=question,
+                sources=[SourceLabel(status="unavailable", source="Tavily web search")],
+            )
+        return WebResults(kind="web_results", state="empty", question=question, sources=[])
+
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    text = "Can I take a pushchair on Lisbon trams?"
+    first = parse((await db_client.post("/v1/chat", json=body(text))).text)
+    types = [e.type for e in first]
+    assert types.index("CUSTOM") < types.index("RUN_ERROR") == len(types) - 1
+    [created] = [e for e in first if e.type == "CUSTOM"]
+    trip_id = created.value.trip_id
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
+    assert again[-1].type == "RUN_FINISHED"
+    assert asked == [text, text]
+
+
+async def test_without_a_tavily_key_web_questions_get_i_cant_help(
+    settings: Settings, db_client: httpx.AsyncClient, app: FastAPI
+) -> None:
+    """No key: the team has no search, so the answer is "I can't help with that yet", never a
+    run error that every Try again would repeat (and pay a classifier call for)."""
+    assert settings.tavily_api_key is None
+    assert app.state.team.search is None

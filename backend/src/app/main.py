@@ -49,8 +49,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # The checked web search (app/tools/query_check.py): Tavily's key from settings only. Layover's
     # MCP server (built in create_app) serves it, and the agents reach the server in process.
     app.state.web_search = WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
+    # With no Tavily key the team has no search: web questions get "I can't help with that yet",
+    # never a run error that each Try again would repeat (and pay a classifier call for).
     app.state.team = Team.on(
-        app.state.agent_models, server=app.state.mcp_server, search=app.state.web_search
+        app.state.agent_models,
+        server=app.state.mcp_server,
+        search=app.state.web_search if settings.tavily_api_key else None,
     )
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider

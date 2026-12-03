@@ -8,6 +8,16 @@
     },
     {
       "type": "SUBAGENT_STARTED",
+      "subagentRunId": "sample-sub-4",
+      "name": "classify",
+      "description": "Sorts your message"
+    },
+    {
+      "type": "SUBAGENT_FINISHED",
+      "subagentRunId": "sample-sub-4"
+    },
+    {
+      "type": "SUBAGENT_STARTED",
       "subagentRunId": "sample-sub-3",
       "name": "search",
       "description": "Searches the web for your question"
