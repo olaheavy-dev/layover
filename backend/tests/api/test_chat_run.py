@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
-from app.agents.supervisor import DECLINE_TEXT, REFUSED_TEXT, Team
+from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, REFUSED_TEXT, Team
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
@@ -30,9 +30,9 @@ from app.contract.chat import (
     TextMessageEnd,
     TextMessageStart,
 )
-from app.contract.common import MoneyValue
+from app.contract.common import MoneyValue, SourceLabel
 from app.contract.intent import Intent, IntentResult
-from app.contract.widgets.web_results import WebResults
+from app.contract.widgets.web_results import WebResult, WebResults
 from app.settings import Settings
 from app.tools.airports import Found, find_departure
 from app.tools.query_check import WebSearch
@@ -499,3 +499,70 @@ async def test_a_first_web_question_with_details_never_reaches_tavily(
     assert said(events) == REFUSED_TEXT
     assert asked == []
     assert events[-1].type == "RUN_FINISHED"
+
+
+async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Codex round 4 on #200: a Tavily timeout or error ends the run with RUN_ERROR and saves no
+    reply, so "Try again" (the same message ID) runs the search again."""
+    now = datetime(2026, 12, 3, 12, tzinfo=UTC)
+    label = SourceLabel(status="web_search", source="Tavily web search", captured_at=now)
+    answers = [
+        WebResults(
+            kind="web_results",
+            state="error",
+            question="q",
+            sources=[SourceLabel(status="unavailable", source="Tavily web search")],
+        ),
+        WebResults(
+            kind="web_results",
+            state="filled",
+            question="q",
+            retrieved_at=now,
+            results=[WebResult(title="T", url="https://example.org/t", quote="Q")],
+            sources=[label],
+        ),
+    ]
+    asked: list[str] = []
+
+    async def raw(question: str) -> WebResults:
+        asked.append(question)
+        return answers[len(asked) - 1]
+
+    trip_id = await create_trip(db_session)
+    await db_session.commit()
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    text = "Can I take a pushchair on Lisbon trams?"
+    first = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
+    assert first[-1].type == "RUN_ERROR"
+    assert not [e for e in first if e.type == "RUN_FINISHED"]
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
+    assert again[-1].type == "RUN_FINISHED"
+    assert asked == [text, text]
+    [snapshot] = [e for e in again if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.content.state == "filled"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_an_empty_web_search_is_still_a_saved_reply(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """INTENT-03: nothing usable is an answer, not a failure: "I can't help with that yet"."""
+
+    async def raw(question: str) -> WebResults:
+        return WebResults(kind="web_results", state="empty", question=question, sources=[])
+
+    trip_id = await create_trip(db_session)
+    await db_session.commit()
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Trams in Lisbon?"))).text
+    )
+    assert events[-1].type == "RUN_FINISHED"
+    assert said(events) == CANT_HELP_TEXT

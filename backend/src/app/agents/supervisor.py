@@ -18,7 +18,10 @@ The search step sends the traveller's message as the query, through the checked 
 (app/tools/query_check.py), with the trip bound on the server from `Turn.trip_id` (never a value a
 model gives). The chat run saves the message before any step runs, so the check sees it. A query
 holding trip details is refused, and the reply says why: the step does not ask a model to rewrite
-the question (the plan's other option), so no detail can slip through a rewrite.
+the question (the plan's other option), so no detail can slip through a rewrite. A failed search
+(Tavily timed out or answered with an error) raises `WebSearchFailed`, so the run ends with
+RUN_ERROR, nothing is saved, and "Try again" searches again; nothing usable found is a normal
+reply.
 
 The trip's state is loaded and saved by the caller (app/chat/run.py), never kept in the graph.
 """
@@ -163,6 +166,11 @@ def not_known(intent: Intent) -> Reply:
     return Reply(text, [widget])
 
 
+class WebSearchFailed(Exception):
+    """The web search failed (Tavily timed out or answered with an error): a retryable run
+    error, never a saved reply."""
+
+
 class Supervisor:
     def __init__(self, team: Team) -> None:
         self._team = team
@@ -232,8 +240,10 @@ class Supervisor:
         if answer.state == "filled":
             return Reply(WEB_TEXT, [answer])
         if answer.state == "error":
-            # The widget's error state says "I can't help with that yet", with Try again.
-            return Reply("", [answer])
+            # Tavily timed out or failed: nothing to answer with. The run fails, so the chat run
+            # sends RUN_ERROR and saves no reply, and "Try again" searches again (Codex round 4).
+            raise WebSearchFailed
+
         return Reply(CANT_HELP_TEXT)  # nothing usable: no widget (information architecture)
 
     async def _decline(self, routed: Routed) -> Reply:

@@ -23,6 +23,7 @@ from app.agents.supervisor import (
     Supervisor,
     Team,
     Turn,
+    WebSearchFailed,
 )
 from app.brief.state import BriefState, Extracted
 from app.contract.common import SourceLabel
@@ -250,12 +251,12 @@ async def test_nothing_usable_says_i_cant_help_with_no_widget() -> None:
     assert reply.widgets == []
 
 
-async def test_a_failed_search_shows_the_error_widget() -> None:
-    """The board's error state: the widget says "I can't help with that yet", with Try again."""
-    reply, _ = await search_run(Searches(web("error")), "Can I take a pushchair on trams?")
-    [widget] = reply.widgets
-    assert isinstance(widget, WebResults)
-    assert widget.state == "error"
+async def test_a_failed_search_ends_the_run_with_an_error() -> None:
+    """Codex round 4 on #200: a Tavily timeout or error is not a reply. It fails the run, so the
+    chat run sends RUN_ERROR and saves nothing, and the website's working Try again searches
+    again."""
+    with pytest.raises(WebSearchFailed):
+        await search_run(Searches(web("error")), "Can I take a pushchair on trams?")
 
 
 async def test_query_with_trip_details_is_rejected() -> None:
