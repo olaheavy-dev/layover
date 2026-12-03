@@ -409,3 +409,44 @@ def test_a_first_message_with_a_unicode_name_or_curly_apostrophe_is_caught(messa
 )
 def test_a_unicode_name_given_earlier_is_caught(earlier: str, query: str) -> None:
     assert "name" in found(query, EMPTY, [earlier, query])
+
+
+# Review of the Codex round 1 fix: comma chains after "with", characters that are not ASCII inside
+# names, names in other scripts, quoted names, more apostrophes, and no new over-refusal.
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("going with Tom, ana and bo", "Can ana surf in Lisbon?"),
+        ("I'm Anne\u2011Marie", "Can Anne\u2011Marie surf in Lisbon?"),
+        ("I'm Sa\u200brah", "Can Sarah ride the Lisbon trams?"),
+        ("I'm Sa\u00adrah", "Can Sarah ride the Lisbon trams?"),
+        ("I'm Sarah", "Can Sa\u200brah ride the Lisbon trams?"),
+        (
+            "I'm \u041c\u0430\u0440\u0438\u044f",
+            "Can \u041c\u0430\u0440\u0438\u044f ride the trams?",
+        ),
+        ("I'm \u9648\u4f1f", "Can \u9648\u4f1f ride the Lisbon trams?"),
+        ('I\'m "Sarah"', "Does Sarah need a visa for Lisbon?"),
+        ("I'm \u00abSarah\u00bb", "Does Sarah need a visa for Lisbon?"),
+        ("I\u201bm Sarah", "Does Sarah need a visa for Lisbon?"),
+        ("I\u02bbm Sarah", "Does Sarah need a visa for Lisbon?"),
+        ("I'm \u00d0or\u0111e", "Can \u0110or\u0111e surf in Lisbon?"),
+    ],
+)
+def test_harder_names_given_earlier_are_caught(earlier: str, query: str) -> None:
+    assert "name" in found(query, EMPTY, [earlier, query])
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("I'm half-Spanish", "Where is good Spanish food in Lisbon?"),
+        ("i'm wheelchair-bound", "Are Lisbon trams bound for Belem step-free?"),
+    ],
+)
+def test_a_lower_case_hyphenated_word_after_im_keeps_only_its_first_part(
+    earlier: str, query: str
+) -> None:
+    assert "name" not in found(query, EMPTY, [earlier, query])

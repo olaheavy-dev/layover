@@ -75,18 +75,33 @@ _FOLD = str.maketrans(
         "œ": "oe",
         "Œ": "OE",
         "\u0131": "i",  # dotless i
+        "\u00d0": "D",  # eth, which looks like Đ
+        "\u00f0": "d",
+        "\u00de": "Th",
+        "\u00fe": "th",
     }
 )
 # Typographic apostrophes (U+2019 and the like), written as "'" before names are read.
-_APOSTROPHES = str.maketrans(dict.fromkeys("\u2019\u2018\u02bc\u2032\u00b4\u0060\uff07", "'"))
+_APOSTROPHES = str.maketrans(
+    dict.fromkeys("\u2019\u2018\u201b\u02bc\u02bb\u2032\u00b4\u0060\uff07", "'")
+)
+
+
+def _invisible_removed(text: str) -> str:
+    """Without format characters (zero-width spaces, soft hyphens and the like), which can hide
+    inside a name."""
+    return "".join(c for c in text if unicodedata.category(c) != "Cf")
 
 
 def _normalise(text: str) -> str:
     """Lower case, no accents, one space between words ("Málaga's" is "malaga s", "Łukasz" is
-    "lukasz")."""
-    folded = unicodedata.normalize("NFKD", text.translate(_APOSTROPHES).translate(_FOLD))
-    folded = folded.encode("ascii", "ignore").decode("ascii")
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", folded.casefold()).split())
+    "lukasz"). Letters in other scripts are kept ("Мария" is "мария"); any other character
+    separates words. Text in a script written without spaces (Chinese, say) only matches as a
+    whole word."""
+    text = _invisible_removed(text).translate(_APOSTROPHES).translate(_FOLD)
+    decomposed = unicodedata.normalize("NFKD", text)
+    letters = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[\W_]+", " ", letters.casefold()).split())
 
 
 def _has_phrase(haystack: str, phrase: str) -> bool:
@@ -176,10 +191,14 @@ _NOT_NAMES = _words(
 # followed by so many ordinary nouns; a capitalised word after "with" always counts.
 # A name: a letter in any alphabet ("José", "Łukasz"), then letters, hyphens or apostrophes.
 _WORD = r"([^\W\d_](?:[^\W\d_]|['-])*)"
-_NAME_ANY_CASE = re.compile(rf"\b(?:my name is|my name's|name's|call me)\s+{_WORD}", re.IGNORECASE)
-_NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am)\s+{_WORD}", re.IGNORECASE)
+# A name may be quoted: I'm "Sarah", I'm «Sarah».
+_QUOTE = "[\"\u201c\u201e\u00ab']?"
+_NAME_ANY_CASE = re.compile(
+    rf"\b(?:my name is|my name's|name's|call me)\s+{_QUOTE}{_WORD}", re.IGNORECASE
+)
+_NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am)\s+{_QUOTE}{_WORD}", re.IGNORECASE)
 # After "with" and "this is" the word must start with a capital (checked in `_names_given`).
-_NAME_CAPITAL = re.compile(rf"\b(?:with|this is)\s+{_WORD}", re.IGNORECASE)
+_NAME_CAPITAL = re.compile(rf"\b(?:with|this is)\s+{_QUOTE}{_WORD}", re.IGNORECASE)
 _NAME_PAIR = re.compile(rf"\bwith\s+{_WORD}\s+(?:and|&)\s+{_WORD}", re.IGNORECASE)
 _NAME_AND = re.compile(rf"^\s*(?:,|and|&)\s+{_WORD}")
 # A word right after these in the query is the place being asked about, not a person.
@@ -223,6 +242,9 @@ def _name(word: str) -> set[str]:
     parts = _normalise(word).split()
     if not parts or parts[0] in _NOT_NAMES:
         return set()
+    # Only a capitalised word keeps every part: "half-Spanish" is "half", never "spanish".
+    if not word[:1].isupper():
+        parts = parts[:1]
     # "going", "interested": a lower-case word ending so is a verb; "Fred" or "Ahmed" is a name.
     if word[:1].islower() and parts[-1].endswith(("ing", "ed")):
         return set()
@@ -232,7 +254,7 @@ def _name(word: str) -> set[str]:
 def _names_given(text: str) -> set[str]:
     """Names in one message: the word after "I'm", "my name is", "call me" or "with", and any more
     joined by "and" or a comma ("with Tom and Ana")."""
-    text = text.translate(_APOSTROPHES)
+    text = _invisible_removed(text).translate(_APOSTROPHES)
     names: set[str] = set()
     for first, second in _NAME_PAIR.findall(text):
         names |= _name(first) | _name(second)
@@ -247,8 +269,6 @@ def _names_given(text: str) -> set[str]:
             names |= found
             rest = text[match.end() :]
             while (more := _NAME_AND.match(rest)) and (extra := _name(more.group(1))):
-                if not more.group(1)[:1].isupper() and pattern is _NAME_CAPITAL:
-                    break
                 names |= extra
                 rest = rest[more.end() :]
     return names
