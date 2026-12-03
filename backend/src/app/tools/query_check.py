@@ -74,10 +74,10 @@ _FOLD = str.maketrans(
         "Æ": "AE",
         "œ": "oe",
         "Œ": "OE",
-        "ı": "i",
+        "\u0131": "i",  # dotless i
     }
 )
-# Typographic apostrophes, written as "'" before names are read ("I’m" is "I'm").
+# Typographic apostrophes (U+2019 and the like), written as "'" before names are read.
 _APOSTROPHES = str.maketrans(dict.fromkeys("\u2019\u2018\u02bc\u2032\u00b4\u0060\uff07", "'"))
 
 
