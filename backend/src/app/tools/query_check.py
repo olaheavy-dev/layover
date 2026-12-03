@@ -201,8 +201,6 @@ _NAME_IDENTITY = re.compile(rf"\b(?:i'?m|im|i am)\s+{_QUOTE}{_WORD}", re.IGNOREC
 _NAME_CAPITAL = re.compile(rf"\b(?:with|this is)\s+{_QUOTE}{_WORD}", re.IGNORECASE)
 _NAME_PAIR = re.compile(rf"\bwith\s+{_WORD}\s+(?:and|&)\s+{_WORD}", re.IGNORECASE)
 _NAME_AND = re.compile(rf"^\s*(?:,|and|&)\s+{_WORD}")
-# A word right after these in the query is the place being asked about, not a person.
-_PLACE_BEFORE = frozenset(["in", "to", "at", "near", "around", "visit", "visiting"])
 
 
 @dataclass(frozen=True)
@@ -335,9 +333,11 @@ def trip_details_in(query: str, brief: BriefState, traveller_messages: Sequence[
             found.add(detail)
 
     names = set().union(*(_names_given(m) for m in [*traveller_messages, query]))
-    tokens = text.split()
-    places = {tokens[i + 1] for i, t in enumerate(tokens[:-1]) if t in _PLACE_BEFORE}
-    if any(name in words and name not in places for name in names):
+    # A name the traveller gave is refused wherever it stands in the query, whatever word comes
+    # before it ("accessible to Sarah"). The check never guesses names from capitalised words in
+    # the query, so places need no exception. A traveller called Florence asking about Florence is
+    # refused: the safe failure, as over-refusal is allowed under INTENT-05 (Codex round 2).
+    if names & words:
         found.add("name")
     return [d for d in ORDER if d in found]
 

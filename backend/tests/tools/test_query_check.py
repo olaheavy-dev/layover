@@ -131,7 +131,7 @@ def test_saved_brief_values_are_found_even_when_the_messages_are_gone() -> None:
 
 def test_names_are_caught() -> None:
     """A name the traveller gave, after "I'm", "my name is", "call me" or "with", is found in a
-    later query, whoever's it is; the place being asked about is not a name."""
+    later query, whoever's it is; a place the traveller never gave as a name is not one."""
     messages = [
         "Hi, I'm Sarah and I'd like a trip",
         "my name is priya actually",
@@ -450,3 +450,58 @@ def test_a_lower_case_hyphenated_word_after_im_keeps_only_its_first_part(
     earlier: str, query: str
 ) -> None:
     assert "name" not in found(query, EMPTY, [earlier, query])
+
+
+# Codex round 2 (PR #200): a name the traveller gave is refused wherever it stands in the query,
+# whatever word comes before it.
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Are Lisbon trams accessible to Sarah?",
+        "Is there a museum in Lisbon Sarah would like?",
+        "What is there to do in Lisbon for Sarah?",
+        "Are the Lisbon trams near Sarah's hotel?",
+        "Is Lisbon fun at night with Sarah?",
+        "Can a pushchair go on the tram from Sarah's hotel?",
+        "Which Lisbon sights suit Sarah?",
+    ],
+)
+def test_a_known_name_after_a_preposition_is_caught(query: str) -> None:
+    assert "name" in found(query, EMPTY, ["I'm Sarah", query])
+
+
+def test_a_known_name_given_two_messages_earlier_is_caught_after_to() -> None:
+    query = "Are Lisbon trams accessible to Sarah?"
+    messages = ["I'm Sarah", "Somewhere warm please", query]
+    assert "name" in found(query, EMPTY, messages)
+
+
+def test_a_first_message_name_after_to_is_caught() -> None:
+    message = "I'm Sarah, are Lisbon trams accessible to Sarah?"
+    assert "name" in found(message, EMPTY, [message])
+
+
+@pytest.mark.parametrize(
+    ("earlier", "query"),
+    [
+        ("I'm Jos\u00e9", "Are Lisbon trams accessible to Jos\u00e9?"),
+        ("I\u2019m O\u2019Neill", "Is Lisbon easy to get around in for O\u2019Neill?"),
+    ],
+)
+def test_an_accented_or_curly_name_after_a_preposition_is_caught(earlier: str, query: str) -> None:
+    assert "name" in found(query, EMPTY, [earlier, query])
+
+
+def test_a_traveller_named_like_the_place_is_refused() -> None:
+    """The safe failure: a traveller called Florence asking about Florence is refused, because a
+    known name is never let through (over-refusal is allowed under INTENT-05)."""
+    query = "Is it warm in Florence in winter?"
+    assert "name" in found(query, EMPTY, ["I'm Florence", query])
+
+
+def test_places_after_prepositions_pass_when_no_known_name_matches() -> None:
+    query = "Are Lisbon trams accessible to wheelchairs?"
+    assert found(query, EMPTY, ["I'm Sarah", query]) == []
+    assert "name" not in found("Is it warm in Lisbon in winter?", EMPTY, ["I'm Sarah"])
