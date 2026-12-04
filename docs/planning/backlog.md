@@ -42,8 +42,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 2 | `noticed` in the fix for #140; template candidate |
 | 80 | #147 | `tools/__pycache__/` is not git-ignored | Build 2 | `noticed` while building #139; carry with #143 |
 | 81 | #149 | Upstream the proxy's own timer (#133) to house-template-nextjs | Build 2 | `noticed` in the fix for #133; template candidate |
-| 86 | #157 | Build 2 PR D: web search and MCP | Build 2 | Plan Tasks 15 to 17; in review (label decided: [0017](../decisions/0017-web-search-label.md)); closes #83 too |
-| 87 | #158 | Build 2 PR E: join, baseline and evaluations | Build 2 | Plan Tasks 18 to 21; after #157 (#156 merged in #187); the baseline reaches the tools through Layover's MCP server (`app/llm/maf/mcp.py`) and binds the trip with `bind_trip` |
+| 87 | #158 | Build 2 PR E: join, baseline and evaluations | Build 2 | Plan Tasks 18 to 21; #157 merged in #200 (#156 in #187); the baseline reaches the tools through Layover's MCP server (`app/llm/maf/mcp.py`) and binds the trip with `bind_trip` |
 | 88 | #160 | Template: keep IDs out of problem instances, error logs and spans | Build 2 | `noticed` in #154; template candidate |
 | 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 2 | `noticed` in #154; template candidate; point (4) fixed with #170 |
 | 90 | #162 | Trip store: test a concurrent resend with the same client message ID, with a barrier forcing overlap | Build 2 | `noticed` in #154 (Task 4's review) |
@@ -60,7 +59,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 103 | #186 | Edit the brief in place in the chat | Build 2 | `noticed` in PR C (#156) |
 | 104 | #197 | Web search refuses clean questions that name a month or a number | Build 2 | `noticed` in PR D (#157); measure in PR E's evaluations first |
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
-| 106 | #199 | Web search check: health and contact details are not looked for | Build 2 | `noticed` in PR D's pre-push review (#157); your decision |
+| 106 | #199 | Web search check: health and contact details are not looked for | Build 2 | `noticed` in PR D's pre-push review (#157); decided 4 Dec 2026: refuse both (register) |
 | 107 | #202 | Weigh building web-search queries from the place and a fixed topic, not the traveller's words | Build 2 | `noticed` in Codex round 3 on #200 (option B); measure refusals in PR E first |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 2 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
