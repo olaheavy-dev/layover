@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 4 Dec 2026, end-of-session update. Build step 2's PR D (#157) merged in #200 after six Codex rounds; five Dependabot updates (#192 to #196) and a docs PR for their version rows (#201) merged on 3 Dec 2026. The 1 Dec 2026 update covered the third ticket batch (PR B in #189, PR C in #187) and the security fixes #188 and #190.
+Last updated: 4 Dec 2026: decision 0018 (Bypass mode for the agent sandbox) opened, merge approved by the owner ("merge them"); the infrastructure rebuild follows in the private infrastructure repository. Before that, 4 Dec 2026, end-of-session update. Build step 2's PR D (#157) merged in #200 after six Codex rounds; five Dependabot updates (#192 to #196) and a docs PR for their version rows (#201) merged on 3 Dec 2026. The 1 Dec 2026 update covered the third ticket batch (PR B in #189, PR C in #187) and the security fixes #188 and #190.
 
 ## Stage
 
@@ -26,6 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+- **Bypass mode for the agent sandbox** (decision [0018](../decisions/0018-sandbox-bypass-mode.md), 4 Dec 2026): `.claude/settings.json` no longer switches Bypass off, and only `gh api` deletes ask. Owner-only merge (`.claude/settings.json`).
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)

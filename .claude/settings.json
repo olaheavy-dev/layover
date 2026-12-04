@@ -35,8 +35,18 @@
       "Bash(gh api graphql *)"
     ],
     "ask": [
-      "Bash(gh api -X *)",
-      "Bash(gh api --method *)",
+      "Bash(gh api -X DELETE*)",
+      "Bash(gh api -XDELETE*)",
+      "Bash(gh api --method DELETE*)",
+      "Bash(gh api --method=DELETE*)",
+      "Bash(gh api * -X DELETE*)",
+      "Bash(gh api * --method DELETE*)",
+      "Bash(gh api * -XDELETE*)",
+      "Bash(gh api * --method=DELETE*)",
+      "Bash(gh api -X delete*)",
+      "Bash(gh api --method delete*)",
+      "Bash(gh api * -X delete*)",
+      "Bash(gh api * --method delete*)",
       "Bash(gh repo edit *)",
       "Bash(make repo-settings)",
       "Bash(copier *)",
@@ -57,8 +67,7 @@
       "Read(./secrets/**)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)"
-    ],
-    "disableBypassPermissionsMode": "disable"
+    ]
   },
   "hooks": {
     "PreToolUse": [
