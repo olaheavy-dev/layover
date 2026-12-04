@@ -631,13 +631,46 @@ def test_a_stay_of_a_month_is_found() -> None:
         "If we spend 10 days in Lisbon, are trams easy?",
         "Lisbon trams on a 3-night break",
         "Lisbon trams for a fortnight",
-        "Lisbon trams over Easter",
         "Lisbon trams for one day",
+        # Review of the round 5 fix: abbreviations, joined-up words, vague and other-language stays.
+        "Lisbon trams for a wk",
+        "Lisbon trams for a few mths",
+        "Lisbon trams for a couple of yrs",
+        "Lisbon trams for a wkend",
+        "Lisbon trams for a weeklong trip",
+        "Lisbon trams for a monthlong stay",
+        "Lisbon trams for a midweek break",
+        "Lisbon trams for a daytrip",
+        "Lisbon trams for an overnighter",
+        "Lisbon trams for a few hours",
+        "Lisbon trams for a decade",
+        "Lisbon trams for a semester",
+        "Lisbon trams on a sabbatical",
+        "Lisbon trams on an extended stay",
+        "Lisbon trams on a short break",
+        "Lisbon trams on a city break",
+        "Lisbon trams for a season",
+        "Lisbon trams for a while",
+        "Lisbon trams for ages",
+        "Lisbon trams on a staycation",
+        "Lisbon trams for a gap year",
+        "Lisbon trams for una semana",
+        "Lisbon trams pendant un mois",
+        "Lisbon trams am Wochenende",
+        "Lisbon trams for uma quinzena",
     ],
 )
 def test_a_stay_length_in_any_unit_or_form_is_found(query: str) -> None:
-    details = found(query)
-    assert {"nights", "date"} & set(details), details
+    assert "nights" in found(query)
+
+
+def test_a_holiday_period_is_a_date() -> None:
+    assert "date" in found("Lisbon trams over Easter")
+
+
+def test_a_single_unit_word_is_refused_by_choice() -> None:
+    """Over-refusal accepted (owner: "A: tighten and refuse more (Recommended)"; #197)."""
+    assert found("Is Lisbon busy at night?") == ["nights"]
 
 
 async def test_web_search_never_calls_tavily_for_a_month_long_stay(

@@ -154,7 +154,28 @@ _BEFORE_MAY = _words(
 # "A: tighten and refuse more (Recommended)"; Codex round 5 on #200; over-refusal: #197).
 _DURATION_WORDS = _words(
     "night nights nightly overnight day days daily week weeks weekly weekend weekends fortnight "
-    "fortnights fortnightly month months monthly year years yearly"
+    "fortnights fortnightly month months monthly year years yearly wk wks wkend wkends mth mths "
+    "mo mos yr yrs hr hrs hour hours nt nts decade decades semester semesters term terms "
+    "sabbatical sabbaticals season seasons staycation staycations ages "
+    # The common words in Portuguese, Spanish, French and German.
+    "semana semanas mes meses mois quinzena quinzenas quincena quincenas noite noites noche "
+    "noches nuit nuits dia dias jour jours ano anos woche wochen wochenende monat monate nacht "
+    "nachte jahr jahre"
+)
+# Joined-up and prefixed forms: "weeklong", "monthlong", "midweek", "daytrip", "overnighter".
+# ("nightlife" and "daylight" are refused too: the safe failure.)
+_DURATION_STEM = re.compile(
+    r"^(?:mid|half|long|over)?(?:night|day|week|wk|fortnight|month|mth|year|yr|hour|hr)"
+)
+_DURATION_PHRASES = (
+    "a while",
+    "extended stay",
+    "long stay",
+    "short stay",
+    "short break",
+    "city break",
+    "mini break",
+    "weekend break",
 )
 _PARTY_WORDS = _words(
     "kids kid children child toddler toddlers baby babies infant infants teenager teenagers "
@@ -354,7 +375,11 @@ def trip_details_in(query: str, brief: BriefState, traveller_messages: Sequence[
         or _is_month_may(query)
     ):
         found.add("date")
-    if words & _DURATION_WORDS:
+    if (
+        words & _DURATION_WORDS
+        or any(_DURATION_STEM.match(w) for w in words)
+        or any(_has_phrase(text, p) for p in _DURATION_PHRASES)
+    ):
         found.add("nights")
     if words & _PARTY_WORDS or _PARTY_PHRASES.search(text):
         found.add("party")
