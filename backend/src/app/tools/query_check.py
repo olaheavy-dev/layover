@@ -148,17 +148,13 @@ _BEFORE_MAY = _words(
     "in on of during early late mid until till through by since from before after next this "
     "last end"
 )
-_NIGHTS = (
-    "fortnight",
-    "a week",
-    "one week",
-    "weeks",
-    "weekend",
-    "a night",
-    "one night",
-    "per night",
-    "nights",
-    "overnight",
+# How long they stay: any unit of time, alone or with a number in digits or words ("a month",
+# "1.5 months", "a couple of weeks", "a month-long stay", "two-week trip", "a long weekend").
+# One unit word is enough: "Is Lisbon busy at night?" is refused too, the safe failure (owner,
+# "A: tighten and refuse more (Recommended)"; Codex round 5 on #200; over-refusal: #197).
+_DURATION_WORDS = _words(
+    "night nights nightly overnight day days daily week weeks weekly weekend weekends fortnight "
+    "fortnights fortnightly month months monthly year years yearly"
 )
 _PARTY_WORDS = _words(
     "kids kid children child toddler toddlers baby babies infant infants teenager teenagers "
@@ -358,7 +354,7 @@ def trip_details_in(query: str, brief: BriefState, traveller_messages: Sequence[
         or _is_month_may(query)
     ):
         found.add("date")
-    if any(_has_phrase(text, p) for p in _NIGHTS):
+    if words & _DURATION_WORDS:
         found.add("nights")
     if words & _PARTY_WORDS or _PARTY_PHRASES.search(text):
         found.add("party")

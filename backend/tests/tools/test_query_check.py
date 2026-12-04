@@ -602,3 +602,63 @@ def test_ampersands_commas_and_titles_after_and_are_caught(earlier: str, query: 
 def test_a_companion_named_after_a_party_word_in_the_first_message_is_caught() -> None:
     message = "Is Lisbon OK for my wife Sarah?"
     assert "name" in found(message, EMPTY, [message])
+
+
+# Codex round 5 (PR #200): a stay length in any unit, in digits or words, is a trip detail.
+
+CODEX_5 = "Can I take a pushchair on Lisbon trams while staying for a month?"
+
+
+def test_a_stay_of_a_month_is_found() -> None:
+    assert "nights" in found(CODEX_5)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Lisbon trams for a month and a half",
+        "Lisbon trams for 1.5 months",
+        "Lisbon trams for half a month",
+        "Lisbon trams for a couple of weeks",
+        "Lisbon trams for a few days",
+        "Lisbon trams for several nights",
+        "Lisbon trams for two years",
+        "Lisbon trams for a year",
+        "Lisbon trams on a long weekend",
+        "Lisbon trams at the weekend",
+        "Lisbon trams on a month-long stay",
+        "Lisbon trams on a two-week trip",
+        "If we spend 10 days in Lisbon, are trams easy?",
+        "Lisbon trams on a 3-night break",
+        "Lisbon trams for a fortnight",
+        "Lisbon trams over Easter",
+        "Lisbon trams for one day",
+    ],
+)
+def test_a_stay_length_in_any_unit_or_form_is_found(query: str) -> None:
+    details = found(query)
+    assert {"nights", "date"} & set(details), details
+
+
+async def test_web_search_never_calls_tavily_for_a_month_long_stay(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    trip_id = await a_trip(db_session, CODEX_5)
+    raw = Raw()
+    with bind_trip(trip_id):
+        answer = await WebSearch(sessions, raw)(CODEX_5)
+    assert isinstance(answer, SearchRefused)
+    assert "nights" in answer.details
+    assert raw.questions == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Can I take a pushchair on Lisbon trams?",
+        "Are Lisbon trams step-free?",
+        "Do Lisbon trams take contactless cards?",
+    ],
+)
+def test_clean_questions_with_no_stay_length_still_pass(query: str) -> None:
+    assert found(query) == []
