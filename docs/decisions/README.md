@@ -20,9 +20,10 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0012](0012-agent-team.md) | Agent design: a team of agents, measured against a single-agent baseline | Accepted; built with MAF (0013) |
 | [0013](0013-microsoft-agent-framework.md) | Agent framework: Microsoft Agent Framework, in Python | Accepted |
 | [0014](0014-hosting-and-database.md) | Hosting: a shared DigitalOcean server in London, with the database in Neon | Accepted |
-| [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted |
+| [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted; point 1 amended by 0018 |
 | [0016](0016-langsmith-check-at-first-use.md) | The LangSmith check happens before Layover first sends anything to LangSmith | Accepted |
 | [0017](0017-web-search-label.md) | A fifth source label, Web search, for web search results | Accepted |
+| [0018](0018-sandbox-bypass-mode.md) | Bypass mode allowed, and only `gh api` deletes ask | Accepted; amends 0015 point 1 |
 
 ## Register
 
