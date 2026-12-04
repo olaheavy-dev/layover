@@ -15,6 +15,7 @@ from app.contract.widgets import (
     FareCard,
     Widget,
 )
+from app.contract.widgets.web_results import WebResults, upgrade_stored_widget
 
 EXPECTED_KINDS = (
     "brief_summary",
@@ -825,3 +826,51 @@ def test_choices_allows_only_filled_and_loading(state: str) -> None:
     with pytest.raises(ValidationError):
         adapter.validate_python(_choices(**over))
     adapter.validate_python(_choices(state="loading"))
+
+
+# WIDGET-15 and decision 0017: web results are labelled Web search, never Live or Cached.
+_WEB = {
+    "kind": "web_results",
+    "state": "filled",
+    "question": "Can I take a pushchair on Lisbon trams?",
+    "retrieved_at": "2026-11-18T09:00:00Z",
+    "results": [{"title": "T", "url": "https://example.org/a", "quote": "Q"}],
+}
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        {"status": "live", "source": "Tavily web search"},
+        {"status": "cached", "source": "Tavily web search", "captured_at": "2026-11-18T09:00:00Z"},
+        {"status": "fallback", "source": "Tavily web search"},
+    ],
+)
+def test_web_results_are_never_live_cached_or_fallback(label: dict[str, str]) -> None:
+    with pytest.raises(ValidationError, match="Web search"):
+        WebResults.model_validate({**_WEB, "sources": [label]})
+
+
+def test_web_results_take_the_web_search_label() -> None:
+    label = {
+        "status": "web_search",
+        "source": "Tavily web search",
+        "captured_at": "2026-11-18T09:00:00Z",
+    }
+    assert WebResults.model_validate({**_WEB, "sources": [label]}).sources[0].status == "web_search"
+
+
+def test_an_old_web_results_label_is_read_as_web_search() -> None:
+    """Trips saved before decision 0017 hold `live` on their web results (the sample runs saved
+    them); they are read as Web search, so they still load."""
+    source = {
+        "status": "live",
+        "source": "Tavily web search",
+        "captured_at": "2026-11-18T09:00:00Z",
+    }
+    old: dict[str, Any] = {**_WEB, "sources": [source]}
+    upgraded = upgrade_stored_widget(old)
+    assert WebResults.model_validate(upgraded).sources[0].status == "web_search"
+    assert source["status"] == "live"  # the stored value is not changed in place
+    other = {"kind": "fare_card", "sources": [{"status": "live", "source": "X"}]}
+    assert upgrade_stored_widget(other) is other

@@ -1,0 +1,87 @@
+"""Layover's own MCP server (build plan 2, Task 17; decisions 0009 and 0013).
+
+One server serves Layover's tools to any MCP client:
+
+- `find_departure(place)`: the UK departure lookup (app/tools/airports.py), as data;
+- `web_search(query)`: the checked web search (app/tools/query_check.py). The check runs inside
+  it, against the trip the server bound with `bind_trip` before the run; a client can't name a
+  trip (extra arguments are ignored), so a client with no bound trip is refused. `raw_search` is
+  never served.
+
+Keys come from settings only, through the search the server is built with; no tool takes a key,
+a link or a trip. Layover's agents connect in process (`mcp.Client(server)`, the MCP Python SDK
+2.3 README: https://github.com/modelcontextprotocol/python-sdk/blob/v2.3.0/README.md), through
+MAF's MCP tool (app/llm/maf/mcp.py); a task the client starts inside `bind_trip` sees the bound
+trip. The same server is served over streamable HTTP at `/mcp/` for local and test runs
+(`http_app`), stateless and with JSON replies, and closed in production (a 503 problem) like the
+chat routes until step 7's limits. An HTTP client has no bound trip, so its searches are refused.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+
+from mcp.server.mcpserver import MCPServer
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.contract.widgets.web_results import WebResults
+from app.problems import problem_response
+from app.tools.airports import DepartureAnswer, departure_answer
+from app.tools.query_check import SearchRefused
+
+TOOLS = ("find_departure", "web_search")
+RETRY_AFTER = {"Retry-After": "300"}
+
+SearchFn = Callable[[str], Awaitable[WebResults | SearchRefused]]
+
+
+def build_server(search: SearchFn) -> MCPServer:
+    server = MCPServer(
+        "layover",
+        instructions="Layover's tools: UK departure airports and a checked web search.",
+    )
+
+    @server.tool(name="find_departure")
+    def find_departure(place: str) -> DepartureAnswer:
+        """Check whether the traveller's words name a UK airport, a UK city's airports, a place
+        outside the UK, or nothing Layover knows. Returns the matching options from Layover's
+        airport data."""
+        return departure_answer(place)
+
+    @server.tool(name="web_search")
+    async def web_search(query: str) -> WebResults | SearchRefused:
+        """Search the web for one travel question. The query must hold no part of the trip:
+        no names, money, numbers, dates or months, stay length, who is going, UK airports or the
+        trip name. A query that does is refused and nothing is searched."""
+        return await search(query)
+
+    return server
+
+
+class ClosedInProduction:
+    """Answers every HTTP request with a 503 problem while APP_ENV is production (read per request,
+    as the chat routes do), and passes the rest to the MCP app."""
+
+    def __init__(self, app: ASGIApp, is_production: Callable[[], bool]) -> None:
+        self._app = app
+        self._is_production = is_production
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "lifespan" and self._is_production():
+            if scope["type"] != "http":
+                return  # nothing else is served; the connection is never accepted
+            response = problem_response(
+                503, detail="Layover's tools are not open yet.", headers=RETRY_AFTER
+            )
+            await response(scope, receive, send)
+            return
+        await self._app(scope, receive, send)
+
+
+def http_app(server: MCPServer, is_production: Callable[[], bool]) -> ASGIApp:
+    """The server over streamable HTTP, at the mount's root. The SDK's DNS rebinding protection
+    stays on (local host names only). Run `server.session_manager.run()` in the app's lifespan."""
+    inner = server.streamable_http_app(
+        streamable_http_path="/", stateless_http=True, json_response=True
+    )
+    return ClosedInProduction(inner, is_production)

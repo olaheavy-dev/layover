@@ -7,6 +7,7 @@ from datetime import date
 from typing import Any
 
 import pytest
+from mcp.server.mcpserver import MCPServer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import AgentModels, MonthlyBudgetExhausted, month_spend
@@ -97,7 +98,7 @@ async def test_the_classifier_checks_the_month_before_its_call(
 
 @pytest.mark.block_network
 async def test_the_brief_agent_checks_the_month_before_its_call(
-    models: AgentModels, db_session: AsyncSession
+    models: AgentModels, db_session: AsyncSession, server: MCPServer
 ) -> None:
     """Working: as above, 20,000,000 of 20,000,000 micro-USD used. Source: build plan 2."""
     from app.agents.brief import extract
@@ -105,7 +106,7 @@ async def test_the_brief_agent_checks_the_month_before_its_call(
 
     await spent(db_session, **{"2026-01-08": 20_000_000})
     with pytest.raises(MonthlyBudgetExhausted):
-        await extract("From Manchester", BriefState(), None, models=models)
+        await extract("From Manchester", BriefState(), None, models=models, server=server)
 
 
 async def test_the_month_and_the_day_come_from_one_snapshot(

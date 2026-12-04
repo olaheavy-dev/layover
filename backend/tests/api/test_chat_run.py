@@ -5,7 +5,8 @@ tests/agents/). Real database, real routes, real graph."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -18,10 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
-from app.agents.supervisor import DECLINE_TEXT, Team
+from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, REFUSED_TEXT, Team
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
-from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT
+from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
@@ -29,12 +30,14 @@ from app.contract.chat import (
     TextMessageEnd,
     TextMessageStart,
 )
-from app.contract.common import MoneyValue
+from app.contract.common import MoneyValue, SourceLabel
 from app.contract.intent import Intent, IntentResult
+from app.contract.widgets.web_results import WebResult, WebResults
 from app.settings import Settings
 from app.tools.airports import Found, find_departure
+from app.tools.query_check import WebSearch
 from app.trips.models import Trip
-from app.trips.store import create_trip, save_brief
+from app.trips.store import append_message, create_trip, save_brief
 
 pytestmark = pytest.mark.anyio
 
@@ -447,3 +450,161 @@ async def test_clearing_the_briefs_only_departure_is_saved(
     assert trip["departure"] is None
     assert trip["brief"]["origin"] is None
     assert trip["brief"]["when"] == "June"
+
+
+async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Task 15 step 2: web results saved before decision 0017 carry `live` (the sample runs saved
+    them). The trip still loads, and the label is read as Web search."""
+    trip_id = await create_trip(db_session)
+    old: dict[str, object] = {
+        "kind": "web_results",
+        "state": "filled",
+        "question": "Can I take a pushchair on Lisbon trams?",
+        "retrieved_at": "2026-11-18T09:00:00Z",
+        "results": [{"title": "T", "url": "https://example.org/a", "quote": "Q"}],
+        "sources": [
+            {"status": "live", "source": "Tavily web search", "captured_at": "2026-11-18T09:00:00Z"}
+        ],
+    }
+    await append_message(db_session, trip_id, "traveller", "Pushchairs on trams?", [], "m-0")
+    await append_message(
+        db_session, trip_id, "layover", "", [old], reply_to_client_message_id="m-0"
+    )
+    await db_session.commit()
+    response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    widget = response.json()["messages"][1]["widgets"][0]
+    assert widget["sources"][0]["status"] == "web_search"
+    # The chat run reads the same stored widget too (a "Try again" resends it).
+    assert [w.kind for w in valid_widgets([old])] == ["web_results"]
+
+
+async def test_a_first_web_question_with_details_never_reaches_tavily(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Review focus 5 through the real route: the first message is saved before the search step,
+    the tool loads it from the store, finds the details and never calls Tavily."""
+    asked: list[str] = []
+
+    async def raw(question: str) -> WebResults:
+        asked.append(question)
+        raise AssertionError("Tavily must not be called")
+
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    text = "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?"
+    events = parse((await db_client.post("/v1/chat", json=body(text))).text)
+    assert said(events) == REFUSED_TEXT
+    assert asked == []
+    assert events[-1].type == "RUN_FINISHED"
+
+
+async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Codex round 4 on #200: a Tavily timeout or error ends the run with RUN_ERROR and saves no
+    reply, so "Try again" (the same message ID) runs the search again."""
+    now = datetime(2026, 12, 3, 12, tzinfo=UTC)
+    label = SourceLabel(status="web_search", source="Tavily web search", captured_at=now)
+    answers = [
+        WebResults(
+            kind="web_results",
+            state="error",
+            question="q",
+            sources=[SourceLabel(status="unavailable", source="Tavily web search")],
+        ),
+        WebResults(
+            kind="web_results",
+            state="filled",
+            question="q",
+            retrieved_at=now,
+            results=[WebResult(title="T", url="https://example.org/t", quote="Q")],
+            sources=[label],
+        ),
+    ]
+    asked: list[str] = []
+
+    async def raw(question: str) -> WebResults:
+        asked.append(question)
+        return answers[len(asked) - 1]
+
+    trip_id = await create_trip(db_session)
+    await db_session.commit()
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    text = "Can I take a pushchair on Lisbon trams?"
+    first = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
+    assert first[-1].type == "RUN_ERROR"
+    assert not [e for e in first if e.type == "RUN_FINISHED"]
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
+    assert again[-1].type == "RUN_FINISHED"
+    assert asked == [text, text]
+    [snapshot] = [e for e in again if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.content.state == "filled"
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
+
+
+async def test_an_empty_web_search_is_still_a_saved_reply(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """INTENT-03: nothing usable is an answer, not a failure: "I can't help with that yet"."""
+
+    async def raw(question: str) -> WebResults:
+        return WebResults(kind="web_results", state="empty", question=question, sources=[])
+
+    trip_id = await create_trip(db_session)
+    await db_session.commit()
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Trams in Lisbon?"))).text
+    )
+    assert events[-1].type == "RUN_FINISHED"
+    assert said(events) == CANT_HELP_TEXT
+
+
+async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """The first message: the trip is kept with the traveller's message only, `trip_created` comes
+    before RUN_ERROR, and Try again on the trip searches again."""
+    asked: list[str] = []
+
+    async def raw(question: str) -> WebResults:
+        asked.append(question)
+        if len(asked) == 1:
+            return WebResults(
+                kind="web_results",
+                state="error",
+                question=question,
+                sources=[SourceLabel(status="unavailable", source="Tavily web search")],
+            )
+        return WebResults(kind="web_results", state="empty", question=question, sources=[])
+
+    team = Scripted("unsupported_travel").team()
+    app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
+    text = "Can I take a pushchair on Lisbon trams?"
+    first = parse((await db_client.post("/v1/chat", json=body(text))).text)
+    types = [e.type for e in first]
+    assert types.index("CUSTOM") < types.index("RUN_ERROR") == len(types) - 1
+    [created] = [e for e in first if e.type == "CUSTOM"]
+    trip_id = created.value.trip_id
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+    again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
+    assert again[-1].type == "RUN_FINISHED"
+    assert asked == [text, text]
+
+
+async def test_without_a_tavily_key_web_questions_get_i_cant_help(
+    settings: Settings, db_client: httpx.AsyncClient, app: FastAPI
+) -> None:
+    """No key: the team has no search, so the answer is "I can't help with that yet", never a
+    run error that every Try again would repeat (and pay a classifier call for)."""
+    assert settings.tavily_api_key is None
+    assert app.state.team.search is None

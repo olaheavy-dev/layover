@@ -230,6 +230,7 @@ def test_every_chat_sample_validates() -> None:
             "not-known-facts",
             "run-error",
             "web-results",
+            "web-search-error",
         ]
     )
     for name in names:

@@ -98,6 +98,8 @@ def test_unsupported_country_reason_does_not_show_the_raw_code() -> None:
     assert result.state == "not_known"
     assert result.missing == "No holiday list for this country"
     assert "ZZ" not in (result.missing or "")
+    # Issue #83 item 4: with no place given, the place line is not the raw code either.
+    assert result.place == "this place"
 
 
 def test_supported_month_without_holidays_is_empty() -> None:

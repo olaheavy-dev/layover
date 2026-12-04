@@ -3,6 +3,9 @@
 The store never commits: the caller commits once its turn is done. It has no FastAPI in it.
 A traveller message sent again with the same `client_message_id` (the "Try again" button) is
 saved once: the second call returns the first one's `seq`.
+
+Widgets are read back in today's shape (`_widgets`): web results saved before decision 0017 are
+read with the Web search label, so a trip saved then still loads. The rows are not rewritten.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contract.intent import Departure
 from app.contract.widgets.brief_summary import BriefSummary
+from app.contract.widgets.web_results import upgrade_stored_widget
 from app.trips.models import Trip, TripBrief, TripMessage
 
 Role = Literal["traveller", "layover"]
@@ -122,7 +126,7 @@ async def reply_to(
         seq=row.seq,
         role="layover",
         text=row.text,
-        widgets=row.widgets,
+        widgets=_widgets(row.widgets),
         client_message_id=row.client_message_id,
         created_at=row.created_at,
     )
@@ -183,7 +187,7 @@ async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:
                 seq=r.seq,
                 role=r.role,  # type: ignore[arg-type]
                 text=r.text,
-                widgets=r.widgets,
+                widgets=_widgets(r.widgets),
                 client_message_id=r.client_message_id,
                 created_at=r.created_at,
             )
@@ -230,6 +234,10 @@ async def delete_brief(session: AsyncSession, trip_id: str) -> None:
     await session.execute(
         update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp())
     )
+
+
+def _widgets(stored: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [upgrade_stored_widget(w) if isinstance(w, dict) else w for w in stored]
 
 
 async def _lock_trip(session: AsyncSession, trip_id: str) -> None:

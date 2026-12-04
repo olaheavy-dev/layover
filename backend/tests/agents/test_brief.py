@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from mcp.server.mcpserver import MCPServer
 
 from app.agents.brief import (
     CHOOSE_TEXT,
@@ -50,7 +51,9 @@ def waiting() -> BriefState:
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
-async def test_a_whole_request_is_read_through_the_tools(models: AgentModels) -> None:
+async def test_a_whole_request_is_read_through_the_tools(
+    models: AgentModels, server: MCPServer
+) -> None:
     """Working: "about £800" is 800 pounds x 100 = 80,000 pence (parse_budget); "Manchester" has
     one UK airport, MAN (find_departure). Source: the traveller's words; uk_airports.json."""
     got = await extract(
@@ -59,6 +62,7 @@ async def test_a_whole_request_is_read_through_the_tools(models: AgentModels) ->
         BriefState(),
         QUESTIONS["origin"],
         models=models,
+        server=server,
     )
     assert got.origin == MAN
     assert got.budget == Pounds(MoneyValue(amount_minor=80_000, currency="GBP"))
@@ -71,8 +75,12 @@ async def test_a_whole_request_is_read_through_the_tools(models: AgentModels) ->
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
-async def test_a_city_with_several_airports_comes_back_as_a_choice(models: AgentModels) -> None:
-    got = await extract("From London", BriefState(), QUESTIONS["origin"], models=models)
+async def test_a_city_with_several_airports_comes_back_as_a_choice(
+    models: AgentModels, server: MCPServer
+) -> None:
+    got = await extract(
+        "From London", BriefState(), QUESTIONS["origin"], models=models, server=server
+    )
     assert isinstance(got.origin, Choose)
     assert got.origin.options[0].kind == "city_group"
 
@@ -80,19 +88,23 @@ async def test_a_city_with_several_airports_comes_back_as_a_choice(models: Agent
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
-async def test_a_budget_in_euros_is_never_converted(models: AgentModels) -> None:
+async def test_a_budget_in_euros_is_never_converted(models: AgentModels, server: MCPServer) -> None:
     state = replace(waiting(), budget=None, brief_state="editing")
-    got = await extract("800 euros", state, QUESTIONS["budget"], models=models)
+    got = await extract("800 euros", state, QUESTIONS["budget"], models=models, server=server)
     assert got.budget == OtherCurrency("EUR")
 
 
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
-async def test_a_correction_to_the_summary_is_read(models: AgentModels) -> None:
+async def test_a_correction_to_the_summary_is_read(models: AgentModels, server: MCPServer) -> None:
     """BRIEF-02. Working: "£900" is 900 x 100 = 90,000 pence. Source: the traveller's words."""
     got = await extract(
-        "Nearly, but make the budget £900", waiting(), "Is this summary right?", models=models
+        "Nearly, but make the budget £900",
+        waiting(),
+        "Is this summary right?",
+        models=models,
+        server=server,
     )
     assert got.budget == Pounds(MoneyValue(amount_minor=90_000, currency="GBP"))
     assert not got.confirms

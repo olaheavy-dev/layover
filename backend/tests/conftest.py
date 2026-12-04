@@ -109,6 +109,9 @@ def settings() -> Settings:
         app_env="test",
         openai_api_key=key("OPENAI_API_KEY"),
         anthropic_api_key=key("ANTHROPIC_API_KEY"),
+        # Never a real Tavily key in tests, even when the shell has one: no test searches the web
+        # (the `live` test in tests/tools/test_web_search.py reads its own).
+        tavily_api_key=None,
     )
 
 

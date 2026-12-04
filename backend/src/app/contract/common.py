@@ -1,7 +1,8 @@
 """Source labels, the widget base and money values.
 
-Every value that comes from outside Layover carries a source label
-(decision 0011, rule 2). Money is held as integer minor units, never a float.
+Every value that comes from outside Layover carries a source label (decision 0011, rule 2, with
+the fifth label, Web search, added by decision 0017). Money is held as integer minor units, never
+a float.
 """
 
 from datetime import date
@@ -9,7 +10,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-SourceStatus = Literal["live", "cached", "fallback", "unavailable"]
+# "web_search" (decision 0017) is used only by `web_results`: shown as "From a web search, not
+# checked by Layover" with the retrieval date, never as Live or Cached.
+SourceStatus = Literal["live", "cached", "fallback", "unavailable", "web_search"]
 WidgetState = Literal["loading", "filled", "empty", "error", "not_known"]
 
 # Kinds whose content is the traveller's own or Layover's, so they need no source label.
@@ -31,6 +34,8 @@ class SourceLabel(BaseModel):
     def _cached_needs_a_date(self) -> Self:
         if self.status == "cached" and self.captured_at is None and self.data_date is None:
             raise ValueError("a cached label needs captured_at or data_date")
+        if self.status == "web_search" and self.captured_at is None:
+            raise ValueError("a web_search label needs captured_at, the retrieval date")
         return self
 
 
@@ -50,6 +55,8 @@ class WidgetBase(BaseModel):
         if self.state == "not_known" and not self.missing:
             raise ValueError("a not_known widget needs a missing reason")
         kind = getattr(self, "kind", None)
+        if kind != "web_results" and any(s.status == "web_search" for s in self.sources):
+            raise ValueError("the web_search label is used only by web_results (decision 0017)")
         if self.state == "filled" and not self.sources and kind not in NO_OUTSIDE_SOURCE:
             raise ValueError("a filled widget needs at least one source")
         return self

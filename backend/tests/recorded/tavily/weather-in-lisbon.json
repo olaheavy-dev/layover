@@ -1,0 +1,67 @@
+{
+  "provider": "tavily",
+  "captured_at": "2026-12-03",
+  "source": "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+  "request": {
+    "method": "POST",
+    "url": "https://api.tavily.com/search",
+    "json": {
+      "query": "What is the weather like in Lisbon?",
+      "search_depth": "basic",
+      "max_results": 5,
+      "include_answer": false,
+      "include_raw_content": false,
+      "include_images": false
+    }
+  },
+  "response": {
+    "query": "What is the weather like in Lisbon?",
+    "follow_up_questions": null,
+    "answer": null,
+    "images": [],
+    "results": [
+      {
+        "title": "Weather in Lisbon",
+        "url": "https://www.weatherapi.com/",
+        "content": "{\"location\": {\"name\": \"Lisbon\", \"region\": \"Lisboa\", \"country\": \"Portugal\", \"localtime\": \"2026-12-03 12:24\"}, \"current\": {\"last_updated\": \"2026-12-03 12:15\", \"temp_c\": 13.6, \"temp_f\": 56.6, \"feelslike_c\": 11.3, \"feelslike_f\": 52.3, \"humidity\": 67, \"wind_kph\": 9.7, \"wind_mph\": 6.0, \"wind_dir\": \"ENE\", \"precip_mm\": 0.0, \"precip_in\": 0.0, \"chance_of_rain\": 8, \"chance_of_snow\": 0, \"uv\": 1.9, \"condition\": \"Partly Cloudy\"}}",
+        "raw_content": null,
+        "score": 0.8139265,
+        "id": "d553dc-00"
+      },
+      {
+        "url": "https://www.weatherandradar.ie/weather/lisbon/13537715",
+        "title": "Current weather for Lisbon",
+        "score": 0.5539879,
+        "content": "14 ° 20 % Evening 10 ° 20 % Night 8 ° 20 % Morning 8 ° 20 % Afternoon 14 ° 20 % Evening 10 ° 20 % Night 7 ° 20 % Morning 9 ° 20 % Afternoon 15 ° 20 % Evening 11 ° 20 % Night 7 ° 20 % Morning 8 ° 20 % Afternoon 14 ° 20 % Evening 10 ° 20 % Night 8 ° 20 % Morning 9 ° 20 % Afternoon 14 ° 20 % Evening 9 ° 20 % Night 8 ° 20 % today Wednesday, 02/12 02/12 17 ° 9 ° 7 h 10 % tomorrow Thursday, 03/12 03/12 16 ° 8 ° 5 h 20 % Friday Friday, 04/12 04/12 17 ° 8 ° 6 h 10 % Saturday Saturday, 05/12 05/12 16 ° [...] % 00:00 10 ° 10 % 01:00 9 ° 10 % 02:00 9 ° 10 % 03:00 9 ° 10 % 04:00 8 ° 10 % At night it is partly cloudy and remains dry. The temperature is currently 10 degrees. Today, there will be a mix of sun and clouds, but it will remain dry. Temperatures reach highs of around 17 degrees. WeatherRadar Forecast Map Morning 10 ° 10 % Afternoon 17 ° 5 % Evening 11 ° 10 % Night 8 ° 20 % Morning 9 ° 20 % Afternoon 16 ° 10 % Evening 12 ° 10 % Night 8 ° 10 % Morning 9 ° 10 % Afternoon 17 ° 5 % Evening 12 ° 5 [...] to 20 km/h Cascais High Tide 09:00 / 21:47 Low Tide 02:38 / 15:34 Water 16° / Air 16° Waves 1.2 m / gusts up to 25 km/h Cascais High Tide 10:09 / 22:49 Low Tide 03:52 / 16:37 Regional values Lisboa (105m) Wed, 02/12, 03:30 10° cloudy Wind NE 14 km/h Montijo (11m) Wed, 02/12, 03:00 10° overcast Wind NE 14 km/h Cascais (99m) Tue, 01/12, 20:00 12° - Wind NE 10 km/h History Weather Station Lisboa Maximum Temperature \\[°C] 11/05/2026 to 12/01/2026 RainfallRadar Severe weather warnings Portugal",
+        "raw_content": null,
+        "id": "e4dae0-01"
+      },
+      {
+        "url": "https://meteonews.fr/en/Weather/G2267057/Lisbon",
+        "title": "MeteoNews: Weather Lisbon",
+        "content": "## Bioweather\n\n| Forecast | Wed.2.12. | Thu.3.12. |\n---\n| cardiovascular system |  |  |\n| gastrointestinal tract |  |  |\n| headache/migraine |  |  |\n| high blood pressure |  |  |\n| low blood pressure |  |  |\n| nervous system |  |  |\n| respiratory tract |  |  |\n| rheumatism |  |  |\n| skin |  |  |\n| sleep quality |  |  |\n\nWednesday, 2. December 2026, 5 Uhr | MeteoNews\n\nwater\n\n## water temperatures\n\n#### Lisbon (sea)\n\ntoday 17 °C\n\n2.12.2025 16 °C",
+        "score": 0.52372485,
+        "raw_content": null,
+        "id": "3fc9be-02"
+      },
+      {
+        "url": "https://www.weather-atlas.com/en/portugal/lisbon",
+        "title": "Weather today - Lisbon, Portugal",
+        "score": 0.46471936,
+        "content": "Clear\n\nClear\n\n Precipitation: 0mm\n Wind: 18km/h NNE\n Humidity: 66%\n Dewpoint: 9°C\n Pressure: 1012.87mbar\n Visibility: 12.87km\n UV index: 0\n details ▼\n\nAt the moment, uninterrupted clear skies make for a beautiful day.  \nThe temperature is a moderate 15°C, the feels-like temperature is nearly identical at 14°C. The current temperature is a few degrees off the today's maximum of 20°C.\n\n#### Frequently asked questions\n\nAt 03:37 WET, the temperature is 15°C. [...] Today, in Lisbon, sunshine and minimal clouds are in the outlook.  \nExpected temperatures will peak at a delightful 20°C and dip to a minimum of a crisp 11°C.   \nThe predicted daytime maximum should align with the typical March high of 18.8°C.   \nSunrise will be at 07:04 and sunset at 18:32; the daylight will last for 11h and 28min.\n\n#### Current condition 03:37 WET\n\n 15°C\n Feels like:\n\n  14°C\n\nClear\n\nClear [...] Sunny\n\nSunny\n\n Precip. probability: 2%\n Precipitation: 0mm\n Wind: 15km/h\n Humidity: 76%\n Pressure: 1013mbar\n Visibility: 16km\n UV index: 0\n details ▼\n\n 10h\n\n 15°C\n Feels like:\n\n  14°C\n\nSunny\n\nSunny\n\n Precip. probability: 1%\n Precipitation: 0mm\n Wind: 18km/h\n Humidity: 70%\n Pressure: 1014mbar\n Visibility: 16km\n UV index: 2\n details ▼\n\n 12h\n\n 17°C\n Feels like:\n\n  17°C\n\nSunny\n\nSunny",
+        "raw_content": null,
+        "id": "729b2d-03"
+      },
+      {
+        "url": "https://www.accuweather.com/en/pt/lisbon/274087/current-weather/274087",
+        "title": "Lisbon, Lisboa, Portugal Current Weather | AccuWeather",
+        "score": 0.46119878,
+        "content": "# Current Weather\n\n3:17 AM\n\n9°C\n\nPartly cloudy\n\nRealFeel® 7°\n\nChilly\n\nRealFeel®\n\n7°\n\nWind\n\nNE 12 km/h\n\nWind Gusts\n\n20 km/h\n\nHumidity\n\n96%\n\nIndoor Humidity\n\n47% (Ideal Humidity)\n\nDew Point\n\n8° C\n\nPressure\n\n↔ 1029 mb\n\nCloud Cover\n\n42%\n\nVisibility\n\n24 km\n\nCloud Ceiling\n\n12200 m\n\n## Day\n\n12/3\n\n16°Hi\n\nRealFeel® 16°\n\nCool\n\nRealFeel Shade™ 16°\n\nCool\n\nHazy sunshine\n\nMax UV Index2.0 (Low)\n\nAccuLumen Brightness Index™9 (Very Bright)\n\nWindNE 9 km/h\n\nWind Gusts24 km/h\n\nProbability of Precipitation0% [...] Record\n\nN/A\n\nN/A\n\n## Current Weather Conditions in Lisbon\n\nLisbon, Lisboa is currently Partly cloudy with a temperature of 9°. The current [...] Probability of Thunderstorms0%\n\nPrecipitation0.0 mm\n\nCloud Cover10%\n\n## Night\n\n12/3\n\n7°Lo\n\nRealFeel® 6°\n\nChilly\n\nPartly cloudy and chilly\n\nWindNE 11 km/h\n\nWind Gusts22 km/h\n\nProbability of Precipitation0%\n\nProbability of Thunderstorms0%\n\nPrecipitation0.0 mm\n\nCloud Cover45%\n\n## Sun & Moon\n\n9 hrs 38 mins\n\nRise 7:37 AM\n\nSet 5:15 PM\n\nWaning Crescent\n\nRise 2:10 AM\n\nSet 1:53 PM\n\n## Temperature History\n\n12/3\n\nHigh\n\nLow\n\nForecast\n\n16°\n\n7°\n\nAverage\n\n15°\n\n9°\n\nLast Year\n\n16°\n\n9°\n\nRecord\n\nN/A\n\nN/A",
+        "raw_content": null,
+        "id": "993d40-04"
+      }
+    ],
+    "response_time": 1.93,
+    "request_id": "0ed6a4bf-e950-4134-bc9b-61cd0cac14d8"
+  }
+}

@@ -54,6 +54,7 @@ from app.contract.chat import (
 from app.contract.intent import Departure
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
+from app.contract.widgets.web_results import upgrade_stored_widget
 from app.trips.store import (
     StoredMessage,
     StoredTrip,
@@ -86,7 +87,7 @@ def valid_widgets(stored: Sequence[dict[str, object]]) -> list[Widget]:
     widgets: list[Widget] = []
     for raw in stored:
         try:
-            widgets.append(_WIDGET.validate_python(raw))
+            widgets.append(_WIDGET.validate_python(upgrade_stored_widget(raw)))
         except ValidationError:
             log.warning("stored_widget_skipped", kind=str(raw.get("kind", "")))
     return widgets
@@ -200,7 +201,8 @@ async def run_chat(
                 await session.commit()
             created = True
 
-        turn = Turn(text, history_of(messages), brief, routed=keep)
+        # The trip is bound here, on the server: the web search checks against this trip only.
+        turn = Turn(text, history_of(messages), brief, routed=keep, trip_id=thread_id)
         reply: Reply | None = None
         async for step in Supervisor(team).run(turn):
             sub_id = f"{run_id}-{step.step_id}"

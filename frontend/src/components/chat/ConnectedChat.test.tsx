@@ -167,6 +167,28 @@ describe("the connected chat", () => {
     );
   });
 
+  it("a failed web search ends in Try again, and Try again resends the question (Codex round 4)", async () => {
+    const fake = renderChat([
+      { events: sampleRun("web-search-error") },
+      { events: sampleRun("web-results") },
+    ]);
+    await type("Can I take a pushchair on Lisbon trams?");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Layover could not finish this answer.",
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(fake.seen).toHaveLength(2);
+    expect(fake.seen[1]?.body).toMatchObject({
+      message: (fake.seen[0]?.body as { message: unknown }).message,
+    });
+    expect(
+      await screen.findByText("From a web search, not checked by Layover"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("a message that never reached Layover is marked Not sent, with its text kept", async () => {
     renderChat([{ error: new TypeError("Failed to fetch") }]);
     await type("Hello");

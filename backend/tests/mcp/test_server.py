@@ -1,0 +1,244 @@
+"""Layover's own MCP server (build plan 2, Task 17; decision 0009): the tools any MCP client sees.
+
+Clients connect in process (`mcp.Client(server)`), as the agents will; nothing here calls Tavily.
+"""
+
+from __future__ import annotations
+
+import inspect
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+import pytest
+from asgi_lifespan import LifespanManager
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.contract.common import SourceLabel
+from app.contract.widgets.web_results import WebResult, WebResults
+from app.mcp.server import TOOLS, build_server
+from app.tools.airports import departure_answer
+from app.tools.query_check import WebSearch, bind_trip
+from app.trips.store import append_message, create_trip
+from mcp import Client
+
+pytestmark = pytest.mark.anyio
+
+NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
+
+
+class Raw:
+    """Stands in for Tavily and counts its calls."""
+
+    def __init__(self) -> None:
+        self.questions: list[str] = []
+
+    async def __call__(self, question: str) -> WebResults:
+        self.questions.append(question)
+        return WebResults(
+            kind="web_results",
+            state="filled",
+            question=question,
+            retrieved_at=NOW,
+            results=[WebResult(title="T", url="https://example.org/t", quote="Q")],
+            sources=[SourceLabel(status="web_search", source="Tavily web search", captured_at=NOW)],
+        )
+
+
+@pytest.fixture
+def sessions(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+
+
+async def call(server: Any, name: str, arguments: dict[str, Any]) -> Any:
+    async with Client(server) as client:
+        result = await client.call_tool(name, arguments)
+    assert not result.is_error
+    return result.structured_content
+
+
+async def test_the_server_lists_find_departure_and_web_search_only(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """The checked web_search is served; raw_search never is."""
+    async with Client(build_server(WebSearch(sessions, Raw()))) as client:
+        tools = (await client.list_tools()).tools
+    assert sorted(t.name for t in tools) == ["find_departure", "web_search"]
+    assert TOOLS == ("find_departure", "web_search")
+    web = next(t for t in tools if t.name == "web_search")
+    # The query is the only argument: no trip, key or URL can be passed in.
+    assert list(web.input_schema["properties"]) == ["query"]
+    departure = next(t for t in tools if t.name == "find_departure")
+    assert list(departure.input_schema["properties"]) == ["place"]
+
+
+@pytest.mark.parametrize("place", ["Bristol", "London", "Paris", "Atlantis", "MAN"])
+async def test_find_departure_through_mcp_is_the_function(
+    place: str, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    server = build_server(WebSearch(sessions, Raw()))
+    assert await call(server, "find_departure", {"place": place}) == departure_answer(
+        place
+    ).model_dump(mode="json")
+
+
+async def test_web_search_through_mcp_is_the_function(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "Lisbon please", [], "m-0")
+    await db_session.commit()
+    raw = Raw()
+    search = WebSearch(sessions, raw)
+    query = "Can I take a pushchair on Lisbon trams?"
+    with bind_trip(trip_id):
+        through_mcp = await call(build_server(search), "web_search", {"query": query})
+        direct = await search(query)
+    assert through_mcp == {"result": direct.model_dump(mode="json")}
+    assert raw.questions == [query, query]
+
+
+async def test_mcp_search_refuses_trip_details(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """INTENT-05 for any MCP client: the check runs inside the served tool, and a trip ID passed
+    as an argument is ignored (the trip is bound on the server)."""
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "I'm Sarah, Lisbon in May?", [], "m-0")
+    await db_session.commit()
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
+    with bind_trip(trip_id):
+        refused = await call(server, "web_search", {"query": "Is Lisbon rainy for Sarah?"})
+    assert refused["result"]["kind"] == "search_refused"
+    assert refused["result"]["reason"] == "trip_details"
+    unbound = await call(
+        server, "web_search", {"query": "What is the weather like?", "trip_id": trip_id}
+    )
+    assert unbound["result"]["reason"] == "no_trip"
+    assert raw.questions == []
+
+
+async def test_keys_come_from_settings_never_from_tool_arguments(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """Decision 0009: no tool takes a key, a link or a trip as an argument, and the server's code
+    names no key: Tavily's comes from settings, inside the `WebSearch` it is built with."""
+    import app.mcp.server as module
+
+    async with Client(build_server(WebSearch(sessions, Raw()))) as client:
+        tools = (await client.list_tools()).tools
+    arguments = {name for t in tools for name in t.input_schema["properties"]}
+    assert arguments == {"place", "query"}
+    source = inspect.getsource(module)
+    for word in ("api_key", "tavily_api_key", "SecretStr", "get_settings", "environ"):
+        assert word not in source, word
+
+
+# Served over streamable HTTP at /mcp (local and test runs), closed in production.
+
+MCP_HEADERS = {
+    "Accept": "application/json, text/event-stream",
+    "Content-Type": "application/json",
+    "MCP-Protocol-Version": "2025-06-18",
+}
+
+
+async def test_the_server_is_served_over_http_at_mcp(app: FastAPI) -> None:
+    async with LifespanManager(app) as manager:
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
+            response = await http.post(
+                "/mcp/",
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                headers=MCP_HEADERS,
+            )
+    assert response.status_code == 200, response.text
+    names = sorted(t["name"] for t in response.json()["result"]["tools"])
+    assert names == ["find_departure", "web_search"]
+
+
+async def test_the_http_server_is_closed_in_production(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    """Like the chat routes until step 7's limits: a 503 problem when APP_ENV=production."""
+    app.state.settings = app.state.settings.model_copy(update={"app_env": "production"})
+    response = await client.post(
+        "/mcp/",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+        headers={**MCP_HEADERS, "Host": "127.0.0.1:8000"},
+    )
+    assert response.status_code == 503
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.headers["retry-after"]
+    assert "find_departure" not in response.text
+
+
+async def test_an_http_client_can_never_search(app: FastAPI) -> None:
+    """Over HTTP there is no bound trip, so web_search is refused and Tavily is never called, even
+    when the client names a trip."""
+    raw = Raw()
+    async with LifespanManager(app) as manager:
+        app.state.web_search = WebSearch(app.state.sessionmaker, raw)
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
+            response = await http.post(
+                "/mcp/",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "web_search",
+                        "arguments": {"query": "Trams in Lisbon?", "trip_id": "x" * 22},
+                    },
+                },
+                headers=MCP_HEADERS,
+            )
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["structuredContent"]["result"]["reason"] == "no_trip"
+    assert raw.questions == []
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [({"Host": "evil.example"}, 421), ({"Origin": "https://evil.example"}, 403)],
+)
+async def test_dns_rebinding_protection_is_on(
+    app: FastAPI, headers: dict[str, str], status: int
+) -> None:
+    """The SDK's default: only local host names and origins (the streamable HTTP server is for
+    local and test runs)."""
+    async with LifespanManager(app) as manager:
+        transport = httpx.ASGITransport(app=manager.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
+            response = await http.post(
+                "/mcp/",
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                headers={**MCP_HEADERS, **headers},
+            )
+    assert response.status_code == status
+
+
+async def test_a_connection_sees_the_trip_bound_when_it_opened(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """Each run opens its own connection inside `bind_trip`: trip B's query is checked against
+    trip B, never against the trip of an earlier connection."""
+    trip_a = await create_trip(db_session)
+    await append_message(db_session, trip_a, "traveller", "Trams in Lisbon?", [], "m-0")
+    trip_b = await create_trip(db_session)
+    await append_message(db_session, trip_b, "traveller", "I'm Priya, trams?", [], "m-0")
+    await db_session.commit()
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
+    query = "Can Priya ride the Lisbon trams?"
+    with bind_trip(trip_b):
+        refused = await call(server, "web_search", {"query": query})
+    assert refused["result"]["reason"] == "trip_details"
+    with bind_trip(trip_a):
+        await call(server, "web_search", {"query": query})
+    assert raw.questions == [query]

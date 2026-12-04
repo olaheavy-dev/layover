@@ -48,6 +48,8 @@ class BriefState:
     brief_state: BriefStateName = "editing"
     # A "which one?" question waiting for a pick: the options offered, in order.
     pending_choices: tuple[Departure, ...] = ()
+    # The trip's name, when it has one: kept as saved, and never sent in a web search (INTENT-05).
+    trip_name: str | None = None
 
     @property
     def missing(self) -> list[Field]:
@@ -66,6 +68,7 @@ class BriefState:
             kind="brief_summary",
             state="filled",
             sources=[],
+            trip_name=self.trip_name,
             origin=self.origin.label if self.origin else None,
             when=self.when,
             nights=self.nights,
@@ -95,6 +98,7 @@ class BriefState:
             feel=brief.feel,
             brief_state=brief.brief_state or "editing",
             pending_choices=pending,
+            trip_name=brief.trip_name,
         )
 
 

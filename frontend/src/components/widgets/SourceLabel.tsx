@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, Contrast, OctagonAlert, TriangleAlert } from "lucide-react";
+import { Circle, Contrast, Globe, OctagonAlert, TriangleAlert } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
@@ -26,8 +26,18 @@ function cachedText(label: Label, now: Date): string {
   return "Cached, age not known";
 }
 
+// "From a web search, not checked by Layover, retrieved 18 Nov 2026" (decision 0017). A missing or
+// unparseable retrieval time is left out, never invented.
+function webSearchText(label: Label): string {
+  const words = "From a web search, not checked by Layover";
+  const time = label.captured_at ? new Date(label.captured_at) : null;
+  if (!time || Number.isNaN(time.getTime())) return words;
+  return `${words}, retrieved ${shortDate(time.toISOString().slice(0, 10))}`;
+}
+
 // Live and Cached use normal text colours with different dot shapes. Fallback and Unavailable use
-// the warning colour with their own shapes. The words always name the state.
+// the warning colour with their own shapes. Web search (decision 0017) has a globe and its own
+// words. The words always name the state.
 export function SourceLabel({ label, now: given }: { label: Label; now?: Date }) {
   // The `now` prop wins, then the page's TimeProvider, then the clock.
   const time = useTime();
@@ -55,6 +65,11 @@ export function SourceLabel({ label, now: given }: { label: Label; now?: Date })
       text = "Unavailable";
       icon = <OctagonAlert className="size-3 shrink-0" aria-hidden="true" />;
       colour = "text-status-warning";
+      break;
+    case "web_search":
+      text = webSearchText(label);
+      icon = <Globe className="size-3 shrink-0" aria-hidden="true" />;
+      colour = "text-text-primary";
       break;
   }
   if (time.asOf && (label.status === "live" || label.status === "cached")) {

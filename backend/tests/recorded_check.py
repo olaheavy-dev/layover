@@ -15,20 +15,25 @@ from pydantic import BaseModel, ConfigDict, HttpUrl
 
 RECORDED_DIR = Path(__file__).parent / "recorded"
 
-# A key name that holds a credential: one of these words standing alone or between "-" and "_"
-# (so `access_token`, `x-api-key` and `Api-Key` match, but `tokens_used` does not), any case.
+# A key name that holds a credential: the name ends with one of these words, alone or after "-" or
+# "_" (so `access_token`, `x-api-key`, `Api-Key` and `client_key` match, but `tokens_used`,
+# `session_count` and `signature_dish` do not), in any case. A key named only `key` matches too.
 SECRET_KEY = re.compile(
-    r"(^|[-_])((access|refresh|auth)?[-_]?token|api[-_]?key|secret|password|authorization|cookie"
-    r"|session|signature|client[-_]secret)($|[-_])",
+    r"(^|[-_])((access|refresh|auth|id)?[-_]?token|api[-_]?key|apikey|(client|private)[-_]?key"
+    r"|secret|client[-_]secret|password|passwd|pwd|credentials?|authorization|cookie"
+    r"|session[-_]?id|signature)$"
+    r"|^key$",
     re.IGNORECASE,
 )
-# Values that look like a credential or personal data: a Duffel key, an email address, a Bearer or
-# Basic header value, a JWT, or a key, token or signature in a URL's query string.
+# Values that look like a credential or personal data: a Duffel or Tavily key, an email address
+# (its local part bounded, so a long value with no "@" is checked in linear time), a value that is
+# only a Bearer or Basic credential (prose such as "Basic information" is fine), a JWT, or a key,
+# token or signature in a URL's query string.
 SECRET_VALUE = re.compile(
-    r"duffel_(test|live)_"
-    r"|[\w.+-]+@[\w-]+\.[\w.-]+"
-    r"|\bBearer\s+\S+"
-    r"|\bBasic\s+\S{8,}"
+    r"duffel_(test|live)_|tvly-[A-Za-z0-9]"
+    r"|[\w.+-]{1,64}@[\w-]+\.[\w.-]+"
+    r"|^\s*Bearer\s+\S+\s*$"
+    r"|^\s*Basic\s+[A-Za-z0-9+/]{8,}={0,2}\s*$"
     r"|\beyJ[\w-]+\.[\w-]+\."
     r"|[?&](api[-_]?key|apikey|token|access[-_]?token|key|signature)=",
     re.IGNORECASE,

@@ -145,6 +145,7 @@ The owner chose "Yes, one page (Recommended)":
 1. The chat shows a `web_results` widget with the label "from a web search, not checked by Layover", and says what Layover can do.
 2. If the search finds nothing usable, the chat says "I can't help with that yet". It shows no widget.
 3. A web result never offers "Add to trip" **(agent's call)**, because Layover has not checked it.
+4. If the question holds any of the traveller's own details (a name, money or another number, a date or month, how long they stay, who is going, a UK airport or the trip name), Layover searches nothing. The chat says "I can't help with that yet" and why (`INTENT-05`) **(agent's call, build step 2's PR D)**.
 
 ### Vague or unclear messages
 

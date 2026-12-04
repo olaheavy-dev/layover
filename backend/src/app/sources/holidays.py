@@ -48,10 +48,12 @@ def national_holidays(
             code, years=year, categories=("public",), language="en_US"
         )
     except NotImplementedError:
+        # The raw code is never shown as the place: "this place", as for a code that is not two
+        # letters (#83).
         return PublicHolidays(
             kind="public_holidays",
             state="not_known",
-            place=where,
+            place=place or "this place",
             country=code,
             year=year,
             month=month,

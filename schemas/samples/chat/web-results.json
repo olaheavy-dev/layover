@@ -9,8 +9,8 @@
     {
       "type": "SUBAGENT_STARTED",
       "subagentRunId": "sample-sub-2",
-      "name": "web search",
-      "description": "Searches the web for one question (sample)"
+      "name": "search",
+      "description": "Searches the web for your question"
     },
     {
       "type": "SUBAGENT_FINISHED",
@@ -39,7 +39,7 @@
         ],
         "sources": [
           {
-            "status": "live",
+            "status": "web_search",
             "source": "Tavily web search",
             "captured_at": "2026-11-18T09:00:00Z"
           }
