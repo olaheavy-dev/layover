@@ -13,18 +13,25 @@ or more. Each entry has Wikidata's English label as its name, the English aliase
 and the English label of its country. Nothing in the United Kingdom (Q145) is kept, regions
 included. The tool never types a place: the list is only what Wikidata returns.
 
+Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
+Wikidata data. Wikidata lists it at https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service. The old
+endpoint (query.wikidata.org) stays available until June 2027, according to that page, but it stops any
+query after 60 seconds and timed out on large countries; this one answered Germany's full settlements
+query in 1.5 seconds. QLever needs explicit PREFIX lines, which the old service added by itself. A
+generic User-Agent is enough here. The population bands and the splitting below stay, as a guard
+against time-outs.
+
 Why: a web search query is built from a place on this list, never from the traveller's own words
 (docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md). Wikidata is CC0.
 
 When a name appears twice in one country, the more populous item is kept. A name in two countries
-(Valencia in Spain and Venezuela) keeps both. Four queries run, not one, because the Query Service
-stops any query that takes over 60 seconds; the settlement and island queries also run for groups
+(Valencia in Spain and Venezuela) keeps both. Four queries run, not one, because a query that takes too
+long is stopped; the settlement and island queries also run for groups
 of countries (a `VALUES ?country` line added when the query is sent), halving a group the service
 stops.
 
-User-Agent: Wikimedia's policy asks for a User-Agent that names the client and gives a contact.
-Set WIKIDATA_USER_AGENT to one with your contact details before a refresh; the default names no
-person or project and is held to the lower rate limit (docs/references/data-sources.md).
+User-Agent: a generic one is enough. To send your own (a name and contact details), set
+WIKIDATA_USER_AGENT before a refresh (docs/references/data-sources.md).
 """
 
 from __future__ import annotations
@@ -43,7 +50,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SPARQL_URL = "https://query.wikidata.org/sparql"
+SPARQL_URL = "https://query-next.wikidata.org/sparql"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "app" / "data" / "places.json"
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
@@ -61,6 +68,12 @@ Row = dict[str, Any]
 class QueryTimeout(Exception):
     """The Query Service stopped a query that ran too long."""
 
+_PREFIXES = (
+    "PREFIX wd: <http://www.wikidata.org/entity/>\n"
+    "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n"
+    "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n"
+    "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n"
+)
 _HEAD = "SELECT ?item ?itemLabel ?country ?countryLabel ?population (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
 _TAIL = (
     '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
@@ -74,7 +87,7 @@ _POPULATION = f"  ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION})\n"
 
 
 def _population_query(kind_clause: str) -> str:
-    return (
+    return _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) "
         '(GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
         f"  {kind_clause}\n"
@@ -86,13 +99,13 @@ def _population_query(kind_clause: str) -> str:
 
 def build_queries() -> dict[str, str]:
     """The four SPARQL queries, by name."""
-    countries = (
+    countries = _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
         "  ?item wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
         "  BIND(?item AS ?country)\n"
         + _TAIL.replace(" ?population", "")
     )
-    regions = (
+    regions = _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
         f"  {_SOVEREIGN}"
         "  ?country wdt:P150 ?item . FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
@@ -139,8 +152,10 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
 def _fetch_one(query: str) -> dict[str, Any]:
     agent = os.environ.get("WIKIDATA_USER_AGENT") or DEFAULT_USER_AGENT
     url = SPARQL_URL + "?" + urllib.parse.urlencode({"query": query})
-    request = urllib.request.Request(url, headers={"User-Agent": agent, "Accept": "application/sparql-results+json"})
     for attempt in range(6):
+        # A new Request for every try: through a proxy, urllib changes the Request the first time it
+        # is used, and a reused one then asks the proxy for port 80 (CONNECT host:80), which is refused.
+        request = urllib.request.Request(url, headers={"User-Agent": agent, "Accept": "application/sparql-results+json"})
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed https URL
                 body = response.read()
@@ -159,8 +174,7 @@ def _fetch_one(query: str) -> dict[str, Any]:
                 raise
             time.sleep(65 if error.code == 429 else 15)
         except urllib.error.URLError:
-            # The network proxy sometimes drops a long request; wait and try again.
-            # (the network proxy in the agent sandbox does this now and then)
+            # A network error (a dropped connection, a refused tunnel): wait and try again.
             if attempt == 5:
                 raise
             time.sleep(20)

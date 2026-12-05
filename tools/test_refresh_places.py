@@ -9,9 +9,13 @@ import contextlib
 import io
 import json
 import re
+import socket
+import socketserver
 import sys
+import threading
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -137,6 +141,18 @@ class Queries(unittest.TestCase):
         self.assertIn("15000", queries["islands"])
 
 
+    def test_every_query_declares_the_prefixes_it_uses(self) -> None:
+        # QLever (query-next.wikidata.org) does not add PREFIX lines the way the old service did.
+        for name, text in r.build_queries().items():
+            declared = set(re.findall(r"^PREFIX (\w+):", text, flags=re.MULTILINE))
+            used = set(re.findall(r"(?<![\w?])(wd|wdt|rdfs|skos):", text))
+            self.assertTrue(used, name)
+            self.assertLessEqual(used, declared, f"{name} uses a prefix it does not declare")
+
+    def test_the_endpoint_is_wikidatas_qlever_service(self) -> None:
+        self.assertEqual(r.SPARQL_URL, "https://query-next.wikidata.org/sparql")
+
+
 class Main(unittest.TestCase):
     def test_refuses_a_result_with_no_countries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -156,7 +172,7 @@ class Main(unittest.TestCase):
             source = doc["source"]
             self.assertEqual(source["name"], "Wikidata")
             self.assertEqual(source["licence"], "CC0")
-            self.assertEqual(source["url"], "https://query.wikidata.org/sparql")
+            self.assertEqual(source["url"], "https://query-next.wikidata.org/sparql")
             self.assertRegex(source["downloaded"], r"^\d{4}-\d{2}-\d{2}$")
             for text in r.build_queries().values():
                 self.assertIn(text, source["query"])
@@ -284,3 +300,45 @@ class TimeOuts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _ProxyHandler(socketserver.StreamRequestHandler):
+    def handle(self) -> None:
+        line = self.rfile.readline().decode("latin-1").strip()
+        while self.rfile.readline().strip():  # skip the headers
+            pass
+        self.server.connects.append(line)  # type: ignore[attr-defined]
+        status = self.server.statuses.pop(0) if self.server.statuses else 403  # type: ignore[attr-defined]
+        # 200 opens the tunnel, then the connection ends: the first try fails after the proxy accepted it.
+        self.wfile.write(f"HTTP/1.1 {status} refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
+
+
+class _FakeProxy(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, statuses: list[int]) -> None:
+        super().__init__(("127.0.0.1", 0), _ProxyHandler)
+        self.connects: list[str] = []
+        self.statuses = statuses
+
+
+class RetryThroughAProxy(unittest.TestCase):
+    def test_every_retry_asks_the_proxy_for_port_443(self) -> None:
+        """urllib changes a Request when it first goes through a proxy; reusing it made retries CONNECT to port 80."""
+        proxy = _FakeProxy([200, 403, 403, 403, 403, 403])
+        thread = threading.Thread(target=proxy.serve_forever, daemon=True)
+        thread.start()
+        env = {"https_proxy": f"http://127.0.0.1:{proxy.server_address[1]}", "HTTPS_PROXY": f"http://127.0.0.1:{proxy.server_address[1]}",
+               "http_proxy": f"http://127.0.0.1:{proxy.server_address[1]}", "HTTP_PROXY": f"http://127.0.0.1:{proxy.server_address[1]}",
+               "no_proxy": "", "NO_PROXY": ""}  # the sandbox lists 127.0.0.1 in no_proxy, which would skip the fake proxy
+        try:
+            with mock.patch.dict("os.environ", env), mock.patch.object(r.time, "sleep"):
+                with self.assertRaises(urllib.error.URLError):
+                    r._fetch_one("SELECT * WHERE {}")
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+        self.assertGreaterEqual(len(proxy.connects), 2)
+        for line in proxy.connects:
+            self.assertRegex(line, r"^CONNECT [\w.-]+:443 ", line)
