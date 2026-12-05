@@ -54,7 +54,7 @@ The fix is to stop sending the traveller's words at all. Layover sends a query b
 - cities and towns with a population of 15,000 or more;
 - each country's first-level regions (Tuscany, Bali, Faro District), so common holiday regions match (owner, 4 Dec 2026: "Add top-level regions (Recommended)"). Names that are not regions, such as Costa del Sol, still miss;
 - islands with a population of 15,000 or more (Mallorca, Santorini's island group and so on);
-- **excluded:** places in the United Kingdom, because a UK place in a holiday question is most often the traveller's home or departure airport (the old check refused UK airports for the same reason). *(Agent's call: 15,000 matches the common "cities15000" size and covers smaller resorts such as Dubrovnik; the builder confirms the file size stays under about 2 MB.)*
+- **excluded:** places in the United Kingdom, because a UK place in a holiday question is most often the traveller's home or departure airport (the old check refused UK airports for the same reason). *(Agent's call: 15,000 matches the common "cities15000" size and covers smaller resorts such as Dubrovnik; the builder confirms the file size stays under about 2 MB.)* *(Updated while building, 5 Dec 2026: the file is 2.5 MB, so the owner chose "Exception for places.json (Recommended)", a 3 MB limit for that file only. Jersey, Guernsey and the Isle of Man are listed as places: "Add them as places (Recommended)". The list comes from Wikidata's own QLever service, `query-next.wikidata.org`.)*
 
 A place is searched as "Name, Country" (for example "Valencia, Spain"), never the name alone, so a shared name can't silently become the wrong place.
 
@@ -68,7 +68,7 @@ A place is searched as "Name, Country" (for example "Valencia, Spain"), never th
 | `airport_transfer` | getting from the airport to the city centre |
 | `public_transport` | public transport |
 | `taxis` | taxis and ride apps |
-| `tap_water` | is the tap water safe to drink |
+| `tap_water` | drinking tap water *(updated while building, 5 Dec 2026)* |
 | `mobile_data` | mobile data and eSIMs for visitors |
 | `customs` | local customs and etiquette for visitors |
 | `dress_code` | dress code for religious sites |
@@ -84,12 +84,12 @@ A place is searched as "Name, Country" (for example "Valencia, Spain"), never th
 | `driving` | driving rules and car hire for visitors |
 | `opening_hours` | shop opening hours and Sunday closing |
 
-Left out on purpose: weather, public holidays, prices and costs (Layover's own sourced data, rule 1), and entry rules, visas, vaccinations, medicines and safety (FCDO, rule 6). A question on one of these is not a search topic, so it gets "I can't help with that yet". `tap_water` uses the word "safe" about water, not about the destination; the builder checks it against `tools/check_copy.py` and words it differently if the check objects.
+Left out on purpose: weather, public holidays, prices and costs (Layover's own sourced data, rule 1), and entry rules, visas, vaccinations, medicines and safety (FCDO, rule 6). A question on one of these is not a search topic, so it gets "I can't help with that yet". The `tap_water` words are "drinking tap water", so the widget never shows the word "safe" *(updated while building, 5 Dec 2026)*.
 
 ### The classifier
 
 `ClassifierReply` gets two optional fields, used only when the intent is `unsupported_travel`:
-- `search_place`: `{name, country}` as the model read them, or none;
+- `search_places`: a list of `{name, country}`, one for every place the question names, as the model read them (empty when none) *(updated while building, 5 Dec 2026)*;
 - `search_topic`: one topic ID from the list (the prompt lists the IDs and words), or none.
 
 These stay internal (`app.agents.classifier`): `IntentResult` in the contract does not change. The classifier prompt (`backend/src/app/prompts/classifier.md`) says to pick a topic only when the question is clearly about one, and never to put the traveller's details in either field. Code never trusts either field (below).
@@ -99,15 +99,15 @@ These stay internal (`app.agents.classifier`): `IntentResult` in the contract do
 A new `SearchQuery` (place entry plus topic entry) is made only by `build_query(place, topic, brief)` in `backend/src/app/tools/`:
 
 1. The topic ID must be on the topic list. If not: no search.
-2. The place must match exactly one entry in `places.json`, by name and country, after the same accent and case folding the old check used. Names and aliases both match. If the country is missing and the name matches one entry, that entry is used. If the name is a country's name (Luxembourg, Singapore, Monaco), the country entry wins. If it still matches more than one: no search, and the reply asks which country. If it matches none: no search. A question that names two places gets no place from the classifier (the prompt says so), so nothing is searched and the reply asks about one place.
-3. A place that is the trip's departure (the brief's `origin`) is refused. With UK places excluded, this is a second guard.
+2. The place must match exactly one entry in `places.json`, by name and country, after the same accent and case folding the old check used. Names and aliases both match. If the country is missing and the name matches one entry, that entry is used. If the name is a country's name (Luxembourg, Singapore, Monaco), the country entry wins. If it still matches more than one: no search, and the reply asks which country. If it matches none: no search. A question that names two places is not searched, and the reply asks about one place *(updated while building, 5 Dec 2026)*: the classifier returns every place it reads, and code refuses more than one. A name that is also a UK place name and exists abroad asks which country; a UK-only name is not searched. Within one country, an entry's own name beats another entry's alias ("Lisbon" is the city, not the Lisbon District); across countries, always ask, even for Paris, Florence or Rome (owner: "Always ask (current)") *(updated while building, 5 Dec 2026)*.
+3. ~~A place that is the trip's departure (the brief's `origin`) is refused.~~ Dropped *(updated while building, 5 Dec 2026)*: a departure is always a UK airport or UK city group, and UK places are not on the list, so the guard could never fire. A test pins that no UK place is listed.
 4. The query sent is exactly `"<place name>, <country> <topic words>"`, for example `"Lisbon, Portugal getting from the airport to the city centre"`. A country entry is sent by its name alone: `"Spain plug sockets and voltage"`.
 
 `web_search` (the `WebSearch` callable) takes a `SearchQuery`, not a string, and keeps its server-side trip binding (`bind_trip`): no bound trip means no search, as today. `raw_search` stays private to `app.tools`. The type means no caller can pass free text.
 
 ### The old word-list check
 
-`trip_details_in` and its word lists are removed from `query_check.py`. A query built only from list entries cannot hold a name, number, date, party word, airport, phone number, email or health detail, so checking that both entries are on their lists replaces it. Its tests are replaced by tests of `build_query`. `SearchRefused` keeps `no_trip` and replaces `trip_details` with `not_searchable` (no topic, no place, or the departure) and `which_country`.
+`trip_details_in` and its word lists are removed from `query_check.py`. A query built only from list entries cannot hold a name, number, date, party word, airport, phone number, email or health detail, so checking that both entries are on their lists replaces it. Its tests are replaced by tests of `build_query`. `SearchRefused` keeps `no_trip` and replaces `trip_details` with `not_searchable` (no topic, no place, or two places) and `which_country` *(updated while building, 5 Dec 2026)*.
 
 ### The MCP tool
 
@@ -116,14 +116,14 @@ Layover's own MCP server's `web_search` tool takes `place`, `country` and `topic
 ### What the traveller sees
 
 - **Results found:** the `web_results` widget as today, labelled Web search (decision 0017). Its `question` field shows the query that was sent ("Lisbon, Portugal · getting from the airport to the city centre"), so the traveller sees exactly what was searched.
-- **No topic or place, or the departure:** "I can't help with that yet." plus what Layover can do (the approved wording). The old refusal that listed which details were found goes, because nothing is checked for details any more.
-- **Place with more than one country:** a new line for the owner's copy review, for example "Which country is Valencia in?" The classifier sees recent turns, so a reply of just "Spain" completes the earlier question; code checks both list entries again.
-- **Two places in one question:** a new line for the owner's copy review, for example "Ask about one place at a time, and Layover will search for it."
+- **No topic or place:** "I can't help with that yet." plus what Layover can do (the approved wording). The old refusal that listed which details were found goes, because nothing is checked for details any more.
+- **Place with more than one country:** a new line for the owner's copy review, as built: "Which country is {name} in? Tell Layover, and it will search for it." *(updated while building, 5 Dec 2026)* The classifier sees recent turns, so a reply of just "Spain" completes the earlier question; code checks both list entries again.
+- **Two places in one question:** a new line for the owner's copy review, as built: "Ask about one place at a time, and Layover will search for it." *(updated while building, 5 Dec 2026)*
 - **Search failed:** unchanged (the run fails and "Try again" searches again).
 
 ### Decisions and docs to update
 
-- A new decision record, 0019: web-search queries are built from a checked place and a fixed topic. It amends how `INTENT-05` is met: the place is now allowed in a query, and the traveller's words never are. It records the owner's eight answers of 4 Dec 2026 (place source, health questions, how the topic list is made, who picks, the place data, medicines, regions and the topic list itself) and supersedes the 3 Dec choice "A: tighten and refuse more" and the 4 Dec #199 choice "Yes, refuse both" (health and contact details now can't be sent at all, and medicines questions are not searched).
+- A new decision record, 0019: web-search queries are built from a checked place and a fixed topic. It amends how `INTENT-05` is met: the place is now allowed in a query, and the traveller's words never are. It records the owner's eight answers of 4 Dec 2026 (place source, health questions, how the topic list is made, who picks, the place data, medicines, regions and the topic list itself) and the answers of 5 Dec 2026 while building and supersedes the 3 Dec choice "A: tighten and refuse more" and the 4 Dec #199 choice "Yes, refuse both" (health and contact details now can't be sent at all, and medicines questions are not searched).
 - Register lines for the 15,000 threshold, the UK exclusion, the country-name rule and the follow-up rule (agent's calls, with their defaults).
 - `docs/references/data-sources.md`: a Wikidata places row (terms: CC0).
 - `docs/design/information-architecture.md`, "A travel question that Layover does not support", point 4.
@@ -131,7 +131,7 @@ Layover's own MCP server's `web_search` tool takes `place`, `country` and `topic
 
 ### Tests (each criterion has one)
 
-- `build_query`: a listed topic and place give the exact query; an alias matches; a country's name picks the country; an unknown topic, an unknown place, a place with two countries, the departure, and a UK place are each refused; accents and case fold.
+- `build_query`: a listed topic and place give the exact query; an alias matches; a country's name picks the country; an unknown topic, an unknown place, a place with two countries, two places in one question, and a UK place are each refused; accents and case fold.
 - A property-style test: for every topic and a sample of places, the query holds only list words.
 - The supervisor's search step: the traveller's text is never passed to the search (a fake search records its argument, and the test checks it equals the built `SearchQuery`); `which_country` gives the new line.
 - `INTENT-05` cases: "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?" sends nothing with Sarah, May, 2 or Manchester (weather is not a topic, so nothing is sent at all); "I'm diabetic, can I bring insulin to Spain?" sends nothing (medicines is not a topic); "Is the tap water OK in Luxembourg?" uses the country entry with no "which country?"; "my email is a@b.com, which taxi apps work in Porto?" sends no email.
