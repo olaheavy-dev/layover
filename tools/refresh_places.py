@@ -12,7 +12,10 @@ settlement (Q486972 and its subclasses) and island (Q23442) with a population (P
 or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality). Each entry has
 Wikidata's English label as its name, the English aliases a UK traveller could type (Latin script, at most 60
 characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
-the Netherlands" becomes its short name when Wikidata lists that as an alias. Nothing in the United Kingdom (Q145) is kept, regions
+the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man (CROWN_DEPENDENCIES) are added to the country set, so they are country
+entries and their own settlements and islands are listed, although Wikidata gives them P17 = the United Kingdom
+(owner's choice, 5 Dec 2026). A country's English short name (P1813, for example "USA") is added to its aliases.
+Nothing else in the United Kingdom (Q145) is kept, regions
 included. The tool never types a place: the list is only what Wikidata returns.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
@@ -92,7 +95,22 @@ _TAIL = (
     "}\n"
     "GROUP BY ?item ?itemLabel ?country ?countryLabel ?population"
 )
-_SOVEREIGN = "?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] }\n"
+# Jersey, Guernsey and the Isle of Man: not sovereign states and not part of the United Kingdom, but common UK
+# holiday places. Wikidata gives them P17 = the United Kingdom. They are added to the country set (not listed by
+# hand as places), so the settlement and island queries run over them like any country (owner's choice, 5 Dec 2026).
+CROWN_DEPENDENCIES = ("Q785", "Q25230", "Q9676")
+_CROWN_IDS = " ".join("wd:" + q for q in CROWN_DEPENDENCIES)
+
+
+def _country_set(var: str) -> str:
+    """A pattern that binds ?var to a sovereign state that is not dissolved, or to a Crown Dependency."""
+    return (
+        f"{{ ?{var} wdt:P31 wd:Q3624078 . FILTER NOT EXISTS {{ ?{var} wdt:P576 [] }} }} "
+        f"UNION {{ VALUES ?{var} {{ {_CROWN_IDS} }} }}\n"
+    )
+
+
+_SOVEREIGN = _country_set("country")
 _POPULATION = f"  ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION})\n"
 
 
@@ -111,9 +129,11 @@ def _population_query(kind_clause: str) -> str:
 def build_queries() -> dict[str, str]:
     """The four SPARQL queries, by name."""
     countries = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
-        "  ?item wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
+        "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
+        "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) WHERE {\n"
+        f"  {_country_set('item')}"
         "  BIND(?item AS ?country)\n"
+        '  OPTIONAL { ?item wdt:P1813 ?short . FILTER(LANG(?short) = "en") }\n'
         + _TAIL.replace(" ?population", "").replace(
             '  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n',
             # The English Wikipedia title is a common name too: "China" for "People's Republic of China".
@@ -208,6 +228,11 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 name = short[name]
             country = short.get(country, country)
             aliases = _clean_aliases(name, raw)
+            if kind == "country" and "shortNames" in b:
+                # English short names (P1813: "USA", "UAE") are added after the alias filter.
+                known = {_fold(name)} | {_fold(a) for a in aliases}
+                extra = {s for s in b["shortNames"]["value"].split("|") if s and _fold(s) not in known}
+                aliases = sorted(set(aliases) | extra)
             population = float(b["population"]["value"]) if "population" in b else 0.0
             # Wikipedia links first: Wikidata records a second, near-empty item for some places (Lisbon,
             # Q33690701, 1 link) with an older, higher population than the real one (Q597, 267 links).
@@ -224,12 +249,15 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
 
 def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
     """English labels of United Kingdom regions and settlements: never places, only names to ask about."""
+    rows = [b for q in ("regions", "settlements") for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]]
+    # Saint Helier is reached under the UK (P17/P17) as well as under Jersey: it is a Jersey place, not a UK name.
+    elsewhere = {_qid(b["item"]["value"]) for b in rows if _qid(b["country"]["value"]) != UK} | set(CROWN_DEPENDENCIES)
     names: set[str] = set()
-    for query_name in ("regions", "settlements"):
-        for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
-            name = b["itemLabel"]["value"]
-            if _qid(b["country"]["value"]) == UK and _qid(b["item"]["value"]) != UK and not re.fullmatch(r"Q\d+", name):
-                names.add(name)
+    for b in rows:
+        name = b["itemLabel"]["value"]
+        item = _qid(b["item"]["value"])
+        if _qid(b["country"]["value"]) == UK and item != UK and item not in elsewhere and not re.fullmatch(r"Q\d+", name):
+            names.add(name)
     return sorted(names)
 
 

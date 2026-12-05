@@ -239,6 +239,38 @@ class Parse(unittest.TestCase):
             self.assertIn("wikibase:sitelinks", text)
             self.assertIn("PREFIX wikibase:", text)
 
+    def test_a_crown_dependency_is_a_country_entry_and_not_a_uk_name(self) -> None:
+        # Jersey (Q785) has P17 = the United Kingdom (Q145) in Wikidata, but it is not part of the UK.
+        # The country query returns it as its own country; St Helier (Q147738) comes back once under
+        # Jersey (the Jersey group) and once under the UK (the UK group, which reaches it through P17/P17).
+        pl = payloads(
+            countries=[PORTUGAL, b("Q785", "Jersey", "Q785", "Jersey")],
+            settlements=[
+                b("Q147738", "Saint Helier", "Q785", "Jersey", population="35822"),
+                b("Q147738", "Saint Helier", "Q145", "United Kingdom", population="35822"),
+                b("Q18125", "Manchester", "Q145", "United Kingdom", population="552000"),
+            ],
+        )
+        found = r.parse_results(pl)
+        self.assertIn(("Jersey", "Jersey", "country"), [(p["name"], p["country"], p["kind"]) for p in found])
+        self.assertIn(("Saint Helier", "Jersey", "place"), [(p["name"], p["country"], p["kind"]) for p in found])
+        self.assertEqual(r.uk_names(pl), ["Manchester"])
+
+    def test_the_country_queries_include_the_three_crown_dependencies(self) -> None:
+        queries = r.build_queries()
+        for name in ("countries", "regions", "settlements", "islands"):
+            for qid in ("Q785", "Q25230", "Q9676"):
+                self.assertIn("wd:" + qid, queries[name], name)
+
+    def test_a_short_name_becomes_an_alias_even_past_the_alias_filter(self) -> None:
+        row = b("Q30", "United States", "Q30", "United States", aliases="America|United States of America")
+        row["shortNames"] = {"type": "literal", "value": "USA|U.S."}
+        found = r.parse_results(payloads(countries=[row]))
+        self.assertEqual(found[0]["aliases"], ["America", "U.S.", "USA", "United States of America"])
+
+    def test_the_country_query_asks_for_english_short_names(self) -> None:
+        self.assertIn("wdt:P1813", r.build_queries()["countries"])
+
     def test_uk_names_hold_uk_settlement_and_region_labels_and_no_places_entry(self) -> None:
         pl = payloads(
             countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
@@ -322,7 +354,7 @@ class UkFetch(unittest.TestCase):
         asked: list[str] = []
 
         def fake(query: str) -> dict:
-            if "VALUES" not in query:
+            if "} ?item wdt:P17" not in query:
                 return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
             asked.append(query)
             return payload()
@@ -407,7 +439,7 @@ class TimeOuts(unittest.TestCase):
 
     def test_a_single_country_that_keeps_timing_out_fails_the_run_and_writes_nothing(self) -> None:
         def fake(query: str) -> dict:
-            if "VALUES" in query:
+            if "} ?item wdt:P17" in query:
                 raise r.QueryTimeout("too slow")
             return payload(b("Q45", "Portugal", "Q45", "Portugal"))
 
@@ -454,7 +486,7 @@ class TimeOuts(unittest.TestCase):
 
     def test_a_band_that_times_out_three_times_fails_the_run_naming_country_and_band(self) -> None:
         def fake(query: str) -> dict:
-            if "VALUES" not in query:
+            if "} ?item wdt:P17" not in query:
                 return payload(b("Q183", "Germany", "Q183", "Germany"))
             if "?pop >= 30000 && ?pop < 100000" in query or "FILTER(?pop >= 15000)" in query:
                 raise r.QueryTimeout("too slow")
