@@ -207,6 +207,38 @@ class Parse(unittest.TestCase):
         found = r.parse_results(payloads(countries=[b("Q230", "Georgia", "Q230", "Georgia", aliases="Georgia (country)|Sakartvelo")]))
         self.assertEqual(found[0]["aliases"], ["Sakartvelo"])
 
+    def test_the_item_with_more_wikipedia_links_wins_over_a_higher_old_population(self) -> None:
+        # Lisbon: Q33690701 has one sitelink and an old figure of 658,236 recorded; Q597 has 267 sitelinks
+        # and 547,733 (sitelink counts read from Wikidata on 5 Dec 2026). The well-known item wins.
+        found = r.parse_results(
+            payloads(
+                countries=[PORTUGAL],
+                settlements=[
+                    {**b("Q33690701", "Lisbon", "Q45", "Portugal", population="658236"), "sitelinks": {"type": "literal", "value": "1"}},
+                    {**b("Q597", "Lisbon", "Q45", "Portugal", population="547733"), "sitelinks": {"type": "literal", "value": "267"}},
+                ],
+            )
+        )
+        self.assertEqual([p["id"] for p in found if p["name"] == "Lisbon"], ["Q597"])
+
+    def test_population_breaks_a_tie_in_wikipedia_links(self) -> None:
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q298", "Chile", "Q298", "Chile")],
+                settlements=[
+                    {**b("Q-small", "Santiago", "Q298", "Chile", population="20000"), "sitelinks": {"type": "literal", "value": "5"}},
+                    {**b("Q2887", "Santiago", "Q298", "Chile", population="6000000"), "sitelinks": {"type": "literal", "value": "5"}},
+                ],
+            )
+        )
+        self.assertEqual([p["id"] for p in found if p["name"] == "Santiago"], ["Q2887"])
+
+    def test_the_place_queries_ask_for_the_sitelink_count(self) -> None:
+        for name in ("settlements", "islands"):
+            text = r.build_queries()[name]
+            self.assertIn("wikibase:sitelinks", text)
+            self.assertIn("PREFIX wikibase:", text)
+
     def test_uk_names_hold_uk_settlement_and_region_labels_and_no_places_entry(self) -> None:
         pl = payloads(
             countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
@@ -277,7 +309,7 @@ class Queries(unittest.TestCase):
         # QLever (query-next.wikidata.org) does not add PREFIX lines the way the old service did.
         for name, text in r.build_queries().items():
             declared = set(re.findall(r"^PREFIX (\w+):", text, flags=re.MULTILINE))
-            used = set(re.findall(r"(?<![\w?])(wd|wdt|rdfs|skos):", text))
+            used = set(re.findall(r"(?<![\w?])(wd|wdt|rdfs|skos|schema|wikibase):", text))
             self.assertTrue(used, name)
             self.assertLessEqual(used, declared, f"{name} uses a prefix it does not declare")
 
@@ -474,21 +506,35 @@ class _FakeProxy(socketserver.ThreadingTCPServer):
 
 
 class RetryThroughAProxy(unittest.TestCase):
-    def test_every_retry_asks_the_proxy_for_port_443(self) -> None:
-        """urllib changes a Request when it first goes through a proxy; reusing it made retries CONNECT to port 80."""
+    def _run_through_a_fake_proxy(self) -> list[str]:
         proxy = _FakeProxy([200, 403, 403, 403, 403, 403])
         thread = threading.Thread(target=proxy.serve_forever, daemon=True)
         thread.start()
-        env = {"https_proxy": f"http://127.0.0.1:{proxy.server_address[1]}", "HTTPS_PROXY": f"http://127.0.0.1:{proxy.server_address[1]}",
-               "http_proxy": f"http://127.0.0.1:{proxy.server_address[1]}", "HTTP_PROXY": f"http://127.0.0.1:{proxy.server_address[1]}",
-               "no_proxy": "", "NO_PROXY": ""}  # the sandbox lists 127.0.0.1 in no_proxy, which would skip the fake proxy
+        address = f"http://127.0.0.1:{proxy.server_address[1]}"
+        # The sandbox lists 127.0.0.1 in no_proxy, which would skip the fake proxy.
+        env = {"https_proxy": address, "HTTPS_PROXY": address, "http_proxy": address, "HTTP_PROXY": address, "no_proxy": "", "NO_PROXY": ""}
         try:
-            with mock.patch.dict("os.environ", env), mock.patch.object(r.time, "sleep"):
+            # urlopen builds one shared opener on its first call and reads the proxy settings only then.
+            # Patching it to None gives this test a new opener under the patched environment, and puts the
+            # old one back afterwards, so the test does not depend on, or change, any earlier state.
+            with mock.patch.dict("os.environ", env), mock.patch.object(r.urllib.request, "_opener", None), mock.patch.object(r.time, "sleep"):
                 with self.assertRaises(urllib.error.URLError):
                     r._fetch_one("SELECT * WHERE {}")
         finally:
             proxy.shutdown()
             proxy.server_close()
-        self.assertGreaterEqual(len(proxy.connects), 2)
-        for line in proxy.connects:
+        return proxy.connects
+
+    def test_every_retry_asks_the_proxy_for_port_443(self) -> None:
+        """urllib changes a Request when it first goes through a proxy; reusing it made retries CONNECT to port 80."""
+        connects = self._run_through_a_fake_proxy()
+        self.assertGreaterEqual(len(connects), 2)
+        for line in connects:
             self.assertRegex(line, r"^CONNECT [\w.-]+:443 ", line)
+
+    def test_the_proxy_test_ignores_an_opener_installed_earlier_and_puts_it_back(self) -> None:
+        earlier = r.urllib.request.build_opener(r.urllib.request.ProxyHandler({}))
+        with mock.patch.object(r.urllib.request, "_opener", earlier):
+            connects = self._run_through_a_fake_proxy()
+            self.assertIs(r.urllib.request._opener, earlier)
+        self.assertGreaterEqual(len(connects), 2)

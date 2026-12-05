@@ -26,7 +26,7 @@ against time-outs.
 Why: a web search query is built from a place on this list, never from the traveller's own words
 (docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md). Wikidata is CC0.
 
-When a name appears twice in one country, the more populous item is kept. A name in two countries
+When a name appears twice in one country, the item with more Wikipedia links (then the more populous) is kept. A name in two countries
 (Valencia in Spain and Venezuela) keeps both. Four queries run, not one, because a query that takes too
 long is stopped; the settlement and island queries also run for groups
 of countries (a `VALUES ?country` line added when the query is sent), halving a group the service
@@ -79,6 +79,7 @@ _PREFIXES = (
     "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n"
     "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n"
     "PREFIX schema: <http://schema.org/>\n"
+    "PREFIX wikibase: <http://wikiba.se/ontology#>\n"
 )
 # An item's country, or the country that country belongs to: Amsterdam is in Netherlands (Q55), which is
 # in the sovereign Kingdom of the Netherlands (Q29999).
@@ -97,10 +98,11 @@ _POPULATION = f"  ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION})\n"
 
 def _population_query(kind_clause: str) -> str:
     return _PREFIXES + (
-        "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) "
+        "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
         '(GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
         f"  {kind_clause}\n"
         f"{_POPULATION}"
+        "  ?item wikibase:sitelinks ?links .\n"
         f"  {_ITEM_COUNTRY} {_SOVEREIGN}"
         + _TAIL.replace("?countryLabel ?population", "?countryLabel")
     )
@@ -189,7 +191,7 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
 def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     """Wikidata's JSON results into the place list: no UK places, one entry per name and country."""
     short = _short_country_names(payloads)
-    best: dict[tuple[str, str], tuple[tuple[int, float], Row]] = {}
+    best: dict[tuple[str, str], tuple[tuple[int, float, float], Row]] = {}
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
             item = _qid(b["item"]["value"])
@@ -207,11 +209,14 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             country = short.get(country, country)
             aliases = _clean_aliases(name, raw)
             population = float(b["population"]["value"]) if "population" in b else 0.0
+            # Wikipedia links first: Wikidata records a second, near-empty item for some places (Lisbon,
+            # Q33690701, 1 link) with an older, higher population than the real one (Q597, 267 links).
+            links = float(b["sitelinks"]["value"]) if "sitelinks" in b else 0.0
             row = {"id": item, "name": name, "aliases": aliases, "country": country, "kind": kind}
             key = (name, country)
             # A country entry beats a place of the same name in the same country (Luxembourg, Japan);
-            # otherwise the more populous item wins.
-            rank = (1 if kind == "country" else 0, population)
+            # otherwise the item with more Wikipedia links wins, then the more populous.
+            rank = (1 if kind == "country" else 0, links, population)
             if key not in best or rank > best[key][0]:
                 best[key] = (rank, row)
     return sorted((row for _, row in best.values()), key=lambda p: (p["name"], p["country"]))
