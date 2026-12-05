@@ -129,6 +129,127 @@ class Parse(unittest.TestCase):
         self.assertEqual([(p["name"], p["country"]) for p in found], [("Spain", "Spain"), ("Valencia", "Spain"), ("Valencia", "Venezuela"), ("Venezuela", "Venezuela")])
 
 
+    def test_a_country_stays_a_country_when_a_place_has_its_name(self) -> None:
+        # Luxembourg the country (Q32) and Luxembourg the city (Q1842) share a name and a country.
+        # The city has a population, the country row has none; the country entry must still win.
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q32", "Luxembourg", "Q32", "Luxembourg")],
+                settlements=[b("Q1842", "Luxembourg", "Q32", "Luxembourg", population="130000")],
+            )
+        )
+        self.assertEqual([(p["id"], p["kind"]) for p in found], [("Q32", "country")])
+
+    def test_a_country_row_also_wins_when_it_comes_after_the_place(self) -> None:
+        # Japan (Q17) is also returned by the settlements query, with a population.
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q17", "Japan", "Q17", "Japan")],
+                settlements=[b("Q17", "Japan", "Q17", "Japan", population="125000000")],
+            )
+        )
+        self.assertEqual([(p["id"], p["kind"]) for p in found], [("Q17", "country")])
+
+    def test_a_municipality_of_spain_with_a_population_is_kept(self) -> None:
+        # Valencia (Q8818) is a "municipality of Spain" and not a human settlement in Wikidata's classes;
+        # the settlements query must ask for municipalities too, and the row it returns is kept.
+        queries = r.build_queries()
+        self.assertIn("wd:Q15284", queries["settlements"])
+        self.assertIn("wd:Q486972", queries["settlements"])
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q29", "Spain", "Q29", "Spain")],
+                settlements=[b("Q8818", "Valencia", "Q29", "Spain", population="840792")],
+            )
+        )
+        self.assertIn(("Valencia", "Spain", "place"), [(p["name"], p["country"], p["kind"]) for p in found])
+
+    def test_aliases_keep_only_latin_names_up_to_60_characters_without_duplicates(self) -> None:
+        long_alias = "A" * 61
+        found = r.parse_results(
+            payloads(
+                countries=[
+                    b(
+                        "Q45",
+                        "Portugal",
+                        "Q45",
+                        "Portugal",
+                        aliases="\u0e1e\u0e2d\u0e23\u0e4c\u0e15\u0e38\u0e40\u0e01\u0e2a|" + long_alias + "|portugal|Portugália|Portugalia|Lusitania|A" * 1,
+                    )
+                ]
+            )
+        )
+        # Thai dropped (not Latin); 61 characters dropped; "portugal" repeats the name once folded;
+        # "Portugália" folds to "portugalia", the same as "Portugalia", so only the first is kept.
+        self.assertEqual(found[0]["aliases"], ["A", "Lusitania", "Portugalia"])
+
+    def test_a_long_country_name_becomes_its_short_name_everywhere(self) -> None:
+        # Working: Wikidata labels Q29999 "Kingdom of the Netherlands" and lists "Netherlands" as an alias.
+        # The country entry takes the short name, the long name becomes an alias, and a place in it
+        # (Amsterdam, Q727) names the short country. The region "Netherlands" (Q55) then has the country's
+        # name in that country, so the country entry wins.
+        found = r.parse_results(
+            payloads(
+                countries=[
+                    b("Q29999", "Kingdom of the Netherlands", "Q29999", "Kingdom of the Netherlands", aliases="Netherlands|Nederlanden"),
+                    b("Q148", "People's Republic of China", "Q148", "People's Republic of China", aliases="China|PR China"),
+                ],
+                regions=[b("Q55", "Netherlands", "Q29999", "Kingdom of the Netherlands")],
+                settlements=[b("Q727", "Amsterdam", "Q29999", "Kingdom of the Netherlands", population="900000")],
+            )
+        )
+        got = {(p["name"], p["country"], p["kind"]) for p in found}
+        self.assertEqual(got, {("Netherlands", "Netherlands", "country"), ("Amsterdam", "Netherlands", "place"), ("China", "China", "country")})
+        netherlands = next(p for p in found if p["id"] == "Q29999")
+        self.assertEqual(netherlands["aliases"], ["Kingdom of the Netherlands", "Nederlanden"])
+
+    def test_a_bracketed_suffix_on_an_alias_is_removed(self) -> None:
+        found = r.parse_results(payloads(countries=[b("Q230", "Georgia", "Q230", "Georgia", aliases="Georgia (country)|Sakartvelo")]))
+        self.assertEqual(found[0]["aliases"], ["Sakartvelo"])
+
+    def test_uk_names_hold_uk_settlement_and_region_labels_and_no_places_entry(self) -> None:
+        pl = payloads(
+            countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
+            regions=[b("Q21", "England", "Q145", "United Kingdom", aliases="Albion")],
+            settlements=[
+                b("Q18125", "Manchester", "Q145", "United Kingdom", population="552000"),
+                b("Q18125", "Manchester", "Q145", "United Kingdom", population="560000"),
+                b("Q597", "Lisbon", "Q45", "Portugal", population="545796"),
+                b("Q9", "Q9", "Q145", "United Kingdom", population="20000"),
+            ],
+        )
+        self.assertEqual(r.uk_names(pl), ["England", "Manchester"])
+        self.assertEqual([p["name"] for p in r.parse_results(pl)], ["Lisbon", "Portugal"])
+
+    def test_an_alias_with_a_comma_is_dropped(self) -> None:
+        # "Amsterdam, Netherlands" is a place with its country, not another name for it.
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[b("Q597", "Lisbon", "Q45", "Portugal", aliases="Lisboa|Lisbon, Portugal", population="545796")]))
+        self.assertEqual([p["aliases"] for p in found if p["name"] == "Lisbon"], [["Lisboa"]])
+
+    def test_places_are_written_grouped_by_country_as_short_lists(self) -> None:
+        text = r.render(
+            {
+                "source": {"name": "Wikidata"},
+                "uk_names": ["Manchester"],
+                "places": [
+                    {"id": "Q244", "name": "Faro District", "aliases": ["Algarve"], "country": "Portugal", "kind": "region"},
+                    {"id": "Q597", "name": "Lisbon", "aliases": [], "country": "Portugal", "kind": "place"},
+                    {"id": "Q29", "name": "Spain", "aliases": [], "country": "Spain", "kind": "country"},
+                ],
+            }
+        )
+        doc = json.loads(text)
+        self.assertEqual(doc["fields"], ["id", "name", "kind", "aliases"])
+        self.assertEqual(
+            doc["places"],
+            {
+                "Portugal": [["Q244", "Faro District", "region", ["Algarve"]], ["Q597", "Lisbon", "place"]],
+                "Spain": [["Q29", "Spain", "country"]],
+            },
+        )
+        self.assertEqual(doc["uk_names"], ["Manchester"])
+
+
 class Queries(unittest.TestCase):
     def test_four_queries_with_the_fixed_rules(self) -> None:
         queries = r.build_queries()
@@ -139,6 +260,17 @@ class Queries(unittest.TestCase):
         self.assertIn("wd:Q23442", queries["islands"])
         self.assertIn("15000", queries["settlements"])
         self.assertIn("15000", queries["islands"])
+
+    def test_places_in_a_countrys_parts_and_wikipedia_names_are_asked_for(self) -> None:
+        queries = r.build_queries()
+        # Amsterdam (Q727) is in Netherlands (Q55), which is in the sovereign Kingdom of the Netherlands.
+        self.assertIn("?item wdt:P17/wdt:P17? ?country", queries["settlements"])
+        self.assertIn("?item wdt:P17/wdt:P17? ?country", queries["islands"])
+        # The Dutch provinces are regions of Q55, a country (Q6256) whose P17 is the kingdom.
+        self.assertIn("wd:Q6256", queries["regions"])
+        # "China" is the English Wikipedia title of Q148, whose label is "People's Republic of China".
+        self.assertIn("schema:about", queries["countries"])
+        self.assertIn("https://en.wikipedia.org/", queries["countries"])
 
 
     def test_every_query_declares_the_prefixes_it_uses(self) -> None:
@@ -151,6 +283,23 @@ class Queries(unittest.TestCase):
 
     def test_the_endpoint_is_wikidatas_qlever_service(self) -> None:
         self.assertEqual(r.SPARQL_URL, "https://query-next.wikidata.org/sparql")
+
+
+class UkFetch(unittest.TestCase):
+    def test_the_settlements_query_is_also_run_for_the_united_kingdom(self) -> None:
+        asked: list[str] = []
+
+        def fake(query: str) -> dict:
+            if "VALUES" not in query:
+                return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
+            asked.append(query)
+            return payload()
+
+        with mock.patch.object(r, "_fetch_one", side_effect=fake), mock.patch.object(r.time, "sleep"):
+            r.fetch(r.build_queries())
+        uk_asks = [q for q in asked if "VALUES ?country { wd:Q145 }" in q]
+        self.assertEqual(len(uk_asks), 1)
+        self.assertIn("wd:Q486972", uk_asks[0])
 
 
 class Main(unittest.TestCase):
@@ -176,7 +325,8 @@ class Main(unittest.TestCase):
             self.assertRegex(source["downloaded"], r"^\d{4}-\d{2}-\d{2}$")
             for text in r.build_queries().values():
                 self.assertIn(text, source["query"])
-            self.assertEqual(doc["places"][0]["name"], "Portugal")
+            self.assertEqual(doc["places"]["Portugal"][0][1], "Portugal")
+            self.assertEqual(doc["uk_names"], [])
 
 
 class _Body(io.BytesIO):
@@ -217,7 +367,7 @@ class TimeOuts(unittest.TestCase):
             return payload(b(f"I{ids[0]}", "Town " + ids[0], ids[0], "Country " + ids[0], population="20000"))
 
         with mock.patch.object(r, "_fetch_one", side_effect=fake):
-            rows = r._run_for_countries("?item wdt:P17 ?country .", ["Q1", "Q2", "Q3"])
+            rows = r._run_for_countries("?item wdt:P17/wdt:P17? ?country .", ["Q1", "Q2", "Q3"])
         self.assertEqual(len(rows), 3)
         self.assertEqual(asked[0], ["Q1", "Q2", "Q3"])
         self.assertIn(["Q1"], asked)

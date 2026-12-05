@@ -9,8 +9,10 @@ Standard library only. Needs the network, so it is never part of `make check`.
 What goes in the list: every sovereign state (Q3624078); each state's first-level regions
 ("contains the administrative territorial entity", P150); and every city, town, other human
 settlement (Q486972 and its subclasses) and island (Q23442) with a population (P1082) of 15,000
-or more. Each entry has Wikidata's English label as its name, the English aliases (skos:altLabel),
-and the English label of its country. Nothing in the United Kingdom (Q145) is kept, regions
+or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality). Each entry has
+Wikidata's English label as its name, the English aliases a UK traveller could type (Latin script, at most 60
+characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
+the Netherlands" becomes its short name when Wikidata lists that as an alias. Nothing in the United Kingdom (Q145) is kept, regions
 included. The tool never types a place: the list is only what Wikidata returns.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
@@ -42,6 +44,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -58,6 +61,8 @@ TIMEOUT_SECONDS = 120
 MIN_POPULATION = 15000
 UK = "Q145"
 COUNTRY_GROUP = 3
+MAX_ALIAS_LENGTH = 60
+FIELDS = ["id", "name", "kind", "aliases"]
 # A single large country can still pass the 60 second limit, so it is fetched in bands:
 # (low, high) with the low end included and the high end excluded; None means no upper end.
 POPULATION_BANDS: tuple[tuple[int, int | None], ...] = ((MIN_POPULATION, 30000), (30000, 100000), (100000, None))
@@ -73,7 +78,11 @@ _PREFIXES = (
     "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n"
     "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n"
     "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n"
+    "PREFIX schema: <http://schema.org/>\n"
 )
+# An item's country, or the country that country belongs to: Amsterdam is in Netherlands (Q55), which is
+# in the sovereign Kingdom of the Netherlands (Q29999).
+_ITEM_COUNTRY = "?item wdt:P17/wdt:P17? ?country ."
 _HEAD = "SELECT ?item ?itemLabel ?country ?countryLabel ?population (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
 _TAIL = (
     '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
@@ -92,7 +101,7 @@ def _population_query(kind_clause: str) -> str:
         '(GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
         f"  {kind_clause}\n"
         f"{_POPULATION}"
-        f"  ?item wdt:P17 ?country . {_SOVEREIGN}"
+        f"  {_ITEM_COUNTRY} {_SOVEREIGN}"
         + _TAIL.replace("?countryLabel ?population", "?countryLabel")
     )
 
@@ -103,18 +112,29 @@ def build_queries() -> dict[str, str]:
         "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
         "  ?item wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
         "  BIND(?item AS ?country)\n"
-        + _TAIL.replace(" ?population", "")
+        + _TAIL.replace(" ?population", "").replace(
+            '  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n',
+            # The English Wikipedia title is a common name too: "China" for "People's Republic of China".
+            '  OPTIONAL {\n'
+            '    { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n'
+            '    UNION { ?sitelink schema:about ?item . ?sitelink schema:isPartOf <https://en.wikipedia.org/> . ?sitelink schema:name ?alias }\n'
+            '  }\n',
+        )
     )
     regions = _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
         f"  {_SOVEREIGN}"
-        "  ?country wdt:P150 ?item . FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
+        # Regions of the country, and of a country (Q6256) that is part of it (the Dutch provinces).
+        "  { ?country wdt:P150 ?item } UNION { ?part wdt:P17 ?country . ?part wdt:P31 wd:Q6256 . ?part wdt:P150 ?item }\n"
+        "  FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
         + _TAIL.replace(" ?population", "")
     )
     return {
         "countries": countries,
         "regions": regions,
-        "settlements": _population_query("?item wdt:P31/wdt:P279* wd:Q486972 ."),
+        # Q15284 (municipality) as well as Q486972 (human settlement): Wikidata classes Valencia, Spain
+        # (Q8818, about 840,000 people) only as "municipality of Spain", which is not a settlement.
+        "settlements": _population_query("?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }"),
         "islands": _population_query("?item wdt:P31/wdt:P279* wd:Q23442 ."),
     }
 
@@ -123,12 +143,53 @@ def _qid(uri: str) -> str:
     return uri.rsplit("/", 1)[-1]
 
 
+def _fold(text: str) -> str:
+    """Letters without accents, lower case: only used to spot duplicates and Latin script."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+
+
+def _useful_alias(alias: str) -> bool:
+    """An alias a UK traveller could type: Latin script, at most 60 characters."""
+    if len(alias) > MAX_ALIAS_LENGTH or "," in alias:
+        return False  # a comma means "place, region": a label, not another name
+    return all(c.isascii() for c in _fold(alias) if c.isalpha())
+
+
+def _clean_aliases(name: str, raw: str) -> list[str]:
+    seen = {_fold(name)}
+    kept: list[str] = []
+    for alias in sorted({re.sub(r" \([^)]*\)$", "", a) for a in raw.split("|") if a}):
+        folded = _fold(alias)
+        if folded in seen or not _useful_alias(alias):
+            continue
+        seen.add(folded)
+        kept.append(alias)
+    return kept
+
+
 _KINDS = {"countries": "country", "regions": "region", "settlements": "place", "islands": "place"}
+
+
+_LONG_PREFIXES = ("Kingdom of the ", "Kingdom of ", "People's Republic of ")
+
+
+def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """Long country label to short name, only where Wikidata itself lists the short form as an alias."""
+    short: dict[str, str] = {}
+    for b in payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]:
+        label = b["itemLabel"]["value"]
+        aliases = b["aliases"]["value"].split("|") if "aliases" in b else []
+        for prefix in _LONG_PREFIXES:
+            if label.startswith(prefix) and label[len(prefix) :] in aliases:
+                short[label] = label[len(prefix) :]
+                break
+    return short
 
 
 def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     """Wikidata's JSON results into the place list: no UK places, one entry per name and country."""
-    best: dict[tuple[str, str], tuple[float, Row]] = {}
+    short = _short_country_names(payloads)
+    best: dict[tuple[str, str], tuple[tuple[int, float], Row]] = {}
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
             item = _qid(b["item"]["value"])
@@ -140,13 +201,31 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             if re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
                 continue  # no English label: Wikidata returns the bare Q-number
             raw = b["aliases"]["value"] if "aliases" in b else ""
-            aliases = sorted({a for a in raw.split("|") if a and a != name})
+            if name in short and kind == "country":
+                raw += "|" + name  # the long name stays findable as an alias
+                name = short[name]
+            country = short.get(country, country)
+            aliases = _clean_aliases(name, raw)
             population = float(b["population"]["value"]) if "population" in b else 0.0
             row = {"id": item, "name": name, "aliases": aliases, "country": country, "kind": kind}
             key = (name, country)
-            if key not in best or population > best[key][0]:
-                best[key] = (population, row)
+            # A country entry beats a place of the same name in the same country (Luxembourg, Japan);
+            # otherwise the more populous item wins.
+            rank = (1 if kind == "country" else 0, population)
+            if key not in best or rank > best[key][0]:
+                best[key] = (rank, row)
     return sorted((row for _, row in best.values()), key=lambda p: (p["name"], p["country"]))
+
+
+def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
+    """English labels of United Kingdom regions and settlements: never places, only names to ask about."""
+    names: set[str] = set()
+    for query_name in ("regions", "settlements"):
+        for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
+            name = b["itemLabel"]["value"]
+            if _qid(b["country"]["value"]) == UK and _qid(b["item"]["value"]) != UK and not re.fullmatch(r"Q\d+", name):
+                names.add(name)
+    return sorted(names)
 
 
 def _fetch_one(query: str) -> dict[str, Any]:
@@ -224,7 +303,7 @@ def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
     A single country that still times out is fetched in population bands.
     """
     values = "VALUES ?country { " + " ".join("wd:" + c for c in countries) + " } "
-    sent = query.replace("?item wdt:P17 ?country .", values + "?item wdt:P17 ?country .")
+    sent = query.replace(_ITEM_COUNTRY, values + _ITEM_COUNTRY)
     if len(countries) == 1:
         try:
             return _tries(sent, 3)
@@ -251,15 +330,33 @@ def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:
         for start in range(0, len(countries), COUNTRY_GROUP):
             bindings += _run_for_countries(queries[name], countries[start : start + COUNTRY_GROUP])
             print(f"  {name}: {len(bindings)} rows after {min(start + COUNTRY_GROUP, len(countries))} countries", file=sys.stderr)
+        if name == "settlements":
+            # The United Kingdom has no entries in the list, but its names are kept (uk_names).
+            bindings += _run_for_countries(queries[name], [UK])
+            print(f"  {name}: {len(bindings)} rows after the United Kingdom", file=sys.stderr)
         results[name] = {"results": {"bindings": bindings}}
     return results
 
 
 def render(document: Row) -> str:
-    """JSON with one place per line, so a refresh shows as a small diff."""
-    lines = ",\n".join("    " + json.dumps(p, ensure_ascii=False) for p in document["places"])
+    """JSON with one place per line, so a refresh shows as a small diff.
+
+    Places are grouped by country, and a place is a short list in the order of "fields"; the aliases come
+    last and are left out when empty. The field names and each country's name are written once, not
+    46,000 times, which keeps the file about a quarter smaller than one object per place.
+    """
+    groups: dict[str, list[str]] = {}
+    for p in document["places"]:
+        row: list[Any] = [p["id"], p["name"], p["kind"]]
+        if p["aliases"]:
+            row.append(p["aliases"])
+        groups.setdefault(p["country"], []).append("      " + json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+    body = ",\n".join(
+        f"    {json.dumps(country, ensure_ascii=False)}: [\n" + ",\n".join(groups[country]) + "\n    ]" for country in sorted(groups)
+    )
     head = json.dumps(document["source"], indent=2, ensure_ascii=False).replace("\n", "\n  ")
-    return f'{{\n  "source": {head},\n  "places": [\n{lines}\n  ]\n}}\n'
+    uk = json.dumps(document.get("uk_names", []), ensure_ascii=False, separators=(",", ":"))
+    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "uk_names": {uk},\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
 def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch) -> int:
@@ -269,7 +366,9 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
 
     queries = build_queries()
     try:
-        places = parse_results(fetch(queries))
+        results = fetch(queries)
+        places = parse_results(results)
+        uk = uk_names(results)
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1
@@ -286,6 +385,7 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
             "licence": "CC0",
             "query": "\n\n".join(f"# {name}\n{text}" for name, text in queries.items()),
         },
+        "uk_names": uk,
         "places": places,
     }
     args.output.write_text(render(document), encoding="utf-8")
