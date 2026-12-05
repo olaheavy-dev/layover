@@ -51,6 +51,9 @@ TIMEOUT_SECONDS = 120
 MIN_POPULATION = 15000
 UK = "Q145"
 COUNTRY_GROUP = 3
+# A single large country can still pass the 60 second limit, so it is fetched in bands:
+# (low, high) with the low end included and the high end excluded; None means no upper end.
+POPULATION_BANDS: tuple[tuple[int, int | None], ...] = ((MIN_POPULATION, 30000), (30000, 100000), (100000, None))
 
 Row = dict[str, Any]
 
@@ -149,6 +152,9 @@ def _fetch_one(query: str) -> dict[str, Any]:
         except urllib.error.HTTPError as error:
             # 429: the service allows about one request a minute for a generic agent. 502 to 504: its
             # backend was busy. Wait, then try again; anything else is a real error.
+            if error.code == 500:
+                # The service answers HTTP 500 when a query passes its 60 second limit: do not retry here.
+                raise QueryTimeout("the Query Service stopped the query: HTTP 500") from error
             if error.code not in (429, 502, 503, 504) or attempt == 5:
                 raise
             time.sleep(65 if error.code == 429 else 15)
@@ -165,23 +171,56 @@ def _country_ids(payload: dict[str, Any]) -> list[str]:
     return sorted({_qid(b["country"]["value"]) for b in payload["results"]["bindings"]} - {UK})
 
 
-def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
-    """Run a query for these countries; when the service times out, run it again for each half."""
-    values = "VALUES ?country { " + " ".join("wd:" + c for c in countries) + " } "
-    sent = query.replace("?item wdt:P17 ?country .", values + "?item wdt:P17 ?country .")
-    for attempt in range(3 if len(countries) == 1 else 1):
+def _tries(sent: str, tries: int) -> list[Any]:
+    """Run one query up to `tries` times, waiting between tries; the last error is raised."""
+    for attempt in range(tries):
         try:
             return list(_fetch_one(sent)["results"]["bindings"])
-        except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as error:
-            if len(countries) > 1:
-                break
-            if attempt == 2:
-                if isinstance(error, QueryTimeout):
-                    raise QueryTimeout(f"{countries[0]} still timed out when asked alone, after 3 tries") from error
+        except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+            if attempt == tries - 1:
                 raise
             time.sleep(20)
-    middle = len(countries) // 2
-    return _run_for_countries(query, countries[:middle]) + _run_for_countries(query, countries[middle:])
+    raise AssertionError("unreachable")
+
+
+def _band_query(sent: str, low: int, high: int | None) -> str:
+    """The query with its population filter narrowed to one band."""
+    old = f"FILTER(?pop >= {MIN_POPULATION})"
+    condition = f"?pop >= {low}" if high is None else f"?pop >= {low} && ?pop < {high}"
+    return sent.replace(old, f"FILTER({condition})")
+
+
+def _run_in_bands(sent: str, country: str) -> list[Any]:
+    """Fetch one country in population bands. A row may match two bands; parse_results keeps one."""
+    if f"FILTER(?pop >= {MIN_POPULATION})" not in sent:
+        raise QueryTimeout(f"{country} still timed out when asked alone, after 3 tries")
+    rows: list[Any] = []
+    for low, high in POPULATION_BANDS:
+        label = f"{low} and up" if high is None else f"{low} to under {high}"
+        try:
+            rows += _tries(_band_query(sent, low, high), 3)
+        except QueryTimeout as error:
+            raise QueryTimeout(f"{country} still timed out in the population band {label}, after 3 tries") from error
+    return rows
+
+
+def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
+    """Run a query for these countries; when the service times out, run it again for each half.
+
+    A single country that still times out is fetched in population bands.
+    """
+    values = "VALUES ?country { " + " ".join("wd:" + c for c in countries) + " } "
+    sent = query.replace("?item wdt:P17 ?country .", values + "?item wdt:P17 ?country .")
+    if len(countries) == 1:
+        try:
+            return _tries(sent, 3)
+        except QueryTimeout:
+            return _run_in_bands(sent, countries[0])
+    try:
+        return _tries(sent, 1)
+    except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+        middle = len(countries) // 2
+        return _run_for_countries(query, countries[:middle]) + _run_for_countries(query, countries[middle:])
 
 
 def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:

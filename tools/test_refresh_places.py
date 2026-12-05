@@ -224,6 +224,63 @@ class TimeOuts(unittest.TestCase):
             self.assertIn("Q45", err.getvalue())
             self.assertIn("time", err.getvalue().lower())
 
+    def test_http_500_is_a_timeout_with_no_retry(self) -> None:
+        error = r.urllib.error.HTTPError("https://x", 500, "Server Error", None, None)  # type: ignore[arg-type]
+        with mock.patch.object(r.urllib.request, "urlopen", side_effect=error) as opened, mock.patch.object(r.time, "sleep") as slept:
+            with self.assertRaises(r.QueryTimeout):
+                r._fetch_one("SELECT")
+        slept.assert_not_called()
+        self.assertEqual(opened.call_count, 1)
+
+    def test_a_single_country_that_times_out_is_fetched_in_population_bands(self) -> None:
+        sent: list[str] = []
+
+        def fake(query: str) -> dict:
+            sent.append(query)
+            if "FILTER(?pop >= 15000)" in query:
+                raise r.QueryTimeout("too slow")
+            n = len(sent)
+            return payload(b(f"Q{n}", f"Town {n}", "Q183", "Germany", population="20000"))
+
+        query = r.build_queries()["settlements"]
+        with mock.patch.object(r, "_fetch_one", side_effect=fake), mock.patch.object(r.time, "sleep"):
+            rows = r._run_for_countries(query, ["Q183"])
+        self.assertEqual(len(rows), 3)
+        bands = sent[-3:]
+        self.assertIn("FILTER(?pop >= 15000 && ?pop < 30000)", bands[0])
+        self.assertIn("FILTER(?pop >= 30000 && ?pop < 100000)", bands[1])
+        self.assertIn("FILTER(?pop >= 100000)", bands[2])
+        self.assertNotIn("?pop <", bands[2])
+        for band in bands:
+            self.assertIn("VALUES ?country { wd:Q183 }", band)
+
+    def test_a_band_that_times_out_three_times_fails_the_run_naming_country_and_band(self) -> None:
+        def fake(query: str) -> dict:
+            if "VALUES" not in query:
+                return payload(b("Q183", "Germany", "Q183", "Germany"))
+            if "?pop >= 30000 && ?pop < 100000" in query or "FILTER(?pop >= 15000)" in query:
+                raise r.QueryTimeout("too slow")
+            return payload()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            err = io.StringIO()
+            with mock.patch.object(r, "_fetch_one", side_effect=fake), mock.patch.object(r.time, "sleep"):
+                with contextlib.redirect_stderr(err):
+                    code = r.main(["--output", str(out)], fetch=r.fetch)
+            self.assertNotEqual(code, 0)
+            self.assertFalse(out.exists())
+            self.assertIn("Q183", err.getvalue())
+            self.assertIn("30000", err.getvalue())
+            self.assertIn("100000", err.getvalue())
+
+    def test_an_item_returned_by_two_bands_appears_once(self) -> None:
+        # An item with two population values (for example two census years) can match two bands.
+        a = b("Q1726", "Munich", "Q183", "Germany", population="25000")
+        c = b("Q1726", "Munich", "Q183", "Germany", population="1500000")
+        found = r.parse_results(payloads(countries=[b("Q183", "Germany", "Q183", "Germany")], settlements=[a, c]))
+        self.assertEqual([p["id"] for p in found if p["name"] == "Munich"], ["Q1726"])
+
 
 if __name__ == "__main__":
     unittest.main()
