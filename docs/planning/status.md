@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 5 Dec 2026: decision 0019 (web search built from a checked place and a fixed topic, #202, #199, #197) written, in review; PR E (#158) is next. Before that, 4 Dec 2026: decision 0018 (Bypass mode for the agent sandbox) opened, merge approved by the owner ("merge them"); the infrastructure rebuild follows in the private infrastructure repository. Before that, 4 Dec 2026, end-of-session update. Build step 2's PR D (#157) merged in #200 after six Codex rounds; five Dependabot updates (#192 to #196) and a docs PR for their version rows (#201) merged on 3 Dec 2026. The 1 Dec 2026 update covered the third ticket batch (PR B in #189, PR C in #187) and the security fixes #188 and #190.
+Last updated: 5 Dec 2026: decision 0019 (web search built from a checked place and a fixed topic, #202, #199, #197) written, in review; PR E (#158) is next. Decision 0018 (Bypass mode) merged in #205 on 4 Dec 2026. #178 was reopened on 4 Dec 2026: #189's description said "does not fix #178", and GitHub read "fix #178" as a closing keyword. Before that, 4 Dec 2026: decision 0018 (Bypass mode for the agent sandbox) opened, merge approved by the owner ("merge them"); the infrastructure rebuild follows in the private infrastructure repository. Before that, 4 Dec 2026, end-of-session update. Build step 2's PR D (#157) merged in #200 after six Codex rounds; five Dependabot updates (#192 to #196) and a docs PR for their version rows (#201) merged on 3 Dec 2026. The 1 Dec 2026 update covered the third ticket batch (PR B in #189, PR C in #187) and the security fixes #188 and #190.
 
 ## Stage
 
@@ -27,7 +27,6 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 ## Open pull requests
 
 - **Web search from a checked place and a fixed topic** (decision [0019](../decisions/0019-web-search-place-and-topic.md), #202, #199, #197): the place list comes from Wikidata (CC0) and holds 199 countries, 3,294 first-level regions and 42,438 cities, towns and islands (counted in `places.json`, 5 Dec 2026); 21 topics; the classifier picks both and code checks them. The owner chose a 3 MB size limit for `places.json` only (`.pre-commit-config.yaml`).
-- **Bypass mode for the agent sandbox** (decision [0018](../decisions/0018-sandbox-bypass-mode.md), 4 Dec 2026): `.claude/settings.json` no longer switches Bypass off, and only `gh api` deletes ask. Owner-only merge (`.claude/settings.json`).
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -166,6 +165,8 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
 ## Owner to-dos
+
+- **File the proxy issue** in your infrastructure repository (the draft is in the 5 Dec 2026 session: the proxy refuses `query.wikidata.org` with 403 in bursts of up to about 14 minutes), and say when it is fixed, so the place download can run again.
 
 - **Still blocked for the agent sandbox** (checked 30 Nov 2026): `www.iata.org` and `docs.ag-ui.com` (the network proxy refuses them; add them in your infrastructure repository if needed); `support.travelpayouts.com` refuses automated readers itself, so read Travelpayouts' partner terms in a browser; `ourairports.com` fails the sandbox's certificate check (its GitHub data mirror works). Wikidata, `api.travelpayouts.com`, Duffel, Anthropic's and LangChain's pages, ESLint and Prettier are now reachable.
 - **Copy review of the two new web-search replies** (decision 0019; the PR description lists them): "Which country is {name} in? Tell Layover, and it will search for it." and "Ask about one place at a time, and Layover will search for it." Also the topic words the search sends (for example "drinking tap water") if you want to check them.
