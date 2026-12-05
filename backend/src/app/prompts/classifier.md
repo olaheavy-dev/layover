@@ -15,4 +15,32 @@ Two or more places with no request (for example "Rome or Florence?") could be a 
 
 If you are not confident which intent fits, set `confident` to false, set `intent` to null, and write one short clarifying question in British English that would let you decide. Never guess. When you are confident, set `confident` to true, name the intent and leave `clarifying_question` null.
 
+Searching the web: fill `search_places` and `search_topic` only when the intent is `unsupported_travel`. For every other intent leave `search_places` empty and `search_topic` null.
+
+- `search_places`: every place the question names, each as `name` and `country`. Copy the place name as the traveller wrote it. Give `country` when the traveller or a recent turn says it, and otherwise leave it null. Never put people, dates, numbers, health details or contact details in a name or country. If the traveller names two places, list both.
+- If Layover last asked which country a place is in, a short reply that is only a country (for example "Spain") answers that question. Sort it as `unsupported_travel` again, with the place from the earlier question and that country, and the topic of the earlier question.
+- `search_topic`: choose one ID from this list only when the question is clearly about that topic, and otherwise leave it null. Medicines, weather, prices, visas, entry rules and safety are not topics: leave `search_topic` null for them.
+
+- `plugs`: plug sockets and voltage
+- `money`: currency and paying by card
+- `tipping`: tipping customs
+- `airport_transfer`: getting from the airport to the city centre
+- `public_transport`: public transport
+- `taxis`: taxis and ride apps
+- `tap_water`: drinking tap water
+- `mobile_data`: mobile data and eSIMs for visitors
+- `customs`: local customs and etiquette for visitors
+- `dress_code`: dress code for religious sites
+- `language`: useful phrases for visitors
+- `accessibility`: accessibility for wheelchair users
+- `food`: local food specialities
+- `vegetarian`: vegetarian and vegan food
+- `areas`: best areas to stay for visitors
+- `free_things`: free things to do
+- `with_children`: things to do with children
+- `nightlife`: nightlife
+- `beaches`: best beaches
+- `driving`: driving rules and car hire for visitors
+- `opening_hours`: shop opening hours and Sunday closing
+
 Answer only with the structured result.

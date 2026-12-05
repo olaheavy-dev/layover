@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.agents.classifier import TurnSummary
+from app.agents.classifier import Classified, TurnSummary
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -21,7 +21,6 @@ from app.agents.supervisor import (
     WHICH_COUNTRY_TEXT,
     Reply,
     Route,
-    Routed,
     Supervisor,
     Team,
     Turn,
@@ -45,13 +44,15 @@ class Script:
 
     result: IntentResult
     extracted: Extracted = field(default_factory=Extracted)
+    places: tuple[PlaceAsk, ...] = ()
+    topic: str | None = None
     classified: list[str] = field(default_factory=list)
     extracts: list[str] = field(default_factory=list)
 
     def team(self) -> Team:
-        async def classify(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+        async def classify(text: str, history: Sequence[TurnSummary]) -> Classified:
             self.classified.append(text)
-            return self.result
+            return Classified(self.result, self.places, self.topic)
 
         async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
             self.extracts.append(text)
@@ -165,7 +166,7 @@ async def test_confirm_on_a_waiting_summary_skips_the_models() -> None:
 
 
 async def test_a_failing_step_raises_from_the_run() -> None:
-    async def classify(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+    async def classify(text: str, history: Sequence[TurnSummary]) -> Classified:
         raise RuntimeError("model down")
 
     async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
@@ -227,17 +228,9 @@ async def search_run(
     places: tuple[PlaceAsk, ...] = LISBON,
     topic: str | None = "public_transport",
 ) -> tuple[Reply, list[str]]:
-    """Runs the search step with the places and topic given. Until the classifier reads them
-    (Task 4), the test builds the `Routed` itself."""
-    script = Script(sure("unsupported_travel"))
-    team = replace(script.team(), search=searches)
-    supervisor = Supervisor(team)
-    original = supervisor._route
-
-    async def route(turn: Turn) -> Routed:
-        return replace(await original(turn), places=places, topic=topic)
-
-    supervisor._route = route  # type: ignore[method-assign]
+    """Runs the search step with the places and topic the (scripted) classifier reads."""
+    script = Script(sure("unsupported_travel"), places=places, topic=topic)
+    supervisor = Supervisor(replace(script.team(), search=searches))
     steps: list[str] = []
     reply: Reply | None = None
     async for event in supervisor.run(Turn(text, [], BriefState(), trip_id=trip_id)):

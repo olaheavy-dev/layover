@@ -35,10 +35,10 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
-from app.agents.classifier import TurnSummary, classify
+from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice, next_step
-from app.contract.intent import Departure, Intent, IntentResult
+from app.contract.intent import Departure, Intent
 from app.contract.widgets import Widget
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
@@ -49,7 +49,7 @@ from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_q
 
 Route = Literal["brief", "search", "decline", "not_yet", "clarify"]
 
-ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[IntentResult]]
+ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[Classified]]
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
 SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 
@@ -69,7 +69,7 @@ class Team:
         """The model-backed team. The brief agent reaches `find_departure` through Layover's MCP
         server (`server`); the search step calls the checked `search` directly (a tool step)."""
 
-        async def classify_with(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+        async def classify_with(text: str, history: Sequence[TurnSummary]) -> Classified:
             return await classify(text, history, models=models)
 
         async def extract_with(text: str, state: BriefState, last: str | None) -> Extracted:
@@ -206,7 +206,8 @@ class Supervisor:
             return Routed(turn, "brief", intent="plan_trip", picked=picked)
         if turn.brief.brief_state == "waiting" and is_confirmation(turn.text):
             return Routed(turn, "brief", intent="plan_trip", confirm=True)
-        result = await self._team.classify(turn.text, turn.history)
+        classified = await self._team.classify(turn.text, turn.history)
+        result = classified.result
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify", question=result.clarifying_question)
         route: Route = {  # type: ignore[assignment]
@@ -214,7 +215,9 @@ class Supervisor:
             "not_travel": "decline",
             "unsupported_travel": "search",
         }.get(result.intent, "not_yet")
-        return Routed(turn, route, intent=result.intent)
+        return Routed(
+            turn, route, intent=result.intent, places=classified.places, topic=classified.topic
+        )
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn

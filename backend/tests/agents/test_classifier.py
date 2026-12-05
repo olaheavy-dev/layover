@@ -9,18 +9,26 @@ that none of the other intents covers. `INTENT-04` (part): an investment questio
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.agents.classifier import (
+    Classified,
     ClassifierError,
     ClassifierReply,
     TurnSummary,
     classify,
     conversation,
+    to_classified,
     to_result,
 )
 from app.agents.models import AgentModels
+from app.agents.supervisor import WHICH_COUNTRY_TEXT
 from app.contract.intent import Intent
+from app.llm.maf.prompts import load_prompt
+from app.tools.search_query import PlaceAsk, SearchQuery, build_query
+from app.tools.search_topics import TOPICS
 
 pytestmark = pytest.mark.anyio
 
@@ -44,7 +52,7 @@ async def test_section_5a_examples_get_their_intent(
     text: str, intent: Intent, models: AgentModels
 ) -> None:
     """INTENT-01."""
-    result = await classify(text, [], models=models)
+    result = (await classify(text, [], models=models)).result
     assert result.confident
     assert result.intent == intent
 
@@ -54,7 +62,7 @@ async def test_section_5a_examples_get_their_intent(
 @pytest.mark.usefixtures("cassette_needed")
 async def test_an_investment_question_is_not_travel(models: AgentModels) -> None:
     """INTENT-04 (part): declined later without a web search; here it is sorted as not_travel."""
-    result = await classify("Should I buy shares?", [], models=models)
+    result = (await classify("Should I buy shares?", [], models=models)).result
     assert result.intent == "not_travel"
 
 
@@ -67,7 +75,7 @@ async def test_an_answer_to_the_brief_follows_the_conversation(models: AgentMode
         TurnSummary("traveller", "I'd like a beach holiday in June"),
         TurnSummary("layover", "Which UK airport would you fly from?"),
     ]
-    result = await classify("Bristol", history, models=models)
+    result = (await classify("Bristol", history, models=models)).result
     assert result.intent == "plan_trip"
 
 
@@ -76,7 +84,7 @@ async def test_an_answer_to_the_brief_follows_the_conversation(models: AgentMode
 @pytest.mark.usefixtures("cassette_needed")
 async def test_an_unclear_message_asks_one_question(models: AgentModels) -> None:
     """INTENT-06: no intent is guessed, and there is a question to ask."""
-    result = await classify("Lisbon or Porto?", [], models=models)
+    result = (await classify("Lisbon or Porto?", [], models=models)).result
     assert not result.confident
     assert result.intent is None
     assert result.clarifying_question
@@ -108,3 +116,99 @@ def test_the_conversation_keeps_only_the_last_turns() -> None:
     assert "turn 4" in text
     assert "turn 9" in text
     assert text.endswith("Latest message from the traveller: now")
+
+
+def test_search_fields_are_dropped_for_other_intents() -> None:
+    reply = ClassifierReply(
+        intent="plan_trip",
+        confident=True,
+        clarifying_question=None,
+        search_places=[PlaceAsk(name="Porto", country="Portugal")],
+        search_topic="taxis",
+    )
+    classified = to_classified(reply)
+    assert classified == Classified(to_result(reply))
+    assert classified.places == ()
+    assert classified.topic is None
+
+
+def test_search_fields_are_kept_for_unsupported_travel() -> None:
+    reply = ClassifierReply(
+        intent="unsupported_travel",
+        confident=True,
+        clarifying_question=None,
+        search_places=[PlaceAsk(name="Porto", country="Portugal")],
+        search_topic="taxis",
+    )
+    classified = to_classified(reply)
+    assert classified.places == (PlaceAsk(name="Porto", country="Portugal"),)
+    assert classified.topic == "taxis"
+
+
+def test_the_prompt_lists_exactly_the_approved_topics() -> None:
+    """The prompt's topic list and `search_topics.TOPICS` cannot drift apart."""
+    text = load_prompt("classifier").text
+    after = text.split("one ID from this list", 1)[1]
+    listed = re.findall(r"^- `([a-z_]+)`: (.+)$", after, re.MULTILINE)
+    assert dict(listed) == TOPICS
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_place_and_topic_are_read_from_a_web_question(models: AgentModels) -> None:
+    """INTENT-05: the classifier reads the place and the topic; the search is built from them."""
+    got = await classify("Which taxi apps work in Porto?", [], models=models)
+    assert got.result.intent == "unsupported_travel"
+    # The traveller named no country, so the model gave none; the place list adds Portugal.
+    assert [p.name for p in got.places] == ["Porto"]
+    assert got.topic == "taxis"
+    query = build_query(got.places, got.topic)
+    assert isinstance(query, SearchQuery)
+    assert query.text == "Porto, Portugal taxis and ride apps"
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_medicine_question_has_no_listed_topic(models: AgentModels) -> None:
+    """INTENT-05: medicines are not a topic, so nothing is searched."""
+    got = await classify("I'm diabetic, can I bring insulin to Spain?", [], models=models)
+    assert got.topic not in TOPICS
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_place_with_no_country_is_read_without_one(models: AgentModels) -> None:
+    """INTENT-05: Valencia has no country in the question, so the search step asks for it."""
+    got = await classify("Do I need a plug adapter in Valencia?", [], models=models)
+    assert got.result.intent == "unsupported_travel"
+    assert got.places == (PlaceAsk(name="Valencia"),)
+    assert got.topic == "plugs"
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_country_reply_completes_the_earlier_question(models: AgentModels) -> None:
+    """INTENT-05: after "Which country is Valencia in?", "Spain" is the answer to that question."""
+    history = [
+        TurnSummary("traveller", "Do I need a plug adapter in Valencia?"),
+        TurnSummary("layover", WHICH_COUNTRY_TEXT.format(name="Valencia")),
+    ]
+    got = await classify("Spain", history, models=models)
+    assert got.result.intent == "unsupported_travel"
+    assert got.places == (PlaceAsk(name="Valencia", country="Spain"),)
+    assert got.topic == "plugs"
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_weather_is_destination_facts_with_no_search_fields(models: AgentModels) -> None:
+    """Closes the #197 example: weather is a fact Layover answers itself, never a web search."""
+    got = await classify("Is Lisbon rainy in May?", [], models=models)
+    assert got.result.intent == "destination_facts"
+    assert got.places == ()
+    assert got.topic is None

@@ -1,0 +1,109 @@
+interactions:
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Latest
+      message from the traveller: Is Lisbon rainy in May?\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"$defs\":{\"PlaceAsk\":{\"additionalProperties\":false,\"description\":\"A
+      place as the model read it from the question. Never used as written.\",\"properties\":{\"name\":{\"title\":\"Name\",\"type\":\"string\"},\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Country\"}},\"required\":[\"name\"],\"title\":\"PlaceAsk\",\"type\":\"object\"}},\"additionalProperties\":false,\"description\":\"What
+      the model writes. Checked by `to_result`, never trusted as it is.\",\"properties\":{\"intent\":{\"anyOf\":[{\"enum\":[\"plan_trip\",\"destination_facts\",\"itinerary\",\"fares_and_transport\",\"unsupported_travel\",\"not_travel\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Intent\"},\"confident\":{\"title\":\"Confident\",\"type\":\"boolean\"},\"clarifying_question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Clarifying
+      Question\"},\"search_places\":{\"default\":[],\"items\":{\"$ref\":\"#/$defs/PlaceAsk\"},\"title\":\"Search
+      Places\",\"type\":\"array\"},\"search_topic\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Search
+      Topic\"}},\"required\":[\"intent\",\"confident\",\"clarifying_question\"],\"title\":\"ClassifierReply\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      sort a traveller's latest message for Layover, a holiday planner for people
+      who live in the UK.\\n\\nChoose exactly one intent for the latest message:\\n\\n-
+      `plan_trip`: the traveller wants to plan a holiday or trip, or is answering
+      Layover's questions about their trip (where they fly from, when, how long, how
+      many people, the budget, the feel), or is confirming or correcting their trip's
+      summary.\\n- `destination_facts`: a question about one place: entry and visa
+      rules, weather or climate, what it is like, money and exchange (including how
+      much an amount of pounds is in the local currency, for example \\\"what is \xA3200
+      in dirhams?\\\"), holidays, time difference, safety advice.\\n- `itinerary`:
+      the traveller wants a day-by-day plan for a stay somewhere. A length of stay
+      with one place and nothing else (for example \\\"a week in Seville\\\") asks
+      for an itinerary.\\n- `fares_and_transport`: flights, fares, airports or getting
+      to and from an airport or station.\\n- `unsupported_travel`: a travel question
+      that none of the intents above covers (for example packing, luggage rules, tipping
+      customs, plug sockets).\\n- `not_travel`: anything not about travel (for example
+      investing, coding, homework, health advice unrelated to a trip).\\n\\nRead the
+      earlier turns: a short answer such as a town, a month, a number or \\\"yes\\\"
+      is usually an answer to Layover's last question, so it belongs to that conversation's
+      intent.\\n\\nTwo or more places with no request (for example \\\"Rome or Florence?\\\")
+      could be a comparison, facts or an itinerary, so you are not confident.\\n\\nIf
+      you are not confident which intent fits, set `confident` to false, set `intent`
+      to null, and write one short clarifying question in British English that would
+      let you decide. Never guess. When you are confident, set `confident` to true,
+      name the intent and leave `clarifying_question` null.\\n\\nSearching the web:
+      fill `search_places` and `search_topic` only when the intent is `unsupported_travel`.
+      For every other intent leave `search_places` empty and `search_topic` null.\\n\\n-
+      `search_places`: every place the question names, each as `name` and `country`.
+      Copy the place name as the traveller wrote it. Give `country` when the traveller
+      or a recent turn says it, and otherwise leave it null. Never put people, dates,
+      numbers, health details or contact details in a name or country. If the traveller
+      names two places, list both.\\n- If Layover last asked which country a place
+      is in, a short reply that is only a country (for example \\\"Spain\\\") answers
+      that question. Sort it as `unsupported_travel` again, with the place from the
+      earlier question and that country, and the topic of the earlier question.\\n-
+      `search_topic`: choose one ID from this list only when the question is clearly
+      about that topic, and otherwise leave it null. Medicines, weather, prices, visas,
+      entry rules and safety are not topics: leave `search_topic` null for them.\\n\\n-
+      `plugs`: plug sockets and voltage\\n- `money`: currency and paying by card\\n-
+      `tipping`: tipping customs\\n- `airport_transfer`: getting from the airport
+      to the city centre\\n- `public_transport`: public transport\\n- `taxis`: taxis
+      and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`: mobile
+      data and eSIMs for visitors\\n- `customs`: local customs and etiquette for visitors\\n-
+      `dress_code`: dress code for religious sites\\n- `language`: useful phrases
+      for visitors\\n- `accessibility`: accessibility for wheelchair users\\n- `food`:
+      local food specialities\\n- `vegetarian`: vegetarian and vegan food\\n- `areas`:
+      best areas to stay for visitors\\n- `free_things`: free things to do\\n- `with_children`:
+      things to do with children\\n- `nightlife`: nightlife\\n- `beaches`: best beaches\\n-
+      `driving`: driving rules and car hire for visitors\\n- `opening_hours`: shop
+      opening hours and Sunday closing\\n\\nAnswer only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"}}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '5256'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.26.0
+      x-stainless-arch:
+      - x64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - Linux
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.10
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011ChjN8qjmtrFPBrwSC6J3Z","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQSxgUKEAgUGAI4AUIIdGhpbmtpbmcSDEXJrxe3jwI+0Kn1SRoMM7T0TmIDy7hJmiNYIjAJxBdU3ZuTKFVSYUOMQcuiobdkrtsFRuJnWyv4LZfhu4iRl0P8vKyagBoOfhm/neMq4wQ+TiOiVOIAJYoPmt0bpgAhXdDQxOZnvwMLCUVmZjUJ9xJPlHqb1G25n+pOm2cIgkr/UE+Kpfqhbsyd6BQ1aCnqomJsVjsxTZIh5CqPoqEvM8v5pPlD3HCCWFW7R/L+2q9lC6rPqDAwJTrvcFla4GfY0g8M+i4ddhzFj5S7i5iFz8Dhg3IF6N0JGJfhzZ5InJnpdGMWcdTmmVWTxNcF9IUuBs2eHlqVjPIYrnse3cQcWrwYrFI7YH9iIGixOGg/2A3IxxIYUGZkXSZkfvxLxTmstmm/C0Vh+oacLyBoQo6sR0NIviTdQ/5UrtwV06b1qp9GWoEOEtk313aQSiv4geQqRXX8DEuELxiJJoEWw1QmPfbEMTtn8EI2kJBMfPsPP9AaBCtFWqyv9jRIjA63OP1fSVtZWvN8STUWqY1bVA7kbESPNecfHonx8DkA3TbN3AaRIvQ+TbtNdrKg8KndC7C4ocPGywAu/lc74ksV+/zo/LWwd5/Ed6Dz5RCojBufSpeTE8qZYtrFd4im8ZmHggv5cJiUtW8aeeK28YsF+3N3Cdd783hlj8Zuv8gqIwB5SAJVY4u/49e8iPCLCNt0Up0aFiQ/naU9p9r8W6IotBiy9+KBPS4ly5wCrDcgbv4X7NMWeIrRnDq+BvwJHWqxb+X+wGvLPqaeameNaDIb0WOOxWffBzU6syNLddV3yeCAFRyAneuE5hFB1zfy4WHnVFJfcTt8nS+AHschkSolGlhUNGHFmEsv34Y6vOuKaBbcGmq8H70k1Nmc9cJ0uiUHHIi4Z5OqpoYQPV8KllIBzZYJ0Jf/3xgB"},{"type":"text","text":"{\"intent\":\"destination_facts\",\"confident\":true,\"clarifying_question\":null,\"search_places\":[],\"search_topic\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2091,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":79,"output_tokens_details":{"thinking_tokens":35},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

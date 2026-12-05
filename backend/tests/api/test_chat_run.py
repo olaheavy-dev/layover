@@ -17,9 +17,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
-from app.agents.classifier import TurnSummary
+from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
-from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Routed, Supervisor, Team
+from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Team
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
@@ -53,16 +53,23 @@ def settings(settings: Settings) -> Settings:
 class Scripted:
     def __init__(self, intent: Intent | None = "plan_trip", extracted: Extracted | None = None):
         self.intent = intent
+        # What the classifier reads for a web question: Lisbon and public transport.
+        self.places = (PlaceAsk(name="Lisbon", country="Portugal"),)
+        self.topic = "public_transport"
         self.extracted = extracted or Extracted()
         self.calls: list[str] = []
         self.fail: BaseException | None = None
 
     def team(self) -> Team:
-        async def classify(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+        async def classify(text: str, history: Sequence[TurnSummary]) -> Classified:
             self.calls.append("classify")
             if self.intent is None:
-                return IntentResult(intent=None, confident=False, clarifying_question="Which?")
-            return IntentResult(intent=self.intent, confident=True)
+                unsure = IntentResult(intent=None, confident=False, clarifying_question="Which?")
+                return Classified(unsure)
+            sure = IntentResult(intent=self.intent, confident=True)
+            if self.intent == "unsupported_travel":
+                return Classified(sure, self.places, self.topic)
+            return Classified(sure)
 
         async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
             self.calls.append("extract")
@@ -482,28 +489,13 @@ async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
     assert [w.kind for w in valid_widgets([old])] == ["web_results"]
 
 
-def lisbon_search(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gives every web question the place and topic Lisbon and public transport, as the classifier
-    will (Task 4 of #202; until then the scripted classifier reads no place)."""
-    original = Supervisor._route
-
-    async def route(self: Supervisor, turn: Any) -> Routed:
-        routed = await original(self, turn)
-        places = (PlaceAsk(name="Lisbon", country="Portugal"),)
-        return replace(routed, places=places, topic="public_transport")
-
-    monkeypatch.setattr(Supervisor, "_route", route)
-
-
 async def test_a_first_web_question_with_details_searches_only_the_built_query(
     app: FastAPI,
     db_client: httpx.AsyncClient,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """INTENT-05 through the real route: the traveller's message holds a name, a month, a party
     size and an airport city, and the search gets only the built place and topic."""
-    lisbon_search(monkeypatch)
     asked: list[str] = []
 
     async def raw(query: SearchQuery) -> WebResults:
@@ -523,7 +515,6 @@ async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
     app: FastAPI,
     db_client: httpx.AsyncClient,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Codex round 4 on #200: a Tavily timeout or error ends the run with RUN_ERROR and saves no
     reply, so "Try again" (the same message ID) runs the search again."""
@@ -553,7 +544,6 @@ async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
 
     trip_id = await create_trip(db_session)
     await db_session.commit()
-    lisbon_search(monkeypatch)
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     text = "Can I take a pushchair on Lisbon trams?"
@@ -575,7 +565,6 @@ async def test_an_empty_web_search_is_still_a_saved_reply(
     app: FastAPI,
     db_client: httpx.AsyncClient,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """INTENT-03: nothing usable is an answer, not a failure: "I can't help with that yet"."""
 
@@ -584,7 +573,6 @@ async def test_an_empty_web_search_is_still_a_saved_reply(
 
     trip_id = await create_trip(db_session)
     await db_session.commit()
-    lisbon_search(monkeypatch)
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     events = parse(
@@ -595,7 +583,7 @@ async def test_an_empty_web_search_is_still_a_saved_reply(
 
 
 async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries(
-    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, db_client: httpx.AsyncClient
 ) -> None:
     """The first message: the trip is kept with the traveller's message only, `trip_created` comes
     before RUN_ERROR, and Try again on the trip searches again."""
@@ -613,7 +601,6 @@ async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries
             )
         return WebResults(kind="web_results", state="empty", question=question, sources=[])
 
-    lisbon_search(monkeypatch)
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     text = "Can I take a pushchair on Lisbon trams?"

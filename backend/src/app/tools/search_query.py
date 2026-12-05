@@ -62,7 +62,7 @@ class Place:
 class PlaceAsk(BaseModel):
     """A place as the model read it from the question. Never used as written."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     country: str | None = None
