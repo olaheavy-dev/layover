@@ -16,10 +16,12 @@ from app.agents.classifier import TurnSummary
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
-    REFUSED_TEXT,
+    ONE_PLACE_TEXT,
     WEB_TEXT,
+    WHICH_COUNTRY_TEXT,
     Reply,
     Route,
+    Routed,
     Supervisor,
     Team,
     Turn,
@@ -32,6 +34,7 @@ from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
 from app.tools.airports import Choose, find_departure
 from app.tools.query_check import SearchRefused, bound_trip
+from app.tools.search_query import PlaceAsk, SearchQuery
 
 pytestmark = pytest.mark.anyio
 
@@ -181,10 +184,10 @@ class Searches:
     """Stands in for the checked `web_search`, answering what it is given."""
 
     answer: WebResults | SearchRefused
-    queries: list[str] = field(default_factory=list)
+    queries: list[SearchQuery] = field(default_factory=list)
     trips: list[str | None] = field(default_factory=list)
 
-    async def __call__(self, query: str) -> WebResults | SearchRefused:
+    async def __call__(self, query: SearchQuery) -> WebResults | SearchRefused:
         self.queries.append(query)
         self.trips.append(bound_trip())
         return self.answer
@@ -214,14 +217,30 @@ def web(state: str) -> WebResults:
     return WebResults(kind="web_results", state="empty", question="q", sources=[LABEL])
 
 
+LISBON = (PlaceAsk(name="Lisbon", country="Portugal"),)
+
+
 async def search_run(
-    searches: Searches | None, text: str, trip_id: str | None = "trip-1"
+    searches: Searches | None,
+    text: str,
+    trip_id: str | None = "trip-1",
+    places: tuple[PlaceAsk, ...] = LISBON,
+    topic: str | None = "public_transport",
 ) -> tuple[Reply, list[str]]:
+    """Runs the search step with the places and topic given. Until the classifier reads them
+    (Task 4), the test builds the `Routed` itself."""
     script = Script(sure("unsupported_travel"))
     team = replace(script.team(), search=searches)
+    supervisor = Supervisor(team)
+    original = supervisor._route
+
+    async def route(turn: Turn) -> Routed:
+        return replace(await original(turn), places=places, topic=topic)
+
+    supervisor._route = route  # type: ignore[method-assign]
     steps: list[str] = []
     reply: Reply | None = None
-    async for event in Supervisor(team).run(Turn(text, [], BriefState(), trip_id=trip_id)):
+    async for event in supervisor.run(Turn(text, [], BriefState(), trip_id=trip_id)):
         if event.kind == "started":
             steps.append(event.step_id)
         elif event.kind == "output":
@@ -236,13 +255,69 @@ async def test_unsupported_travel_shows_web_results() -> None:
     searches = Searches(web("filled"))
     reply, steps = await search_run(searches, "Can I take a pushchair on Lisbon trams?")
     assert steps == ["classify", "search"]
-    assert searches.queries == ["Can I take a pushchair on Lisbon trams?"]
+    assert [q.text for q in searches.queries] == ["Lisbon, Portugal public transport"]
     assert searches.trips == ["trip-1"]
     assert reply.text == WEB_TEXT
     [widget] = reply.widgets
     assert isinstance(widget, WebResults)
     assert widget.sources[0].status == "web_search"
     assert reply.brief is None
+
+
+async def test_search_never_receives_the_travellers_text() -> None:
+    """INTENT-05: what the search gets is made from the two list entries, whatever was typed."""
+    searches = Searches(web("filled"))
+    text = "I'm Sarah, which taxi apps work in Porto?"
+    places = (PlaceAsk(name="Porto", country="Portugal"),)
+    await search_run(searches, text, places=places, topic="taxis")
+    [query] = searches.queries
+    assert isinstance(query, SearchQuery)
+    assert query.text == "Porto, Portugal taxis and ride apps"
+    assert "Sarah" not in query.text
+
+
+async def test_which_country_reply() -> None:
+    searches = Searches(web("filled"))
+    reply, _ = await search_run(
+        searches, "Taxis in Valencia?", places=(PlaceAsk(name="Valencia"),), topic="taxis"
+    )
+    assert reply.text == WHICH_COUNTRY_TEXT.format(name="Valencia")
+    assert reply.text == "Which country is Valencia in? Tell Layover, and it will search for it."
+    assert reply.widgets == []
+    assert searches.queries == []
+
+
+async def test_two_places_reply() -> None:
+    searches = Searches(web("filled"))
+    places = (
+        PlaceAsk(name="Lisbon", country="Portugal"),
+        PlaceAsk(name="Porto", country="Portugal"),
+    )
+    reply, _ = await search_run(
+        searches, "Lisbon or Porto for taxis?", places=places, topic="taxis"
+    )
+    assert reply.text == ONE_PLACE_TEXT
+    assert reply.text == "Ask about one place at a time, and Layover will search for it."
+    assert searches.queries == []
+
+
+@pytest.mark.parametrize(
+    ("places", "topic"),
+    [
+        pytest.param(LISBON, None, id="no_topic"),
+        pytest.param((), "taxis", id="no_place"),
+        pytest.param(LISBON, "medicines", id="medicines_question_is_not_searched"),
+        pytest.param(LISBON, "Is it safe?", id="free_text_is_not_a_topic"),
+    ],
+)
+async def test_a_query_that_cannot_be_built_is_not_searched(
+    places: tuple[PlaceAsk, ...], topic: str | None
+) -> None:
+    searches = Searches(web("filled"))
+    reply, _ = await search_run(searches, "anything", places=places, topic=topic)
+    assert reply.text == CANT_HELP_TEXT
+    assert reply.widgets == []
+    assert searches.queries == []
 
 
 async def test_nothing_usable_says_i_cant_help_with_no_widget() -> None:
@@ -257,17 +332,6 @@ async def test_a_failed_search_ends_the_run_with_an_error() -> None:
     again."""
     with pytest.raises(WebSearchFailed):
         await search_run(Searches(web("error")), "Can I take a pushchair on trams?")
-
-
-async def test_query_with_trip_details_is_rejected() -> None:
-    """Review focus 5: the step never sends the details on; it answers "I can't help with that yet"
-    and says why (the builder's choice of the plan's two options: no model rewrite)."""
-    searches = Searches(SearchRefused(reason="trip_details", details=["name", "date"]))
-    text = "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?"
-    reply, _ = await search_run(searches, text)
-    assert reply.text == REFUSED_TEXT
-    assert reply.widgets == []
-    assert searches.queries == [text]  # one call, to the checked tool; no second try
 
 
 async def test_no_trip_or_no_search_says_i_cant_help() -> None:

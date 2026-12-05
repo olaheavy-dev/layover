@@ -1,4 +1,4 @@
-"""Accent, case and punctuation folding shared by the word-list check and place matching."""
+"""Accent, case and punctuation folding for place matching."""
 
 from __future__ import annotations
 

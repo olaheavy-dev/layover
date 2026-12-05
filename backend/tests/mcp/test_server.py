@@ -20,6 +20,7 @@ from app.contract.widgets.web_results import WebResult, WebResults
 from app.mcp.server import TOOLS, build_server
 from app.tools.airports import departure_answer
 from app.tools.query_check import WebSearch, bind_trip
+from app.tools.search_query import PlaceAsk, SearchQuery, build_query
 from app.trips.store import append_message, create_trip
 from mcp import Client
 
@@ -34,12 +35,12 @@ class Raw:
     def __init__(self) -> None:
         self.questions: list[str] = []
 
-    async def __call__(self, question: str) -> WebResults:
-        self.questions.append(question)
+    async def __call__(self, query: SearchQuery) -> WebResults:
+        self.questions.append(query.text)
         return WebResults(
             kind="web_results",
             state="filled",
-            question=question,
+            question=query.label,
             retrieved_at=NOW,
             results=[WebResult(title="T", url="https://example.org/t", quote="Q")],
             sources=[SourceLabel(status="web_search", source="Tavily web search", captured_at=NOW)],
@@ -69,8 +70,8 @@ async def test_the_server_lists_find_departure_and_web_search_only(
     assert sorted(t.name for t in tools) == ["find_departure", "web_search"]
     assert TOOLS == ("find_departure", "web_search")
     web = next(t for t in tools if t.name == "web_search")
-    # The query is the only argument: no trip, key or URL can be passed in.
-    assert list(web.input_schema["properties"]) == ["query"]
+    # A place, a topic and a country: no free query, trip, key or URL can be passed in.
+    assert list(web.input_schema["properties"]) == ["place", "topic", "country"]
     departure = next(t for t in tools if t.name == "find_departure")
     assert list(departure.input_schema["properties"]) == ["place"]
 
@@ -93,32 +94,83 @@ async def test_web_search_through_mcp_is_the_function(
     await db_session.commit()
     raw = Raw()
     search = WebSearch(sessions, raw)
-    query = "Can I take a pushchair on Lisbon trams?"
+    query = build_query([PlaceAsk(name="Lisbon", country="Portugal")], "public_transport")
+    assert isinstance(query, SearchQuery)
     with bind_trip(trip_id):
-        through_mcp = await call(build_server(search), "web_search", {"query": query})
+        through_mcp = await call(
+            build_server(search),
+            "web_search",
+            {"place": "Lisbon", "topic": "public_transport", "country": "Portugal"},
+        )
         direct = await search(query)
     assert through_mcp == {"result": direct.model_dump(mode="json")}
-    assert raw.questions == [query, query]
+    assert raw.questions == ["Lisbon, Portugal public transport"] * 2
 
 
-async def test_mcp_search_refuses_trip_details(
+async def test_mcp_web_search_schema_has_no_free_query(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with Client(build_server(WebSearch(sessions, Raw()))) as client:
+        tools = (await client.list_tools()).tools
+    web = next(t for t in tools if t.name == "web_search")
+    assert sorted(web.input_schema["properties"]) == ["country", "place", "topic"]
+    assert "query" not in web.input_schema["properties"]
+    assert web.input_schema["required"] == ["place", "topic"]
+
+
+async def test_mcp_search_builds_from_lists(
     db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
-    """INTENT-05 for any MCP client: the check runs inside the served tool, and a trip ID passed
-    as an argument is ignored (the trip is bound on the server)."""
+    """The query comes from the place and topic lists, never from what a client types: extra words
+    in `place` are not a listed place, so nothing is searched."""
     trip_id = await create_trip(db_session)
     await append_message(db_session, trip_id, "traveller", "I'm Sarah, Lisbon in May?", [], "m-0")
     await db_session.commit()
     raw = Raw()
     server = build_server(WebSearch(sessions, raw))
     with bind_trip(trip_id):
-        refused = await call(server, "web_search", {"query": "Is Lisbon rainy for Sarah?"})
-    assert refused["result"]["kind"] == "search_refused"
-    assert refused["result"]["reason"] == "trip_details"
+        found = await call(
+            server, "web_search", {"place": "Lisbon", "topic": "taxis", "country": "Portugal"}
+        )
+        sneaky = await call(
+            server,
+            "web_search",
+            {"place": "Lisbon for Sarah in May", "topic": "taxis", "country": "Portugal"},
+        )
+    assert found["result"]["question"] == "Lisbon, Portugal · taxis and ride apps"
+    assert raw.questions == ["Lisbon, Portugal taxis and ride apps"]
+    assert sneaky["result"] == {"kind": "not_searchable", "reason": "no_place", "name": None}
+
+
+async def test_mcp_unknown_topic_not_searched(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    trip_id = await create_trip(db_session)
+    await db_session.commit()
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
+    with bind_trip(trip_id):
+        answer = await call(
+            server,
+            "web_search",
+            {"place": "Lisbon", "topic": "is it safe at night", "country": "Portugal"},
+        )
+    assert answer["result"] == {"kind": "not_searchable", "reason": "no_topic", "name": None}
+    assert raw.questions == []
+
+
+async def test_mcp_search_refuses_without_bound_trip(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """The trip is bound on the server: a trip ID passed as an argument is ignored."""
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
     unbound = await call(
-        server, "web_search", {"query": "What is the weather like?", "trip_id": trip_id}
+        server,
+        "web_search",
+        {"place": "Lisbon", "topic": "taxis", "country": "Portugal", "trip_id": "x" * 22},
     )
-    assert unbound["result"]["reason"] == "no_trip"
+    assert unbound["result"] == {"kind": "search_refused", "reason": "no_trip"}
     assert raw.questions == []
 
 
@@ -132,7 +184,7 @@ async def test_keys_come_from_settings_never_from_tool_arguments(
     async with Client(build_server(WebSearch(sessions, Raw()))) as client:
         tools = (await client.list_tools()).tools
     arguments = {name for t in tools for name in t.input_schema["properties"]}
-    assert arguments == {"place", "query"}
+    assert arguments == {"place", "topic", "country"}
     source = inspect.getsource(module)
     for word in ("api_key", "tavily_api_key", "SecretStr", "get_settings", "environ"):
         assert word not in source, word
@@ -193,7 +245,12 @@ async def test_an_http_client_can_never_search(app: FastAPI) -> None:
                     "method": "tools/call",
                     "params": {
                         "name": "web_search",
-                        "arguments": {"query": "Trams in Lisbon?", "trip_id": "x" * 22},
+                        "arguments": {
+                            "place": "Lisbon",
+                            "topic": "taxis",
+                            "country": "Portugal",
+                            "trip_id": "x" * 22,
+                        },
                     },
                 },
                 headers=MCP_HEADERS,
@@ -226,19 +283,16 @@ async def test_dns_rebinding_protection_is_on(
 async def test_a_connection_sees_the_trip_bound_when_it_opened(
     db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
-    """Each run opens its own connection inside `bind_trip`: trip B's query is checked against
-    trip B, never against the trip of an earlier connection."""
+    """Each run opens its own connection inside `bind_trip`: with no trip bound a search is
+    refused, and with one bound it runs."""
     trip_a = await create_trip(db_session)
     await append_message(db_session, trip_a, "traveller", "Trams in Lisbon?", [], "m-0")
-    trip_b = await create_trip(db_session)
-    await append_message(db_session, trip_b, "traveller", "I'm Priya, trams?", [], "m-0")
     await db_session.commit()
     raw = Raw()
     server = build_server(WebSearch(sessions, raw))
-    query = "Can Priya ride the Lisbon trams?"
-    with bind_trip(trip_b):
-        refused = await call(server, "web_search", {"query": query})
-    assert refused["result"]["reason"] == "trip_details"
+    arguments = {"place": "Lisbon", "topic": "taxis", "country": "Portugal"}
+    refused = await call(server, "web_search", arguments)
+    assert refused["result"]["reason"] == "no_trip"
     with bind_trip(trip_a):
-        await call(server, "web_search", {"query": query})
-    assert raw.questions == [query]
+        await call(server, "web_search", arguments)
+    assert raw.questions == ["Lisbon, Portugal taxis and ride apps"]

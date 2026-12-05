@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
-from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, REFUSED_TEXT, Team
+from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Routed, Supervisor, Team
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
@@ -36,6 +36,7 @@ from app.contract.widgets.web_results import WebResult, WebResults
 from app.settings import Settings
 from app.tools.airports import Found, find_departure
 from app.tools.query_check import WebSearch
+from app.tools.search_query import PlaceAsk, SearchQuery
 from app.trips.models import Trip
 from app.trips.store import append_message, create_trip, save_brief
 
@@ -481,28 +482,48 @@ async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
     assert [w.kind for w in valid_widgets([old])] == ["web_results"]
 
 
-async def test_a_first_web_question_with_details_never_reaches_tavily(
-    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+def lisbon_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gives every web question the place and topic Lisbon and public transport, as the classifier
+    will (Task 4 of #202; until then the scripted classifier reads no place)."""
+    original = Supervisor._route
+
+    async def route(self: Supervisor, turn: Any) -> Routed:
+        routed = await original(self, turn)
+        places = (PlaceAsk(name="Lisbon", country="Portugal"),)
+        return replace(routed, places=places, topic="public_transport")
+
+    monkeypatch.setattr(Supervisor, "_route", route)
+
+
+async def test_a_first_web_question_with_details_searches_only_the_built_query(
+    app: FastAPI,
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Review focus 5 through the real route: the first message is saved before the search step,
-    the tool loads it from the store, finds the details and never calls Tavily."""
+    """INTENT-05 through the real route: the traveller's message holds a name, a month, a party
+    size and an airport city, and the search gets only the built place and topic."""
+    lisbon_search(monkeypatch)
     asked: list[str] = []
 
-    async def raw(question: str) -> WebResults:
-        asked.append(question)
-        raise AssertionError("Tavily must not be called")
+    async def raw(query: SearchQuery) -> WebResults:
+        asked.append(query.text)
+        return WebResults(kind="web_results", state="empty", question=query.label, sources=[])
 
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     text = "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?"
     events = parse((await db_client.post("/v1/chat", json=body(text))).text)
-    assert said(events) == REFUSED_TEXT
-    assert asked == []
+    assert asked == ["Lisbon, Portugal public transport"]
+    assert said(events) == CANT_HELP_TEXT
     assert events[-1].type == "RUN_FINISHED"
 
 
 async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
-    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+    app: FastAPI,
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Codex round 4 on #200: a Tavily timeout or error ends the run with RUN_ERROR and saves no
     reply, so "Try again" (the same message ID) runs the search again."""
@@ -526,12 +547,13 @@ async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
     ]
     asked: list[str] = []
 
-    async def raw(question: str) -> WebResults:
-        asked.append(question)
+    async def raw(query: SearchQuery) -> WebResults:
+        asked.append(query.text)
         return answers[len(asked) - 1]
 
     trip_id = await create_trip(db_session)
     await db_session.commit()
+    lisbon_search(monkeypatch)
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     text = "Can I take a pushchair on Lisbon trams?"
@@ -542,7 +564,7 @@ async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
     assert [m["role"] for m in trip["messages"]] == ["traveller"]
     again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
     assert again[-1].type == "RUN_FINISHED"
-    assert asked == [text, text]
+    assert asked == ["Lisbon, Portugal public transport"] * 2
     [snapshot] = [e for e in again if e.type == "ACTIVITY_SNAPSHOT"]
     assert snapshot.content.state == "filled"
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
@@ -550,15 +572,19 @@ async def test_a_failed_web_search_is_a_run_error_and_a_resend_searches_again(
 
 
 async def test_an_empty_web_search_is_still_a_saved_reply(
-    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+    app: FastAPI,
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """INTENT-03: nothing usable is an answer, not a failure: "I can't help with that yet"."""
 
-    async def raw(question: str) -> WebResults:
-        return WebResults(kind="web_results", state="empty", question=question, sources=[])
+    async def raw(query: SearchQuery) -> WebResults:
+        return WebResults(kind="web_results", state="empty", question=query.label, sources=[])
 
     trip_id = await create_trip(db_session)
     await db_session.commit()
+    lisbon_search(monkeypatch)
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     events = parse(
@@ -569,14 +595,15 @@ async def test_an_empty_web_search_is_still_a_saved_reply(
 
 
 async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries(
-    app: FastAPI, db_client: httpx.AsyncClient
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The first message: the trip is kept with the traveller's message only, `trip_created` comes
     before RUN_ERROR, and Try again on the trip searches again."""
     asked: list[str] = []
 
-    async def raw(question: str) -> WebResults:
-        asked.append(question)
+    async def raw(query: SearchQuery) -> WebResults:
+        question = query.label
+        asked.append(query.text)
         if len(asked) == 1:
             return WebResults(
                 kind="web_results",
@@ -586,6 +613,7 @@ async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries
             )
         return WebResults(kind="web_results", state="empty", question=question, sources=[])
 
+    lisbon_search(monkeypatch)
     team = Scripted("unsupported_travel").team()
     app.state.team = replace(team, search=WebSearch(app.state.sessionmaker, raw))
     text = "Can I take a pushchair on Lisbon trams?"
@@ -598,7 +626,7 @@ async def test_a_failed_web_search_on_a_first_message_keeps_the_trip_and_retries
     assert [m["role"] for m in trip["messages"]] == ["traveller"]
     again = parse((await db_client.post(f"/v1/trips/{trip_id}/chat", json=body(text))).text)
     assert again[-1].type == "RUN_FINISHED"
-    assert asked == [text, text]
+    assert asked == ["Lisbon, Portugal public transport"] * 2
 
 
 async def test_without_a_tavily_key_web_questions_get_i_cant_help(
