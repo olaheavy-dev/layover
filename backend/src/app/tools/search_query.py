@@ -12,7 +12,8 @@ Rules, in order: the topic, then how many places were asked, then the match.
 - A country given is matched by name and country; a country's own name wins (Luxembourg).
 - A name that is also a UK place name (`uk_names` in the file) and has no country is not guessed:
   the traveller is asked which country. UK places are never searchable.
-- An entry's own name beats another entry's alias.
+- Within one country, an entry's own name beats another entry's alias. Matches in different
+  countries are never ranked.
 - A name that several entries share, in more than one country, also asks which country.
 """
 
@@ -131,8 +132,23 @@ def _index(all_places: tuple[Place, ...]) -> dict[str, tuple[Place, ...]]:
     return {key: tuple(value) for key, value in index.items()}
 
 
-def _country_matches(place: Place, asked_country: str) -> bool:
-    return fold(place.country) == asked_country
+@cache
+def _country_names(all_places: tuple[Place, ...]) -> dict[str, str]:
+    """Folded country name or alias -> the country's key in the file."""
+    names: dict[str, str] = {}
+    for place in all_places:
+        if place.kind == "country":
+            for name in (place.name, *place.aliases):
+                names.setdefault(fold(name), place.country)
+    return names
+
+
+def _one_in_country(entries: Sequence[Place], name: str) -> Place | None:
+    """The single entry for `name` among entries of one country; an entry's own name beats
+    another entry's alias ("Lisbon" is the city, not the district). Else None."""
+    own = [place for place in entries if fold(place.name) == name]
+    pool = own or list(entries)
+    return pool[0] if len(pool) == 1 else None
 
 
 def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | NotSearchable:
@@ -146,30 +162,37 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
     name = fold(ask.name)
     if not name:
         return NotSearchable(reason="no_place")
-    found = _index(places()).get(name, ())
-    # An entry's own name beats another entry's alias ("Lisbon" is the city, not the district).
-    by_name = tuple(place for place in found if fold(place.name) == name)
-    found = by_name or found
+    all_places = places()
+    found = _index(all_places).get(name, ())
 
     if ask.country is not None and fold(ask.country):
         country = fold(ask.country)
         if country in _UK_COUNTRY_NAMES:
             return NotSearchable(reason="no_place")
-        in_country = [place for place in found if _country_matches(place, country)]
-        if len(in_country) > 1:
-            in_country = [place for place in in_country if place.kind == "country"]
-        if len(in_country) == 1:
-            return SearchQuery(place=in_country[0], topic=topic)
-        return NotSearchable(reason="no_place")
+        key = _country_names(all_places).get(country, country)
+        in_country = [place for place in found if fold(place.country) == fold(key)]
+        countries = [place for place in in_country if place.kind == "country"]
+        match = _one_in_country(countries or in_country, name)
+        if match is None:
+            return NotSearchable(reason="no_place")
+        return SearchQuery(place=match, topic=topic)
 
     countries = [place for place in found if place.kind == "country"]
     if len(countries) == 1:
         return SearchQuery(place=countries[0], topic=topic)
+    if not found:
+        return NotSearchable(reason="no_place")
+    # Only a name that a non-UK entry also has can clash with a UK name.
     uk_name = _uk_names().get(name)
     if uk_name is not None:
         return NotSearchable(reason="which_country", name=uk_name)
-    if len(found) == 1:
-        return SearchQuery(place=found[0], topic=topic)
-    if len({place.country for place in found}) > 1:
+    by_country: dict[str, list[Place]] = {}
+    for place in found:
+        by_country.setdefault(place.country, []).append(place)
+    if len(by_country) > 1:
+        # Matches in different countries are never ranked: always ask.
         return NotSearchable(reason="which_country", name=found[0].name)
-    return NotSearchable(reason="no_place")
+    match = _one_in_country(found, name)
+    if match is None:
+        return NotSearchable(reason="no_place")
+    return SearchQuery(place=match, topic=topic)

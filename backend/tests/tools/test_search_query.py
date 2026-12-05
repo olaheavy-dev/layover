@@ -217,3 +217,40 @@ def test_uk_names_in_the_file_are_never_listed_as_uk_countries() -> None:
     )
     assert raw["uk_names"]
     assert "United Kingdom" not in raw["places"]
+
+
+def test_name_beats_alias_only_within_one_country() -> None:
+    # Real file: Andalucía is a place in Colombia (Q1526216) and "Andalucia" is an alias of
+    # Spain's region Andalusia (Q5783). Different countries, so the traveller is asked.
+    assert build_query([PlaceAsk(name="Andalucía")], "food") == NotSearchable(
+        reason="which_country", name="Andalucía"
+    )
+    assert _place(build_query([PlaceAsk(name="Andalucia", country="Spain")], "food")).id == "Q5783"
+    assert _place(build_query([PlaceAsk(name="Andalucía", country="Colombia")], "food")).id == (
+        "Q1526216"
+    )
+    # Lisbon (Q597) and the alias on Lisbon District are both in Portugal: the name wins.
+    assert _place(build_query([PlaceAsk(name="Lisbon")], "food")).id == "Q597"
+
+
+@pytest.mark.parametrize(
+    "country",
+    ["United States", "United States of America", "the USA", "Turkey", "Republic of Türkiye"],
+)
+def test_asked_country_matches_the_countrys_aliases(country: str) -> None:
+    # The real file lists these as names or aliases of the entries Q30 and Q43.
+    result = build_query([PlaceAsk(name="Manchester", country=country)], "food")
+    if "Turkey" in country or "rkiye" in country:
+        assert result == NotSearchable(reason="no_place")  # no Manchester in Turkey
+        assert _place(
+            build_query([PlaceAsk(name="Istanbul", country=country)], "food")
+        ).country == ("Turkey")
+    else:
+        assert _place(result).id == "Q48370"
+
+
+def test_uk_only_name_is_not_searched() -> None:
+    assert build_query([PlaceAsk(name="Edinburgh")], "food") == NotSearchable(reason="no_place")
+    assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
+        reason="which_country", name="Manchester"
+    )
