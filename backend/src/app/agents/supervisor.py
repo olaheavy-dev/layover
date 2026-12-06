@@ -17,8 +17,9 @@ so is the web search, so tests can run the graph with no model and no Tavily cal
 The search step never sends the traveller's words. It builds a `SearchQuery` from the place and
 topic the classifier read (`build_query`, app/tools/search_query.py: each must be on Layover's own
 lists) and sends that through the checked `web_search` (app/tools/query_check.py), with the trip
-bound on the server from `Turn.trip_id` (never a value a model gives). If no query can be built the
-reply says what is missing, and nothing is searched. A failed search
+bound on the server from `Turn.trip_id` (never a value a model gives). If no query can be built,
+nothing is searched and the reply asks for the country, asks for one place, or says "I can't help
+with that yet". A failed search
 (Tavily timed out or answered with an error) raises `WebSearchFailed`, so the run ends with
 RUN_ERROR, nothing is saved, and "Try again" searches again; nothing usable found is a normal
 reply.

@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import json
 import random
+from datetime import date
 from pathlib import Path
 from typing import get_args
 
 import pytest
+from asgi_lifespan import LifespanManager
+from fastapi import FastAPI
+from pydantic import ValidationError
 
 from app.tools import search_query
 from app.tools.search_query import (
@@ -39,6 +43,10 @@ FIXTURE = (
     Place("Q1842", "Luxembourg", "Belgium", "region"),
     Place("Q9", "Manchester", "United States", "place"),
     Place("Q10", "Lyon", "France", "place"),
+    # As in the real file: "Bali" is an alias of Taiwan's Bali District, which comes first in file
+    # order, and the own name of Indonesia's region.
+    Place("Q11", "Bali District", "Taiwan", "region", ("Bali",)),
+    Place("Q12", "Bali", "Indonesia", "region"),
 )
 
 
@@ -181,11 +189,113 @@ def test_every_query_holds_only_list_words() -> None:
     sample = random.Random(202).sample(all_places, 200)  # noqa: S311 - fixed seed, not security
     for place in sample:
         # The place part is worked out by hand from the rule: "<name>, <country>", or the
-        # name alone for a country.
+        # name alone for a country. Each query goes through build_query, asked with the
+        # entry's own name and country.
         part = place.name if place.kind == "country" else f"{place.name}, {place.country}"
         for topic_id, words in TOPICS.items():
-            result = search_query.SearchQuery(place=place, topic=topic_id)
-            assert result.text == f"{part} {words}"
+            result = build_query([PlaceAsk(name=place.name, country=place.country)], topic_id)
+            if isinstance(result, NotSearchable):
+                continue  # two entries share the name in one country: nothing is sent
+            assert result.place in all_places
+            if result.place == place:  # else a same-named entry won (a country's own name)
+                assert result.text == f"{part} {words}"
+
+
+ADVERSARIAL_NAMES = [
+    "a@b.com",
+    "my email is a@b.com",
+    "+44 7700 900123",
+    "Sarah",
+    "I'm Sarah, diabetic",
+    "my wife Sarah in Lisbon",
+    "Is Lisbon rainy in May for 2 of us flying from Manchester?",
+    "Lisbon in May",
+    "Lisbon, Portugal getting from the airport",
+    "LHR",
+    "insulin",
+    "",
+    "   ",
+]
+ADVERSARIAL_TOPICS = [*TOPICS, "taxis in Lisbon for Sarah", "insulin", "weather", "", None]
+
+
+@pytest.mark.parametrize("name", ADVERSARIAL_NAMES)
+@pytest.mark.parametrize("country", [None, "Portugal", "Sarah", "a@b.com"])
+def test_build_query_returns_a_list_entry_or_nothing_for_any_input(
+    name: str, country: str | None
+) -> None:
+    """Whatever the model returns, a query is a list entry plus a listed topic, or nothing."""
+    all_places = set(places())
+    for topic in ADVERSARIAL_TOPICS:
+        result = build_query([PlaceAsk(name=name, country=country)], topic)
+        if isinstance(result, NotSearchable):
+            continue
+        assert result.place in all_places
+        assert result.topic in TOPICS
+        assert "@" not in result.text
+        assert "Sarah" not in result.text
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_a_hand_made_query_with_an_unlisted_place_is_refused() -> None:
+    sneaky = Place("Q597", "I'm Sarah, diabetic", "Lisbon", "place")
+    with pytest.raises(ValueError, match="not on the place list"):
+        SearchQuery(place=sneaky, topic="taxis")
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_a_hand_made_query_with_an_unlisted_topic_is_refused() -> None:
+    with pytest.raises(ValueError, match="not on the topic list"):
+        SearchQuery(place=FIXTURE[0], topic="taxis for Sarah")
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_a_listed_place_and_topic_can_be_made_directly() -> None:
+    made = SearchQuery(place=FIXTURE[0], topic="taxis")
+    assert made.text == "Lisbon, Portugal taxis and ride apps"
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_which_country_names_the_entry_called_that_not_the_first_alias_match() -> None:
+    # Bali District (Taiwan) only has "Bali" as an alias; Bali (Indonesia) is called "Bali".
+    assert build_query([PlaceAsk(name="bali")], "food") == NotSearchable(
+        reason="which_country", name="Bali"
+    )
+
+
+@pytest.mark.parametrize("field", ["name", "country"])
+def test_place_ask_fields_are_at_most_100_characters(field: str) -> None:
+    fields = {"name": "Lisbon", field: "x" * 100}
+    assert getattr(PlaceAsk(**fields), field) == "x" * 100
+    with pytest.raises(ValidationError):
+        PlaceAsk(**{**fields, field: "x" * 101})
+
+
+def test_the_committed_file_records_its_source() -> None:
+    raw = json.loads(
+        (Path(search_query.__file__).parent.parent / "data" / "places.json").read_text("utf-8")
+    )
+    source = raw["source"]
+    assert source["name"] == "Wikidata"
+    assert source["url"] == "https://query-next.wikidata.org/sparql"
+    assert source["licence"] == "CC0"
+    assert date.fromisoformat(source["downloaded"]) <= date.today()
+    for name in ("# countries", "# regions", "# settlements", "# islands"):
+        assert name in source["query"]
+    assert "SELECT" in source["query"]
+
+
+def test_the_file_is_read_once() -> None:
+    assert search_query._raw() is search_query._raw()
+
+
+@pytest.mark.anyio
+async def test_the_place_list_is_loaded_at_start_up(app: FastAPI) -> None:
+    for cached in (places, search_query._uk_names, search_query._raw):
+        cached.cache_clear()
+    async with LifespanManager(app):
+        assert places.cache_info().currsize == 1
+        assert search_query._uk_names.cache_info().currsize == 1
 
 
 def test_real_file_ids_and_lookup() -> None:
@@ -205,10 +315,6 @@ def test_no_uk_place_is_listed() -> None:
         assert build_query(
             [PlaceAsk(name=name, country="United Kingdom")], "food"
         ) == NotSearchable(reason="no_place")
-    # With no country, a UK name is never searched as the UK place.
-    assert not isinstance(build_query([PlaceAsk(name="Edinburgh")], "food"), SearchQuery) or (
-        _place(build_query([PlaceAsk(name="Edinburgh")], "food")).country != "United Kingdom"
-    )
 
 
 def test_uk_names_in_the_file_are_never_listed_as_uk_countries() -> None:

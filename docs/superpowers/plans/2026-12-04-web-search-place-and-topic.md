@@ -102,7 +102,7 @@
 - [ ] **Step 1: Failing tests:**
   - `test_web_search_sends_only_the_built_query`: a fake raw search records its argument; with a bound, stored trip whose messages hold "I'm Sarah, flying from Manchester, my email is a@b.com", calling with `SearchQuery(Lisbon, "taxis")` sends exactly that query; `"Sarah"`, `"Manchester"`, `"a@b.com"` appear in no request body (check with an `httpx.MockTransport` on `raw_search`).
   - `test_web_results_question_is_the_label`.
-  - Existing: `test_unknown_trip_id_refuses_search`, `test_check_runs_inside_the_tool` retargeted.
+  - Existing: `test_unknown_trip_id_refuses_search`, `test_check_runs_inside_the_tool` retargeted (renamed `test_a_bound_trip_is_searched_with_the_query_given` after the final review).
   - `test_web_search_rejects_a_string` (type check at runtime: passing `"Lisbon"` raises `TypeError` before any call).
 - [ ] **Step 2:** Run `tests/tools`. Expected: FAIL.
 - [ ] **Step 3:** Implement. `WebSearch.__call__` checks `isinstance(query, SearchQuery)` first, then the bound trip as today, then `self.raw(query)`. Update callers' types only (`main.py`, `mcp/server.py`, `supervisor.py`) to keep mypy green; behaviour changes come in Tasks 4 and 5.

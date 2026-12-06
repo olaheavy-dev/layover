@@ -14,7 +14,12 @@ Rules, in order: the topic, then how many places were asked, then the match.
   the traveller is asked which country. UK places are never searchable.
 - Within one country, an entry's own name beats another entry's alias. Matches in different
   countries are never ranked.
-- A name that several entries share, in more than one country, also asks which country.
+- A name that several entries share, in more than one country, also asks which country; the
+  question names an entry whose own name is the one asked, when there is one.
+
+`SearchQuery` checks itself when it is made: its topic must be on the list and its place one
+entry of the file, so no other code can make a query from its own words. The file is read and
+parsed once per process, at start-up (`warm`, called from the app's lifespan).
 """
 
 from __future__ import annotations
@@ -24,9 +29,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from app.tools.folding import fold
 from app.tools.search_topics import TOPICS
@@ -59,13 +64,21 @@ class Place:
     aliases: tuple[str, ...] = ()
 
 
+def _at_most_100(text: str) -> str:
+    """No listed name is near 100 characters. A check, not `max_length`, so the schema the
+    classifier sends the model (and its recorded requests) stays the same."""
+    if len(text) > 100:
+        raise ValueError("longer than 100 characters")
+    return text
+
+
 class PlaceAsk(BaseModel):
     """A place as the model read it from the question. Never used as written."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    name: str
-    country: str | None = None
+    name: Annotated[str, AfterValidator(_at_most_100)]
+    country: Annotated[str, AfterValidator(_at_most_100)] | None = None
 
 
 class NotSearchable(BaseModel):
@@ -80,8 +93,16 @@ class NotSearchable(BaseModel):
 
 @dataclass(frozen=True)
 class SearchQuery:
+    """A query made only of list words. Refused when made with anything else."""
+
     place: Place
     topic: str
+
+    def __post_init__(self) -> None:
+        if self.topic not in TOPICS:
+            raise ValueError("the topic is not on the topic list")
+        if self.place not in _listed(places()):
+            raise ValueError("the place is not on the place list")
 
     @property
     def _place_part(self) -> str:
@@ -100,6 +121,7 @@ class SearchQuery:
         return f"{self._place_part} · {TOPICS[self.topic]}"
 
 
+@cache
 def _raw() -> dict[str, Any]:
     raw: dict[str, Any] = json.loads(_DATA.read_text(encoding="utf-8"))
     return raw
@@ -119,6 +141,20 @@ def places() -> tuple[Place, ...]:
 def _uk_names() -> dict[str, str]:
     """Folded UK place name -> the name as the file writes it."""
     return {fold(name): name for name in _raw()["uk_names"]}
+
+
+@cache
+def _listed(all_places: tuple[Place, ...]) -> frozenset[Place]:
+    return frozenset(all_places)
+
+
+def warm() -> None:
+    """Read and index the file now, so no request waits about a second for it."""
+    all_places = places()
+    _listed(all_places)
+    _index(all_places)
+    _country_names(all_places)
+    _uk_names()
 
 
 @cache
@@ -190,8 +226,10 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
     for place in found:
         by_country.setdefault(place.country, []).append(place)
     if len(by_country) > 1:
-        # Matches in different countries are never ranked: always ask.
-        return NotSearchable(reason="which_country", name=found[0].name)
+        # Matches in different countries are never ranked: always ask, naming an entry called
+        # what was asked ("Bali", not "Bali District", which has "Bali" only as an alias).
+        named = next((place for place in found if fold(place.name) == name), found[0])
+        return NotSearchable(reason="which_country", name=named.name)
     match = _one_in_country(found, name)
     if match is None:
         return NotSearchable(reason="no_place")

@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from mcp.server.mcpserver import MCPServer
+from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.contract.widgets.web_results import WebResults
@@ -30,7 +31,7 @@ from app.problems import problem_response
 from app.tools.airports import DepartureAnswer, departure_answer
 from app.tools.query_check import SearchRefused
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
-from app.tools.search_topics import TOPICS
+from app.tools.search_topics import TOPICS, TopicId
 
 WEB_SEARCH_DESCRIPTION = (
     "Search the web about one place and one topic. Only places on Layover's list and topics on "
@@ -59,9 +60,13 @@ def build_server(search: SearchFn) -> MCPServer:
 
     @server.tool(name="web_search", description=WEB_SEARCH_DESCRIPTION)
     async def web_search(
-        place: str, topic: str, country: str | None = None
+        place: str, topic: TopicId, country: str | None = None
     ) -> WebResults | SearchRefused | NotSearchable:
-        query = build_query([PlaceAsk(name=place, country=country)], topic)
+        try:
+            ask = PlaceAsk(name=place, country=country)
+        except ValidationError:
+            return NotSearchable(reason="no_place")  # longer than any listed name
+        query = build_query([ask], topic)
         if isinstance(query, NotSearchable):
             return query
         return await search(query)

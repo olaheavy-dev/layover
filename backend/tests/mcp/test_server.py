@@ -21,6 +21,7 @@ from app.mcp.server import TOOLS, build_server
 from app.tools.airports import departure_answer
 from app.tools.query_check import WebSearch, bind_trip
 from app.tools.search_query import PlaceAsk, SearchQuery, build_query
+from app.tools.search_topics import TOPICS
 from app.trips.store import append_message, create_trip
 from mcp import Client
 
@@ -145,17 +146,44 @@ async def test_mcp_search_builds_from_lists(
 async def test_mcp_unknown_topic_not_searched(
     db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
+    """The topic is an enum in the input schema: anything else is refused by the SDK before the
+    tool runs, and nothing is searched."""
+    trip_id = await create_trip(db_session)
+    await db_session.commit()
+    raw = Raw()
+    server = build_server(WebSearch(sessions, raw))
+    with bind_trip(trip_id):
+        async with Client(server) as client:
+            answer = await client.call_tool(
+                "web_search",
+                {"place": "Lisbon", "topic": "is it safe at night", "country": "Portugal"},
+            )
+    assert answer.is_error
+    assert raw.questions == []
+
+
+async def test_mcp_topic_is_an_enum_of_the_listed_topics(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with Client(build_server(WebSearch(sessions, Raw()))) as client:
+        tools = (await client.list_tools()).tools
+    web = next(t for t in tools if t.name == "web_search")
+    topic = web.input_schema["properties"]["topic"]
+    assert sorted(topic["enum"]) == sorted(TOPICS)
+
+
+async def test_mcp_place_over_100_characters_is_not_searched(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
     trip_id = await create_trip(db_session)
     await db_session.commit()
     raw = Raw()
     server = build_server(WebSearch(sessions, raw))
     with bind_trip(trip_id):
         answer = await call(
-            server,
-            "web_search",
-            {"place": "Lisbon", "topic": "is it safe at night", "country": "Portugal"},
+            server, "web_search", {"place": "L" * 101, "topic": "taxis", "country": "Portugal"}
         )
-    assert answer["result"] == {"kind": "not_searchable", "reason": "no_topic", "name": None}
+    assert answer["result"] == {"kind": "not_searchable", "reason": "no_place", "name": None}
     assert raw.questions == []
 
 

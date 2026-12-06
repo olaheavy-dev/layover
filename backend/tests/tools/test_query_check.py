@@ -62,7 +62,7 @@ async def a_trip(db_session: AsyncSession, *messages: str) -> str:
     return trip_id
 
 
-async def test_check_runs_inside_the_tool(
+async def test_a_bound_trip_is_searched_with_the_query_given(
     db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
     """Whoever calls `web_search` (the supervisor or an MCP client), a bound, stored trip is
