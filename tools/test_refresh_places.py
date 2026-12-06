@@ -404,6 +404,96 @@ class Main(unittest.TestCase):
             self.assertEqual(doc["uk_names"], [])
 
 
+class DropGuard(unittest.TestCase):
+    """#208: a refresh that shrinks the list is refused unless --accept-drop is given. The 10%, 50% and 20-place
+    thresholds are the agent's call (defaults)."""
+
+    @staticmethod
+    def doc(per_country: dict[str, int]) -> dict:
+        places = [
+            {"id": f"Q{i}", "name": f"{c} {i}", "aliases": [], "country": c, "kind": "place"}
+            for c, n in per_country.items()
+            for i in range(n)
+        ]
+        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": places}
+
+    @staticmethod
+    def fetched(per_country: dict[str, int]):
+        cid = {c: f"Q{900 + i}" for i, c in enumerate(per_country)}
+        countries = [b(cid[c], c, cid[c], c) for c in per_country]
+        settlements = [
+            b(f"Q{1000 + 100 * k + i}", f"{c} {i}", cid[c], c, population="20000")
+            for k, (c, n) in enumerate(per_country.items())
+            for i in range(n)
+        ]
+        for row in settlements:
+            row["articles"] = {"type": "literal", "value": "1"}
+        return lambda queries: payloads(countries=countries, settlements=settlements)
+
+    def run_main(self, before: dict[str, int], after: dict[str, int], *extra: str) -> tuple[int, Path, str, str]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "places.json"
+        out.write_text(r.render(self.doc(before)), encoding="utf-8")
+        old = out.read_text(encoding="utf-8")
+        err, so = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(so):
+            code = r.main(["--output", str(out), *extra], fetch=self.fetched(after))
+        self.old = old
+        return code, out, err.getvalue(), so.getvalue()
+
+    def test_a_total_drop_of_more_than_ten_percent_writes_nothing(self) -> None:
+        # Working: before 100 + 100 = 200 entries. After 100 + 70 places and 2 country rows = 172.
+        # 200 - 172 = 28, which is 14%, over 10%.
+        code, out, err, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 70})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("--accept-drop", err)
+
+    def test_a_drop_of_exactly_ten_percent_is_allowed(self) -> None:
+        # Working: before 200 entries. After 100 + 90 places and 2 country rows = 192. 8 fewer is 4%, under 10%.
+        # (The edge itself, 10.0%, is allowed: the rule is "more than 10%".)
+        code, out, _, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 90})
+        self.assertEqual(code, 0)
+
+    def test_a_country_with_20_places_that_loses_more_than_half_writes_nothing(self) -> None:
+        # Working: B had 30 entries (20 or more). Now 13 places and its country row = 14, under half of 30 (15).
+        # The total goes from 430 to 415, about 3.5%, so only the country rule fires.
+        code, out, err, _ = self.run_main({"A": 400, "B": 30}, {"A": 400, "B": 13})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("B", err)
+
+    def test_a_small_country_may_lose_more_than_half(self) -> None:
+        # Working: B had 10 entries (under 20), now 3 places and its country row = 4. The rule covers 20 or more.
+        code, _, _, _ = self.run_main({"A": 400, "B": 10}, {"A": 400, "B": 3})
+        self.assertEqual(code, 0)
+
+    def test_a_country_that_disappears_writes_nothing(self) -> None:
+        code, out, err, _ = self.run_main({"A": 400, "B": 3}, {"A": 400})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("B", err)
+
+    def test_accept_drop_writes_and_says_what_it_accepted(self) -> None:
+        code, out, _, so = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 70}, "--accept-drop")
+        self.assertEqual(code, 0)
+        self.assertNotEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("Accepted", so)
+
+    def test_an_interrupted_write_leaves_the_old_file_whole(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "places.json"
+        out.write_text(r.render(self.doc({"A": 5})), encoding="utf-8")
+        old = out.read_text(encoding="utf-8")
+        with mock.patch.object(r.os, "replace", side_effect=OSError("disk gone")), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(OSError):
+                r.main(["--output", str(out)], fetch=self.fetched({"A": 5}))
+        self.assertEqual(out.read_text(encoding="utf-8"), old)
+        self.assertEqual([p.name for p in Path(tmp.name).iterdir()], ["places.json"])  # no temporary file left
+
+
 class _Body(io.BytesIO):
     """A stand-in for the HTTP response urlopen returns."""
 

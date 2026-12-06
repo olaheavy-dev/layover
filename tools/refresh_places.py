@@ -430,9 +430,50 @@ def render(document: Row) -> str:
     return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "uk_names": {uk},\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
+MAX_TOTAL_DROP = 0.10  # the agent's call (default): refuse a refresh that loses more than 10% of the entries
+MAX_COUNTRY_DROP = 0.50  # the agent's call (default): ... or more than 50% of a big country's entries
+BIG_COUNTRY = 20  # the agent's call (default): "big" means 20 or more entries before
+
+
+def _drop_problems(path: Path, places: list[Row]) -> list[str]:
+    """What the new list loses against the file on disk, as messages; empty when the change is fine.
+
+    Counts every entry (countries, regions and places) in total and per country, like the file's own groups.
+    A file that cannot be read gives no messages: there is nothing to compare with.
+    """
+    try:
+        before = {country: len(rows) for country, rows in json.loads(path.read_text(encoding="utf-8"))["places"].items()}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return []
+    after: dict[str, int] = {}
+    for p in places:
+        after[p["country"]] = after.get(p["country"], 0) + 1
+    problems: list[str] = []
+    old_total, new_total = sum(before.values()), sum(after.values())
+    if old_total and new_total < old_total * (1 - MAX_TOTAL_DROP):
+        problems.append(f"the total falls from {old_total} to {new_total} entries (more than {MAX_TOTAL_DROP:.0%})")
+    for country, count in sorted(before.items()):
+        if country not in after:
+            problems.append(f"{country} is gone (it had {count} entries)")
+        elif count >= BIG_COUNTRY and after[country] < count * (1 - MAX_COUNTRY_DROP):
+            problems.append(f"{country} falls from {count} to {after[country]} entries (more than {MAX_COUNTRY_DROP:.0%})")
+    return problems
+
+
+def _write_whole(path: Path, text: str) -> None:
+    """Write to a temporary file in the same folder, then swap it in: an interrupted run leaves the old file whole."""
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--accept-drop", action="store_true", help="write even when the list shrinks past the limits")
     args = parser.parse_args(argv)
 
     queries = build_queries()
@@ -459,7 +500,19 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
         "uk_names": uk,
         "places": places,
     }
-    args.output.write_text(render(document), encoding="utf-8")
+    if args.output.exists():
+        refusal = _drop_problems(args.output, places)
+        if refusal and not args.accept_drop:
+            print(
+                "The new list is much smaller than the current file, so nothing was written:\n  "
+                + "\n  ".join(refusal)
+                + "\nCheck the result, then run again with --accept-drop if the drop is right.",
+                file=sys.stderr,
+            )
+            return 1
+        if refusal:
+            print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
+    _write_whole(args.output, render(document))
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
     return 0
 
