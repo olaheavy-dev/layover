@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import refresh_places as r  # noqa: E402
 
 
-def b(item: str, label: str, country: str, country_label: str, aliases: str = "", population: str | None = None) -> dict:
+def b(item: str, label: str, country: str, country_label: str, aliases: str = "", population: str | None = None, article: bool = True) -> dict:
     """One SPARQL JSON binding, in the shape the Wikidata Query Service returns."""
     row = {
         "item": {"type": "uri", "value": f"http://www.wikidata.org/entity/{item}"},
@@ -36,6 +36,8 @@ def b(item: str, label: str, country: str, country_label: str, aliases: str = ""
         row["aliases"] = {"type": "literal", "value": aliases}
     if population is not None:
         row["population"] = {"type": "literal", "value": population}
+    # How many English Wikipedia articles the item has (0 or 1). Settlement and island rows carry it.
+    row["articles"] = {"type": "literal", "value": "1" if article else "0"}
     return row
 
 
@@ -325,6 +327,91 @@ class Parse(unittest.TestCase):
         self.assertEqual(doc["uk_names"], ["Manchester"])
 
 
+class EnglishWikipediaArticle(unittest.TestCase):
+    """Owner's answers, 6 Dec 2026. #210: "Need an English Wikipedia article (Recommended)". #214: "No population
+    floor there (Recommended)"."""
+
+    def kept(self, **rows) -> set[tuple[str, str, str]]:
+        return {(p["name"], p["country"], p["kind"]) for p in r.parse_results(payloads(**rows))}
+
+    def test_a_town_without_an_english_article_is_dropped_and_one_with_stays(self) -> None:
+        found = self.kept(
+            countries=[PORTUGAL],
+            settlements=[
+                b("Q597", "Lisbon", "Q45", "Portugal", population="545000"),
+                b("Q9", "Odd Village", "Q45", "Portugal", population="20000", article=False),
+            ],
+            islands=[b("Q8", "Odd Island", "Q45", "Portugal", population="20000", article=False)],
+        )
+        self.assertIn(("Lisbon", "Portugal", "place"), found)
+        self.assertNotIn(("Odd Village", "Portugal", "place"), found)
+        self.assertNotIn(("Odd Island", "Portugal", "place"), found)
+
+    def test_a_row_with_no_article_answer_is_dropped(self) -> None:
+        row = b("Q9", "Odd Village", "Q45", "Portugal", population="20000")
+        del row["articles"]
+        self.assertNotIn(("Odd Village", "Portugal", "place"), self.kept(countries=[PORTUGAL], settlements=[row]))
+
+    def test_a_country_and_a_region_stay_without_an_article(self) -> None:
+        found = self.kept(
+            countries=[b("Q45", "Portugal", "Q45", "Portugal", article=False)],
+            regions=[b("Q1", "Faro District", "Q45", "Portugal", article=False)],
+        )
+        self.assertIn(("Portugal", "Portugal", "country"), found)
+        self.assertIn(("Faro District", "Portugal", "region"), found)
+
+    def test_the_place_queries_ask_for_the_article_and_countries_and_regions_do_not_need_it(self) -> None:
+        queries = r.build_queries()
+        for name in ("settlements", "islands"):
+            self.assertIn("https://en.wikipedia.org/", queries[name])
+            self.assertIn("?articles", queries[name])
+            self.assertIn("PREFIX schema:", queries[name])
+            self.assertIn("?pop >= 15000", queries[name])
+
+    def test_a_territory_query_has_no_population_floor_but_needs_the_article(self) -> None:
+        # Providenciales (Turks and Caicos Islands) has about 23,000 people, but Saint Peter Port (Guernsey) and
+        # most territory towns have fewer than 15,000.
+        territory = r.build_territory_queries()
+        self.assertEqual(set(territory), {"settlements", "islands"})
+        for name, text in territory.items():
+            self.assertNotIn("?pop >=", text)
+            self.assertIn("wd:Q486972" if name == "settlements" else "wd:Q23442", text)
+            self.assertRegex(text, r"\n  \?article schema:about \?item \. \?article schema:isPartOf <https://en\.wikipedia\.org/> \.\n")
+
+    def test_a_territory_settlement_under_15000_with_an_article_stays_and_one_without_is_dropped(self) -> None:
+        found = self.kept(
+            countries=[b("Q25230", "Guernsey", "Q25230", "Guernsey")],
+            settlements=[
+                b("Q1", "Saint Peter Port", "Q25230", "Guernsey", population="18000"),
+                b("Q2", "Tiny Hamlet", "Q25230", "Guernsey", population="300", article=False),
+                b("Q3", "Small Parish", "Q25230", "Guernsey", population="900"),
+            ],
+        )
+        self.assertIn(("Small Parish", "Guernsey", "place"), found)
+        self.assertNotIn(("Tiny Hamlet", "Guernsey", "place"), found)
+
+    def test_the_tool_runs_the_territory_queries_for_the_territories_and_the_normal_ones_for_the_rest(self) -> None:
+        sent: list[tuple[str, list[str]]] = []
+
+        def fake(query: str, countries: list[str]) -> list:
+            sent.append((query, countries))
+            return []
+
+        pl = payloads(countries=[PORTUGAL, b("Q25230", "Guernsey", "Q25230", "Guernsey"), b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands")])
+        with mock.patch.object(r, "_fetch_one", return_value=payload(*pl["countries"]["results"]["bindings"])), mock.patch.object(
+            r, "_run_for_countries", side_effect=fake
+        ):
+            r.fetch(r.build_queries())
+        territory = {text for text in r.build_territory_queries().values()}
+        for query, countries in sent:
+            if query in territory:
+                self.assertTrue(set(countries) <= set(r.NOT_UK), countries)
+            elif countries != [r.UK]:
+                self.assertFalse(set(countries) & set(r.NOT_UK), countries)
+        self.assertTrue(any(q in territory and "Q25230" in c for q, c in sent))
+        self.assertTrue(any(q not in territory and c == ["Q45"] for q, c in sent))
+
+
 class Queries(unittest.TestCase):
     def test_four_queries_with_the_fixed_rules(self) -> None:
         queries = r.build_queries()
@@ -426,8 +513,6 @@ class DropGuard(unittest.TestCase):
             for k, (c, n) in enumerate(per_country.items())
             for i in range(n)
         ]
-        for row in settlements:
-            row["articles"] = {"type": "literal", "value": "1"}
         return lambda queries: payloads(countries=countries, settlements=settlements)
 
     def run_main(self, before: dict[str, int], after: dict[str, int], *extra: str) -> tuple[int, Path, str, str]:

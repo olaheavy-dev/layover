@@ -9,7 +9,9 @@ Standard library only. Needs the network, so it is never part of `make check`.
 What goes in the list: every sovereign state (Q3624078); each state's first-level regions
 ("contains the administrative territorial entity", P150); and every city, town, other human
 settlement (Q486972 and its subclasses) and island (Q23442) with a population (P1082) of 15,000
-or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality). Each entry has
+or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality), and only when it has an
+English Wikipedia article (owner's choice, 6 Dec 2026, #210; countries and regions always stay). For the Crown
+Dependencies and Overseas Territories there is no population floor, but the article is still needed (#214). Each entry has
 Wikidata's English label as its name, the English aliases a UK traveller could type (Latin script, at most 60
 characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
 the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man
@@ -37,9 +39,13 @@ long is stopped; the settlement and island queries also run for groups
 of countries (a `VALUES ?country` line added when the query is sent), halving a group the service
 stops.
 
-The file's `source.query` holds the four templates from `build_queries`. The queries actually sent are
+The file's `source.query` holds the four templates from `build_queries` and the two territory templates
+from `build_territory_queries`. The queries actually sent are
 those templates with the `VALUES ?country` line (`_run_for_countries`) and, for a country fetched in
 bands, the narrowed population filter (`_band_query`): the templates plus this code reproduce them.
+
+Safety: the file is written to a temporary file and swapped in. A refresh that loses more than 10% of the entries, more
+than half of a country that had 20 or more, or a whole country is refused unless --accept-drop is given.
 
 User-Agent: a generic one is enough. To send your own (a name and contact details), set
 WIKIDATA_USER_AGENT before a refresh (docs/references/data-sources.md).
@@ -136,12 +142,21 @@ _SOVEREIGN = _country_set("country")
 _POPULATION = f"  ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION})\n"
 
 
-def _population_query(kind_clause: str) -> str:
+_ARTICLE = "?article schema:about ?item . ?article schema:isPartOf <https://en.wikipedia.org/> ."
+
+
+def _population_query(kind_clause: str, territory: bool = False) -> str:
+    """The settlement or island query. It also returns ?articles, how many English Wikipedia articles the item has
+    (#210). For a territory (a Crown Dependency or Overseas Territory) there is no population floor but the
+    article is required (#214)."""
+    population = "  OPTIONAL { ?item wdt:P1082 ?pop }\n" if territory else _POPULATION
+    article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
-        '(GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
+        '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
         f"  {kind_clause}\n"
-        f"{_POPULATION}"
+        f"{population}"
+        f"{article}"
         "  ?item wikibase:sitelinks ?links .\n"
         f"  {_ITEM_COUNTRY} {_SOVEREIGN}"
         + _TAIL.replace("?countryLabel ?population", "?countryLabel")
@@ -178,8 +193,21 @@ def build_queries() -> dict[str, str]:
         "regions": regions,
         # Q15284 (municipality) as well as Q486972 (human settlement): Wikidata classes Valencia, Spain
         # (Q8818, about 840,000 people) only as "municipality of Spain", which is not a settlement.
-        "settlements": _population_query("?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }"),
-        "islands": _population_query("?item wdt:P31/wdt:P279* wd:Q23442 ."),
+        "settlements": _population_query(_SETTLEMENT_KIND),
+        "islands": _population_query(_ISLAND_KIND),
+    }
+
+
+_SETTLEMENT_KIND = "?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }"
+_ISLAND_KIND = "?item wdt:P31/wdt:P279* wd:Q23442 ."
+
+
+def build_territory_queries() -> dict[str, str]:
+    """The settlement and island queries for the Crown Dependencies and Overseas Territories: no population floor,
+    an English Wikipedia article required."""
+    return {
+        "settlements": _population_query(_SETTLEMENT_KIND, territory=True),
+        "islands": _population_query(_ISLAND_KIND, territory=True),
     }
 
 
@@ -259,6 +287,8 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 known = {_fold(name)} | {_fold(a) for a in aliases}
                 extra = {s for s in b["shortNames"]["value"].split("|") if s and _fold(s) not in known}
                 aliases = sorted(set(aliases) | extra)
+            if kind == "place" and int(b.get("articles", {}).get("value", "0")) < 1:
+                continue  # no English Wikipedia article (#210): a place a traveller would not ask about
             population = float(b["population"]["value"]) if "population" in b else 0.0
             # Wikipedia links first: Wikidata records a second, near-empty item for some places (Lisbon,
             # Q33690701, 1 link) with an older, higher population than the real one (Q597, 267 links).
@@ -396,11 +426,18 @@ def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:
     """
     results = {name: _fetch_one(queries[name]) for name in ("countries", "regions")}
     countries = _country_ids(results["countries"])
+    territory = build_territory_queries()
     for name in ("settlements", "islands"):
         bindings: list[Any] = []
-        for start in range(0, len(countries), COUNTRY_GROUP):
-            bindings += _run_for_countries(queries[name], countries[start : start + COUNTRY_GROUP])
-            print(f"  {name}: {len(bindings)} rows after {min(start + COUNTRY_GROUP, len(countries))} countries", file=sys.stderr)
+        sovereign = [c for c in countries if c not in NOT_UK]
+        for start in range(0, len(sovereign), COUNTRY_GROUP):
+            bindings += _run_for_countries(queries[name], sovereign[start : start + COUNTRY_GROUP])
+            print(f"  {name}: {len(bindings)} rows after {min(start + COUNTRY_GROUP, len(sovereign))} countries", file=sys.stderr)
+        # The Crown Dependencies and Overseas Territories: no population floor, an English Wikipedia article instead.
+        dependencies = [c for c in countries if c in NOT_UK]
+        for start in range(0, len(dependencies), COUNTRY_GROUP):
+            bindings += _run_for_countries(territory[name], dependencies[start : start + COUNTRY_GROUP])
+        print(f"  {name}: {len(bindings)} rows after the territories", file=sys.stderr)
         if name == "settlements":
             # The United Kingdom has no entries in the list, but its names are kept (uk_names).
             bindings += _run_for_countries(queries[name], [UK])
@@ -495,7 +532,10 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
             "url": SPARQL_URL,
             "downloaded": datetime.now(timezone.utc).date().isoformat(),
             "licence": "CC0",
-            "query": "\n\n".join(f"# {name}\n{text}" for name, text in queries.items()),
+            "query": "\n\n".join(
+                [f"# {name}\n{text}" for name, text in queries.items()]
+                + [f"# {name} (territories)\n{text}" for name, text in build_territory_queries().items()]
+            ),
         },
         "uk_names": uk,
         "places": places,
