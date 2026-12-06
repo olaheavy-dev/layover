@@ -512,10 +512,6 @@ class TimeOuts(unittest.TestCase):
         self.assertEqual([p["id"] for p in found if p["name"] == "Munich"], ["Q1726"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class _ProxyHandler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         line = self.rfile.readline().decode("latin-1").strip()
@@ -570,3 +566,89 @@ class RetryThroughAProxy(unittest.TestCase):
             connects = self._run_through_a_fake_proxy()
             self.assertIs(r.urllib.request._opener, earlier)
         self.assertGreaterEqual(len(connects), 2)
+
+
+# The British Overseas Territories as Wikidata lists them (instances of Q46395, read live on 6 Dec 2026).
+OVERSEAS = {
+    "Q13353": "Montserrat",
+    "Q1410": "Gibraltar",
+    "Q165783": "British Antarctic Territory",
+    "Q18221": "Turks and Caicos Islands",
+    "Q192184": "Saint Helena, Ascension and Tristan da Cunha",
+    "Q23635": "Bermuda",
+    "Q25228": "Anguilla",
+    "Q25305": "British Virgin Islands",
+    "Q35086": "South Georgia and the South Sandwich Islands",
+    "Q35672": "Pitcairn Islands",
+    "Q37362": "Akrotiri and Dhekelia",
+    "Q43448": "British Indian Ocean Territory",
+    "Q5785": "Cayman Islands",
+    "Q9648": "Falkland Islands",
+}
+
+
+class OverseasTerritories(unittest.TestCase):
+    """Owner's choice, 6 Dec 2026: "Add them as places (Recommended)", as for the Crown Dependencies."""
+
+    def test_the_tool_lists_the_fourteen_territories(self) -> None:
+        self.assertEqual(set(r.OVERSEAS_TERRITORIES), set(OVERSEAS))
+
+    def test_every_query_includes_every_territory(self) -> None:
+        queries = r.build_queries()
+        for name in ("countries", "regions", "settlements", "islands"):
+            for qid in OVERSEAS:
+                self.assertIn("wd:" + qid, queries[name], name)
+
+    def test_a_territory_is_a_country_entry_with_its_places_and_not_a_uk_name(self) -> None:
+        # Wikidata gives the Cayman Islands (Q5785) and Gibraltar (Q1410) P17 = the United Kingdom.
+        # George Town (Q172996) comes back under the Cayman Islands and, through P17/P17, under the UK.
+        # Gibraltar itself is also a UK settlement row: it must not become a UK name.
+        pl = payloads(
+            countries=[PORTUGAL, b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands"), b("Q1410", "Gibraltar", "Q1410", "Gibraltar")],
+            settlements=[
+                b("Q172996", "George Town", "Q5785", "Cayman Islands", population="27704"),
+                b("Q172996", "George Town", "Q145", "United Kingdom", population="27704"),
+                b("Q1410", "Gibraltar", "Q145", "United Kingdom", population="32688"),
+                b("Q18125", "Manchester", "Q145", "United Kingdom", population="552000"),
+            ],
+        )
+        found = {(p["name"], p["country"], p["kind"]) for p in r.parse_results(pl)}
+        self.assertIn(("Cayman Islands", "Cayman Islands", "country"), found)
+        self.assertIn(("Gibraltar", "Gibraltar", "country"), found)
+        self.assertIn(("George Town", "Cayman Islands", "place"), found)
+        self.assertEqual(r.uk_names(pl), ["Manchester"])
+
+
+class ShortCountryAliases(unittest.TestCase):
+    def test_a_country_alias_of_two_letters_or_fewer_is_kept_only_in_capitals(self) -> None:
+        # "by" (Belarus) and "oz" (Australia) are words a model could return by mistake; "US" and "EU"-style
+        # capitals are written that way in Wikidata as abbreviations, so they stay.
+        found = r.parse_results(
+            payloads(
+                countries=[
+                    b("Q184", "Belarus", "Q184", "Belarus", aliases="by|Belorussia"),
+                    b("Q408", "Australia", "Q408", "Australia", aliases="oz|Oz|AU|Straya"),
+                ]
+            )
+        )
+        aliases = {p["name"]: p["aliases"] for p in found}
+        self.assertEqual(aliases["Belarus"], ["Belorussia"])
+        self.assertEqual(aliases["Australia"], ["AU", "Straya"])
+
+    def test_a_short_place_alias_is_not_changed(self) -> None:
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[b("Q597", "Lisbon", "Q45", "Portugal", aliases="li", population="545796")]))
+        self.assertEqual([p["aliases"] for p in found if p["name"] == "Lisbon"], [["li"]])
+
+
+class CountryIds(unittest.TestCase):
+    def test_country_ids_from_the_service_must_be_q_numbers(self) -> None:
+        bad = payload(PORTUGAL, b("Q1 } . ?x ?y ?z . VALUES ?a { wd:Q2", "Bad", "Q1 } . ?x ?y ?z . VALUES ?a { wd:Q2", "Bad"))
+        with self.assertRaises(ValueError):
+            r._country_ids(bad)
+
+    def test_good_country_ids_pass(self) -> None:
+        self.assertEqual(r._country_ids(payload(PORTUGAL, b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands"))), ["Q45", "Q5785"])
+
+
+if __name__ == "__main__":
+    unittest.main()

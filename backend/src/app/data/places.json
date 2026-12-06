@@ -2,12 +2,12 @@
   "source": {
     "name": "Wikidata",
     "url": "https://query-next.wikidata.org/sparql",
-    "downloaded": "2026-12-05",
+    "downloaded": "2026-12-06",
     "licence": "CC0",
-    "query": "# countries\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) WHERE {\n  { ?item wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?item wdt:P576 [] } } UNION { VALUES ?item { wd:Q785 wd:Q25230 wd:Q9676 } }\n  BIND(?item AS ?country)\n  OPTIONAL { ?item wdt:P1813 ?short . FILTER(LANG(?short) = \"en\") }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL {\n    { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n    UNION { ?sitelink schema:about ?item . ?sitelink schema:isPartOf <https://en.wikipedia.org/> . ?sitelink schema:name ?alias }\n  }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel\n\n# regions\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n  { ?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] } } UNION { VALUES ?country { wd:Q785 wd:Q25230 wd:Q9676 } }\n  { ?country wdt:P150 ?item } UNION { ?part wdt:P17 ?country . ?part wdt:P31 wd:Q6256 . ?part wdt:P150 ?item }\n  FILTER NOT EXISTS { ?item wdt:P576 [] }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel\n\n# settlements\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n  ?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }\n  ?item wdt:P1082 ?pop . FILTER(?pop >= 15000)\n  ?item wikibase:sitelinks ?links .\n  ?item wdt:P17/wdt:P17? ?country . { ?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] } } UNION { VALUES ?country { wd:Q785 wd:Q25230 wd:Q9676 } }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel\n\n# islands\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n  ?item wdt:P31/wdt:P279* wd:Q23442 .\n  ?item wdt:P1082 ?pop . FILTER(?pop >= 15000)\n  ?item wikibase:sitelinks ?links .\n  ?item wdt:P17/wdt:P17? ?country . { ?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] } } UNION { VALUES ?country { wd:Q785 wd:Q25230 wd:Q9676 } }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel"
+    "query": "# countries\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) WHERE {\n  { ?item wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?item wdt:P576 [] } } UNION { VALUES ?item { wd:Q785 wd:Q25230 wd:Q9676 wd:Q13353 wd:Q1410 wd:Q165783 wd:Q18221 wd:Q192184 wd:Q23635 wd:Q25228 wd:Q25305 wd:Q35086 wd:Q35672 wd:Q37362 wd:Q43448 wd:Q5785 wd:Q9648 } }\n  BIND(?item AS ?country)\n  OPTIONAL { ?item wdt:P1813 ?short . FILTER(LANG(?short) = \"en\") }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL {\n    { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n    UNION { ?sitelink schema:about ?item . ?sitelink schema:isPartOf <https://en.wikipedia.org/> . ?sitelink schema:name ?alias }\n  }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel\n\n# regions\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n  { ?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] } } UNION { VALUES ?country { wd:Q785 wd:Q25230 wd:Q9676 wd:Q13353 wd:Q1410 wd:Q165783 wd:Q18221 wd:Q192184 wd:Q23635 wd:Q25228 wd:Q25305 wd:Q35086 wd:Q35672 wd:Q37362 wd:Q43448 wd:Q5785 wd:Q9648 } }\n  { ?country wdt:P150 ?item } UNION { ?part wdt:P17 ?country . ?part wdt:P31 wd:Q6256 . ?part wdt:P150 ?item }\n  FILTER NOT EXISTS { ?item wdt:P576 [] }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel\n\n# settlements\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n  ?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }\n  ?item wdt:P1082 ?pop . FILTER(?pop >= 15000)\n  ?item wikibase:sitelinks ?links .\n  ?item wdt:P17/wdt:P17? ?country . { ?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] } } UNION { VALUES ?country { wd:Q785 wd:Q25230 wd:Q9676 wd:Q13353 wd:Q1410 wd:Q165783 wd:Q18221 wd:Q192184 wd:Q23635 wd:Q25228 wd:Q25305 wd:Q35086 wd:Q35672 wd:Q37362 wd:Q43448 wd:Q5785 wd:Q9648 } }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel\n\n# islands\nPREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX schema: <http://schema.org/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n  ?item wdt:P31/wdt:P279* wd:Q23442 .\n  ?item wdt:P1082 ?pop . FILTER(?pop >= 15000)\n  ?item wikibase:sitelinks ?links .\n  ?item wdt:P17/wdt:P17? ?country . { ?country wdt:P31 wd:Q3624078 . FILTER NOT EXISTS { ?country wdt:P576 [] } } UNION { VALUES ?country { wd:Q785 wd:Q25230 wd:Q9676 wd:Q13353 wd:Q1410 wd:Q165783 wd:Q18221 wd:Q192184 wd:Q23635 wd:Q25228 wd:Q25305 wd:Q35086 wd:Q35672 wd:Q37362 wd:Q43448 wd:Q5785 wd:Q9648 } }\n  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = \"en\")\n  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = \"en\")\n  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = \"en\") }\n}\nGROUP BY ?item ?itemLabel ?country ?countryLabel"
   },
   "fields": ["id", "name", "kind", "aliases"],
-  "uk_names": ["Abbey Wood","Abbeydale","Aberdeen","Abingdon-on-Thames","Accrington","Acocks Green","Acomb","Acton","Addlestone","Adel","Adwick le Street","Airdrie","Aldershot","Aldridge","Almondbury","Alton","Altrincham","Alvaston","Amersham","Andover","Antrim","Appley Bridge","Arbroath","Ardwick","Armagh","Armley","Arnold","Ash","Ashby-de-la-Zouch","Ashford","Ashington","Ashton-in-Makerfield","Ashton-under-Lyne","Aspley","Aston","Aston cum Aughton","Atherton","Aylesbury","Ayr","Baffins","Baildon","Balby","Ballymena","Banbury","Bangor","Banstead","Barking","Barnet","Barnsley","Barnstaple","Barrhead","Barrow-in-Furness","Barry","Bartley Green","Basford","Basildon","Basingstoke","Bath","Bathgate","Batley","Battersea","Bearsden","Bebington","Beckenham","Beckton","Becontree","Beddington","Bedford","Bedlington","Bedworth","Beeston","Belfast","Belfast metropolitan area","Bellshill","Belper","Berkhamsted","Bessacarr","Beverley","Bexhill-on-Sea","Bexleyheath","Bicester","Biddulph","Bideford","Bidston","Biggleswade","Bilborough","Billericay","Billesley","Billingham","Bilston","Bingley","Birchills","Birkenhead","Birmingham","Birmingham metropolitan area","Birstall","Bishop Auckland","Bishop's Stortford","Bishopbriggs","Bispham","Blackburn","Blackheath","Blackpool","Blackwall","Blantyre","Blaydon","Bletchley","Bletchley and Fenny Stratford","Bloxwich","Blyth","Bodmin","Bognor Regis","Bolton","Bonnyrigg","Bootle","Bordesley Green","Bordon","Borehamwood","Boscombe","Boston","Bourne","Bournemouth","Bournville","Bow","Brackley","Bracknell","Bradford","Bradley Stoke","Braintree","Bramhall","Brandhall","Bransholme","Braunstone Town","Bredbury","Brentford","Brentwood","Bridge of Don","Bridgend","Bridgwater","Bridlington","Brighouse","Brighton","Brighton and Hove","Brighton/Worthing/Littlehampton","Bristol","Bristol metropolitan area","Brixham","Brixton","Broadstairs","Brockley","Bromley","Bromley Common","Bromsgrove","Brooklands","Broughty Ferry","Brownhills","Broxbourne","Broxburn","Brunswick Park","Buckley","Bulwell","Burbage","Burgess Hill","Burmantofts","Burnage","Burngreave","Burnham-on-Sea  and Highbridge","Burnley","Burnt Oak","Burntwood","Burton upon Trent","Bury","Bury St Edmunds","Bushey","Buxton","Caerphilly","Calne","Camberley","Camborne","Cambridge","Cambuslang","Canary Wharf","Canning Town","Cannock","Canterbury","Canton","Canvey Island","Cardiff","Cardiff Urban Area","Cardiff metropolitan area","Carlisle","Carrickfergus","Carterton","Castleford","Caterham","Catford","Cathays","Caversham","Chadderton","Chadwell Heath","Chafford Hundred","Chalk Farm","Chandler's Ford","Chapel Allerton","Chatham","Cheadle Hulme","Cheetham Hill","Chellaston","Chelmsford","Chelsea","Cheltenham","Chertsey","Chesham","Chester","Chester-le-Street","Chesterfield","Cheylesmore","Chichester","Chingford","Chippenham","Chorley","Church End","Cirencester","City of Westminster","Clacton-on-Sea","Clapham","Clayton-le-Woods","Cleckheaton","Cleethorpes","Clevedon","Clifton","Clitheroe","Clydebank","Coalville","Coatbridge","Colchester","Coleraine","Colindale","Colne","Congleton","Connah's Quay","Consett","Coombe","Coppice","Corby","Costessey","Cottingham","Coulsdon","Coventry","Craigavon","Cramlington","Crawley","Crewe","Crookes","Crosby","Crosland Moor","Crowborough","Croxteth","Croydon","Cumbernauld","Cwmbrân","Dagenham","Darlaston","Darlington","Dartford","Darton","Darwen","Daventry","Davyhulme","Dawlish","Deal","Deeside","Denby Dale","Denton","Derby","Dereham","Derry","Devizes","Dewsbury","Didcot","Didsbury","Doncaster","Dorchester","Dover","Droitwich Spa","Dronfield","Droylsden","Dudley","Dukinfield","Dumbarton","Dumfries","Dundee","Dundonald","Dunfermline","Dungannon","Dunstable","Durham","Duston","Ealing","Earley","Earlsdon","East Barnet","East Finchley","East Grinstead","East Ham","East Kilbride","Eastbourne","Eastleigh","Eastwood","Ebbsfleet Valley","Ebbw Vale","Eccles","Ecclesfield","Eccleshill","Eden Park","Edgbaston","Edgware","Edinburgh","Edinburgh metropolitan area","Edmonton","Elgin","Ellesmere Port","Ely","Emersons Green","Enfield","Enfield Highway","Enfield Lock","England","Epsom","Erdington","Erith","Erskine","Esher","Evesham","Ewell","Exeter","Exmouth","Failsworth","Falconwood","Falkirk","Fallowfield","Falmouth","Fareham","Farnborough","Farnham","Farnley","Farnworth","Farsley","Faversham","Fazakerley","Featherstone","Felixstowe","Feltham","Ferndown","Finchley","Fishponds","Fleet","Fleetwood","Foleshill","Folkestone","Forest Gate","Formby","Fratton","Friern Barnet","Frimley","Frimley Green","Frome","Fulham","Fulwood","Furzedown","Gainsborough","Garforth","Garston","Gateshead","Gelligaer","George Town","Gibraltar","Gillingham","Glasgow","Glasgow metropolitan area","Glengormley","Glenrothes","Glossop","Gloucester","Godalming","Golborne","Golders Green","Goole","Gorton","Gosforth","Gosport","Grangemouth","Grangetown","Grantham","Gravesend","Grays","Great Lever","Great Linford","Great Sankey","Great Yarmouth","Greater London","Greater London Urban Area","Greenford","Greenock","Greenwich","Grimsby","Guildford","Guisborough","Guiseley","Hackney Central","Hailsham","Hale","Halesowen","Halewood","Halifax","Hall Green","Hamilton","Hammersmith","Hampreston","Hampstead","Hampton","Handsworth Wood","Hanwell","Harborne","Harlow","Harpenden","Harpurhey","Harringay","Harrogate","Harrow","Hartlepool","Harwich","Haslemere","Haslingden","Hastings","Hatfield","Havant","Haverhill","Haydon Wick","Hayes","Haywards Heath","Hazel Grove","Headstone","Heanor","Heaton","Hebburn","Heckmondwike","Hedge End","Hednesford","Hemel Hempstead","Hendon","Hereford","Herne Bay","Hertford","Hessle","Heswall","Heysham","Heywood","High Wycombe","Highbury","Hinckley","Hindley","Hitchin","Hoddesdon","Hodge Hill","Horley","Horsforth","Horsham","Horwich","Houghton Regis","Houghton-le-Spring","Hounslow","Hucknall","Huddersfield","Hulme","Hunslet","Huntingdon","Huyton","Hyde","Hythe","Ilkeston","Ilkley","Ince-in-Makerfield","Ingleby Barwick","Inverness","Ipswich","Irlam","Irvine","Islington","Jarrow","Jewellery Quarter","Johnstone","Keighley","Kempston","Kendal","Kenilworth","Kennington","Kensington","Kenton","Kettering","Keynsham","Kidderminster","Kidsgrove","Kilburn","Killingworth","Kilmarnock","Kilwinning","King's Lynn","Kings Norton","Kingsbury","Kingstanding","Kingsthorpe","Kingston upon Hull","Kingston upon Thames","Kingswinford","Kingswood","Kirkburton","Kirkby","Kirkby-in-Ashfield","Kirkcaldy","Kirkdale","Kirkintilloch","Kirkstall","Knaresborough","Knighton","Kowloon Walled City","Laindon","Lambeth","Lancaster","Lancing","Langley","Larne","Lea Bridge","Leamington Spa","Leamore","Leeds","Leeds metropolitan area","Leek","Leicester","Leicester metropolitan area","Leigh","Leigh-on-Sea","Leighton Buzzard","Leith","Letchworth Garden City","Levenshulme","Lewes","Lewisham","Leyland","Leytonstone","Lichfield","Limehouse","Lincoln","Linlithgow","Linthorpe","Lisburn","Liscard","Litherland","Little Horton","Little Ilford","Littlehampton","Littleover","Liverpool","Liverpool city centre","Liverpool metropolitan area","Liversedge","Livingston","Llanelli","Llantrisant","Llantwit Fardre","London","London metropolitan area","Long Eaton","Longbridge","Longsight","Longton","Loughborough","Loughton","Louth","Lower Earley","Lowestoft","Loxford","Lurgan","Luton","Lymington","Lytham St Annes","Macclesfield","Madeley","Maesteg","Maghull","Maida Vale","Maidenhead","Maidstone","Maldon","Maltby","Malvern","Manchester","Manchester city centre","Manchester metropolitan area","Manor Park","Mansfield","Mapperley","March","Margate","Market Harborough","Matlock","Melksham","Melton Mowbray","Merthyr Tydfil","Mexborough","Mickleover","Middlesbrough","Middleton","Mill Hill","Milton","Milton Keynes","Minster","Mirfield","Mitcham","Molesey","Monkseaton","Moortown","Morden","Morecambe","Moreton","Morley","Morningside","Morriston","Moseley","Moss Side","Motherwell","Moulsecoomb","Musselburgh","Nailsea","Neath","Nechells","Nelson","Neston","Netherton","New Brighton","New Cross","New Milton","New Parks","Newark-on-Trent","Newbury","Newcastle upon Tyne","Newcastle upon Tyne metropolitan area","Newcastle-under-Lyme","Newmarket","Newport","Newport Pagnell","Newquay","Newry","Newton Abbot","Newton Aycliffe","Newton Mearns","Newton-le-Willows","Newtownabbey","Newtownards","Norbury","Normanton","Norris Green","North Evington","North Hykeham","North Watford","Northallerton","Northampton","Northenden","Northern Ireland","Northfleet","Northolt","Northwich","Northwood","Norton","Norwich","Nottingham","Nottingham metropolitan area","Nuneaton","Oadby","Old Swan","Oldbury","Oldham","Oldland","Omagh","Ormskirk","Orpington","Ossett","Oswestry","Oval","Oxford","Paignton","Paisley","Palfrey","Palmers Green","Paulsgrove","Peacehaven","Peckham","Penarth","Penicuik","Penrith","Penwortham","Penzance","Perivale","Perry Barr","Perry Vale","Perth","Peterborough","Peterhead","Peterlee","Pinner","Pitsea","Plaistow","Plasnewydd","Plumstead","Plymouth","Plympton","Ponders End","Pontefract","Pontypool","Pontypridd","Poole","Port Talbot","Portadown","Portchester","Porthcawl","Portishead","Portsmouth","Potters Bar","Poulton-le-Fylde","Preston","Prestwich","Pudsey","Putney","Quedgeley","Queensbury","Quinton","Radcliffe","Radford","Rainham","Ramsbottom","Ramsgate","Rawmarsh","Rawtenstall","Rayleigh","Reading","Redcar","Reddish","Redditch","Redhill","Redruth","Reigate","Renfrew","Retford","Rhyl","Richmond","Rickmansworth","Ripley","Ripon","Rochdale","Rochester","Roehampton","Rotherham","Rothwell","Roundhay","Rowley Regis","Royal Tunbridge Wells","Royston","Royton","Rugby","Rugeley","Ruislip","Rumworth","Runcorn","Rushden","Rushey Mead","Rutherglen","Ryde","Saffron Walden","Sale","Salford","Salisbury","Saltash","Sandbach","Sandhurst","Scarborough","Scotland","Scunthorpe","Seacombe","Seaford","Seaham","Selby","Selhurst","Seven Kings","Seven Sisters","Sevenoaks","Shadwell","Shard End","Sharston","Sheffield","Sheffield metropolitan area","Sheldon","Sherwood","Shinfield","Shirley","Shoeburyness","Shoreham-by-Sea","Shotley Bridge","Shrewsbury","Sidcup","Sinfin","Sittingbourne","Skegness","Skelmersdale","Skipton","Sleaford","Slough","Small Heath","Smethwick","Soho","Solihull","Somerset","South Croydon","South Ockendon","South Shields","South Woodham Ferrers","South Yardley","Southall","Southampton","Southbourne","Southend-on-Sea","Southport","Southsea","Spalding","Sparkbrook","Spennymoor","Springfield","Sprowston","St Albans","St Andrews","St Ann's","St Annes","St Austell","St Helens","St Ives","St Neots","Stafford","Staines-upon-Thames","Stalybridge","Stamford","Stamford Hill","Stanford-le-Hope","Stanley","Stanmore","Stapleford","Staveley","Stepney","Stevenage","Stirling","Stockland Green","Stockport","Stockton-on-Tees","Stoke Gifford","Stoke-on-Trent","Stone","Stonebridge","Stourbridge","Stourport-on-Severn","Stowmarket","Stratford","Stratford-upon-Avon","Stratton St Margaret","Streatham","Stretford","Strood","Sudbury","Sunbury-on-Thames","Sunderland","Surbiton","Sutton","Sutton Coldfield","Sutton in Ashfield","Swadlincote","Swallownest","Swanley","Swansea","Swansea Bay City Region","Swindon","Swinton","Sydenham","Tamworth","Taunton","Telegraph Hill","Telford","Thamesmead","Thatcham","The Hale","The Mumbles","Thetford","Thornaby-on-Tees","Thorne","Thornton","Thornton Heath","Thornton-Cleveleys","Thundersley","Tipton","Tiverton","Todmorden","Tokyngton","Tonbridge","Tooting","Torquay","Tottenham","Tottenham Hale","Totteridge","Trowbridge","Truro","Twickenham","Tyburn","Tyldesley","Tynemouth","Uckfield","Uplands","Upminster","Upper Edmonton","Upper Norwood","Upton","Urmston","Uxbridge","Verwood","Viewpark","Wakefield","Wales","Walkden","Wallasey","Wallington","Wallsend","Walsall","Waltham Abbey","Walthamstow","Walton-on-Thames","Wandsworth","Ware","Warminster","Warrington","Warwick","Washington","Washwood Heath","Waterlooville","Watford","Wath upon Dearne","Wednesbury","Wednesfield","Welling","Wellingborough","Wellington","Welwyn Garden City","Wembley","Wembley Park","West Bridgford","West Bromwich","West Bromwich (East)","West Ham","West Hampstead","West Hendon","West Yorkshire Built-up Area","Westbury","Westbury-on-Trym","Westcliff-on-Sea","Westhoughton","Weston-super-Mare","Weybridge","Weymouth","Whalley Range","Wheatley Hills","Whickham","Whitefield","Whitehaven","Whitley Bay","Whitstable","Whittlesey","Wickford","Widnes","Wigan","Willenhall","Willesden Green","Wilmslow","Wimbledon","Winchester","Windlesham","Windsor","Winkfield","Winsford","Wisbech","Wishaw","Witham","Witney","Woking","Wokingham","Wollaton","Wolverhampton","Wombwell","Wood Green","Woodlesford","Woodley","Woodside","Woolwich","Wootton","Worcester","Worcester Park","Workington","Worksop","Worthing","Wrexham","Wrexham County Borough","Wymondham","Wythenshawe","Yate","Yateley","Yeadon","Yeovil","York","Ystrad Mynach"],
+  "uk_names": ["Abbey Wood","Abbeydale","Aberdeen","Abingdon-on-Thames","Accrington","Acocks Green","Acomb","Acton","Addlestone","Adel","Adwick le Street","Airdrie","Aldershot","Aldridge","Almondbury","Alton","Altrincham","Alvaston","Amersham","Andover","Antrim","Appley Bridge","Arbroath","Ardwick","Armagh","Armley","Arnold","Ash","Ashby-de-la-Zouch","Ashford","Ashington","Ashton-in-Makerfield","Ashton-under-Lyne","Aspley","Aston","Aston cum Aughton","Atherton","Aylesbury","Ayr","Baffins","Baildon","Balby","Ballymena","Banbury","Bangor","Banstead","Barking","Barnet","Barnsley","Barnstaple","Barrhead","Barrow-in-Furness","Barry","Bartley Green","Basford","Basildon","Basingstoke","Bath","Bathgate","Batley","Battersea","Bearsden","Bebington","Beckenham","Beckton","Becontree","Beddington","Bedford","Bedlington","Bedworth","Beeston","Belfast","Belfast metropolitan area","Bellshill","Belper","Berkhamsted","Bessacarr","Beverley","Bexhill-on-Sea","Bexleyheath","Bicester","Biddulph","Bideford","Bidston","Biggleswade","Bilborough","Billericay","Billesley","Billingham","Bilston","Bingley","Birchills","Birkenhead","Birmingham","Birmingham metropolitan area","Birstall","Bishop Auckland","Bishop's Stortford","Bishopbriggs","Bispham","Blackburn","Blackheath","Blackpool","Blackwall","Blantyre","Blaydon","Bletchley","Bletchley and Fenny Stratford","Bloxwich","Blyth","Bodmin","Bognor Regis","Bolton","Bonnyrigg","Bootle","Bordesley Green","Bordon","Borehamwood","Boscombe","Boston","Bourne","Bournemouth","Bournville","Bow","Brackley","Bracknell","Bradford","Bradley Stoke","Braintree","Bramhall","Brandhall","Bransholme","Braunstone Town","Bredbury","Brentford","Brentwood","Bridge of Don","Bridgend","Bridgwater","Bridlington","Brighouse","Brighton","Brighton and Hove","Brighton/Worthing/Littlehampton","Bristol","Bristol metropolitan area","Brixham","Brixton","Broadstairs","Brockley","Bromley","Bromley Common","Bromsgrove","Brooklands","Broughty Ferry","Brownhills","Broxbourne","Broxburn","Brunswick Park","Buckley","Bulwell","Burbage","Burgess Hill","Burmantofts","Burnage","Burngreave","Burnham-on-Sea  and Highbridge","Burnley","Burnt Oak","Burntwood","Burton upon Trent","Bury","Bury St Edmunds","Bushey","Buxton","Caerphilly","Calne","Camberley","Camborne","Cambridge","Cambuslang","Canary Wharf","Canning Town","Cannock","Canterbury","Canton","Canvey Island","Cardiff","Cardiff Urban Area","Cardiff metropolitan area","Carlisle","Carrickfergus","Carterton","Castleford","Caterham","Catford","Cathays","Caversham","Chadderton","Chadwell Heath","Chafford Hundred","Chalk Farm","Chandler's Ford","Chapel Allerton","Chatham","Cheadle Hulme","Cheetham Hill","Chellaston","Chelmsford","Chelsea","Cheltenham","Chertsey","Chesham","Chester","Chester-le-Street","Chesterfield","Cheylesmore","Chichester","Chingford","Chippenham","Chorley","Church End","Cirencester","City of Westminster","Clacton-on-Sea","Clapham","Clayton-le-Woods","Cleckheaton","Cleethorpes","Clevedon","Clifton","Clitheroe","Clydebank","Coalville","Coatbridge","Colchester","Coleraine","Colindale","Colne","Congleton","Connah's Quay","Consett","Coombe","Coppice","Corby","Costessey","Cottingham","Coulsdon","Coventry","Craigavon","Cramlington","Crawley","Crewe","Crookes","Crosby","Crosland Moor","Crowborough","Croxteth","Croydon","Cumbernauld","Cwmbrân","Dagenham","Darlaston","Darlington","Dartford","Darton","Darwen","Daventry","Davyhulme","Dawlish","Deal","Deeside","Denby Dale","Denton","Derby","Dereham","Derry","Devizes","Dewsbury","Didcot","Didsbury","Doncaster","Dorchester","Dover","Droitwich Spa","Dronfield","Droylsden","Dudley","Dukinfield","Dumbarton","Dumfries","Dundee","Dundonald","Dunfermline","Dungannon","Dunstable","Durham","Duston","Ealing","Earley","Earlsdon","East Barnet","East Finchley","East Grinstead","East Ham","East Kilbride","Eastbourne","Eastleigh","Eastwood","Ebbsfleet Valley","Ebbw Vale","Eccles","Ecclesfield","Eccleshill","Eden Park","Edgbaston","Edgware","Edinburgh","Edinburgh metropolitan area","Edmonton","Elgin","Ellesmere Port","Ely","Emersons Green","Enfield","Enfield Highway","Enfield Lock","England","Epsom","Erdington","Erith","Erskine","Esher","Evesham","Ewell","Exeter","Exmouth","Failsworth","Falconwood","Falkirk","Fallowfield","Falmouth","Fareham","Farnborough","Farnham","Farnley","Farnworth","Farsley","Faversham","Fazakerley","Featherstone","Felixstowe","Feltham","Ferndown","Finchley","Fishponds","Fleet","Fleetwood","Foleshill","Folkestone","Forest Gate","Formby","Fratton","Friern Barnet","Frimley","Frimley Green","Frome","Fulham","Fulwood","Furzedown","Gainsborough","Garforth","Garston","Gateshead","Gelligaer","Gillingham","Glasgow","Glasgow metropolitan area","Glengormley","Glenrothes","Glossop","Gloucester","Godalming","Golborne","Golders Green","Goole","Gorton","Gosforth","Gosport","Grangemouth","Grangetown","Grantham","Gravesend","Grays","Great Lever","Great Linford","Great Sankey","Great Yarmouth","Greater London","Greater London Urban Area","Greenford","Greenock","Greenwich","Grimsby","Guildford","Guisborough","Guiseley","Hackney Central","Hailsham","Hale","Halesowen","Halewood","Halifax","Hall Green","Hamilton","Hammersmith","Hampreston","Hampstead","Hampton","Handsworth Wood","Hanwell","Harborne","Harlow","Harpenden","Harpurhey","Harringay","Harrogate","Harrow","Hartlepool","Harwich","Haslemere","Haslingden","Hastings","Hatfield","Havant","Haverhill","Haydon Wick","Hayes","Haywards Heath","Hazel Grove","Headstone","Heanor","Heaton","Hebburn","Heckmondwike","Hedge End","Hednesford","Hemel Hempstead","Hendon","Hereford","Herne Bay","Hertford","Hessle","Heswall","Heysham","Heywood","High Wycombe","Highbury","Hinckley","Hindley","Hitchin","Hoddesdon","Hodge Hill","Horley","Horsforth","Horsham","Horwich","Houghton Regis","Houghton-le-Spring","Hounslow","Hucknall","Huddersfield","Hulme","Hunslet","Huntingdon","Huyton","Hyde","Hythe","Ilkeston","Ilkley","Ince-in-Makerfield","Ingleby Barwick","Inverness","Ipswich","Irlam","Irvine","Islington","Jarrow","Jewellery Quarter","Johnstone","Keighley","Kempston","Kendal","Kenilworth","Kennington","Kensington","Kenton","Kettering","Keynsham","Kidderminster","Kidsgrove","Kilburn","Killingworth","Kilmarnock","Kilwinning","King's Lynn","Kings Norton","Kingsbury","Kingstanding","Kingsthorpe","Kingston upon Hull","Kingston upon Thames","Kingswinford","Kingswood","Kirkburton","Kirkby","Kirkby-in-Ashfield","Kirkcaldy","Kirkdale","Kirkintilloch","Kirkstall","Knaresborough","Knighton","Kowloon Walled City","Laindon","Lambeth","Lancaster","Lancing","Langley","Larne","Lea Bridge","Leamington Spa","Leamore","Leeds","Leeds metropolitan area","Leek","Leicester","Leicester metropolitan area","Leigh","Leigh-on-Sea","Leighton Buzzard","Leith","Letchworth Garden City","Levenshulme","Lewes","Lewisham","Leyland","Leytonstone","Lichfield","Limehouse","Lincoln","Linlithgow","Linthorpe","Lisburn","Liscard","Litherland","Little Horton","Little Ilford","Littlehampton","Littleover","Liverpool","Liverpool city centre","Liverpool metropolitan area","Liversedge","Livingston","Llanelli","Llantrisant","Llantwit Fardre","London","London metropolitan area","Long Eaton","Longbridge","Longsight","Longton","Loughborough","Loughton","Louth","Lower Earley","Lowestoft","Loxford","Lurgan","Luton","Lymington","Lytham St Annes","Macclesfield","Madeley","Maesteg","Maghull","Maida Vale","Maidenhead","Maidstone","Maldon","Maltby","Malvern","Manchester","Manchester city centre","Manchester metropolitan area","Manor Park","Mansfield","Mapperley","March","Margate","Market Harborough","Matlock","Melksham","Melton Mowbray","Merthyr Tydfil","Mexborough","Mickleover","Middlesbrough","Middleton","Mill Hill","Milton","Milton Keynes","Minster","Mirfield","Mitcham","Molesey","Monkseaton","Moortown","Morden","Morecambe","Moreton","Morley","Morningside","Morriston","Moseley","Moss Side","Motherwell","Moulsecoomb","Musselburgh","Nailsea","Neath","Nechells","Nelson","Neston","Netherton","New Brighton","New Cross","New Milton","New Parks","Newark-on-Trent","Newbury","Newcastle upon Tyne","Newcastle upon Tyne metropolitan area","Newcastle-under-Lyme","Newmarket","Newport","Newport Pagnell","Newquay","Newry","Newton Abbot","Newton Aycliffe","Newton Mearns","Newton-le-Willows","Newtownabbey","Newtownards","Norbury","Normanton","Norris Green","North Evington","North Hykeham","North Watford","Northallerton","Northampton","Northenden","Northern Ireland","Northfleet","Northolt","Northwich","Northwood","Norton","Norwich","Nottingham","Nottingham metropolitan area","Nuneaton","Oadby","Old Swan","Oldbury","Oldham","Oldland","Omagh","Ormskirk","Orpington","Ossett","Oswestry","Oval","Oxford","Paignton","Paisley","Palfrey","Palmers Green","Paulsgrove","Peacehaven","Peckham","Penarth","Penicuik","Penrith","Penwortham","Penzance","Perivale","Perry Barr","Perry Vale","Perth","Peterborough","Peterhead","Peterlee","Pinner","Pitsea","Plaistow","Plasnewydd","Plumstead","Plymouth","Plympton","Ponders End","Pontefract","Pontypool","Pontypridd","Poole","Port Talbot","Portadown","Portchester","Porthcawl","Portishead","Portsmouth","Potters Bar","Poulton-le-Fylde","Preston","Prestwich","Pudsey","Putney","Quedgeley","Queensbury","Quinton","Radcliffe","Radford","Rainham","Ramsbottom","Ramsgate","Rawmarsh","Rawtenstall","Rayleigh","Reading","Redcar","Reddish","Redditch","Redhill","Redruth","Reigate","Renfrew","Retford","Rhyl","Richmond","Rickmansworth","Ripley","Ripon","Rochdale","Rochester","Roehampton","Rotherham","Rothwell","Roundhay","Rowley Regis","Royal Tunbridge Wells","Royston","Royton","Rugby","Rugeley","Ruislip","Rumworth","Runcorn","Rushden","Rushey Mead","Rutherglen","Ryde","Saffron Walden","Sale","Salford","Salisbury","Saltash","Sandbach","Sandhurst","Scarborough","Scotland","Scunthorpe","Seacombe","Seaford","Seaham","Selby","Selhurst","Seven Kings","Seven Sisters","Sevenoaks","Shadwell","Shard End","Sharston","Sheffield","Sheffield metropolitan area","Sheldon","Sherwood","Shinfield","Shirley","Shoeburyness","Shoreham-by-Sea","Shotley Bridge","Shrewsbury","Sidcup","Sinfin","Sittingbourne","Skegness","Skelmersdale","Skipton","Sleaford","Slough","Small Heath","Smethwick","Soho","Solihull","Somerset","South Croydon","South Ockendon","South Shields","South Woodham Ferrers","South Yardley","Southall","Southampton","Southbourne","Southend-on-Sea","Southport","Southsea","Spalding","Sparkbrook","Spennymoor","Springfield","Sprowston","St Albans","St Andrews","St Ann's","St Annes","St Austell","St Helens","St Ives","St Neots","Stafford","Staines-upon-Thames","Stalybridge","Stamford","Stamford Hill","Stanford-le-Hope","Stanley","Stanmore","Stapleford","Staveley","Stepney","Stevenage","Stirling","Stockland Green","Stockport","Stockton-on-Tees","Stoke Gifford","Stoke-on-Trent","Stone","Stonebridge","Stourbridge","Stourport-on-Severn","Stowmarket","Stratford","Stratford-upon-Avon","Stratton St Margaret","Streatham","Stretford","Strood","Sudbury","Sunbury-on-Thames","Sunderland","Surbiton","Sutton","Sutton Coldfield","Sutton in Ashfield","Swadlincote","Swallownest","Swanley","Swansea","Swansea Bay City Region","Swindon","Swinton","Sydenham","Tamworth","Taunton","Telegraph Hill","Telford","Thamesmead","Thatcham","The Hale","The Mumbles","Thetford","Thornaby-on-Tees","Thorne","Thornton","Thornton Heath","Thornton-Cleveleys","Thundersley","Tipton","Tiverton","Todmorden","Tokyngton","Tonbridge","Tooting","Torquay","Tottenham","Tottenham Hale","Totteridge","Trowbridge","Truro","Twickenham","Tyburn","Tyldesley","Tynemouth","Uckfield","Uplands","Upminster","Upper Edmonton","Upper Norwood","Upton","Urmston","Uxbridge","Verwood","Viewpark","Wakefield","Wales","Walkden","Wallasey","Wallington","Wallsend","Walsall","Waltham Abbey","Walthamstow","Walton-on-Thames","Wandsworth","Ware","Warminster","Warrington","Warwick","Washington","Washwood Heath","Waterlooville","Watford","Wath upon Dearne","Wednesbury","Wednesfield","Welling","Wellingborough","Wellington","Welwyn Garden City","Wembley","Wembley Park","West Bridgford","West Bromwich","West Bromwich (East)","West Ham","West Hampstead","West Hendon","West Yorkshire Built-up Area","Westbury","Westbury-on-Trym","Westcliff-on-Sea","Westhoughton","Weston-super-Mare","Weybridge","Weymouth","Whalley Range","Wheatley Hills","Whickham","Whitefield","Whitehaven","Whitley Bay","Whitstable","Whittlesey","Wickford","Widnes","Wigan","Willenhall","Willesden Green","Wilmslow","Wimbledon","Winchester","Windlesham","Windsor","Winkfield","Winsford","Wisbech","Wishaw","Witham","Witney","Woking","Wokingham","Wollaton","Wolverhampton","Wombwell","Wood Green","Woodlesford","Woodley","Woodside","Woolwich","Wootton","Worcester","Worcester Park","Workington","Worksop","Worthing","Wrexham","Wrexham County Borough","Wymondham","Wythenshawe","Yate","Yateley","Yeadon","Yeovil","York","Ystrad Mynach"],
   "places": {
     "Afghanistan": [
       ["Q889","Afghanistan","country",["Affghanistan","Affghanisthan","Affghaunistan","Afghania","Afghanisthan","Afghaunistan","Afghaunistaun"]],
@@ -80,6 +80,9 @@
       ["Q989293","Tarinkot","place",["Tarin Kot","Tarin Kowt","Tarinkowt","Tirin Kot","Tirinkot"]],
       ["Q183028","Uruzgan Province","region",["Orozgan Province","Oruzgan Province","Urozgan Province","Uruzgan"]],
       ["Q139126","Zabul Province","region",["Zabol Province","Zabul"]]
+    ],
+    "Akrotiri and Dhekelia": [
+      ["Q37362","Akrotiri and Dhekelia","country",["Acroteri and Decelea","SBA","Sovereign Base Areas","Sovereign Base Areas of Akrotiri and Dhekelia"]]
     ],
     "Albania": [
       ["Q222","Albania","country",["People's Republic of Albania","People's Socialist Republic of Albania","Republic of Albania","Republika Popullore Socialiste e Shqiperise","Republika Popullore e Shqiperise","Shqipërisë"]],
@@ -377,7 +380,7 @@
       ["Q1619833","Ambaca","place"],
       ["Q3613789","Amboim","place"],
       ["Q2571244","Andulo","place"],
-      ["Q916","Angola","country",["Ngola","Republic of Angola","ao"]],
+      ["Q916","Angola","country",["Ngola","Republic of Angola"]],
       ["Q1619845","Bailundo","place"],
       ["Q805495","Balombo","place"],
       ["Q812706","Baía Farta","place"],
@@ -517,6 +520,9 @@
       ["Q2944819","Waku-Kungo","place",["Wako Kungo"]],
       ["Q196674","Zaire Province","region",["Zaire"]],
       ["Q291729","Ícolo e Bengo","place",["Bengo","Icolo","Icolo and Bengo"]]
+    ],
+    "Anguilla": [
+      ["Q25228","Anguilla","country",["Malliouhana"]]
     ],
     "Antigua and Barbuda": [
       ["Q316390","Antigua","place",["Wadadli"]],
@@ -1126,7 +1132,7 @@
       ["Q2157505","Ashfield","place"],
       ["Q133888","Ashmore and Cartier Islands","region"],
       ["Q758544","Auburn","place"],
-      ["Q408","Australia","country",["'Straya","AUS","Aussieland","Commonwealth of Australia","Down Under","New Holland","New Hollandia","Nova Hollandia","Oz","Stralia","Straya","Stria","The Commonwealth of Australia"]],
+      ["Q408","Australia","country",["'Straya","AUS","Aussieland","Commonwealth of Australia","Down Under","New Holland","New Hollandia","Nova Hollandia","Stralia","Straya","Stria","The Commonwealth of Australia"]],
       ["Q178994","Australian Antarctic Territory","region"],
       ["Q3258","Australian Capital Territory","region",["ACT","ACT-AU","AU-ACT","Australia Capital Territory","Capital Territory of Australia","NSW-CT","The Australian Capital Territory","Yass-Canberra"]],
       ["Q765181","Australind","place"],
@@ -1683,7 +1689,7 @@
     "Bahrain": [
       ["Q2351767","A'ali","place"],
       ["Q270500","Al-Muharraq","place"],
-      ["Q398","Bahrain","country",["Bahrein Islands","Dawlat al-Bahrain","ISO 3166-1:BH","Kingdom of Bahrain","Mamlakat al-Baḥrayn","bh"]],
+      ["Q398","Bahrain","country",["Bahrein Islands","Dawlat al-Bahrain","ISO 3166-1:BH","Kingdom of Bahrain","Mamlakat al-Baḥrayn"]],
       ["Q2740693","Bahrain Island","place",["Bahrein Island","al-Awal Island"]],
       ["Q528953","Capital Governorate","region"],
       ["Q737172","Diraz","place"],
@@ -1744,7 +1750,7 @@
       ["Q4077244","Bandar Upazila","place"],
       ["Q806261","Bandarban","place",["Bandarban Town"]],
       ["Q3349016","Bandarban Sadar Upazila","place",["Bandarban Sadar"]],
-      ["Q902","Bangladesh","country",["Bangla Desh","Country of Bengal","Land of Bengal","People's Republic of Bangladesh","bd"]],
+      ["Q902","Bangladesh","country",["Bangla Desh","Country of Bengal","Land of Bengal","People's Republic of Bangladesh"]],
       ["Q4855744","Baniachang Upazila","place",["Baniachong"]],
       ["Q3346753","Banshkhali Upazila","place",["Banshkhali"]],
       ["Q4077643","Baraigram Upazila","place",["Baraigram"]],
@@ -2274,7 +2280,7 @@
       ["Q3826226","হোসেনপুর","place"]
     ],
     "Barbados": [
-      ["Q244","Barbados","country",["BAR","Barbadoes","bb"]],
+      ["Q244","Barbados","country",["BAR","Barbadoes"]],
       ["Q36168","Bridgetown","place"],
       ["Q1626524","Christ Church","region"],
       ["Q1647439","Saint Andrew","region"],
@@ -2295,7 +2301,7 @@
       ["Q207294","Babruysk","place",["Babrujsk","Bobruysk"]],
       ["Q237655","Baranavichy","place",["Baranavičy","Baranovichi","Baranoviechi"]],
       ["Q19313","Barysaw","place",["Barisava","Barysavas","Barysaŭ","Baryssau","Borisov","Borysów"]],
-      ["Q184","Belarus","country",["Belorussia","Bielaruś","Bielorussia","Byeloruss","Byelorussia","Republic of Belarus","Respublika Belarus'","Respublika Bielaruś","White Russia","White Ruthenia","by"]],
+      ["Q184","Belarus","country",["Belorussia","Bielaruś","Bielorussia","Byeloruss","Byelorussia","Republic of Belarus","Respublika Belarus'","Respublika Bielaruś","White Russia","White Ruthenia"]],
       ["Q879406","Biaroza","place",["Bereza","Bereza Kartuska","Bereza Kartuskaya","Bereze","Biaroza Kartuzskaia","Bjaroza","Brezah","Byaroza-Kartuzskaya","Kartoz-Brezah","Kartusskaya Bereza","Kartuz Bereza","Kartuz Bereze"]],
       ["Q140147","Brest","place",["Bieraście","Brest-Litovsk","Brest-on-the-Bug","Brisk","Byerastsye","Litovsk"]],
       ["Q173822","Brest region","region",["Brest Oblast","Brest Voblast","Brestskaya Oblast"]],
@@ -2620,7 +2626,7 @@
       ["Q274522","Éghezée","place"]
     ],
     "Belize": [
-      ["Q242","Belize","country",["bz"]],
+      ["Q242","Belize","country"],
       ["Q108223","Belize City","place",["Balize"]],
       ["Q506056","Belize District","region"],
       ["Q3043","Belmopan","place",["City of Promise","The Garden City","The Planned City"]],
@@ -2675,6 +2681,20 @@
       ["Q2202003","Ségbana","place"],
       ["Q2269248","Tanguiéta","place"],
       ["Q29172","Zou Department","region"]
+    ],
+    "Bermuda": [
+      ["Q23635","Bermuda","country",["Atlantic/Bermuda","Barmuda","Barmuda I.","Barmuda Isl.","Barmuda Islands","Barmudas","Bermoothes","Bermuda Islands","Bermudian Islands","Colony of Bermuda","Devil's Isles","Isle of Devils","Somers Islands","Somers Isles","Summer's Isles","Summers' Isles","Territory of Bermuda","The Somers Isles","Virgineola"]],
+      ["Q1207018","Devonshire Parish","region",["Cavendish Tribe","Devonshire Tribe"]],
+      ["Q30985","Hamilton","region"],
+      ["Q289876","Hamilton Parish","region",["Hamilton"]],
+      ["Q2046204","Paget","region",["Paget Parish"]],
+      ["Q1756036","Pembroke Parish","region"],
+      ["Q121782","Sandys Parish","region"],
+      ["Q1735847","Smith's Parish","region"],
+      ["Q1323054","Southampton Parish","region"],
+      ["Q28063","St. George's","region",["St. George"]],
+      ["Q1521745","St. George's Parish","region",["Saint George's Parish"]],
+      ["Q1468860","Warwick Parish","region"]
     ],
     "Bhutan": [
       ["Q917","Bhutan","country",["BHU","Kingdom of Bhutan"]],
@@ -2911,7 +2931,7 @@
       ["Q806935","Banovići","place"],
       ["Q204434","Bihać","place"],
       ["Q207801","Bijeljina","place"],
-      ["Q225","Bosnia and Herzegovina","country",["B&H","Bosnia & Herzegovina","Bosnia and Hercegovina","Bosnia-Herzegovina","ba"]],
+      ["Q225","Bosnia and Herzegovina","country",["B&H","Bosnia & Herzegovina","Bosnia and Hercegovina","Bosnia-Herzegovina"]],
       ["Q322828","Brčko","place"],
       ["Q194483","Brčko District","region",["Brčko District BiH","Brčko District of Bosnia and Herzegovina","Distrikt Brčko"]],
       ["Q934612","Bugojno","place"],
@@ -2945,7 +2965,7 @@
     ],
     "Botswana": [
       ["Q165988","Bobonong","place",["Bob city"]],
-      ["Q963","Botswana","country",["Lefatshe la Botswana","Republic of Botswana","bw"]],
+      ["Q963","Botswana","country",["Lefatshe la Botswana","Republic of Botswana"]],
       ["Q57525","Central District","region",["Central"]],
       ["Q119806208","City of Francistown","place",["City of All Things Precious"]],
       ["Q38855","Gabane","place"],
@@ -3028,6 +3048,7 @@
       ["Q370048","Alvinópolis","place"],
       ["Q449593","Alvorada","place"],
       ["Q1756032","Além Paraíba","place"],
+      ["Q1646965","Amajari","place"],
       ["Q453479","Amambai","place"],
       ["Q40130","Amapá","region",["Portuguese Guiana","State of Amapá"]],
       ["Q1839783","Amaraji","place"],
@@ -5182,6 +5203,7 @@
       ["Q194328","Uberlândia","place"],
       ["Q2004566","Ubiratã","place"],
       ["Q922944","Ubá","place"],
+      ["Q1637434","Uiramutã","place"],
       ["Q2008337","Ulianópolis","place"],
       ["Q22063214","Umbaúba","place"],
       ["Q778286","Umirim","place"],
@@ -5291,11 +5313,20 @@
       ["Q1750446","Álvares Machado","place"],
       ["Q577167","Óbidos","place"]
     ],
+    "British Antarctic Territory": [
+      ["Q165783","British Antarctic Territory","country",["BAT"]]
+    ],
+    "British Indian Ocean Territory": [
+      ["Q43448","British Indian Ocean Territory","country",["The British Indian Ocean Territory","����"]]
+    ],
+    "British Virgin Islands": [
+      ["Q25305","British Virgin Islands","country",["B.V.I.","IVB","Virgin Islands of the United Kingdom"]]
+    ],
     "Brunei": [
       ["Q9279","Bandar Seri Begawan","place",["BSB","Bandar","Bandar Brunei","Brunei Town","Seri Begawan"]],
       ["Q40395","Belait District","region",["Belait","Daerah Belait"]],
       ["Q36117","Borneo","place",["Borneo Island","Pulau Borneo"]],
-      ["Q921","Brunei","country",["Negara Brunei Darussalam","bn"]],
+      ["Q921","Brunei","country",["Negara Brunei Darussalam"]],
       ["Q153009","Brunei-Muara District","region",["Brunei-Muara"]],
       ["Q1952924","Mukim Berakas 'A'","place"],
       ["Q2024412","Mukim Berakas 'B'","place"],
@@ -5443,7 +5474,7 @@
       ["Q527093","Bankui","region"],
       ["Q809135","Barsalogho Department","place"],
       ["Q223761","Bobo-Dioulasso","place",["Bobo Dioulasso","Commune de Bobo Dioulasso"]],
-      ["Q965","Burkina Faso","country",["Republic of Burkina Faso","Republic of Upper Volta","bf"]],
+      ["Q965","Burkina Faso","country",["Republic of Burkina Faso","Republic of Upper Volta"]],
       ["Q16629473","Djibo","place"],
       ["Q429149","Djôrô","region",["Sud-Ouest"]],
       ["Q999493","Dori","place"],
@@ -5486,7 +5517,7 @@
       ["Q131844468","Buhumuza","region"],
       ["Q3854","Bujumbura","place",["Buja","Usumbura"]],
       ["Q15478219","Bujumbura Province","region"],
-      ["Q967","Burundi","country",["Gouvernement du Burundi","Republic of Burundi","Republika y'Uburundi","bi"]],
+      ["Q967","Burundi","country",["Gouvernement du Burundi","Republic of Burundi","Republika y'Uburundi"]],
       ["Q131844612","Burunga","region"],
       ["Q131844755","Butanyerera","region"],
       ["Q746329","Cibitoke","place"],
@@ -5504,7 +5535,7 @@
       ["Q3817","Banteay Meanchey Province","region"],
       ["Q748336","Battambang","place"],
       ["Q810923","Battambang Province","region"],
-      ["Q424","Cambodia","country",["Camboya","Campuchia","Kambodzha","Kamboja","Kampuchea","Kingdom of Cambodia","kh"]],
+      ["Q424","Cambodia","country",["Camboya","Campuchia","Kambodzha","Kamboja","Kampuchea","Kingdom of Cambodia"]],
       ["Q855724","Kampong Cham","place"],
       ["Q142258","Kampong Cham Province","region"],
       ["Q1048147","Kampong Chhnang","place"],
@@ -5999,6 +6030,11 @@
       ["Q499598","Tarrafal","place"],
       ["Q1895853","Tarrafal de São Nicolau","region"]
     ],
+    "Cayman Islands": [
+      ["Q5785","Cayman Islands","country",["CAY","Caymans"]],
+      ["Q172996","George Town","place",["Georgetown"]],
+      ["Q737765","Grand Cayman","place"]
+    ],
     "Central African Republic": [
       ["Q805946","Bambari","place"],
       ["Q741025","Bamingui-Bangoran Prefecture","region"],
@@ -6014,7 +6050,7 @@
       ["Q896185","Bozoum","place"],
       ["Q598667","Bria","place"],
       ["Q521702","Carnot","place"],
-      ["Q929","Central African Republic","country",["CAR","Central Africa","cf"]],
+      ["Q929","Central African Republic","country",["CAR","Central Africa"]],
       ["Q848578","Haut-Mbomou Prefecture","region"],
       ["Q848596","Haute-Kotto Prefecture","region"],
       ["Q2428110","Ippy","place"],
@@ -6057,7 +6093,7 @@
       ["Q289802","Bébédjia","place"],
       ["Q2896404","Bénoye","place"],
       ["Q31915056","Béssada","place"],
-      ["Q657","Chad","country",["CHA","GUM","Republic of Chad","td"]],
+      ["Q657","Chad","country",["CHA","GUM","Republic of Chad"]],
       ["Q843975","Chari-Baguirmi Region","region"],
       ["Q55607500","Chokoyan","place"],
       ["Q16632172","Ennedi-Ouest","place",["Ennedi-Ouest Region"]],
@@ -6771,7 +6807,7 @@
       ["Q14412793","Chikeng Town","place"],
       ["Q11180200","Chil'özek","place"],
       ["Q11180266","Chimen Town","place"],
-      ["Q148","China","country",["China PR","Communist China","P.R.C.","PR China","People's Republic of China","Red China","The PRC","cn","the People's Republic of China"]],
+      ["Q148","China","country",["China PR","Communist China","P.R.C.","PR China","People's Republic of China","Red China","The PRC","the People's Republic of China"]],
       ["Q1874521","Chini Town","place"],
       ["Q10864487","Chiqtim Town","place",["Qiketai Town"]],
       ["Q13719443","Chishui Town","place"],
@@ -7461,7 +7497,6 @@
       ["Q10893795","Gonghe Town","place"],
       ["Q10893782","Gonghe Town, Dejiang","place"],
       ["Q10893803","Gonghe Town, Heshan","place"],
-      ["Q10893800","Gonghe Town, Mouding","place"],
       ["Q10893024","Gonglang Town","place"],
       ["Q10950527","Gongli Town, Fuping","place"],
       ["Q11073091","Gongmen Town","place"],
@@ -11916,7 +11951,7 @@
     ],
     "Comoros": [
       ["Q231324","Anjouan","place"],
-      ["Q970","Comoros","country",["Juzur al-Qamar","Juzur al-Qumur","Massiwa ya komori","Udzima wa Komori","Union des Comores","Union of the Comoros","al-Ittiḥād al-Qumurī","km","ouvoimoja wakomori","the Comoros"]],
+      ["Q970","Comoros","country",["Juzur al-Qamar","Juzur al-Qumur","Massiwa ya komori","Udzima wa Komori","Union des Comores","Union of the Comoros","al-Ittiḥād al-Qumurī","ouvoimoja wakomori","the Comoros"]],
       ["Q2721251","Domoni","place"],
       ["Q244978","Grande Comore","place"],
       ["Q271797","Mohéli","place",["Mwali"]],
@@ -11929,7 +11964,7 @@
       ["Q1001817","Buenos Aires","place",["Buenos Aires de Buenos Aires"]],
       ["Q30617","Cartago","place",["Nuevo Cartago","Santiago de Cartago"]],
       ["Q502181","Cartago Province","region",["Cartago"]],
-      ["Q800","Costa Rica","country",["Republic of Costa Rica","cr"]],
+      ["Q800","Costa Rica","country",["Republic of Costa Rica"]],
       ["Q14108797","Desamparados","place",["Desamparados de Desamparados"]],
       ["Q2412778","El Roble","place",["El Roble de Puntarenas"]],
       ["Q7414547","Greater Metropolitan Area","place",["Central Valley Metropolitan Area","Gran Área Metropolitana"]],
@@ -12054,7 +12089,7 @@
       ["Q1127452","Consolación del Sur","place"],
       ["Q1129122","Contramaestre","place"],
       ["Q3646457","Cotorro","place"],
-      ["Q241","Cuba","country",["Republic of Cuba","cu"]],
+      ["Q241","Cuba","country",["Republic of Cuba"]],
       ["Q986387","Cárdenas","place"],
       ["Q2397948","Diez de Octubre","place"],
       ["Q12890110","El Mamey","place"],
@@ -12434,7 +12469,7 @@
       ["Q581003","Businga","place"],
       ["Q736905","Buta","place"],
       ["Q518785","Butembo","place"],
-      ["Q974","Democratic Republic of the Congo","country",["COD","Congo","D.R.C.","DR Congo","DRC","Dem. Rep. Congo","Dem. Republic of Congo","Dem. Republic of the Congo","Democratic Republic of Congo","cd"]],
+      ["Q974","Democratic Republic of the Congo","country",["COD","Congo","D.R.C.","DR Congo","DRC","Dem. Rep. Congo","Dem. Republic of Congo","Dem. Republic of the Congo","Democratic Republic of Congo"]],
       ["Q3033089","Djugu","place"],
       ["Q787738","Dungu","place"],
       ["Q3090897","Fungurume","place"],
@@ -12733,14 +12768,14 @@
       ["Q705941","Arta Region","region"],
       ["Q620625","Dikhil","place"],
       ["Q283979","Dikhil Region","region"],
-      ["Q977","Djibouti","country",["Gabuuti","Jabuuti","Jībūtī","Republic of Djibouti","dj"]],
+      ["Q977","Djibouti","country",["Gabuuti","Jabuuti","Jībūtī","Republic of Djibouti"]],
       ["Q12182414","Djibouti Region","region"],
       ["Q860179","Obock","place"],
       ["Q844929","Obock Region","region"],
       ["Q645896","Tadjourah Region","region"]
     ],
     "Dominica": [
-      ["Q784","Dominica","country",["Commonwealth of Dominica","DOM","Island of Dominica","The Commonwealth of Dominica","Wai'tu kubuli","Wai‘tu kubuli","dm"]],
+      ["Q784","Dominica","country",["Commonwealth of Dominica","DOM","Island of Dominica","The Commonwealth of Dominica","Wai'tu kubuli","Wai‘tu kubuli"]],
       ["Q36281","Roseau","place"],
       ["Q732322","Saint Andrew Parish","region"],
       ["Q1431129","Saint David Parish","region",["St. David Parish"]],
@@ -13262,7 +13297,7 @@
       ["Q127416299","Eastern Sonsonate","place",["East Sonsonate","Sonsonate Este"]],
       ["Q133492634","Eastern Usulután","place",["East Usulután","Usulután Este"]],
       ["Q3720891","El Congo","place"],
-      ["Q792","El Salvador","country",["ESA","Republic of El Salvador","Salvador","sv"]],
+      ["Q792","El Salvador","country",["ESA","Republic of El Salvador","Salvador"]],
       ["Q2779410","Guaymango","place"],
       ["Q682226","Izalco","place",["District of Izalco"]],
       ["Q1006979","Juayúa","place"],
@@ -13341,7 +13376,7 @@
       ["Q845823","Centro Sur","region",["Centro Sur Province"]],
       ["Q28814758","Djibloho","region",["Administrative City of Djibloho","Djiblo","Djibloho province"]],
       ["Q911358","Ebibeyin","place",["Ebebiyin"]],
-      ["Q983","Equatorial Guinea","country",["GEQ","Republic of Equatorial Guinea","gq"]],
+      ["Q983","Equatorial Guinea","country",["GEQ","Republic of Equatorial Guinea"]],
       ["Q853393","Kie-ntem","region",["Kie Ntem","Kie-Ntem Province","Kientem"]],
       ["Q203873","Litoral","region",["Litoral Province","Provincia Litoral"]],
       ["Q3818","Malabo","place",["Port Clarence","Santa Isabel"]],
@@ -13354,7 +13389,7 @@
       ["Q3642","Asmara","place",["Asmera"]],
       ["Q738496","Assab","place",["Assab Bay"]],
       ["Q27728","Debub Region","region",["Southern region"]],
-      ["Q986","Eritrea","country",["Ertrā","Iritriyā","State of Eritrea","er"]],
+      ["Q986","Eritrea","country",["Ertrā","Iritriyā","State of Eritrea"]],
       ["Q873012","Gash-Barka Region","region",["Gash-Barka"]],
       ["Q534409","Keren","place"],
       ["Q27710","Maekel Region","region",["Central Region","Maakel Region"]],
@@ -13364,7 +13399,7 @@
       ["Q27928","Southern Red Sea Region","region",["Region of Southern Red Sea"]]
     ],
     "Estonia": [
-      ["Q191","Estonia","country",["Eesti Vabariik","Estland","Republic of Estonia","ee"]],
+      ["Q191","Estonia","country",["Eesti Vabariik","Estland","Republic of Estonia"]],
       ["Q180200","Harju County","region"],
       ["Q1466462","Hiiu County","region",["Hiiu maakond","Hiiumaa"]],
       ["Q189963","Ida-Viru County","region",["East Viru"]],
@@ -13391,7 +13426,7 @@
       ["Q188076","Võru County","region"]
     ],
     "Eswatini": [
-      ["Q1050","Eswatini","country",["Kingdom of Swaziland","Umbuso weSwatini","sz"]],
+      ["Q1050","Eswatini","country",["Kingdom of Swaziland","Umbuso weSwatini"]],
       ["Q735570","Hhohho Region","region"],
       ["Q101418","Lobamba","place"],
       ["Q856657","Lubombo Region","region"],
@@ -13447,7 +13482,7 @@
       ["Q3033674","Dodola","place"],
       ["Q3034265","Dolo","place"],
       ["Q3041503","Durame","place"],
-      ["Q115","Ethiopia","country",["Federal Democratic Republic of Ethiopia","et"]],
+      ["Q115","Ethiopia","country",["Federal Democratic Republic of Ethiopia"]],
       ["Q3073074","Fiche","place",["Fikke"]],
       ["Q762656","Gambela","place",["Gambella"]],
       ["Q207638","Gambela Region","region",["Gambela Peoples' Region","Gambella"]],
@@ -13499,10 +13534,13 @@
       ["Q673275","Wolaita Sodo","place",["Soddo","Sodo","Wolayita Sodo","Wolayta Sodo"]],
       ["Q978759","Wukro","place",["Wuqro"]]
     ],
+    "Falkland Islands": [
+      ["Q9648","Falkland Islands","country",["Falklands","Malvinas Islands"]]
+    ],
     "Federated States of Micronesia": [
       ["Q221684","Chuuk","region",["Chuuk State","FM-TRK","State of Chuuk"]],
       ["Q3593555","Chuuk Lagoon","place",["Chuuk"]],
-      ["Q702","Federated States of Micronesia","country",["FSM","Fed. Sts. Micronesia","Fed. Sts. of Micronesia","Micronesia","fm"]],
+      ["Q702","Federated States of Micronesia","country",["FM","FSM","Fed. Sts. Micronesia","Fed. Sts. of Micronesia","Micronesia"]],
       ["Q1785093","Kosrae State","region",["Kosrae"]],
       ["Q319836","Pohnpei","place",["Ponape"]],
       ["Q7771127","Pohnpei State","region",["Pohnpei","State of Pohnpei"]],
@@ -13512,7 +13550,7 @@
       ["Q26713","Ba","place",["Ba_(Town)"]],
       ["Q1053789","Central Division","region"],
       ["Q182169","Eastern Division","region"],
-      ["Q712","Fiji","country",["Fijī Gaṇarājya","Matanitu Tugalala o Viti","Republic of Fiji","Republic of the Fiji Islands","Viti","fj"]],
+      ["Q712","Fiji","country",["Fijī Gaṇarājya","Matanitu Tugalala o Viti","Republic of Fiji","Republic of the Fiji Islands","Viti"]],
       ["Q579556","Labasa","place"],
       ["Q26703","Lami","place"],
       ["Q856662","Lautoka","place"],
@@ -13536,7 +13574,7 @@
       ["Q47034","Espoo","place",["Esbo","Espoon kaupunki"]],
       ["Q211489","Espoon keskus","place",["Esbo centrum"]],
       ["Q2741998","Etu-Töölö","place",["Främre Tölö"]],
-      ["Q33","Finland","country",["Finnia","Land of Thousand Lakes","Republic of Finland","Republiken Finland","Suomen tasavalta","fi"]],
+      ["Q33","Finland","country",["Finnia","Land of Thousand Lakes","Republic of Finland","Republiken Finland","Suomen tasavalta"]],
       ["Q829842","Forssa","place"],
       ["Q2661900","Haaga","place",["Haga"]],
       ["Q367780","Hamina","place",["Fredrikshamn"]],
@@ -14191,7 +14229,7 @@
       ["Q9733","Nouméa","place"],
       ["Q18678082","Nouvelle-Aquitaine","region",["New Aquitaine","Nouvelle Aquitaine","Novéle-Aguiéne","Nòva Aquitània"]],
       ["Q42807","Nîmes","place",["Nismes"]],
-      ["Q18678265","Occitania","region",["FR-OCC","LRMP","Languedoc-Roussillon-Midi-Pyrénées","Region of Occitania"]],
+      ["Q18678265","Occitania","region",["LRMP","Languedoc-Roussillon-Midi-Pyrénées","Region of Occitania"]],
       ["Q2420328","Octeville","place"],
       ["Q243866","Olivet","place"],
       ["Q627175","Olonne-sur-Mer","place",["Olonne"]],
@@ -14466,7 +14504,7 @@
       ["Q1023124","Bitam","place"],
       ["Q281109","Estuaire Province","region"],
       ["Q459369","Franceville","place",["Masuku"]],
-      ["Q1000","Gabon","country",["GAB","Gabonese Republic","Republique Gabonaise","ga"]],
+      ["Q1000","Gabon","country",["GAB","Gabonese Republic","Republique Gabonaise"]],
       ["Q654438","Haut-Ogooué Province","region"],
       ["Q985614","Koulamoutou","place"],
       ["Q874197","Lambaréné","place"],
@@ -15996,6 +16034,9 @@
       ["Q1188560","Winneba","place",["Simpa","Vinnebe","Winnebah"]],
       ["Q639066","Yendi","place"]
     ],
+    "Gibraltar": [
+      ["Q1410","Gibraltar","country",["Gib"]]
+    ],
     "Greece": [
       ["Q4670000","Acharnes","place",["Menidi"]],
       ["Q21514830","Acharnes Municipality","place"],
@@ -16133,7 +16174,7 @@
       ["Q2352674","Gortyn Municipality","place",["Municipality of Gortyna"]],
       ["Q9373025","Greater Athens","place",["Athens agglomeration","Athens urban area"]],
       ["Q7783476","Greater Thessaloniki","place",["Thessaloniki urban area"]],
-      ["Q41","Greece","country",["Greek Republic","Hellenic Republic","el","gr"]],
+      ["Q41","Greece","country",["Greek Republic","Hellenic Republic"]],
       ["Q16737450","Grevena Municipal Unit","place"],
       ["Q3559710","Grevena Municipality","place",["Dimos Grevena"]],
       ["Q160544","Heraklion","place",["Candia","Heraclion","Irakleion","Iraklion"]],
@@ -16420,7 +16461,7 @@
     ],
     "Grenada": [
       ["Q795647","Carriacou Island","region"],
-      ["Q769","Grenada","country",["GRN","gd"]],
+      ["Q769","Grenada","country",["GRN"]],
       ["Q967714","Petite Martinique","region",["Petit Martinique"]],
       ["Q977183","Saint Andrew Parish","region"],
       ["Q2087806","Saint David Parish","region"],
@@ -16726,7 +16767,7 @@
     ],
     "Guernsey": [
       ["Q179313","Alderney","region"],
-      ["Q25230","Guernsey","country",["Bailiwick of Guernsey","Bailliage de Guernesey","Bailliage dé Guernési","GB-GSY","GBG","Giernési","Great Britain Guernsey","Lisia","XA-GG","gg"]],
+      ["Q25230","Guernsey","country",["Bailiwick of Guernsey","Bailliage de Guernesey","Bailliage dé Guernési","GB-GSY","GBG","Giernési","Great Britain Guernsey","Lisia","XA-GG"]],
       ["Q3405693","Sark","region",["Cerq","Ser"]]
     ],
     "Guinea": [
@@ -16766,7 +16807,7 @@
       ["Q5529302","Gbakedou","place"],
       ["Q5581783","Gongore","place"],
       ["Q5588517","Gouécké","place"],
-      ["Q1006","Guinea","country",["GUI","Guinea-Conakry","Republic of Guinea","gn"]],
+      ["Q1006","Guinea","country",["GUI","Guinea-Conakry","Republic of Guinea"]],
       ["Q5616565","Guingan","place"],
       ["Q740687","Guéckédougou","place"],
       ["Q6343734","Kaback","place"],
@@ -16856,7 +16897,7 @@
       ["Q1022984","Farim","place"],
       ["Q1015891","Gabu","place",["Nova Lamego"]],
       ["Q872212","Gabú Region","region"],
-      ["Q1007","Guinea-Bissau","country",["GBS","Republic of Guinea-Bissau","gw"]],
+      ["Q1007","Guinea-Bissau","country",["GBS","Republic of Guinea-Bissau"]],
       ["Q853991","Oio Region","region"],
       ["Q862617","Quinara Region","region"],
       ["Q616404","Quinhamel","place"],
@@ -16869,7 +16910,7 @@
       ["Q1277758","East Berbice-Corentyne","region"],
       ["Q1368802","Essequibo Islands-West Demerara","region"],
       ["Q10717","Georgetown","place",["Garden City of the Caribbean"]],
-      ["Q734","Guyana","country",["Co-operative Republic of Guyana","Republic of Guyana","gy"]],
+      ["Q734","Guyana","country",["Co-operative Republic of Guyana","Republic of Guyana"]],
       ["Q741134","Linden","place"],
       ["Q1466671","Mahaica-Berbice","region"],
       ["Q680382","Pomeroon-Supenaam","region",["Pomeroon Supenaam"]],
@@ -16921,7 +16962,7 @@
       ["Q1958365","Grand-Gosier","place"],
       ["Q2637925","Grande Saline","place",["Grande-Saline"]],
       ["Q2029211","Gros-Morne","place"],
-      ["Q790","Haiti","country",["Ayiti","HAI","Haitian Republic","Hayti","Republic of Haiti","ht"]],
+      ["Q790","Haiti","country",["Ayiti","HAI","Haitian Republic","Hayti","Republic of Haiti"]],
       ["Q993851","Hinche","place",["Hincha"]],
       ["Q25277","Hispaniola","place",["Ayiti","Cap Carcasse","Hayti","Hispaniola Island","Hispanola","Isla Espanola","Island of Hispaniola","Island of Santo Domingo","La Española","La Hispaniola","La Isla Espanola","Quisqueya","Sant Domingue"]],
       ["Q923362","Jacmel","place"],
@@ -17026,7 +17067,7 @@
       ["Q867112","Gracias a Dios Department","region"],
       ["Q1928232","Guaimaca","place"],
       ["Q2394350","Gualaco","place"],
-      ["Q783","Honduras","country",["HON","Honduran Republic","Republic of Honduras","hn"]],
+      ["Q783","Honduras","country",["HON","Honduran Republic","Republic of Honduras"]],
       ["Q2395884","Intibucá","place"],
       ["Q262125","Intibucá Department","region"],
       ["Q2036829","Iriona","place"],
@@ -18782,7 +18823,7 @@
       ["Q112810104","Highland Papua","region",["Highland Papua Province","Highlands Papua","Papua Highlands"]],
       ["Q5808","Humbang Hasundutan","place",["Humbang Hasundutan Regency"]],
       ["Q12485976","Husein Sastranegara","place",["Husen Sastranegara"]],
-      ["Q252","Indonesia","country",["Republic of Indonesia","id"]],
+      ["Q252","Indonesia","country",["Republic of Indonesia"]],
       ["Q7599","Indragiri Hilir","place",["Indragiri Hilir Regency"]],
       ["Q7605","Indragiri Hulu","place",["Indragiri Hulu Regency"]],
       ["Q10374","Indramayu","place",["Indramayu Regency"]],
@@ -19386,7 +19427,7 @@
       ["Q499470","Ilam","place"],
       ["Q170570","Ilam Province","region"],
       ["Q2633601","Ilkhchi","place"],
-      ["Q794","Iran","country",["IRI","Islamic Rep. Iran","Islamic Republic of Iran","ir"]],
+      ["Q794","Iran","country",["IRI","Islamic Rep. Iran","Islamic Republic of Iran"]],
       ["Q643687","Iranshahr","place"],
       ["Q42053","Isfahan","place",["Aspadāna","Culture City Of Iran","Hispahan","IFN","Ispahân","Sepahan","Spahan"]],
       ["Q1367759","Isfahan Province","region",["Esfahan Province"]],
@@ -19701,7 +19742,7 @@
       ["Q5653413","Haqlaniyah","place"],
       ["Q243846","Hillah","place",["Al Hillah","Hilla"]],
       ["Q2422345","Hīt","place"],
-      ["Q796","Iraq","country",["Republic of Iraq","iq"]],
+      ["Q796","Iraq","country",["Republic of Iraq"]],
       ["Q96418641","Ishaqi Nahia","place"],
       ["Q6315043","Jurf Al Sakhar","place",["jurf alsaker"]],
       ["Q199909","Karbala","place",["Kerbela"]],
@@ -19851,7 +19892,7 @@
       ["Q152379","Hod HaSharon","place"],
       ["Q192213","Holon","place",["Children's City"]],
       ["Q1638374","Hura","place"],
-      ["Q801","Israel","country",["State of Israel","Yisrael","il"]],
+      ["Q801","Israel","country",["State of Israel","Yisrael"]],
       ["Q613180","Jadeidi-Makr","place",["Judeida Makr"]],
       ["Q180294","Jaffa","place",["Japho","Joppa","Yafa","Yafo"]],
       ["Q1218","Jerusalem","place",["Aelia Capitolina","J'lem","Mint of Aelia Capitolina"]],
@@ -21162,7 +21203,7 @@
       ["Q3136437","Hiré","place"],
       ["Q3147473","Iboguhé","place"],
       ["Q2414060","Issia","place"],
-      ["Q1008","Ivory Coast","country",["Cote Ivoire","Cote d'Ivoire","Cote d'lvoire","Cote-d'Ivoire","Republic of Cote d'Ivoire","Republic of Ivory Coast","Republic of the Ivory Coast","The Ivory Coast","ci"]],
+      ["Q1008","Ivory Coast","country",["Cote Ivoire","Cote d'Ivoire","Cote d'lvoire","Cote-d'Ivoire","Republic of Cote d'Ivoire","Republic of Ivory Coast","Republic of the Ivory Coast","The Ivory Coast"]],
       ["Q6121011","Jacqueville","place"],
       ["Q131808795","Kaade","place"],
       ["Q3191606","Kaadé","place"],
@@ -21946,7 +21987,7 @@
       ["Q210628","Machida","place",["Matida"]],
       ["Q201613","Maebashi","place"],
       ["Q11397332","Maebashi metropolitan area","place",["Greater Maebashi"]],
-      ["Q824020","Maihara","place"],
+      ["Q824020","Maibara","place"],
       ["Q750573","Maizuru","place"],
       ["Q850527","Makinohara","place"],
       ["Q1210509","Makubetsu","place"],
@@ -22665,7 +22706,7 @@
     ],
     "Jersey": [
       ["Q2429741","Grouville","region"],
-      ["Q785","Jersey","country",["Bailliage de Jerri","Bailliage de Jersey","Balliwick of Jersey","I. Iersey","I. Jersey","Iersey","Iersey I.","Isle of Jersey","Jerri","Jersey I.","Jersey Island","je"]],
+      ["Q785","Jersey","country",["Bailliage de Jerri","Bailliage de Jersey","Balliwick of Jersey","I. Iersey","I. Jersey","Iersey","Iersey I.","Isle of Jersey","Jerri","Jersey I.","Jersey Island"]],
       ["Q1835699","Saint Brelade","region"],
       ["Q3058160","Saint Clement","region",["Saint-Clement","St Clement"]],
       ["Q147738","Saint Helier","place",["Saint Helyi","Saint-Helier","St Helier","St. Helier"]],
@@ -22778,7 +22819,7 @@
       ["Q1850973","Karatau","place",["Qaratau"]],
       ["Q1010149","Karazhal","place",["Qarazhal"]],
       ["Q2121478","Kaskelen","place"],
-      ["Q232","Kazakhstan","country",["Republic of Kazakhstan","Republic of Qazaqstan","kz"]],
+      ["Q232","Kazakhstan","country",["Republic of Kazakhstan","Republic of Qazaqstan"]],
       ["Q16657044","Kazybek Bi District","place"],
       ["Q1315249","Kentau","place"],
       ["Q1087785","Khromtau","place"],
@@ -22872,7 +22913,7 @@
       ["Q116954165","Kangemi Ward","place",["Kangemi"]],
       ["Q1323405","Kapsabet","place"],
       ["Q6368789","Karatina","place"],
-      ["Q114","Kenya","country",["Republic of Kenya","ke"]],
+      ["Q114","Kenya","country",["Republic of Kenya"]],
       ["Q1009199","Kilifi","place"],
       ["Q6416471","Kiserian","place"],
       ["Q1007719","Kisii","place"],
@@ -22912,7 +22953,7 @@
     ],
     "Kiribati": [
       ["Q831455","Betio","place"],
-      ["Q710","Kiribati","country",["Republic of Kiribati","ki"]],
+      ["Q710","Kiribati","country",["Republic of Kiribati"]],
       ["Q131233","South Tarawa","place"],
       ["Q2486","Tarawa","place",["Knox Island","Tarawa Island"]]
     ],
@@ -22969,7 +23010,7 @@
       ["Q1046645","Capital Governorate","region",["Al Asimah Governorate","Al Kuwayt","Capital","al Kuwait","al-Kuwayt"]],
       ["Q1072757","Farwaniya Governorate","region",["Al-Farwaniya","Al-Farwaniyah","Farwaniyah","Farwānīya"]],
       ["Q747432","Hawalli","region",["Hawalli Governorate","Hawally"]],
-      ["Q817","Kuwait","country",["State of Kuwait","kw"]],
+      ["Q817","Kuwait","country",["State of Kuwait"]],
       ["Q35178","Kuwait City","place",["Al Kuwait","Kuwait","al-Kuwait"]],
       ["Q913370","Mubarak Al-Kabeer Governorate","region"],
       ["Q27347085","Sabah Al Ahmad Sea City","place",["Al Khiran Pearl City","Pearl City"]]
@@ -22991,7 +23032,7 @@
       ["Q1554994","Karaköl","place"],
       ["Q1752301","Kazarman","place"],
       ["Q4249062","Kurshab","place"],
-      ["Q813","Kyrgyzstan","country",["Kyrgyz Republic","kg"]],
+      ["Q813","Kyrgyzstan","country",["Kyrgyz Republic"]],
       ["Q2347569","Kyzyl-Kiya","place"],
       ["Q82354","Lebedinovka","place"],
       ["Q1355846","Mailuu-Suu","place",["Mayluu-Suu"]],
@@ -23020,7 +23061,7 @@
       ["Q502997","Hūaphan","region"],
       ["Q750443","Kaysone Phomvihane","place",["Kaisǭn Phomvihān City","Kaysone Phomvihane City","Kaysone Phomvihane District","Khanthabouli","Khanthaboury District","Muang Kaysone Phomvihane","Muang Khanthabouli","Savannakhet District"]],
       ["Q506641","Khammouane Province","region"],
-      ["Q819","Laos","country",["Lao PDR","Lao People's Democratic Republic","la"]],
+      ["Q819","Laos","country",["Lao PDR","Lao People's Democratic Republic"]],
       ["Q190165","Luang Prabang","place",["Luang Phabang"]],
       ["Q747881","Luang Prabang Province","region",["Louang Phabang","Louang Phabang Province","Luang Phabang Province","Luang Prabang","Lūang Phabāng"]],
       ["Q660793","Lūang Namthā","place",["B.Nongkham"]],
@@ -23061,7 +23102,7 @@
       ["Q6378701","Kauguri","place"],
       ["Q97231555","Krāslava Municipality","region"],
       ["Q2337188","Kuldīga Municipality","place"],
-      ["Q211","Latvia","country",["Latveja","Latvejas Republika","Latvian Republic","Latvija","Latvijas Republika","Republic of Latvia","lv"]],
+      ["Q211","Latvia","country",["Latveja","Latvejas Republika","Latvian Republic","Latvija","Latvijas Republika","Republic of Latvia"]],
       ["Q167668","Liepāja","place",["Liba","Libau","Libave","Liepoja","Lipawa"]],
       ["Q1579076","Limbaži Municipality","place"],
       ["Q97231943","Ludza Municipality","region"],
@@ -23112,7 +23153,7 @@
       ["Q26155","Jounieh","place",["Jounie"]],
       ["Q12232099","Kabelias","place"],
       ["Q6400104","Khan Yunis Camp","place"],
-      ["Q822","Lebanon","country",["Lebanese Republic","Lubnan","Republic of Lebanon","State of Lebanon","lb"]],
+      ["Q822","Lebanon","country",["Lebanese Republic","Lubnan","Republic of Lebanon","State of Lebanon"]],
       ["Q502272","Ma'ale Adumim","place"],
       ["Q3079750","Maghazi Camp","place",["Al Maghazi Camp","Maghazi"]],
       ["Q216945","Mount Lebanon Governorate","region",["Mont-Liban"]],
@@ -23133,7 +23174,7 @@
       ["Q737086","Berea District","region"],
       ["Q535632","Butha-Buthe District","region"],
       ["Q819987","Leribe District","region"],
-      ["Q1013","Lesotho","country",["Kingdom of Lesotho","LES","The Mountain Kingdom","ls"]],
+      ["Q1013","Lesotho","country",["Kingdom of Lesotho","LES","The Mountain Kingdom"]],
       ["Q1013379","Mafeteng","place"],
       ["Q817342","Mafeteng District","region"],
       ["Q1892158","Maputsoe","place"],
@@ -23158,7 +23199,7 @@
       ["Q950841","Grand Gedeh County","region",["Grand Gedah","Grand Gedeh","Grand Jide"]],
       ["Q574952","Grand Kru County","region",["Grand Kru"]],
       ["Q1022899","Greenville","place"],
-      ["Q1014","Liberia","country",["Liber","Republic of Liberia","lr"]],
+      ["Q1014","Liberia","country",["Liber","Republic of Liberia"]],
       ["Q870130","Lofa County","region"],
       ["Q1052737","Margibi County","region"],
       ["Q870138","Maryland County","region"],
@@ -23191,7 +23232,7 @@
       ["Q329060","Jafara","region",["Tripoli"]],
       ["Q48247","Jufra","region",["Jofra"]],
       ["Q48200","Kufra District","region",["Cufra","Kofra","Kufra"]],
-      ["Q1016","Libya","country",["LBA","State of Libya","ly"]],
+      ["Q1016","Libya","country",["LBA","State of Libya"]],
       ["Q26023","Marj District","region"],
       ["Q131323","Misrata","place",["Misratah","Misurata","Misuratah"]],
       ["Q32845","Misurata Municipality","region"],
@@ -23225,7 +23266,7 @@
       ["Q49663","Balzers","region",["Balzers FL"]],
       ["Q4540","Eschen","region",["Eschen FL"]],
       ["Q49662","Gamprin","region",["Gamprin FL"]],
-      ["Q347","Liechtenstein","country",["FL","Principality of Liechtenstein","li"]],
+      ["Q347","Liechtenstein","country",["FL","Principality of Liechtenstein"]],
       ["Q49661","Mauren","region",["Mauren FL"]],
       ["Q49660","Planken","region",["Planken FL"]],
       ["Q49659","Ruggell","region",["Ruggell FL"]],
@@ -23370,7 +23411,7 @@
       ["Q583184","Antsirabe","place"],
       ["Q609567","Antsohihy","place"],
       ["Q136764014","Belanitra","place"],
-      ["Q1019","Madagascar","country",["Malagascar","Malagaskar","Republic of Madagascar","mg"]],
+      ["Q1019","Madagascar","country",["Malagascar","Malagaskar","Republic of Madagascar"]],
       ["Q3123066","Mahabo","place"],
       ["Q218753","Mahajanga","place",["Majunga"]],
       ["Q2423152","Mananjary","place"],
@@ -23395,7 +23436,7 @@
       ["Q3876","Lilongwe","place"],
       ["Q1377361","Liwonde","place"],
       ["Q135108615","Makanjila","place"],
-      ["Q1020","Malawi","country",["MAW","Republic of Malawi","mw"]],
+      ["Q1020","Malawi","country",["MAW","Republic of Malawi"]],
       ["Q1890257","Mangochi","place",["Fort Johnston"]],
       ["Q1865092","Mulanje","place"],
       ["Q1666876","Mzimba","place"],
@@ -23482,7 +23523,7 @@
       ["Q1468407","Kaafu Atoll","region",["Male Atholhu","Malé Atoll"]],
       ["Q1996432","Laamu Atoll","region"],
       ["Q1390048","Lhaviyani Atoll","region"],
-      ["Q826","Maldives","country",["MDV","Republic of Maldives","mv"]],
+      ["Q826","Maldives","country",["MDV","Republic of Maldives"]],
       ["Q1888052","Male Island","place"],
       ["Q9347","Malé","place",["Malé City"]],
       ["Q2210716","Meemu Atoll","region"],
@@ -23511,7 +23552,7 @@
       ["Q287789","Koulikoro Region","region"],
       ["Q131522025","Koutiala Region","region"],
       ["Q540215","Léré","place"],
-      ["Q912","Mali","country",["Republic of Mali","ml"]],
+      ["Q912","Mali","country",["Republic of Mali"]],
       ["Q211227","Mopti","place"],
       ["Q214155","Mopti Region","region"],
       ["Q855986","Ménaka","place"],
@@ -23574,7 +23615,7 @@
       ["Q518353","Likiep Atoll","region",["Likiep"]],
       ["Q12919","Majuro","place",["Mājro"]],
       ["Q567926","Maloelap Atoll","region"],
-      ["Q709","Marshall Islands","country",["Republic of the Marshall Islands","mh"]],
+      ["Q709","Marshall Islands","country",["MH","Republic of the Marshall Islands"]],
       ["Q703543","Mejit Island","region"],
       ["Q700051","Mili Atoll","region",["Mile"]],
       ["Q697819","Namdrik Atoll","region",["Namorik Atoll"]],
@@ -23606,7 +23647,7 @@
       ["Q850022","Inchiri","region",["Inchiri region"]],
       ["Q492778","Kiffa","place"],
       ["Q3200125","Ksar","place"],
-      ["Q1025","Mauritania","country",["Agawej","Gannaar","Islamic Republic of Mauritania","Mauretania","Moritani","Muritanya","Murutaane","mr"]],
+      ["Q1025","Mauritania","country",["Agawej","Gannaar","Islamic Republic of Mauritania","Mauretania","Moritani","Muritanya","Murutaane"]],
       ["Q113014996","Mbera","place",["M'Berra","Mberra"]],
       ["Q184184","Nouadhibou","place"],
       ["Q3688","Nouakchott","place",["Capital of Mauritania","Nawakshut","Nouakchot","Noukchott","Nuwākshūṭ"]],
@@ -24375,7 +24416,7 @@
       ["Q25639083","Metztitlán Municipality","place",["Metztitlan"]],
       ["Q199440","Mexicali","place"],
       ["Q1477270","Mexicali Municipality","place",["Mexicali"]],
-      ["Q96","Mexico","country",["MXN","Mexican Republic","Mexican United States","US of M","United Mexican States","United States of Mexico","mx"]],
+      ["Q96","Mexico","country",["MXN","Mexican Republic","Mexican United States","US of M","United Mexican States","United States of Mexico"]],
       ["Q1489","Mexico City","place",["City of Mexico","Mexico","Mexico D.F."]],
       ["Q14902858","Mezcalapa Municipality","place",["Mezcalapa"]],
       ["Q61261136","Mezcales","place"],
@@ -25243,7 +25284,7 @@
     ],
     "Monaco": [
       ["Q3685392","Commune of Monaco","place",["Monaco municipality","municipality of Monaco"]],
-      ["Q235","Monaco","country",["Fort-Hercule","Mùnegu","Principality and Diocese of Monaco","Principality of Monaco","Principato di Monaco","Principatu de Mu̍negu","Principauté de Monaco","mc"]]
+      ["Q235","Monaco","country",["Fort-Hercule","Mùnegu","Principality and Diocese of Monaco","Principality of Monaco","Principato di Monaco","Principatu de Mu̍negu","Principauté de Monaco"]]
     ],
     "Mongolia": [
       ["Q433861","Altai","place"],
@@ -25318,6 +25359,9 @@
       ["Q12750430","Zeta Municipality","place"],
       ["Q13365880","Šavnik Municipality","region"],
       ["Q3304454","Žabljak Municipality","region"]
+    ],
+    "Montserrat": [
+      ["Q13353","Montserrat","country",["Island of Montserrat"]]
     ],
     "Morocco": [
       ["Q20384972","Aarab Sebbah Ziz","place"],
@@ -25735,7 +25779,7 @@
       ["Q27901726","Milange","place"],
       ["Q520687","Mocuba","place"],
       ["Q1362117","Mocímboa da Praia","place"],
-      ["Q1029","Mozambique","country",["Moçambique","Republic of Mozambique","República de Moçambique","mz"]],
+      ["Q1029","Mozambique","country",["Moçambique","Republic of Mozambique","República de Moçambique"]],
       ["Q990080","Nacala","place",["Cidade de Nacala","Maiaia","Nacala-Porto"]],
       ["Q3233176","Namaacha","place"],
       ["Q323801","Nampula","place"],
@@ -25828,7 +25872,7 @@
       ["Q834513","Kunene Region","region"],
       ["Q159325","Lüderitz","place",["Angra Pequena"]],
       ["Q876166","Mariental","place"],
-      ["Q1030","Namibia","country",["Republic of Namibia","na"]],
+      ["Q1030","Namibia","country",["Republic of Namibia"]],
       ["Q845702","Ohangwena Region","region"],
       ["Q597491","Okahandja","place"],
       ["Q838775","Omaheke Region","region"],
@@ -26761,7 +26805,7 @@
       ["Q646915","N'Guigmi","place",["Nguigmi"]],
       ["Q1964137","Namaro","place"],
       ["Q3674","Niamey","place",["Niamey Urban Community"]],
-      ["Q1032","Niger","country",["Republic Niger","Republic of Niger","Republic of the Niger","The Niger","ne"]],
+      ["Q1032","Niger","country",["Republic Niger","Republic of Niger","Republic of the Niger","The Niger"]],
       ["Q986292","Ouallam","place",["Oualam"]],
       ["Q2041748","Ourafane","place",["Ourafan","Ourofan","Ourofane"]],
       ["Q1596109","Ourno","place"],
@@ -27011,7 +27055,7 @@
       ["Q109386","Nampo","place",["Namp'o","Nampho","Nampho City","Nampho-si","Nampo-si"]],
       ["Q109361","North Hamgyong Province","region",["Hamgyŏng-bukto","North Hamgyong"]],
       ["Q109342","North Hwanghae Province","region"],
-      ["Q423","North Korea","country",["DPR Korea","DPRK","Democratic People's Republic of Korea","N. Korea","kp"]],
+      ["Q423","North Korea","country",["DPR Korea","DPRK","Democratic People's Republic of Korea","N. Korea"]],
       ["Q109348","North Pyongan Province","region",["Phyŏnganbukto"]],
       ["Q705188","Onsong County","place",["Onsong-gun","Onsong-kun"]],
       ["Q514136","Pyongsong","place",["P'yŏngsŏng","Phyongsong","Phyongsong City","Pyongsong-si"]],
@@ -27316,7 +27360,7 @@
       ["Q544762","Muscat Governorate","region"],
       ["Q1166791","Muttrah","place"],
       ["Q1915327","Nizwa","place"],
-      ["Q842","Oman","country",["Sultanate of Oman","Uman","om","omn"]],
+      ["Q842","Oman","country",["Sultanate of Oman","Uman","omn"]],
       ["Q1294439","Salalah","place"],
       ["Q948050","Seeb","place",["As Sib","al-Seeb","al-Sib"]],
       ["Q943270","Sohar","place"],
@@ -27482,7 +27526,7 @@
       ["Q968211","Okara","place",["Okara City"]],
       ["Q96397641","Orangi","place",["Orangi Town"]],
       ["Q2477877","Orangi Town","place"],
-      ["Q843","Pakistan","country",["Hồi Quốc","Islamic Republic of Pakistan","Republic of Pakistan","Tây Hồi","pk"]],
+      ["Q843","Pakistan","country",["Hồi Quốc","Islamic Republic of Pakistan","Republic of Pakistan","Tây Hồi"]],
       ["Q1249801","Pakpattan","place",["Pak Pattan","Pakpatan"]],
       ["Q2995564","Panjgur","place"],
       ["Q1026627","Parachinar","place",["Pāṛačinār","Totkai","Tutki"]],
@@ -27560,7 +27604,7 @@
       ["Q1070180","Ngchesar","region",["State of Ngchesar"]],
       ["Q975076","Ngeremlengui","region",["Ngaremlengui State","State of Ngeremlengui"]],
       ["Q1154101","Ngiwal","region",["State of Ngiwal"]],
-      ["Q695","Palau","country",["Belau","Peeloo","Pelew","Pelew islands","Pellew","Republic of Belau","Republic of Palau","pw"]],
+      ["Q695","Palau","country",["Belau","PW","Peeloo","Pelew","Pelew islands","Pellew","Republic of Belau","Republic of Palau"]],
       ["Q497981","Peleliu","region",["Beliliou"]],
       ["Q866699","Sonsorol","region"]
     ],
@@ -27668,7 +27712,7 @@
       ["Q1988907","Madugandí","region",["Guna de Madungandí"]],
       ["Q1129783","Ngöbe-Buglé Comarca","region",["Ngäbe-Buglé"]],
       ["Q1985435","Pacora","place"],
-      ["Q804","Panama","country",["Republic of Panama","pa"]],
+      ["Q804","Panama","country",["Republic of Panama"]],
       ["Q3306","Panama City","place",["Ciudad de Panama","Panama"]],
       ["Q16250688","Panamá Oeste Province","region"],
       ["Q557506","Panamá Province","region"],
@@ -27893,7 +27937,7 @@
       ["Q211208","Pasco Department","region",["Pasco region"]],
       ["Q137700458","Paucarbamba","place"],
       ["Q131412533","Paucarpata","place"],
-      ["Q419","Peru","country",["Republic of Peru","Republica del Peru","pe","per"]],
+      ["Q419","Peru","country",["Republic of Peru","Republica del Peru","per"]],
       ["Q33472626","Pilcomayo","place"],
       ["Q290504","Pisco","place",["Pisco City"]],
       ["Q223966","Piura","place"],
@@ -29299,6 +29343,9 @@
       ["Q148064","Zarraga","place"],
       ["Q229664","Zumarraga","place",["Municipality of Zumarraga"]]
     ],
+    "Pitcairn Islands": [
+      ["Q35672","Pitcairn Islands","country",["Occas Island"]]
+    ],
     "Poland": [
       ["Q664371","Aleksandrów Łódzki","place"],
       ["Q984857","Andrychów","place",["Andrichau","Andrichov","Andrikhov","Yandrichov","Yendrikhev","Yendrikhov"]],
@@ -29922,7 +29969,7 @@
       ["Q12188815","Al-Shahaniya","place",["Al Shahaniyah"]],
       ["Q3861","Doha","place"],
       ["Q1069900","Mesaieed","region"],
-      ["Q846","Qatar","country",["State of Qatar","qa","qat"]],
+      ["Q846","Qatar","country",["State of Qatar","qat"]],
       ["Q2131826","Ras Laffan Industrial City","place",["Qatargas Ras Laffan LNG terminal"]],
       ["Q990414","Umm Salal Municipality","region"]
     ],
@@ -29952,7 +29999,7 @@
       ["Q765370","Plateaux Department","region"],
       ["Q223920","Pointe-Noire","place",["CapitaThe Economic"]],
       ["Q864647","Pool Department","region"],
-      ["Q971","Republic of the Congo","country",["Congo","Congo Republic","Rep. Congo","Republic of Congo","Republique du Congo","cg"]],
+      ["Q971","Republic of the Congo","country",["Congo","Congo Republic","Rep. Congo","Republic of Congo","Republique du Congo"]],
       ["Q775410","Sangha Department","region",["Sangha"]],
       ["Q739308","Sibiti","place"]
     ],
@@ -31773,6 +31820,7 @@
       ["Q10821955","Strezhevoy Urban Okrug","place"],
       ["Q2625675","Strogino District","place"],
       ["Q59831","Stroitel","place"],
+      ["Q4444121","Stroitel, Tambov District","place"],
       ["Q4444175","Stroykeramika","place"],
       ["Q196498","Stupino","place"],
       ["Q4145601","Stupino urban settlement","place"],
@@ -32261,6 +32309,12 @@
       ["Q853162","Southern Province","region",["RW-05"]],
       ["Q737354","Western Province","region",["RW-04"]]
     ],
+    "Saint Helena, Ascension and Tristan da Cunha": [
+      ["Q46197","Ascension Island","region",["ac"]],
+      ["Q34497","Saint Helena","region",["SH-HL"]],
+      ["Q192184","Saint Helena, Ascension and Tristan da Cunha","country",["Saint Helena and Dependencies","St Helena"]],
+      ["Q220982","Tristan da Cunha","region",["TA","Tristan","Tristan d'Acunha","Tristan da Cunha Group","Tristan da Cunha Islands"]]
+    ],
     "Saint Kitts and Nevis": [
       ["Q176164","Christ Church Nichola Town Parish","region"],
       ["Q1473654","Saint Anne Sandy Point Parish","region"],
@@ -32289,7 +32343,7 @@
       ["Q953557","Gros Islet Quarter","region"],
       ["Q599347","Laborie Quarter","region",["Laborie"]],
       ["Q1240193","Micoud Quarter","region",["Micoud"]],
-      ["Q760","Saint Lucia","country",["Hewanorra","Iyonola","St Lucia","St. Lucia","lc","lca"]],
+      ["Q760","Saint Lucia","country",["Hewanorra","Iyonola","St Lucia","St. Lucia","lca"]],
       ["Q1472841","Soufrière Quarter","region",["District of Soufrière","Quarter of Soufrière","Soufrière District"]],
       ["Q1472864","Vieux Fort Quarter","region"]
     ],
@@ -32302,7 +32356,7 @@
       ["Q2300294","Saint George Parish","region"],
       ["Q1864637","Saint Patrick Parish","region"],
       ["Q379656","Saint Vincent","place",["Hairouna","St Vincent","St. Vincent","Youloumain"]],
-      ["Q757","Saint Vincent and the Grenadines","country",["Saint Vincent","St Vincent","St Vincent and the Grenadines","St. Vincent","St. Vincent and the Grenadines","vc","vct"]]
+      ["Q757","Saint Vincent and the Grenadines","country",["Saint Vincent","St Vincent","St Vincent and the Grenadines","St. Vincent","St. Vincent and the Grenadines","vct"]]
     ],
     "Samoa": [
       ["Q1154121","A'ana","region"],
@@ -32313,7 +32367,7 @@
       ["Q1193143","Gaga'emauga","region",["Gaga‘emauga"]],
       ["Q1193134","Gaga'ifomauga","region",["Gagaifomauga"]],
       ["Q1147216","Palauli","region"],
-      ["Q683","Samoa","country",["Independent State of Samoa","SAM","Western Samoa","ws"]],
+      ["Q683","Samoa","country",["Independent State of Samoa","SAM","Western Samoa"]],
       ["Q651573","Satupa'itea","region",["Satupa‘itea"]],
       ["Q337519","Savai'i","place",["Savai'i Island"]],
       ["Q274569","Upolu","place",["Upolu Island"]],
@@ -32328,7 +32382,7 @@
       ["Q206356","Faetano","region"],
       ["Q206968","Fiorentino","region"],
       ["Q206962","Montegiardino","region"],
-      ["Q238","San Marino","country",["Most Serene Republic of San Marino","sm"]],
+      ["Q238","San Marino","country",["Most Serene Republic of San Marino"]],
       ["Q185412","Serravalle","region"]
     ],
     "Saudi Arabia": [
@@ -32664,7 +32718,7 @@
       ["Q1808165","Port Glaud","region"],
       ["Q2718315","Roche Caiman","region"],
       ["Q2278695","Saint Louis","region"],
-      ["Q1042","Seychelles","country",["Republic of Seychelles","SEY","sc"]],
+      ["Q1042","Seychelles","country",["Republic of Seychelles","SEY"]],
       ["Q2287379","Takamaka","region"],
       ["Q3940","Victoria","place",["Port Victoria"]]
     ],
@@ -32678,7 +32732,7 @@
       ["Q912359","Northern Province","region",["Northern Sierra Leone","The Northern Province","the North"]],
       ["Q1635196","Port Loko","place"],
       ["Q2001267","Sherbro Island","place",["Sherborough Island"]],
-      ["Q1044","Sierra Leone","country",["Republic of Sierra Leone","SLE","sl"]],
+      ["Q1044","Sierra Leone","country",["Republic of Sierra Leone","SLE"]],
       ["Q772185","Southern Province","region"],
       ["Q623241","Waterloo","place"],
       ["Q1050475","Western Area","region"]
@@ -32691,7 +32745,7 @@
       ["Q3710534","North East Community Development Council","region"],
       ["Q5784118","North West Community Development Council","region"],
       ["Q10861231","Serangoon","place"],
-      ["Q334","Singapore","country",["Garden City","Lion City","Republic of Singapore","S'pore","Singapore City","sg"]],
+      ["Q334","Singapore","country",["Garden City","Lion City","Republic of Singapore","S'pore","Singapore City"]],
       ["Q1054746","Singapore Island","place",["Mainland Singapore","Pulau Ujong","Singapore"]],
       ["Q1687545","South East Community Development Council","region"],
       ["Q5784126","South West Community Development Council","region"]
@@ -32985,7 +33039,7 @@
       ["Q13377986","Radeče Municipality","region",["Občina Radeče"]],
       ["Q3346841","Ruše Municipality","region",["Municipality of Ruše"]],
       ["Q11214302","Sevnica Municipality","place"],
-      ["Q215","Slovenia","country",["Republic of Slovenia","Slovenija","si","slo","svn"]],
+      ["Q215","Slovenia","country",["Republic of Slovenia","Slovenija","slo","svn"]],
       ["Q13378155","Slovenske Konjice Municipality","place",["Municipality of Slovenske Konjice"]],
       ["Q1313614","Solčava Municipality","region",["Municipality of Solčava"]],
       ["Q990063","Sveta Ana Municipality","region",["Municipality of Sveta Ana"]],
@@ -33014,7 +33068,7 @@
       ["Q1190896","Malaita Province","region"],
       ["Q1051475","Rennell and Bellona Province","region"],
       ["Q713182","Santa Isabel Island","place",["Isabel","Isabel Island","Mahaga","Mahaga Island","Santa Isabel","Ysabel","Ysabel Island"]],
-      ["Q685","Solomon Islands","country",["SOL","sb","the Solomon Islands"]],
+      ["Q685","Solomon Islands","country",["SOL","the Solomon Islands"]],
       ["Q936088","Temotu Province","region"],
       ["Q150325","Western Province","region"]
     ],
@@ -33407,6 +33461,9 @@
       ["Q1740579","ǁKhara Hais Local Municipality","place",["//Khara Hais","//Khara Hais Local Municipality","Khara Hais Local Municipality","Khara Hais Municipality"]],
       ["Q394771","ǃKheis Local Municipality","place",["!Kheis","Kheis Local Municipality","Kheis Municipality"]]
     ],
+    "South Georgia and the South Sandwich Islands": [
+      ["Q35086","South Georgia and the South Sandwich Islands","country",["SGSSI","South Georgia","South Georgia and South Sandwich Islands","South Sandwich Islands"]]
+    ],
     "South Korea": [
       ["Q42116","Andong","place",["Andong City","Andong-si"]],
       ["Q42117","Ansan","place",["Ansan-si"]],
@@ -33547,7 +33604,7 @@
       ["Q1965843","Nasir","place"],
       ["Q25101043","Raga County","place"],
       ["Q25101090","Ruweng Administrative Area","region",["Ruweng State"]],
-      ["Q958","South Sudan","country",["Republic of South Sudan","Southern Sudan","ss"]],
+      ["Q958","South Sudan","country",["Republic of South Sudan","Southern Sudan"]],
       ["Q1371016","Tonj","place"],
       ["Q1010278","Torit","place"],
       ["Q276534","Wau","place"],
@@ -34481,7 +34538,7 @@
       ["Q853272","Sabaragamuwa Province","region"],
       ["Q876308","Southern Province","region"],
       ["Q41963","Sri Jayawardenepura Kotte","place"],
-      ["Q854","Sri Lanka","country",["Ceylan","Democratic Socialist Republic of Sri Lanka","SRI","Serendib","Srilanka","Taprobane","ce","lk","lke"]],
+      ["Q854","Sri Lanka","country",["Ceylan","Democratic Socialist Republic of Sri Lanka","SRI","Serendib","Srilanka","Taprobane","lke"]],
       ["Q323873","Trincomalee","place"],
       ["Q876293","Uva Province","region"],
       ["Q7908969","Vakarai","place"],
@@ -34537,7 +34594,7 @@
       ["Q838778","South Darfur","region"],
       ["Q465490","South Kordofan","region"],
       ["Q571215","Suakin","place",["Sawakin","Suaquem"]],
-      ["Q1049","Sudan","country",["North Sudan","Republic of Sudan","Republic of the Sudan","SUD","Soudan","al-Sudan","as-Sudan","sd","the Sudan"]],
+      ["Q1049","Sudan","country",["North Sudan","Republic of Sudan","Republic of the Sudan","SUD","Soudan","al-Sudan","as-Sudan","the Sudan"]],
       ["Q2478538","Umm Badr","place"],
       ["Q2618048","Umm Ruwaba","place"],
       ["Q846331","West Darfur","region"],
@@ -34557,7 +34614,7 @@
       ["Q1130134","Paramaribo District","region"],
       ["Q1351157","Saramacca District","region"],
       ["Q1130138","Sipaliwini District","region"],
-      ["Q730","Suriname","country",["Dutch Guiana","Republic of Surinam","Republic of Suriname","Surinam","Surrinam","sr"]],
+      ["Q730","Suriname","country",["Dutch Guiana","Republic of Surinam","Republic of Suriname","Surinam","Surrinam"]],
       ["Q1147524","Wanica District","region"]
     ],
     "Sweden": [
@@ -34729,7 +34786,7 @@
       ["Q27437","Mölndal","place"],
       ["Q511270","Mölndal Municipality","place",["Mölndals kommun"]],
       ["Q25462","Mölnlycke","place"],
-      ["Q514756","Mörbylånga Municipality","place"],
+      ["Q514756","Mörbylånga Municipality","place",["Mörbylånga kommun"]],
       ["Q946647","Nacka Municipality","place",["Nacka kommun"]],
       ["Q10593931","Nacka city","place"],
       ["Q121608315","Norra innerstaden city district","place"],
@@ -34792,7 +34849,7 @@
       ["Q26476","Sundsvall","place"],
       ["Q504994","Sundsvall Municipality","place",["Sundsvalls kommun"]],
       ["Q515706","Svedala Municipality","place",["Svedala kommun"]],
-      ["Q34","Sweden","country",["Kingdom of Sweden","Swedish Kingdom","se"]],
+      ["Q34","Sweden","country",["Kingdom of Sweden","Swedish Kingdom"]],
       ["Q145835","Söderhamn Municipality","place"],
       ["Q740149","Södermalm","place"],
       ["Q860681","Södermalm city district","place"],
@@ -34846,7 +34903,7 @@
       ["Q515477","Västervik Municipality","place"],
       ["Q25412","Västerås","place"],
       ["Q34550","Västerås Municipality","place",["Västerås","Västerås kommun"]],
-      ["Q105075","Västmanland County","region"],
+      ["Q105075","Västmanland County","region",["Västmanlands län"]],
       ["Q103093","Västra Götaland County","region"],
       ["Q26152","Växjö","place"],
       ["Q500217","Växjö Municipality","place",["Växjö kommun"]],
@@ -35151,7 +35208,7 @@
       ["Q2366966","Príncipe Autonomous Region","region",["Principe Province"]],
       ["Q3932","São Tomé","place"],
       ["Q233124","São Tomé Island","place",["St. Thomas","São Tomé"]],
-      ["Q1039","São Tomé and Príncipe","country",["Democratic Republic of São Tomé and Príncipe","Sao Tome & Principe","São Tomé og Príncipe","st"]],
+      ["Q1039","São Tomé and Príncipe","country",["Democratic Republic of São Tomé and Príncipe","Sao Tome & Principe","São Tomé og Príncipe"]],
       ["Q249742","Água Grande","region",["Agua Grande District","Agua-Grande"]]
     ],
     "Taiwan": [
@@ -35515,7 +35572,7 @@
       ["Q109986324","Sino","place"],
       ["Q4121964","Somoniyon","place"],
       ["Q241582","Sughd Province","region",["Sogdia Province","Sogdiana","Sughd Region"]],
-      ["Q863","Tajikistan","country",["Republic of Tajikistan","tj"]],
+      ["Q863","Tajikistan","country",["Republic of Tajikistan"]],
       ["Q648709","Tursunzoda","place"],
       ["Q98120390","Unji","place"],
       ["Q1018025","Vahdat","place",["Ordzhonikidzeabad"]],
@@ -35615,7 +35672,7 @@
       ["Q153335","Tabora Region","region"],
       ["Q152902","Tanga","place"],
       ["Q389737","Tanga Region","region",["Tanga"]],
-      ["Q924","Tanzania","country",["United Republic of Tanganyika and Zanzibar","United Republic of Tanzania","tz","tza"]],
+      ["Q924","Tanzania","country",["United Republic of Tanganyika and Zanzibar","United Republic of Tanzania","tza"]],
       ["Q995249","Tukuyu","place"],
       ["Q7332301","Unguja","place",["Zanzibar","Zanzibar Island"]],
       ["Q147116","Unguja North Region","region",["Kaskazini Unguja","Zanzibar North Region"]],
@@ -35903,7 +35960,7 @@
       ["Q13025361","Tha Khlong","place",["Tha Khlong Town Municipality"]],
       ["Q28779424","Tha Pha","place",["Tha Pha Town Municipality"]],
       ["Q15212080","Tha Yang","place"],
-      ["Q869","Thailand","country",["Kingdom of Siam","Kingdom of Thailand","Prathet Thai","Ratcha-anachak Thai","Thai","The Kingdom of Siam","The Kingdom of Thailand","th"]],
+      ["Q869","Thailand","country",["Kingdom of Siam","Kingdom of Thailand","Prathet Thai","Ratcha-anachak Thai","Thai","The Kingdom of Siam","The Kingdom of Thailand"]],
       ["Q7710650","Thanyaburi","place"],
       ["Q15217897","Thao U Thong","place"],
       ["Q23571166","Thap Kwang","place",["Thap Kwang Town Municipality"]],
@@ -35965,7 +36022,7 @@
       ["Q2408672","South Andros","region"],
       ["Q2699715","South Eleuthera","region"],
       ["Q1771681","Spanish Wells","region"],
-      ["Q778","The Bahamas","country",["Bahama Islands","Bahamas","Commonwealth of The Bahamas","bs"]],
+      ["Q778","The Bahamas","country",["Bahama Islands","Bahamas","Commonwealth of The Bahamas"]],
       ["Q2702338","West Grand Bahama","region"]
     ],
     "The Gambia": [
@@ -36048,7 +36105,7 @@
       ["Q136649381","Tandjouaré 2","place"],
       ["Q2711981","Tchamba","place"],
       ["Q118366653","Tchamba 3","place"],
-      ["Q945","Togo","country",["Togolese Republic","tg"]],
+      ["Q945","Togo","country",["Togolese Republic"]],
       ["Q2060202","Tsévié","place"],
       ["Q118366339","Tône 1","place"],
       ["Q118366362","Tône 2","place"],
@@ -36062,7 +36119,7 @@
       ["Q4494291","Haʻapai district","region",["Ha'apai","Ha'apai district"]],
       ["Q4321649","Niua district","region"],
       ["Q38834","Nukuʻalofa","place",["Nuku'alofa"]],
-      ["Q678","Tonga","country",["Friendly Islands","Kingdom of Tonga","Tonga Islands","to"]],
+      ["Q678","Tonga","country",["Friendly Islands","Kingdom of Tonga","Tonga Islands"]],
       ["Q620452","Tongatapu","place",["Tongatabu"]],
       ["Q4102091","Vava‘u","region",["Vava'u"]],
       ["Q4533167","ʻEua district","region"]
@@ -36089,7 +36146,7 @@
       ["Q2679119","Siparia Regional Corporation","region"],
       ["Q185111","Tobago","place",["Tobago Island"]],
       ["Q128323","Trinidad","place"],
-      ["Q754","Trinidad and Tobago","country",["Republic of Trinidad and Tobago","Trinidad & Tobago","tt"]],
+      ["Q754","Trinidad and Tobago","country",["Republic of Trinidad and Tobago","Trinidad & Tobago"]],
       ["Q2522343","Tunapuna","place"],
       ["Q1899163","Tunapuna–Piarco","region"]
     ],
@@ -36200,7 +36257,7 @@
       ["Q388059","Tozeur Governorate","region"],
       ["Q3572","Tunis","place"],
       ["Q328109","Tunis Governorate","region"],
-      ["Q948","Tunisia","country",["Republic of Tunisia","Tunisian Republic","tn"]],
+      ["Q948","Tunisia","country",["Republic of Tunisia","Tunisian Republic"]],
       ["Q12912434","Zaghouan","place"],
       ["Q27916","Zaghouan Governorate","region"],
       ["Q3574797","Zaouiet Sousse","place"],
@@ -37793,7 +37850,7 @@
       ["Q864655","Serhetabat","place",["Gushgy","Guşgy","Kushka"]],
       ["Q2660326","Seýdi","place",["Neftezavodsk"]],
       ["Q1983850","Tejen","place",["Tedzhen"]],
-      ["Q874","Turkmenistan","country",["Turkmenia","tm"]],
+      ["Q874","Turkmenistan","country",["Turkmenia"]],
       ["Q487684","Türkmenabat","place",["Amul","Chardzhou","Leninsk","Çärjew"]],
       ["Q488987","Türkmenbaşy","place",["Krasnovodsk","Kyzyl-Su","Turkmenbashy","Şagadam"]],
       ["Q7862481","Türkmengala","place",["Turkmen-Kala"]],
@@ -37801,8 +37858,11 @@
       ["Q17070452","Çaşgyn","place",["Chashkent","Çaşkent"]],
       ["Q2985985","Ýolöten","place"]
     ],
+    "Turks and Caicos Islands": [
+      ["Q18221","Turks and Caicos Islands","country",["TCI","Turks & Caicos","Turks and Caicos"]]
+    ],
     "Tuvalu": [
-      ["Q672","Tuvalu","country",["Ellice Islands","TUV","tv"]]
+      ["Q672","Tuvalu","country",["Ellice Islands","TUV"]]
     ],
     "Uganda": [
       ["Q4667801","Abim","place"],
@@ -37977,7 +38037,7 @@
       ["Q1091337","Soroti District","region"],
       ["Q976883","Ssembabule District","region",["Sembabule District"]],
       ["Q1186541","Tororo District","region"],
-      ["Q1036","Uganda","country",["+256","Ouganda","Pearl of Africa","Republic of Uganda","The Republic of Uganda","Ugandah","ug"]],
+      ["Q1036","Uganda","country",["+256","Ouganda","Pearl of Africa","Republic of Uganda","The Republic of Uganda","Ugandah"]],
       ["Q976848","Wakiso District","region"],
       ["Q1362587","Yumbe District","region"],
       ["Q3539730","Zombo District","region"]
@@ -38155,7 +38215,7 @@
       ["Q83737569","Horishni Plavni urban hromada","place"],
       ["Q157260","Horlivka","place",["Gorlovka","Gorlowka"]],
       ["Q107296516","Horodenka urban hromada","place"],
-      ["Q930449","Horodok","place",["Grodek","Grodek Jagiellonski"]],
+      ["Q930449","Horodok","place"],
       ["Q43693232","Horodok Hromada","place"],
       ["Q106684886","Horodok urban hromada, Lviv Oblast","place"],
       ["Q106140178","Horodyshche urban hromada","place",["Horodysche Miska Hromada","Horodyshche Miska Hromada","Horodyshchenska miska hromada"]],
@@ -38406,6 +38466,7 @@
       ["Q107296517","Otyniia settlement hromada","place"],
       ["Q104631255","Ovidiopol settlement hromada","place",["Ovidiopol Hromada","Ovidiopol municipality"]],
       ["Q27039","Ovruch","place",["Owrucz"]],
+      ["Q30650069","Ovruch urban hromada","place"],
       ["Q73557456","Pasichna rural hromada","place",["Pasichna hromada","Pasichna rural territorial hromada","Pasichna territorial hromada"]],
       ["Q237206","Pavlohrad","place",["Pavlograd"]],
       ["Q104767731","Pavlohrad urban hromada","place"],
@@ -38719,7 +38780,7 @@
       ["Q2126436","Ras al-Khaimah","place",["Ras Al Khaimah","Ras ul Khuma"]],
       ["Q289693","Sharjah","place"],
       ["Q2788830","Umm Al Quwain","place"],
-      ["Q878","United Arab Emirates","country",["Emirates","U.A.E.","UAE","ae","the Emirates","the U.A.E.","the UAE","the United Arab Emirates"]]
+      ["Q878","United Arab Emirates","country",["Emirates","U.A.E.","UAE","the Emirates","the U.A.E.","the UAE","the United Arab Emirates"]]
     ],
     "United States": [
       ["Q306343","Abbeville County","place"],
@@ -45375,7 +45436,7 @@
       ["Q830390","Treinta y Tres","place"],
       ["Q16610","Treinta y Tres Department","region",["Treinta y Tres"]],
       ["Q862508","Trinidad","place"],
-      ["Q77","Uruguay","country",["Eastern Republic of Uruguay","Oriental Republic of Uruguay","URU","uy"]],
+      ["Q77","Uruguay","country",["Eastern Republic of Uruguay","Oriental Republic of Uruguay","URU"]],
       ["Q1005607","Young","place"]
     ],
     "Uzbekistan": [
@@ -45499,7 +45560,7 @@
       ["Q576417","Tafea","region",["Tafea Province"]],
       ["Q378281","Tanna","place",["Tanna Island"]],
       ["Q822514","Torba","region",["Torba Province"]],
-      ["Q686","Vanuatu","country",["Republic of Vanuatu","VAN","vu","vut"]]
+      ["Q686","Vanuatu","country",["Republic of Vanuatu","VAN","vut"]]
     ],
     "Vatican City": [
       ["Q237","Vatican City","country",["Città del Vaticano","Holy See","Papal State","State of Vatican City","Stato della Città del Vaticano","Status Civitatis Vaticanae","The Vatican","Vatican","Vatican City State"]]
@@ -45904,7 +45965,7 @@
       ["Q54880","Valencia","place",["Nueva Valencia del Rey"]],
       ["Q1010367","Valera","place"],
       ["Q1308292","Valle de la Pascua","place"],
-      ["Q3650762","Vargas Municipality","place",["Vargas"]],
+      ["Q3650762","Vargas Municipality","place",["Municipio Vargas","Vargas"]],
       ["Q717","Venezuela","country",["BR Venezuela","Bolivarian Republic of Venezuela","Republic of Venezuela"]],
       ["Q1827306","Veroes Municipality","place",["Municipio Veroes","Veroes"]],
       ["Q2721732","Villa de Cura","place"],
@@ -46213,7 +46274,7 @@
       ["Q12227045","Wādi‘ah","place"],
       ["Q12227053","Wādī al Ḩār","place"],
       ["Q568905","Yarim","place"],
-      ["Q805","Yemen","country",["Rep. Yemen","Republic of Yemen","ye"]],
+      ["Q805","Yemen","country",["Rep. Yemen","Republic of Yemen"]],
       ["Q138986","Zabid","place",["Zabeed","Zebid"]],
       ["Q12226692","Zabīd","place"],
       ["Q12226694","Zarājah","place"],

@@ -12,10 +12,12 @@ settlement (Q486972 and its subclasses) and island (Q23442) with a population (P
 or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality). Each entry has
 Wikidata's English label as its name, the English aliases a UK traveller could type (Latin script, at most 60
 characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
-the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man (CROWN_DEPENDENCIES) are added to the country set, so they are country
-entries and their own settlements and islands are listed, although Wikidata gives them P17 = the United Kingdom
-(owner's choice, 5 Dec 2026). A country's English short name (P1813, for example "USA") is added to its aliases.
-Nothing else in the United Kingdom (Q145) is kept, regions
+the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man
+(CROWN_DEPENDENCIES, owner's choice, 5 Dec 2026) and the 14 British Overseas Territories (OVERSEAS_TERRITORIES,
+owner's choice, 6 Dec 2026) are added to the country set, so they are country entries and their own regions,
+settlements and islands are listed, although Wikidata gives them P17 = the United Kingdom. A country's English short
+name (P1813, for example "USA") is added to its aliases; a country alias of 2 letters or fewer is kept only when
+Wikidata writes it in capitals ("US", not "by" or "oz"). Nothing else in the United Kingdom (Q145) is kept, regions
 included. The tool never types a place: the list is only what Wikidata returns.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
@@ -24,7 +26,7 @@ endpoint (query.wikidata.org) stays available until June 2027, according to that
 query after 60 seconds and timed out on large countries; this one answered Germany's full settlements
 query in 1.5 seconds. QLever needs explicit PREFIX lines, which the old service added by itself. A
 generic User-Agent is enough here. The population bands and the splitting below stay, as a guard
-against time-outs.
+against time-outs (TIMEOUT_SECONDS here, or the service stopping a query).
 
 Why: a web search query is built from a place on this list, never from the traveller's own words
 (docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md). Wikidata is CC0.
@@ -34,6 +36,10 @@ When a name appears twice in one country, the item with more Wikipedia links (th
 long is stopped; the settlement and island queries also run for groups
 of countries (a `VALUES ?country` line added when the query is sent), halving a group the service
 stops.
+
+The file's `source.query` holds the four templates from `build_queries`. The queries actually sent are
+those templates with the `VALUES ?country` line (`_run_for_countries`) and, for a country fetched in
+bands, the narrowed population filter (`_band_query`): the templates plus this code reproduce them.
 
 User-Agent: a generic one is enough. To send your own (a name and contact details), set
 WIKIDATA_USER_AGENT before a refresh (docs/references/data-sources.md).
@@ -66,7 +72,7 @@ UK = "Q145"
 COUNTRY_GROUP = 3
 MAX_ALIAS_LENGTH = 60
 FIELDS = ["id", "name", "kind", "aliases"]
-# A single large country can still pass the 60 second limit, so it is fetched in bands:
+# A single large country whose query the service still stops is fetched in bands:
 # (low, high) with the low end included and the high end excluded; None means no upper end.
 POPULATION_BANDS: tuple[tuple[int, int | None], ...] = ((MIN_POPULATION, 30000), (30000, 100000), (100000, None))
 
@@ -87,7 +93,6 @@ _PREFIXES = (
 # An item's country, or the country that country belongs to: Amsterdam is in Netherlands (Q55), which is
 # in the sovereign Kingdom of the Netherlands (Q29999).
 _ITEM_COUNTRY = "?item wdt:P17/wdt:P17? ?country ."
-_HEAD = "SELECT ?item ?itemLabel ?country ?countryLabel ?population (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
 _TAIL = (
     '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
     '  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = "en")\n'
@@ -99,11 +104,24 @@ _TAIL = (
 # holiday places. Wikidata gives them P17 = the United Kingdom. They are added to the country set (not listed by
 # hand as places), so the settlement and island queries run over them like any country (owner's choice, 5 Dec 2026).
 CROWN_DEPENDENCIES = ("Q785", "Q25230", "Q9676")
-_CROWN_IDS = " ".join("wd:" + q for q in CROWN_DEPENDENCIES)
+# The British Overseas Territories: every instance of "British Overseas Territory" (Q46395) that Wikidata listed
+# on 6 Dec 2026, read with a live query. Wikidata also gives them P17 = the United Kingdom, but a UK traveller
+# goes there on holiday, so they are country entries like the Crown Dependencies (owner's choice, 6 Dec 2026:
+# "Add them as places (Recommended)"). Montserrat, Gibraltar, British Antarctic Territory, Turks and Caicos
+# Islands, Saint Helena, Ascension and Tristan da Cunha, Bermuda, Anguilla, British Virgin Islands, South Georgia
+# and the South Sandwich Islands, Pitcairn Islands, Akrotiri and Dhekelia, British Indian Ocean Territory,
+# Cayman Islands, Falkland Islands.
+OVERSEAS_TERRITORIES = (
+    "Q13353", "Q1410", "Q165783", "Q18221", "Q192184", "Q23635", "Q25228",
+    "Q25305", "Q35086", "Q35672", "Q37362", "Q43448", "Q5785", "Q9648",
+)
+NOT_UK = CROWN_DEPENDENCIES + OVERSEAS_TERRITORIES
+_CROWN_IDS = " ".join("wd:" + q for q in NOT_UK)
 
 
 def _country_set(var: str) -> str:
-    """A pattern that binds ?var to a sovereign state that is not dissolved, or to a Crown Dependency."""
+    """A pattern that binds ?var to a sovereign state that is not dissolved, a Crown Dependency or a British
+    Overseas Territory."""
     return (
         f"{{ ?{var} wdt:P31 wd:Q3624078 . FILTER NOT EXISTS {{ ?{var} wdt:P576 [] }} }} "
         f"UNION {{ VALUES ?{var} {{ {_CROWN_IDS} }} }}\n"
@@ -177,12 +195,16 @@ def _useful_alias(alias: str) -> bool:
     return all(c.isascii() for c in _fold(alias) if c.isalpha())
 
 
-def _clean_aliases(name: str, raw: str) -> list[str]:
+def _clean_aliases(name: str, raw: str, country: bool = False) -> list[str]:
+    """Aliases worth keeping. A country alias of 2 letters or fewer stays only in capitals, as Wikidata writes
+    an abbreviation ("US"): lower-case ones ("by" for Belarus, "oz" for Australia) are ordinary words."""
     seen = {_fold(name)}
     kept: list[str] = []
     for alias in sorted({re.sub(r" \([^)]*\)$", "", a) for a in raw.split("|") if a}):
         folded = _fold(alias)
         if folded in seen or not _useful_alias(alias):
+            continue
+        if country and len(alias) <= 2 and not alias.isupper():
             continue
         seen.add(folded)
         kept.append(alias)
@@ -227,7 +249,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 raw += "|" + name  # the long name stays findable as an alias
                 name = short[name]
             country = short.get(country, country)
-            aliases = _clean_aliases(name, raw)
+            aliases = _clean_aliases(name, raw, country=kind == "country")
             if kind == "country" and "shortNames" in b:
                 # English short names (P1813: "USA", "UAE") are added after the alias filter.
                 known = {_fold(name)} | {_fold(a) for a in aliases}
@@ -250,8 +272,10 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
 def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
     """English labels of United Kingdom regions and settlements: never places, only names to ask about."""
     rows = [b for q in ("regions", "settlements") for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]]
-    # Saint Helier is reached under the UK (P17/P17) as well as under Jersey: it is a Jersey place, not a UK name.
-    elsewhere = {_qid(b["item"]["value"]) for b in rows if _qid(b["country"]["value"]) != UK} | set(CROWN_DEPENDENCIES)
+    # A place reached under another country too is not a UK name: for example Saint Helier, reached under the UK
+    # (P17/P17) as well as under Jersey, is a Jersey place. The rule is by item: a UK place that Wikidata also
+    # links to a country abroad would be left out of uk_names too (rare; it then is not asked about).
+    elsewhere = {_qid(b["item"]["value"]) for b in rows if _qid(b["country"]["value"]) != UK} | set(NOT_UK)
     names: set[str] = set()
     for b in rows:
         name = b["itemLabel"]["value"]
@@ -277,10 +301,10 @@ def _fetch_one(query: str) -> dict[str, Any]:
                 # On a time-out the service answers HTTP 200 with part of the JSON, then Java error text.
                 raise QueryTimeout("the Query Service stopped the query: its answer was cut off") from error
         except urllib.error.HTTPError as error:
-            # 429: the service allows about one request a minute for a generic agent. 502 to 504: its
-            # backend was busy. Wait, then try again; anything else is a real error.
+            # 429: too many requests. 502 to 504: the service's backend was busy. Wait, then try again;
+            # anything else is a real error.
             if error.code == 500:
-                # The service answers HTTP 500 when a query passes its 60 second limit: do not retry here.
+                # The service answers HTTP 500 when it stops a query that runs too long: do not retry here.
                 raise QueryTimeout("the Query Service stopped the query: HTTP 500") from error
             if error.code not in (429, 502, 503, 504) or attempt == 5:
                 raise
@@ -294,7 +318,13 @@ def _fetch_one(query: str) -> dict[str, Any]:
 
 
 def _country_ids(payload: dict[str, Any]) -> list[str]:
-    return sorted({_qid(b["country"]["value"]) for b in payload["results"]["bindings"]} - {UK})
+    """Country IDs from the service, checked: they go back into later queries, so anything but a Q-number stops
+    the run (nothing is written)."""
+    ids = {_qid(b["country"]["value"]) for b in payload["results"]["bindings"]} - {UK}
+    bad = sorted(i for i in ids if not re.fullmatch(r"Q[0-9]+", i))
+    if bad:
+        raise ValueError(f"the Query Service returned {len(bad)} country IDs that are not Q-numbers")
+    return sorted(ids)
 
 
 def _tries(sent: str, tries: int) -> list[Any]:
@@ -352,8 +382,8 @@ def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
 def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:
     """Run each query on the Wikidata Query Service.
 
-    The settlement and island queries are too heavy for the 60 second limit when they cover every
-    country, so they run for groups of countries (the ones the countries query found), splitting a
+    The settlement and island queries are too heavy to run for every country at once, so they run for
+    groups of countries (the ones the countries query found), splitting a
     group in half whenever the service stops it.
     """
     results = {name: _fetch_one(queries[name]) for name in ("countries", "regions")}

@@ -1,6 +1,6 @@
 # 0019. Web search queries are built from a checked place and a fixed topic
 
-Status: Accepted (4 and 5 Dec 2026). Supersedes the web-search privacy check of build step 2's PR D (register, 3 Dec 2026: "A: tighten and refuse more"; 4 Dec 2026: "Yes, refuse both") and the privacy line and Task 16 of the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md). Changes how `INTENT-05` is met; [0011](0011-product-integrity-rules.md) and [0017](0017-web-search-label.md) stand.
+Status: Accepted (4, 5 and 6 Dec 2026). Supersedes the web-search privacy check of build step 2's PR D (register, 3 Dec 2026: "A: tighten and refuse more"; 4 Dec 2026: "Yes, refuse both") and the privacy line and Task 16 of the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md). Changes how `INTENT-05` is met; [0011](0011-product-integrity-rules.md) and [0017](0017-web-search-label.md) stand.
 
 ## Context
 
@@ -15,8 +15,8 @@ A list of words to look for can always miss a phrasing. This decision stops send
 
 ## Decision
 
-1. A web-search query is built only from two fixed lists: one place from the place list and one topic from the topic list. The text sent is `"<place name>, <country> <topic words>"` (for example "Lisbon, Portugal getting from the airport to the city centre"), or `"<country> <topic words>"` for a country. Nothing the traveller typed and no free text a model wrote is ever sent. The only code that makes the text is `SearchQuery.text`, and the checked `web_search` and Layover's MCP tool accept only a `SearchQuery`.
-2. The places are in `backend/src/app/data/places.json`, made by `tools/refresh_places.py` from Wikidata's own QLever service (CC0): sovereign countries, each country's first-level regions, and cities, towns and islands with 15,000 or more people. The file records its source URL, download date, licence and queries. No place in the United Kingdom is searchable; Jersey, Guernsey and the Isle of Man are listed as places.
+1. A web-search query is built only from two fixed lists: one place from the place list and one topic from the topic list. The text sent is `"<place name>, <country> <topic words>"` (for example "Lisbon, Portugal getting from the airport to the city centre"), or `"<country> <topic words>"` for a country. Nothing the traveller typed and no free text a model wrote is ever sent. The only code that makes the text is `SearchQuery.text`, and the checked `web_search` and Layover's MCP tool accept only a `SearchQuery`. A `SearchQuery` refuses to be made with a topic that is not on the topic list or a place that is not an entry of the place list, so no code can make one from its own words.
+2. The places are in `backend/src/app/data/places.json`, made by `tools/refresh_places.py` from Wikidata's own QLever service (CC0): sovereign countries, each country's first-level regions, and cities, towns and islands with 15,000 or more people. The file records its source URL, download date, licence and queries. No place in the United Kingdom is searchable. The 3 Crown Dependencies (Jersey, Guernsey and the Isle of Man) and the 14 British Overseas Territories (for example Gibraltar, Bermuda and the Falkland Islands) are listed as country entries, with their own regions, towns and islands, although Wikidata gives them "country: United Kingdom".
 3. The topics are a fixed list of 21 in `backend/src/app/tools/search_topics.py`, each with the exact words sent. Weather, public holidays, prices, entry rules, visas, vaccinations, medicines and safety are not topics: Layover answers them from its own sourced data or the FCDO (rules 1 and 6 of 0011). A question about them gets "I can't help with that yet".
 4. The classifier reads the question and returns the places it names and a topic ID. Code never trusts either: a topic must be on the list and a place must match exactly one list entry, or nothing is searched.
 5. A place name that exists in more than one country gets "Which country is {name} in?". A reply of just the country completes it. Two places in one question get "Ask about one place at a time, and Layover will search for it." Both lines go to the owner's copy review.
@@ -47,7 +47,11 @@ The owner's answers on 5 Dec 2026, while building:
 - Jersey, Guernsey and the Isle of Man: "Add them as places (Recommended)".
 - Keeping the data fresh: "Monthly automatic PR", **against the agent's recommendation**, "Gate check + age warning (Recommended)". It is tracked in #207. No reason was given for either choice against the recommendation.
 
-The agent's calls (each is a line in the [register](README.md#register), with its default) are the 15,000 population floor, the UK rules, the country-name and alias rules, the duplicate rule, the "which country?" follow-up, the two-places reply, the departure guard dropped, the `tap_water` wording and country short names as aliases.
+The owner's answer on 6 Dec 2026, after the whole-branch review found the British Overseas Territories missing (Wikidata gives them "country: United Kingdom", so the UK rule had dropped them):
+
+- British Overseas Territories: "Add them as places (Recommended)". They get the same treatment as the Crown Dependencies. The tool lists every territory Wikidata lists as a "British Overseas Territory" (Q46395), read with a live query on 6 Dec 2026: Anguilla, Akrotiri and Dhekelia, Bermuda, British Antarctic Territory, British Indian Ocean Territory, British Virgin Islands, Cayman Islands, Falkland Islands, Gibraltar, Montserrat, Pitcairn Islands, Saint Helena, Ascension and Tristan da Cunha, South Georgia and the South Sandwich Islands, and Turks and Caicos Islands. None of their airports is a Layover departure.
+
+The agent's calls (each is a line in the [register](README.md#register), with its default) are the 15,000 population floor, the UK rules, the country-name and alias rules, the duplicate rule, the "which country?" follow-up, the two-places reply, the departure guard dropped, the `tap_water` wording, country short names as aliases, and dropping country aliases of 2 letters or fewer unless Wikidata writes them in capitals.
 
 **What this supersedes.** On 3 Dec 2026 the owner chose "A: tighten and refuse more (Recommended)" for the name check, and on 4 Dec 2026 "Yes, refuse both (Recommended)" for health and contact details. Both were answers to a check that looks for details in the traveller's words. There is no such check now, because the words are never sent. Health and contact details cannot reach Tavily, and a medicines question is not searched.
 
@@ -58,8 +62,11 @@ The agent's calls (each is a line in the [register](README.md#register), with it
 - A question that is not on the topic list, or about a place that is not on the place list, gets "I can't help with that yet". That includes a question about a region that is not a first-level region on Wikidata (Costa del Sol), a place with fewer than 15,000 people, and any medicines, weather or entry question. Weather questions such as "Is Lisbon rainy in May?" go to Layover's own data (`destination_facts`), not the web search.
 - `trip_details_in`, its word lists and `REFUSED_TEXT` are gone. `SearchRefused` keeps `no_trip`; the supervisor answers `which_country` and `two_places` with the two new lines.
 - The classifier call returns two more fields (`search_places`, `search_topic`), so its recordings were re-recorded once, with 19 kept Haiku calls (the run's output, reported in Task 4: `make record-agents`, 5 Dec 2026) (39,716 input and 2,635 output tokens), about $0.0053 at the rates in `backend/src/app/llm/prices.py` (checked 29 Nov 2026); a first run that failed on a schema error before the fix is not counted.
-- The MCP `web_search` tool takes `place`, `country` and `topic`, not a free `query`.
-- `places.json` is 2.5 MB. It is refreshed by hand with `tools/refresh_places.py` until #207's monthly pull request exists.
+- Two more `INTENT-05` cases were recorded on 6 Dec 2026 ("I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?" and "my email is a@b.com, which taxi apps work in Porto?"): 2 Haiku calls (`make record-agents`, the run's two new recordings), 4,213 input and 471 output tokens, about $0.00066 at the same rates.
+- The MCP `web_search` tool takes `place`, `country` and `topic`, not a free `query`. The topic is an enum of the 21 IDs in the tool's input schema.
+- **Remaining risk: a person's name that is also a listed place.** If the classifier misreads "I'm Jordan, …" or "I'm Florence, …" and returns the name as the only place, a query such as "Jordan taxis and ride apps" is sent. It is still list text with no link to the traveller, so the guarantee (list words only) holds, but the traveller's name happened to be one of the words. The classifier prompt forbids people in `search_places`; the evaluations in PR E measure it.
+- A territory or Crown Dependency has only the places Wikidata links to it: the Cayman Islands have George Town and Grand Cayman, the Isle of Man only Douglas, and most territories have only their country entry.
+- `places.json` is 2.5 MB (2,506,979 bytes after the 6 Dec 2026 refresh: 213 country entries, 3,308 regions and 42,443 places). It is refreshed by hand with `tools/refresh_places.py` until #207's monthly pull request exists.
 - The departure guard in the design is dropped: a departure is always a UK airport or UK city group, UK places are not on the list, so the guard could never fire. A test pins that no UK place is listed.
 - Anything outside the list that the owner wants searched needs a new topic or a new place source, with the owner's approval.
 
@@ -72,7 +79,7 @@ The agent's calls (each is a line in the [register](README.md#register), with it
 
 ## Sources
 
-- Owner's answers in prompt windows, 4 and 5 Dec 2026 (#202, #199, #197), quoted above.
+- Owner's answers in prompt windows, 4, 5 and 6 Dec 2026 (#202, #199, #197), quoted above.
 - [Design](../superpowers/specs/2026-12-04-web-search-place-and-topic-design.md) and [plan](../superpowers/plans/2026-12-04-web-search-place-and-topic.md).
 - [Data sources](../references/data-sources.md): the Tavily row and the Wikidata places row.
 - [Wikidata's SPARQL query service](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service), read 5 Dec 2026.

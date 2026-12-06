@@ -26,7 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **Web search from a checked place and a fixed topic** (decision [0019](../decisions/0019-web-search-place-and-topic.md), #202, #199, #197): the place list comes from Wikidata (CC0) and holds 199 countries, 3,294 first-level regions and 42,438 cities, towns and islands (counted in `places.json`, 5 Dec 2026); 21 topics; the classifier picks both and code checks them. The owner chose a 3 MB size limit for `places.json` only (`.pre-commit-config.yaml`).
+- **Web search from a checked place and a fixed topic** (decision [0019](../decisions/0019-web-search-place-and-topic.md), #202, #199, #197): the place list comes from Wikidata (CC0) and holds 213 country entries (196 sovereign states, the 3 Crown Dependencies and the 14 British Overseas Territories, the last added on the owner's 6 Dec 2026 answer "Add them as places (Recommended)"), 3,308 first-level regions and 42,443 cities, towns and islands (counted in `places.json`, refreshed 6 Dec 2026); 21 topics; the classifier picks both and code checks them. The owner chose a 3 MB size limit for `places.json` only (`.pre-commit-config.yaml`).
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -165,8 +165,6 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
 ## Owner to-dos
-
-- **File the proxy issue** in your infrastructure repository (the draft is in the 5 Dec 2026 session: the proxy refuses `query.wikidata.org` with 403 in bursts of up to about 14 minutes), and say when it is fixed, so the place download can run again.
 
 - **Still blocked for the agent sandbox** (checked 30 Nov 2026): `www.iata.org` and `docs.ag-ui.com` (the network proxy refuses them; add them in your infrastructure repository if needed); `support.travelpayouts.com` refuses automated readers itself, so read Travelpayouts' partner terms in a browser; `ourairports.com` fails the sandbox's certificate check (its GitHub data mirror works). Wikidata, `api.travelpayouts.com`, Duffel, Anthropic's and LangChain's pages, ESLint and Prettier are now reachable.
 - **Copy review of the two new web-search replies** (decision 0019; the PR description lists them): "Which country is {name} in? Tell Layover, and it will search for it." and "Ask about one place at a time, and Layover will search for it." Also the topic words the search sends (for example "drinking tap water") if you want to check them.
