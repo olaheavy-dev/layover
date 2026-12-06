@@ -26,7 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **Web search from a checked place and a fixed topic** (decision [0019](../decisions/0019-web-search-place-and-topic.md), #202, #199, #197): the place list comes from Wikidata (CC0) and holds 213 country entries (196 sovereign states, the 3 Crown Dependencies and the 14 British Overseas Territories, the last added on the owner's 6 Dec 2026 answer "Add them as places (Recommended)"), 3,334 first-level regions and 33,568 cities, towns and islands with an English Wikipedia article (counted in `places.json`, refreshed 6 Dec 2026); 21 topics; the classifier picks both and code checks them. The owner chose a 3 MB size limit for `places.json` only (`.pre-commit-config.yaml`).
+- **Web search from a checked place and a fixed topic** (decision [0019](../decisions/0019-web-search-place-and-topic.md), #202, #199, #197; place rules amended by [0020](../decisions/0020-place-list-rules.md)): the place list comes from Wikidata (CC0) and holds 213 country entries (196 sovereign states, the 3 Crown Dependencies and the 14 British Overseas Territories, the last added on the owner's 6 Dec 2026 answer "Add them as places (Recommended)"), 3,334 first-level regions and 33,568 cities, towns and islands with an English Wikipedia article (counted in `places.json`, refreshed 6 Dec 2026); 21 topics; the classifier picks both and code checks them. The owner chose a 3 MB size limit for `places.json` only (`.pre-commit-config.yaml`).
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
