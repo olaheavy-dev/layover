@@ -6,6 +6,7 @@ Run with: make check-design (it runs every tools/test_*.py).
 from __future__ import annotations
 
 import contextlib
+import http.client
 import io
 import json
 import re
@@ -463,6 +464,18 @@ class TimeOuts(unittest.TestCase):
             self.assertFalse(out.exists())
             self.assertIn("Q45", err.getvalue())
             self.assertIn("time", err.getvalue().lower())
+
+    def test_a_dropped_connection_or_a_short_read_is_retried(self) -> None:
+        # infra#180: a connection closed with no answer, and an answer cut short, are retried like any dropped connection.
+        body = json.dumps(payload(PORTUGAL)).encode()
+        for error in (http.client.RemoteDisconnected("closed"), http.client.IncompleteRead(b"par", 10)):
+            with self.subTest(error=type(error).__name__):
+                opener = mock.Mock(side_effect=[error, _Body(body)])
+                with mock.patch.object(r.urllib.request, "urlopen", opener), mock.patch.object(r.time, "sleep"):
+                    self.assertEqual(r._fetch_one("SELECT"), payload(PORTUGAL))
+                self.assertEqual(opener.call_count, 2)
+                first, second = (c.args[0] for c in opener.call_args_list)
+                self.assertIsNot(first, second)  # a fresh Request for each try
 
     def test_http_500_is_a_timeout_with_no_retry(self) -> None:
         error = r.urllib.error.HTTPError("https://x", 500, "Server Error", None, None)  # type: ignore[arg-type]

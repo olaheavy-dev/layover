@@ -48,6 +48,7 @@ WIKIDATA_USER_AGENT before a refresh (docs/references/data-sources.md).
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -77,6 +78,9 @@ FIELDS = ["id", "name", "kind", "aliases"]
 POPULATION_BANDS: tuple[tuple[int, int | None], ...] = ((MIN_POPULATION, 30000), (30000, 100000), (100000, None))
 
 Row = dict[str, Any]
+
+
+_DROPPED = (http.client.RemoteDisconnected, http.client.IncompleteRead)
 
 
 class QueryTimeout(Exception):
@@ -312,8 +316,9 @@ def _fetch_one(query: str) -> dict[str, Any]:
             if error.code not in (429, 502, 503, 504) or attempt == 5:
                 raise
             time.sleep(65 if error.code == 429 else 15)
-        except urllib.error.URLError:
-            # A network error (a dropped connection, a refused tunnel): wait and try again.
+        except (urllib.error.URLError, http.client.RemoteDisconnected, http.client.IncompleteRead):
+            # A network error (a dropped connection, a refused tunnel, a connection closed with no answer,
+            # an answer cut short; infra#180): wait and try again.
             if attempt == 5:
                 raise
             time.sleep(20)
@@ -335,7 +340,7 @@ def _tries(sent: str, tries: int) -> list[Any]:
     for attempt in range(tries):
         try:
             return list(_fetch_one(sent)["results"]["bindings"])
-        except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+        except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError, *_DROPPED):
             if attempt == tries - 1:
                 raise
             time.sleep(20)
@@ -377,7 +382,7 @@ def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
             return _run_in_bands(sent, countries[0])
     try:
         return _tries(sent, 1)
-    except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+    except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError, *_DROPPED):
         middle = len(countries) // 2
         return _run_for_countries(query, countries[:middle]) + _run_for_countries(query, countries[middle:])
 
