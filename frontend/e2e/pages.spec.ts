@@ -40,6 +40,9 @@ function screenshotName(path: string) {
 
 for (const path of PAGES) {
   test(`${path} is accessible and runs within its CSP`, async ({ page }) => {
+    // The gallery renders every widget state, so axe takes close to the 30 s limit even alone
+    // (29.8 s) and passes it when the shared sandbox is busy (#180): triple its limit.
+    test.slow(path === "/dev/widgets", "the gallery renders every widget state (#180)");
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
 
@@ -64,6 +67,9 @@ for (const path of PAGES) {
 // The gallery, one image for each kind of widget and one for the limit-reached notice, in light,
 // dark and phone width (issue #54). Each image stays well under 1 MB.
 test("/dev/widgets: each section matches its screenshot", async ({ page }) => {
+  // One screenshot per widget kind: this took 33 s against the 30 s limit in two runs on a busy
+  // sandbox (6 Dec 2026, #180), so its limit is tripled.
+  test.slow(true, "one screenshot per widget kind (#180)");
   await page.goto("/dev/widgets");
   await page.waitForLoadState("networkidle");
   const sections = page.locator('section[aria-labelledby^="kind-"]');
