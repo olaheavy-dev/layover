@@ -145,7 +145,9 @@ The owner chose "Yes, one page (Recommended)":
 1. The chat shows a `web_results` widget with the label "from a web search, not checked by Layover", and says what Layover can do.
 2. If the search finds nothing usable, the chat says "I can't help with that yet". It shows no widget.
 3. A web result never offers "Add to trip" **(agent's call)**, because Layover has not checked it.
-4. If the question holds any of the traveller's own details (a name, money or another number, a date or month, how long they stay, who is going, a UK airport or the trip name), Layover searches nothing. The chat says "I can't help with that yet" and why (`INTENT-05`) **(agent's call, build step 2's PR D)**.
+4. Nothing the traveller typed is ever sent. The search query is built only from one place on Layover's list of places and one topic on its list of topics (`INTENT-05`, [0019](../decisions/0019-web-search-place-and-topic.md)), and the results show the query that was sent. If the question has no listed place or no listed topic, Layover searches nothing and the chat says "I can't help with that yet" **(owner, 4 Dec 2026, [0019](../decisions/0019-web-search-place-and-topic.md): "Checked list of places (Recommended)"; replaces the check for trip details of PR D)**.
+5. If the place name exists in more than one country, Layover searches nothing and the chat says "Which country is {name} in? Tell Layover, and it will search for it." A reply of just the country completes the question **(agent's call; wording for the owner's copy review)**.
+6. If the question names more than one place, Layover searches nothing and the chat says "Ask about one place at a time, and Layover will search for it." **(agent's call; wording for the owner's copy review)**.
 
 ### Vague or unclear messages
 

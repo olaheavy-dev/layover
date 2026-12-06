@@ -14,11 +14,12 @@ from a "which one?" question (BRIEF-04), and "Confirm" when the brief's summary 
 The model calls are behind `Team` (the classifier and the brief agent's reading of a message), and
 so is the web search, so tests can run the graph with no model and no Tavily call.
 
-The search step sends the traveller's message as the query, through the checked `web_search`
-(app/tools/query_check.py), with the trip bound on the server from `Turn.trip_id` (never a value a
-model gives). The chat run saves the message before any step runs, so the check sees it. A query
-holding trip details is refused, and the reply says why: the step does not ask a model to rewrite
-the question (the plan's other option), so no detail can slip through a rewrite. A failed search
+The search step never sends the traveller's words. It builds a `SearchQuery` from the place and
+topic the classifier read (`build_query`, app/tools/search_query.py: each must be on Layover's own
+lists) and sends that through the checked `web_search` (app/tools/query_check.py), with the trip
+bound on the server from `Turn.trip_id` (never a value a model gives). If no query can be built,
+nothing is searched and the reply asks for the country, asks for one place, or says "I can't help
+with that yet". A failed search
 (Tavily timed out or answered with an error) raises `WebSearchFailed`, so the run ends with
 RUN_ERROR, nothing is saved, and "Try again" searches again; nothing usable found is a normal
 reply.
@@ -35,22 +36,23 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
-from app.agents.classifier import TurnSummary, classify
+from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice, next_step
-from app.contract.intent import Departure, Intent, IntentResult
+from app.contract.intent import Departure, Intent
 from app.contract.widgets import Widget
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
 from app.llm.maf.graph import GraphEvent, RoutingGraph, Step
 from app.tools.airports import Found
 from app.tools.query_check import SearchRefused, bind_trip
+from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
 
 Route = Literal["brief", "search", "decline", "not_yet", "clarify"]
 
-ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[IntentResult]]
+ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[Classified]]
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
-SearchFn = Callable[[str], Awaitable[WebResults | SearchRefused]]
+SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 
 
 @dataclass(frozen=True)
@@ -68,7 +70,7 @@ class Team:
         """The model-backed team. The brief agent reaches `find_departure` through Layover's MCP
         server (`server`); the search step calls the checked `search` directly (a tool step)."""
 
-        async def classify_with(text: str, history: Sequence[TurnSummary]) -> IntentResult:
+        async def classify_with(text: str, history: Sequence[TurnSummary]) -> Classified:
             return await classify(text, history, models=models)
 
         async def extract_with(text: str, state: BriefState, last: str | None) -> Extracted:
@@ -99,6 +101,10 @@ class Routed:
     question: str | None = None
     picked: Departure | None = None
     confirm: bool = False
+    # What a search is built from (`unsupported_travel` only): the places and topic the classifier
+    # read. Never used as written: `build_query` checks both against Layover's lists.
+    places: tuple[PlaceAsk, ...] = ()
+    topic: str | None = None
 
 
 @dataclass(frozen=True)
@@ -139,10 +145,8 @@ WEB_TEXT = (
     "Layover can also help you plan a trip."
 )
 CANT_HELP_TEXT = "I can't help with that yet."
-REFUSED_TEXT = (
-    "I can't help with that yet. Layover never sends your trip details to a web search, so ask "
-    "again without names, dates, numbers, who is going or the airport you fly from."
-)
+WHICH_COUNTRY_TEXT = "Which country is {name} in? Tell Layover, and it will search for it."
+ONE_PLACE_TEXT = "Ask about one place at a time, and Layover will search for it."
 STEP_NAMES: dict[str, str] = {
     "classify": "Sorts your message",
     "brief": "Gathers your brief",
@@ -203,7 +207,8 @@ class Supervisor:
             return Routed(turn, "brief", intent="plan_trip", picked=picked)
         if turn.brief.brief_state == "waiting" and is_confirmation(turn.text):
             return Routed(turn, "brief", intent="plan_trip", confirm=True)
-        result = await self._team.classify(turn.text, turn.history)
+        classified = await self._team.classify(turn.text, turn.history)
+        result = classified.result
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify", question=result.clarifying_question)
         route: Route = {  # type: ignore[assignment]
@@ -211,7 +216,9 @@ class Supervisor:
             "not_travel": "decline",
             "unsupported_travel": "search",
         }.get(result.intent, "not_yet")
-        return Routed(turn, route, intent=result.intent)
+        return Routed(
+            turn, route, intent=result.intent, places=classified.places, topic=classified.topic
+        )
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -231,12 +238,18 @@ class Supervisor:
         turn = routed.turn
         if self._team.search is None or turn.trip_id is None:
             return Reply(CANT_HELP_TEXT)
-        # The traveller's question is the query; the check inside web_search refuses it if it holds
-        # any part of the trip (INTENT-05).
+        # Only a query built from the place and topic lists is searched (INTENT-05).
+        query = build_query(routed.places, routed.topic)
+        if isinstance(query, NotSearchable):
+            if query.reason == "which_country":
+                return Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
+            if query.reason == "two_places":
+                return Reply(ONE_PLACE_TEXT)
+            return Reply(CANT_HELP_TEXT)
         with bind_trip(turn.trip_id):
-            answer = await self._team.search(turn.text)
+            answer = await self._team.search(query)
         if isinstance(answer, SearchRefused):
-            return Reply(REFUSED_TEXT if answer.reason == "trip_details" else CANT_HELP_TEXT)
+            return Reply(CANT_HELP_TEXT)
         if answer.state == "filled":
             return Reply(WEB_TEXT, [answer])
         if answer.state == "error":

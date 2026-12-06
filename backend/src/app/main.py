@@ -27,6 +27,7 @@ from app.mcp.server import build_server
 from app.mcp.server import http_app as mcp_http_app
 from app.problems import UnhandledErrors, install_problem_handlers
 from app.settings import Settings, get_settings
+from app.tools import search_query
 from app.tools.query_check import WebSearch
 from app.tracing import export_requested, instrument_database
 
@@ -49,6 +50,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # The checked web search (app/tools/query_check.py): Tavily's key from settings only. Layover's
     # MCP server (built in create_app) serves it, and the agents reach the server in process.
     app.state.web_search = WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
+    # The place list (about 2.5 MB) is read and indexed here, once, so the first web question does
+    # not block the event loop while it loads (app/tools/search_query.py).
+    search_query.warm()
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for).
     app.state.team = Team.on(

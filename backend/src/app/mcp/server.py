@@ -3,10 +3,11 @@
 One server serves Layover's tools to any MCP client:
 
 - `find_departure(place)`: the UK departure lookup (app/tools/airports.py), as data;
-- `web_search(query)`: the checked web search (app/tools/query_check.py). The check runs inside
-  it, against the trip the server bound with `bind_trip` before the run; a client can't name a
-  trip (extra arguments are ignored), so a client with no bound trip is refused. `raw_search` is
-  never served.
+- `web_search(place, topic, country)`: the checked web search (app/tools/query_check.py). The
+  query is built on the server from Layover's place and topic lists (`build_query`), so a client
+  can't send free text. It runs only against the trip the server bound with `bind_trip` before the
+  run; a client can't name a trip (extra arguments are ignored), so a client with no bound trip is
+  refused. `raw_search` is never served.
 
 Keys come from settings only, through the search the server is built with; no tool takes a key,
 a link or a trip. Layover's agents connect in process (`mcp.Client(server)`, the MCP Python SDK
@@ -22,17 +23,26 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from mcp.server.mcpserver import MCPServer
+from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.contract.widgets.web_results import WebResults
 from app.problems import problem_response
 from app.tools.airports import DepartureAnswer, departure_answer
 from app.tools.query_check import SearchRefused
+from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
+from app.tools.search_topics import TOPICS, TopicId
 
+WEB_SEARCH_DESCRIPTION = (
+    "Search the web about one place and one topic. Only places on Layover's list and topics on "
+    "its list are searched; nothing else is sent. place: the name of one city, town, island, "
+    "region or country outside the UK. topic: one of " + ", ".join(TOPICS) + ". country: the "
+    "place's country, when its name could mean places in more than one country."
+)
 TOOLS = ("find_departure", "web_search")
 RETRY_AFTER = {"Retry-After": "300"}
 
-SearchFn = Callable[[str], Awaitable[WebResults | SearchRefused]]
+SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 
 
 def build_server(search: SearchFn) -> MCPServer:
@@ -48,11 +58,17 @@ def build_server(search: SearchFn) -> MCPServer:
         airport data."""
         return departure_answer(place)
 
-    @server.tool(name="web_search")
-    async def web_search(query: str) -> WebResults | SearchRefused:
-        """Search the web for one travel question. The query must hold no part of the trip:
-        no names, money, numbers, dates or months, stay length, who is going, UK airports or the
-        trip name. A query that does is refused and nothing is searched."""
+    @server.tool(name="web_search", description=WEB_SEARCH_DESCRIPTION)
+    async def web_search(
+        place: str, topic: TopicId, country: str | None = None
+    ) -> WebResults | SearchRefused | NotSearchable:
+        try:
+            ask = PlaceAsk(name=place, country=country)
+        except ValidationError:
+            return NotSearchable(reason="no_place")  # longer than any listed name
+        query = build_query([ask], topic)
+        if isinstance(query, NotSearchable):
+            return query
         return await search(query)
 
     return server

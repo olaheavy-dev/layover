@@ -1,8 +1,8 @@
 """The Tavily web search, as the `web_results` widget (build plan 2, Task 15; design 6b.5).
 
-`raw_search` is private to `app.tools`: it sends whatever question it is given. Agents, the
-supervisor and the MCP server call the checked `web_search` in `app.tools.query_check`, which
-refuses a question that holds any part of the trip (`INTENT-05`) before it calls this. An import
+`raw_search` is private to `app.tools`. It takes a `SearchQuery` (a place and a topic from Layover's
+lists) and sends only its `text`, never any words the traveller typed (`INTENT-05`). Agents, the
+supervisor and the MCP server call the checked `web_search` in `app.tools.query_check`. An import
 contract in `backend/pyproject.toml` keeps every other package away from this module.
 
 One call is one basic search (1 Tavily credit), `POST https://api.tavily.com/search` with the key in
@@ -29,6 +29,7 @@ from pydantic import HttpUrl, SecretStr, TypeAdapter, ValidationError
 
 from app.contract.common import SourceLabel
 from app.contract.widgets.web_results import WebResult, WebResults
+from app.tools.search_query import SearchQuery
 
 log = structlog.get_logger()
 
@@ -43,10 +44,10 @@ TIMEOUT = httpx.Timeout(10.0)
 _URL: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
 
 
-def search_body(question: str) -> dict[str, Any]:
+def search_body(text: str) -> dict[str, Any]:
     """The request body: one basic search, with nothing extra asked for."""
     return {
-        "query": question,
+        "query": text,
         "search_depth": "basic",
         "max_results": MAX_RESULTS,
         "include_answer": False,
@@ -93,13 +94,14 @@ def _error(question: str) -> WebResults:
 
 
 async def raw_search(
-    question: str,
+    query: SearchQuery,
     *,
     api_key: SecretStr | None,
     transport: httpx.AsyncBaseTransport | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> WebResults:
-    """Search the web once for `question`. Never raises for a failed search: that is `error`."""
+    """Search the web once for `query`. Never raises for a failed search: that is `error`."""
+    question = query.label
     if api_key is None:
         log.warning("web_search_failed", reason="no_key")
         return _error(question)
@@ -107,7 +109,7 @@ async def raw_search(
     try:
         async with httpx.AsyncClient(transport=transport, timeout=TIMEOUT) as client:
             response = await client.post(
-                TAVILY_SEARCH_URL, json=search_body(question), headers=headers
+                TAVILY_SEARCH_URL, json=search_body(query.text), headers=headers
             )
         if response.status_code != 200:
             log.warning("web_search_failed", reason="status", status=response.status_code)

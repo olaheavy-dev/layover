@@ -1,9 +1,12 @@
 interactions:
 - request:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Latest
-      message from the traveller: Three days in Porto\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      message from the traveller: Three days in Porto\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"$defs\":{\"PlaceAsk\":{\"additionalProperties\":false,\"description\":\"A
+      place as the model read it from the question. Never used as written.\",\"properties\":{\"name\":{\"title\":\"Name\",\"type\":\"string\"},\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Country\"}},\"required\":[\"name\"],\"title\":\"PlaceAsk\",\"type\":\"object\"}},\"additionalProperties\":false,\"description\":\"What
       the model writes. Checked by `to_result`, never trusted as it is.\",\"properties\":{\"intent\":{\"anyOf\":[{\"enum\":[\"plan_trip\",\"destination_facts\",\"itinerary\",\"fares_and_transport\",\"unsupported_travel\",\"not_travel\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Intent\"},\"confident\":{\"title\":\"Confident\",\"type\":\"boolean\"},\"clarifying_question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Clarifying
-      Question\"}},\"required\":[\"intent\",\"confident\",\"clarifying_question\"],\"title\":\"ClassifierReply\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      Question\"},\"search_places\":{\"default\":[],\"items\":{\"$ref\":\"#/$defs/PlaceAsk\"},\"title\":\"Search
+      Places\",\"type\":\"array\"},\"search_topic\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Search
+      Topic\"}},\"required\":[\"intent\",\"confident\",\"clarifying_question\"],\"title\":\"ClassifierReply\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
       sort a traveller's latest message for Layover, a holiday planner for people
       who live in the UK.\\n\\nChoose exactly one intent for the latest message:\\n\\n-
       `plan_trip`: the traveller wants to plan a holiday or trip, or is answering
@@ -27,8 +30,32 @@ interactions:
       you are not confident which intent fits, set `confident` to false, set `intent`
       to null, and write one short clarifying question in British English that would
       let you decide. Never guess. When you are confident, set `confident` to true,
-      name the intent and leave `clarifying_question` null.\\n\\nAnswer only with
-      the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"}}"
+      name the intent and leave `clarifying_question` null.\\n\\nSearching the web:
+      fill `search_places` and `search_topic` only when the intent is `unsupported_travel`.
+      For every other intent leave `search_places` empty and `search_topic` null.\\n\\n-
+      `search_places`: every place the question names, each as `name` and `country`.
+      Copy the place name as the traveller wrote it. Give `country` when the traveller
+      or a recent turn says it, and otherwise leave it null. Never put people, dates,
+      numbers, health details or contact details in a name or country. If the traveller
+      names two places, list both.\\n- If Layover last asked which country a place
+      is in, a short reply that is only a country (for example \\\"Spain\\\") answers
+      that question. Sort it as `unsupported_travel` again, with the place from the
+      earlier question and that country, and the topic of the earlier question.\\n-
+      `search_topic`: choose one ID from this list only when the question is clearly
+      about that topic, and otherwise leave it null. Medicines, weather, prices, visas,
+      entry rules and safety are not topics: leave `search_topic` null for them.\\n\\n-
+      `plugs`: plug sockets and voltage\\n- `money`: currency and paying by card\\n-
+      `tipping`: tipping customs\\n- `airport_transfer`: getting from the airport
+      to the city centre\\n- `public_transport`: public transport\\n- `taxis`: taxis
+      and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`: mobile
+      data and eSIMs for visitors\\n- `customs`: local customs and etiquette for visitors\\n-
+      `dress_code`: dress code for religious sites\\n- `language`: useful phrases
+      for visitors\\n- `accessibility`: accessibility for wheelchair users\\n- `food`:
+      local food specialities\\n- `vegetarian`: vegetarian and vegan food\\n- `areas`:
+      best areas to stay for visitors\\n- `free_things`: free things to do\\n- `with_children`:
+      things to do with children\\n- `nightlife`: nightlife\\n- `beaches`: best beaches\\n-
+      `driving`: driving rules and car hire for visitors\\n- `opening_hours`: shop
+      opening hours and Sunday closing\\n\\nAnswer only with the structured result.\\n\",\"tool_choice\":{\"type\":\"auto\"}}"
     headers:
       accept:
       - application/json
@@ -41,7 +68,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '2748'
+      - '5252'
       content-type:
       - application/json
       host:
@@ -72,7 +99,7 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: '{"model":"claude-haiku-5-5","id":"msg_011ChZxQBprfExWwNPZFDzoV","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQS/wUKEAgUGAI4AUIIdGhpbmtpbmcSDFndqdkP4WalKT/wHhoMjoPbBHGoiNMT7haZIjCxpzZIJaPVnGz1yGybvTk59XvWNXoyB81AVlvCnmlflWFoH3qTzVNn3YPLbRAI8GUqnAUutxvYMTEl5e3dCh4qRUDC9poyFIteZxVuKh7ErtLtpH9zmJbtZxadWMgmYL7nCT8SrCaKzRY7avM3VikDbbP9MJH1hPHbO5QMCpj6dEVlgDx6FxYizxeZ5hfRe/iVcJ4rtY/CR6vvesqVylglzZaQ3pU96LwrapMRxI8zrGHHiNlCozCxYG1nus+IiCf9P1IzhE2tIQviQ9PZ6phM3+CP1WjNk4UH1PHAtF3sqsf5sj5IC2K5GOW416RvL7uiG1aNOkGSN6fwnrjiTQgWQmFjdgv74bn7M00Fn2yCNz350S/+T82ZmsmLSmePNYn+dzjWxW2C4cW5+j59BNIzNBjyBfXLa8d0AEOmd27k5DsE1crtyIJ0RQEN/8EigRuwyyZFxgBVEtk86yHKgp03nBlkKK8OPCnNQGqqgasMlt7qDTNGwuFpFa+iLlp2bIHRClrKCOQciGHpRttPupPiVqUP+BDlvqcE8PjGh3U7YS3q+EiPHS5bGsID5iyooQfJoa5ZDm6owdnvFx4gcyEuGAtS0vh1Fb4i5c+P5ObF1v9FBeS9QUz+HPwKY0cz1eNvg1y1SsvyO81z9ZlgiwyXJaHbZbkJA7F8iKz8W0qZ0Jxyr9OijvDqYiz9zaKqu06qBYwTHPq6ndBt3CZnCdGxWL7sEI5SLekpyk+P+Ki7ZfP8q2yYOgSd5zZh16HjLBlldB69sxiYrNVeur5s/Lwh15/J54hBMJSxEcp3RQxvGKt91mRCaOvMwpbOGKSKFBYwXCzZiH2HXRwv/Kp8MLvCfNt8/bInfT8rgXjxTEIGNlFgU3FE4+0Qd5pl9SjAfgXaQWkGVvrh2qsf6zoiPaIyebvTeCZLq3SPyrPuXkYDrDyKbXLC8Q+B4HocjW+8ihgB"},{"type":"text","text":"{\"intent\":\"itinerary\",\"confident\":true,\"clarifying_question\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1080,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":82,"output_tokens_details":{"thinking_tokens":54},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+      string: '{"model":"claude-haiku-5-5","id":"msg_011ChjN7DvTs772eQJEuZxXr","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQS5wUKEAgUGAI4AUIIdGhpbmtpbmcSDH7095jvOXBsttJnRhoMVcGzxX+uCaN65kJuIjCFtas12jfIDncCTqEur2yUnHlYD352i6Ze6bnZf9LVBn8CdQrXR/BKl1tGi3WCF44qhAVptZtoRnt6VqX4sh24u14ALx/ocnBZGznW0tThaXP1uqPSWHaUdl6naGS/isSyeTYJAVjDu+E4iPRF2+qtdzwrti1ijthazDdU/00tdzM+yJNcA3ctHanOi7xO30vdUIkk9QH29g9p3rrLzdtJAF7asYkRU4CTCjfuFw/MpQ8eRcSx7MhdNweFrfDenUmTj92L1RIRyreJYS9FFqtpgryO3m91t2oigvZZwII5mf+Gy/nAeIv7yElyz89RsGCsmmMGLsb/kh/mkG0KIcXSvxWOYrLjiFRnG6RcifNKutmN7/moiSBbM9OfDzZmILnzsnRL8dAS0hfJVERHgxMberBMSQa5B973/svgHJnua1PhgKHOumQ1OI+kD0cXqXkYeq4vDJWHMdXMq5WvvlrCp3t4x8UwfnxQjipt+0Tdogl6KlvmtsqCkpJ8rV1NPckIaAkMNmj0vlitZbLRk9tmU6Sb5FETcUwl5g5BFGXra4zkbpK0hbxdm/Fii6kcnUo260CERcaM7i2sfCRskf+QyZQJ/fZxuUTcyuo9iR7beWEqaIRdw+P68ZAbjT9t/tfDUUoV1b5J9/vX4YUwg1mcIZyHP5LQ7ZQpZONgjsGYAUTLhvE6jwqyZ71SUbTTRLucH0Z+h7M+imC60TKLMjUihk2/kZupbglUGbB+dTyHjfcmyPR7sURewYwmmNjtADyNLmivumxHFVrc5wwaYaALZ1GAEof98JJJ8f1YjcfxgsAp2lICTEEL2QCChvmhCAeR83pvkJsQM9kgPwRRbXPIfTilxHawc6M6rezeEtRXLmmQ4a6BgNVYghobcT6WcFuMLhT+Ji50halO1l3kVn81OB+4kqnh4RgB"},{"type":"text","text":"{\"intent\":\"itinerary\",\"confident\":true,\"clarifying_question\":null,\"search_places\":[],\"search_topic\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2085,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":91,"output_tokens_details":{"thinking_tokens":48},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
     headers:
       content-type:
       - application/json

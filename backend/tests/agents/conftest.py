@@ -32,6 +32,7 @@ from app.llm.core.budget import LlmCall
 from app.mcp.server import build_server
 from app.settings import Settings
 from app.tools.query_check import SearchRefused
+from app.tools.search_query import SearchQuery
 
 CASSETTES = Path(__file__).parent / "cassettes"
 # A fixed UTC day for the budget rows, so the month check never meets real spend.
@@ -91,7 +92,7 @@ def server() -> MCPServer:
     """Layover's MCP server for the brief agent's `find_departure`. Its search is never called here
     and refuses if it is."""
 
-    async def no_search(query: str) -> SearchRefused:
+    async def no_search(query: SearchQuery) -> SearchRefused:
         return SearchRefused(reason="no_trip")
 
     return build_server(no_search)

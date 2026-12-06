@@ -19,6 +19,7 @@ from app.agents.models import ANONYMOUS, AgentModels
 from app.contract.intent import Intent, IntentResult
 from app.llm.core.errors import SchemaMismatch
 from app.llm.maf.prompts import load_prompt
+from app.tools.search_query import PlaceAsk
 
 # How many earlier turns the classifier sees, and how much of each: enough to know what Layover
 # last asked, without sending the whole conversation every time.
@@ -43,6 +44,19 @@ class ClassifierReply(BaseModel):
     intent: Intent | None
     confident: bool
     clarifying_question: str | None
+    # What a web search is built from, read only for `unsupported_travel`. Never searched as
+    # written: `build_query` checks both against Layover's place and topic lists.
+    search_places: list[PlaceAsk] = []
+    search_topic: str | None = None
+
+
+@dataclass(frozen=True)
+class Classified:
+    """The intent result, and for `unsupported_travel` only, the places and topic the model read."""
+
+    result: IntentResult
+    places: tuple[PlaceAsk, ...] = ()
+    topic: str | None = None
 
 
 class ClassifierError(Exception):
@@ -62,6 +76,14 @@ def to_result(reply: ClassifierReply) -> IntentResult:
         raise ClassifierError(type(exc).__name__) from None
 
 
+def to_classified(reply: ClassifierReply) -> Classified:
+    """`to_result`, plus the search fields kept only when the intent is `unsupported_travel`."""
+    result = to_result(reply)
+    if result.intent != "unsupported_travel":
+        return Classified(result)
+    return Classified(result, tuple(reply.search_places), reply.search_topic)
+
+
 def conversation(text: str, history: Sequence[TurnSummary]) -> str:
     """The text the model reads: the last few turns, then the message to sort."""
     lines = ["Earlier turns, oldest first:"] if history else []
@@ -72,9 +94,7 @@ def conversation(text: str, history: Sequence[TurnSummary]) -> str:
     return "\n".join(lines)
 
 
-async def classify(
-    text: str, history: Sequence[TurnSummary], *, models: AgentModels
-) -> IntentResult:
+async def classify(text: str, history: Sequence[TurnSummary], *, models: AgentModels) -> Classified:
     gateway = await models.gateway("classifier")
     prompt = load_prompt("classifier")
     agent = gateway.agent(instructions=prompt.text, name="classifier")
@@ -88,4 +108,4 @@ async def classify(
         raise ClassifierError("SchemaMismatch") from None
     if not isinstance(reply, ClassifierReply):
         raise ClassifierError("no structured answer")
-    return to_result(reply)
+    return to_classified(reply)

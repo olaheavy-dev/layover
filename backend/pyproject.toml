@@ -195,9 +195,10 @@ ignore_imports = [
 # move.
 unmatched_ignore_imports_alerting = "none"
 
-# Build plan 2, Task 15: `raw_search` sends any question to Tavily, so only the checked
-# `web_search` (app.tools.query_check, which refuses a question holding trip details, INTENT-05)
-# may import it. Everything else imports query_check; indirect imports through it are fine.
+# Build plan 2, Task 15: `raw_search` sends a query to Tavily, so only the checked `web_search`
+# (app.tools.query_check, which accepts only a `SearchQuery` built from the place and topic lists,
+# INTENT-05) may import it. Everything else imports query_check; indirect imports through it are
+# fine.
 [[tool.importlinter.contracts]]
 name = "Only the checked web search calls Tavily"
 type = "forbidden"

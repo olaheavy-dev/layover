@@ -17,6 +17,7 @@ from pydantic import HttpUrl, SecretStr, TypeAdapter
 
 from app.contract.widgets.web_results import WebResults
 from app.settings import Settings
+from app.tools.search_query import PlaceAsk, SearchQuery, build_query
 from app.tools.web_search import (
     QUOTE_CHARS,
     SOURCE,
@@ -31,7 +32,11 @@ pytestmark = pytest.mark.anyio
 KEY = SecretStr("tvly-test-key-not-real")
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
 RECORDING = "weather-in-lisbon"
-QUESTION = "What is the weather like in Lisbon?"
+# The replayed reply is the recorded one; the request is built here from the lists. The recording's
+# own request is the older free-text question: a `live` run rewrites it from QUERY.
+_BUILT = build_query([PlaceAsk(name="Lisbon", country="Portugal")], "public_transport")
+assert isinstance(_BUILT, SearchQuery)
+QUERY = _BUILT
 
 
 def replay(
@@ -51,8 +56,8 @@ def replay(
     return httpx.MockTransport(handler)
 
 
-async def search(transport: httpx.AsyncBaseTransport, question: str = QUESTION) -> WebResults:
-    return await raw_search(question, api_key=KEY, transport=transport, now=lambda: NOW)
+async def search(transport: httpx.AsyncBaseTransport, query: SearchQuery = QUERY) -> WebResults:
+    return await raw_search(query, api_key=KEY, transport=transport, now=lambda: NOW)
 
 
 async def test_results_map_to_title_url_and_quote() -> None:
@@ -65,7 +70,7 @@ async def test_results_map_to_title_url_and_quote() -> None:
     assert recorded
     widget = await search(replay())
     assert widget.state == "filled"
-    assert widget.question == QUESTION
+    assert widget.question == QUERY.label == "Lisbon, Portugal · public transport"
     assert widget.retrieved_at == NOW
     assert len(widget.results) == len(recorded)
     for result, raw in zip(widget.results, recorded, strict=True):
@@ -95,13 +100,14 @@ async def test_one_basic_search_with_the_key_in_a_header_never_the_url() -> None
     assert request.headers["authorization"] == f"Bearer {KEY.get_secret_value()}"
     assert KEY.get_secret_value() not in str(request.url)
     sent = json.loads(request.content)
-    assert sent == search_body(QUESTION)
+    assert sent == search_body(QUERY.text)
+    assert sent["query"] == "Lisbon, Portugal public transport"
     assert sent["search_depth"] == "basic"
     assert KEY.get_secret_value() not in request.content.decode()
 
 
 async def test_no_results_is_empty() -> None:
-    widget = await search(replay({"query": QUESTION, "results": [], "images": []}))
+    widget = await search(replay({"query": QUERY.text, "results": [], "images": []}))
     assert widget.state == "empty"
     assert widget.results == []
 
@@ -154,25 +160,25 @@ async def test_a_reply_that_is_not_json_is_error() -> None:
 
 async def test_without_a_key_nothing_is_sent() -> None:
     seen: list[httpx.Request] = []
-    widget = await raw_search(QUESTION, api_key=None, transport=replay(seen=seen), now=lambda: NOW)
+    widget = await raw_search(QUERY, api_key=None, transport=replay(seen=seen), now=lambda: NOW)
     assert widget.state == "error"
     assert seen == []
 
 
-async def test_failures_never_log_the_question_or_the_key(
+async def test_failures_never_log_the_query_or_the_key(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    await search(replay({"detail": "x"}, status=401), question="Private question words")
+    await search(replay({"detail": "x"}, status=401))
     out = capsys.readouterr()
     logged = out.out + out.err
-    assert "Private question words" not in logged
+    assert QUERY.text not in logged
     assert KEY.get_secret_value() not in logged
 
 
 def test_the_recording_has_its_date_source_and_no_key() -> None:
     recording = load_recording("tavily", RECORDING)
     assert recording.captured_at <= date.today()
-    assert recording.request["json"] == search_body(QUESTION)
+    assert recording.request["json"] == search_body(recording.request["json"]["query"])
     path = RECORDED_DIR / "tavily" / f"{RECORDING}.json"
     assert find_secrets(json.loads(path.read_text(encoding="utf-8"))) == []
     assert "tvly-" not in path.read_text(encoding="utf-8")
@@ -207,7 +213,7 @@ async def test_live_search_records_the_reply() -> None:
 
     keep = Keep()
     try:
-        widget = await raw_search(QUESTION, api_key=key, transport=keep)
+        widget = await raw_search(QUERY, api_key=key, transport=keep)
     finally:
         await keep.inner.aclose()
     assert widget.state in ("filled", "empty")
