@@ -169,14 +169,16 @@ def _index(all_places: tuple[Place, ...]) -> dict[str, tuple[Place, ...]]:
 
 
 @cache
-def _country_names(all_places: tuple[Place, ...]) -> dict[str, str]:
-    """Folded country name or alias -> the country's key in the file."""
-    names: dict[str, str] = {}
+def _country_names(all_places: tuple[Place, ...]) -> dict[str, tuple[str, ...]]:
+    """Folded country name or alias -> every country key that has it ("Congo" is two)."""
+    names: dict[str, list[str]] = {}
     for place in all_places:
         if place.kind == "country":
             for name in (place.name, *place.aliases):
-                names.setdefault(fold(name), place.country)
-    return names
+                bucket = names.setdefault(fold(name), [])
+                if place.country not in bucket:
+                    bucket.append(place.country)
+    return {key: tuple(value) for key, value in names.items()}
 
 
 def _one_in_country(entries: Sequence[Place], name: str) -> Place | None:
@@ -205,13 +207,23 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
         country = fold(ask.country)
         if country in _UK_COUNTRY_NAMES:
             return NotSearchable(reason="no_place")
-        key = _country_names(all_places).get(country, country)
-        in_country = [place for place in found if fold(place.country) == fold(key)]
-        countries = [place for place in in_country if place.kind == "country"]
-        match = _one_in_country(countries or in_country, name)
-        if match is None:
+        # An asked country can match several ("Congo"): try each, never pick by file order.
+        keys = _country_names(all_places).get(country, (country,))
+        matches: list[Place] = []
+        for key in keys:
+            in_country = [place for place in found if fold(place.country) == fold(key)]
+            countries = [place for place in in_country if place.kind == "country"]
+            match = _one_in_country(countries or in_country, name)
+            if match is not None:
+                matches.append(match)
+        if not matches:
             return NotSearchable(reason="no_place")
-        return SearchQuery(place=match, topic=topic)
+        if len(matches) > 1:
+            named = next(
+                (place.name for place in matches if fold(place.name) == name), ask.name.strip()
+            )
+            return NotSearchable(reason="which_country", name=named)
+        return SearchQuery(place=matches[0], topic=topic)
 
     countries = [place for place in found if place.kind == "country"]
     if len(countries) == 1:
@@ -228,8 +240,8 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
     if len(by_country) > 1:
         # Matches in different countries are never ranked: always ask, naming an entry called
         # what was asked ("Bali", not "Bali District", which has "Bali" only as an alias).
-        named = next((place for place in found if fold(place.name) == name), found[0])
-        return NotSearchable(reason="which_country", name=named.name)
+        named = next((place.name for place in found if fold(place.name) == name), ask.name.strip())
+        return NotSearchable(reason="which_country", name=named)
     match = _one_in_country(found, name)
     if match is None:
         return NotSearchable(reason="no_place")

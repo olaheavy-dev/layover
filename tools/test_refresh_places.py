@@ -274,7 +274,7 @@ class Parse(unittest.TestCase):
     def test_uk_names_hold_uk_settlement_and_region_labels_and_no_places_entry(self) -> None:
         pl = payloads(
             countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
-            regions=[b("Q21", "England", "Q145", "United Kingdom", aliases="Albion")],
+            regions=[b("Q21", "England", "Q145", "United Kingdom")],
             settlements=[
                 b("Q18125", "Manchester", "Q145", "United Kingdom", population="552000"),
                 b("Q18125", "Manchester", "Q145", "United Kingdom", population="560000"),
@@ -284,6 +284,16 @@ class Parse(unittest.TestCase):
         )
         self.assertEqual(r.uk_names(pl), ["England", "Manchester"])
         self.assertEqual([p["name"] for p in r.parse_results(pl)], ["Lisbon", "Portugal"])
+
+    def test_uk_names_keep_the_uk_aliases_but_not_those_of_places_abroad(self) -> None:
+        pl = payloads(
+            countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
+            settlements=[
+                b("Q171", "Derry", "Q145", "United Kingdom", aliases="Londonderry|Derry, Northern Ireland|Derry", population="85000"),
+                b("Q597", "Lisbon", "Q45", "Portugal", aliases="Lisboa", population="545796"),
+            ],
+        )
+        self.assertEqual(r.uk_names(pl), ["Derry", "Londonderry"])
 
     def test_an_alias_with_a_comma_is_dropped(self) -> None:
         # "Amsterdam, Netherlands" is a place with its country, not another name for it.

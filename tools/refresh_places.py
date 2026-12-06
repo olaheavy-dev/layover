@@ -270,7 +270,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
 
 
 def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
-    """English labels of United Kingdom regions and settlements: never places, only names to ask about."""
+    """English labels and aliases of United Kingdom regions and settlements: never places, only names to ask about."""
     rows = [b for q in ("regions", "settlements") for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]]
     # A place reached under another country too is not a UK name: for example Saint Helier, reached under the UK
     # (P17/P17) as well as under Jersey, is a Jersey place. The rule is by item: a UK place that Wikidata also
@@ -282,6 +282,9 @@ def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
         item = _qid(b["item"]["value"])
         if _qid(b["country"]["value"]) == UK and item != UK and item not in elsewhere and not re.fullmatch(r"Q\d+", name):
             names.add(name)
+            # The alias filter is the one used for every other place, so "Londonderry" (Derry) is kept.
+            raw = b["aliases"]["value"] if "aliases" in b else ""
+            names.update(_clean_aliases(name, raw))
     return sorted(names)
 
 

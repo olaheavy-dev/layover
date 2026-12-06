@@ -309,6 +309,37 @@ def test_real_file_ids_and_lookup() -> None:
     assert _place(build_query([PlaceAsk(name="Majorca")], "food")).name == "Mallorca"
 
 
+def test_a_uk_alias_clash_asks_which_country() -> None:
+    # Real file: "Londonderry" is an alias of Derry (UK), and a Londonderry exists abroad, so it is
+    # not guessed. Before the fix, uk_names held only labels and this searched the United States.
+    assert build_query([PlaceAsk(name="Londonderry")], "taxis") == NotSearchable(
+        reason="which_country", name="Londonderry"
+    )
+    assert "Derry" in search_query._uk_names().values()
+
+
+def test_a_shared_country_alias_is_never_picked_by_file_order() -> None:
+    # Real file: "Congo" is an alias of both the Republic of the Congo (Q971) and the Democratic
+    # Republic of the Congo (Q974). Brazzaville is in the first only, Kinshasa in the second only.
+    assert _place(
+        build_query([PlaceAsk(name="Brazzaville", country="Congo")], "taxis")
+    ).country == ("Republic of the Congo")
+    assert _place(build_query([PlaceAsk(name="Kinshasa", country="Congo")], "taxis")).country == (
+        "Democratic Republic of the Congo"
+    )
+    # The asked place is the shared alias itself: two countries match, so the traveller is asked.
+    assert build_query([PlaceAsk(name="Congo", country="Congo")], "taxis") == NotSearchable(
+        reason="which_country", name="Congo"
+    )
+    assert build_query([PlaceAsk(name="Congo")], "taxis") == NotSearchable(
+        reason="which_country", name="Congo"
+    )
+    # A name in neither country, with the shared alias as its country, is still no place.
+    assert build_query([PlaceAsk(name="Lisbon", country="Congo")], "taxis") == NotSearchable(
+        reason="no_place"
+    )
+
+
 def test_no_uk_place_is_listed() -> None:
     assert not any(p.country == "United Kingdom" for p in places())
     for name in ("Edinburgh", "Manchester"):
