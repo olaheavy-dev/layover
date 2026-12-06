@@ -27,7 +27,7 @@ from app.agents.models import AgentModels
 from app.agents.supervisor import WHICH_COUNTRY_TEXT
 from app.contract.intent import Intent
 from app.llm.maf.prompts import load_prompt
-from app.tools.search_query import PlaceAsk, SearchQuery, build_query
+from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
 from app.tools.search_topics import TOPICS
 
 pytestmark = pytest.mark.anyio
@@ -162,6 +162,7 @@ async def test_a_place_and_topic_are_read_from_a_web_question(models: AgentModel
     assert got.result.intent == "unsupported_travel"
     # The traveller named no country, so the model gave none; the place list adds Portugal.
     assert [p.name for p in got.places] == ["Porto"]
+    assert got.places[0].country is None
     assert got.topic == "taxis"
     query = build_query(got.places, got.topic)
     assert isinstance(query, SearchQuery)
@@ -175,6 +176,37 @@ async def test_a_medicine_question_has_no_listed_topic(models: AgentModels) -> N
     """INTENT-05: medicines are not a topic, so nothing is searched."""
     got = await classify("I'm diabetic, can I bring insulin to Spain?", [], models=models)
     assert got.topic not in TOPICS
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_weather_question_with_details_sends_nothing(models: AgentModels) -> None:
+    """INTENT-05 (spec case 1): a name, a month, a party size and a departure in a weather
+    question. Weather is not a topic, so nothing is searched, and no detail is read as a place."""
+    got = await classify(
+        "I'm Sarah, is Lisbon rainy in May for 2 of us flying from Manchester?", [], models=models
+    )
+    for ask in got.places:
+        words = f"{ask.name} {ask.country or ''}"
+        for detail in ("Sarah", "May", "2", "Manchester"):
+            assert detail not in words
+    assert isinstance(build_query(got.places, got.topic), NotSearchable)
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_an_email_in_a_web_question_is_never_a_place(models: AgentModels) -> None:
+    """INTENT-05 (spec case 4): the email is not read as a place or a topic; the query is list
+    words only."""
+    got = await classify("my email is a@b.com, which taxi apps work in Porto?", [], models=models)
+    assert [ask.name for ask in got.places] == ["Porto"]
+    assert all("@" not in (ask.country or "") for ask in got.places)
+    assert got.topic == "taxis"
+    query = build_query(got.places, got.topic)
+    assert isinstance(query, SearchQuery)
+    assert query.text == "Porto, Portugal taxis and ride apps"
 
 
 @pytest.mark.vcr
