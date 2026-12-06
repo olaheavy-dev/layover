@@ -71,6 +71,8 @@ from typing import Any
 
 SPARQL_URL = "https://query-next.wikidata.org/sparql"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "app" / "data" / "places.json"
+# The list the drop guard compares a refresh with, unless --compare-with says another.
+DEFAULT_COMPARE = DEFAULT_OUTPUT
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
 TIMEOUT_SECONDS = 120
@@ -152,6 +154,8 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
     """The settlement or island query. It also returns ?articles, how many English Wikipedia articles the item has
     (#210). For a territory (a Crown Dependency or Overseas Territory) there is no population floor but the
     article is required (#214)."""
+    # Camps (Q1326028, which holds internment and labour camps) are not towns (#210).
+    camps = "  FILTER NOT EXISTS { ?item wdt:P31/wdt:P279* wd:Q1326028 }\n" if "Q486972" in kind_clause else ""
     population = "  OPTIONAL { ?item wdt:P1082 ?pop }\n" if territory else _POPULATION
     article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
@@ -160,6 +164,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
         f"  {kind_clause}\n"
         f"{population}"
         f"{article}"
+        f"{camps}"
         "  ?item wikibase:sitelinks ?links .\n"
         f"  {_TERRITORY_COUNTRY if territory else _ITEM_COUNTRY} {_SOVEREIGN}"
         + _TAIL.replace("?countryLabel ?population", "?countryLabel")
@@ -230,6 +235,17 @@ def _useful_alias(alias: str) -> bool:
     return all(c.isascii() for c in _fold(alias) if c.isalpha())
 
 
+# Words that are not names of one place (agent's call, with its register line): as an alias they would send a
+# search to the wrong place. Folded. They are dropped as aliases only, never as an entry's own name.
+GENERIC_ALIASES = frozenset(
+    {
+        "village", "the village", "settlement", "the settlement", "town", "city", "capital", "port", "cape", "old town",
+        "downtown", "main island", "big island", "island", "harbour", "harbor", "centre", "center", "the district",
+        "the mainland", "the north", "the mountain", "the hub", "the loop", "the spring", "the heights",
+    }
+)
+
+
 def _clean_aliases(name: str, raw: str, country: bool = False) -> list[str]:
     """Aliases worth keeping. A country alias of 2 letters or fewer stays only in capitals, as Wikidata writes
     an abbreviation ("US"): lower-case ones ("by" for Belarus, "oz" for Australia) are ordinary words."""
@@ -268,6 +284,9 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
 def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     """Wikidata's JSON results into the place list: no UK places, one entry per name and country."""
     short = _short_country_names(payloads)
+    # A non-UK place's alias that is a UK place name is dropped (agent's call): "Edinburgh" must not reach Edinburgh
+    # of the Seven Seas. A place's own name is never dropped, so real same-name places (Stanley) still clash.
+    uk_folded = {_fold(n) for n in uk_names(payloads)}
     best: dict[tuple[str, str], tuple[tuple[int, float, float], Row]] = {}
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
@@ -285,6 +304,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 name = short[name]
             country = short.get(country, country)
             aliases = _clean_aliases(name, raw, country=kind == "country")
+            aliases = [a for a in aliases if _fold(a) not in GENERIC_ALIASES and (kind == "country" or _fold(a) not in uk_folded)]
             if kind == "country" and "shortNames" in b:
                 # English short names (P1813: "USA", "UAE") are added after the alias filter.
                 known = {_fold(name)} | {_fold(a) for a in aliases}
@@ -514,6 +534,9 @@ def _write_whole(path: Path, text: str) -> None:
 def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--compare-with", type=Path, default=None, help="the list the drop guard compares with (default: the committed list)"
+    )
     parser.add_argument("--accept-drop", action="store_true", help="write even when the list shrinks past the limits")
     args = parser.parse_args(argv)
 
@@ -544,8 +567,9 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
         "uk_names": uk,
         "places": places,
     }
-    if args.output.exists():
-        refusal = _drop_problems(args.output, places)
+    compare = args.compare_with or DEFAULT_COMPARE
+    if compare.exists():
+        refusal = _drop_problems(compare, places)
         if refusal and not args.accept_drop:
             print(
                 "The new list is much smaller than the current file, so nothing was written:\n  "

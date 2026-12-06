@@ -54,6 +54,14 @@ def payloads(countries=(), regions=(), settlements=(), islands=()) -> dict:
     }
 
 
+COMMITTED_LIST = r.DEFAULT_COMPARE
+
+
+def setUpModule() -> None:
+    # Tests must never compare with the real committed list.
+    r.DEFAULT_COMPARE = Path("/nonexistent/places.json")
+
+
 PORTUGAL = b("Q45", "Portugal", "Q45", "Portugal")
 
 
@@ -423,6 +431,56 @@ class EnglishWikipediaArticle(unittest.TestCase):
         self.assertTrue(any(q not in territory and c == ["Q45"] for q, c in sent))
 
 
+class AliasRules(unittest.TestCase):
+    """Reviewer items 4 and 7 (agent's calls)."""
+
+    def aliases(self, name: str, country: str, uk_rows=(), alias_text="", kind="place") -> list[str]:
+        rows = dict(countries=[PORTUGAL, b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands")], settlements=list(uk_rows))
+        row = b("Q999", name, "Q5785", country, aliases=alias_text, population="20000")
+        rows["settlements"].append(row)
+        found = {p["name"]: p for p in r.parse_results(payloads(**rows))}
+        return found[name]["aliases"]
+
+    def test_an_alias_equal_to_a_uk_name_is_dropped_and_the_label_kept(self) -> None:
+        uk = [b("Q23436", "Edinburgh", "Q145", "United Kingdom", population="500000")]
+        got = self.aliases("Edinburgh of the Seven Seas", "Cayman Islands", uk, "Edinburgh|Tristan Settlement")
+        self.assertNotIn("Edinburgh", got)
+        self.assertIn("Tristan Settlement", got)
+
+    def test_the_uk_name_check_ignores_accents_and_case(self) -> None:
+        uk = [b("Q1", "Cardiff", "Q145", "United Kingdom", population="400000")]
+        self.assertEqual(self.aliases("Odd Place", "Cayman Islands", uk, "cardiff|Fine Name"), ["Fine Name"])
+
+    def test_a_place_whose_own_name_is_a_uk_name_keeps_it(self) -> None:
+        # Stanley (Falkland Islands) and Stanley (UK) still clash: the name is the place's own.
+        uk = [b("Q1", "Stanley", "Q145", "United Kingdom", population="40000")]
+        rows = dict(countries=[PORTUGAL], settlements=[*uk, b("Q2", "Stanley", "Q45", "Portugal", population="20000")])
+        names = {p["name"] for p in r.parse_results(payloads(**rows))}
+        self.assertIn("Stanley", names)
+
+    def test_generic_aliases_are_dropped_and_the_name_is_kept(self) -> None:
+        got = self.aliases("Cayman Brac", "Cayman Islands", [], "Village|The Village|settlement|Old Town|Main Island|Harbor|Brac Bluff")
+        self.assertEqual(got, ["Brac Bluff"])
+        # A generic word as an entry's own name stays.
+        pl = payloads(countries=[PORTUGAL], settlements=[b("Q7", "Port", "Q45", "Portugal", population="20000")])
+        self.assertIn("Port", {p["name"] for p in r.parse_results(pl)})
+
+    def test_every_stop_word_is_folded_lower_case(self) -> None:
+        for word in r.GENERIC_ALIASES:
+            self.assertEqual(word, r._fold(word))
+        for word in ("village", "the village", "settlement", "town", "city", "capital", "port", "cape", "old town",
+                     "downtown", "main island", "big island", "island", "harbour", "harbor", "centre", "center"):
+            self.assertIn(word, r.GENERIC_ALIASES)
+
+
+class Camps(unittest.TestCase):
+    """Reviewer item 6: camps (Q1326028, "camp", which holds internment and labour camps) are not towns."""
+
+    def test_both_settlement_queries_leave_out_camps(self) -> None:
+        for text in (r.build_queries()["settlements"], r.build_territory_queries()["settlements"]):
+            self.assertIn("FILTER NOT EXISTS { ?item wdt:P31/wdt:P279* wd:Q1326028 }", text)
+
+
 class Queries(unittest.TestCase):
     def test_four_queries_with_the_fixed_rules(self) -> None:
         queries = r.build_queries()
@@ -534,7 +592,7 @@ class DropGuard(unittest.TestCase):
         old = out.read_text(encoding="utf-8")
         err, so = io.StringIO(), io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(so):
-            code = r.main(["--output", str(out), *extra], fetch=self.fetched(after))
+            code = r.main(["--output", str(out), "--compare-with", str(out), *extra], fetch=self.fetched(after))
         self.old = old
         return code, out, err.getvalue(), so.getvalue()
 
@@ -547,9 +605,20 @@ class DropGuard(unittest.TestCase):
         self.assertIn("--accept-drop", err)
 
     def test_a_drop_of_exactly_ten_percent_is_allowed(self) -> None:
-        # Working: before 200 entries. After 100 + 90 places and 2 country rows = 192. 8 fewer is 4%, under 10%.
-        # (The edge itself, 10.0%, is allowed: the rule is "more than 10%".)
-        code, out, _, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 90})
+        # Working: before 100 + 100 = 200 entries. After 100 + 78 places and 2 country rows = 180.
+        # 200 - 180 = 20, exactly 10%: the rule is "more than 10%", so this is allowed.
+        code, _, _, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 78})
+        self.assertEqual(code, 0)
+
+    def test_a_drop_just_over_ten_percent_is_refused(self) -> None:
+        # Working: after 100 + 77 places and 2 country rows = 179. 200 - 179 = 21, which is 10.5%.
+        code, out, _, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 77})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+
+    def test_a_country_that_falls_to_exactly_half_is_allowed(self) -> None:
+        # Working: B had 30 entries. After 14 places and its country row = 15, exactly half of 30: allowed.
+        code, _, _, _ = self.run_main({"A": 400, "B": 30}, {"A": 400, "B": 14})
         self.assertEqual(code, 0)
 
     def test_a_country_with_20_places_that_loses_more_than_half_writes_nothing(self) -> None:
@@ -576,6 +645,26 @@ class DropGuard(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotEqual(out.read_text(encoding="utf-8"), self.old)
         self.assertIn("Accepted", so)
+
+    def test_compare_with_checks_a_file_other_than_the_output(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        current, out = Path(tmp.name) / "current.json", Path(tmp.name) / "new.json"
+        current.write_text(r.render(self.doc({"A": 100, "B": 100})), encoding="utf-8")
+        args = ["--output", str(out), "--compare-with", str(current)]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = r.main(args, fetch=self.fetched({"A": 100, "B": 70}))
+        self.assertEqual(code, 1)
+        self.assertFalse(out.exists())  # the output did not exist, and the guard still ran
+        self.assertIn("--accept-drop", err.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(r.main([*args, "--accept-drop"], fetch=self.fetched({"A": 100, "B": 70})), 0)
+        self.assertTrue(out.exists())
+
+    def test_compare_with_defaults_to_the_committed_list(self) -> None:
+        parser_default = r.DEFAULT_OUTPUT
+        self.assertEqual(COMMITTED_LIST, parser_default)
 
     def test_an_interrupted_write_leaves_the_old_file_whole(self) -> None:
         tmp = tempfile.TemporaryDirectory()
