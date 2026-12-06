@@ -5,8 +5,9 @@ import { getSampleWidgets } from "@/lib/samples";
 import WidgetGallery from "./page";
 
 // Rendering every widget in every state (over 100 examples) can take more than vitest's
-// default 5 s on a slow CI runner; it took 5.5 s there on 22 Nov 2026.
-const GALLERY_RENDER_TIMEOUT = 30_000;
+// default 5 s on a slow CI runner; it took 5.5 s there on 22 Nov 2026, and 31.1 s in the
+// shared agent sandbox under load on 1 Dec 2026 (#180), so the limit is tripled from 30 s.
+const GALLERY_RENDER_TIMEOUT = 90_000;
 
 vi.mock("next/server", async (original) => ({
   ...(await original<object>()),
