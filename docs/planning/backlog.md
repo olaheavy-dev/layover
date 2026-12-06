@@ -60,6 +60,13 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 2 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 2 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
+| 110 | #208 | Place refresh: write places.json atomically and refuse a large drop in rows (before #207) | Build 2 | `noticed` in #202's reviews; before #207 |
+| 111 | #209 | Place refresh: retry a dropped connection (RemoteDisconnected, IncompleteRead) | Build 2 | `noticed` in #202's reviews |
+| 112 | #210 | Place list holds some rows that aren't towns (counties, urban areas, camps) | Build 2 | `noticed` in #202's reviews |
+| 113 | #211 | Query builder fixture tests read the real uk_names | Build 2 | `noticed` in #202's reviews |
+| 114 | #212 | Tavily recording weather-in-lisbon.json holds a free-text query, and its body check compares it with itself | Build 2 | `noticed` in #202's reviews |
+| 115 | #213 | PR E evaluations: add cases for the with_children and dress_code search topics | Build 2 | `noticed` in #202's reviews; with PR E (#158) |
+| 116 | #214 | Few places listed for the British Overseas Territories and Crown Dependencies | Build 2 | `noticed` in #202's reviews |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
