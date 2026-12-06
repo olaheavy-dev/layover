@@ -404,10 +404,10 @@ def test_asked_country_matches_the_countrys_aliases(country: str) -> None:
 
 
 def test_uk_only_name_is_not_searched() -> None:
-    # Real file. This used "Edinburgh" until the 6 Dec 2026 refresh. Edinburgh of the Seven Seas
-    # (Tristan da Cunha, an Overseas Territory, kept now that territories have no population floor)
-    # lists "Edinburgh" as an alias, so "Edinburgh" correctly asks "which country?".
-    # "Wolverhampton" is a UK name with no place abroad.
+    # Real file. "Edinburgh" is also an alias of Edinburgh of the Seven Seas (Tristan da Cunha), but
+    # the refresh drops an alias that is a UK place name (register, 6 Dec 2026), so it is UK-only.
+    # "Wolverhampton" is a second UK name with no place abroad.
+    assert build_query([PlaceAsk(name="Edinburgh")], "food") == NotSearchable(reason="no_place")
     assert build_query([PlaceAsk(name="Wolverhampton")], "food") == NotSearchable(reason="no_place")
     assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
         reason="which_country", name="Manchester"
