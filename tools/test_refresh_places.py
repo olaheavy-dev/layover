@@ -378,6 +378,17 @@ class EnglishWikipediaArticle(unittest.TestCase):
             self.assertIn("wd:Q486972" if name == "settlements" else "wd:Q23442", text)
             self.assertRegex(text, r"\n  \?article schema:about \?item \. \?article schema:isPartOf <https://en\.wikipedia\.org/> \.\n")
 
+    def test_a_territory_query_also_finds_places_that_wikidata_puts_in_the_territory_by_location(self) -> None:
+        # Providenciales (Q1616654) has P17 = the United Kingdom, but P131 (located in) = Turks and Caicos Islands (Q18221).
+        for text in r.build_territory_queries().values():
+            self.assertIn("?item wdt:P131+ ?country", text)
+        sent: list[str] = []
+        with mock.patch.object(r, "_tries", side_effect=lambda q, n: sent.append(q) or []):
+            r._run_for_countries(r.build_territory_queries()["settlements"], ["Q18221"])
+        self.assertIn("VALUES ?country { wd:Q18221 }", sent[0])
+        self.assertLess(sent[0].index("VALUES ?country"), sent[0].index("wdt:P131+"))
+        self.assertNotIn("wdt:P131+", r.build_queries()["settlements"])
+
     def test_a_territory_settlement_under_15000_with_an_article_stays_and_one_without_is_dropped(self) -> None:
         found = self.kept(
             countries=[b("Q25230", "Guernsey", "Q25230", "Guernsey")],

@@ -103,6 +103,9 @@ _PREFIXES = (
 # An item's country, or the country that country belongs to: Amsterdam is in Netherlands (Q55), which is
 # in the sovereign Kingdom of the Netherlands (Q29999).
 _ITEM_COUNTRY = "?item wdt:P17/wdt:P17? ?country ."
+# For a territory: Wikidata also puts some of its places in it only by location (P131), with P17 = the United Kingdom
+# (Providenciales: P131 = Turks and Caicos Islands).
+_TERRITORY_COUNTRY = "{ ?item wdt:P17/wdt:P17? ?country } UNION { ?item wdt:P131+ ?country } ."
 _TAIL = (
     '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
     '  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = "en")\n'
@@ -158,7 +161,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
         f"{population}"
         f"{article}"
         "  ?item wikibase:sitelinks ?links .\n"
-        f"  {_ITEM_COUNTRY} {_SOVEREIGN}"
+        f"  {_TERRITORY_COUNTRY if territory else _ITEM_COUNTRY} {_SOVEREIGN}"
         + _TAIL.replace("?countryLabel ?population", "?countryLabel")
     )
 
@@ -404,7 +407,8 @@ def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
     A single country that still times out is fetched in population bands.
     """
     values = "VALUES ?country { " + " ".join("wd:" + c for c in countries) + " } "
-    sent = query.replace(_ITEM_COUNTRY, values + _ITEM_COUNTRY)
+    marker = _TERRITORY_COUNTRY if _TERRITORY_COUNTRY in query else _ITEM_COUNTRY
+    sent = query.replace(marker, values + marker)
     if len(countries) == 1:
         try:
             return _tries(sent, 3)
