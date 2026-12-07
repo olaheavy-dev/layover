@@ -50,9 +50,17 @@ FIXTURE = (
 )
 
 
+FIXTURE_UK_NAMES = {"manchester": "Manchester"}
+
+
 @pytest.fixture
 def fixture_places(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fixture places and UK names (#211): a refresh of the real file cannot change these tests.
+
+    Tests without this fixture read the real file on purpose (the "real file" tests below).
+    """
     monkeypatch.setattr(search_query, "places", lambda: FIXTURE)
+    monkeypatch.setattr(search_query, "_uk_names", lambda: FIXTURE_UK_NAMES)
 
 
 def _place(result: object) -> Place:
@@ -114,6 +122,15 @@ def test_shared_name_with_country_matches() -> None:
 @pytest.mark.usefixtures("fixture_places")
 def test_uk_name_clash_asks_which_country() -> None:
     # Manchester is one non-UK entry in the fixture, but also a UK name: the country is unclear.
+    assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
+        reason="which_country", name="Manchester"
+    )
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_the_fixture_tests_do_not_read_the_real_uk_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    # #211: even if the real file listed no UK names at all, the fixture's own answer holds.
+    monkeypatch.setattr(search_query, "_raw", lambda: {"uk_names": []})
     assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
         reason="which_country", name="Manchester"
     )
@@ -387,7 +404,11 @@ def test_asked_country_matches_the_countrys_aliases(country: str) -> None:
 
 
 def test_uk_only_name_is_not_searched() -> None:
+    # Real file. "Edinburgh" is also an alias of Edinburgh of the Seven Seas (Tristan da Cunha), but
+    # the refresh drops an alias that is a UK place name (register, 6 Dec 2026), so it is UK-only.
+    # "Wolverhampton" is a second UK name with no place abroad.
     assert build_query([PlaceAsk(name="Edinburgh")], "food") == NotSearchable(reason="no_place")
+    assert build_query([PlaceAsk(name="Wolverhampton")], "food") == NotSearchable(reason="no_place")
     assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
         reason="which_country", name="Manchester"
     )

@@ -9,7 +9,9 @@ Standard library only. Needs the network, so it is never part of `make check`.
 What goes in the list: every sovereign state (Q3624078); each state's first-level regions
 ("contains the administrative territorial entity", P150); and every city, town, other human
 settlement (Q486972 and its subclasses) and island (Q23442) with a population (P1082) of 15,000
-or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality). Each entry has
+or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality), and only when it has an
+English Wikipedia article (owner's choice, 6 Dec 2026, #210; countries and regions always stay). For the Crown
+Dependencies and Overseas Territories there is no population floor, but the article is still needed (#214). Each entry has
 Wikidata's English label as its name, the English aliases a UK traveller could type (Latin script, at most 60
 characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
 the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man
@@ -37,9 +39,13 @@ long is stopped; the settlement and island queries also run for groups
 of countries (a `VALUES ?country` line added when the query is sent), halving a group the service
 stops.
 
-The file's `source.query` holds the four templates from `build_queries`. The queries actually sent are
+The file's `source.query` holds the four templates from `build_queries` and the two territory templates
+from `build_territory_queries`. The queries actually sent are
 those templates with the `VALUES ?country` line (`_run_for_countries`) and, for a country fetched in
 bands, the narrowed population filter (`_band_query`): the templates plus this code reproduce them.
+
+Safety: the file is written to a temporary file and swapped in. A refresh that loses more than 10% of the entries, more
+than half of a country that had 20 or more, or a whole country is refused unless --accept-drop is given.
 
 User-Agent: a generic one is enough. To send your own (a name and contact details), set
 WIKIDATA_USER_AGENT before a refresh (docs/references/data-sources.md).
@@ -48,6 +54,7 @@ WIKIDATA_USER_AGENT before a refresh (docs/references/data-sources.md).
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -64,6 +71,8 @@ from typing import Any
 
 SPARQL_URL = "https://query-next.wikidata.org/sparql"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "app" / "data" / "places.json"
+# The list the drop guard compares a refresh with, unless --compare-with says another.
+DEFAULT_COMPARE = DEFAULT_OUTPUT
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
 TIMEOUT_SECONDS = 120
@@ -77,6 +86,9 @@ FIELDS = ["id", "name", "kind", "aliases"]
 POPULATION_BANDS: tuple[tuple[int, int | None], ...] = ((MIN_POPULATION, 30000), (30000, 100000), (100000, None))
 
 Row = dict[str, Any]
+
+
+_DROPPED = (http.client.RemoteDisconnected, http.client.IncompleteRead)
 
 
 class QueryTimeout(Exception):
@@ -93,6 +105,9 @@ _PREFIXES = (
 # An item's country, or the country that country belongs to: Amsterdam is in Netherlands (Q55), which is
 # in the sovereign Kingdom of the Netherlands (Q29999).
 _ITEM_COUNTRY = "?item wdt:P17/wdt:P17? ?country ."
+# For a territory: Wikidata also puts some of its places in it only by location (P131), with P17 = the United Kingdom
+# (Providenciales: P131 = Turks and Caicos Islands).
+_TERRITORY_COUNTRY = "{ ?item wdt:P17/wdt:P17? ?country } UNION { ?item wdt:P131+ ?country } ."
 _TAIL = (
     '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
     '  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = "en")\n'
@@ -132,14 +147,26 @@ _SOVEREIGN = _country_set("country")
 _POPULATION = f"  ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION})\n"
 
 
-def _population_query(kind_clause: str) -> str:
+_ARTICLE = "?article schema:about ?item . ?article schema:isPartOf <https://en.wikipedia.org/> ."
+
+
+def _population_query(kind_clause: str, territory: bool = False) -> str:
+    """The settlement or island query. It also returns ?articles, how many English Wikipedia articles the item has
+    (#210). For a territory (a Crown Dependency or Overseas Territory) there is no population floor but the
+    article is required (#214)."""
+    # Camps (Q1326028, which holds internment and labour camps) are not towns (#210).
+    camps = "  FILTER NOT EXISTS { ?item wdt:P31/wdt:P279* wd:Q1326028 }\n" if "Q486972" in kind_clause else ""
+    population = "  OPTIONAL { ?item wdt:P1082 ?pop }\n" if territory else _POPULATION
+    article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
-        '(GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
+        '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
         f"  {kind_clause}\n"
-        f"{_POPULATION}"
+        f"{population}"
+        f"{article}"
+        f"{camps}"
         "  ?item wikibase:sitelinks ?links .\n"
-        f"  {_ITEM_COUNTRY} {_SOVEREIGN}"
+        f"  {_TERRITORY_COUNTRY if territory else _ITEM_COUNTRY} {_SOVEREIGN}"
         + _TAIL.replace("?countryLabel ?population", "?countryLabel")
     )
 
@@ -174,8 +201,21 @@ def build_queries() -> dict[str, str]:
         "regions": regions,
         # Q15284 (municipality) as well as Q486972 (human settlement): Wikidata classes Valencia, Spain
         # (Q8818, about 840,000 people) only as "municipality of Spain", which is not a settlement.
-        "settlements": _population_query("?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }"),
-        "islands": _population_query("?item wdt:P31/wdt:P279* wd:Q23442 ."),
+        "settlements": _population_query(_SETTLEMENT_KIND),
+        "islands": _population_query(_ISLAND_KIND),
+    }
+
+
+_SETTLEMENT_KIND = "?item wdt:P31/wdt:P279* ?kind . VALUES ?kind { wd:Q486972 wd:Q15284 }"
+_ISLAND_KIND = "?item wdt:P31/wdt:P279* wd:Q23442 ."
+
+
+def build_territory_queries() -> dict[str, str]:
+    """The settlement and island queries for the Crown Dependencies and Overseas Territories: no population floor,
+    an English Wikipedia article required."""
+    return {
+        "settlements": _population_query(_SETTLEMENT_KIND, territory=True),
+        "islands": _population_query(_ISLAND_KIND, territory=True),
     }
 
 
@@ -193,6 +233,17 @@ def _useful_alias(alias: str) -> bool:
     if len(alias) > MAX_ALIAS_LENGTH or "," in alias:
         return False  # a comma means "place, region": a label, not another name
     return all(c.isascii() for c in _fold(alias) if c.isalpha())
+
+
+# Words that are not names of one place (agent's call, with its register line): as an alias they would send a
+# search to the wrong place. Folded. They are dropped as aliases only, never as an entry's own name.
+GENERIC_ALIASES = frozenset(
+    {
+        "village", "the village", "settlement", "the settlement", "town", "city", "capital", "port", "cape", "old town",
+        "downtown", "main island", "big island", "island", "harbour", "harbor", "centre", "center", "the district",
+        "the mainland", "the north", "the mountain", "the hub", "the loop", "the spring", "the heights",
+    }
+)
 
 
 def _clean_aliases(name: str, raw: str, country: bool = False) -> list[str]:
@@ -233,6 +284,9 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
 def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     """Wikidata's JSON results into the place list: no UK places, one entry per name and country."""
     short = _short_country_names(payloads)
+    # A non-UK place's alias that is a UK place name is dropped (agent's call): "Edinburgh" must not reach Edinburgh
+    # of the Seven Seas. A place's own name is never dropped, so real same-name places (Stanley) still clash.
+    uk_folded = {_fold(n) for n in uk_names(payloads)}
     best: dict[tuple[str, str], tuple[tuple[int, float, float], Row]] = {}
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
@@ -250,11 +304,14 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 name = short[name]
             country = short.get(country, country)
             aliases = _clean_aliases(name, raw, country=kind == "country")
+            aliases = [a for a in aliases if _fold(a) not in GENERIC_ALIASES and (kind == "country" or _fold(a) not in uk_folded)]
             if kind == "country" and "shortNames" in b:
                 # English short names (P1813: "USA", "UAE") are added after the alias filter.
                 known = {_fold(name)} | {_fold(a) for a in aliases}
                 extra = {s for s in b["shortNames"]["value"].split("|") if s and _fold(s) not in known}
                 aliases = sorted(set(aliases) | extra)
+            if kind == "place" and int(b.get("articles", {}).get("value", "0")) < 1:
+                continue  # no English Wikipedia article (#210): a place a traveller would not ask about
             population = float(b["population"]["value"]) if "population" in b else 0.0
             # Wikipedia links first: Wikidata records a second, near-empty item for some places (Lisbon,
             # Q33690701, 1 link) with an older, higher population than the real one (Q597, 267 links).
@@ -312,8 +369,9 @@ def _fetch_one(query: str) -> dict[str, Any]:
             if error.code not in (429, 502, 503, 504) or attempt == 5:
                 raise
             time.sleep(65 if error.code == 429 else 15)
-        except urllib.error.URLError:
-            # A network error (a dropped connection, a refused tunnel): wait and try again.
+        except (urllib.error.URLError, http.client.RemoteDisconnected, http.client.IncompleteRead):
+            # A network error (a dropped connection, a refused tunnel, a connection closed with no answer,
+            # an answer cut short; infra#180): wait and try again.
             if attempt == 5:
                 raise
             time.sleep(20)
@@ -335,7 +393,7 @@ def _tries(sent: str, tries: int) -> list[Any]:
     for attempt in range(tries):
         try:
             return list(_fetch_one(sent)["results"]["bindings"])
-        except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+        except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError, *_DROPPED):
             if attempt == tries - 1:
                 raise
             time.sleep(20)
@@ -369,7 +427,8 @@ def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
     A single country that still times out is fetched in population bands.
     """
     values = "VALUES ?country { " + " ".join("wd:" + c for c in countries) + " } "
-    sent = query.replace(_ITEM_COUNTRY, values + _ITEM_COUNTRY)
+    marker = _TERRITORY_COUNTRY if _TERRITORY_COUNTRY in query else _ITEM_COUNTRY
+    sent = query.replace(marker, values + marker)
     if len(countries) == 1:
         try:
             return _tries(sent, 3)
@@ -377,7 +436,7 @@ def _run_for_countries(query: str, countries: list[str]) -> list[Any]:
             return _run_in_bands(sent, countries[0])
     try:
         return _tries(sent, 1)
-    except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+    except (QueryTimeout, urllib.error.HTTPError, urllib.error.URLError, TimeoutError, *_DROPPED):
         middle = len(countries) // 2
         return _run_for_countries(query, countries[:middle]) + _run_for_countries(query, countries[middle:])
 
@@ -391,11 +450,18 @@ def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:
     """
     results = {name: _fetch_one(queries[name]) for name in ("countries", "regions")}
     countries = _country_ids(results["countries"])
+    territory = build_territory_queries()
     for name in ("settlements", "islands"):
         bindings: list[Any] = []
-        for start in range(0, len(countries), COUNTRY_GROUP):
-            bindings += _run_for_countries(queries[name], countries[start : start + COUNTRY_GROUP])
-            print(f"  {name}: {len(bindings)} rows after {min(start + COUNTRY_GROUP, len(countries))} countries", file=sys.stderr)
+        sovereign = [c for c in countries if c not in NOT_UK]
+        for start in range(0, len(sovereign), COUNTRY_GROUP):
+            bindings += _run_for_countries(queries[name], sovereign[start : start + COUNTRY_GROUP])
+            print(f"  {name}: {len(bindings)} rows after {min(start + COUNTRY_GROUP, len(sovereign))} countries", file=sys.stderr)
+        # The Crown Dependencies and Overseas Territories: no population floor, an English Wikipedia article instead.
+        dependencies = [c for c in countries if c in NOT_UK]
+        for start in range(0, len(dependencies), COUNTRY_GROUP):
+            bindings += _run_for_countries(territory[name], dependencies[start : start + COUNTRY_GROUP])
+        print(f"  {name}: {len(bindings)} rows after the territories", file=sys.stderr)
         if name == "settlements":
             # The United Kingdom has no entries in the list, but its names are kept (uk_names).
             bindings += _run_for_countries(queries[name], [UK])
@@ -425,9 +491,53 @@ def render(document: Row) -> str:
     return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "uk_names": {uk},\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
+MAX_TOTAL_DROP = 0.10  # the agent's call (default): refuse a refresh that loses more than 10% of the entries
+MAX_COUNTRY_DROP = 0.50  # the agent's call (default): ... or more than 50% of a big country's entries
+BIG_COUNTRY = 20  # the agent's call (default): "big" means 20 or more entries before
+
+
+def _drop_problems(path: Path, places: list[Row]) -> list[str]:
+    """What the new list loses against the file on disk, as messages; empty when the change is fine.
+
+    Counts every entry (countries, regions and places) in total and per country, like the file's own groups.
+    A file that cannot be read gives no messages: there is nothing to compare with.
+    """
+    try:
+        before = {country: len(rows) for country, rows in json.loads(path.read_text(encoding="utf-8"))["places"].items()}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return []
+    after: dict[str, int] = {}
+    for p in places:
+        after[p["country"]] = after.get(p["country"], 0) + 1
+    problems: list[str] = []
+    old_total, new_total = sum(before.values()), sum(after.values())
+    if old_total and new_total < old_total * (1 - MAX_TOTAL_DROP):
+        problems.append(f"the total falls from {old_total} to {new_total} entries (more than {MAX_TOTAL_DROP:.0%})")
+    for country, count in sorted(before.items()):
+        if country not in after:
+            problems.append(f"{country} is gone (it had {count} entries)")
+        elif count >= BIG_COUNTRY and after[country] < count * (1 - MAX_COUNTRY_DROP):
+            problems.append(f"{country} falls from {count} to {after[country]} entries (more than {MAX_COUNTRY_DROP:.0%})")
+    return problems
+
+
+def _write_whole(path: Path, text: str) -> None:
+    """Write to a temporary file in the same folder, then swap it in: an interrupted run leaves the old file whole."""
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--compare-with", type=Path, default=None, help="the list the drop guard compares with (default: the committed list)"
+    )
+    parser.add_argument("--accept-drop", action="store_true", help="write even when the list shrinks past the limits")
     args = parser.parse_args(argv)
 
     queries = build_queries()
@@ -449,12 +559,28 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
             "url": SPARQL_URL,
             "downloaded": datetime.now(timezone.utc).date().isoformat(),
             "licence": "CC0",
-            "query": "\n\n".join(f"# {name}\n{text}" for name, text in queries.items()),
+            "query": "\n\n".join(
+                [f"# {name}\n{text}" for name, text in queries.items()]
+                + [f"# {name} (territories)\n{text}" for name, text in build_territory_queries().items()]
+            ),
         },
         "uk_names": uk,
         "places": places,
     }
-    args.output.write_text(render(document), encoding="utf-8")
+    compare = args.compare_with or DEFAULT_COMPARE
+    if compare.exists():
+        refusal = _drop_problems(compare, places)
+        if refusal and not args.accept_drop:
+            print(
+                "The new list is much smaller than the current file, so nothing was written:\n  "
+                + "\n  ".join(refusal)
+                + "\nCheck the result, then run again with --accept-drop if the drop is right.",
+                file=sys.stderr,
+            )
+            return 1
+        if refusal:
+            print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
+    _write_whole(args.output, render(document))
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
     return 0
 

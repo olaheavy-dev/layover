@@ -1,6 +1,6 @@
 # 0019. Web search queries are built from a checked place and a fixed topic
 
-Status: Accepted (4, 5 and 6 Dec 2026). Supersedes the web-search privacy check of build step 2's PR D (register, 3 Dec 2026: "A: tighten and refuse more"; 4 Dec 2026: "Yes, refuse both") and the privacy line and Task 16 of the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md). Changes how `INTENT-05` is met; [0011](0011-product-integrity-rules.md) and [0017](0017-web-search-label.md) stand.
+Status: Accepted (4, 5 and 6 Dec 2026). Point 2 (which places are listed) and the place-list size are amended by [0020](0020-place-list-rules.md) (6 Dec 2026). Supersedes the web-search privacy check of build step 2's PR D (register, 3 Dec 2026: "A: tighten and refuse more"; 4 Dec 2026: "Yes, refuse both") and the privacy line and Task 16 of the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md). Changes how `INTENT-05` is met; [0011](0011-product-integrity-rules.md) and [0017](0017-web-search-label.md) stand.
 
 ## Context
 

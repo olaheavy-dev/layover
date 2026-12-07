@@ -6,6 +6,7 @@ Run with: make check-design (it runs every tools/test_*.py).
 from __future__ import annotations
 
 import contextlib
+import http.client
 import io
 import json
 import re
@@ -23,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import refresh_places as r  # noqa: E402
 
 
-def b(item: str, label: str, country: str, country_label: str, aliases: str = "", population: str | None = None) -> dict:
+def b(item: str, label: str, country: str, country_label: str, aliases: str = "", population: str | None = None, article: bool = True) -> dict:
     """One SPARQL JSON binding, in the shape the Wikidata Query Service returns."""
     row = {
         "item": {"type": "uri", "value": f"http://www.wikidata.org/entity/{item}"},
@@ -35,6 +36,8 @@ def b(item: str, label: str, country: str, country_label: str, aliases: str = ""
         row["aliases"] = {"type": "literal", "value": aliases}
     if population is not None:
         row["population"] = {"type": "literal", "value": population}
+    # How many English Wikipedia articles the item has (0 or 1). Settlement and island rows carry it.
+    row["articles"] = {"type": "literal", "value": "1" if article else "0"}
     return row
 
 
@@ -49,6 +52,14 @@ def payloads(countries=(), regions=(), settlements=(), islands=()) -> dict:
         "settlements": payload(*settlements),
         "islands": payload(*islands),
     }
+
+
+COMMITTED_LIST = r.DEFAULT_COMPARE
+
+
+def setUpModule() -> None:
+    # Tests must never compare with the real committed list.
+    r.DEFAULT_COMPARE = Path("/nonexistent/places.json")
 
 
 PORTUGAL = b("Q45", "Portugal", "Q45", "Portugal")
@@ -324,6 +335,152 @@ class Parse(unittest.TestCase):
         self.assertEqual(doc["uk_names"], ["Manchester"])
 
 
+class EnglishWikipediaArticle(unittest.TestCase):
+    """Owner's answers, 6 Dec 2026. #210: "Need an English Wikipedia article (Recommended)". #214: "No population
+    floor there (Recommended)"."""
+
+    def kept(self, **rows) -> set[tuple[str, str, str]]:
+        return {(p["name"], p["country"], p["kind"]) for p in r.parse_results(payloads(**rows))}
+
+    def test_a_town_without_an_english_article_is_dropped_and_one_with_stays(self) -> None:
+        found = self.kept(
+            countries=[PORTUGAL],
+            settlements=[
+                b("Q597", "Lisbon", "Q45", "Portugal", population="545000"),
+                b("Q9", "Odd Village", "Q45", "Portugal", population="20000", article=False),
+            ],
+            islands=[b("Q8", "Odd Island", "Q45", "Portugal", population="20000", article=False)],
+        )
+        self.assertIn(("Lisbon", "Portugal", "place"), found)
+        self.assertNotIn(("Odd Village", "Portugal", "place"), found)
+        self.assertNotIn(("Odd Island", "Portugal", "place"), found)
+
+    def test_a_row_with_no_article_answer_is_dropped(self) -> None:
+        row = b("Q9", "Odd Village", "Q45", "Portugal", population="20000")
+        del row["articles"]
+        self.assertNotIn(("Odd Village", "Portugal", "place"), self.kept(countries=[PORTUGAL], settlements=[row]))
+
+    def test_a_country_and_a_region_stay_without_an_article(self) -> None:
+        found = self.kept(
+            countries=[b("Q45", "Portugal", "Q45", "Portugal", article=False)],
+            regions=[b("Q1", "Faro District", "Q45", "Portugal", article=False)],
+        )
+        self.assertIn(("Portugal", "Portugal", "country"), found)
+        self.assertIn(("Faro District", "Portugal", "region"), found)
+
+    def test_the_place_queries_ask_for_the_article_and_countries_and_regions_do_not_need_it(self) -> None:
+        queries = r.build_queries()
+        for name in ("settlements", "islands"):
+            self.assertIn("https://en.wikipedia.org/", queries[name])
+            self.assertIn("?articles", queries[name])
+            self.assertIn("PREFIX schema:", queries[name])
+            self.assertIn("?pop >= 15000", queries[name])
+
+    def test_a_territory_query_has_no_population_floor_but_needs_the_article(self) -> None:
+        # Providenciales (Turks and Caicos Islands) has about 23,000 people, but Saint Peter Port (Guernsey) and
+        # most territory towns have fewer than 15,000.
+        territory = r.build_territory_queries()
+        self.assertEqual(set(territory), {"settlements", "islands"})
+        for name, text in territory.items():
+            self.assertNotIn("?pop >=", text)
+            self.assertIn("wd:Q486972" if name == "settlements" else "wd:Q23442", text)
+            self.assertRegex(text, r"\n  \?article schema:about \?item \. \?article schema:isPartOf <https://en\.wikipedia\.org/> \.\n")
+
+    def test_a_territory_query_also_finds_places_that_wikidata_puts_in_the_territory_by_location(self) -> None:
+        # Providenciales (Q1616654) has P17 = the United Kingdom, but P131 (located in) = Turks and Caicos Islands (Q18221).
+        for text in r.build_territory_queries().values():
+            self.assertIn("?item wdt:P131+ ?country", text)
+        sent: list[str] = []
+        with mock.patch.object(r, "_tries", side_effect=lambda q, n: sent.append(q) or []):
+            r._run_for_countries(r.build_territory_queries()["settlements"], ["Q18221"])
+        self.assertIn("VALUES ?country { wd:Q18221 }", sent[0])
+        self.assertLess(sent[0].index("VALUES ?country"), sent[0].index("wdt:P131+"))
+        self.assertNotIn("wdt:P131+", r.build_queries()["settlements"])
+
+    def test_a_territory_settlement_under_15000_with_an_article_stays_and_one_without_is_dropped(self) -> None:
+        found = self.kept(
+            countries=[b("Q25230", "Guernsey", "Q25230", "Guernsey")],
+            settlements=[
+                b("Q1", "Saint Peter Port", "Q25230", "Guernsey", population="18000"),
+                b("Q2", "Tiny Hamlet", "Q25230", "Guernsey", population="300", article=False),
+                b("Q3", "Small Parish", "Q25230", "Guernsey", population="900"),
+            ],
+        )
+        self.assertIn(("Small Parish", "Guernsey", "place"), found)
+        self.assertNotIn(("Tiny Hamlet", "Guernsey", "place"), found)
+
+    def test_the_tool_runs_the_territory_queries_for_the_territories_and_the_normal_ones_for_the_rest(self) -> None:
+        sent: list[tuple[str, list[str]]] = []
+
+        def fake(query: str, countries: list[str]) -> list:
+            sent.append((query, countries))
+            return []
+
+        pl = payloads(countries=[PORTUGAL, b("Q25230", "Guernsey", "Q25230", "Guernsey"), b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands")])
+        with mock.patch.object(r, "_fetch_one", return_value=payload(*pl["countries"]["results"]["bindings"])), mock.patch.object(
+            r, "_run_for_countries", side_effect=fake
+        ):
+            r.fetch(r.build_queries())
+        territory = {text for text in r.build_territory_queries().values()}
+        for query, countries in sent:
+            if query in territory:
+                self.assertTrue(set(countries) <= set(r.NOT_UK), countries)
+            elif countries != [r.UK]:
+                self.assertFalse(set(countries) & set(r.NOT_UK), countries)
+        self.assertTrue(any(q in territory and "Q25230" in c for q, c in sent))
+        self.assertTrue(any(q not in territory and c == ["Q45"] for q, c in sent))
+
+
+class AliasRules(unittest.TestCase):
+    """Reviewer items 4 and 7 (agent's calls)."""
+
+    def aliases(self, name: str, country: str, uk_rows=(), alias_text="", kind="place") -> list[str]:
+        rows = dict(countries=[PORTUGAL, b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands")], settlements=list(uk_rows))
+        row = b("Q999", name, "Q5785", country, aliases=alias_text, population="20000")
+        rows["settlements"].append(row)
+        found = {p["name"]: p for p in r.parse_results(payloads(**rows))}
+        return found[name]["aliases"]
+
+    def test_an_alias_equal_to_a_uk_name_is_dropped_and_the_label_kept(self) -> None:
+        uk = [b("Q23436", "Edinburgh", "Q145", "United Kingdom", population="500000")]
+        got = self.aliases("Edinburgh of the Seven Seas", "Cayman Islands", uk, "Edinburgh|Tristan Settlement")
+        self.assertNotIn("Edinburgh", got)
+        self.assertIn("Tristan Settlement", got)
+
+    def test_the_uk_name_check_ignores_accents_and_case(self) -> None:
+        uk = [b("Q1", "Cardiff", "Q145", "United Kingdom", population="400000")]
+        self.assertEqual(self.aliases("Odd Place", "Cayman Islands", uk, "cardiff|Fine Name"), ["Fine Name"])
+
+    def test_a_place_whose_own_name_is_a_uk_name_keeps_it(self) -> None:
+        # Stanley (Falkland Islands) and Stanley (UK) still clash: the name is the place's own.
+        uk = [b("Q1", "Stanley", "Q145", "United Kingdom", population="40000")]
+        rows = dict(countries=[PORTUGAL], settlements=[*uk, b("Q2", "Stanley", "Q45", "Portugal", population="20000")])
+        names = {p["name"] for p in r.parse_results(payloads(**rows))}
+        self.assertIn("Stanley", names)
+
+    def test_generic_aliases_are_dropped_and_the_name_is_kept(self) -> None:
+        got = self.aliases("Cayman Brac", "Cayman Islands", [], "Village|The Village|settlement|Old Town|Main Island|Harbor|Brac Bluff")
+        self.assertEqual(got, ["Brac Bluff"])
+        # A generic word as an entry's own name stays.
+        pl = payloads(countries=[PORTUGAL], settlements=[b("Q7", "Port", "Q45", "Portugal", population="20000")])
+        self.assertIn("Port", {p["name"] for p in r.parse_results(pl)})
+
+    def test_every_stop_word_is_folded_lower_case(self) -> None:
+        for word in r.GENERIC_ALIASES:
+            self.assertEqual(word, r._fold(word))
+        for word in ("village", "the village", "settlement", "town", "city", "capital", "port", "cape", "old town",
+                     "downtown", "main island", "big island", "island", "harbour", "harbor", "centre", "center"):
+            self.assertIn(word, r.GENERIC_ALIASES)
+
+
+class Camps(unittest.TestCase):
+    """Reviewer item 6: camps (Q1326028, "camp", which holds internment and labour camps) are not towns."""
+
+    def test_both_settlement_queries_leave_out_camps(self) -> None:
+        for text in (r.build_queries()["settlements"], r.build_territory_queries()["settlements"]):
+            self.assertIn("FILTER NOT EXISTS { ?item wdt:P31/wdt:P279* wd:Q1326028 }", text)
+
+
 class Queries(unittest.TestCase):
     def test_four_queries_with_the_fixed_rules(self) -> None:
         queries = r.build_queries()
@@ -403,6 +560,125 @@ class Main(unittest.TestCase):
             self.assertEqual(doc["uk_names"], [])
 
 
+class DropGuard(unittest.TestCase):
+    """#208: a refresh that shrinks the list is refused unless --accept-drop is given. The 10%, 50% and 20-place
+    thresholds are the agent's call (defaults)."""
+
+    @staticmethod
+    def doc(per_country: dict[str, int]) -> dict:
+        places = [
+            {"id": f"Q{i}", "name": f"{c} {i}", "aliases": [], "country": c, "kind": "place"}
+            for c, n in per_country.items()
+            for i in range(n)
+        ]
+        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": places}
+
+    @staticmethod
+    def fetched(per_country: dict[str, int]):
+        cid = {c: f"Q{900 + i}" for i, c in enumerate(per_country)}
+        countries = [b(cid[c], c, cid[c], c) for c in per_country]
+        settlements = [
+            b(f"Q{1000 + 100 * k + i}", f"{c} {i}", cid[c], c, population="20000")
+            for k, (c, n) in enumerate(per_country.items())
+            for i in range(n)
+        ]
+        return lambda queries: payloads(countries=countries, settlements=settlements)
+
+    def run_main(self, before: dict[str, int], after: dict[str, int], *extra: str) -> tuple[int, Path, str, str]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "places.json"
+        out.write_text(r.render(self.doc(before)), encoding="utf-8")
+        old = out.read_text(encoding="utf-8")
+        err, so = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(so):
+            code = r.main(["--output", str(out), "--compare-with", str(out), *extra], fetch=self.fetched(after))
+        self.old = old
+        return code, out, err.getvalue(), so.getvalue()
+
+    def test_a_total_drop_of_more_than_ten_percent_writes_nothing(self) -> None:
+        # Working: before 100 + 100 = 200 entries. After 100 + 70 places and 2 country rows = 172.
+        # 200 - 172 = 28, which is 14%, over 10%.
+        code, out, err, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 70})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("--accept-drop", err)
+
+    def test_a_drop_of_exactly_ten_percent_is_allowed(self) -> None:
+        # Working: before 100 + 100 = 200 entries. After 100 + 78 places and 2 country rows = 180.
+        # 200 - 180 = 20, exactly 10%: the rule is "more than 10%", so this is allowed.
+        code, _, _, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 78})
+        self.assertEqual(code, 0)
+
+    def test_a_drop_just_over_ten_percent_is_refused(self) -> None:
+        # Working: after 100 + 77 places and 2 country rows = 179. 200 - 179 = 21, which is 10.5%.
+        code, out, _, _ = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 77})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+
+    def test_a_country_that_falls_to_exactly_half_is_allowed(self) -> None:
+        # Working: B had 30 entries. After 14 places and its country row = 15, exactly half of 30: allowed.
+        code, _, _, _ = self.run_main({"A": 400, "B": 30}, {"A": 400, "B": 14})
+        self.assertEqual(code, 0)
+
+    def test_a_country_with_20_places_that_loses_more_than_half_writes_nothing(self) -> None:
+        # Working: B had 30 entries (20 or more). Now 13 places and its country row = 14, under half of 30 (15).
+        # The total goes from 430 to 415, about 3.5%, so only the country rule fires.
+        code, out, err, _ = self.run_main({"A": 400, "B": 30}, {"A": 400, "B": 13})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("B", err)
+
+    def test_a_small_country_may_lose_more_than_half(self) -> None:
+        # Working: B had 10 entries (under 20), now 3 places and its country row = 4. The rule covers 20 or more.
+        code, _, _, _ = self.run_main({"A": 400, "B": 10}, {"A": 400, "B": 3})
+        self.assertEqual(code, 0)
+
+    def test_a_country_that_disappears_writes_nothing(self) -> None:
+        code, out, err, _ = self.run_main({"A": 400, "B": 3}, {"A": 400})
+        self.assertEqual(code, 1)
+        self.assertEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("B", err)
+
+    def test_accept_drop_writes_and_says_what_it_accepted(self) -> None:
+        code, out, _, so = self.run_main({"A": 100, "B": 100}, {"A": 100, "B": 70}, "--accept-drop")
+        self.assertEqual(code, 0)
+        self.assertNotEqual(out.read_text(encoding="utf-8"), self.old)
+        self.assertIn("Accepted", so)
+
+    def test_compare_with_checks_a_file_other_than_the_output(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        current, out = Path(tmp.name) / "current.json", Path(tmp.name) / "new.json"
+        current.write_text(r.render(self.doc({"A": 100, "B": 100})), encoding="utf-8")
+        args = ["--output", str(out), "--compare-with", str(current)]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = r.main(args, fetch=self.fetched({"A": 100, "B": 70}))
+        self.assertEqual(code, 1)
+        self.assertFalse(out.exists())  # the output did not exist, and the guard still ran
+        self.assertIn("--accept-drop", err.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(r.main([*args, "--accept-drop"], fetch=self.fetched({"A": 100, "B": 70})), 0)
+        self.assertTrue(out.exists())
+
+    def test_compare_with_defaults_to_the_committed_list(self) -> None:
+        parser_default = r.DEFAULT_OUTPUT
+        self.assertEqual(COMMITTED_LIST, parser_default)
+
+    def test_an_interrupted_write_leaves_the_old_file_whole(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "places.json"
+        out.write_text(r.render(self.doc({"A": 5})), encoding="utf-8")
+        old = out.read_text(encoding="utf-8")
+        with mock.patch.object(r.os, "replace", side_effect=OSError("disk gone")), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(OSError):
+                r.main(["--output", str(out)], fetch=self.fetched({"A": 5}))
+        self.assertEqual(out.read_text(encoding="utf-8"), old)
+        self.assertEqual([p.name for p in Path(tmp.name).iterdir()], ["places.json"])  # no temporary file left
+
+
 class _Body(io.BytesIO):
     """A stand-in for the HTTP response urlopen returns."""
 
@@ -463,6 +739,18 @@ class TimeOuts(unittest.TestCase):
             self.assertFalse(out.exists())
             self.assertIn("Q45", err.getvalue())
             self.assertIn("time", err.getvalue().lower())
+
+    def test_a_dropped_connection_or_a_short_read_is_retried(self) -> None:
+        # infra#180: a connection closed with no answer, and an answer cut short, are retried like any dropped connection.
+        body = json.dumps(payload(PORTUGAL)).encode()
+        for error in (http.client.RemoteDisconnected("closed"), http.client.IncompleteRead(b"par", 10)):
+            with self.subTest(error=type(error).__name__):
+                opener = mock.Mock(side_effect=[error, _Body(body)])
+                with mock.patch.object(r.urllib.request, "urlopen", opener), mock.patch.object(r.time, "sleep"):
+                    self.assertEqual(r._fetch_one("SELECT"), payload(PORTUGAL))
+                self.assertEqual(opener.call_count, 2)
+                first, second = (c.args[0] for c in opener.call_args_list)
+                self.assertIsNot(first, second)  # a fresh Request for each try
 
     def test_http_500_is_a_timeout_with_no_retry(self) -> None:
         error = r.urllib.error.HTTPError("https://x", 500, "Server Error", None, None)  # type: ignore[arg-type]
