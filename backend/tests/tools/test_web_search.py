@@ -31,9 +31,9 @@ pytestmark = pytest.mark.anyio
 
 KEY = SecretStr("tvly-test-key-not-real")
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
-RECORDING = "weather-in-lisbon"
-# The replayed reply is the recorded one; the request is built here from the lists. The recording's
-# own request is the older free-text question: a `live` run rewrites it from QUERY.
+RECORDING = "lisbon-public-transport"
+# The replayed reply is the recorded one, and the recording's request is the one the `live` test
+# sent: built from the lists, never typed (decision 0019, #212).
 _BUILT = build_query([PlaceAsk(name="Lisbon", country="Portugal")], "public_transport")
 assert isinstance(_BUILT, SearchQuery)
 QUERY = _BUILT
@@ -178,7 +178,8 @@ async def test_failures_never_log_the_query_or_the_key(
 def test_the_recording_has_its_date_source_and_no_key() -> None:
     recording = load_recording("tavily", RECORDING)
     assert recording.captured_at <= date.today()
-    assert recording.request["json"] == search_body(recording.request["json"]["query"])
+    # The whole body, and the query in it, is what the search sends for QUERY today (#212).
+    assert recording.request["json"] == search_body(QUERY.text)
     path = RECORDED_DIR / "tavily" / f"{RECORDING}.json"
     assert find_secrets(json.loads(path.read_text(encoding="utf-8"))) == []
     assert "tvly-" not in path.read_text(encoding="utf-8")
