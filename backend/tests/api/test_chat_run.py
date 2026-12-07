@@ -5,28 +5,35 @@ tests/agents/). Real database, real routes, real graph."""
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import TypeAdapter
 from sqlalchemy import func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Team
+from app.api.chat import Hold, _agent_stream
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
+from app.chat.first_lock import take_first_message_lock
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
+from app.chat.runs import acquire_run
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
+    ChatInput,
     TextMessageContent,
     TextMessageEnd,
     TextMessageStart,
@@ -776,3 +783,100 @@ async def test_retry_past_ten_seconds_gets_busy(
     gate.set()
     await first
     assert await trips(db_session) - before == 1
+
+
+# ---- #178: the first-message lock is always let go ------------------------------------------
+
+
+async def a_retry_gets_in_at_once(
+    db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, message_id: str
+) -> None:
+    """A second first message with this ID takes the lock without waiting (the wait is cut to 1 s
+    here, so a leaked lock fails fast with the busy answer)."""
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 1.0)
+    started = time.monotonic()
+    retry = await asyncio.wait_for(
+        db_client.post("/v1/chat", json=body("June please", message_id)), 5
+    )
+    assert retry.status_code == 200
+    assert time.monotonic() - started < 0.9
+
+
+async def test_the_lock_is_free_after_a_run_that_ends_in_run_error(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("model down")
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("June please", "free-a"))).text)
+    assert events[-1].type == "RUN_ERROR"
+    await a_retry_gets_in_at_once(db_client, monkeypatch, "free-a")
+
+
+async def test_the_lock_is_free_after_an_exception_in_the_run(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("broken")
+        yield  # pragma: no cover  (makes this an async generator)
+
+    monkeypatch.setattr("app.api.chat.run_chat", broken)
+    with pytest.raises(RuntimeError):
+        await db_client.post("/v1/chat", json=body("June please", "free-b"))
+    monkeypatch.undo()
+    use(app, Scripted("plan_trip"))
+    await a_retry_gets_in_at_once(db_client, monkeypatch, "free-b")
+
+
+async def test_the_lock_is_free_after_the_request_is_cancelled_mid_run(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A client that goes away while the model is working makes the server cancel the stream's
+    anyio scope. The route's stream is driven here inside such a scope: anyio cancellation is
+    level-triggered, so every await in the stream's `finally` is cancelled again unless the lock's
+    release is shielded."""
+    script = Scripted("plan_trip", Extracted(when="June"))
+    gate, entered = asyncio.Event(), asyncio.Event()
+    team: Team = script.team()
+    inner = team.classify
+
+    async def slow(text: str, history: Sequence[TurnSummary]) -> Classified:
+        entered.set()
+        await gate.wait()
+        return await inner(text, history)
+
+    app.state.team = replace(team, classify=slow)
+    request = SimpleNamespace(app=app)
+    lock = await take_first_message_lock(app.state.engine, "free-c")
+    hold = Hold(acquire_run("free-c-trip"), lock)
+    unlocked: list[bool] = []
+    execute = AsyncConnection.execute
+
+    async def watched(self: AsyncConnection, statement: Any, *args: Any, **kwargs: Any) -> Any:
+        result = await execute(self, statement, *args, **kwargs)
+        if "pg_advisory_unlock" in str(statement):
+            unlocked.append(True)  # the unlock ran to the end
+        return result
+
+    monkeypatch.setattr(AsyncConnection, "execute", watched)
+    stream = _agent_stream(
+        request,  # type: ignore[arg-type]
+        hold,
+        None,
+        ChatInput.model_validate(body("June please", "free-c")),
+        "free-c-trip",
+    )
+    scope = anyio.CancelScope()
+
+    async def drive() -> None:
+        with scope:
+            async for _ in stream:
+                pass
+
+    task = asyncio.create_task(drive())
+    await entered.wait()
+    scope.cancel()
+    await task
+    assert unlocked == [True]  # the unlock ran to the end, not cancelled with the stream
+    app.state.team = team
+    await a_retry_gets_in_at_once(db_client, monkeypatch, "free-c")

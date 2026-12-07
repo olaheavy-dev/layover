@@ -21,6 +21,7 @@ import asyncio
 import hashlib
 import time
 
+import anyio
 import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -47,16 +48,24 @@ class FirstMessageLock:
         self._key = key
 
     async def release(self) -> None:
+        """Let the lock go. Shielded from cancellation: when the client goes away mid-run, the
+        server cancels the stream, and an unshielded unlock or close would be cancelled too and
+        leave the lock on a pooled connection. The connection is always invalidated, never
+        returned to the shared pool: closing its socket makes Postgres drop the lock even if the
+        unlock did not run."""
         conn, self._conn = self._conn, None
         if conn is None:
             return
-        try:
-            await conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": self._key})
-        except Exception as exc:  # closing the connection drops the lock anyway
-            log.warning("first_message_unlock_failed", error=type(exc).__name__)
-            await conn.invalidate()
-        finally:
-            await conn.close()
+        with anyio.CancelScope(shield=True):
+            try:
+                await conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": self._key})
+            except BaseException as exc:
+                log.warning("first_message_unlock_failed", error=type(exc).__name__)
+            finally:
+                try:
+                    await conn.invalidate()
+                finally:
+                    await conn.close()
 
 
 async def take_first_message_lock(engine: AsyncEngine, client_message_id: str) -> FirstMessageLock:
@@ -74,5 +83,7 @@ async def take_first_message_lock(engine: AsyncEngine, client_message_id: str) -
                 raise RunInProgress(client_message_id)
             await asyncio.sleep(POLL_SECONDS)
     except BaseException:
-        await conn.close()
+        with anyio.CancelScope(shield=True):
+            await conn.invalidate()
+            await conn.close()
         raise
