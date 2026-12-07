@@ -43,7 +43,9 @@ def test_agent_framework_is_imported_only_under_app_llm_maf() -> None:
 def test_a_maf_client_is_built_only_by_the_gateway() -> None:
     offenders: list[str] = []
     for path in MAF.glob("*.py"):
-        if path.name == "gateway.py":
+        # scripted.py is the scripted model (CHAT_REPLIES=scripted): a client with no provider, put
+        # on the gateway by scripted.install, which runs the same check_chain.
+        if path.name in {"gateway.py", "scripted.py"}:
             continue
         for node in ast.walk(ast.parse(path.read_text())):
             name = node.id if isinstance(node, ast.Name) else getattr(node, "attr", None)

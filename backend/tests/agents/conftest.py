@@ -44,7 +44,9 @@ async def models(settings: Settings, db_session: AsyncSession) -> AsyncIterator[
     sessions = async_sessionmaker(
         bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
     )
-    agent_models = AgentModels(settings, lambda: sessions, today=lambda: DAY)
+    # These tests replay recorded model answers, so they ask for the agents, not the script.
+    agents = settings.model_copy(update={"chat_replies": "agents"})
+    agent_models = AgentModels(agents, lambda: sessions, today=lambda: DAY)
     try:
         yield agent_models
     finally:

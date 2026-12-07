@@ -6,7 +6,7 @@ Layover has no accounts (decision register, 19 Nov 2026), so these routes delibe
 and the gateway's budget and user tag use one fixed subject, `anonymous`. Until step 7's limits the
 routes are closed (503) in production.
 
-Which runs: `Settings.chat_uses_agents` (CHAT_REPLIES; unset, the samples everywhere except
+Which runs: `Settings.chat_mode` (CHAT_REPLIES; unset, the samples everywhere except
 production, so model calls, which cost money, are opt-in). The sample runs need no model key, so
 the website's end-to-end tests use them until the join (build plan 2, Task 18):
 
@@ -235,7 +235,7 @@ def _named_sample(content: str) -> str:
 async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
     trip_id = new_trip_id()
     lease = acquire_run(trip_id)
-    if request.app.state.settings.chat_uses_agents:
+    if request.app.state.settings.chat_mode == "agents":
         return _streaming(_agent_stream(request, lease, None, body, trip_id), lease)
     events = _sample(request, _named_sample(body.message.content), lease)
     keeps_trip = any(isinstance(e, TripCreated) for e in events)
@@ -278,7 +278,7 @@ async def trip_chat(
         lease = acquire_run(trip_id)
     except RunInProgress as exc:
         raise Problem(409, detail="This trip already has a run in progress.") from exc
-    if request.app.state.settings.chat_uses_agents:
+    if request.app.state.settings.chat_mode == "agents":
         return _streaming(_agent_stream(request, lease, trip_id, body, None), lease)
     events = _sample(request, TRIP_SAMPLE, lease)
     try:

@@ -1,0 +1,30 @@
+{
+  "classifier": {
+    "Somewhere warm in May, about £800 for two, from Manchester": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    },
+    "Should I buy shares?": {
+      "intent": "not_travel",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    }
+  },
+  "brief": {
+    "Somewhere warm in May, about £800 for two, from Manchester": {
+      "origin_text": "Manchester",
+      "when": "May",
+      "nights": null,
+      "adults": 2,
+      "children": null,
+      "budget_text": "about £800",
+      "feel": "warm",
+      "confirms": false
+    }
+  }
+}

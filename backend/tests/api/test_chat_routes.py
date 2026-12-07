@@ -32,7 +32,7 @@ UNKNOWN = "A" * 22  # well formed, but no such trip
 
 @pytest.fixture
 def settings(settings: Settings) -> Settings:
-    return settings.model_copy(update={"chat_replies": "samples"})
+    return settings.model_copy(update={"chat_replies": "scripted"})
 
 
 def parse(text: str) -> list[Any]:
