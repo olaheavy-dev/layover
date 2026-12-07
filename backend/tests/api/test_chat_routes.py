@@ -1,5 +1,6 @@
-"""The chat and trip routes streaming sample runs (CHAT_REPLIES=samples, as the website's
-end-to-end tests run them). The real runs are tested in test_chat_run.py."""
+"""The chat and trip routes running the real workflow on the scripted model (CHAT_REPLIES=scripted,
+as the website's end-to-end tests run them: no model call, no Tavily call). The workflow's own
+states, on a scripted team, are tested in test_chat_run.py."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import chat as chat_routes
+from app.chat.run import run_chat
 from app.contract.chat import ChatEvent
 from app.main import create_app
 from app.settings import Settings
@@ -26,7 +28,8 @@ from app.trips.store import append_message, create_trip, load_trip
 pytestmark = pytest.mark.anyio
 
 EVENTS = TypeAdapter(ChatEvent)
-BODY = {"runId": "run-1", "message": {"id": "m-1", "content": "A week in Lisbon in May"}}
+FIRST = "Somewhere warm in May, about £800 for two, from Manchester"  # in the script
+BODY = {"runId": "run-1", "message": {"id": "m-1", "content": FIRST}}
 UNKNOWN = "A" * 22  # well formed, but no such trip
 
 
@@ -138,19 +141,22 @@ async def test_second_run_while_streaming_is_409(
     other_id = await create_trip(db_session)
     first_is_streaming = asyncio.Event()
     release = asyncio.Event()
+    real_run_chat = run_chat
 
-    async def hold() -> None:
-        first_is_streaming.set()
-        await release.wait()
+    async def held(*args: Any, **kwargs: Any) -> Any:
+        async for event in real_run_chat(*args, **kwargs):
+            first_is_streaming.set()
+            await release.wait()
+            yield event
 
-    monkeypatch.setattr(chat_routes, "between_events", hold)
+    monkeypatch.setattr(chat_routes, "run_chat", held)
     first = asyncio.create_task(db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY))
     await asyncio.wait_for(first_is_streaming.wait(), 5)
     second = await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
     assert second.status_code == 409
     assert second.headers["content-type"].startswith("application/problem+json")
     # Another trip is not blocked.
-    monkeypatch.setattr(chat_routes, "between_events", chat_routes.no_pause)
+    monkeypatch.setattr(chat_routes, "run_chat", real_run_chat)
     assert (await db_client.post(f"/v1/trips/{other_id}/chat", json=BODY)).status_code == 200
     release.set()
     assert (await first).status_code == 200
@@ -196,7 +202,8 @@ async def test_logs_and_spans_use_the_route_template(
     )
     trip_id = await create_trip(db_session)
     async with LifespanManager(app):
-        app.state.sessionmaker = async_sessionmaker(
+        # The budget's records go to the rolled-back test transaction too.
+        app.state.sessionmaker = app.state.budget_sessionmaker = async_sessionmaker(
             bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
         )
         transport = httpx.ASGITransport(app=app)
@@ -284,7 +291,11 @@ async def test_an_llm_error_on_a_trip_route_logs_and_shows_no_trip_id(
     assert trip_id not in out
 
 
-async def test_new_trip_chat_creates_and_saves_the_trip(db_client: httpx.AsyncClient) -> None:
+async def test_new_trip_message_streams_the_workflow_and_saves_the_trip(
+    db_client: httpx.AsyncClient,
+) -> None:
+    """The route runs the supervisor, the classifier and the brief agent (scripted answers). The
+    script has no nights for this message, so the brief asks for them."""
     response = await db_client.post("/v1/chat", json=BODY)
     events = parse(response.text)
     trip_id = events[0].thread_id
@@ -292,11 +303,14 @@ async def test_new_trip_chat_creates_and_saves_the_trip(db_client: httpx.AsyncCl
     assert events[0].run_id == "run-1"  # the body's runId is echoed
     assert events[-1].type == "RUN_FINISHED"
     assert (events[-1].thread_id, events[-1].run_id) == (trip_id, "run-1")
+    assert [e.name for e in events if e.type == "SUBAGENT_STARTED"] == ["classify", "brief"]
+    [created] = [e for e in events if e.type == "CUSTOM"]
+    assert created.value.trip_id == trip_id
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert [(m["role"], m["seq"]) for m in trip["messages"]] == [("traveller", 1), ("layover", 2)]
-    assert trip["messages"][0]["text"] == "A week in Lisbon in May"
-    assert trip["messages"][1]["text"].startswith("I read that as two adults, about")
-    assert [w["kind"] for w in trip["messages"][1]["widgets"]] == ["brief_summary"]
+    assert trip["messages"][0]["text"] == FIRST
+    assert trip["messages"][1]["text"] == "How many nights would you like to stay?"
+    assert trip["departure"]["codes"] == ["MAN"]
 
 
 async def test_trip_chat_appends_both_messages(
@@ -308,45 +322,73 @@ async def test_trip_chat_appends_both_messages(
     events = parse(response.text)
     assert (events[0].thread_id, events[0].run_id) == (trip_id, "run-1")
     assert (events[-1].thread_id, events[-1].run_id) == (trip_id, "run-1")
+    assert events[-1].type == "RUN_FINISHED"
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
-    assert trip["messages"][1]["text"] == "A week in Lisbon in May"
-    assert trip["messages"][2]["text"] == "Brief confirmed. Checking 3 places."
-    # A resend with the same message ID saves the traveller's message and its reply once (the
-    # reply is linked to the message's ID, as a real run's is).
+    assert trip["messages"][1]["text"] == FIRST
+    # A resend with the same message ID saves the traveller's message and its reply once.
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
     again = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert [m["role"] for m in again["messages"]] == ["traveller", "traveller", "layover"]
 
 
 async def test_a_run_error_saves_no_layover_message(
-    db_client: httpx.AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
-    monkeypatch.setattr(chat_routes, "TRIP_SAMPLE", "run-error")
+    """A message the script has no entry for ends the run with RUN_ERROR, and nothing is saved
+    for Layover."""
     trip_id = await create_trip(db_session)
-    response = await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
+    unscripted = {"runId": "run-1", "message": {"id": "m-9", "content": "Not in the script"}}
+    response = await db_client.post(f"/v1/trips/{trip_id}/chat", json=unscripted)
     assert parse(response.text)[-1].type == "RUN_ERROR"
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [m["role"] for m in trip["messages"]] == ["traveller"]
+
+
+async def test_a_missing_brief_entry_is_a_run_error_not_a_crash(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The classifier is scripted for this message but the brief agent is not. Its NotScripted
+    arrives wrapped in an ExceptionGroup (the MCP task group); the run still ends in RUN_ERROR,
+    without a hang or a saved reply, and the traveller's words stay out of the error."""
+    from app.llm.maf import scripted
+
+    real = scripted.load_script()
+    partial = {"classifier": real["classifier"], "brief": {}}
+    monkeypatch.setattr(scripted, "load_script", lambda: partial)
+    # The gateways are built on first use, after the patch.
+    app.state.agent_models._gateways.clear()
+    response = await asyncio.wait_for(db_client.post("/v1/chat", json=BODY), 30)
+    events = parse(response.text)
+    assert events[-1].type == "RUN_ERROR"
+    assert FIRST not in response.text
+    assert not [e for e in events if e.type == "RUN_FINISHED"]
+    # The trip was kept when the message was routed, but no Layover message is saved.
+    trip = (await db_client.get(f"/v1/trips/{events[0].thread_id}")).json()
     assert [m["role"] for m in trip["messages"]] == ["traveller"]
 
 
 async def test_no_transaction_is_open_while_streaming(
     db_client: httpx.AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The traveller's message is committed before the first event, and nothing is held open."""
+    """The traveller's message is committed before the model runs, the reply before the client
+    sees it, and nothing is held open between events."""
     trip_id = await create_trip(db_session)
     seen: list[int] = []
+    real_run_chat = run_chat
 
-    async def peek() -> None:
-        trip = await load_trip(db_session, trip_id)
-        assert trip is not None
-        seen.append(len(trip.messages))
+    async def peeking(*args: Any, **kwargs: Any) -> Any:
+        async for event in real_run_chat(*args, **kwargs):
+            yield event
+            trip = await load_trip(db_session, trip_id)
+            assert trip is not None
+            seen.append(len(trip.messages))
 
-    monkeypatch.setattr(chat_routes, "between_events", peek)
+    monkeypatch.setattr(chat_routes, "run_chat", peeking)
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
-    # The traveller's message only, until the reply is saved just before RUN_FINISHED.
     assert len(seen) > 2
-    assert set(seen[:-1]) == {1}
+    assert seen == sorted(seen)
+    assert seen[0] <= 1
     assert seen[-1] == 2
 
 
@@ -364,33 +406,58 @@ async def test_a_message_with_a_nul_character_is_a_422_problem(
         assert "Lisbon" not in response.text
 
 
-async def test_a_declined_sample_creates_no_trip(
+async def test_sample_names_are_ordinary_messages_now(
     db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
-    """Plan Task 11: the sample stub streams `declined` for the website's e2e, and keeps nothing."""
+    """ "sample: declined" is classified like any text: it is scripted to not_travel, so the run
+    answers with the polite no and keeps no trip."""
     body = {"runId": "run-1", "message": {"id": "m-1", "content": "sample: declined"}}
     events = parse((await db_client.post("/v1/chat", json=body)).text)
+    assert [e.name for e in events if e.type == "SUBAGENT_STARTED"] == ["classify", "decline"]
     assert not [e for e in events if e.type == "CUSTOM"]
     assert events[-1].type == "RUN_FINISHED"
     assert (await db_client.get(f"/v1/trips/{events[0].thread_id}")).status_code == 404
 
 
-async def test_a_new_trip_sample_announces_the_real_trip(db_client: httpx.AsyncClient) -> None:
-    events = parse((await db_client.post("/v1/chat", json=BODY)).text)
-    [created] = [e for e in events if e.type == "CUSTOM"]
-    assert created.value.trip_id == events[0].thread_id
-    assert (await db_client.get(f"/v1/trips/{created.value.trip_id}")).status_code == 200
-
-
-async def test_a_choices_sample_starts_its_trip_with_the_choices(
+async def test_scripted_web_question_shows_results_without_a_tavily_key(
+    app: FastAPI,
     db_client: httpx.AsyncClient,
 ) -> None:
-    """The e2e "which one?" journey starts its trip with this first message."""
-    body = {"runId": "run-1", "message": {"id": "m-1", "content": "sample: departure-choices"}}
+    """Scripted, the team always has a search, answered from the Tavily recording: results with the
+    Web search label and the run's retrieval date, and no Tavily call (the settings hold no key,
+    and a call would fail the test's blocked network)."""
+    from datetime import UTC, datetime
+
+    assert app.state.settings.tavily_api_key is None
+    assert app.state.team.search is not None  # scripted: always a search, as the app builds it
+    # The test's database is a rolled-back transaction, so the search's trip check reads it, as
+    # the running app's reads its own.
+    from dataclasses import replace
+
+    from app.main import SCRIPTED_SEARCH
+    from app.tools.query_check import WebSearch
+
+    search = WebSearch.with_fixture(app.state.sessionmaker, SCRIPTED_SEARCH)
+    app.state.team = replace(app.state.team, search=search)
+    body = {"runId": "run-1", "message": {"id": "m-1", "content": "How do I get around Lisbon?"}}
     events = parse((await db_client.post("/v1/chat", json=body)).text)
-    [created] = [e for e in events if e.type == "CUSTOM"]
-    assert created.value.trip_id == events[0].thread_id
-    assert [e.activity_type for e in events if e.type == "ACTIVITY_SNAPSHOT"] == ["choices"]
-    trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
-    assert [m["role"] for m in trip["messages"]] == ["traveller", "layover"]
-    assert [w["kind"] for w in trip["messages"][1]["widgets"]] == ["choices"]
+    assert events[-1].type == "RUN_FINISHED"
+    [snapshot] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert snapshot.activity_type == "web_results"
+    widget = snapshot.content
+    assert widget.state == "filled"
+    assert widget.results
+    [label] = widget.sources
+    assert label.status == "web_search"
+    assert label.captured_at is not None
+    assert label.captured_at.date() == datetime.now(UTC).date()
+    assert widget.retrieved_at == label.captured_at
+
+
+def test_chat_module_has_no_sample_code() -> None:
+    """The chat routes only run the workflow; the samples stay for the gallery's endpoints."""
+    for name in ("load_sample_chat", "NEW_TRIP_SAMPLE", "TRIP_SAMPLE", "_named_sample"):
+        assert not hasattr(chat_routes, name), name
+    import inspect
+
+    assert "contract.samples" not in inspect.getsource(chat_routes)

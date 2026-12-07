@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Chat
-         * @description Starts a new trip's first run and streams the events (server-sent events). A message about travel creates the trip (the `trip_created` event); a `not_travel` one creates nothing. With CHAT_REPLIES=samples it streams a sample run instead.
+         * @description Starts a new trip's first run and streams the events (server-sent events). A message about travel creates the trip (the `trip_created` event); a `not_travel` one creates nothing.
          */
         post: operations["chat_v1_chat_post"];
         delete?: never;
@@ -126,7 +126,7 @@ export interface paths {
         put?: never;
         /**
          * Trip Chat
-         * @description Sends a message to an existing trip and streams the events (server-sent events). The body's `threadId`, when given, must equal the path's `trip_id`. With CHAT_REPLIES=samples it streams a sample run instead.
+         * @description Sends a message to an existing trip and streams the events (server-sent events). The body's `threadId`, when given, must equal the path's `trip_id`.
          */
         post: operations["trip_chat_v1_trips__trip_id__chat_post"];
         delete?: never;
@@ -1290,7 +1290,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Chat is closed in production, or sample data is missing. */
+            /** @description Chat is closed in production. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1353,7 +1353,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Chat is closed in production, or sample data is missing. */
+            /** @description Chat is closed in production. */
             503: {
                 headers: {
                     [name: string]: unknown;

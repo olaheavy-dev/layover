@@ -13,6 +13,25 @@
       "clarifying_question": null,
       "search_places": [],
       "search_topic": null
+    },
+    "sample: declined": {
+      "intent": "not_travel",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    },
+    "How do I get around Lisbon?": {
+      "intent": "unsupported_travel",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": "Portugal"
+        }
+      ],
+      "search_topic": "public_transport"
     }
   },
   "brief": {

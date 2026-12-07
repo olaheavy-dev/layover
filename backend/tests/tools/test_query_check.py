@@ -152,3 +152,44 @@ def test_a_bound_trip_ends_with_its_block() -> None:
     with bind_trip("trip-a"):
         assert bound_trip() == "trip-a"
     assert bound_trip() is None
+
+
+def test_the_scripted_search_copy_matches_the_tavily_recording() -> None:
+    """The app reads a copy under src/app/data/ (it never reads the tests folder); a refreshed
+    recording must be copied over it."""
+    from app.main import SCRIPTED_SEARCH
+    from tests.recorded_check import RECORDED_DIR
+
+    recording = RECORDED_DIR / "tavily" / "lisbon-public-transport.json"
+    assert SCRIPTED_SEARCH.read_bytes() == recording.read_bytes()
+
+
+async def test_the_fixture_search_answers_from_the_recording_and_calls_no_one(
+    db_session: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    from app.main import SCRIPTED_SEARCH
+
+    trip_id = await a_trip(db_session, "How do I get around Lisbon?")
+    search = WebSearch.with_fixture(sessions, SCRIPTED_SEARCH)
+    transit = build_query([PlaceAsk(name="Lisbon", country="Portugal")], "public_transport")
+    assert isinstance(transit, SearchQuery)
+    before = datetime.now(UTC)
+    with bind_trip(trip_id):
+        answer = await search(transit)
+        other = await search(lisbon_taxis())
+    assert isinstance(answer, WebResults)
+    recorded = json.loads(SCRIPTED_SEARCH.read_text(encoding="utf-8"))["response"]["results"]
+    assert answer.state == "filled"
+    assert answer.results
+    assert {str(r.url) for r in answer.results} <= {r["url"] for r in recorded}
+    [label] = answer.sources
+    assert label.status == "web_search"
+    assert label.captured_at is not None
+    assert label.captured_at >= before
+    assert answer.retrieved_at == label.captured_at
+    # A query the recording did not answer gets no results, never another topic's.
+    assert isinstance(other, WebResults)
+    assert other.state == "empty"
+    assert other.results == []
+    # The bound-trip check still applies.
+    assert isinstance(await search(transit), SearchRefused)
