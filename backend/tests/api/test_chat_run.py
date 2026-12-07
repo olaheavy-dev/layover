@@ -4,16 +4,17 @@ tests/agents/). Real database, real routes, real graph."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import TypeAdapter
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
@@ -37,7 +38,7 @@ from app.settings import Settings
 from app.tools.airports import Found, find_departure
 from app.tools.query_check import WebSearch
 from app.tools.search_query import PlaceAsk, SearchQuery
-from app.trips.models import Trip
+from app.trips.models import Trip, TripMessage
 from app.trips.store import append_message, create_trip, save_brief
 
 pytestmark = pytest.mark.anyio
@@ -623,3 +624,155 @@ async def test_without_a_tavily_key_web_questions_get_i_cant_help(
     run error that every Try again would repeat (and pay a classifier call for)."""
     assert settings.tavily_api_key is None
     assert app.state.team.search is None
+
+
+# ---- #178: a retried first message rejoins its trip ----------------------------------------
+
+
+def trip_ids(events: list[Any]) -> list[str]:
+    return [e.value.trip_id for e in events if e.type == "CUSTOM" and e.name == "trip_created"]
+
+
+async def test_same_first_message_twice_gives_one_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    use(app, Scripted("plan_trip"))
+    before = await trips(db_session)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", "first-1"))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", "first-1"))).text)
+    assert len(trip_ids(first)) == 1
+    assert trip_ids(again) == trip_ids(first)  # the website learns the ID again
+    assert await trips(db_session) - before == 1
+
+
+async def test_same_id_other_text_gives_a_new_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    use(app, Scripted("plan_trip"))
+    before = await trips(db_session)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", "first-2"))).text)
+    other = parse((await db_client.post("/v1/chat", json=body("July please", "first-2"))).text)
+    assert trip_ids(other) != trip_ids(first)
+    assert await trips(db_session) - before == 2
+
+
+async def test_same_pair_after_15_minutes_gives_a_new_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    use(app, Scripted("plan_trip"))
+    first = parse((await db_client.post("/v1/chat", json=body("June please", "first-3"))).text)
+    await db_session.execute(
+        update(TripMessage)
+        .where(TripMessage.client_message_id == "first-3")
+        .values(created_at=datetime.now(UTC) - timedelta(minutes=16))
+    )
+    await db_session.commit()
+    again = parse((await db_client.post("/v1/chat", json=body("June please", "first-3"))).text)
+    assert trip_ids(again) != trip_ids(first)
+
+
+async def test_a_later_message_with_that_id_does_not_match(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Only a trip's first message (seq 1) can be rejoined."""
+    use(app, Scripted("plan_trip"))
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "hello", [], "other-1")
+    await append_message(db_session, trip_id, "traveller", "June please", [], "later-1")
+    await db_session.commit()
+    events = parse((await db_client.post("/v1/chat", json=body("June please", "later-1"))).text)
+    assert trip_ids(events)
+    assert trip_ids(events) != [trip_id]
+
+
+async def test_retried_declined_message_creates_no_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    script = Scripted("not_travel")
+    use(app, script)
+    before = await trips(db_session)
+    for _ in range(2):
+        events = parse((await db_client.post("/v1/chat", json=body("Shares?", "declined-1"))).text)
+        assert not trip_ids(events)
+    assert script.calls == ["classify", "classify"]  # classified again, as before
+    assert await trips(db_session) == before
+
+
+async def test_retry_after_the_reply_was_saved_replays_it_with_no_model_call(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", "replay-1"))).text)
+    calls = list(script.calls)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", "replay-1"))).text)
+    assert script.calls == calls  # no classifier or brief call on the retry
+    assert trip_ids(again) == trip_ids(first)
+    assert said(again) == said(first)
+    assert again[-1].type == "RUN_FINISHED"
+
+
+async def test_retry_during_the_first_run_waits_then_joins(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    gate, entered = asyncio.Event(), asyncio.Event()
+    team: Team = script.team()
+    inner = team.classify
+
+    async def slow(text: str, history: Sequence[TurnSummary]) -> Classified:
+        entered.set()
+        await gate.wait()
+        return await inner(text, history)
+
+    app.state.team = replace(team, classify=slow)
+    before = await trips(db_session)
+
+    async def post() -> httpx.Response:
+        return await db_client.post("/v1/chat", json=body("June please", "during-1"))
+
+    first = asyncio.create_task(post())
+    await entered.wait()
+    retry = asyncio.create_task(post())
+    await asyncio.sleep(0.3)
+    assert not retry.done()  # waiting for the first run's lock
+    gate.set()
+    first_events = parse((await first).text)
+    retry_events = parse((await retry).text)
+    assert trip_ids(retry_events) == trip_ids(first_events) != []
+    assert await trips(db_session) - before == 1
+
+
+async def test_retry_past_ten_seconds_gets_busy(
+    app: FastAPI,
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.3)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    gate, entered = asyncio.Event(), asyncio.Event()
+    team: Team = script.team()
+    inner = team.classify
+
+    async def slow(text: str, history: Sequence[TurnSummary]) -> Classified:
+        entered.set()
+        await gate.wait()
+        return await inner(text, history)
+
+    app.state.team = replace(team, classify=slow)
+    before = await trips(db_session)
+
+    async def post() -> httpx.Response:
+        return await db_client.post("/v1/chat", json=body("June please", "busy-1"))
+
+    first = asyncio.create_task(post())
+    await entered.wait()
+    busy = await post()
+    assert busy.status_code == 409
+    assert busy.json()["detail"] == "This trip already has a run in progress."
+    gate.set()
+    await first
+    assert await trips(db_session) - before == 1

@@ -19,6 +19,7 @@ What a run saves, and when, is in app/chat/run.py.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
@@ -26,12 +27,13 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
 from app.api.trips import TripId
+from app.chat.first_lock import FirstMessageLock, take_first_message_lock
 from app.chat.run import run_chat
 from app.chat.runs import RunInProgress, RunLease, acquire_run
 from app.chat.sse import MEDIA_TYPE, encode_event
 from app.contract.chat import ChatInput
 from app.problems import Problem
-from app.trips.store import load_trip, new_trip_id
+from app.trips.store import find_retried_trip, load_trip, new_trip_id
 
 router = APIRouter(tags=["chat"])
 
@@ -58,18 +60,37 @@ async def _gate(request: Request) -> None:
 Gate = Annotated[None, Depends(_gate)]
 
 
-def _streaming(body: AsyncIterator[bytes], lease: RunLease | None) -> StreamingResponse:
-    # The background task lets go of the trip even if the stream was never read.
+class Hold:
+    """What a run holds: its trip's lease and, for a first message, the retry lock. `release` is
+    safe to call more than once."""
+
+    def __init__(self, lease: RunLease, lock: FirstMessageLock | None = None) -> None:
+        self._lease = lease
+        self._lock = lock
+
+    async def release(self) -> None:
+        self._lease.release()
+        if self._lock is not None:
+            await self._lock.release()
+
+
+def _streaming(body: AsyncIterator[bytes], hold: Hold) -> StreamingResponse:
+    # The background task lets go even if the stream was never read.
     return StreamingResponse(
         body,
         media_type=MEDIA_TYPE,
         headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
-        background=BackgroundTask(lease.release) if lease else None,
+        background=BackgroundTask(hold.release),
     )
 
 
 async def _agent_stream(
-    request: Request, lease: RunLease, trip_id: str | None, body: ChatInput, new_id: str | None
+    request: Request,
+    hold: Hold,
+    trip_id: str | None,
+    body: ChatInput,
+    new_id: str | None,
+    rejoin: bool = False,
 ) -> AsyncIterator[bytes]:
     try:
         async for event in run_chat(
@@ -79,10 +100,11 @@ async def _agent_stream(
             body.message,
             body.run_id,
             new_id=new_id,
+            rejoin=rejoin,
         ):
             yield encode_event(event)
     finally:
-        lease.release()
+        await hold.release()
 
 
 @router.post(
@@ -96,9 +118,30 @@ async def _agent_stream(
     ),
 )
 async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
-    trip_id = new_trip_id()
-    lease = acquire_run(trip_id)
-    return _streaming(_agent_stream(request, lease, None, body, trip_id), lease)
+    # The lock is taken before the classifier runs, because the trip exists only after it answers
+    # (#178): a retry of this message waits here, then finds the trip.
+    try:
+        lock = await take_first_message_lock(request.app.state.engine, body.message.id)
+    except RunInProgress as exc:
+        raise Problem(409, detail="This trip already has a run in progress.") from exc
+    lease: RunLease | None = None
+    try:
+        async with request.app.state.sessionmaker() as session:
+            existing = await find_retried_trip(
+                session, body.message.id, body.message.content, datetime.now(UTC)
+            )
+        trip_id = existing or new_trip_id()
+        try:
+            lease = acquire_run(trip_id)
+        except RunInProgress as exc:
+            raise Problem(409, detail="This trip already has a run in progress.") from exc
+    except BaseException:
+        await lock.release()
+        raise
+    hold = Hold(lease, lock)
+    if existing:
+        return _streaming(_agent_stream(request, hold, existing, body, None, rejoin=True), hold)
+    return _streaming(_agent_stream(request, hold, None, body, trip_id), hold)
 
 
 @router.post(
@@ -125,4 +168,5 @@ async def trip_chat(
         lease = acquire_run(trip_id)
     except RunInProgress as exc:
         raise Problem(409, detail="This trip already has a run in progress.") from exc
-    return _streaming(_agent_stream(request, lease, trip_id, body, None), lease)
+    hold = Hold(lease)
+    return _streaming(_agent_stream(request, hold, trip_id, body, None), hold)

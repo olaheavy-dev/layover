@@ -212,3 +212,22 @@ async def test_a_reply_is_found_by_its_message_id_not_its_position(
     assert trip is not None
     assert [m.text for m in trip.messages].count("Reply to A") == 1
     assert "Reply to A again" not in [m.text for m in trip.messages]
+
+
+async def test_find_retried_trip_matches_id_text_first_message_and_window(
+    db_session: AsyncSession,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.trips.store import find_retried_trip
+
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "June please", [], "find-1")
+    await append_message(db_session, trip_id, "traveller", "second", [], "find-2")
+    await db_session.commit()
+    now = datetime.now(UTC)
+    assert await find_retried_trip(db_session, "find-1", "June please", now) == trip_id
+    assert await find_retried_trip(db_session, "find-1", "July please", now) is None
+    assert await find_retried_trip(db_session, "find-2", "second", now) is None  # seq 2
+    later = now + timedelta(minutes=15, seconds=1)  # Working: 15 min + 1 s is past the window
+    assert await find_retried_trip(db_session, "find-1", "June please", later) is None
