@@ -904,3 +904,23 @@ async def test_a_hanging_unlock_is_given_up_and_the_connection_dropped(
     with anyio.fail_after(3):
         await lock.release()
     assert steps == ["invalidate", "close"]
+
+
+async def test_the_connection_is_closed_even_if_invalidating_it_fails() -> None:
+    steps: list[str] = []
+
+    class Failing:
+        async def execute(self, *args: Any, **kwargs: Any) -> None:
+            return None
+
+        async def invalidate(self) -> None:
+            steps.append("invalidate")
+            raise RuntimeError("invalidate failed")
+
+        async def close(self) -> None:
+            steps.append("close")
+
+    lock = FirstMessageLock(Failing(), 1)  # type: ignore[arg-type]
+    with anyio.fail_after(3):
+        await lock.release()  # must not raise
+    assert steps == ["invalidate", "close"]

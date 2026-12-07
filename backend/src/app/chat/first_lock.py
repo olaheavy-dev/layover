@@ -69,8 +69,12 @@ class FirstMessageLock:
             finally:
                 # Closing the socket drops the lock, so these run even when the unlock timed out.
                 for step in (conn.invalidate, conn.close):
-                    with anyio.move_on_after(UNLOCK_SECONDS):
-                        await step()
+                    # Each step on its own, so a failed invalidate never skips the close.
+                    try:
+                        with anyio.move_on_after(UNLOCK_SECONDS):
+                            await step()
+                    except Exception as exc:
+                        log.warning("first_message_close_failed", error=type(exc).__name__)
 
 
 async def take_first_message_lock(engine: AsyncEngine, client_message_id: str) -> FirstMessageLock:
