@@ -11,8 +11,8 @@ lives only as long as a transaction, and no transaction may stay open across a m
 (.claude/rules/fastapi.md). So the lock is `pg_advisory_lock`-style (session level) on a connection
 of its own, in AUTOCOMMIT mode (no transaction is ever open on it), released in `release`. The
 wait polls `pg_try_advisory_lock` rather than blocking in the database, so a cancelled request
-leaves no query hanging. If the unlock fails, the connection is invalidated, which closes it and so
-drops the lock.
+leaves no query hanging. The connection is never returned to the pool: it is always invalidated and
+closed (`_drop`), which drops the lock even if the unlock did not run.
 """
 
 from __future__ import annotations
@@ -44,6 +44,22 @@ def lock_key(client_message_id: str) -> int:
     return int.from_bytes(digest[:8], "big", signed=True)
 
 
+async def _drop(conn: AsyncConnection) -> None:
+    """Invalidate, then close, the lock connection, so Postgres drops any lock it holds. Each step
+    on its own, bounded by `UNLOCK_SECONDS`, so a failed or hung invalidate never skips the close.
+    Never raises; a failure or a timeout is logged by the step and error type only. Callers shield
+    it from cancellation."""
+    for name, step in (("invalidate", conn.invalidate), ("close", conn.close)):
+        try:
+            with anyio.move_on_after(UNLOCK_SECONDS) as scope:
+                await step()
+        except Exception as exc:
+            log.warning("first_message_close_failed", step=name, error=type(exc).__name__)
+        else:
+            if scope.cancelled_caught:
+                log.warning("first_message_close_timed_out", step=name)
+
+
 class FirstMessageLock:
     """The held lock. `release` is safe to call more than once."""
 
@@ -67,14 +83,8 @@ class FirstMessageLock:
             except BaseException as exc:
                 log.warning("first_message_unlock_failed", error=type(exc).__name__)
             finally:
-                # Closing the socket drops the lock, so these run even when the unlock timed out.
-                for step in (conn.invalidate, conn.close):
-                    # Each step on its own, so a failed invalidate never skips the close.
-                    try:
-                        with anyio.move_on_after(UNLOCK_SECONDS):
-                            await step()
-                    except Exception as exc:
-                        log.warning("first_message_close_failed", error=type(exc).__name__)
+                # Closing the socket drops the lock, so this runs even when the unlock timed out.
+                await _drop(conn)
 
 
 async def take_first_message_lock(engine: AsyncEngine, client_message_id: str) -> FirstMessageLock:
@@ -92,7 +102,7 @@ async def take_first_message_lock(engine: AsyncEngine, client_message_id: str) -
                 raise RunInProgress(client_message_id)
             await asyncio.sleep(POLL_SECONDS)
     except BaseException:
+        # `_drop` never raises, so the original RunInProgress or cancellation goes on unchanged.
         with anyio.CancelScope(shield=True):
-            await conn.invalidate()
-            await conn.close()
+            await _drop(conn)
         raise

@@ -29,7 +29,7 @@ from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.first_lock import FirstMessageLock, take_first_message_lock
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
-from app.chat.runs import acquire_run
+from app.chat.runs import RunInProgress, acquire_run
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
@@ -923,4 +923,56 @@ async def test_the_connection_is_closed_even_if_invalidating_it_fails() -> None:
     lock = FirstMessageLock(Failing(), 1)  # type: ignore[arg-type]
     with anyio.fail_after(3):
         await lock.release()  # must not raise
+    assert steps == ["invalidate", "close"]
+
+
+class _BusyConn:
+    """A fake lock connection that never gets the lock, for the acquire path's clean-up."""
+
+    def __init__(self, steps: list[str], invalidate: str) -> None:
+        self.steps = steps
+        self.mode = invalidate
+
+    async def execution_options(self, **kwargs: Any) -> _BusyConn:
+        return self
+
+    async def scalar(self, *args: Any, **kwargs: Any) -> bool:
+        return False
+
+    async def invalidate(self) -> None:
+        self.steps.append("invalidate")
+        if self.mode == "raise":
+            raise RuntimeError("invalidate failed")
+        if self.mode == "hang":
+            await asyncio.Event().wait()
+
+    async def close(self) -> None:
+        self.steps.append("close")
+
+
+def _busy_engine(steps: list[str], invalidate: str) -> Any:
+    async def connect() -> _BusyConn:
+        return _BusyConn(steps, invalidate)
+
+    return SimpleNamespace(connect=connect)
+
+
+async def test_a_failed_invalidate_while_taking_the_lock_still_closes_and_reports_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.0)
+    steps: list[str] = []
+    with anyio.fail_after(3), pytest.raises(RunInProgress):
+        await take_first_message_lock(_busy_engine(steps, "raise"), "busy-raise")
+    assert steps == ["invalidate", "close"]
+
+
+async def test_a_hanging_invalidate_while_taking_the_lock_is_given_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr("app.chat.first_lock.UNLOCK_SECONDS", 0.2)
+    steps: list[str] = []
+    with anyio.fail_after(3), pytest.raises(RunInProgress):
+        await take_first_message_lock(_busy_engine(steps, "hang"), "busy-hang")
     assert steps == ["invalidate", "close"]
