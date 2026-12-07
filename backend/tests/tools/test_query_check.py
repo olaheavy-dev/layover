@@ -176,7 +176,6 @@ async def test_the_fixture_search_answers_from_the_recording_and_calls_no_one(
     before = datetime.now(UTC)
     with bind_trip(trip_id):
         answer = await search(transit)
-        other = await search(lisbon_taxis())
     assert isinstance(answer, WebResults)
     recorded = json.loads(SCRIPTED_SEARCH.read_text(encoding="utf-8"))["response"]["results"]
     assert answer.state == "filled"
@@ -187,9 +186,16 @@ async def test_the_fixture_search_answers_from_the_recording_and_calls_no_one(
     assert label.captured_at is not None
     assert label.captured_at >= before
     assert answer.retrieved_at == label.captured_at
-    # A query the recording did not answer gets no results, never another topic's.
+    # One recording stands in for every built query (the evaluations ask about many places and
+    # topics): a different query gets the recorded results, labelled with its own question.
+    porto = build_query([PlaceAsk(name="Porto", country="Portugal")], "taxis")
+    assert isinstance(porto, SearchQuery)
+    with bind_trip(trip_id):
+        other = await search(porto)
     assert isinstance(other, WebResults)
-    assert other.state == "empty"
-    assert other.results == []
+    assert other.state == "filled"
+    assert [str(r.url) for r in other.results] == [str(r.url) for r in answer.results]
+    assert other.question == porto.label != answer.question
+    assert other.sources[0].status == "web_search"
     # The bound-trip check still applies.
     assert isinstance(await search(transit), SearchRefused)

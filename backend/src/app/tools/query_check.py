@@ -92,14 +92,16 @@ class WebSearch:
     ) -> WebSearch:
         """A search for the scripted mode (CHAT_REPLIES=scripted): it answers from a recorded Tavily
         reply and calls no one. The widget is built as a real search's is, labelled Web search with
-        the retrieval date of this run. Only the query the recording answered gets its results;
-        any other query gets `empty`, never another place's results."""
+        the retrieval date of this run.
+
+        The one recording stands in for every built query, because the evaluations ask about many
+        places and topics and score the built query, not the result text. The widget's `question`
+        is still the built query's own label, so nothing claims the results are about another
+        place. For scripted mode and evaluations only: production refuses scripted mode
+        (`Settings`), so no traveller is ever shown these results."""
         recording = json.loads(recording_path.read_text(encoding="utf-8"))
-        recorded_text = recording["request"]["json"]["query"]
 
         async def recorded(query: SearchQuery) -> WebResults:
-            if query.text != recorded_text:
-                return results_widget(query.label, {}, datetime.now(UTC))
             return results_widget(query.label, recording["response"], datetime.now(UTC))
 
         return cls(sessions, recorded)
