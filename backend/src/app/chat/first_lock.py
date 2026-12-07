@@ -32,6 +32,10 @@ log = structlog.get_logger()
 
 LOCK_WAIT_SECONDS = 10.0
 POLL_SECONDS = 0.05
+# The longest the unlock, the invalidate and the close may each take. A half-open socket can leave
+# any of them waiting for ever; the release is shielded from cancellation, so without a bound it
+# would pin the run slot and the connection.
+UNLOCK_SECONDS = 5.0
 
 
 def lock_key(client_message_id: str) -> int:
@@ -58,14 +62,15 @@ class FirstMessageLock:
             return
         with anyio.CancelScope(shield=True):
             try:
-                await conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": self._key})
+                with anyio.fail_after(UNLOCK_SECONDS):
+                    await conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": self._key})
             except BaseException as exc:
                 log.warning("first_message_unlock_failed", error=type(exc).__name__)
             finally:
-                try:
-                    await conn.invalidate()
-                finally:
-                    await conn.close()
+                # Closing the socket drops the lock, so these run even when the unlock timed out.
+                for step in (conn.invalidate, conn.close):
+                    with anyio.move_on_after(UNLOCK_SECONDS):
+                        await step()
 
 
 async def take_first_message_lock(engine: AsyncEngine, client_message_id: str) -> FirstMessageLock:

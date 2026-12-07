@@ -27,7 +27,7 @@ from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Team
 from app.api.chat import Hold, _agent_stream
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
-from app.chat.first_lock import take_first_message_lock
+from app.chat.first_lock import FirstMessageLock, take_first_message_lock
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
 from app.chat.runs import acquire_run
 from app.contract.chat import (
@@ -880,3 +880,27 @@ async def test_the_lock_is_free_after_the_request_is_cancelled_mid_run(
     assert unlocked == [True]  # the unlock ran to the end, not cancelled with the stream
     app.state.team = team
     await a_retry_gets_in_at_once(db_client, monkeypatch, "free-c")
+
+
+async def test_a_hanging_unlock_is_given_up_and_the_connection_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A half-open socket can leave `pg_advisory_unlock` waiting for ever: release must return
+    within its bound, and the connection must still be invalidated and closed."""
+    monkeypatch.setattr("app.chat.first_lock.UNLOCK_SECONDS", 0.2)
+    steps: list[str] = []
+
+    class Hanging:
+        async def execute(self, *args: Any, **kwargs: Any) -> None:
+            await asyncio.Event().wait()
+
+        async def invalidate(self) -> None:
+            steps.append("invalidate")
+
+        async def close(self) -> None:
+            steps.append("close")
+
+    lock = FirstMessageLock(Hanging(), 1)  # type: ignore[arg-type]
+    with anyio.fail_after(3):
+        await lock.release()
+    assert steps == ["invalidate", "close"]
