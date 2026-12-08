@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 8 Dec 2026: decision 0021 (#233, unattended batches may build two tickets at once) is written on `docs/batches-two-in-parallel` and going to review, and PR E3 (#221) is built on `feat/pr-e3-trace` and going to review: tests prove one chat message gives one trace (request, agent steps, model calls, database queries, no message text) and that the local setup exports only to the local OTLP endpoint; no product code changed. Earlier on 8 Dec 2026: E2 (#220, #213) merged in #228, with the first step 2 evaluation report; its follow-ups #227 and #226 merged in #230. Next: the step 2 gate, which reruns the evaluations.
+Last updated: 8 Dec 2026: decision 0021 (#233, unattended batches may build two tickets at once) is written on `docs/batches-two-in-parallel` and going to review. The step 2 gate (#232) is in progress on `chore/build-2-gate`. PR E3 (#221) merged in #231: tests prove one chat message gives one trace (request, agent steps, model calls, database queries, no message text) and that the local setup exports only to the local OTLP endpoint; no product code changed. Earlier on 8 Dec 2026: E2 (#220, #213) merged in #228, with the first step 2 evaluation report; its follow-ups #227 and #226 merged in #230. Next: the step 2 gate, which reruns the evaluations.
 
 ## Stage
 
