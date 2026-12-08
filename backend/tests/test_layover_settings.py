@@ -92,7 +92,16 @@ def test_samples_is_rejected() -> None:
 
 def test_agent_design_is_the_team_unless_asked() -> None:
     assert Settings(_env_file=None).agent_design == "team"
-    assert Settings(_env_file=None, agent_design="baseline").agent_design == "baseline"
+    settings = Settings(_env_file=None, agent_design="baseline", chat_replies="agents")
+    assert settings.agent_design == "baseline"
+
+
+def test_baseline_with_scripted_replies_is_refused() -> None:
+    """The scripted replies have no entries for the baseline: every message would fail."""
+    with pytest.raises(ValueError, match="CHAT_REPLIES=agents"):
+        Settings(_env_file=None, agent_design="baseline", chat_replies="scripted")
+    with pytest.raises(ValueError, match="CHAT_REPLIES=agents"):  # unset means scripted here
+        Settings(_env_file=None, agent_design="baseline", app_env="test")
 
 
 def test_production_refuses_baseline() -> None:

@@ -105,7 +105,7 @@ class Settings(BaseSettings):
     chat_replies: Literal["agents", "scripted"] | None = None
     # Which design answers a chat message: "team" (the supervisor and its agents) or "baseline" (one
     # agent with the same tools, app/agents/baseline.py), which only the evaluations set so the two
-    # can be compared (decision 0012). Production refuses "baseline".
+    # can be compared (decision 0012). Production refuses "baseline"; so does CHAT_REPLIES=scripted.
     agent_design: Literal["team", "baseline"] = "team"
     # The web-search step's key (Tavily); without it the step is unavailable.
     tavily_api_key: SecretStr | None = None
@@ -206,6 +206,17 @@ class Settings(BaseSettings):
             problems.append("AGENT_DESIGN=baseline is for the evaluations only")
         if problems:
             raise ValueError("production settings: " + "; ".join(problems))
+        return self
+
+    @model_validator(mode="after")
+    def baseline_needs_real_replies(self) -> Settings:
+        """The scripted replies hold no entry for the baseline's agent, so every message would
+        fail. Refuse the pair at start-up instead."""
+        if self.agent_design == "baseline" and self.chat_mode == "scripted":
+            raise ValueError(
+                "AGENT_DESIGN=baseline needs CHAT_REPLIES=agents: the scripted replies have no "
+                "entries for the baseline. Set CHAT_REPLIES=agents (it makes paid model calls)."
+            )
         return self
 
     @property
