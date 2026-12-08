@@ -39,6 +39,14 @@ LoadTrip = Callable[[str], Awaitable[StoredTrip | None]]
 
 BACKEND = Path(__file__).resolve().parents[3]
 
+# Every throwaway container carries this label, so a leftover (a killed run runs no clean-up) can
+# be found: `docker ps --filter label=layover-eval=1`.
+EVAL_LABEL = "layover-eval=1"
+LEFTOVERS_HELP = (
+    "If a run was killed, its database container may still run. Find it with "
+    f"`docker ps --filter label={EVAL_LABEL}` and remove it with `docker rm -f <container>`."
+)
+
 
 @dataclass(frozen=True)
 class Driven:
@@ -129,6 +137,13 @@ def _run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         ) from None
 
 
+def alembic_env(url: str) -> dict[str, str]:
+    """The environment for `alembic upgrade`: only what it needs to start. No API key goes in, and
+    an empty `ENV_FILE` stops it reading the developer's settings file."""
+    keep = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}
+    return {**keep, "DATABASE_URL": url, "ENV_FILE": ""}
+
+
 @contextmanager
 def throwaway_database() -> Iterator[str]:
     """A PostgreSQL container on a free port with no volume, migrated, as
@@ -138,7 +153,7 @@ def throwaway_database() -> Iterator[str]:
         line.split("image:", 1)[1].strip() for line in compose.splitlines() if "image:" in line
     )
     start = [
-        "docker", "run", "--detach", "--rm", "--shm-size", "256m",
+        "docker", "run", "--detach", "--rm", "--shm-size", "256m", "--label", EVAL_LABEL,
         "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=app", "-e", "POSTGRES_DB=app",
         "--publish", "127.0.0.1::5432", image,
     ]  # fmt: skip
@@ -158,14 +173,19 @@ def throwaway_database() -> Iterator[str]:
         else:
             raise ThrowawayDatabaseError("PostgreSQL did not become ready in 60 s")
         url = f"postgresql+psycopg://app:app@127.0.0.1:{port}/app"
-        env = {**os.environ, "DATABASE_URL": url}
+        env = alembic_env(url)
         _run([sys.executable, "-m", "alembic", "upgrade", "heads"], cwd=BACKEND, env=env)
         yield url
     finally:
-        subprocess.run(  # noqa: S603
+        stopped = subprocess.run(  # noqa: S603
             ["docker", "stop", "--time", "1", container],  # noqa: S607
             capture_output=True, check=False,
         )  # fmt: skip
+        if stopped.returncode != 0:
+            print(
+                f"Could not stop the throwaway database container {container}. "
+                f"Remove it with: docker rm -f {container}"
+            )
 
 
 def pass_settings(url: str, model: str, design: str, limit_usd: Any) -> Any:
@@ -175,8 +195,14 @@ def pass_settings(url: str, model: str, design: str, limit_usd: Any) -> Any:
 
     from app.settings import Settings
 
+    # `_env_file=None`: a developer's settings file must not change the paid run. Redaction and
+    # sensitive-data capture are pinned to the production values, and the per-user cap is off.
     return Settings(
+        _env_file=None,
         database_url=SecretStr(url),
+        llm_redaction="on",
+        enable_sensitive_data=False,
+        llm_user_daily_budget_usd=None,
         chat_replies="agents",
         agent_design=design,
         classifier_model=model,
@@ -297,7 +323,7 @@ class RealDriver:
 
     async def __call__(self, job: Job) -> TripRun:
         from app.chat.run import run_chat
-        from app.evals.step2 import TripRun
+        from app.evals.step2 import TripFailed, TripRun
         from app.llm.core.budget import LlmCall
         from app.trips.store import load_trip
 
@@ -315,7 +341,17 @@ class RealDriver:
 
         before = self.refusals
         started = time.perf_counter()
-        driven = await drive_script(chat, load, job.script)
+        try:
+            driven = await drive_script(chat, load, job.script)
+        except Exception as error:
+            # The trip may have made (and been billed for) calls before it failed: read them, so
+            # the report's cost and call counts still include them.
+            try:
+                async with sessions() as session:
+                    spent_rows = await _new_calls(session, self._seen, LlmCall)
+            except Exception:
+                spent_rows = []
+            raise TripFailed(job, spent_rows, error) from error
         seconds = time.perf_counter() - started
         async with sessions() as session:
             rows = await _new_calls(session, self._seen, LlmCall)
@@ -361,6 +397,7 @@ async def _new_calls(session: AsyncSession, seen: set[Any], model: Any) -> list[
 
 
 __all__ = [
+    "LEFTOVERS_HELP",
     "ChatFn",
     "Driven",
     "LoadTrip",

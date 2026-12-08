@@ -1,9 +1,14 @@
 """Run the evaluation cases: `python -m app.evals.runner [--case ID | --report PATH]`.
 
-Prints one line per case (`PASS`, `SCHEMA PASS (full case needs step N)`, `FAIL` or
-`NOT RUN (needs step N)`) and a total; exits 1 on any `FAIL`. In step 1 only the schema part of
-WIDGET-01 to WIDGET-20 runs, and it reports `SCHEMA PASS`, never `PASS`: the case's other rules
-(labels, "Not known", never "safe") are not checked yet. There are no model calls.
+Prints one line per case (`PASS`, `SCHEMA PASS (full case needs step N)`, `FAIL`,
+`NOT RUN (needs step N)`, or `BUILT (run with --step 2)` for a case whose check exists) and a
+total; exits 1 on any `FAIL`. Without `--step`, only the schema part of WIDGET-01 to WIDGET-20
+runs, and it reports `SCHEMA PASS`, never `PASS`: the case's other rules (labels, "Not known",
+never "safe") are not checked here. There are no model calls without `--step`.
+
+The built cases (the step 2 evaluations: trips on the real models, the team against the
+baseline) run with `--step 2`, or `make eval-step2`. That spends money, so it needs
+`--already-spent-usd`, and exits non-zero when the run stopped before the end.
 
 `--report PATH` also writes a Markdown baseline (quality, speed in milliseconds, tokens, trip set)
 to PATH, for the build gates.
@@ -58,6 +63,8 @@ class Result:
     step: int | None = None
 
     def line(self) -> str:
+        if self.outcome is Outcome.NOT_RUN and self.case.status == "built":
+            return "BUILT (run with --step 2, make eval-step2)"
         if self.outcome is Outcome.NOT_RUN:
             return f"NOT RUN (needs step {self.step})"
         if self.outcome is Outcome.SCHEMA_PASS:
@@ -191,6 +198,32 @@ def render_report(results: list[Result], info: ReportInfo) -> str:
     return "\n".join(lines) + "\n"
 
 
+def report_status(text: str) -> str:
+    """The word after `Status:` in a step 2 report ("" when there is none)."""
+    for line in text.splitlines():
+        if line.startswith("Status:"):
+            return line.removeprefix("Status:").split("(")[0].strip()
+    return ""
+
+
+def write_step2_report(path: Path, text: str) -> Path:
+    """Write the step 2 report. A run that stopped in the trial never overwrites an earlier report
+    whose status is `complete` or `partial`: it goes next to it, as `<name>.not-run<suffix>`."""
+    target = path
+    if report_status(text) == "not run" and path.exists():
+        earlier = report_status(path.read_text(encoding="utf-8"))
+        if earlier in ("complete", "partial"):
+            target = path.with_name(f"{path.stem}.not-run{path.suffix}")
+            print(
+                f"The earlier report ({earlier}) was kept. This run stopped in the trial, so its "
+                f"report is written next to it: {shown_path(target)}"
+            )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    print(f"Report written: {shown_path(target)}")
+    return target
+
+
 def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     if args.step != 2 or args.case:
         parser.error("--step takes 2, and not --case")
@@ -200,7 +233,7 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
     from app.evals.checks import CHECKS
     from app.settings import Settings
 
-    settings = Settings()
+    settings = Settings(_env_file=None)  # the paid run never reads a developer's settings file
     cases = [
         c.case_id for c in parse_cases(CASES_MD) if c.status == "built" and c.case_id in CHECKS
     ]
@@ -231,9 +264,7 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
 
     def write_report(text: str) -> None:
         if args.report:
-            args.report.parent.mkdir(parents=True, exist_ok=True)
-            args.report.write_text(text, encoding="utf-8")
-            print(f"Report written: {shown}")
+            write_step2_report(args.report, text)
 
     return asyncio.run(
         step2.run_real(
@@ -249,7 +280,12 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.evals.runner")
+    from app.evals.trips import LEFTOVERS_HELP
+
+    parser = argparse.ArgumentParser(
+        prog="python -m app.evals.runner",
+        epilog=LEFTOVERS_HELP,
+    )
     parser.add_argument("--case", help="run one case by ID, for example WIDGET-03")
     parser.add_argument("--report", type=Path, help="also write a Markdown report to this path")
     parser.add_argument("--step", type=int, help="2: run the step 2 trips on the real models")
@@ -265,7 +301,8 @@ def main(argv: list[str] | None = None) -> int:
         type=Decimal,
         default=None,
         help="step 2: this run's monthly limit (default: the llm_monthly_budget_usd setting). "
-        "Only the owner raises it.",
+        "Only the owner raises it. The owner's approval is given in conversation, so no check can "
+        "enforce this rule; the gateway's own monthly limit is the hard stop.",
     )
     args = parser.parse_args(argv)
     if args.step is not None:
@@ -293,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
             commit=current_commit(),
             command=report_command(args.report),
             seconds=seconds,
-            # No case runs a trip or a model until build step 2.
+            # This path runs no trip and no model: the built cases run with --step 2.
             model_calls=0,
             trips_run=0,
             scripts_on_disk=len(list((REPO_ROOT / "evals" / "travellers").glob("*.json"))),

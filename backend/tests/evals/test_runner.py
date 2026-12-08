@@ -180,11 +180,17 @@ async def test_partial_report_names_the_missing_runs() -> None:
     outcome, _ = await go(plan, driver)
     assert outcome.status == "partial"
     assert len(outcome.results) == 3
-    assert len(outcome.missing) == 12 - 3
+    # 12 jobs: 3 scored, the 4th was refused (it has its own heading), 8 never ran.
+    assert len(outcome.missing) == 12 - 3 - 1
     text = render_report(outcome, date="D", commit="C", command="X")
     assert "Status: partial" in text
+    refused_part, not_run_part = text.split("## Not run")
+    assert "## Refused (partly ran)" in refused_part
+    refused_job = outcome.refused[0].job
+    assert refused_job.label() in refused_part
+    assert refused_job.label() not in not_run_part
     first = outcome.missing[0]
-    assert f"`{first.case_id}` {first.design} {first.model} run {first.run_index + 1}" in text
+    assert first.label() in not_run_part
 
 
 async def test_model_calls_and_trips_run_are_counted() -> None:
@@ -872,3 +878,381 @@ def test_the_help_says_the_spend_is_this_utc_months_and_a_new_month_starts_on_th
     line = next(ln for ln in makefile.splitlines() if ln.startswith("eval-step2:"))
     for words in ("this calendar month", "UTC", "1st"):
         assert words in line
+
+
+# ---- Fix wave: the whole-branch review ----
+
+
+def three_scripts_plan() -> Any:
+    """BRIEF-04 has two scripts (a, b); INTENT-02 has one. One model, one design, 3 runs."""
+    return build_plan(
+        {
+            "BRIEF-04": [("brief-04-a.json", OK), ("brief-04-b.json", OK)],
+            "INTENT-02": [("intent-02-a.json", OK)],
+        },
+        models=(HAIKU,),
+        designs=("team",),
+        runs=3,
+    )
+
+
+def test_a_case_stopped_after_its_first_script_is_not_reported_as_passing() -> None:
+    """Review P1: scripts come from the plan. BRIEF-04's job order is script a (runs 1 to 3), then
+    script b (runs 1 to 3). Stopped after a's three runs, script b never ran, so the case has no
+    completed run: it reads "not run", never "3/3".
+    Working: 2 scripts x 3 runs = 6 BRIEF-04 jobs; 3 ran (all script a); a run is complete only
+    when both scripts ran; 0 runs are complete.
+    Source: the plan built above."""
+    plan = three_scripts_plan()
+    ran = [j for j in plan.jobs if j.case_id == "BRIEF-04" and j.script_name == "brief-04-a.json"]
+    assert len(ran) == 3
+    results = [JobResult(j, True, "", 1.0, 0, 0, 0, 1) for j in ran]
+    from app.evals.step2 import _passes
+
+    assert _passes(results, plan, "BRIEF-04", "team", HAIKU) == "not run"
+    # Control: with both scripts run for two of the runs, two runs are complete.
+    both = [
+        JobResult(j, True, "", 1.0, 0, 0, 0, 1)
+        for j in plan.jobs
+        if j.case_id == "BRIEF-04" and j.run_index < 2
+    ]
+    assert _passes(both, plan, "BRIEF-04", "team", HAIKU) == "2/2"
+
+
+async def test_a_check_that_raises_is_a_failed_check_and_the_run_goes_on() -> None:
+    def broken(record: RunRecord) -> CheckResult:
+        raise IndexError("boom")
+
+    lines: list[str] = []
+    outcome = await run_step2(
+        two_cases(),
+        FakeDriver(),
+        month_spent=month(0),
+        cap_micro=CAP,
+        max_tokens=1024,
+        max_calls=6,
+        out=lines.append,
+        checks={"INTENT-02": broken, "INTENT-03": checks},
+    )
+    assert outcome.status == "complete"
+    assert outcome.note == ""
+    failed = [r for r in outcome.results if r.job.case_id == "INTENT-02"]
+    assert len(failed) == 6  # 1 script x 3 runs x 2 designs
+    assert all(not r.passed and r.reason == "the check raised IndexError" for r in failed)
+    assert "boom" not in "".join(r.reason for r in outcome.results)
+
+
+async def test_a_driver_that_fails_after_making_calls_still_counts_their_cost() -> None:
+    """The 6th trip makes 2 calls at 1500 micro-USD each, then the driver raises. Those calls
+    count in the report's model calls and total cost.
+    Working: the 2 trial trips and 3 scored trips are 5 trips x 2 calls x 1000 = 10000 micro-USD
+    and 10 calls; the failed trip adds 2 x 1500 = 3000 and 2 calls: 13000 micro-USD, 12 calls.
+    Source: FakeDriver's rows (2 calls at 1000 each) and the rows given below."""
+    from app.evals.step2 import TripFailed
+
+    class FailsAfterCalls(FakeDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if len(self.jobs) == 5:
+                self.jobs.append(job)
+                rows = [{"input_tokens": 10, "output_tokens": 5, "cost_micro_usd": 1500}] * 2
+                raise TripFailed(job, rows, RuntimeError("boom"))
+            return await super().__call__(job)
+
+    outcome, _ = await go(two_cases(), FailsAfterCalls())
+    assert outcome.status == "partial"
+    assert outcome.note == "stopped by RuntimeError"
+    assert outcome.cost_micro == 13_000
+    assert outcome.model_calls == 12
+    assert outcome.trips_run == 6
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Model calls: 12" in text
+    assert "Total cost: $0.0130" in text
+    failed_job = outcome.failed[0].job
+    assert failed_job.label() in text.split("## Not run")[0]
+    assert failed_job.label() not in text.split("## Not run")[1]
+
+
+async def test_the_real_driver_reads_the_calls_of_a_trip_that_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.evals import trips
+    from app.evals.step2 import TripFailed
+
+    async def explode(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("lost the database")
+
+    async def fake_new_calls(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        return [{"input_tokens": 3, "output_tokens": 1, "cost_micro_usd": 700}]
+
+    monkeypatch.setattr(trips, "drive_script", explode)
+    monkeypatch.setattr(trips, "_new_calls", fake_new_calls)
+
+    class FakeSession:
+        async def __aenter__(self) -> object:
+            return object()
+
+        async def __aexit__(self, *exc: object) -> None:
+            return None
+
+    driver = RealDriver("postgresql+psycopg://a:b@h/d", Path("x.json"), 20)
+    driver._passes[(HAIKU, "team")] = (lambda: FakeSession(), object(), [], object())
+    job = build_plan({"INTENT-02": [("intent-02-a.json", OK)]}, models=(HAIKU,), runs=1).jobs[0]
+    with pytest.raises(TripFailed) as raised:
+        await driver(job)
+    assert raised.value.rows[0]["cost_micro_usd"] == 700
+    assert isinstance(raised.value.original, RuntimeError)
+
+
+def test_a_run_that_only_ran_the_trial_says_the_cost_is_the_trials() -> None:
+    plan = two_cases()
+    trial = [JobResult(j, True, "", 1.0, 0, 0, 2000, 2, sent=1) for j in plan.trial_jobs()]
+    outcome = Step2Outcome(plan, [], trial, list(plan.jobs), "not run", note="the estimate")
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Status: not run (only the trial ran: the cost shown is the trial's)" in text
+
+
+# Exit code: non-zero when the run stopped, zero when it finished (whatever the scores).
+async def _exit_code(monkeypatch: pytest.MonkeyPatch, driver: Any, spent: int = 0) -> int:
+    from app.evals.step2 import run_real
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    FakeRealDriver.log = []
+    driver.spent = spent
+    return await run_real(
+        two_cases(),
+        already_spent_micro=0,
+        cap_usd=Decimal(20),
+        max_tokens=1024,
+        max_calls=6,
+        command="X",
+        write_report=lambda text: None,
+        database=fake_database,
+        make_driver=driver,
+    )
+
+
+async def test_a_complete_run_with_low_scores_exits_0(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Every real check fails on these fake records, so the scores are all 0; the run is complete.
+    assert await _exit_code(monkeypatch, FakeRealDriver) == 0
+
+
+async def test_a_run_that_crashed_exits_non_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Crashes(FakeRealDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if FakeRealDriver.log.count("trip") == 5:
+                raise RuntimeError("boom")
+            return await super().__call__(job)
+
+    assert await _exit_code(monkeypatch, Crashes) == 1
+
+
+async def test_a_refused_run_exits_non_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Refuses(FakeRealDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            done = await super().__call__(job)
+            if FakeRealDriver.log.count("trip") > 5:
+                return TripRun(record=done.record, seconds=0.0, refused=True)
+            return done
+
+    assert await _exit_code(monkeypatch, Refuses) == 1
+
+
+async def test_a_run_that_stopped_before_the_trial_exits_non_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FullMonth(FakeRealDriver):
+        async def month_spent(self) -> int:
+            return CAP  # nothing fits
+
+    assert await _exit_code(monkeypatch, FullMonth) == 1
+
+
+def test_a_terminate_signal_while_the_loop_waits_still_cleans_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`docker stop` usually lands while the event loop sits idle, not inside a task. The
+    SystemExit then comes out of the loop itself, and `asyncio.run` cancels the main task: the
+    report is still written and the container still stopped."""
+    import threading
+
+    from app.evals.step2 import run_real
+
+    class Waits(FakeRealDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if FakeRealDriver.log.count("trip") == 3:
+                threading.Timer(0.05, os.kill, (os.getpid(), signal.SIGTERM)).start()
+                await asyncio.sleep(5)  # the loop is idle here when the signal arrives
+            return await super().__call__(job)
+
+    stopped: list[str] = []
+
+    @contextmanager
+    def database() -> Iterator[str]:
+        try:
+            yield "postgresql+psycopg://a:b@h/d"
+        finally:
+            stopped.append("container stopped")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    FakeRealDriver.log = []
+    reports: list[str] = []
+    before = signal.getsignal(signal.SIGTERM)
+    started = time.monotonic()
+    with pytest.raises(SystemExit):
+        asyncio.run(
+            run_real(
+                two_cases(),
+                already_spent_micro=0,
+                cap_usd=Decimal(20),
+                max_tokens=1024,
+                max_calls=6,
+                command="X",
+                write_report=reports.append,
+                database=database,
+                make_driver=Waits,
+            )
+        )
+    assert time.monotonic() - started < 2
+    assert stopped == ["container stopped"]
+    assert len(reports) == 1
+    assert "Status: not run" in reports[0] or "Status: partial" in reports[0]
+    assert "stopped by" in reports[0]
+    assert signal.getsignal(signal.SIGTERM) is before
+
+
+# ---- Settings, the database, the report file ----
+
+
+def test_the_pass_settings_ignore_a_developers_settings_file_and_pin_redaction(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from app.settings import Settings
+
+    env_file = tmp_path / "dev.env"
+    env_file.write_text(
+        "LLM_REDACTION=off\nENABLE_SENSITIVE_DATA=true\nLLM_USER_DAILY_BUDGET_USD=0.01\n"
+        "AGENT_MAX_MODEL_CALLS=3\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(Settings.model_config, "env_file", str(env_file))
+    # Control: the file is read by a plain `Settings()`, so the test would see it.
+    assert Settings().agent_max_model_calls == 3
+    settings = pass_settings("postgresql+psycopg://a:b@h/d", HAIKU, "team", 7)
+    assert settings.agent_max_model_calls == 13  # the default: the file was not read
+    assert settings.llm_redaction == "on"
+    assert settings.enable_sensitive_data is False
+    assert settings.llm_user_daily_budget_usd is None
+
+
+def test_the_pass_settings_keep_redaction_on_whatever_the_environment_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_REDACTION", "off")
+    monkeypatch.setenv("LLM_USER_DAILY_BUDGET_USD", "0.01")
+    settings = pass_settings("postgresql+psycopg://a:b@h/d", HAIKU, "team", 7)
+    assert settings.llm_redaction == "on"
+    assert settings.enable_sensitive_data is False
+    assert settings.llm_user_daily_budget_usd is None
+
+
+def test_the_alembic_process_gets_no_api_key_and_no_settings_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.evals.trips import alembic_env
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret-value")
+    monkeypatch.setenv("OPENAI_API_KEY", "other-secret")
+    env = alembic_env("postgresql+psycopg://a:b@h/d")
+    assert "ANTHROPIC_API_KEY" not in env
+    assert "OPENAI_API_KEY" not in env
+    assert "secret-value" not in "".join(env.values())
+    assert env["DATABASE_URL"] == "postgresql+psycopg://a:b@h/d"
+    assert env["PATH"] == os.environ["PATH"]
+    assert env["ENV_FILE"] == ""
+
+
+def test_the_database_container_is_labelled_and_a_failed_stop_names_it(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from app.evals import trips
+
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], **kwargs: Any) -> Any:
+        commands.append(command)
+        done = subprocess.CompletedProcess(command, 0, stdout="abc123\n", stderr="")
+        if command[:2] == ["docker", "port"]:
+            done.stdout = "127.0.0.1:5555\n"
+        if command[:2] == ["docker", "stop"]:
+            done.returncode = 1
+        return done
+
+    monkeypatch.setattr("app.evals.trips.subprocess.run", fake_run)
+    monkeypatch.setattr("app.evals.trips.time.sleep", lambda s: None)
+    with trips.throwaway_database():
+        pass
+    start = next(c for c in commands if c[:2] == ["docker", "run"])
+    assert "--label" in start
+    assert start[start.index("--label") + 1] == "layover-eval=1"
+    out = capsys.readouterr().out
+    assert "Could not stop the throwaway database container abc123" in out
+    assert "docker rm -f abc123" in out
+
+
+def test_the_help_says_how_to_find_leftover_containers_and_why_the_limit_is_not_enforced(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from app.evals.runner import main
+
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "docker ps --filter label=layover-eval=1" in text
+    assert "no check can enforce" in text
+    assert "hard stop" in text
+    makefile = (Path(__file__).parents[3] / "mk" / "agents.mk").read_text(encoding="utf-8")
+    line = next(ln for ln in makefile.splitlines() if ln.startswith("eval-step2:"))
+    for words in ("label=layover-eval=1", "no check can enforce", "hard stop"):
+        assert words in line
+
+
+def test_a_run_stopped_in_the_trial_never_overwrites_an_earlier_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from app.evals.runner import write_step2_report
+
+    path = tmp_path / "build-2.md"
+    for earlier in ("complete", "partial"):
+        path.write_text(f"# R\n\nStatus: {earlier}\n", encoding="utf-8")
+        write_step2_report(path, "# R\n\nStatus: not run (only the trial ran)\n")
+        assert path.read_text(encoding="utf-8") == f"# R\n\nStatus: {earlier}\n"
+        side = tmp_path / "build-2.not-run.md"
+        assert "Status: not run" in side.read_text(encoding="utf-8")
+        assert "earlier report" in capsys.readouterr().out
+        side.unlink()
+
+
+def test_a_report_is_written_in_place_when_nothing_is_there_to_keep(tmp_path: Path) -> None:
+    from app.evals.runner import write_step2_report
+
+    path = tmp_path / "build-2.md"
+    write_step2_report(path, "Status: not run\n")  # no earlier report
+    assert path.read_text(encoding="utf-8") == "Status: not run\n"
+    write_step2_report(path, "Status: partial\n")  # a partial one replaces a not-run one
+    assert path.read_text(encoding="utf-8") == "Status: partial\n"
+    write_step2_report(path, "Status: complete\n")
+    assert path.read_text(encoding="utf-8") == "Status: complete\n"
+    assert not (tmp_path / "build-2.not-run.md").exists()
+
+
+def test_the_step_2_run_ignores_a_developers_settings_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from app.evals.runner import main
+    from app.settings import Settings
+
+    env_file = tmp_path / "dev.env"
+    env_file.write_text("AGENT_MAX_MODEL_CALLS=3\n", encoding="utf-8")
+    monkeypatch.setitem(Settings.model_config, "env_file", str(env_file))
+    assert main(["--step", "2", "--dry-run"]) == 0
+    assert "up to 13 calls per message" in capsys.readouterr().out

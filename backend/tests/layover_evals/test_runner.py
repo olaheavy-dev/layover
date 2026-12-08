@@ -256,9 +256,19 @@ def test_report_hides_scripts_line_when_all_scripts_ran() -> None:
 
 
 def test_report_detail_is_empty_unless_the_case_failed() -> None:
-    case = parse_cases(CASES_MD)[0]
+    case = next(c for c in parse_cases(CASES_MD) if c.status == "planned")
     text = render_report([Result(case, Outcome.NOT_RUN, "needs a later build step", 2)], _info())
     assert f"| `{case.case_id}` | NOT RUN (needs step 2) |  |\n" in text
+
+
+def test_a_built_case_says_it_runs_with_step_2_and_never_not_run_needs_step_2() -> None:
+    """A built case has its check: the plain runner must not say it needs step 2 (it is step 2)."""
+    case = next(c for c in parse_cases(CASES_MD) if c.status == "built" and c.area != "Widget")
+    result = run_case(case, build_step_map(DIRECTION_MD))
+    assert "--step 2" in result.line()
+    assert "make eval-step2" in result.line()
+    assert "needs step" not in result.line()
+    assert "needs step" not in render_report([result], _info())
 
 
 def test_report_labels_the_commit_honestly() -> None:

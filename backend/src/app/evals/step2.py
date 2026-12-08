@@ -3,17 +3,18 @@
 `python -m app.evals.runner --step 2` calls `main` here. The flow, in order:
 
 1. Build the trip set: every built case's scripts x 3 runs x 2 models x 2 designs.
-2. Print its size and an estimate before any call. Before the trial the estimate is an upper bound
-   from the gateway's reservation (the most a call can cost, `ceiling`, times a bound on calls).
+2. Print its size and an estimate before any call. Before the trial the estimate uses the gateway's
+   reservation (the most a call can cost, `ceiling`, for an assumed prompt size) times the gateway's
+   own call limit. It is an estimate, not a bound: the gateway's monthly check is the hard stop.
 3. Run the trial: one trip per model and design. It counts toward the month. If even the trial's
-   upper bound would pass the month's limit, nothing runs.
+   estimate would pass the month's limit, nothing runs.
 4. Estimate the full set from the trial's measured cost per traveller message. If `month_spent`
    plus that estimate passes the limit, nothing more runs.
 5. Run the full set. If a call is refused partway (the gateway's monthly check), stop: the report
    says "partial" and names the runs that did not happen.
 
-Every number in the report is computed from the results. The runner exits 0 whatever the scores;
-the step 2 gate judges them.
+Every number in the report is computed from the results. The runner exits 0 whatever the scores
+(the step 2 gate judges them), and non-zero when the run stopped before the end.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from app.contract.chat import RunError
-from app.evals.checks import CHECKS, Check, RunRecord
+from app.evals.checks import CHECKS, Check, CheckResult, RunRecord
 from app.evals.travellers import ScriptedTraveller
 from app.llm.core.prices import MICRO_USD, ceiling
 from app.llm.prices import PRICES
@@ -40,10 +41,12 @@ SONNET = "claude-sonnet-5-5"
 DESIGNS: tuple[str, ...] = ("team", "baseline")
 RUNS_PER_CASE = 3  # owner, 7 Dec 2026: "3 runs each (Recommended)"
 
-# Assumption for the estimate before the trial (replaced by measured tokens after it): how many
-# prompt tokens one call sends. The number of calls per message is the gateway's own limit,
-# `Settings.agent_max_model_calls`, which it enforces. This is an estimate, not a bound: the
-# gateway's monthly check is the hard stop.
+# An assumption, not a measurement: how many prompt tokens one call sends. It is used only for the
+# estimate printed before the trial and for the trial's own gate; after the trial the measured
+# cost per message decides. The measured trial replaced the design's first idea of an estimate
+# from the cassettes (see the register line of 8 Dec 2026). The number of calls per message is the
+# gateway's own limit, `Settings.agent_max_model_calls`. The gateway's monthly check is the hard
+# stop.
 PROMPT_TOKENS_ESTIMATE = 8_000
 
 Status = Literal["complete", "partial", "not run"]
@@ -134,21 +137,22 @@ class Step2Outcome:
     status: Status
     note: str = ""
     refused: list[JobResult] = field(default_factory=list)  # the refused trip: counted, not scored
+    failed: list[JobResult] = field(default_factory=list)  # a trip that raised: counted, not scored
     spent_before_micro: int = 0  # the month's spend when the run started (the `spent=` given)
     limit_micro: int = 0
     needed_limit_micro: int | None = None  # the limit at which the full set would fit
 
     @property
     def trips_run(self) -> int:
-        return len(self.results) + len(self.trial) + len(self.refused)
+        return len(self.results) + len(self.trial) + len(self.refused) + len(self.failed)
 
     @property
     def model_calls(self) -> int:
-        return sum(r.calls for r in (*self.results, *self.trial, *self.refused))
+        return sum(r.calls for r in (*self.results, *self.trial, *self.refused, *self.failed))
 
     @property
     def cost_micro(self) -> int:
-        return sum(r.cost_micro for r in (*self.results, *self.trial, *self.refused))
+        return sum(r.cost_micro for r in (*self.results, *self.trial, *self.refused, *self.failed))
 
 
 def build_plan(
@@ -213,12 +217,40 @@ def measured_micro(trial: Sequence[JobResult], jobs: Sequence[Job]) -> int:
     return total
 
 
+class TripFailed(Exception):
+    """A driver raised after a trip may have made model calls. `rows` are the `llm_call` rows the
+    trip wrote (as `_new_calls` reads them), so their cost still counts in the report."""
+
+    def __init__(self, job: Job, rows: Sequence[Mapping[str, Any]], original: Exception) -> None:
+        super().__init__(f"{type(original).__name__} in {job.label()}")
+        self.job = job
+        self.rows = list(rows)
+        self.original = original
+
+
+def _failed_result(error: TripFailed) -> JobResult:
+    rows = error.rows
+    return JobResult(
+        job=error.job,
+        passed=False,
+        reason=f"the trip stopped: {type(error.original).__name__}",
+        seconds=0.0,
+        input_tokens=sum(int(r.get("input_tokens") or 0) for r in rows),
+        output_tokens=sum(int(r.get("output_tokens") or 0) for r in rows),
+        cost_micro=sum(int(r.get("cost_micro_usd") or 0) for r in rows),
+        calls=len(rows),
+    )
+
+
 def _errored(run: TripRun) -> bool:
     return any(isinstance(e, RunError) for e in run.record.events)
 
 
 def _result(job: Job, run: TripRun, check: Check) -> JobResult:
-    checked = check(run.record)
+    try:
+        checked = check(run.record)
+    except Exception as error:  # a broken check fails its run: it never stops a paid run
+        checked = CheckResult(False, f"the check raised {type(error).__name__}")
     rows = run.record.llm_calls
     return JobResult(
         job=job,
@@ -265,6 +297,7 @@ async def run_step2(
         outcome.note = "the trial does not fit"
         return outcome
     index = 0
+    in_full_set = False
     try:
         for job in trial_jobs:
             run = await driver(job)
@@ -308,6 +341,7 @@ async def run_step2(
             )
             return outcome
 
+        in_full_set = True
         for index, job in enumerate(plan.jobs):
             run = await driver(job)
             result = _result(job, run, checks[job.case_id])
@@ -316,7 +350,7 @@ async def run_step2(
                     f"A call was refused: the report is partial ({len(plan.jobs) - index} not run)."
                 )
                 outcome.refused.append(result)
-                outcome.missing = plan.jobs[index:]
+                outcome.missing = plan.jobs[index + 1 :]  # the refused trip has its own heading
                 outcome.status = "partial"
                 outcome.note = "refused"
                 return outcome
@@ -327,10 +361,16 @@ async def run_step2(
     except BaseException as error:
         # Any failure, Ctrl+C included (under asyncio.run it can arrive as CancelledError), ends as
         # a partial report with what was done: never lose the record. An interrupt is re-raised.
-        outcome.note = f"stopped by {type(error).__name__}"
+        name = type(error.original if isinstance(error, TripFailed) else error).__name__
+        outcome.note = f"stopped by {name}"
         outcome.status = "partial" if outcome.results else "not run"
         outcome.missing = plan.jobs[len(outcome.results) :]
-        out(f"The run stopped ({type(error).__name__}): the report holds what was done.")
+        if isinstance(error, TripFailed):
+            # The trip made calls before it failed: they cost money, so they still count.
+            outcome.failed.append(_failed_result(error))
+            if in_full_set:
+                outcome.missing = plan.jobs[len(outcome.results) + 1 :]
+        out(f"The run stopped ({name}): the report holds what was done.")
         if not isinstance(error, Exception):
             raise
         return outcome
@@ -345,18 +385,18 @@ async def run_step2(
         )
 
 
-def _passes(results: Sequence[JobResult], case_id: str, design: str, model: str) -> str:
-    """Passes out of the runs completed: a run passes when every script of the case passed."""
+def _passes(results: Sequence[JobResult], plan: Plan, case_id: str, design: str, model: str) -> str:
+    """Passes out of the runs completed: a run passes when every script of the case passed. The
+    case's scripts come from the plan, never from the results, so a run stopped partway through
+    a case is not scored on the scripts that did run."""
     wanted = [
         r for r in results if (r.job.case_id, r.job.design, r.job.model) == (case_id, design, model)
     ]
     by_run: dict[int, list[JobResult]] = {}
     for r in wanted:
         by_run.setdefault(r.job.run_index, []).append(r)
-    scripts = {r.job.script_name for r in wanted}
-    done = {
-        i: rs for i, rs in by_run.items() if len({r.job.script_name for r in rs}) == len(scripts)
-    }
+    scripts = {j.script_name for j in plan.jobs if j.case_id == case_id}
+    done = {i: rs for i, rs in by_run.items() if {r.job.script_name for r in rs} == scripts}
     if not done:
         return "not run"
     passed = sum(all(r.passed for r in rs) for rs in done.values())
@@ -373,10 +413,13 @@ TOKENS_NOTE = (
 
 def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str) -> str:
     plan = outcome.plan
+    status: str = outcome.status
+    if status == "not run" and not outcome.results and outcome.trips_run > 0:
+        status = "not run (only the trial ran: the cost shown is the trial's)"
     lines = [
         "# Evaluation report: build step 2",
         "",
-        f"Status: {outcome.status}",
+        f"Status: {status}",
         f"Date: {date}",
         f"HEAD when run: {commit}",
         f"Command: `{command}`",
@@ -406,8 +449,8 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
             "|---|---|---|",
         ]
         for case_id in case_ids:
-            team = _passes(outcome.results, case_id, "team", model)
-            base = _passes(outcome.results, case_id, "baseline", model)
+            team = _passes(outcome.results, plan, case_id, "team", model)
+            base = _passes(outcome.results, plan, case_id, "baseline", model)
             lines.append(f"| `{case_id}` | {team} | {base} |")
         lines += [
             "",
@@ -453,6 +496,19 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
             ),
         ):
             lines.append(f"| {model} | {design} | `{case_id}` | {script} | {reason} | {runs} |")
+    stopped = [*outcome.refused, *outcome.failed]
+    if stopped:
+        lines += [
+            "",
+            "## Refused (partly ran)",
+            "",
+            "These trips made model calls before the gateway refused one or an error stopped "
+            "them. Their calls and cost are counted above; they are not scored.",
+            "",
+        ]
+        lines += [
+            f"- {r.job.label()}" + (f": {r.reason}" if r in outcome.failed else "") for r in stopped
+        ]
     if outcome.missing:
         lines += ["", "## Not run", ""]
         lines += [f"- {j.label()}" for j in outcome.missing]
@@ -570,5 +626,6 @@ async def run_real(
         f"Status: {outcome.status}. Trips run: {outcome.trips_run}. "
         f"Model calls: {outcome.model_calls}. Cost: {usd(outcome.cost_micro)}"
     )
-    # Exit 0 whatever the scores: the step 2 gate judges them.
-    return 0
+    # Exit 0 whatever the scores (the step 2 gate judges them), but not when the run stopped
+    # before the end: a green make target would hide a partial report.
+    return 0 if outcome.status == "complete" and not outcome.note.startswith("stopped by") else 1
