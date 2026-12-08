@@ -18,10 +18,12 @@ the step 2 gate judges them.
 
 from __future__ import annotations
 
+import signal
 import statistics
+import threading
 from collections import Counter
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -485,6 +487,26 @@ def print_dry_run(
     print("Dry run: no model call was made. The measured estimate comes after the trial.")
 
 
+@contextmanager
+def sigterm_exits() -> Iterator[None]:
+    """While the block runs, SIGTERM (`docker stop`, a CI cancel) raises `SystemExit`, so the
+    `finally` blocks stop the database container and the partial report is written. The old
+    handler comes back after. Only the main thread can set a handler; elsewhere this does
+    nothing."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def stop(signum: int, frame: Any) -> None:
+        raise SystemExit(128 + signum)
+
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 async def run_real(
     plan: Plan,
     *,
@@ -522,7 +544,7 @@ async def run_real(
             )
         )
 
-    with (database or throwaway_database)() as url:
+    with sigterm_exits(), (database or throwaway_database)() as url:
         driver = (make_driver or RealDriver)(url, SCRIPTED_SEARCH, cap_usd)
         try:
             # The database starts empty: one row for the month so far, so the gateway's monthly
