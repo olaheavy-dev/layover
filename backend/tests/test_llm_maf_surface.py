@@ -24,13 +24,25 @@ ALLOWED_IN: dict[str, frozenset[str]] = {"scripted.py": frozenset({"BaseChatClie
 
 
 def client_lines(source: str, allowed: frozenset[str]) -> list[int]:
-    """The lines of `source` that name a MAF client other than the `allowed` ones."""
+    """The lines of `source` that name a MAF client other than the `allowed` ones, including a
+    client imported under another name (`import AnthropicClient as A`, then `A(...)`) (#223)."""
+    forbidden = CLIENTS - allowed
+    tree = ast.parse(source)
+    # Each renamed import of a forbidden client: the new name counts as the client, and the import
+    # line itself is flagged, since a rename is the only reason to look at an import here.
+    aliases: dict[str, str] = {}
     lines: list[int] = []
-    for node in ast.walk(ast.parse(source)):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.asname and alias.name in forbidden:
+                    aliases[alias.asname] = alias.name
+                    lines.append(node.lineno)
+    for node in ast.walk(tree):
         name = node.id if isinstance(node, ast.Name) else getattr(node, "attr", None)
-        if name in CLIENTS - allowed:
+        if name in forbidden or name in aliases:
             lines.append(node.lineno)  # type: ignore[attr-defined]
-    return lines
+    return sorted(lines)
 
 
 def imported(path: Path) -> list[str]:
@@ -75,6 +87,16 @@ def test_the_checker_flags_a_provider_client_in_scripted_py() -> None:
     assert client_lines("x = AnthropicClient(model='m')", allowed) == [1]
     assert client_lines("from agent_framework.openai import OpenAIChatClient", allowed) == []
     assert client_lines("y = module.OpenAIChatClient()", allowed) == [1]
+
+
+def test_the_checker_follows_a_renamed_client_import() -> None:
+    """A client imported under another name is still a client (#223)."""
+    allowed = ALLOWED_IN["scripted.py"]
+    source = "from agent_framework.anthropic import AnthropicClient as A\nclient = A(model='m')\n"
+    assert client_lines(source, allowed) == [1, 2]
+    renamed_base = "from agent_framework import BaseChatClient as Base\nclass S(Base): ...\n"
+    assert client_lines(renamed_base, allowed) == []
+    assert client_lines(renamed_base, frozenset()) == [1, 2]
 
 
 def test_the_maf_adapter_imports_no_langchain() -> None:
