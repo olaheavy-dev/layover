@@ -49,6 +49,7 @@
   - `Baseline.on(models: AgentModels, *, server: MCPServer, search: SearchFn | None) -> Baseline`;
   - `Baseline.run(turn: Turn) -> AsyncIterator[GraphEvent]`, with the same event shape the supervisor's graph gives, so `run_chat` handles both;
   - the function tools `update_brief(extracted: Extracted) -> BriefStep` and `parse_budget(text: str) -> BudgetParse`.
+  - *As built (PR E2, Task 1):* `update_brief(extraction: BriefExtraction) -> BriefStepView` and `parse_budget(text: str) -> str`. A model can only fill JSON fields, so `update_brief` takes the brief agent's own `BriefExtraction` (words, not checked values) and checks it with the same code as the team (`checked`, `match_choice`, `is_confirmation`, then `next_step`); it returns a small view of the step, and the full `BriefStep` stays in the run for the reply. `parse_budget` returns the brief agent's "clear amount in pounds", "another currency" or "unclear", since a `BudgetParse` object is not model-readable. `test_production_refuses_baseline` lives in `backend/tests/test_layover_settings.py`, where the other settings tests are.
 
 - [ ] **Step 1: Failing tests**
   - `test_baseline_starts_a_trip_and_asks_what_is_missing` (recorded)

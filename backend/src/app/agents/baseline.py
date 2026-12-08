@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -35,7 +35,9 @@ from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
     NOT_YET,
+    ONE_PLACE_TEXT,
     WEB_TEXT,
+    WHICH_COUNTRY_TEXT,
     Reply,
     Route,
     SearchFn,
@@ -43,7 +45,14 @@ from app.agents.supervisor import (
     WebSearchFailed,
     not_known,
 )
-from app.brief.state import BriefStep, next_step
+from app.brief.state import (
+    BriefState,
+    BriefStep,
+    Extracted,
+    is_confirmation,
+    match_choice,
+    next_step,
+)
 from app.contract.intent import Intent
 from app.contract.widgets.web_results import WebResults
 from app.llm.core.errors import SchemaMismatch
@@ -51,8 +60,9 @@ from app.llm.maf.graph import GraphEvent
 from app.llm.maf.mcp import mcp_tools
 from app.llm.maf.prompts import load_prompt
 from app.mcp.server import build_server
+from app.tools.airports import Found
 from app.tools.query_check import SearchRefused, bind_trip
-from app.tools.search_query import SearchQuery
+from app.tools.search_query import NotSearchable, SearchQuery
 
 FEATURE = "baseline"
 Outcome = Literal["brief", "web_search", "decline", "not_yet", "clarify"]
@@ -108,6 +118,7 @@ class _Run:
         self._search = search
         self.step: BriefStep | None = None
         self.web: WebResults | SearchRefused | None = None
+        self.not_searchable: NotSearchable | None = None
         self._routed = False
 
     async def route(self, route: Route) -> None:
@@ -116,6 +127,9 @@ class _Run:
         self._routed = True
         if self.turn.routed is not None:
             await self.turn.routed(route)
+
+    def observe(self, refused: NotSearchable) -> None:
+        self.not_searchable = refused
 
     async def search(self, query: SearchQuery) -> WebResults | SearchRefused:
         # The trip is made before the search, as the team's search route does: the checked search
@@ -126,10 +140,24 @@ class _Run:
         self.web = await self._search(query)
         return self.web
 
+    def _extracted(self, state: BriefState, extraction: BriefExtraction) -> Extracted:
+        """The team's tested code settles an airport pick and "Confirm" (`match_choice`,
+        `is_confirmation`); anything else is read as the brief agent's is (`checked`)."""
+        picked = None
+        for words in (extraction.origin_text, self.turn.text):
+            picked = picked or (match_choice(words, state.pending_choices) if words else None)
+        if picked is not None:
+            return Extracted(origin=Found(picked), confirms=extraction.confirms)
+        extracted = brief_agent.checked(extraction)
+        if state.brief_state == "waiting" and is_confirmation(self.turn.text):
+            return replace(extracted, confirms=True)
+        return extracted
+
     async def apply(self, extraction: BriefExtraction) -> BriefStepView:
         await self.route("brief")
         state = self.step.state if self.step is not None else self.turn.brief
-        step = next_step(state, brief_agent.checked(extraction))
+        extracted = self._extracted(state, extraction)
+        step = next_step(state, extracted)
         self.step = step
         return BriefStepView(
             action=step.action,
@@ -160,7 +188,7 @@ def _route_of(answer: BaselineAnswer) -> Route:
 def _message(turn: Turn) -> str:
     asked = any(t.role == "layover" for t in turn.history)
     lines = [
-        f"Brief so far: {brief_agent._brief_so_far(turn.brief)}",
+        f"Brief so far: {brief_agent.brief_so_far(turn.brief)}",
         f"Layover asked last: {brief_agent.last_question(turn.brief, asked) or '(nothing yet)'}",
     ]
     if turn.brief.pending_choices:
@@ -194,7 +222,7 @@ class Baseline:
         await run.route(route)
         yield GraphEvent("finished", "classify")
         yield GraphEvent("started", route)
-        reply = self._reply(run, answer)
+        reply = Baseline._reply(run, answer)
         yield GraphEvent("finished", route)
         yield GraphEvent("output", route, reply)
 
@@ -203,7 +231,11 @@ class Baseline:
         prompt = load_prompt("baseline")
         # With a search, the agent's server is built here around it, so what `web_search` finds is
         # kept for the reply. Either way the only search tool is the MCP `web_search`.
-        server = build_server(run.search) if self.search is not None else self.server
+        server = (
+            build_server(run.search, on_not_searchable=run.observe)
+            if self.search is not None
+            else self.server
+        )
         allowed = ["find_departure"]
         if self.search is not None:
             allowed.append("web_search")
@@ -226,8 +258,18 @@ class Baseline:
             raise BaselineError("no structured answer")
         return value
 
-    def _reply(self, run: _Run, answer: BaselineAnswer) -> Reply:
+    @staticmethod
+    def _reply(run: _Run, answer: BaselineAnswer) -> Reply:
         outcome = answer.outcome
+        refused = run.not_searchable
+        if refused is not None and run.web is None and outcome in ("web_search", "clarify"):
+            # The search tool said why nothing was searched: the team's fixed wording, not the
+            # model's own (`Supervisor._search`).
+            if refused.reason == "which_country":
+                return Reply(WHICH_COUNTRY_TEXT.format(name=refused.name))
+            if refused.reason == "two_places":
+                return Reply(ONE_PLACE_TEXT)
+            return Reply(CANT_HELP_TEXT)
         if outcome == "brief":
             if run.step is None:
                 raise BaselineError("no brief step")

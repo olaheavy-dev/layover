@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -17,9 +18,11 @@ from mcp.server.mcpserver import MCPServer
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.baseline import Baseline
+from app.agents.baseline import Baseline, BaselineAnswer, _Run
+from app.agents.brief import BriefExtraction
 from app.agents.models import AgentModels
-from app.agents.supervisor import DECLINE_TEXT, WEB_TEXT
+from app.agents.supervisor import DECLINE_TEXT, ONE_PLACE_TEXT, WEB_TEXT, WHICH_COUNTRY_TEXT, Turn
+from app.brief.state import BriefState
 from app.chat.run import run_chat
 from app.contract.chat import (
     ActivitySnapshot,
@@ -29,9 +32,12 @@ from app.contract.chat import (
     TripCreated,
     UserMessage,
 )
+from app.contract.common import MoneyValue
+from app.contract.intent import Departure
 from app.contract.widgets.web_results import WebResults
+from app.tools.airports import Choose, find_departure
 from app.tools.query_check import SearchRefused, WebSearch
-from app.tools.search_query import SearchQuery
+from app.tools.search_query import NotSearchable, SearchQuery
 from app.tools.web_search import results_widget
 from app.trips.models import Trip
 from app.trips.store import load_trip
@@ -173,3 +179,96 @@ async def test_baseline_sends_only_list_built_queries(
         assert isinstance(query, SearchQuery)
         assert "Sarah" not in query.text
         assert "May" not in query.text
+
+
+# --- Picks and "Confirm" settle through the team's tested code (no model) ---------------------
+
+
+def pending_london() -> BriefState:
+    options = find_departure("London")
+    assert isinstance(options, Choose)
+    return BriefState(pending_choices=tuple(options.options))
+
+
+def extraction(origin_text: str | None = None, confirms: bool = False) -> BriefExtraction:
+    return BriefExtraction(
+        origin_text=origin_text,
+        when=None,
+        nights=None,
+        adults=None,
+        children=None,
+        budget_text=None,
+        feel=None,
+        confirms=confirms,
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "origin_text", "codes"),
+    [
+        ("London Gatwick (LGW)", "London Gatwick (LGW)", ["LGW"]),  # a tapped label
+        ("Any London airport", "Any London airport", ["LCY", "LGW", "LHR", "LTN", "SEN", "STN"]),
+        ("LGW", None, ["LGW"]),  # the model left origin_text empty
+    ],
+)
+async def test_baseline_settles_an_airport_pick_with_match_choice(
+    text: str, origin_text: str | None, codes: list[str]
+) -> None:
+    """BRIEF-04, WIDGET-21: a tapped label or "any" picks the departure, as the team's supervisor
+    does, whatever the model copied into `origin_text`."""
+    run = _Run(Turn(text, [], pending_london()), None)
+    await run.apply(extraction(origin_text))
+    assert run.step is not None
+    assert run.step.state.origin is not None
+    assert run.step.state.origin.codes == codes
+    assert run.step.state.pending_choices == ()
+
+
+async def test_baseline_reads_confirm_with_is_confirmation() -> None:
+    """The website's Confirm button sends "Confirm": it confirms even if the model leaves
+    `confirms` false."""
+    full = replace(
+        BriefState(),
+        origin=Departure(kind="airport", codes=["MAN"], label="Manchester (MAN)"),
+        when="May",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+    run = _Run(Turn("Confirm", [], full), None)
+    await run.apply(extraction())
+    assert run.step is not None
+    assert run.step.action == "confirmed"
+
+
+# --- The fixed "which country?" reply -----------------------------------------------------------
+
+
+def test_baseline_reply_for_an_unlisted_country_is_the_teams_wording() -> None:
+    """A name in more than one country: the team's exact text, from the observed NotSearchable,
+    whether the model ends with `web_search` or `clarify`."""
+    run = _Run(Turn("x", [], BriefState()), None)
+    run.not_searchable = NotSearchable(reason="which_country", name="Valencia")
+    expected = WHICH_COUNTRY_TEXT.format(name="Valencia")
+    for outcome in ("web_search", "clarify"):
+        answer = BaselineAnswer(outcome=outcome, intent=None, question="my own words")
+        assert Baseline._reply(run, answer).text == expected
+    run.not_searchable = NotSearchable(reason="two_places")
+    answer = BaselineAnswer(outcome="clarify", intent=None, question="my own words")
+    assert Baseline._reply(run, answer).text == ONE_PLACE_TEXT
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_baseline_valencia_without_a_country_asks_which_country(
+    models: AgentModels, server: MCPServer, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """The same question the team answers with "Which country is Valencia in?"."""
+    baseline = Baseline.on(models, server=server, search=fixture_search(sessions))
+    events = await say(sessions, baseline, "How do I get around in Valencia?")
+    assert isinstance(events[-1], RunFinished), events[-1]
+    assert reply_text(events) == WHICH_COUNTRY_TEXT.format(name="Valencia")
+    assert not [e for e in events if isinstance(e, ActivitySnapshot)]
