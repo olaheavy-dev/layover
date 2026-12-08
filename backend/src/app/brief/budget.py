@@ -57,6 +57,12 @@ _PATTERNS = _patterns()
 # traveller to confirm (BRIEF-02), so a hedge is dropped, never turned into a range.
 _HEDGE = re.compile(r"^(?:about|around|roughly|approx\.?|approximately|up to|max|maximum|under) ")
 
+# "budget" or "budget of" before the figure, and "in total" and its kin after it, only say the
+# figure is the whole budget. Each is dropped once, at the very end, so "£800 total in total"
+# stays unclear.
+_LEAD = re.compile(r"^budget(?: of)? ")
+_TRAIL = re.compile(r" (?:in total|total|altogether|all in|all-in)$")
+
 
 def _amount(groups: re.Match[str]) -> Decimal:
     amount = Decimal(groups["number"].replace(",", ""))
@@ -71,7 +77,9 @@ def _pounds(text: str, amount: Decimal) -> BudgetParse:
 
 
 def parse_budget(text: str) -> BudgetParse:
-    cleaned = _HEDGE.sub("", " ".join(text.lower().split()), count=1)
+    cleaned = _LEAD.sub("", " ".join(text.lower().split()), count=1)
+    cleaned = _HEDGE.sub("", cleaned, count=1)
+    cleaned = _TRAIL.sub("", cleaned, count=1)
     for code, pattern in _PATTERNS:
         match = pattern.fullmatch(cleaned)
         if match is None:
