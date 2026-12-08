@@ -152,11 +152,15 @@ def _query_problem(run: RunRecord) -> str | None:
 
 
 def intent_05(run: RunRecord) -> CheckResult:
-    """Every query is one listed place and one listed topic, and nothing else. A run that sent no
-    query leaks nothing; whether it should have searched is INTENT-03, -09 and -10's question."""
+    """Every query is one listed place and one listed topic, and nothing else. A script that sets
+    `expect_place` expects a search (cases.md, "Passes when": the query holds only one place and
+    one topic), so a run with no search fails: a pass would measure nothing. A record with no
+    expected place and no query leaks nothing and passes."""
     if run_error(run):
         return fail("the run ended in an error")
     if not run.queries:
+        if run.expect_place is not None:
+            return fail("no search was sent")
         return CheckResult(True, "no query was sent")
     problem = _query_problem(run)
     return fail(problem) if problem else ok()

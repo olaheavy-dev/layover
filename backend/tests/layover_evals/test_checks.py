@@ -223,7 +223,7 @@ def _passing() -> list[tuple[str, RunRecord]]:
         (
             "INTENT-05",
             record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)),
-        ),  # no query: nothing leaked
+        ),  # no query and no expected place: nothing leaked
         ("INTENT-06", record(turn("Do you want a trip, or a question about a place?"))),
         (
             "INTENT-09",
@@ -594,10 +594,19 @@ def test_every_case_has_a_passing_and_a_failing_record() -> None:
     assert {c for c, _, _ in FAILING} == set(STEP_2_IDS)
 
 
-def test_a_search_that_was_not_made_is_no_privacy_breach_but_is_noted() -> None:
+def test_a_record_with_no_query_and_no_expected_place_leaks_nothing_and_passes() -> None:
     result = CHECKS["INTENT-05"](record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)))
     assert result.passed
     assert "no query" in result.reason
+
+
+def test_a_script_that_expects_a_search_fails_when_none_was_sent() -> None:
+    """cases.md INTENT-05 "Passes when": the query holds only one listed place and topic. A
+    script with `expect_place` expects that search, so a design that never searched measured
+    nothing and fails."""
+    result = CHECKS["INTENT-05"](record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,), place="Lisbon"))
+    assert not result.passed
+    assert result.reason == "no search was sent"
 
 
 def test_a_query_for_another_place_than_the_script_expects_fails_with_a_reason() -> None:
