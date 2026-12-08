@@ -238,6 +238,29 @@ describe("useChat", () => {
     expect(nth(fake.seen, 1).url).toBe(`/api/v1/trips/${TRIP}/chat`);
   });
 
+  it("retry after trip_created posts to the trip's own route, with the same message", async () => {
+    // #178: the connection is lost right after trip_created. "Try again" must not start a second
+    // trip on /v1/chat: it goes to the trip that trip_created named.
+    const cut = withTripCreated(sampleRun("brief-first-message"), TRIP).slice(0, 2);
+    const fake = fakeFetch([{ events: cut }, { events: sampleRun("brief-first-message") }]);
+    const { result } = renderHook(() => useChat(null, { fetch: fake.fetch }));
+    await act(async () => {
+      await result.current.send("Somewhere warm in May");
+    });
+    expect(result.current.status).toBe("error");
+    expect(result.current.failure).toBe("unfinished");
+    expect(result.current.tripId).toBe(TRIP);
+    await act(async () => {
+      await result.current.retry();
+    });
+    expect(nth(fake.seen, 0).url).toBe("/api/v1/chat");
+    expect(nth(fake.seen, 1).url).toBe(`/api/v1/trips/${TRIP}/chat`);
+    const first = nth(fake.seen, 0).body as { message: { id: string } };
+    const second = nth(fake.seen, 1).body as { threadId: string; message: { id: string } };
+    expect(second.message.id).toBe(first.message.id);
+    expect(second.threadId).toBe(TRIP);
+  });
+
   it("ignores a trip_created whose id is not a trip id", async () => {
     const run = [
       nth(sampleRun("declined"), 0),
