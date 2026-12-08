@@ -18,6 +18,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.telemetry import TelemetryConfig
 
 from app import api, db, health
+from app.agents.baseline import Baseline
 from app.agents.models import AgentModels
 from app.agents.supervisor import Team
 from app.limits import BodyLimit, SecurityHeaders
@@ -68,10 +69,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,
     # the team always has one (the recorded one).
-    app.state.team = Team.on(
-        app.state.agent_models,
-        server=app.state.mcp_server,
-        search=app.state.web_search if scripted or settings.tavily_api_key else None,
+    search = app.state.web_search if scripted or settings.tavily_api_key else None
+    # AGENT_DESIGN=baseline (the evaluations only; production refuses it) answers with one agent
+    # on the same tools instead of the team. `run_chat` takes either.
+    app.state.team = (
+        Baseline.on(app.state.agent_models, server=app.state.mcp_server, search=search)
+        if settings.agent_design == "baseline"
+        else Team.on(app.state.agent_models, server=app.state.mcp_server, search=search)
     )
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider

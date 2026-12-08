@@ -1,9 +1,14 @@
 """Run the evaluation cases: `python -m app.evals.runner [--case ID | --report PATH]`.
 
-Prints one line per case (`PASS`, `SCHEMA PASS (full case needs step N)`, `FAIL` or
-`NOT RUN (needs step N)`) and a total; exits 1 on any `FAIL`. In step 1 only the schema part of
-WIDGET-01 to WIDGET-20 runs, and it reports `SCHEMA PASS`, never `PASS`: the case's other rules
-(labels, "Not known", never "safe") are not checked yet. There are no model calls.
+Prints one line per case (`PASS`, `SCHEMA PASS (full case needs step N)`, `FAIL`,
+`NOT RUN (needs step N)`, or `BUILT (run with --step 2)` for a case whose check exists) and a
+total; exits 1 on any `FAIL`. Without `--step`, only the schema part of WIDGET-01 to WIDGET-20
+runs, and it reports `SCHEMA PASS`, never `PASS`: the case's other rules (labels, "Not known",
+never "safe") are not checked here. There are no model calls without `--step`.
+
+The built cases (the step 2 evaluations: trips on the real models, the team against the
+baseline) run with `--step 2`, or `make eval-step2`. That spends money, so it needs
+`--already-spent-usd`, and exits non-zero when the run stopped before the end.
 
 `--report PATH` also writes a Markdown baseline (quality, speed in milliseconds, tokens, trip set)
 to PATH, for the build gates.
@@ -20,16 +25,25 @@ import sys
 import time
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
 from app.evals.cases import CASES_MD, REPO_ROOT, Case, parse_cases
 from app.evals.checks.widget_schemas import check_widget_samples, widget_kind
+from app.llm.core.prices import MICRO_USD
 
 DIRECTION_MD = REPO_ROOT / "docs" / "product" / "01-research-and-direction.md"
 
 _STEP_ROW = re.compile(r"^\|\s*(\d+)\.\s[^|]*\|[^|]*\|([^|]*)\|")
 _RANGE = re.compile(r"`([A-Z]+)-(\d+)`(?:\s+to\s+`([A-Z]+)-(\d+)`)?")
+
+
+ALREADY_SPENT_HELP = (
+    "step 2: what this calendar month (UTC) has already cost; required for a real run, because "
+    "the throwaway database cannot know. A run that crosses the 1st (UTC) starts a new month: "
+    "the spend you give then counts for the old month only."
+)
 
 
 class Outcome(Enum):
@@ -49,6 +63,8 @@ class Result:
     step: int | None = None
 
     def line(self) -> str:
+        if self.outcome is Outcome.NOT_RUN and self.case.status == "built":
+            return "BUILT (run with --step 2, make eval-step2)"
         if self.outcome is Outcome.NOT_RUN:
             return f"NOT RUN (needs step {self.step})"
         if self.outcome is Outcome.SCHEMA_PASS:
@@ -137,14 +153,18 @@ def current_commit() -> str:
     return done.stdout.strip() or "not known"
 
 
-def report_command(report: Path) -> str:
-    """The command line for the report, with the path relative to the repository. A path outside
-    the repository is cut to its file name, so a committed report never holds a local folder."""
+def shown_path(report: Path) -> str:
+    """The report's path as shown, relative to the repository. A path outside the repository is
+    cut to its file name, so a committed report never holds a local folder."""
     try:
-        shown = report.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+        return report.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
     except ValueError:
-        shown = report.name
-    return f"python -m app.evals.runner --report {shown}"
+        return report.name
+
+
+def report_command(report: Path) -> str:
+    """The command line for the report, with the path as `shown_path` gives it."""
+    return f"python -m app.evals.runner --report {shown_path(report)}"
 
 
 def render_report(results: list[Result], info: ReportInfo) -> str:
@@ -178,11 +198,117 @@ def render_report(results: list[Result], info: ReportInfo) -> str:
     return "\n".join(lines) + "\n"
 
 
+def report_status(text: str) -> str:
+    """The word after `Status:` in a step 2 report ("" when there is none)."""
+    for line in text.splitlines():
+        if line.startswith("Status:"):
+            return line.removeprefix("Status:").split("(")[0].strip()
+    return ""
+
+
+def write_step2_report(path: Path, text: str) -> Path:
+    """Write the step 2 report. A run that stopped in the trial never overwrites an earlier report
+    whose status is `complete` or `partial`: it goes next to it, as `<name>.not-run<suffix>`."""
+    target = path
+    if report_status(text) == "not run" and path.exists():
+        earlier = report_status(path.read_text(encoding="utf-8"))
+        if earlier in ("complete", "partial"):
+            target = path.with_name(f"{path.stem}.not-run{path.suffix}")
+            print(
+                f"The earlier report ({earlier}) was kept. This run stopped in the trial, so its "
+                f"report is written next to it: {shown_path(target)}"
+            )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    print(f"Report written: {shown_path(target)}")
+    return target
+
+
+def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.step != 2 or args.case:
+        parser.error("--step takes 2, and not --case")
+    import asyncio
+
+    from app.evals import step2
+    from app.evals.checks import CHECKS
+    from app.settings import Settings
+
+    settings = Settings(_env_file=None)  # the paid run never reads a developer's settings file
+    cases = [
+        c.case_id for c in parse_cases(CASES_MD) if c.status == "built" and c.case_id in CHECKS
+    ]
+    plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
+    if args.already_spent_usd is None and not args.dry_run:
+        parser.error("a real run needs --already-spent-usd (this month's spend so far)")
+    if args.already_spent_usd is not None and args.already_spent_usd < 0:
+        parser.error("--already-spent-usd can't be negative")
+    already = int((args.already_spent_usd or Decimal(0)) * MICRO_USD)
+    cap = (
+        settings.llm_monthly_budget_usd
+        if args.monthly_limit_usd is None
+        else args.monthly_limit_usd
+    )
+    if cap <= 0:
+        parser.error("--monthly-limit-usd must be above 0 (0 or less would stop every run)")
+    if args.dry_run:
+        step2.print_dry_run(
+            plan,
+            already_spent_micro=already,
+            cap_micro=int(cap * MICRO_USD),
+            max_tokens=settings.llm_max_tokens,
+            max_calls=settings.agent_max_model_calls,
+        )
+        return 0
+    shown = shown_path(args.report) if args.report else ""
+    command = "python -m app.evals.runner --step 2" + (f" --report {shown}" if args.report else "")
+
+    def write_report(text: str) -> None:
+        if args.report:
+            write_step2_report(args.report, text)
+
+    return asyncio.run(
+        step2.run_real(
+            plan,
+            already_spent_micro=already,
+            cap_usd=cap,
+            max_tokens=settings.llm_max_tokens,
+            max_calls=settings.agent_max_model_calls,
+            command=command,
+            write_report=write_report,
+        )
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.evals.runner")
+    from app.evals.trips import LEFTOVERS_HELP
+
+    parser = argparse.ArgumentParser(
+        prog="python -m app.evals.runner",
+        epilog=LEFTOVERS_HELP,
+    )
     parser.add_argument("--case", help="run one case by ID, for example WIDGET-03")
     parser.add_argument("--report", type=Path, help="also write a Markdown report to this path")
+    parser.add_argument("--step", type=int, help="2: run the step 2 trips on the real models")
+    parser.add_argument("--dry-run", action="store_true", help="step 2: print size and estimate")
+    parser.add_argument(
+        "--already-spent-usd",
+        type=Decimal,
+        default=None,
+        help=ALREADY_SPENT_HELP,
+    )
+    parser.add_argument(
+        "--monthly-limit-usd",
+        type=Decimal,
+        default=None,
+        help="step 2: this run's monthly limit (default: the llm_monthly_budget_usd setting). "
+        "Only the owner raises it. The owner's approval is given in conversation, so no check can "
+        "enforce this rule; the gateway's own monthly limit is the hard stop.",
+    )
     args = parser.parse_args(argv)
+    if args.step is not None:
+        return _step_main(args, parser)
+    if args.dry_run:
+        parser.error("--dry-run needs --step 2")
     if args.report and args.case:
         parser.error("--report writes a whole-set baseline; it can't be used with --case")
     started = time.perf_counter()
@@ -204,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
             commit=current_commit(),
             command=report_command(args.report),
             seconds=seconds,
-            # No case runs a trip or a model until build step 2.
+            # This path runs no trip and no model: the built cases run with --step 2.
             model_calls=0,
             trips_run=0,
             scripts_on_disk=len(list((REPO_ROOT / "evals" / "travellers").glob("*.json"))),

@@ -1,0 +1,7 @@
+{
+  "description": "plan_trip example (spec 5a): a trip request gets a brief question or summary, not a decline.",
+  "messages": [
+    "Somewhere warm in May, about £800 for two, from Manchester"
+  ],
+  "expect": "plan_trip"
+}

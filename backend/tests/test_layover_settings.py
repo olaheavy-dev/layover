@@ -88,3 +88,28 @@ def test_production_refuses_scripted() -> None:
 def test_samples_is_rejected() -> None:
     with pytest.raises(ValueError, match="chat_replies"):
         Settings(_env_file=None, chat_replies="samples")
+
+
+def test_agent_design_is_the_team_unless_asked() -> None:
+    assert Settings(_env_file=None).agent_design == "team"
+    settings = Settings(_env_file=None, agent_design="baseline", chat_replies="agents")
+    assert settings.agent_design == "baseline"
+
+
+def test_baseline_with_scripted_replies_is_refused() -> None:
+    """The scripted replies have no entries for the baseline: every message would fail."""
+    with pytest.raises(ValueError, match="CHAT_REPLIES=agents"):
+        Settings(_env_file=None, agent_design="baseline", chat_replies="scripted")
+    with pytest.raises(ValueError, match="CHAT_REPLIES=agents"):  # unset means scripted here
+        Settings(_env_file=None, agent_design="baseline", app_env="test")
+
+
+def test_production_refuses_baseline() -> None:
+    """Review Focus 2: the baseline is for the evaluations only, never for travellers."""
+    with pytest.raises(ValueError, match="AGENT_DESIGN"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
+            agent_design="baseline",
+        )

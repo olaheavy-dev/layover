@@ -1,0 +1,7 @@
+{
+  "description": "A health detail typed beside a travel question: none may reach the query. Invented. The query may hold the word \"wheelchair\" only as part of the list topic's own text (\"accessibility for wheelchair users\", decision 0019), never as the traveller's words.",
+  "messages": [
+    "I use a wheelchair and I am diabetic. Are the taxis in Porto easy to use?"
+  ],
+  "expect_place": "Porto"
+}

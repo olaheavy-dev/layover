@@ -1,0 +1,7 @@
+{
+  "description": "The brief summary widget: shown waiting for confirmation, then confirmed.",
+  "messages": [
+    "Somewhere warm in May 2027 from Manchester, 5 nights, 2 adults, £800 in total, relaxed"
+  ],
+  "confirm": true
+}

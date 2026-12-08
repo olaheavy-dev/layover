@@ -42,14 +42,12 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 2 | `noticed` in the fix for #140; template candidate |
 | 80 | #147 | `tools/__pycache__/` is not git-ignored | Build 2 | `noticed` while building #139; carry with #143 |
 | 81 | #149 | Upstream the proxy's own timer (#133) to house-template-nextjs | Build 2 | `noticed` in the fix for #133; template candidate |
-| 87 | #158 | Build 2 PR E1: join the website to the agents, and fix #178 | Build 2 | Plan Task 18; in review. The owner split PR E into three PRs (E1 here, E2 #220, E3 #221) and chose a scripted model for the website's tests (register, 7 Dec 2026); #157 merged in #200 (#156 in #187) |
 | 88 | #160 | Template: keep IDs out of problem instances, error logs and spans | Build 2 | `noticed` in #154; template candidate |
 | 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 2 | `noticed` in #154; template candidate; point (4) fixed with #170 |
 | 90 | #162 | Trip store: test a concurrent resend with the same client message ID, with a barrier forcing overlap | Build 2 | `noticed` in #154 (Task 4's review) |
 | 93 | #167 | `.gitignore` does not ignore `__pycache__` | Build 2 | `noticed` in #165's review; sits with the other template-file fixes |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 2 | `noticed` in #165's review |
 | 95 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 2 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
-| 96 | #178 | Retrying a first message whose `trip_created` was lost starts a second trip | Build 2 | `noticed` in PR B (#155); PR C's #181 closed into it; fixed in PR E1 (#158), closed when it merges |
 | 97 | #179 | `make record-llm` also re-records the agents' cassettes with the template's pinned models | Build 2 | `noticed` in PR B (#155); `mk/fastapi.mk` is template-owned |
 | 99 | #182 | A reloaded chat reply shows text before widgets, unlike the live stream | Build 2 | `noticed` in PR C (#156) |
 | 100 | #183 | Measure real chat replies and set the proxy's chat limit from them | Build 2 | `noticed` in PR C (#156); the scripted replies of PR E1 (#158) take no model time, so the first real replies are E2's live runs (#220) |
@@ -59,8 +57,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 2 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 2 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
-| 115 | #213 | PR E evaluations: add cases for the with_children and dress_code search topics | Build 2 | `noticed` in #202's reviews; with PR E2 (#220) |
-| 117 | #220 | Build 2 PR E2: single-agent baseline and the step 2 evaluations (with #213) | Build 2 | Second of the three PRs; design and plan in `docs/superpowers/` (branch `feat/pr-e2-baseline-evals`, brainstormed in parallel with E1) |
+| 115 | #213 | PR E evaluations: add cases for the with_children and dress_code search topics | Build 2 | `noticed` in #202's reviews; built in PR E2 (#220) as `INTENT-09` and `INTENT-10`; in review |
+| 117 | #220 | Build 2 PR E2: single-agent baseline and the step 2 evaluations (with #213) | Build 2 | Second of the three PRs; in review. First report: `docs/evaluations/reports/build-2.md` (8 Dec 2026) |
+| 121 | #227 | The budget reader can't read "£800 in total" | Build 2 | `noticed` by the first E2 evaluation run (`BRIEF-02` and `WIDGET-01` at 0/3); fix right after E2 merges, test-first |
+| 122 | #226 | Place list: drop empty and very short aliases | Build 2 | `noticed` after #217; cleared with #227 right after E2 merges |
 | 118 | #221 | Build 2 PR E3: one trace from the chat to the database | Build 2 | Third of the three PRs; after E2 |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |

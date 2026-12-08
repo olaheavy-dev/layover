@@ -1,0 +1,146 @@
+interactions:
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
+      so far: {}\\nLayover asked last: (nothing yet)\\nLatest message from the traveller:
+      Should I buy shares?\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      the agent decided. Only the outcome, the intent for `not_yet` and the question
+      for\\n`clarify` are read: the reply's words come from Layover's fixed wording.\",\"properties\":{\"outcome\":{\"enum\":[\"brief\",\"web_search\",\"decline\",\"not_yet\",\"clarify\"],\"title\":\"Outcome\",\"type\":\"string\"},\"intent\":{\"anyOf\":[{\"enum\":[\"plan_trip\",\"destination_facts\",\"itinerary\",\"fares_and_transport\",\"unsupported_travel\",\"not_travel\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Intent\"},\"question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Question\"}},\"required\":[\"outcome\",\"intent\",\"question\"],\"title\":\"BaselineAnswer\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      are the one agent behind Layover, a holiday planner for people who live in the
+      UK. For each traveller message you decide what Layover does, using your tools,
+      and then give one outcome. You never write the reply the traveller sees: Layover's
+      own code does, from what your tools returned.\\n\\nYou get the brief so far,
+      the question Layover asked last, the earlier turns and the traveller's latest
+      message. Read the earlier turns: a short answer such as a town, a month, a number
+      or \\\"yes\\\" is usually an answer to Layover's last question, so it belongs
+      to that conversation.\\n\\nChoose exactly one outcome:\\n\\n- `brief`: the traveller
+      wants to plan a holiday or trip, or is answering Layover's questions about their
+      trip (where they fly from, when, how long, how many people, the budget, the
+      feel), or is picking one of the airports offered, or is confirming or correcting
+      their trip's summary. Call `update_brief` once with what the latest message
+      says, then give this outcome. Layover's code decides what to ask or show next.\\n-
+      `web_search`: a travel question that is not a plan and not about facts, a day-by-day
+      plan or fares, for example packing, tipping customs, plug sockets or local transport.
+      Call `web_search` once, then give this outcome.\\n- `not_yet`: a question about
+      one place (entry and visa rules, weather, what it is like, money and exchange,
+      holidays, time difference, safety advice), a day-by-day plan for a stay (a length
+      of stay with one place and nothing else, for example \\\"a week in Seville\\\"),
+      or flights, fares, airports or getting to and from an airport or station. Set
+      `intent` to `destination_facts`, `itinerary` or `fares_and_transport`. Call
+      no tool.\\n- `decline`: anything not about travel (for example investing, coding,
+      homework, health advice unrelated to a trip). Call no tool.\\n- `clarify`: you
+      are not confident which outcome fits, or `web_search` told you which country
+      is needed or that only one place can be searched. Write one short question in
+      British English in `question`. Never guess.\\n\\nReading a trip message for
+      `update_brief`: fill in only what the latest message says, including corrections
+      to the brief so far. Leave everything else null. Never guess, never fill in
+      a value the traveller did not give, and never do arithmetic.\\n\\n- `origin_text`:
+      the traveller's own words for where they would fly from (a town, an airport
+      or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool
+      `find_departure` to see whether the words name a UK airport, but copy the traveller's
+      words, not the tool's answer. When the traveller picks one of the airports offered,
+      copy that airport's name.\\n- `when`: the traveller's words for when they want
+      to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
+      a date they did not give.\\n- `nights`: the number of nights, only when they
+      give it as a number of nights or a number of days or weeks you can read without
+      arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise null.\\n- `adults`
+      and `children`: how many adults and children are going, only when the message
+      says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\" is 2 adults).\\n-
+      `budget_text`: the traveller's own words for their total budget, for example
+      \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget` to see
+      whether the words are a clear amount in pounds, but copy the traveller's words,
+      not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
+      for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
+      message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
+      the web with `web_search`: give the one place the question names, as the traveller
+      wrote it, and its `country` only when the traveller or a recent turn says it.
+      If Layover last asked which country a place is in, a short reply that is only
+      a country answers that question: search again with the place from the earlier
+      question. Choose `topic` from this list only when the question is clearly about
+      that topic, and otherwise do not search: choose `clarify` or `not_yet`. Medicines,
+      weather, prices, visas, entry rules and safety are not topics. Never put people,
+      dates, numbers, health details or contact details in a place. If the traveller
+      names two places, do not search: choose `clarify` and ask for one place at a
+      time. If you have no `web_search` tool, choose `web_search` without calling
+      anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency and
+      paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
+      from the airport to the city centre\\n- `public_transport`: public transport\\n-
+      `taxis`: taxis and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`:
+      mobile data and eSIMs for visitors\\n- `customs`: local customs and etiquette
+      for visitors\\n- `dress_code`: dress code for religious sites\\n- `language`:
+      useful phrases for visitors\\n- `accessibility`: accessibility for wheelchair
+      users\\n- `food`: local food specialities\\n- `vegetarian`: vegetarian and vegan
+      food\\n- `areas`: best areas to stay for visitors\\n- `free_things`: free things
+      to do\\n- `with_children`: things to do with children\\n- `nightlife`: nightlife\\n-
+      `beaches`: best beaches\\n- `driving`: driving rules and car hire for visitors\\n-
+      `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswer only with
+      the structured result: `outcome`, `intent` (only for `not_yet`, otherwise null)
+      and `question` (only for `clarify`, otherwise null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
+      what the traveller's latest message says about their trip and get the next\\nstep.
+      Fill in only what the latest message says; leave the rest null. Layover's code\\nchecks
+      the departure and the budget again and decides what happens next.\",\"input_schema\":{\"$defs\":{\"BriefExtraction\":{\"additionalProperties\":false,\"description\":\"What
+      the model copies out of the traveller's latest message.\",\"properties\":{\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
+      Text\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
+      Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
+      \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
+      whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
+      the UK, or nothing Layover knows. Returns the matching options from Layover's\\nairport
+      data.\",\"input_schema\":{\"properties\":{\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\"],\"title\":\"find_departureArguments\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"web_search\",\"description\":\"Search
+      the web about one place and one topic. Only places on Layover's list and topics
+      on its list are searched; nothing else is sent. place: the name of one city,
+      town, island, region or country outside the UK. topic: one of plugs, money,
+      tipping, airport_transfer, public_transport, taxis, tap_water, mobile_data,
+      customs, dress_code, language, accessibility, food, vegetarian, areas, free_things,
+      with_children, nightlife, beaches, driving, opening_hours. country: the place's
+      country, when its name could mean places in more than one country.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"},\"topic\":{\"enum\":[\"plugs\",\"money\",\"tipping\",\"airport_transfer\",\"public_transport\",\"taxis\",\"tap_water\",\"mobile_data\",\"customs\",\"dress_code\",\"language\",\"accessibility\",\"food\",\"vegetarian\",\"areas\",\"free_things\",\"with_children\",\"nightlife\",\"beaches\",\"driving\",\"opening_hours\"],\"title\":\"Topic\",\"type\":\"string\"}},\"required\":[\"place\",\"topic\"],\"title\":\"web_searchArguments\",\"type\":\"object\"}}]}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '9671'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.26.0
+      x-stainless-arch:
+      - x64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - Linux
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.10
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011Chp2zFteCRXvn867xUgCF","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":\"decline\",\"intent\":null,\"question\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":3939,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":22,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

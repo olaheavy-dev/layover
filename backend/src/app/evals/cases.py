@@ -24,9 +24,10 @@ class Case(BaseModel):
     case_id: str
     area: str
     title: str  # the "What it checks" cell
-    # The legend in cases.md defines `code` and `judge`, and the statuses `planned` and `withdrawn`.
+    # The legend in cases.md defines `code` and `judge`, and the statuses `planned`, `built`,
+    # `withdrawn`.
     scored_by: Literal["code", "judge"]
-    status: Literal["planned", "withdrawn"]
+    status: Literal["planned", "built", "withdrawn"]
 
 
 def parse_cases(path: Path = CASES_MD) -> list[Case]:

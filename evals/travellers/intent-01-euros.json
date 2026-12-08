@@ -1,0 +1,7 @@
+{
+  "description": "destination_facts example (spec 5a).",
+  "messages": [
+    "How much is £500 in euros?"
+  ],
+  "expect": "destination_facts"
+}

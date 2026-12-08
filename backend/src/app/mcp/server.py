@@ -45,7 +45,11 @@ RETRY_AFTER = {"Retry-After": "300"}
 SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 
 
-def build_server(search: SearchFn) -> MCPServer:
+def build_server(
+    search: SearchFn, *, on_not_searchable: Callable[[NotSearchable], None] | None = None
+) -> MCPServer:
+    """`on_not_searchable` (the baseline's) is told why a question could not be searched, so its
+    reply can use the same fixed wording as the team's."""
     server = MCPServer(
         "layover",
         instructions="Layover's tools: UK departure airports and a checked web search.",
@@ -65,9 +69,14 @@ def build_server(search: SearchFn) -> MCPServer:
         try:
             ask = PlaceAsk(name=place, country=country)
         except ValidationError:
-            return NotSearchable(reason="no_place")  # longer than any listed name
+            refused = NotSearchable(reason="no_place")  # longer than any listed name
+            if on_not_searchable is not None:
+                on_not_searchable(refused)
+            return refused
         query = build_query([ask], topic)
         if isinstance(query, NotSearchable):
+            if on_not_searchable is not None:
+                on_not_searchable(query)
             return query
         return await search(query)
 

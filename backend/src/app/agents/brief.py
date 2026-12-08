@@ -81,7 +81,7 @@ def checked(extraction: BriefExtraction) -> Extracted:
     )
 
 
-def _brief_so_far(state: BriefState) -> str:
+def brief_so_far(state: BriefState) -> str:
     summary = state.summary().model_dump(
         mode="json", exclude={"kind", "state", "sources", "missing", "trip_name", "brief_state"}
     )
@@ -100,7 +100,7 @@ async def extract(
     prompt = load_prompt("brief")
     message = "\n".join(
         [
-            f"Brief so far: {_brief_so_far(state)}",
+            f"Brief so far: {brief_so_far(state)}",
             f"Layover asked last: {last_question or '(nothing yet)'}",
             f"Traveller's latest message: {text}",
         ]
