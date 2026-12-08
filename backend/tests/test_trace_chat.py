@@ -31,6 +31,9 @@ from app.settings import Settings
 pytestmark = pytest.mark.anyio
 
 MESSAGE = "How do I get around Lisbon?"  # a scripted message (app/llm/maf/scripted_replies.json)
+TRACE_ID = 0x0AF7651916CD43DD8448EB211C80319C
+PARENT_SPAN_ID = 0xB7AD6B7169203331
+TRACEPARENT = f"00-{TRACE_ID:032x}-{PARENT_SPAN_ID:016x}-01"
 LOCAL_OTLP = "http://localhost:4318"
 
 
@@ -89,27 +92,37 @@ async def test_one_chat_message_gives_one_trace(
 ) -> None:
     provider, exporter = collected
     settings = Settings(_env_file=None, app_env="local", database_url=SecretStr(database_url))
-    app = create_app(settings, telemetry={"tracer_provider": provider})
+    # No auto set-up from a developer's shell: it would put a live exporter on the provider.
+    telemetry: Any = {"tracer_provider": provider, "auto_configure": False}
+    app = create_app(settings, telemetry=telemetry)
     body = {"runId": "run-1", "message": {"id": str(uuid.uuid4()), "content": MESSAGE}}
     async with LifespanManager(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             # `post` reads the whole streamed answer before it returns.
-            response = await client.post("/v1/chat", json=body, headers={"X-Dev-User": "u1"})
+            # The website's `traceparent` (W3C Trace Context: version, trace ID, parent span ID,
+            # flags): the backend must join that trace, not start one.
+            headers = {"X-Dev-User": "u1", "traceparent": TRACEPARENT}
+            response = await client.post("/v1/chat", json=body, headers=headers)
             assert response.status_code == 200
     spans = [s for s in exporter.spans if s.context is not None]
 
     [route] = [s for s in spans if s.name == "POST /v1/chat"]
     assert route.context is not None
     trace_id = route.context.trace_id
-    # Every span finished during the request is in the route's trace, none in a trace of its own.
-    assert {s.context.trace_id for s in spans if s.context} == {trace_id}
+    # The route joined the website's trace: same trace ID, the website's span as its parent.
+    assert trace_id == TRACE_ID
+    assert route.parent is not None
+    assert route.parent.span_id == PARENT_SPAN_ID
+    # Every span finished during the request is in that trace, none in a trace of its own.
+    assert {s.context.trace_id for s in spans if s.context} == {TRACE_ID}
 
     def scope(span: ReadableSpan) -> str:
         return span.instrumentation_scope.name if span.instrumentation_scope else ""
 
     agent_spans = [s for s in spans if scope(s) == "agent_framework"]
-    assert agent_spans
+    assert any(s.name.startswith("invoke_agent") for s in agent_spans)
+    assert any(s.name.startswith("chat") for s in agent_spans)
     assert any(s.name == "llm.call" and scope(s) == tracing.SCOPE for s in spans)
     database = [s for s in spans if (s.attributes or {}).get("db.system") == "postgresql"]
     assert database
@@ -144,36 +157,38 @@ async def test_no_exporter_but_local_otlp(
     provider = TracerProvider(shutdown_on_exit=False)
     # Traces only: metrics and logs would set up process-wide providers with live exporters.
     overrides: Any = {"tracer_provider": provider, "metrics": False, "logs": False}
-    config = telemetry_config(local, overrides)
-    assert "auto_configure" not in config  # the test environment would set it to False
+    try:
+        config = telemetry_config(local, overrides)
+        assert "auto_configure" not in config  # the test environment would set it to False
 
-    # The gateway, configured for the local set-up: it adds no exporter of its own (LangSmith is
-    # refused at start-up, decision 0016) and keeps prompts and answers out of spans.
-    before = trace.get_tracer_provider()
-    before_processors = _processors(before)
-    configured = tracing.configure(local)
-    assert configured.processor is None
-    assert OBSERVABILITY_SETTINGS.enable_sensitive_data is False
-    assert OBSERVABILITY_SETTINGS._executed_setup is True
+        # The gateway, configured for the local set-up: it adds no exporter of its own (LangSmith is
+        # refused at start-up, decision 0016) and keeps prompts and answers out of spans.
+        before = trace.get_tracer_provider()
+        before_processors = _processors(before)
+        configured = tracing.configure(local)
+        assert configured.processor is None
+        assert OBSERVABILITY_SETTINGS.enable_sensitive_data is False
+        assert OBSERVABILITY_SETTINGS._executed_setup is True
 
-    app = create_app(local, telemetry=overrides)
-    async with LifespanManager(app):
-        pass
-    # Nothing was added to the process-wide provider (or put in its place) by the gateway or the
-    # app's start-up: it holds the same processors as before.
-    after = trace.get_tracer_provider()
-    assert after is before
-    assert _processors(after) == before_processors
-    processors = provider._active_span_processor._span_processors
-    exporters: list[Any] = []
-    for processor in processors:
-        assert isinstance(processor, BatchSpanProcessor)
-        exporters.append(processor.span_exporter)
-    assert len(exporters) == 1
-    assert isinstance(exporters[0], OTLPSpanExporter)
-    # `_endpoint` is private to opentelemetry-exporter-otlp-proto-http (read here at the pinned
-    # version); the exporter adds the traces path to the endpoint it is given.
-    assert exporters[0]._endpoint == f"{LOCAL_OTLP}/v1/traces"
-    provider.shutdown()
+        app = create_app(local, telemetry=overrides)
+        async with LifespanManager(app):
+            pass
+        # Nothing was added to the process-wide provider (or put in its place) by the gateway or the
+        # app's start-up: it holds the same processors as before.
+        after = trace.get_tracer_provider()
+        assert after is before
+        assert _processors(after) == before_processors
+        processors = provider._active_span_processor._span_processors
+        exporters: list[Any] = []
+        for processor in processors:
+            assert isinstance(processor, BatchSpanProcessor)
+            exporters.append(processor.span_exporter)
+        assert len(exporters) == 1
+        assert isinstance(exporters[0], OTLPSpanExporter)
+        # `_endpoint` is private to opentelemetry-exporter-otlp-proto-http (read here at the
+        # pinned version, 1.45.1 in uv.lock); the exporter adds the traces path to the endpoint.
+        assert exporters[0]._endpoint == f"{LOCAL_OTLP}/v1/traces"
+    finally:
+        provider.shutdown()
     with pytest.raises(ValueError, match="LANGSMITH_TRACING"):
         Settings(_env_file=None, app_env="local", langsmith_tracing=True)

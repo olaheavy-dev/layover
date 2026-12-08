@@ -27,16 +27,19 @@ When a developer runs Layover under Aspire, one chat message should show as one 
 ## Design
 
 1. **One trace test** (in-memory exporter on a process-wide provider, scripted mode, a real database). One `POST /v1/chat` gives spans that all share one trace ID, including:
-   - the route span;
-   - at least one span from `agent_framework`;
+   - the route span, which joins a `traceparent` the test sends (the website's part of the trace);
+   - MAF's `invoke_agent` and `chat` spans (scope `agent_framework`);
    - the gateway's `llm.call`;
    - at least one PostgreSQL query span.
 
    No span attribute holds the traveller's message text.
 2. **`test_no_exporter_but_local_otlp`** (`app_env=local`, Aspire's environment variables, the gateway configured):
-   - the only span processor on the process-wide provider is FastAPI's OTLP one, sending to the given local endpoint;
+   - FastAPI's set-up, run on a tracer provider of the test's own, adds one span processor, and its exporter is OTLP sending to the given local endpoint;
    - the gateway's `Tracing` has no processor;
-   - MAF's sensitive-data setting is off.
+   - MAF's sensitive-data setting is off;
+   - the gateway's configuration and the app's start-up add no span processor to the process-wide provider and do not replace it.
+
+   Known limit: because the test passes its own provider, FastAPI takes its "explicit provider" branch. The branch Aspire uses (no provider passed, so FastAPI installs or extends the process-wide one) is not run, because it would leave a live exporter on the process-wide provider for every later test, and OpenTelemetry cannot remove one. The last check shows that nothing else on that provider adds an exporter; it does not show what FastAPI itself adds there under Aspire.
 3. **LangSmith:** no change. The existing refusal and its test cover the owner's answer.
 4. **Docs:**
    - register lines for the two answers;
