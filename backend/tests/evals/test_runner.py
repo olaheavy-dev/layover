@@ -1278,3 +1278,83 @@ def test_the_step_2_run_ignores_a_developers_settings_file(
     monkeypatch.setitem(Settings.model_config, "env_file", str(env_file))
     assert main(["--step", "2", "--dry-run"]) == 0
     assert "up to 13 calls per message" in capsys.readouterr().out
+
+
+# ---- #229: `--case` narrows the step 2 plan ----
+
+
+def test_case_narrows_the_step2_plan(capsys: pytest.CaptureFixture[str]) -> None:
+    """Expected failure before the change: `--step 2 --case` is refused ("--step takes 2, and not
+    --case"), so `main` raises SystemExit.
+
+    Working: BRIEF-02 has one script (evals/travellers/brief-02-budget-corrected.json), so the
+    plan is 1 script x 3 runs x 2 models x 2 designs = 12 trips, from 1 case.
+    Source: RUNS_PER_CASE = 3 (owner, 7 Dec 2026), two models and two designs in step2.py, and the
+    one brief-02 file on disk.
+    """
+    from app.evals.runner import main
+
+    assert main(["--step", "2", "--dry-run", "--case", "BRIEF-02"]) == 0
+    out = capsys.readouterr().out
+    assert "Trip set: 12 trips = 1 scripts x 3 runs x 2 models x 2 designs (1 cases" in out
+    assert "Cases run: BRIEF-02" in out
+
+
+def test_unknown_case_is_refused_before_any_call(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Expected failure before the change: the same SystemExit, for the wrong reason, so this test
+    also checks the message names the unknown ID and that `run_real` is never reached.
+
+    Working: NOPE-99 is not a built case with a check, so the plan would be empty: refuse.
+    Source: the built cases in docs/evaluations/cases.md that have a check in CHECKS.
+    """
+    from app.evals import step2
+    from app.evals.runner import main
+
+    calls: list[str] = []
+
+    async def fake_run_real(plan: Any, **kwargs: Any) -> int:
+        calls.append("run_real")
+        return 0
+
+    monkeypatch.setattr(step2, "run_real", fake_run_real)
+    with pytest.raises(SystemExit) as stopped:
+        main(["--step", "2", "--already-spent-usd", "0", "--case", "BRIEF-02", "--case", "NOPE-99"])
+    assert stopped.value.code == 2
+    assert "unknown case: NOPE-99" in capsys.readouterr().err
+    assert calls == []
+
+
+def test_the_estimate_covers_only_the_chosen_cases(capsys: pytest.CaptureFixture[str]) -> None:
+    """Expected failure before the change: SystemExit, as above.
+
+    Working: BRIEF-02 sends 2 messages + 1 answer + 1 confirmation = 4 messages per trip. The
+    ceiling for one call (8000 prompt tokens, 1024 output tokens) is
+    Haiku: 8000 x $1/M (cache-write-long, the highest input rate) + 1024 x $2.50/M = 10,560
+    micro-USD; Sonnet: 8000 x $4/M + 1024 x $10/M = 42,240 micro-USD. Each pass has 2 designs x
+    3 runs = 6 trips, each 4 messages x 13 calls:
+    6 x 4 x 13 x (10,560 + 42,240) = 312 x 52,800 = 16,473,600 micro-USD = $16.4736.
+    Source: app/llm/prices.py (Claude pricing, checked 2026-11-29), agent_max_model_calls = 13 and
+    llm_max_tokens = 1024 in app/settings.py. The full set's estimate is $160.6176.
+    """
+    from app.evals.runner import main
+
+    assert main(["--step", "2", "--dry-run", "--case", "BRIEF-02"]) == 0
+    out = capsys.readouterr().out
+    assert "$16.4736" in out
+    assert "$160.6176" not in out
+
+
+def test_the_report_names_the_cases_that_ran() -> None:
+    """Expected failure before the change: the report has no "Cases:" line.
+
+    Working: the plan holds two cases, so the line lists both, sorted: `BRIEF-02, WIDGET-01`.
+    Source: the case IDs of the plan's jobs.
+    """
+    plan = two_cases()
+    outcome = Step2Outcome(
+        plan=plan, results=[], trial=[], missing=[], status="complete", limit_micro=CAP
+    )
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Cases run: INTENT-02, INTENT-03" in text

@@ -120,6 +120,13 @@ class Plan:
             for d in self.designs
         ]
 
+    @property
+    def case_ids(self) -> list[str]:
+        return sorted({j.case_id for j in self.jobs})
+
+    def cases_line(self) -> str:
+        return f"Cases run: {', '.join(self.case_ids)}"
+
     def size_line(self) -> str:
         return (
             f"Trip set: {self.trips} trips = {self.scripts} scripts x {self.runs} runs x "
@@ -284,6 +291,7 @@ async def run_step2(
     """`holder` receives the outcome as soon as it exists, so a caller can still write the report
     when the run is interrupted (the interrupt is re-raised after the outcome is marked)."""
     out(plan.size_line())
+    out(plan.cases_line())
     trial_jobs = plan.trial_jobs()
     bound = estimate_before_trial_micro(plan.jobs, max_tokens, max_calls)
     out(f"Estimate before the trial (assumed prompt size, not measured): {usd(bound)}")
@@ -430,6 +438,7 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
         f"Month's spend before this run (as given): {usd(outcome.spent_before_micro)}",
         "",
         plan.size_line(),
+        plan.cases_line(),
         f"Trips run: {outcome.trips_run}",
         f"The trial's {len(outcome.trial)} trips and "
         f"{len(outcome.refused) + len(outcome.failed)} stopped or refused trips count "
@@ -538,6 +547,7 @@ def print_dry_run(
 ) -> None:
     """The size and the estimate, and no call."""
     print(plan.size_line())
+    print(plan.cases_line())
     print(
         "Estimate before the trial (assumed prompt size, not measured): "
         f"{usd(estimate_before_trial_micro(plan.jobs, max_tokens, max_calls))} "
