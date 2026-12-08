@@ -52,19 +52,35 @@ class Collected(SpanExporter):
 def collected(settings: Settings) -> Iterator[tuple[TracerProvider, Collected]]:
     # Same approach as test_llm_maf_tracing: the gateway's configure() makes or reuses the one
     # process-wide SDK provider, so these tests run in any order with the rest of the suite.
-    tracing.configure(settings, exporter=Collected())
+    leftover = Collected()
+    configured = tracing.configure(settings, exporter=leftover)
     provider = trace.get_tracer_provider()
     assert isinstance(provider, TracerProvider)
     exporter = Collected()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     yield provider, exporter
     exporter.on = False
+    leftover.on = False
+    configured.shutdown()
+
+
+def statement(span: ReadableSpan) -> str:
+    return str((span.attributes or {}).get("db.statement", ""))
+
+
+def _processors(provider: Any) -> tuple[Any, ...]:
+    """The span processors of an SDK provider (none for the API's placeholder provider)."""
+    if not isinstance(provider, TracerProvider):
+        return ()
+    return tuple(provider._active_span_processor._span_processors)
 
 
 def text_of(span: ReadableSpan) -> str:
-    parts = [span.name, repr(dict(span.attributes or {}))]
+    parts = [span.name, repr(dict(span.attributes or {})), span.status.description or ""]
     for event in span.events:
         parts.append(event.name + repr(dict(event.attributes or {})))
+    for link in span.links:
+        parts.append(repr(dict(link.attributes or {})))
     return "\n".join(parts)
 
 
@@ -97,14 +113,22 @@ async def test_one_chat_message_gives_one_trace(
     assert any(s.name == "llm.call" and scope(s) == tracing.SCOPE for s in spans)
     database = [s for s in spans if (s.attributes or {}).get("db.system") == "postgresql"]
     assert database
-    # A row is saved after the agent run starts (the trip's messages), in the same trace.
+    # The reply is saved (a trip message row) after the agent run starts, in the same trace.
     started = min(s.start_time for s in agent_spans if s.start_time is not None)
     assert any(
-        s.name == "INSERT" and s.start_time is not None and s.start_time > started for s in database
+        s.name == "INSERT"
+        and "INSERT INTO trip" in statement(s)
+        and s.start_time is not None
+        and s.start_time > started
+        for s in database
     )
+    # The first-message lock holds its own connection; its queries are in the trace too, the
+    # unlock at the very end of the stream.
+    assert any("pg_try_advisory_lock" in statement(s) for s in database)
+    assert any("pg_advisory_unlock" in statement(s) for s in database)
 
-    # No span holds the message. The place may appear in the search query the agent builds (a
-    # place name is the point of the search), so only the whole message text is ruled out.
+    # No span holds the message, or even its place.
+    assert not [s.name for s in spans if "lisbon" in text_of(s).lower()]
     assert not [s.name for s in spans if MESSAGE in text_of(s)]
 
 
@@ -125,6 +149,8 @@ async def test_no_exporter_but_local_otlp(
 
     # The gateway, configured for the local set-up: it adds no exporter of its own (LangSmith is
     # refused at start-up, decision 0016) and keeps prompts and answers out of spans.
+    before = trace.get_tracer_provider()
+    before_processors = _processors(before)
     configured = tracing.configure(local)
     assert configured.processor is None
     assert OBSERVABILITY_SETTINGS.enable_sensitive_data is False
@@ -133,6 +159,11 @@ async def test_no_exporter_but_local_otlp(
     app = create_app(local, telemetry=overrides)
     async with LifespanManager(app):
         pass
+    # Nothing was added to the process-wide provider (or put in its place) by the gateway or the
+    # app's start-up: it holds the same processors as before.
+    after = trace.get_tracer_provider()
+    assert after is before
+    assert _processors(after) == before_processors
     processors = provider._active_span_processor._span_processors
     exporters: list[Any] = []
     for processor in processors:
@@ -140,6 +171,9 @@ async def test_no_exporter_but_local_otlp(
         exporters.append(processor.span_exporter)
     assert len(exporters) == 1
     assert isinstance(exporters[0], OTLPSpanExporter)
-    assert exporters[0]._endpoint.startswith(LOCAL_OTLP)
+    # `_endpoint` is private to opentelemetry-exporter-otlp-proto-http (read here at the pinned
+    # version); the exporter adds the traces path to the endpoint it is given.
+    assert exporters[0]._endpoint == f"{LOCAL_OTLP}/v1/traces"
+    provider.shutdown()
     with pytest.raises(ValueError, match="LANGSMITH_TRACING"):
         Settings(_env_file=None, app_env="local", langsmith_tracing=True)
