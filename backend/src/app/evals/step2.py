@@ -19,6 +19,7 @@ the step 2 gate judges them.
 from __future__ import annotations
 
 import statistics
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -415,6 +416,33 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
                 f"{round(sum(r.output_tokens for r in rs) / len(rs))} | "
                 f"{usd(sum(r.cost_micro for r in rs))} |"
             )
+    lines += ["", "## Why runs failed", ""]
+    failures: Counter[tuple[str, str, str, str, str]] = Counter(
+        (r.job.model, r.job.design, r.job.case_id, r.job.script_name, r.reason)
+        for r in outcome.results
+        if not r.passed
+    )
+    if not failures:
+        lines.append("No scored run failed.")
+    else:
+        lines += [
+            "| Model | Design | Case | Script | Reason | Runs |",
+            "|---|---|---|---|---|---|",
+        ]
+        # Model and design in the plan's order, then case, script, and the commonest reason first.
+        order = {m: i for i, m in enumerate(plan.models)}
+        designs = {d: i for i, d in enumerate(plan.designs)}
+        for (model, design, case_id, script, reason), runs in sorted(
+            failures.items(),
+            key=lambda item: (
+                order[item[0][0]],
+                designs[item[0][1]],
+                item[0][2],
+                item[0][3],
+                -item[1],
+            ),
+        ):
+            lines.append(f"| {model} | {design} | `{case_id}` | {script} | {reason} | {runs} |")
     if outcome.missing:
         lines += ["", "## Not run", ""]
         lines += [f"- {j.label()}" for j in outcome.missing]

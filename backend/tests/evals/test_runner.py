@@ -238,6 +238,38 @@ def test_report_numbers_come_from_results() -> None:
     assert "Status: complete" in text
 
 
+def test_the_report_says_why_runs_failed() -> None:
+    """Each failure's reason, from its check, counted per model, design, case and script, so a
+    0/3 row can be read without running anything again."""
+    plan = two_cases()
+    results = []
+    for job in plan.jobs:
+        reason = ""
+        if job.design == "baseline" and job.case_id == "INTENT-02":
+            reason = "no answer" if job.run_index < 2 else "the run ended in an error"
+        results.append(JobResult(job, not reason, reason, 1.0, 0, 0, 0, 2))
+    outcome = Step2Outcome(plan=plan, results=results, trial=[], missing=[], status="complete")
+    text = render_report(outcome, date="D", commit="C", command="X")
+    # Working: baseline INTENT-02 runs 1 and 2 fail with "no answer", run 3 with "the run ended
+    # in an error"; every other run passes and is not listed. Source: the results above.
+    expected = """## Why runs failed
+
+| Model | Design | Case | Script | Reason | Runs |
+|---|---|---|---|---|---|
+| claude-haiku-5-5 | baseline | `INTENT-02` | intent-02-a.json | no answer | 2 |
+| claude-haiku-5-5 | baseline | `INTENT-02` | intent-02-a.json | the run ended in an error | 1 |
+"""
+    assert expected in text
+
+
+def test_a_report_with_no_failure_says_so() -> None:
+    plan = two_cases()
+    results = [JobResult(j, True, "", 1.0, 0, 0, 0, 2) for j in plan.jobs]
+    outcome = Step2Outcome(plan=plan, results=results, trial=[], missing=[], status="complete")
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "## Why runs failed\n\nNo scored run failed." in text
+
+
 async def fake_chat_factory(log: list[UserMessage], trips: list[str]) -> Any:
     def chat(trip_id: str | None, message: UserMessage, run_id: str) -> AsyncIterator[ChatEvent]:
         async def events() -> AsyncIterator[ChatEvent]:
