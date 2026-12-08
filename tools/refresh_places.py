@@ -247,8 +247,10 @@ GENERIC_ALIASES = frozenset(
 
 
 def _search_fold(text: str) -> str:
-    """Mirrors `app.tools.folding.fold` (which this script can't import): no accents, lower case, and every run
-    of non-word characters is one space."""
+    """Close to `app.tools.folding.fold`, which this script can't import: no accents, lower case, and every run
+    of non-word characters is one space. It leaves out `fold`'s letter table (ø, đ, æ, œ, þ), its apostrophe table
+    and its removal of invisible characters. Those can only make this count fewer characters, so the refresh never
+    keeps an alias that the backend's committed-file test (which uses the real `fold`) rejects."""
     return " ".join(re.sub(r"[\W_]+", " ", _fold(text)).split())
 
 
