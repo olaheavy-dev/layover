@@ -106,6 +106,29 @@ async def drive_script(
     return Driven(events, tuple(sent), trip_id, trip)
 
 
+class ThrowawayDatabaseError(RuntimeError):
+    """The throwaway database could not start. The message says why, in plain words."""
+
+
+def _run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    """Run one command for the throwaway database. A missing program or a failing command
+    becomes a `ThrowawayDatabaseError` that holds the command's own error text."""
+    try:
+        return subprocess.run(  # noqa: S603
+            command, capture_output=True, text=True, check=True, **kwargs
+        )
+    except FileNotFoundError:
+        raise ThrowawayDatabaseError(
+            "Docker is not installed (or is not on the PATH): the step 2 run needs it to start "
+            "its throwaway database."
+        ) from None
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or "").strip() or "no error text"
+        raise ThrowawayDatabaseError(
+            f"`{' '.join(command[:2])}` failed (exit {error.returncode}): {detail}"
+        ) from None
+
+
 @contextmanager
 def throwaway_database() -> Iterator[str]:
     """A PostgreSQL container on a free port with no volume, migrated, as
@@ -114,19 +137,16 @@ def throwaway_database() -> Iterator[str]:
     image = next(
         line.split("image:", 1)[1].strip() for line in compose.splitlines() if "image:" in line
     )
-    container = subprocess.run(  # noqa: S603
-        [  # noqa: S607
-            "docker", "run", "--detach", "--rm", "--shm-size", "256m",
-            "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=app", "-e", "POSTGRES_DB=app",
-            "--publish", "127.0.0.1::5432", image,
-        ],
-        capture_output=True, text=True, check=True,
-    ).stdout.strip()  # fmt: skip
+    start = [
+        "docker", "run", "--detach", "--rm", "--shm-size", "256m",
+        "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=app", "-e", "POSTGRES_DB=app",
+        "--publish", "127.0.0.1::5432", image,
+    ]  # fmt: skip
+    container = _run(start).stdout.strip()
     try:
-        port = subprocess.run(  # noqa: S603
-            ["docker", "port", container, "5432/tcp"],  # noqa: S607
-            capture_output=True, text=True, check=True,
-        ).stdout.splitlines()[0].rsplit(":", 1)[1]  # fmt: skip
+        port = (
+            _run(["docker", "port", container, "5432/tcp"]).stdout.splitlines()[0].rsplit(":", 1)[1]
+        )
         for _ in range(60):
             ready = subprocess.run(  # noqa: S603
                 ["docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "app"],  # noqa: S607
@@ -136,13 +156,10 @@ def throwaway_database() -> Iterator[str]:
                 break
             time.sleep(1)
         else:
-            raise RuntimeError("PostgreSQL did not become ready in 60 s")
+            raise ThrowawayDatabaseError("PostgreSQL did not become ready in 60 s")
         url = f"postgresql+psycopg://app:app@127.0.0.1:{port}/app"
         env = {**os.environ, "DATABASE_URL": url}
-        subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "heads"],
-            cwd=BACKEND, env=env, check=True, capture_output=True,
-        )  # fmt: skip
+        _run([sys.executable, "-m", "alembic", "upgrade", "heads"], cwd=BACKEND, env=env)
         yield url
     finally:
         subprocess.run(  # noqa: S603
@@ -343,4 +360,12 @@ async def _new_calls(session: AsyncSession, seen: set[Any], model: Any) -> list[
     ]
 
 
-__all__ = ["ChatFn", "Driven", "LoadTrip", "RealDriver", "drive_script", "throwaway_database"]
+__all__ = [
+    "ChatFn",
+    "Driven",
+    "LoadTrip",
+    "RealDriver",
+    "ThrowawayDatabaseError",
+    "drive_script",
+    "throwaway_database",
+]
