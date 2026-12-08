@@ -149,14 +149,13 @@ def test_traveller_files_parse() -> None:
     for path in files:
         traveller = load_traveller(path)
         assert isinstance(traveller, ScriptedTraveller)
-        assert traveller.answers
-        assert traveller.place_to_pick
+        assert traveller.messages or traveller.answers
         assert isinstance(traveller.approve, bool)
 
 
-def test_traveller_missing_field_rejected(tmp_path: Path) -> None:
+def test_traveller_with_nothing_to_send_rejected(tmp_path: Path) -> None:
     path = tmp_path / "t.json"
-    path.write_text(json.dumps({"answers": {"budget": "x"}}), encoding="utf-8")
+    path.write_text(json.dumps({"place_to_pick": "Lisbon"}), encoding="utf-8")
     with pytest.raises(ValueError, match=r"t\.json"):
         load_traveller(path)
 

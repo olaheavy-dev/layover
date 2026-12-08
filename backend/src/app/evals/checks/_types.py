@@ -1,0 +1,35 @@
+"""What a check reads and returns. Re-exported from `app.evals.checks`."""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from app.contract.chat import ChatEvent
+from app.tools.search_query import SearchQuery
+from app.trips.store import StoredTrip
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    """Everything one scripted trip produced, as the runner records it (Task 4).
+
+    A check scores what the traveller got, never which route or agent ran, so there is no field
+    for either.
+    """
+
+    events: Sequence[ChatEvent]  # every turn of the trip, in order
+    trip: StoredTrip | None  # as `load_trip` returns it; None when no trip was made
+    queries: Sequence[SearchQuery]  # what the web search received, in order
+    llm_calls: Sequence[Mapping[str, Any]]  # the run's `llm_call` rows (not read by step 2 checks)
+    sent: tuple[str, ...] = ()  # the traveller's messages, in order
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """`reason` is short, names what was missing, and never holds the traveller's words."""
+
+    passed: bool
+    reason: str
+
+
+Check = Callable[[RunRecord], CheckResult]

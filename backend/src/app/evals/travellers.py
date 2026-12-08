@@ -1,8 +1,9 @@
 """Scripted travellers: one JSON file per evaluation trip (format in evals/travellers/README.md)."""
 
 from pathlib import Path
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 # The brief's fields (the keys of `BriefSummary`), in the order the brief agent asks for them.
 BRIEF_FIELDS: tuple[str, ...] = ("origin", "when", "nights", "adults", "children", "budget", "feel")
@@ -14,9 +15,19 @@ class ScriptedTraveller(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     description: str = ""
-    answers: dict[str, str] = Field(min_length=1)  # brief field -> the traveller's answer
-    place_to_pick: str = Field(min_length=1)
-    approve: bool
+    # What the traveller types, one message per turn, in order. The first starts the trip.
+    messages: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
+    # Brief field -> the traveller's answer, sent when Layover asks for that field.
+    answers: dict[str, str] = Field(default_factory=dict)
+    confirm: bool = False  # say "Yes, that is right" when Layover shows the brief to confirm
+    place_to_pick: str | None = Field(default=None, min_length=1)
+    approve: bool = False
+
+    @model_validator(mode="after")
+    def _has_something_to_send(self) -> Self:
+        if not self.messages and not self.answers:
+            raise ValueError("a script needs messages or answers")
+        return self
 
     @field_validator("answers")
     @classmethod

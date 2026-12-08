@@ -1,0 +1,4 @@
+{
+  "description": "unsupported_travel example: a travel question none of the other intents covers.",
+  "messages": ["What are the plug sockets like in Lisbon?"]
+}

@@ -2,13 +2,19 @@
 
 A scripted traveller plays the traveller in one evaluation trip ([cases](../../docs/evaluations/cases.md)). It answers the brief questions, picks a place, and approves or rejects the booking, so a trip can run the same way every time.
 
-One JSON file per trip. (JSON, not YAML: PyYAML is only a development package in the backend.) `load_traveller` (`backend/src/app/evals/travellers.py`) reads each file into `ScriptedTraveller` and rejects unknown or missing fields. The tests load every file; step 2 first uses them in a run.
+One JSON file per trip. (JSON, not YAML: PyYAML is only a development package in the backend.) `load_traveller` (`backend/src/app/evals/travellers.py`) reads each file into `ScriptedTraveller` and rejects unknown or missing fields. The tests load every file; the step 2 runner uses them.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `description` | text, optional | What the trip tests |
-| `answers` | object of text | The traveller's answer to each brief question, keyed by the brief field: `origin`, `when`, `nights`, `adults`, `children`, `budget`, `feel` (a key that is not a brief field is rejected). At least one |
-| `place_to_pick` | text | The place the traveller picks from the comparison |
-| `approve` | true or false | Whether the traveller approves the booking at the approval step (`false` tests that nothing is booked) |
+| `messages` | list of text, optional | What the traveller types, one message per turn, in order. The first starts the trip. The runner sends exactly these, then goes on to `answers` |
+| `answers` | object of text, optional | The traveller's answer to a brief question, keyed by the brief field: `origin`, `when`, `nights`, `adults`, `children`, `budget`, `feel` (a key that is not a brief field is rejected). The runner sends the answer for the field Layover asks about, once the `messages` are used |
+| `confirm` | true or false, default false | Whether the traveller says "Yes, that is right" when Layover shows the brief for confirmation |
+| `place_to_pick` | text, optional | The place the traveller picks from the comparison (steps 3 and later) |
+| `approve` | true or false, default false | Whether the traveller approves the booking at the approval step (`false` tests that nothing is booked) |
+
+A script needs `messages` or `answers`; every other field is optional, so a script for one question holds only `messages`.
+
+**File names.** A script for a case starts with the case ID in lower case, then a short name: `intent-09-with-children.json` belongs to `INTENT-09`. The runner runs a case on every script with its prefix. A file with no case prefix (`lisbon-may.json`) belongs to no case. Each of the 16 step 2 cases has at least one script (a test checks this). Every value in a script is something a traveller would type.
 
 The people in these files are invented. Never put a real person's details here.
