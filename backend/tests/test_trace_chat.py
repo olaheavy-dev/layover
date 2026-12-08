@@ -23,6 +23,9 @@ from opentelemetry.sdk.trace.export import (
     SpanExportResult,
 )
 from pydantic import SecretStr
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.llm.maf import tracing
 from app.main import create_app, telemetry_config
@@ -87,24 +90,57 @@ def text_of(span: ReadableSpan) -> str:
     return "\n".join(parts)
 
 
+async def _remove_rows(database_url: str) -> None:
+    """Delete what the chat committed (a trip and its messages, the budget's rows), so no later
+    test finds them. Other tests roll their rows back, so these tables are empty without this run.
+    Not a savepoint on `db_session`: a connection opened before the database instrumentation
+    starts is never traced, so the INSERT spans would be missing. The first-message lock's own
+    connection holds no rows."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text("DELETE FROM trips"))  # messages and briefs cascade
+            for table in ("llm_call", "llm_spend_user_day", "llm_spend_day"):
+                await connection.execute(text(f"DELETE FROM {table}"))  # noqa: S608 - fixed names
+    finally:
+        await engine.dispose()
+
+
+# block_network: model providers stay unreachable; the test database on this machine does not.
+@pytest.mark.block_network
 async def test_one_chat_message_gives_one_trace(
-    collected: tuple[TracerProvider, Collected], database_url: str
+    collected: tuple[TracerProvider, Collected],
+    database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     provider, exporter = collected
-    settings = Settings(_env_file=None, app_env="local", database_url=SecretStr(database_url))
+    # `Settings` reads the environment: a shell with CHAT_REPLIES=agents and a key must never make
+    # this test pay for a model call. Scripted is forced, and no key can be read.
+    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "TAVILY_API_KEY", "CHAT_REPLIES"):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings(
+        _env_file=None,
+        app_env="local",
+        chat_replies="scripted",
+        database_url=SecretStr(database_url),
+    )
     # No auto set-up from a developer's shell: it would put a live exporter on the provider.
     telemetry: Any = {"tracer_provider": provider, "auto_configure": False}
     app = create_app(settings, telemetry=telemetry)
+    assert app.state.settings.chat_mode == "scripted"
     body = {"runId": "run-1", "message": {"id": str(uuid.uuid4()), "content": MESSAGE}}
-    async with LifespanManager(app) as manager:
-        transport = httpx.ASGITransport(app=manager.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            # `post` reads the whole streamed answer before it returns.
-            # The website's `traceparent` (W3C Trace Context: version, trace ID, parent span ID,
-            # flags): the backend must join that trace, not start one.
-            headers = {"X-Dev-User": "u1", "traceparent": TRACEPARENT}
-            response = await client.post("/v1/chat", json=body, headers=headers)
-            assert response.status_code == 200
+    try:
+        async with LifespanManager(app) as manager:
+            transport = httpx.ASGITransport(app=manager.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                # The website's `traceparent` (W3C Trace Context: version, trace ID, parent span
+                # ID, flags): the backend must join that trace, not start one. `post` reads the
+                # whole streamed answer before it returns.
+                headers = {"X-Dev-User": "u1", "traceparent": TRACEPARENT}
+                response = await client.post("/v1/chat", json=body, headers=headers)
+                assert response.status_code == 200
+    finally:
+        await _remove_rows(database_url)
     spans = [s for s in exporter.spans if s.context is not None]
 
     [route] = [s for s in spans if s.name == "POST /v1/chat"]
