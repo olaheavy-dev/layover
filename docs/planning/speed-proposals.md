@@ -1,6 +1,6 @@
 # Ways to move faster (proposals)
 
-Written on 30 Nov 2026, after a session that fixed #170 and #173 and decided the city-group source. Nothing here is adopted yet. Each proposal says whether it needs the owner's decision; proposals 2 to 4 need it for unattended ticket batches, where decision 0015 says to build one issue at a time. A rule change follows rule 8 of `AGENTS.md` (a prompt window, then a register line or decision record). Process changes for every project belong in [agent-workflows](https://github.com/olaheavy-dev/agent-workflows) as `process` issues; the points here are on agent-workflows #73.
+Written on 30 Nov 2026, after a session that fixed #170 and #173 and decided the city-group source. Only proposal 1 is decided (7 Dec 2026); the rest are not adopted yet. Each proposal says whether it needs the owner's decision; proposals 2 to 4 need it for unattended ticket batches, where decision 0015 says to build one issue at a time. A rule change follows rule 8 of `AGENTS.md` (a prompt window, then a register line or decision record). Process changes for every project belong in [agent-workflows](https://github.com/olaheavy-dev/agent-workflows) as `process` issues; the points here are on agent-workflows #73.
 
 ## Where the time went on 30 Nov 2026
 
@@ -20,6 +20,8 @@ The agent sandbox lets only a small number of heavy commands (`make`, `docker bu
 ## Proposals
 
 ### 1. A docs-only push runs `make check-fast` (owner decision: rule change)
+
+**Decided, 7 Dec 2026:** the owner chose "Docs-only pushes: quick check" (register, 7 Dec 2026). A docs-only push runs `make check-fast`; CI still runs the full check before any merge. Proposals 2 to 4 are still open.
 
 - **What:** a push that changes only Markdown runs `make check-fast` (the pre-push hook already does) instead of the full `make check`. CI still runs the full check before any merge, so nothing unchecked reaches `main`.
 - **Gain:** about 8 minutes per docs push; about 30 minutes on 30 Nov 2026.

@@ -42,24 +42,27 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 2 | `noticed` in the fix for #140; template candidate |
 | 80 | #147 | `tools/__pycache__/` is not git-ignored | Build 2 | `noticed` while building #139; carry with #143 |
 | 81 | #149 | Upstream the proxy's own timer (#133) to house-template-nextjs | Build 2 | `noticed` in the fix for #133; template candidate |
-| 87 | #158 | Build 2 PR E: join, baseline and evaluations | Build 2 | Plan Tasks 18 to 21; #157 merged in #200 (#156 in #187); the baseline reaches the tools through Layover's MCP server (`app/llm/maf/mcp.py`) and binds the trip with `bind_trip` |
+| 87 | #158 | Build 2 PR E1: join the website to the agents, and fix #178 | Build 2 | Plan Task 18; in review. The owner split PR E into three PRs (E1 here, E2 #220, E3 #221) and chose a scripted model for the website's tests (register, 7 Dec 2026); #157 merged in #200 (#156 in #187) |
 | 88 | #160 | Template: keep IDs out of problem instances, error logs and spans | Build 2 | `noticed` in #154; template candidate |
 | 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 2 | `noticed` in #154; template candidate; point (4) fixed with #170 |
 | 90 | #162 | Trip store: test a concurrent resend with the same client message ID, with a barrier forcing overlap | Build 2 | `noticed` in #154 (Task 4's review) |
 | 93 | #167 | `.gitignore` does not ignore `__pycache__` | Build 2 | `noticed` in #165's review; sits with the other template-file fixes |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 2 | `noticed` in #165's review |
 | 95 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 2 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
-| 96 | #178 | Retrying a first message whose `trip_created` was lost starts a second trip | Build 2 | `noticed` in PR B (#155); PR C's #181 closed into it |
+| 96 | #178 | Retrying a first message whose `trip_created` was lost starts a second trip | Build 2 | `noticed` in PR B (#155); PR C's #181 closed into it; fixed in PR E1 (#158), closed when it merges |
 | 97 | #179 | `make record-llm` also re-records the agents' cassettes with the template's pinned models | Build 2 | `noticed` in PR B (#155); `mk/fastapi.mk` is template-owned |
 | 99 | #182 | A reloaded chat reply shows text before widgets, unlike the live stream | Build 2 | `noticed` in PR C (#156) |
-| 100 | #183 | Measure real chat replies and set the proxy's chat limit from them | Build 2 | `noticed` in PR C (#156); with Task 18 (#158) |
+| 100 | #183 | Measure real chat replies and set the proxy's chat limit from them | Build 2 | `noticed` in PR C (#156); the scripted replies of PR E1 (#158) take no model time, so the first real replies are E2's live runs (#220) |
 | 101 | #184 | Quick-answer chips need contract data | Build 2 | `noticed` in PR C (#156); the owner chose "Keep it on quick answers" (register, 30 Nov 2026) |
 | 102 | #185 | Chat: say which part is working, and the board's after-Stop options | Build 2 | `noticed` in PR C (#156) |
 | 103 | #186 | Edit the brief in place in the chat | Build 2 | `noticed` in PR C (#156) |
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 2 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 2 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
-| 115 | #213 | PR E evaluations: add cases for the with_children and dress_code search topics | Build 2 | `noticed` in #202's reviews; with PR E (#158) |
+| 115 | #213 | PR E evaluations: add cases for the with_children and dress_code search topics | Build 2 | `noticed` in #202's reviews; with PR E2 (#220) |
+| 117 | #220 | Build 2 PR E2: single-agent baseline and the step 2 evaluations (with #213) | Build 2 | Second of the three PRs; design and plan in `docs/superpowers/` (branch `feat/pr-e2-baseline-evals`, brainstormed in parallel with E1) |
+| 118 | #221 | Build 2 PR E3: one trace from the chat to the database | Build 2 | Third of the three PRs; after E2 |
+| 120 | #223 | The model-client surface check misses aliased imports | Build 2 | `noticed` in PR E1's reviews; the hole existed before the branch (`backend/tests/test_llm_maf_surface.py`) |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
@@ -75,6 +78,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 27 | #48 | No privacy notice page in the site map | Build 7 | `noticed` in the build step 1 brainstorm |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
+| 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |
 
 Milestones: Build 1: Foundation and data contract; Build 2: Chat, intents and the brief; Build 3: Facts about one place; Build 4: Fares and compare; Build 5: Itinerary and where to stay; Build 6: Sandbox booking; Build 7: Trip links and going public; Build 8: Earnings dashboard.
 

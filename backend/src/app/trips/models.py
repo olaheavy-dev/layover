@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -28,6 +28,12 @@ class TripMessage(Base):
         UniqueConstraint("trip_id", "client_message_id", name="uq_trip_messages_client_message_id"),
         # One Layover reply per traveller message, linked by that message's ID (not its position).
         UniqueConstraint("trip_id", "reply_to_client_message_id", name="uq_trip_messages_reply_to"),
+        # Finds a retried first message (`find_retried_trip`, #178).
+        Index(
+            "ix_trip_messages_first_client_message_id",
+            "client_message_id",
+            postgresql_where=sa_text("seq = 1"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

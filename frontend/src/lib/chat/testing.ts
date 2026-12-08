@@ -1,5 +1,6 @@
-// Test helpers for the chat: the shared chat samples (schemas/samples/chat, the files the backend's
-// sample routes stream) and a fake fetch that streams them as server-sent events.
+// Test helpers for the chat: the shared chat samples (schemas/samples/chat, which the backend's
+// contract tests also read; no route streams them any more) and a fake fetch that streams them as
+// server-sent events.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -12,7 +13,7 @@ export const CHAT_SAMPLES: string[] = readdirSync(ROOT)
   .map((file) => file.slice(0, -".json".length))
   .sort();
 
-/** One sample run's events, as the backend streams them. */
+/** One sample run's events, as the backend's contract defines them. */
 export function sampleRun(name: string): BaseEvent[] {
   const file = JSON.parse(readFileSync(path.join(ROOT, `${name}.json`), "utf8")) as {
     events: BaseEvent[];

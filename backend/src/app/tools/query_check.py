@@ -15,10 +15,13 @@ a `SearchQuery` (a string, say) raises `TypeError` before anything is sent.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
 import structlog
@@ -27,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.contract.widgets.web_results import WebResults
 from app.tools.search_query import SearchQuery
-from app.tools.web_search import raw_search
+from app.tools.web_search import raw_search, results_widget
 from app.trips.store import load_trip
 
 log = structlog.get_logger()
@@ -82,6 +85,26 @@ class WebSearch:
             return await raw_search(query, api_key=api_key)
 
         return cls(sessions, tavily)
+
+    @classmethod
+    def with_fixture(
+        cls, sessions: async_sessionmaker[AsyncSession], recording_path: Path
+    ) -> WebSearch:
+        """A search for the scripted mode (CHAT_REPLIES=scripted): it answers from a recorded Tavily
+        reply and calls no one. The widget is built as a real search's is, labelled Web search with
+        the retrieval date of this run.
+
+        The one recording stands in for every built query, because the evaluations ask about many
+        places and topics and score the built query, not the result text. The widget's `question`
+        is still the built query's own label, so nothing claims the results are about another
+        place. For scripted mode and evaluations only: production refuses scripted mode
+        (`Settings`), so no traveller is ever shown these results."""
+        recording = json.loads(recording_path.read_text(encoding="utf-8"))
+
+        async def recorded(query: SearchQuery) -> WebResults:
+            return results_widget(query.label, recording["response"], datetime.now(UTC))
+
+        return cls(sessions, recorded)
 
     async def __call__(self, query: SearchQuery) -> WebResults | SearchRefused:
         if not isinstance(query, SearchQuery):

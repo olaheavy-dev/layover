@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { newTrip } from "./chat";
+import { expect, test, type Page } from "@playwright/test";
+import { FULL_BRIEF, LONDON_BRIEF, NOT_TRAVEL, WEB_QUESTION, newTrip } from "./chat";
 
 // What a visitor does on each page, against the production build. The accessibility, CSP and
 // screenshot checks for every page are in pages.spec.ts.
@@ -146,22 +146,35 @@ test("the welcome screen has the chat and the empty canvas", async ({ page, isMo
 });
 
 test.describe("the chat", () => {
+  const conversation = (page: Page) => page.getByRole("log", { name: "Conversation with Layover" });
+
   test("a trip request opens its own trip page, with the conversation", async ({ page }) => {
     await newTrip(page);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Warm break, May");
-    const log = page.getByRole("log", { name: "Conversation with Layover" });
-    await expect(log.getByText("Somewhere warm in May, about £800 for two")).toBeVisible();
+    // No real run names a trip, so the page uses its fixed fallback name.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A new trip");
+    const log = conversation(page);
+    await expect(log.getByText(FULL_BRIEF)).toBeVisible();
     await expect(log.getByText("Waiting for your OK")).toBeVisible();
+    await expect(log.getByText("I read that as:")).toBeVisible();
+    await expect(
+      log.getByText(/Is that right\? Nothing is searched until you confirm\./),
+    ).toBeVisible();
+  });
+
+  test("a brief missing its nights asks for them and shows no summary", async ({ page }) => {
+    await newTrip(page, "Somewhere warm in May, about £800 for two, from Manchester");
+    const log = conversation(page);
+    await expect(log.getByText("How many nights would you like to stay?")).toBeVisible();
+    await expect(log.getByText("Waiting for your OK")).toHaveCount(0);
   });
 
   test("a declined first message stays on the welcome page", async ({ page }) => {
-    // The backend streams the declined sample run for this first message, makes no trip and sends
-    // no trip_created (backend/src/app/api/chat.py).
+    // The classifier says not_travel: the run answers, makes no trip and sends no trip_created.
     await page.goto("/");
-    await page.getByLabel("Message to Layover").fill("sample: declined");
+    await page.getByLabel("Message to Layover").fill(NOT_TRAVEL);
     await page.getByRole("button", { name: "Send" }).click();
-    const log = page.getByRole("log", { name: "Conversation with Layover" });
-    await expect(log.getByText(/I can't help with that/)).toBeVisible();
+    const log = conversation(page);
+    await expect(log.getByText(/I can't help with that\./)).toBeVisible();
     await expect(page.getByLabel("Message to Layover")).toBeEnabled();
     expect(new URL(page.url()).pathname).toBe("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Where to next?");
@@ -170,14 +183,12 @@ test.describe("the chat", () => {
   test("reload continues the brief", async ({ page }) => {
     const tripId = await newTrip(page);
     await page.reload();
-    const log = page.getByRole("log", { name: "Conversation with Layover" });
+    const log = conversation(page);
     // The same messages and the brief's chips come back from the saved trip.
-    await expect(log.getByText("Somewhere warm in May, about £800 for two")).toBeVisible();
-    await expect(log.getByText("From Manchester (MAN)")).toBeVisible();
+    await expect(log.getByText(FULL_BRIEF)).toBeVisible();
+    await expect(log.getByRole("button", { name: "From Manchester (MAN) (edit)" })).toBeVisible();
     await expect(log.getByText("Waiting for your OK")).toBeVisible();
-    // The next answer goes on with the same trip. The sample route answers every later message
-    // with the confirmed brief, so this checks that the answer reaches the same trip and its reply
-    // is saved, not what the brief agent makes of it (that waits for PR B and Task 18).
+    // Confirming goes on with the same trip, with no model call: the supervisor reads it.
     await log.getByRole("button", { name: "Confirm brief" }).click();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
@@ -188,14 +199,60 @@ test.describe("the chat", () => {
   });
 
   test("which one? shows choices that send their label", async ({ page }) => {
-    // The backend streams the "which one?" sample run for this first message, makes its trip and
-    // sends trip_created (backend/src/app/api/chat.py), so the choices show on the new trip page.
-    await newTrip(page, "sample: departure-choices");
-    const choices = page.getByRole("group", { name: "Which London airport would you fly from?" });
-    await expect(choices.getByRole("button")).toHaveCount(6);
+    // London has more than one airport: the brief agent offers them and asks, and picks nothing.
+    await newTrip(page, LONDON_BRIEF);
+    const choices = page.getByRole("group", { name: "Which airport would you fly from?" });
+    await expect(choices.getByRole("button")).toHaveCount(7);
     await choices.getByRole("button", { name: "London Gatwick (LGW)" }).click();
-    const log = page.getByRole("log", { name: "Conversation with Layover" });
+    const log = conversation(page);
     await expect(log.getByText("London Gatwick (LGW)", { exact: true }).last()).toBeVisible();
     await expect(choices.getByRole("button", { name: "London Gatwick (LGW)" })).toBeDisabled();
+  });
+
+  test("a web question shows results labelled as a web search", async ({ page }) => {
+    await newTrip(page, WEB_QUESTION);
+    const log = conversation(page);
+    await expect(
+      log.getByText("These results come from a web search. Layover has not checked them."),
+    ).toBeVisible();
+    await expect(log.getByText(/From a web search, not checked by Layover/).first()).toBeVisible();
+    await expect(log.getByText(/Retrieved \d{1,2} \w{3} \d{4}/).first()).toBeVisible();
+    // The recorded search has results: one of them is a link, shown by its own host.
+    await expect(log.locator('a[href*="celina-tours.com"]').first()).toBeVisible();
+  });
+
+  test("a retry after trip_created keeps one trip", async ({ page }) => {
+    // The real backend runs the first message and makes the trip; the browser only gets the
+    // stream up to trip_created, as if the connection dropped just after it (#178). The retry
+    // therefore goes to the trip's own route. The backend's join when the connection drops
+    // BEFORE trip_created is covered by test_chat_run.py, and the website's resend of the same
+    // id and text by client.test.ts.
+    let posts = 0;
+    await page.route("**/api/v1/chat", async (route) => {
+      posts += 1;
+      const real = await route.fetch();
+      const events = (await real.text()).split("\n\n").filter(Boolean);
+      const end = events.findIndex((event) => event.includes('"trip_created"'));
+      if (end < 0) throw new Error("no trip_created in the stream");
+      await route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+        body: events.slice(0, end + 1).join("\n\n") + "\n\n",
+      });
+    });
+    await page.goto("/");
+    await page.getByLabel("Message to Layover").fill(FULL_BRIEF);
+    await page.getByRole("button", { name: "Send" }).click();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.waitForURL(/\/trip\/[A-Za-z0-9_-]{22}$/);
+    const tripId = new URL(page.url()).pathname.split("/").at(-1)!;
+    const log = conversation(page);
+    await expect(log.getByText("Waiting for your OK")).toBeVisible();
+    // The retry went to the trip's own route: the new-trip route was posted to once.
+    expect(posts).toBe(1);
+    await page.goto(`/trip/${tripId}`);
+    expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
+    await expect(log.getByText(FULL_BRIEF)).toHaveCount(1);
+    await expect(log.getByText("I read that as:")).toHaveCount(1);
   });
 });

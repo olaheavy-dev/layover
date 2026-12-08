@@ -118,9 +118,13 @@ async def raw_search(
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("web_search_failed", reason=type(exc).__name__)
         return _error(question)
+    return results_widget(question, reply, now())
+
+
+def results_widget(question: str, reply: object, retrieved: datetime) -> WebResults:
+    """The widget for a Tavily reply (live, or the scripted mode's recorded one)."""
     raw_results = reply.get("results") if isinstance(reply, dict) else None
     results = [r for r in map(_result, raw_results or []) if r is not None][:MAX_RESULTS]
-    retrieved = now()
     label = SourceLabel(status="web_search", source=SOURCE, captured_at=retrieved)
     return WebResults(
         kind="web_results",
