@@ -44,7 +44,7 @@ RUNS_PER_CASE = 3  # owner, 7 Dec 2026: "3 runs each (Recommended)"
 # An assumption, not a measurement: how many prompt tokens one call sends. It is used only for the
 # estimate printed before the trial and for the trial's own gate; after the trial the measured
 # cost per message decides. The measured trial replaced the design's first idea of an estimate
-# from the cassettes (see the register line of 8 Dec 2026). The number of calls per message is the
+# from the cassettes (register, 8 Dec 2026, "Agent's calls in PR E2"). The calls per message are the
 # gateway's own limit, `Settings.agent_max_model_calls`. The gateway's monthly check is the hard
 # stop.
 PROMPT_TOKENS_ESTIMATE = 8_000
@@ -141,6 +141,9 @@ class Step2Outcome:
     spent_before_micro: int = 0  # the month's spend when the run started (the `spent=` given)
     limit_micro: int = 0
     needed_limit_micro: int | None = None  # the limit at which the full set would fit
+    # The month's spend from the gateway's own ledger when the run ended. It includes a trip cut
+    # off by an interrupt, which leaves no result and so is missing from `cost_micro`.
+    spent_after_micro: int | None = None
 
     @property
     def trips_run(self) -> int:
@@ -346,9 +349,8 @@ async def run_step2(
             run = await driver(job)
             result = _result(job, run, checks[job.case_id])
             if run.refused:
-                out(
-                    f"A call was refused: the report is partial ({len(plan.jobs) - index} not run)."
-                )
+                never = len(plan.jobs) - index - 1  # the refused trip is reported on its own
+                out(f"A call was refused: the report is partial ({never} not run).")
                 outcome.refused.append(result)
                 outcome.missing = plan.jobs[index + 1 :]  # the refused trip has its own heading
                 outcome.status = "partial"
@@ -376,7 +378,8 @@ async def run_step2(
         return outcome
     finally:
         try:
-            out(f"Month so far, as the gateway sees it: {usd(await month_spent())}")
+            outcome.spent_after_micro = await month_spent()
+            out(f"Month so far, as the gateway sees it: {usd(outcome.spent_after_micro)}")
         except Exception:
             out("Month so far: not read")
         out(
@@ -428,10 +431,13 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
         "",
         plan.size_line(),
         f"Trips run: {outcome.trips_run}",
-        f"The trial's {len(outcome.trial)} trips and {len(outcome.refused)} refused trips count "
+        f"The trial's {len(outcome.trial)} trips and "
+        f"{len(outcome.refused) + len(outcome.failed)} stopped or refused trips count "
         "toward the trips, calls and cost but are not scored.",
         f"Model calls: {outcome.model_calls}",
         f"Total cost: {usd(outcome.cost_micro)}",
+        "Month's spend after this run, from the gateway's ledger: "
+        + ("not read" if outcome.spent_after_micro is None else usd(outcome.spent_after_micro)),
     ]
     if outcome.note:
         lines.append(f"Note: {outcome.note}")
@@ -500,7 +506,7 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
     if stopped:
         lines += [
             "",
-            "## Refused (partly ran)",
+            "## Stopped or refused (partly ran)",
             "",
             "These trips made model calls before the gateway refused one or an error stopped "
             "them. Their calls and cost are counted above; they are not scored.",

@@ -177,20 +177,42 @@ async def test_partial_report_names_the_missing_runs() -> None:
     plan = two_cases()
     # 2 trial trips pass, then 3 full jobs, then the next is refused.
     driver = FakeDriver(refuse_from=5)
-    outcome, _ = await go(plan, driver)
+    outcome, lines = await go(plan, driver)
     assert outcome.status == "partial"
     assert len(outcome.results) == 3
+    # The console and the report agree: 8 never ran (the refused one is counted on its own).
+    assert any("(8 not run)" in line for line in lines)
     # 12 jobs: 3 scored, the 4th was refused (it has its own heading), 8 never ran.
     assert len(outcome.missing) == 12 - 3 - 1
     text = render_report(outcome, date="D", commit="C", command="X")
     assert "Status: partial" in text
     refused_part, not_run_part = text.split("## Not run")
-    assert "## Refused (partly ran)" in refused_part
+    assert "## Stopped or refused (partly ran)" in refused_part
+    # Working: 2 trial + 3 scored + 1 refused = 6 trips run. Source: the driver above.
+    assert "Trips run: 6" in text
+    assert "The trial's 2 trips and 1 stopped or refused trips count" in text
     refused_job = outcome.refused[0].job
     assert refused_job.label() in refused_part
     assert refused_job.label() not in not_run_part
     first = outcome.missing[0]
     assert first.label() in not_run_part
+
+
+async def test_the_report_carries_the_gateways_month_after_the_run() -> None:
+    """A trip cut off by Ctrl+C or SIGTERM leaves no result, so its cost is missing from "Total
+    cost". The gateway's own ledger still has it: the report gives that figure too.
+    Working: the fake month reads 1,234,000 micro-USD = $1.2340. Source: month() below."""
+    outcome, _ = await go(two_cases(), FakeDriver(), spent=1_234_000)
+    assert outcome.spent_after_micro == 1_234_000
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Month's spend after this run, from the gateway's ledger: $1.2340" in text
+
+
+def test_the_report_says_when_the_gateways_month_was_not_read() -> None:
+    plan = two_cases()
+    outcome = Step2Outcome(plan=plan, results=[], trial=[], missing=[], status="not run")
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Month's spend after this run, from the gateway's ledger: not read" in text
 
 
 async def test_model_calls_and_trips_run_are_counted() -> None:
