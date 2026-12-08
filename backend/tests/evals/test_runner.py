@@ -6,8 +6,11 @@ imported. Every test uses a fake driver, a fake `month_spend` or a fake chat, so
 
 from __future__ import annotations
 
+import asyncio
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -377,11 +380,13 @@ def test_the_estimate_before_the_trial_uses_the_gateways_call_limit() -> None:
 
 
 def test_each_pass_sets_every_role_to_one_model() -> None:
-    settings = pass_settings("postgresql+psycopg://a:b@h/d", SONNET, "baseline", 20)
+    settings = pass_settings("postgresql+psycopg://a:b@h/d", SONNET, "baseline", 7)
     assert {settings.classifier_model, settings.brief_model, settings.comparison_model} == {SONNET}
     assert settings.agent_design == "baseline"
     assert settings.chat_mode == "agents"
-    assert settings.llm_monthly_budget_usd == 20
+    # 7 is not the default ($20), so a dropped limit can't hide behind the default.
+    assert settings.llm_monthly_budget_usd == 7
+    assert settings.llm_daily_budget_usd == 7
 
 
 async def test_the_driver_counts_a_reservation_refusal() -> None:
@@ -438,3 +443,254 @@ def test_a_real_run_needs_the_given_spend_and_refuses_a_negative_one() -> None:
         main(["--step", "2"])
     with pytest.raises(SystemExit):
         main(["--step", "2", "--already-spent-usd", "-1", "--dry-run"])
+
+
+# ---- Fix round 2: a test for each money gate that a mutation had broken without notice ----
+
+
+class FakeRealDriver:
+    """What `run_real` builds in place of `RealDriver`: records the order of its calls."""
+
+    log: list[str] = []  # noqa: RUF012
+
+    def __init__(self, url: str, recording: Path, cap: Any) -> None:
+        self.cap = cap
+
+    async def seed(self, micro: int) -> None:
+        FakeRealDriver.log.append(f"seed {micro}")
+
+    async def month_spent(self) -> int:
+        return 0
+
+    async def __call__(self, job: Job) -> TripRun:
+        FakeRealDriver.log.append("trip")
+        return run_of(job)
+
+    async def aclose(self) -> None:
+        FakeRealDriver.log.append("close")
+
+
+@contextmanager
+def fake_database() -> Iterator[str]:
+    yield "postgresql+psycopg://a:b@h/d"
+
+
+async def test_run_real_seeds_the_given_spend_before_the_first_trip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.evals.step2 import run_real
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    FakeRealDriver.log = []
+    reports: list[str] = []
+    code = await run_real(
+        two_cases(),
+        already_spent_micro=12_345_678,
+        cap_usd=Decimal(20),
+        max_tokens=1024,
+        max_calls=6,
+        command="X",
+        write_report=reports.append,
+        database=fake_database,
+        make_driver=FakeRealDriver,
+    )
+    assert code == 0
+    assert FakeRealDriver.log[0] == "seed 12345678"
+    assert "trip" in FakeRealDriver.log
+    assert FakeRealDriver.log[-1] == "close"
+    assert len(reports) == 1
+
+
+async def test_an_interrupt_still_writes_the_partial_report_and_is_raised_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.evals.step2 import run_real
+
+    class Interrupted(FakeRealDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if FakeRealDriver.log.count("trip") == 5:
+                raise asyncio.CancelledError  # what Ctrl+C is under asyncio.run
+            return await super().__call__(job)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    FakeRealDriver.log = []
+    reports: list[str] = []
+    with pytest.raises(asyncio.CancelledError):
+        await run_real(
+            two_cases(),
+            already_spent_micro=0,
+            cap_usd=Decimal(20),
+            max_tokens=1024,
+            max_calls=6,
+            command="X",
+            write_report=reports.append,
+            database=fake_database,
+            make_driver=Interrupted,
+        )
+    assert len(reports) == 1
+    assert "Status: partial" in reports[0]
+    assert FakeRealDriver.log[-1] == "close"
+
+
+@pytest.mark.parametrize("error", [asyncio.CancelledError, KeyboardInterrupt])
+async def test_run_step2_marks_an_interrupt_partial_and_raises_it_again(error: Any) -> None:
+    class Stops(FakeDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if len(self.jobs) == 4:
+                raise error
+            return await super().__call__(job)
+
+    held: list[Step2Outcome] = []
+    with pytest.raises(error):
+        await run_step2(
+            two_cases(),
+            Stops(),
+            month_spent=month(0),
+            cap_micro=CAP,
+            max_tokens=1024,
+            max_calls=6,
+            out=lambda _line: None,
+            checks={"INTENT-02": checks, "INTENT-03": checks},
+            holder=held,
+        )
+    assert held[0].status == "partial"
+    assert len(held[0].results) == 2
+
+
+def make_driver_with_a_fake_trip(
+    monkeypatch: pytest.MonkeyPatch, sessions: Any, refuse: bool
+) -> Any:
+    from app.evals import trips
+
+    driver = RealDriver("postgresql+psycopg://a:b@h/d", Path("x.json"), 20)
+    driver._passes[(HAIKU, "team")] = (sessions, object(), [], object())
+
+    async def fake_drive(chat: Any, load: Any, script: Any) -> Any:
+        if refuse:
+            driver.refusals += 1
+        return trips.Driven(events=[], sent=("x",), trip_id=None, trip=None)
+
+    monkeypatch.setattr(trips, "drive_script", fake_drive)
+    return driver
+
+
+@pytest.mark.parametrize("refused", [True, False])
+async def test_the_driver_reports_a_trip_as_refused_when_the_gateway_refused(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, refused: bool
+) -> None:
+    sessions = async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    driver = make_driver_with_a_fake_trip(monkeypatch, sessions, refused)
+    job = Job("INTENT-02", "a.json", OK, "team", HAIKU, 0)
+    assert (await driver(job)).refused is refused
+
+
+async def test_a_monthly_refusal_is_counted_too() -> None:
+    from datetime import date
+    from types import SimpleNamespace
+
+    from app.agents.models import MonthlyBudgetExhausted
+
+    async def refuse(role: str) -> Any:
+        raise MonthlyBudgetExhausted(date(2026, 12, 15))
+
+    models = SimpleNamespace(gateway=refuse)
+    driver = RealDriver("postgresql+psycopg://a:b@h/d", Path("x.json"), 20)
+    driver._watch_refusals(models)
+    with pytest.raises(MonthlyBudgetExhausted):
+        await models.gateway("brief")
+    assert driver.refusals == 1
+
+
+async def test_a_trial_trip_that_ended_in_an_error_stops_with_the_reason() -> None:
+    from app.contract.chat import RunError
+
+    class Errors(FakeDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            self.jobs.append(job)
+            done = run_of(job)  # sends every message of its script, so only the error differs
+            record = RunRecord(
+                events=[RunError(message="x", code="run_failed")],
+                trip=None,
+                queries=[],
+                llm_calls=done.record.llm_calls,
+                sent=done.record.sent,
+            )
+            return TripRun(record, 1.0)
+
+    driver = Errors()
+    outcome, _ = await go(two_cases(), driver)
+    assert "ended in an error" in outcome.note
+    assert len(driver.jobs) == 1
+    assert outcome.status == "not run"
+
+
+async def test_the_month_is_read_again_after_the_trial() -> None:
+    """The trial's own spend (the gateway's rows) is only seen by reading the month again."""
+    readings = iter([0])
+
+    async def month_spent() -> int:
+        return next(readings, CAP)  # 0 at the start, then the month is full
+
+    driver = FakeDriver()
+    outcome = await run_step2(
+        two_cases(),
+        driver,
+        month_spent=month_spent,
+        cap_micro=CAP,
+        max_tokens=1024,
+        max_calls=6,
+        out=lambda _line: None,
+        checks={"INTENT-02": checks, "INTENT-03": checks},
+    )
+    assert len(driver.jobs) == 2  # only the trial
+    assert outcome.status == "not run"
+    assert outcome.note == "the estimate does not fit"
+
+
+def test_refused_trips_count_in_trips_run() -> None:
+    plan = two_cases()
+    one = result(plan.jobs[0], True, 1.0, 1, 1, 1)
+    outcome = Step2Outcome(
+        plan=plan, results=[one], trial=[one, one], refused=[one], missing=[], status="partial"
+    )
+    assert outcome.trips_run == 4
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Trips run: 4" in text
+    assert "Model calls: 8" in text
+
+
+def test_the_monthly_limit_on_the_command_line_reaches_the_gates(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from app.evals.runner import main
+
+    assert main(["--step", "2", "--dry-run", "--monthly-limit-usd", "30"]) == 0
+    assert "of $30.0000" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_a_monthly_limit_of_zero_or_less_is_refused(value: str) -> None:
+    from app.evals.runner import main
+
+    with pytest.raises(SystemExit):
+        main(["--step", "2", "--dry-run", "--monthly-limit-usd", value])
+
+
+def test_the_limit_given_on_a_real_run_is_the_one_run_real_gets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.evals import step2
+    from app.evals.runner import main
+
+    got: dict[str, Any] = {}
+
+    async def fake_run_real(plan: Any, **kwargs: Any) -> int:
+        got.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(step2, "run_real", fake_run_real)
+    assert main(["--step", "2", "--already-spent-usd", "3", "--monthly-limit-usd", "30"]) == 0
+    assert got["cap_usd"] == Decimal(30)
+    assert got["already_spent_micro"] == 3_000_000

@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import statistics
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from app.contract.chat import RunError
 from app.evals.checks import CHECKS, Check, RunRecord
@@ -240,7 +241,10 @@ async def run_step2(
     max_calls: int = 13,
     out: Callable[[str], None] = print,
     checks: Mapping[str, Check] = CHECKS,
+    holder: list[Step2Outcome] | None = None,
 ) -> Step2Outcome:
+    """`holder` receives the outcome as soon as it exists, so a caller can still write the report
+    when the run is interrupted (the interrupt is re-raised after the outcome is marked)."""
     out(plan.size_line())
     trial_jobs = plan.trial_jobs()
     bound = estimate_before_trial_micro(plan.jobs, max_tokens, max_calls)
@@ -250,6 +254,8 @@ async def run_step2(
     outcome = Step2Outcome(
         plan, [], [], list(plan.jobs), "not run", spent_before_micro=spent, limit_micro=cap_micro
     )
+    if holder is not None:
+        holder.append(outcome)
     trial_bound = estimate_before_trial_micro(trial_jobs, max_tokens, max_calls)
     if spent + trial_bound > cap_micro:
         out(f"The trial's estimate ({usd(trial_bound)}) passes the month: nothing was run.")
@@ -306,12 +312,15 @@ async def run_step2(
         outcome.missing = []
         outcome.status = "complete"
         return outcome
-    except (Exception, KeyboardInterrupt) as error:
-        # Any failure ends as a partial report with what was done: never lose the record.
+    except BaseException as error:
+        # Any failure, Ctrl+C included (under asyncio.run it can arrive as CancelledError), ends as
+        # a partial report with what was done: never lose the record. An interrupt is re-raised.
         outcome.note = f"stopped by {type(error).__name__}"
         outcome.status = "partial" if outcome.results else "not run"
         outcome.missing = plan.jobs[len(outcome.results) :]
         out(f"The run stopped ({type(error).__name__}): the report holds what was done.")
+        if not isinstance(error, Exception):
+            raise
         return outcome
     finally:
         try:
@@ -439,7 +448,13 @@ async def run_real(
     max_tokens: int,
     max_calls: int,
     command: str,
-) -> tuple[int, str]:
+    write_report: Callable[[str], None],
+    database: Callable[[], AbstractContextManager[str]] | None = None,
+    make_driver: Callable[[str, Path, Decimal], Any] | None = None,
+) -> int:
+    """Run for real: a throwaway database seeded with the month's spend, the trial, the full set.
+    `write_report` gets the report text, also when the run is interrupted (then the interrupt is
+    re-raised). `database` and `make_driver` are for tests."""
     import os
     from datetime import date
 
@@ -449,10 +464,21 @@ async def run_real(
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("ANTHROPIC_API_KEY is not set: put it on the command, not in a file.")
-        return 2, ""
+        return 2
     cap_micro = int(cap_usd * MICRO_USD)
-    with throwaway_database() as url:
-        driver = RealDriver(url, SCRIPTED_SEARCH, cap_usd)
+    held: list[Step2Outcome] = []
+
+    def finish(outcome: Step2Outcome) -> None:
+        if outcome.trips_run == 0:
+            return  # nothing ran: leave an earlier report alone
+        write_report(
+            render_report(
+                outcome, date=date.today().isoformat(), commit=current_commit(), command=command
+            )
+        )
+
+    with (database or throwaway_database)() as url:
+        driver = (make_driver or RealDriver)(url, SCRIPTED_SEARCH, cap_usd)
         try:
             # The database starts empty: one row for the month so far, so the gateway's monthly
             # check, the runner's gates and the report all see the same total.
@@ -464,17 +490,18 @@ async def run_real(
                 cap_micro=cap_micro,
                 max_tokens=max_tokens,
                 max_calls=max_calls,
+                holder=held,
             )
+        except BaseException:
+            if held:
+                finish(held[0])
+            raise
         finally:
             await driver.aclose()
-    text = render_report(
-        outcome, date=date.today().isoformat(), commit=current_commit(), command=command
-    )
-    if outcome.trips_run == 0:
-        text = ""  # nothing ran: leave an earlier report alone
+    finish(outcome)
     print(
         f"Status: {outcome.status}. Trips run: {outcome.trips_run}. "
         f"Model calls: {outcome.model_calls}. Cost: {usd(outcome.cost_micro)}"
     )
     # Exit 0 whatever the scores: the step 2 gate judges them.
-    return 0, text
+    return 0

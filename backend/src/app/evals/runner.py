@@ -199,9 +199,13 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
     if args.already_spent_usd is not None and args.already_spent_usd < 0:
         parser.error("--already-spent-usd can't be negative")
     already = int((args.already_spent_usd or Decimal(0)) * MICRO_USD)
-    cap = args.monthly_limit_usd or settings.llm_monthly_budget_usd
+    cap = (
+        settings.llm_monthly_budget_usd
+        if args.monthly_limit_usd is None
+        else args.monthly_limit_usd
+    )
     if cap <= 0:
-        parser.error("--monthly-limit-usd must be above 0")
+        parser.error("--monthly-limit-usd must be above 0 (0 or less would stop every run)")
     if args.dry_run:
         step2.print_dry_run(
             plan,
@@ -211,9 +215,20 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
             max_calls=settings.agent_max_model_calls,
         )
         return 0
-    shown = report_command(args.report).removeprefix("python -m app.evals.runner --report ")
+    shown = (
+        report_command(args.report).removeprefix("python -m app.evals.runner --report ")
+        if args.report
+        else ""
+    )
     command = "python -m app.evals.runner --step 2" + (f" --report {shown}" if args.report else "")
-    code, text = asyncio.run(
+
+    def write_report(text: str) -> None:
+        if args.report:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(text, encoding="utf-8")
+            print(f"Report written: {shown}")
+
+    return asyncio.run(
         step2.run_real(
             plan,
             already_spent_micro=already,
@@ -221,13 +236,9 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
             max_tokens=settings.llm_max_tokens,
             max_calls=settings.agent_max_model_calls,
             command=command,
+            write_report=write_report,
         )
     )
-    if args.report and text:
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(text, encoding="utf-8")
-        print(f"Report written: {shown}")
-    return code
 
 
 def main(argv: list[str] | None = None) -> int:
