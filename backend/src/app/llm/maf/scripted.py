@@ -32,12 +32,14 @@ from agent_framework import (
 )
 from agent_framework.observability import ChatTelemetryLayer
 
+from app.llm.core.prices import Price, Rates
 from app.llm.maf.gateway import Gateway, NoExtraChatMiddleware, check_chain
 from app.llm.maf.middleware import current_tags
 
 __all__ = [
     "NOT_SCRIPTED",
     "SCRIPTED_MODEL",
+    "SCRIPTED_PRICE",
     "SCRIPT_PATH",
     "NotScripted",
     "ScriptedBase",
@@ -51,6 +53,15 @@ log = structlog.get_logger()
 SCRIPT_PATH = Path(__file__).with_name("scripted_replies.json")
 # The model name the gateway records scripted calls under (E2's cost report leaves it out).
 SCRIPTED_MODEL = "scripted"
+# What a scripted call costs: nothing, because no provider is contacted. The gateway's meter prices
+# scripted calls with this, so a call reserves 0 and keeps 0 when it fails (a missing script entry
+# included), instead of keeping a reservation made at the real model's prices. `checked` and
+# `source` are required by Price; there is no provider page for a price that is free by design.
+SCRIPTED_PRICE = Price(
+    Rates(0, 0, 0, 0, 0),
+    checked="2026-12-08",
+    source="https://github.com/olaheavy-dev/layover",
+)
 
 # Where the traveller's message starts in what each agent sends (app/agents/classifier.py's
 # `conversation` and app/agents/brief.py's `extract`): the script is keyed by the text after it.
@@ -209,3 +220,6 @@ def install(gateway: Gateway, script: Mapping[str, Mapping[str, Any]] | None = N
     check_chain(client, gateway.middleware)
     gateway._client = client
     gateway.meter.model = SCRIPTED_MODEL
+    # Only the meter's price: the gateway keeps the real model's price and window for its context
+    # report. Real models keep their own price, so their unknown failures still keep a reservation.
+    gateway.meter.price = SCRIPTED_PRICE

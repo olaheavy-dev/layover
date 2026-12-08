@@ -6,6 +6,7 @@ agents' structured outputs from `scripted_replies.json`, keyed by agent and exac
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
 from datetime import date
 
@@ -20,7 +21,7 @@ from app.agents.brief import extract
 from app.agents.classifier import classify
 from app.agents.models import AgentModels
 from app.brief.state import BriefState
-from app.llm.core.budget import LlmCall
+from app.llm.core.budget import LlmCall, LlmSpendDay
 from app.llm.maf.gateway import check_chain
 from app.llm.maf.scripted import NOT_SCRIPTED, ScriptedChatClient, load_script
 from app.mcp.server import build_server
@@ -125,9 +126,50 @@ def test_scripted_mode_is_logged_once_at_start_up(settings: Settings) -> None:
 
 
 @pytest.mark.block_network
-async def test_message_without_an_entry_raises_not_scripted(scripted: AgentModels) -> None:
+async def test_message_without_an_entry_raises_not_scripted(
+    scripted: AgentModels, db_session: AsyncSession
+) -> None:
+    """Working: a scripted call is priced at zero rates, so its reservation is 0 micro-USD and a
+    failure that keeps the reservation keeps 0. The row costs 0 and the day's committed spend
+    (reserved plus settled) stays 0, so a missing entry never uses up the shared budget.
+
+    Source: the zero price `install` gives the meter (`app/llm/maf/scripted.py`) and
+    `prices.ceiling` (`app/llm/core/prices.py`), 0 tokens x 0 rate = 0."""
     with pytest.raises(NOT_SCRIPTED):
         await classify("A message nobody scripted", [], models=scripted)
+    [row] = (await db_session.scalars(select(LlmCall))).all()
+    assert row.status == "failed"
+    assert row.reserved_micro_usd == 0
+    assert row.cost_micro_usd == 0
+    day = (await db_session.scalars(select(LlmSpendDay))).all()
+    assert [d.committed_micro_usd for d in day] == [0]
+
+
+@pytest.mark.block_network
+async def test_a_real_models_unknown_failure_keeps_its_reservation(
+    settings: Settings, db_session: AsyncSession
+) -> None:
+    """The safety the scripted zero price must not weaken: in agents mode the meter still prices
+    at the real model, and an unknown failure keeps the whole reservation as the call's cost.
+
+    Working: 1,000 input tokens at the model's highest input rate plus 100 output tokens at its
+    output rate, rounded up (`prices.ceiling`), is above 0; `failed(None)` keeps it."""
+    sessions = async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    models = AgentModels(
+        settings.model_copy(update={"chat_replies": "agents"}), lambda: sessions, today=lambda: DAY
+    )
+    try:
+        meter = (await models.gateway("classifier")).meter
+        call_id = uuid.uuid4()
+        reserved = await meter.reserve(call_id, input_tokens=1_000, output_tokens=100)
+        assert reserved > 0
+        await meter.failed(call_id, None, streamed=False)
+    finally:
+        await models.aclose()
+    [row] = (await db_session.scalars(select(LlmCall))).all()
+    assert row.cost_micro_usd == row.reserved_micro_usd == reserved
 
 
 @pytest.mark.block_network
