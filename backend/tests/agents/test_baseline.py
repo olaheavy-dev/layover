@@ -14,14 +14,25 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from agent_framework import ChatResponse, Content, Message
+from asgi_lifespan import LifespanManager
 from mcp.server.mcpserver import MCPServer
+from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.baseline import Baseline, BaselineAnswer, _Run
 from app.agents.brief import BriefExtraction
 from app.agents.models import AgentModels
-from app.agents.supervisor import DECLINE_TEXT, ONE_PLACE_TEXT, WEB_TEXT, WHICH_COUNTRY_TEXT, Turn
+from app.agents.supervisor import (
+    CANT_HELP_TEXT,
+    DECLINE_TEXT,
+    ONE_PLACE_TEXT,
+    WEB_TEXT,
+    WHICH_COUNTRY_TEXT,
+    Team,
+    Turn,
+)
 from app.brief.state import BriefState
 from app.chat.run import run_chat
 from app.contract.chat import (
@@ -35,12 +46,16 @@ from app.contract.chat import (
 from app.contract.common import MoneyValue
 from app.contract.intent import Departure
 from app.contract.widgets.web_results import WebResults
+from app.main import create_app
+from app.settings import Settings
 from app.tools.airports import Choose, find_departure
 from app.tools.query_check import SearchRefused, WebSearch
 from app.tools.search_query import NotSearchable, SearchQuery
 from app.tools.web_search import results_widget
 from app.trips.models import Trip
 from app.trips.store import load_trip
+from tests.harness import Reply
+from tests.harness.maf import MafHarness
 
 pytestmark = pytest.mark.anyio
 
@@ -160,7 +175,11 @@ async def test_baseline_sends_only_list_built_queries(
 ) -> None:
     """INTENT-05, Review Focus 1: trip details in the message never reach the search. The fake
     records its one argument: a `SearchQuery` (list words only), with the name and the month
-    absent from its text."""
+    absent from its text, and the search was answered (the reply widget is filled).
+    Working: the recorded answer picks the place Lisbon (a city in Portugal) and the topic
+    `public_transport`, so the text is "<name>, <country> <topic words>" = "Lisbon, Portugal
+    public transport". Source: `SearchQuery.text` (app/tools/search_query.py) and
+    `TOPICS["public_transport"]` (app/tools/search_topics.py)."""
     sent: list[object] = []
     fixture = fixture_search(sessions)
 
@@ -169,7 +188,7 @@ async def test_baseline_sends_only_list_built_queries(
         return await fixture(query)
 
     baseline = Baseline.on(models, server=server, search=spy)
-    await say(
+    events = await say(
         sessions,
         baseline,
         "I'm Sarah and we fly in May. How do I get around in Lisbon, Portugal?",
@@ -177,8 +196,53 @@ async def test_baseline_sends_only_list_built_queries(
     assert sent, "the baseline made no search"
     for query in sent:
         assert isinstance(query, SearchQuery)
+        assert query.text == "Lisbon, Portugal public transport"
         assert "Sarah" not in query.text
         assert "May" not in query.text
+    [widget] = [e.content for e in events if isinstance(e, ActivitySnapshot)]
+    assert isinstance(widget, WebResults)
+    assert widget.state == "filled"
+
+
+async def test_baseline_with_no_trip_id_refuses_the_search_and_says_it_cannot_help(
+    models: AgentModels, server: MCPServer, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    """The checked search is bound to a trip: with `Turn(trip_id=None)` the real `WebSearch`
+    refuses it (`no_trip`) and the reply is the fixed can't-help text, never results. A scripted
+    provider stands in for the model (no cassette, no network): it asks for `web_search` once,
+    then answers `web_search`."""
+    seen: list[object] = []
+    search = fixture_search(sessions)
+
+    async def spy(query: SearchQuery) -> WebResults | SearchRefused:
+        result = await search(query)
+        seen.append(result)
+        return result
+
+    asks = ChatResponse(
+        messages=[
+            Message(
+                "assistant",
+                [
+                    Content.from_function_call(
+                        "call_1",
+                        "web_search",
+                        arguments=json.dumps({"place": "Lisbon", "topic": "public_transport"}),
+                    )
+                ],
+            )
+        ]
+    )
+    answer = BaselineAnswer(outcome="web_search", intent=None, question=None)
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(gateway, [asks, Reply(answer.model_dump_json())])
+    baseline = Baseline.on(models, server=server, search=spy)
+    turn = Turn("How do I get around in Lisbon, Portugal?", [], BriefState(), trip_id=None)
+    outputs = [e.value async for e in baseline.run(turn) if e.kind == "output"]
+    assert seen == [SearchRefused(reason="no_trip")]
+    [reply] = outputs
+    assert reply.text == CANT_HELP_TEXT
+    assert reply.widgets == []
 
 
 # --- Picks and "Confirm" settle through the team's tested code (no model) ---------------------
@@ -272,3 +336,23 @@ async def test_baseline_valencia_without_a_country_asks_which_country(
     assert isinstance(events[-1], RunFinished), events[-1]
     assert reply_text(events) == WHICH_COUNTRY_TEXT.format(name="Valencia")
     assert not [e for e in events if isinstance(e, ActivitySnapshot)]
+
+
+async def test_the_app_answers_with_the_baseline_when_the_setting_says_so(
+    settings: Settings, database_url: str
+) -> None:
+    """`AGENT_DESIGN=baseline` (with real replies: the gateway is built, no model is called and no
+    network is used) puts a `Baseline` in `app.state.team`; the default is the `Team`."""
+    chosen = settings.model_copy(
+        update={
+            "agent_design": "baseline",
+            "chat_replies": "agents",
+            "database_url": SecretStr(database_url),
+        }
+    )
+    app = create_app(chosen)
+    async with LifespanManager(app):
+        assert isinstance(app.state.team, Baseline)
+    other = create_app(settings.model_copy(update={"database_url": SecretStr(database_url)}))
+    async with LifespanManager(other):
+        assert isinstance(other.state.team, Team)

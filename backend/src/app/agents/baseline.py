@@ -102,6 +102,9 @@ class BriefStepView(BaseModel):
     missing: list[str]
 
 
+# The brief agent's `check_budget` tool under another name: the baseline's prompt calls it
+# `parse_budget`, the brief agent's prompt `check_budget`, and both run the same code. (The
+# docstring below is the tool's description to the model, so the note stays out of it.)
 def parse_budget(text: str) -> str:
     """Check whether the traveller's words are a clear total budget in pounds.
 
