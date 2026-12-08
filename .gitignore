@@ -25,10 +25,10 @@ CLAUDE.local.md
 .cache/
 coverage/
 *.log
+__pycache__/
 
 # Editors and OS
 .DS_Store
 .idea/
 .vscode/*
 !.vscode/extensions.json
-__pycache__/
