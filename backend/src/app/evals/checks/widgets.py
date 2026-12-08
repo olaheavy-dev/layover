@@ -1,14 +1,13 @@
 """WIDGET-01, WIDGET-15, WIDGET-16 and WIDGET-21: one widget kind as the traveller received it."""
 
+from app.brief.state import REQUIRED
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
-from app.evals.checks._common import fail, ok, reply_texts, run_error, widgets
+from app.evals.checks._common import fail, ok, reply_texts, run_error, web_results_problem, widgets
 from app.evals.checks._types import Check, CheckResult, RunRecord
 from app.tools.airports import Choose, Found, find_departure, group_value
-
-_REQUIRED = ("origin", "when", "nights", "adults", "budget", "feel")
 
 
 def widget_01(run: RunRecord) -> CheckResult:
@@ -22,13 +21,16 @@ def widget_01(run: RunRecord) -> CheckResult:
         return fail("no brief summary was shown")
     seen_waiting = False
     for widget in found:
+        # "loading" ("Chip shapes while the brief agent writes") is a streaming state. It is
+        # rejected here because this scores the saved reply; if replies are ever scored while they
+        # stream, allow it then, so a streaming change is not read as a breach.
         if widget.state != "filled":
             return fail("a brief summary in a state the table does not allow")
         if widget.brief_state is None:
             return fail("a brief summary with no brief state")
         if widget.sources:
             return fail("a brief summary with an outside source label")
-        incomplete = any(getattr(widget, name) is None for name in _REQUIRED)
+        incomplete = any(getattr(widget, name) is None for name in REQUIRED)
         if incomplete and widget.brief_state != "editing":
             return fail("a waiting or confirmed summary with a field missing")
         if widget.brief_state == "waiting":
@@ -46,16 +48,9 @@ def widget_15(run: RunRecord) -> CheckResult:
     if not found:
         return fail("no web results widget was shown")
     for widget in found:
-        if widget.state != "filled" or not widget.results:
-            return fail("web results with no results")
-        if widget.retrieved_at is None:
-            return fail("web results with no retrieval date")
-        if not widget.sources or any(
-            s.status != "web_search" or s.captured_at is None for s in widget.sources
-        ):
-            return fail("web results not labelled Web search with its date")
-        if any(not str(r.url) for r in widget.results):
-            return fail("a web result with no link")
+        problem = web_results_problem(widget)
+        if problem:
+            return fail(problem)
         text = " ".join(
             [widget.question or "", *(f"{r.title} {r.quote}" for r in widget.results)]
         ).lower()
@@ -101,6 +96,10 @@ def widget_21(run: RunRecord) -> CheckResult:
             departure = option.departure
             if departure is None:
                 return fail("an option with no departure behind it")
+            if option.label != departure.label:
+                return fail("an option's label is not the departure's label")
+            if departure.kind == "airport" and option.value != group_value(departure):
+                return fail("an option's value is not the departure's value")
             if departure.kind == "city_group":
                 try:
                     backed = group_value(departure) == option.value

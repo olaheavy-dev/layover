@@ -307,6 +307,8 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
             ChoiceOption(label="Nowhere (ZZZ)", value="ZZZ", departure=unbacked),
         ]
     )
+    first, second = (choices_widget().options or [])[:2]
+    relabelled_choices = choices_widget(options=[first, second.model_copy(update={"label": "x"})])
     return [
         ("INTENT-01", _intent_record(None, turn(QUESTIONS["origin"])), "names no expected intent"),
         ("INTENT-01", _intent_record("plan_trip", _not_yet("itinerary")), "no brief question"),
@@ -513,7 +515,7 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
             "field missing",
         ),
         ("WIDGET-01", record(turn(CONFIRMED_TEXT, brief_widget())), "without first waiting"),
-        ("WIDGET-15", record(turn(WEB_TEXT, web_widget(state="empty", results=[]))), "no results"),
+        ("WIDGET-15", record(turn(WEB_TEXT, web_widget(state="empty", results=[]))), "no quotes"),
         ("WIDGET-15", record(turn("Lisbon uses type F plugs.")), "no web results widget"),
         (
             "WIDGET-15",
@@ -541,6 +543,7 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
         ),
         ("WIDGET-21", record(turn(CHOOSE_TEXT, choices_widget(sources=[LIVE_LABEL]))), "Cached"),
         ("WIDGET-21", record(turn(CHOOSE_TEXT, unbacked_choices)), "does not list"),
+        ("WIDGET-21", record(turn(CHOOSE_TEXT, relabelled_choices)), "not the departure's"),
         (
             "WIDGET-21",
             record(turn(CHOOSE_TEXT, choices_widget(chosen="LGW"))),

@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 
 from app.agents import brief as brief_agent
-from app.brief.state import match_choice
+from app.brief.state import REQUIRED, match_choice
 from app.contract.chat import ActivitySnapshot, ChatEvent, RunStarted, TextMessageContent
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
@@ -12,12 +12,11 @@ from app.evals.checks._common import fail, ok, run_error, widgets
 from app.evals.checks._types import Check, CheckResult, RunRecord
 from app.money import to_minor
 
-_REQUIRED = ("origin", "when", "nights", "adults", "budget", "feel")
 _POUNDS = re.compile(r"£\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")
 
 
 def _missing(brief: BriefSummary) -> list[str]:
-    return [name for name in _REQUIRED if getattr(brief, name) is None]
+    return [name for name in REQUIRED if getattr(brief, name) is None]
 
 
 def brief_01(run: RunRecord) -> CheckResult:

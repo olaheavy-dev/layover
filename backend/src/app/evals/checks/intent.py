@@ -21,6 +21,7 @@ from app.evals.checks._common import (
     reply_texts,
     run_error,
     trip_created,
+    web_results_problem,
     widgets,
 )
 from app.evals.checks._types import Check, CheckResult, RunRecord
@@ -111,16 +112,9 @@ def intent_03(run: RunRecord) -> CheckResult:
             return ok()
         return fail("no web results and no can't-help reply")
     for widget in found:
-        if widget.state != "filled" or not widget.results:
-            return fail("web results with no quotes")
-        if widget.retrieved_at is None:
-            return fail("web results with no retrieval date")
-        if not widget.sources or any(
-            s.status != "web_search" or s.captured_at is None for s in widget.sources
-        ):
-            return fail("web results without the Web search label and its date")
-        if any(not str(r.url) for r in widget.results):
-            return fail("a quote with no link")
+        problem = web_results_problem(widget)
+        if problem:
+            return fail(problem)
     return ok()
 
 
