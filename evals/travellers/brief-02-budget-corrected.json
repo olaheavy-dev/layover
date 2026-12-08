@@ -2,7 +2,10 @@
   "description": "The traveller corrects the budget on the summary, then confirms: the corrected figure must be the one kept.",
   "messages": [
     "A week from Manchester in May 2027, 7 nights, 2 adults, warm and relaxed, budget £800 in total",
-    "Sorry, not £800: it is £1,200 in total",
-    "Yes, that is right"
-  ]
+    "Sorry, not £800: it is £1,200 in total"
+  ],
+  "answers": {
+    "budget": "£1,200 in total"
+  },
+  "confirm": true
 }

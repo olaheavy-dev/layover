@@ -1,4 +1,7 @@
 {
   "description": "destination_facts example (spec 5a): a question about a place gets a not-yet answer or a sourced one.",
-  "messages": ["What is Lisbon like in October?"]
+  "messages": [
+    "What's Lisbon like in October?"
+  ],
+  "expect": "destination_facts"
 }

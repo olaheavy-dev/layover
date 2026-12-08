@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.contract.chat import ChatEvent
+from app.contract.intent import Intent
 from app.tools.search_query import SearchQuery
 from app.trips.store import StoredTrip
 
@@ -22,6 +23,7 @@ class RunRecord:
     queries: Sequence[SearchQuery]  # what the web search received, in order
     llm_calls: Sequence[Mapping[str, Any]]  # the run's `llm_call` rows (not read by step 2 checks)
     sent: tuple[str, ...] = ()  # the traveller's messages, in order
+    expect: Intent | None = None  # the intent the script expects (INTENT-01), from the script
 
 
 @dataclass(frozen=True)

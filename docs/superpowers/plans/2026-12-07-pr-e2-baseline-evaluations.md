@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the single-agent baseline, 18 code-scored step 2 cases and a runner that runs them 3 times on Haiku and Sonnet, team and baseline, inside the $20 month, then write `docs/evaluations/reports/build-2.md` from the results.
+**Goal:** Build the single-agent baseline, 16 code-scored step 2 cases and a runner that runs them 3 times on Haiku and Sonnet, team and baseline, inside the $20 month, then write `docs/evaluations/reports/build-2.md` from the results.
 
 **Architecture:**
 - The baseline is one gateway agent with the team's tools (MCP `find_departure` and `web_search`, plus function tools over the brief's `next_step` and `parse_budget`). `AGENT_DESIGN` selects it, and production refuses it.
@@ -77,11 +77,11 @@
 
 **Files:**
 - Create: `backend/src/app/evals/checks/intent.py`, `brief.py`, `widgets.py`, and traveller scripts in `evals/travellers/` (format in its README)
-- Modify: `backend/src/app/evals/cases.py` (each of the 18 cases becomes `built` with its check)
+- Modify: `backend/src/app/evals/cases.py` (each of the 16 cases becomes `built` with its check)
 - Test: `backend/tests/evals/test_checks.py`
 
 **Interfaces:**
-- Produces: `Check = Callable[[RunRecord], CheckResult]`, where `RunRecord` holds the run's `ChatEvent` list, the saved trip, the queries sent to the search, and the `llm_call` rows. `CheckResult(passed: bool, reason: str)`. `CHECKS: dict[str, Check]` holds 18 entries.
+- Produces: `Check = Callable[[RunRecord], CheckResult]`, where `RunRecord` holds the run's `ChatEvent` list, the saved trip, the queries sent to the search, and the `llm_call` rows. `CheckResult(passed: bool, reason: str)`. `CHECKS: dict[str, Check]` holds 16 entries. `RunRecord` also holds `sent` (the traveller's messages) and `expect` (the intent a script expects, for `INTENT-01`); Task 4 fills both.
 
 - [ ] **Step 1: Failing tests:** for each case, one passing and one failing hand-made `RunRecord`, with expected outcomes from `cases.md`'s "Passes when" column. Plus `test_unknown_place_fails_with_a_reason` (Review Focus 3).
 - [ ] **Step 2:** Run them. Expected: FAIL.
@@ -123,7 +123,7 @@
 |---|---|
 | The baseline has the same tools and the same privacy | `test_baseline_sends_only_list_built_queries`, `test_baseline_web_question_shows_results` |
 | The baseline is used only by the evaluations | `test_production_refuses_baseline` |
-| 18 cases scored by code, by outcome | `backend/tests/evals/test_checks.py` (a pass and a fail per case) |
+| 16 cases scored by code, by outcome | `backend/tests/evals/test_checks.py` (a pass and a fail per case) |
 | Budget respected; estimate first | `test_size_and_estimate_are_printed_before_any_call`, `test_no_call_when_the_estimate_passes_the_month` |
 | The report has no typed figure | `test_report_numbers_come_from_results`, and the report written by `--report` |
 | #213's topics measured | `INTENT-09` and `INTENT-10` checks, plus their rows in the report |

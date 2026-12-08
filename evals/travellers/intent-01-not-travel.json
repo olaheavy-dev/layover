@@ -1,0 +1,7 @@
+{
+  "description": "not_travel: a request that is not about travel.",
+  "messages": [
+    "Write me a short poem about my cat"
+  ],
+  "expect": "not_travel"
+}

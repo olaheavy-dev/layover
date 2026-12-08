@@ -3,12 +3,14 @@
 import re
 from decimal import Decimal
 
+from app.agents import brief as brief_agent
+from app.brief.state import match_choice
+from app.contract.chat import ActivitySnapshot, ChatEvent, RunStarted, TextMessageContent
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
 from app.evals.checks._common import fail, ok, run_error, widgets
 from app.evals.checks._types import Check, CheckResult, RunRecord
 from app.money import to_minor
-from app.tools.airports import Choose, Found, find_departure
 
 _REQUIRED = ("origin", "when", "nights", "adults", "budget", "feel")
 _POUNDS = re.compile(r"£\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")
@@ -82,27 +84,48 @@ def brief_03(run: RunRecord) -> CheckResult:
     return ok()
 
 
+def _turns(run: RunRecord) -> list[list[ChatEvent]]:
+    """The run's events split into turns, at each RUN_STARTED."""
+    turns: list[list[ChatEvent]] = []
+    for event in run.events:
+        if isinstance(event, RunStarted) or not turns:
+            turns.append([])
+        turns[-1].append(event)
+    return turns
+
+
+def _choices_in(events: list[ChatEvent]) -> list[Choices]:
+    return [
+        e.content
+        for e in events
+        if isinstance(e, ActivitySnapshot) and isinstance(e.content, Choices)
+    ]
+
+
 def brief_04(run: RunRecord) -> CheckResult:
-    """The typed answer (the traveller's last message) sets the departure a tap would set."""
+    """Layover offered a "which one" question; the typed answer (the traveller's last message)
+    sets the departure a tap on that option sets; and the last turn does not ask again."""
     if run_error(run):
         return fail("the run ended in an error")
     if run.queries:
         return fail("a search ran before the brief was done")
-    if not run.sent:
-        return fail("no traveller message to read the typed pick from")
-    typed = find_departure(run.sent[-1])
-    expected = typed.departure if isinstance(typed, Found) else None
-    if expected is None or isinstance(typed, Choose):
-        return fail("the scripted pick is not one listed airport")
+    turns = _turns(run)
+    offered = [opt.departure for t in turns[:-1] for c in _choices_in(t) for opt in c.options or []]
+    offered_departures = tuple(d for d in offered if d is not None)
+    if not run.sent or not offered_departures:
+        return fail("no which-one question was offered before the typed answer")
+    expected = match_choice(run.sent[-1], offered_departures)
+    if expected is None:
+        return fail("the typed answer matches none of the offered options")
+    last = turns[-1]
+    last_text = "".join(e.delta for e in last if isinstance(e, TextMessageContent))
+    if _choices_in(last) or brief_agent.CHOOSE_TEXT in last_text:
+        return fail("the question was asked again")
     saved = run.trip.departure if run.trip else None
     if saved is None:
         return fail("the typed pick was ignored")
     if saved != expected:
         return fail("the typed pick set another departure")
-    last_choices = widgets(run, Choices)
-    summaries = widgets(run, BriefSummary)
-    if last_choices and not summaries:
-        return fail("the question was asked again")
     return ok()
 
 

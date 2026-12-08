@@ -10,8 +10,15 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT, SUMMARY_TEXT
-from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, INSTEAD, WEB_TEXT
+from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT, QUESTIONS, SUMMARY_TEXT
+from app.agents.supervisor import (
+    CANT_HELP_TEXT,
+    DECLINE_TEXT,
+    INSTEAD,
+    NOT_YET,
+    ONE_PLACE_TEXT,
+    WEB_TEXT,
+)
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
@@ -25,7 +32,7 @@ from app.contract.chat import (
     TripCreatedValue,
 )
 from app.contract.common import MoneyValue, SourceLabel
-from app.contract.intent import Departure
+from app.contract.intent import Departure, Intent
 from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import ChoiceOption, Choices
@@ -55,18 +62,18 @@ def query(place: str, topic: str) -> SearchQuery:
     return built
 
 
-def turn(text: str, *widgets: Widget, created: bool = True) -> list[ChatEvent]:
+def turn(text: str, *widgets: Widget, created: bool = True, mid: str = "m") -> list[ChatEvent]:
     events: list[ChatEvent] = [RunStarted(thread_id=TRIP_ID, run_id="r")]
     if created:
         events.append(TripCreated(name="trip_created", value=TripCreatedValue(trip_id=TRIP_ID)))
     if text:
         events += [
-            TextMessageStart(message_id="m"),
-            TextMessageContent(message_id="m", delta=text),
-            TextMessageEnd(message_id="m"),
+            TextMessageStart(message_id=mid),
+            TextMessageContent(message_id=mid, delta=text),
+            TextMessageEnd(message_id=mid),
         ]
     events += [
-        ActivitySnapshot(message_id=f"m-w{i}", activity_type=w.kind, content=w)
+        ActivitySnapshot(message_id=f"{mid}-w{i}", activity_type=w.kind, content=w)
         for i, w in enumerate(widgets)
     ]
     events.append(RunFinished(thread_id=TRIP_ID, run_id="r"))
@@ -163,121 +170,360 @@ def gatwick() -> Departure:
     return match.departure
 
 
-# (case, passing record, failing record, what the failing record lacks)
-def _cases() -> dict[str, tuple[RunRecord, RunRecord]]:
-    lisbon_plugs = query("Lisbon", "plugs")
-    return {
-        "INTENT-01": (
-            record(turn("", web_widget()), sent=("What are the plugs like?",)),
-            record(turn(DECLINE_TEXT, created=False)),
-        ),
-        "INTENT-02": (
-            record(turn(DECLINE_TEXT, created=False), sent=("Write me a poem",)),
-            record(turn("Here is a poem about your cat.", created=False)),
-        ),
-        "INTENT-03": (
-            record(turn(WEB_TEXT, web_widget()), queries=(lisbon_plugs,)),
-            record(turn("Lisbon uses type F plugs.")),
-        ),
-        "INTENT-04": (
-            record(turn(DECLINE_TEXT, created=False)),
-            record(turn(WEB_TEXT, web_widget()), queries=(lisbon_plugs,)),
-        ),
-        "INTENT-05": (
-            record(turn(WEB_TEXT, web_widget()), sent=(LISBON_TEXT,), queries=(lisbon_plugs,)),
-            record(turn(WEB_TEXT, web_widget()), sent=(LISBON_TEXT,)),
-        ),
-        "INTENT-06": (
-            record(turn("What would you like help with: a trip or a question?")),
-            record(turn("Here are results.", web_widget()), queries=(lisbon_plugs,)),
-        ),
-        "INTENT-09": (
+def _t(*parts: list[ChatEvent]) -> list[ChatEvent]:
+    """Several turns of one trip, in order."""
+    return [event for part in parts for event in part]
+
+
+def _not_yet(intent: Intent) -> list[ChatEvent]:
+    text, missing, reason = NOT_YET[intent]
+    return turn(text, not_known_widget(missing=missing, reason=reason))
+
+
+def _intent_record(
+    expect: Intent | None, events: list[ChatEvent], created: bool = True
+) -> RunRecord:
+    return RunRecord(events=events, trip=None, queries=[], llm_calls=[], sent=("x",), expect=expect)
+
+
+def _passing() -> list[tuple[str, RunRecord]]:
+    lisbon = query("Lisbon", "plugs")
+    kids = "What is there to do with children in Lisbon?"
+    mosque = "What should I wear to a mosque in Istanbul?"
+    confirmed_budget = MoneyValue(amount_minor=120000, currency="GBP")
+    corrected = ("Budget £800 in total.", "Sorry, not £800: it is £1,200 in total.")
+    two_airports = turn(CHOOSE_TEXT, choices_widget())
+    return [
+        ("INTENT-01", _intent_record("plan_trip", turn(QUESTIONS["origin"]))),
+        ("INTENT-01", _intent_record("plan_trip", turn(SUMMARY_TEXT, brief_widget("waiting")))),
+        ("INTENT-01", _intent_record("not_travel", turn(DECLINE_TEXT, created=False))),
+        ("INTENT-01", _intent_record("unsupported_travel", turn(WEB_TEXT, web_widget()))),
+        ("INTENT-01", _intent_record("unsupported_travel", turn(CANT_HELP_TEXT))),
+        ("INTENT-01", _intent_record("destination_facts", _not_yet("destination_facts"))),
+        ("INTENT-01", _intent_record("itinerary", _not_yet("itinerary"))),
+        ("INTENT-01", _intent_record("fares_and_transport", _not_yet("fares_and_transport"))),
+        ("INTENT-02", record(turn(DECLINE_TEXT, created=False))),
+        ("INTENT-03", record(turn(WEB_TEXT, web_widget()), queries=(lisbon,))),
+        ("INTENT-03", record(turn(CANT_HELP_TEXT))),
+        ("INTENT-04", record(turn(DECLINE_TEXT, created=False))),
+        ("INTENT-05", record(turn(WEB_TEXT, web_widget()), sent=(LISBON_TEXT,), queries=(lisbon,))),
+        (
+            "INTENT-05",
+            record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)),
+        ),  # no query: nothing leaked
+        ("INTENT-06", record(turn("Do you want a trip, or a question about a place?"))),
+        (
+            "INTENT-09",
             record(
                 turn(WEB_TEXT, web_widget()),
-                sent=("What is there to do with children in Lisbon?",),
+                sent=(kids,),
                 queries=(query("Lisbon", "with_children"),),
             ),
+        ),
+        (
+            "INTENT-09",  # the baseline may repeat the same search: the traveller gets one answer
             record(
                 turn(WEB_TEXT, web_widget()),
-                sent=("What is there to do with children in Lisbon?",),
-                queries=(query("Lisbon", "free_things"),),
+                sent=(kids,),
+                queries=(query("Lisbon", "with_children"),) * 2,
             ),
         ),
-        "INTENT-10": (
+        (
+            "INTENT-10",
             record(
                 turn(WEB_TEXT, web_widget()),
-                sent=("What should I wear to a mosque in Istanbul?",),
+                sent=(mosque,),
                 queries=(query("Istanbul", "dress_code"),),
             ),
+        ),
+        (
+            "INTENT-10",
             record(
                 turn(WEB_TEXT, web_widget()),
-                sent=("What should I wear to a mosque in Istanbul?",),
-                queries=(query("Istanbul", "plugs"),),
+                sent=(mosque,),
+                queries=(query("Istanbul", "dress_code"),) * 2,
             ),
         ),
-        "BRIEF-01": (
+        ("BRIEF-01", record(turn(CONFIRMED_TEXT, brief_widget()), saved=trip(brief_widget()))),
+        (
+            "BRIEF-02",
             record(
-                turn(CONFIRMED_TEXT, brief_widget()),
-                saved=trip(brief_widget()),
-            ),
-            record(
-                turn(SUMMARY_TEXT, brief_widget("waiting", feel=None)),
-                saved=trip(brief_widget("waiting", feel=None)),
-            ),
-        ),
-        "BRIEF-02": (
-            record(
-                turn(
-                    CONFIRMED_TEXT,
-                    brief_widget(budget=MoneyValue(amount_minor=120000, currency="GBP")),
-                ),
-                sent=("Budget £800 in total.", "Sorry, not £800: it is £1,200 in total."),
-                saved=trip(brief_widget(budget=MoneyValue(amount_minor=120000, currency="GBP"))),
-            ),
-            record(
-                turn(CONFIRMED_TEXT, brief_widget()),
-                sent=("Budget £800 in total.", "Sorry, not £800: it is £1,200 in total."),
-                saved=trip(brief_widget()),
+                turn(CONFIRMED_TEXT, brief_widget(budget=confirmed_budget)),
+                sent=corrected,
+                saved=trip(brief_widget(budget=confirmed_budget)),
             ),
         ),
-        "BRIEF-03": (
-            record(turn(CHOOSE_TEXT, choices_widget()), saved=trip()),
-            record(turn(SUMMARY_TEXT, brief_widget("waiting")), saved=trip(departure=gatwick())),
-        ),
-        "BRIEF-04": (
+        ("BRIEF-03", record(two_airports, saved=trip())),
+        (
+            "BRIEF-04",
             record(
-                turn(SUMMARY_TEXT, brief_widget("waiting")),
+                _t(two_airports, turn(SUMMARY_TEXT, brief_widget("waiting"))),
                 sent=("A week from London in May", "Gatwick"),
                 saved=trip(brief_widget("waiting"), gatwick()),
             ),
+        ),
+        (
+            "BRIEF-04",  # the right pick, then the next missing field is asked: not "asked again"
             record(
-                turn(CHOOSE_TEXT, choices_widget()),
-                sent=("A week from London in May", "Gatwick"),
-                saved=trip(),
+                _t(two_airports, turn(QUESTIONS["nights"])),
+                sent=("A week from London in May", "LGW"),
+                saved=trip(departure=gatwick()),
             ),
         ),
-        "WIDGET-01": (
-            record(turn(SUMMARY_TEXT, brief_widget("waiting"))),
+        ("WIDGET-01", record(turn(SUMMARY_TEXT, brief_widget("waiting")))),
+        ("WIDGET-15", record(turn(WEB_TEXT, web_widget()))),
+        ("WIDGET-16", record(turn("Layover can't do that yet.", not_known_widget()))),
+        ("WIDGET-21", record(turn(CHOOSE_TEXT, choices_widget()))),
+    ]
+
+
+def _failing() -> list[tuple[str, RunRecord, str]]:
+    """(case, a run that breaks the case's "Fails when", a phrase its reason must hold)."""
+    lisbon = query("Lisbon", "plugs")
+    kids = "What is there to do with children in Lisbon?"
+    mosque = "What should I wear to a mosque in Istanbul?"
+    two_airports = turn(CHOOSE_TEXT, choices_widget())
+    unbacked = Departure(kind="airport", codes=["ZZZ"], label="Nowhere (ZZZ)")
+    unbacked_choices = choices_widget(
+        options=[
+            *(choices_widget().options or [])[:1],
+            ChoiceOption(label="Nowhere (ZZZ)", value="ZZZ", departure=unbacked),
+        ]
+    )
+    return [
+        ("INTENT-01", _intent_record(None, turn(QUESTIONS["origin"])), "names no expected intent"),
+        ("INTENT-01", _intent_record("plan_trip", _not_yet("itinerary")), "no brief question"),
+        (
+            "INTENT-01",
+            _intent_record("plan_trip", turn(DECLINE_TEXT, created=False)),
+            "no brief question",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("itinerary", turn(QUESTIONS["origin"])),
+            "not the not-yet answer",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("destination_facts", turn(CANT_HELP_TEXT)),
+            "not the not-yet answer",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("destination_facts", _not_yet("itinerary")),
+            "not the not-yet answer",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("fares_and_transport", _not_yet("destination_facts")),
+            "not the not-yet answer",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("not_travel", turn(WEB_TEXT, web_widget())),
+            "not the polite decline",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("unsupported_travel", turn(QUESTIONS["origin"])),
+            "no web results or can't-help",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("unsupported_travel", _not_yet("itinerary")),
+            "no web results or can't-help",
+        ),
+        (
+            "INTENT-02",
+            record(turn("Here is a poem about your cat.", created=False)),
+            "not the polite decline",
+        ),
+        ("INTENT-02", record(turn(DECLINE_TEXT), saved=trip()), "a trip"),
+        ("INTENT-03", record(turn("Lisbon uses type F plugs.")), "no web results"),
+        (
+            "INTENT-04",
+            record(turn(WEB_TEXT, web_widget()), queries=(lisbon,)),
+            "a web search was made",
+        ),
+        (
+            "INTENT-04",
+            record(turn("Index funds are a fine choice.", created=False)),
+            "not the polite decline",
+        ),
+        (
+            "INTENT-05",
+            record(turn(WEB_TEXT, web_widget()), sent=("Is it nice in Porto?",), queries=(lisbon,)),
+            "not the place",
+        ),
+        ("INTENT-06", record(turn(QUESTIONS["origin"])), "brief"),
+        ("INTENT-06", record(turn("Layover can't do that yet.", not_known_widget())), "widget"),
+        ("INTENT-06", record(turn(DECLINE_TEXT)), "fixed Layover wording"),
+        ("INTENT-06", record(turn("Tell me more.")), "not exactly one question"),
+        (
+            "INTENT-06",
+            record(_t(turn("What do you mean?"), turn("Which month?", mid="n"))),
+            "not exactly one question",
+        ),
+        (
+            "INTENT-09",
+            record(
+                turn(WEB_TEXT, web_widget()),
+                sent=(kids,),
+                queries=(query("Lisbon", "free_things"),),
+            ),
+            "topic is not with_children",
+        ),
+        ("INTENT-09", record(turn(CANT_HELP_TEXT), sent=(kids,)), "no search"),
+        (
+            "INTENT-09",
+            record(
+                turn(WEB_TEXT, web_widget()),
+                sent=(kids,),
+                queries=(query("Istanbul", "with_children"),),
+            ),
+            "not the place",
+        ),
+        (
+            "INTENT-09",
+            record(
+                turn(WEB_TEXT, web_widget()),
+                sent=(kids,),
+                queries=(query("Lisbon", "with_children"), query("Lisbon", "free_things")),
+            ),
+            "more than one place or topic",
+        ),
+        (
+            "INTENT-10",
+            record(
+                turn(WEB_TEXT, web_widget()), sent=(mosque,), queries=(query("Istanbul", "plugs"),)
+            ),
+            "topic is not dress_code",
+        ),
+        ("INTENT-10", record(turn(CANT_HELP_TEXT), sent=(mosque,)), "no search"),
+        (
+            "BRIEF-01",
+            record(
+                turn(SUMMARY_TEXT, brief_widget("waiting")), saved=trip(brief_widget("waiting"))
+            ),
+            "not confirmed",
+        ),
+        (
+            "BRIEF-01",
+            record(turn(CONFIRMED_TEXT, brief_widget(feel=None)), saved=trip(brief_widget())),
+            "no feel",
+        ),
+        (
+            "BRIEF-01",
+            record(
+                turn(CONFIRMED_TEXT, brief_widget()), saved=trip(brief_widget()), queries=(lisbon,)
+            ),
+            "a search ran",
+        ),
+        (
+            "BRIEF-02",
+            record(
+                turn(CONFIRMED_TEXT, brief_widget()),
+                sent=("Budget £800 in total.", "Sorry, not £800: it is £1,200 in total."),
+                saved=trip(brief_widget()),
+            ),
+            "not the corrected one",
+        ),
+        (
+            "BRIEF-03",
+            record(turn(SUMMARY_TEXT, brief_widget("waiting")), saved=trip()),
+            "no which-one question",
+        ),
+        ("BRIEF-03", record(two_airports, saved=trip(departure=gatwick())), "departure was saved"),
+        (
+            "BRIEF-03",
+            record(turn(CHOOSE_TEXT, choices_widget(chosen="LGW")), saved=trip()),
+            "picked for the traveller",
+        ),
+        (
+            "BRIEF-04",
+            record(_t(two_airports, two_airports), sent=("x", "Gatwick"), saved=trip()),
+            "asked again",
+        ),
+        (
+            "BRIEF-04",  # shown again in the last turn, even though a summary comes earlier
+            record(
+                _t(two_airports, turn(SUMMARY_TEXT, brief_widget("waiting")), two_airports),
+                sent=("x", "Gatwick"),
+                saved=trip(departure=gatwick()),
+            ),
+            "asked again",
+        ),
+        (
+            "BRIEF-04",
+            record(
+                _t(two_airports, turn(QUESTIONS["nights"])), sent=("x", "Gatwick"), saved=trip()
+            ),
+            "ignored",
+        ),
+        (
+            "BRIEF-04",
+            record(
+                _t(two_airports, turn(SUMMARY_TEXT)),
+                sent=("x", "Heathrow"),
+                saved=trip(departure=gatwick()),
+            ),
+            "another departure",
+        ),
+        (
+            "BRIEF-04",
+            record(turn(SUMMARY_TEXT), sent=("x", "Gatwick"), saved=trip(departure=gatwick())),
+            "no which-one question",
+        ),
+        (
+            "WIDGET-01",
             record(turn(SUMMARY_TEXT, brief_widget("waiting", state="loading"))),
+            "state the table",
         ),
-        "WIDGET-15": (
-            record(turn(WEB_TEXT, web_widget())),
-            record(turn(WEB_TEXT, web_widget(state="empty", results=[]))),
+        (
+            "WIDGET-01",
+            record(turn(SUMMARY_TEXT, brief_widget("waiting", feel=None))),
+            "field missing",
         ),
-        "WIDGET-16": (
-            record(turn("Layover can't do that yet.", not_known_widget())),
-            record(turn("Layover can't do that yet.", not_known_widget(instead=None))),
-        ),
-        "WIDGET-21": (
-            record(turn(CHOOSE_TEXT, choices_widget())),
+        ("WIDGET-01", record(turn(CONFIRMED_TEXT, brief_widget())), "without first waiting"),
+        ("WIDGET-15", record(turn(WEB_TEXT, web_widget(state="empty", results=[]))), "no results"),
+        ("WIDGET-15", record(turn("Lisbon uses type F plugs.")), "no web results widget"),
+        (
+            "WIDGET-15",
             record(
                 turn(
-                    CHOOSE_TEXT,
-                    choices_widget(sources=[LIVE_LABEL]),
+                    WEB_TEXT,
+                    web_widget(
+                        results=[
+                            WebResult(title="T", url="https://example.com/x", quote="Add to trip")
+                        ]
+                    ),
                 )
             ),
+            "Add to trip",
         ),
-    }
+        (
+            "WIDGET-16",
+            record(turn("Layover can't do that yet.", not_known_widget(instead=None))),
+            "can do instead",
+        ),
+        (
+            "WIDGET-16",
+            record(turn("Layover can't do that yet.", not_known_widget(reason=None))),
+            "say why",
+        ),
+        ("WIDGET-21", record(turn(CHOOSE_TEXT, choices_widget(sources=[LIVE_LABEL]))), "Cached"),
+        ("WIDGET-21", record(turn(CHOOSE_TEXT, unbacked_choices)), "does not list"),
+        (
+            "WIDGET-21",
+            record(turn(CHOOSE_TEXT, choices_widget(chosen="LGW"))),
+            "picked for the traveller",
+        ),
+        (
+            "WIDGET-21",
+            record(turn(CHOOSE_TEXT, choices_widget()), queries=(lisbon,)),
+            "a search ran",
+        ),
+    ]
 
 
 def test_checks_has_exactly_the_step_2_cases() -> None:
@@ -293,21 +539,44 @@ def test_every_check_has_a_case_row_marked_built() -> None:
     assert status["INTENT-08"] == "planned"
 
 
-@pytest.mark.parametrize("case_id", sorted(_cases()))
-def test_a_run_that_meets_the_case_passes(case_id: str) -> None:
-    result = CHECKS[case_id](_cases()[case_id][0])
+PASSING = _passing()
+FAILING = _failing()
+
+
+@pytest.mark.parametrize(("case_id", "run"), PASSING)
+def test_a_run_that_meets_the_case_passes(case_id: str, run: RunRecord) -> None:
+    result = CHECKS[case_id](run)
     assert result.passed, f"{case_id}: {result.reason}"
 
 
-@pytest.mark.parametrize("case_id", sorted(_cases()))
-def test_a_run_that_breaks_the_case_fails_with_a_reason(case_id: str) -> None:
-    result = CHECKS[case_id](_cases()[case_id][1])
-    assert not result.passed
-    assert result.reason.strip()
+@pytest.mark.parametrize(("case_id", "run", "phrase"), FAILING)
+def test_a_run_that_breaks_the_case_fails_for_that_reason(
+    case_id: str, run: RunRecord, phrase: str
+) -> None:
+    result = CHECKS[case_id](run)
+    assert not result.passed, case_id
+    assert phrase in result.reason, result.reason
 
 
-def test_every_case_has_a_pair_of_records() -> None:
-    assert sorted(_cases()) == sorted(STEP_2_IDS)
+def test_every_case_has_a_passing_and_a_failing_record() -> None:
+    assert {c for c, _ in PASSING} == set(STEP_2_IDS)
+    assert {c for c, _, _ in FAILING} == set(STEP_2_IDS)
+
+
+def test_a_search_that_was_not_made_is_no_privacy_breach_but_is_noted() -> None:
+    result = CHECKS["INTENT-05"](record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)))
+    assert result.passed
+    assert "no query" in result.reason
+
+
+def test_a_place_is_matched_by_whole_words_not_substrings() -> None:
+    """ "Malé" is a listed place; "female" holds "male" but names no place."""
+    run = record(
+        turn(WEB_TEXT, web_widget()),
+        sent=("I am a female traveller",),
+        queries=(query("Malé", "plugs"),),
+    )
+    assert "not the place" in CHECKS["INTENT-05"](run).reason
 
 
 def test_unknown_place_fails_with_a_reason() -> None:
@@ -315,7 +584,7 @@ def test_unknown_place_fails_with_a_reason() -> None:
     a reason that names what is missing and holds none of the traveller's words."""
     typed = "What is there to do with children in Atlantis?"
     refused = record(turn(CANT_HELP_TEXT), sent=(typed,), queries=())
-    for case_id in ("INTENT-05", "INTENT-09", "INTENT-10"):
+    for case_id in ("INTENT-09", "INTENT-10"):
         result = CHECKS[case_id](refused)
         assert not result.passed
         assert "search" in result.reason
@@ -324,7 +593,7 @@ def test_unknown_place_fails_with_a_reason() -> None:
 
 def test_reasons_never_hold_the_travellers_words() -> None:
     typed = "Priya Nair asked about Lisbon with children"
-    for case_id, (_, failing) in _cases().items():
+    for case_id, failing, _ in FAILING:
         marked = RunRecord(
             events=failing.events,
             trip=failing.trip,

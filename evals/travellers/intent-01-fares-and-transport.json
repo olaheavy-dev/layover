@@ -1,4 +1,7 @@
 {
   "description": "fares_and_transport example (spec 5a).",
-  "messages": ["Cheapest flights from Bristol to anywhere in March"]
+  "messages": [
+    "Cheapest flights from Bristol to anywhere in March"
+  ],
+  "expect": "fares_and_transport"
 }

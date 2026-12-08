@@ -65,3 +65,56 @@ def test_script_messages_hold_no_real_looking_contact_details() -> None:
     for path in (REPO_ROOT / "evals" / "travellers").glob("*.json"):
         text = path.read_text("utf-8")
         assert "@" not in text, path.name
+
+
+def test_a_script_can_name_its_expected_intent() -> None:
+    script = ScriptedTraveller.model_validate(
+        {"messages": ["Three days in Porto"], "expect": "itinerary"}
+    )
+    assert script.expect == "itinerary"
+    with pytest.raises(ValueError, match="expect"):
+        ScriptedTraveller.model_validate({"messages": ["x"], "expect": "weather"})
+
+
+def test_every_intent_01_script_names_its_expected_intent() -> None:
+    files = sorted((REPO_ROOT / "evals" / "travellers").glob("intent-01-*.json"))
+    assert {load_traveller(p).expect for p in files} == {
+        "plan_trip",
+        "destination_facts",
+        "itinerary",
+        "fares_and_transport",
+        "unsupported_travel",
+        "not_travel",
+    }
+
+
+def test_intent_01_covers_every_example_in_spec_5a() -> None:
+    """Spec 5a's example messages, word for word (the spec's table, "Example" column)."""
+    wanted = {
+        "Somewhere warm in May, about £800 for two, from Manchester",
+        "Do I need a visa for Turkey?",
+        "What's Lisbon like in October?",
+        "How much is £500 in euros?",
+        "Three days in Porto",
+        "Cheapest flights from Bristol to anywhere in March",
+        "How do I get to Gatwick?",
+    }
+    sent = {
+        m
+        for p in (REPO_ROOT / "evals" / "travellers").glob("intent-01-*.json")
+        for m in load_traveller(p).messages
+    }
+    assert wanted <= sent
+
+
+def test_the_confirm_text_reaches_the_tested_confirmation_path() -> None:
+    from app.brief.state import is_confirmation
+    from app.evals.travellers import CONFIRM_TEXT
+
+    assert is_confirmation(CONFIRM_TEXT)
+
+
+def test_confirming_scripts_do_not_send_a_blind_confirmation() -> None:
+    for path in (REPO_ROOT / "evals" / "travellers").glob("*.json"):
+        data = json.loads(path.read_text("utf-8"))
+        assert not any("that is right" in m.lower() for m in data.get("messages", [])), path.name

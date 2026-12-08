@@ -1,6 +1,8 @@
 {
   "description": "A vague request: Layover asks for each missing field, then the traveller confirms the summary.",
-  "messages": ["I fancy a break somewhere warm"],
+  "messages": [
+    "I fancy a break somewhere warm"
+  ],
   "answers": {
     "origin": "Manchester",
     "when": "May 2027",

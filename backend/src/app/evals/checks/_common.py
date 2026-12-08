@@ -1,5 +1,7 @@
 """Helpers the checks share: read the replies, widgets and errors out of a run."""
 
+import re
+
 from app.contract.chat import ActivitySnapshot, RunError, TextMessageContent, TripCreated
 from app.contract.widgets import Widget
 from app.evals.checks._types import CheckResult, RunRecord
@@ -55,4 +57,7 @@ def names_the_place(run: RunRecord, query_place: object) -> bool:
     if not isinstance(query_place, Place):
         return False
     typed = fold(" ".join(run.sent))
-    return any(fold(name) in typed for name in (query_place.name, *query_place.aliases))
+    return any(
+        re.search(rf"\b{re.escape(fold(name))}\b", typed)
+        for name in (query_place.name, *query_place.aliases)
+    )

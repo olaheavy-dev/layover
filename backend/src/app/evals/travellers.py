@@ -5,6 +5,11 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from app.contract.intent import Intent
+
+# What the traveller types to confirm the brief: it reaches `is_confirmation` (tested code).
+CONFIRM_TEXT = "Yes"
+
 # The brief's fields (the keys of `BriefSummary`), in the order the brief agent asks for them.
 BRIEF_FIELDS: tuple[str, ...] = ("origin", "when", "nights", "adults", "children", "budget", "feel")
 
@@ -19,6 +24,8 @@ class ScriptedTraveller(BaseModel):
     messages: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
     # Brief field -> the traveller's answer, sent when Layover asks for that field.
     answers: dict[str, str] = Field(default_factory=dict)
+    # The intent a message should get (INTENT-01). The case's expected outcome, never typed.
+    expect: Intent | None = None
     confirm: bool = False  # say "Yes, that is right" when Layover shows the brief to confirm
     place_to_pick: str | None = Field(default=None, min_length=1)
     approve: bool = False

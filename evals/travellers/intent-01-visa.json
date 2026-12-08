@@ -1,0 +1,7 @@
+{
+  "description": "destination_facts example (spec 5a).",
+  "messages": [
+    "Do I need a visa for Turkey?"
+  ],
+  "expect": "destination_facts"
+}
