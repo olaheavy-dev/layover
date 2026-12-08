@@ -156,7 +156,9 @@ test.describe("the chat", () => {
     await expect(log.getByText(FULL_BRIEF)).toBeVisible();
     await expect(log.getByText("Waiting for your OK")).toBeVisible();
     await expect(log.getByText("I read that as:")).toBeVisible();
-    await expect(log.getByText(/Is that right\? Nothing is searched until you confirm\./)).toBeVisible();
+    await expect(
+      log.getByText(/Is that right\? Nothing is searched until you confirm\./),
+    ).toBeVisible();
   });
 
   test("a brief missing its nights asks for them and shows no summary", async ({ page }) => {
