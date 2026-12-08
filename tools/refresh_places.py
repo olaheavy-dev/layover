@@ -246,16 +246,24 @@ GENERIC_ALIASES = frozenset(
 )
 
 
-def _clean_aliases(name: str, raw: str, country: bool = False) -> list[str]:
-    """Aliases worth keeping. A country alias of 2 letters or fewer stays only in capitals, as Wikidata writes
-    an abbreviation ("US"): lower-case ones ("by" for Belarus, "oz" for Australia) are ordinary words."""
+def _long_enough(alias: str) -> bool:
+    """An alias must fold to 3 characters or more (#226): shorter ones ("by", "li", "Sé") are ordinary words or
+    fragments that send a search to the wrong place. The one exception is exactly 2 ASCII capitals, as Wikidata
+    writes a code ("US", "DC", "QC"). Applies to every kind of place."""
+    if len(alias) == 2 and alias.isascii() and alias.isupper():
+        return True
+    return len(_fold(alias).strip()) >= 3
+
+
+def _clean_aliases(name: str, raw: str) -> list[str]:
+    """Aliases worth keeping: Latin script, not a duplicate, and long enough (see `_long_enough`)."""
     seen = {_fold(name)}
     kept: list[str] = []
     for alias in sorted({re.sub(r" \([^)]*\)$", "", a) for a in raw.split("|") if a}):
         folded = _fold(alias)
         if folded in seen or not _useful_alias(alias):
             continue
-        if country and len(alias) <= 2 and not alias.isupper():
+        if not _long_enough(alias):
             continue
         seen.add(folded)
         kept.append(alias)
@@ -303,12 +311,12 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 raw += "|" + name  # the long name stays findable as an alias
                 name = short[name]
             country = short.get(country, country)
-            aliases = _clean_aliases(name, raw, country=kind == "country")
+            aliases = _clean_aliases(name, raw)
             aliases = [a for a in aliases if _fold(a) not in GENERIC_ALIASES and (kind == "country" or _fold(a) not in uk_folded)]
             if kind == "country" and "shortNames" in b:
                 # English short names (P1813: "USA", "UAE") are added after the alias filter.
                 known = {_fold(name)} | {_fold(a) for a in aliases}
-                extra = {s for s in b["shortNames"]["value"].split("|") if s and _fold(s) not in known}
+                extra = {s for s in b["shortNames"]["value"].split("|") if s and _fold(s) not in known and _long_enough(s)}
                 aliases = sorted(set(aliases) | extra)
             if kind == "place" and int(b.get("articles", {}).get("value", "0")) < 1:
                 continue  # no English Wikipedia article (#210): a place a traveller would not ask about
@@ -491,6 +499,32 @@ def render(document: Row) -> str:
     return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "uk_names": {uk},\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
+def reapply_alias_rules(document: Row) -> tuple[Row, dict[str, int]]:
+    """The committed list with the alias rules applied again, and how many aliases were removed per kind.
+
+    Used after a rule changes, to bring the committed file in line without downloading from Wikidata. Only
+    aliases are removed; the source block, the order and everything else stay as they were."""
+    removed: dict[str, int] = {}
+    places = []
+    for p in document["places"]:
+        kept = [a for a in p["aliases"] if _long_enough(a)]
+        if len(kept) != len(p["aliases"]):
+            removed[p["kind"]] = removed.get(p["kind"], 0) + len(p["aliases"]) - len(kept)
+        places.append({**p, "aliases": kept})
+    return {**document, "places": places}, removed
+
+
+def load_document(path: Path) -> Row:
+    """Read a committed list (the format `render` writes) back into the form `render` takes."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    places = [
+        {"id": row[0], "name": row[1], "kind": row[2], "aliases": list(row[3]) if len(row) > 3 else [], "country": country}
+        for country, rows in raw["places"].items()
+        for row in rows
+    ]
+    return {"source": raw["source"], "uk_names": raw.get("uk_names", []), "places": places}
+
+
 MAX_TOTAL_DROP = 0.10  # the agent's call (default): refuse a refresh that loses more than 10% of the entries
 MAX_COUNTRY_DROP = 0.50  # the agent's call (default): ... or more than 50% of a big country's entries
 BIG_COUNTRY = 20  # the agent's call (default): "big" means 20 or more entries before
@@ -538,7 +572,18 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
         "--compare-with", type=Path, default=None, help="the list the drop guard compares with (default: the committed list)"
     )
     parser.add_argument("--accept-drop", action="store_true", help="write even when the list shrinks past the limits")
+    parser.add_argument(
+        "--reapply-alias-rules",
+        action="store_true",
+        help="apply the alias rules to the file given by --output again, with no download, and say what was removed",
+    )
     args = parser.parse_args(argv)
+
+    if args.reapply_alias_rules:
+        document, removed = reapply_alias_rules(load_document(args.output))
+        _write_whole(args.output, render(document))
+        print(f"Rewrote {args.output}: removed {sum(removed.values())} aliases ({json.dumps(removed, sort_keys=True)}).")
+        return 0
 
     queries = build_queries()
     try:
