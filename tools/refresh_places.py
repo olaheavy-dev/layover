@@ -18,8 +18,8 @@ the Netherlands" becomes its short name when Wikidata lists that as an alias. Je
 (CROWN_DEPENDENCIES, owner's choice, 5 Dec 2026) and the 14 British Overseas Territories (OVERSEAS_TERRITORIES,
 owner's choice, 6 Dec 2026) are added to the country set, so they are country entries and their own regions,
 settlements and islands are listed, although Wikidata gives them P17 = the United Kingdom. A country's English short
-name (P1813, for example "USA") is added to its aliases; a country alias of 2 letters or fewer is kept only when
-Wikidata writes it in capitals ("US", not "by" or "oz"). Nothing else in the United Kingdom (Q145) is kept, regions
+name (P1813, for example "USA") is added to its aliases. Any alias that folds to fewer than 3 characters is dropped
+unless it is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226). Nothing else in the United Kingdom (Q145) is kept, regions
 included. The tool never types a place: the list is only what Wikidata returns.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0

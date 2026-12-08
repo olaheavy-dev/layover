@@ -334,6 +334,8 @@ def test_parse_budget_euro_total_is_named_not_converted() -> None:
         "budget",
         "£0 in total",
         "£800 total in total",
+        "£800 per person in total",
+        "£800 pp all in",
     ],
 )
 def test_parse_budget_total_phrase_does_not_make_unclear_text_clear(text: str) -> None:
