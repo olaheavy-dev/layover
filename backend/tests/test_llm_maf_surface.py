@@ -24,8 +24,8 @@ ALLOWED_IN: dict[str, frozenset[str]] = {"scripted.py": frozenset({"BaseChatClie
 
 
 def client_lines(source: str, allowed: frozenset[str]) -> list[int]:
-    """The lines of `source` that name a MAF client other than the `allowed` ones, including a client
-    imported under another name (`import AnthropicClient as A`, then `A(...)`) (#223)."""
+    """The lines of `source` that name a MAF client other than the `allowed` ones, including a
+    client imported under another name (`import AnthropicClient as A`, then `A(...)`) (#223)."""
     forbidden = CLIENTS - allowed
     tree = ast.parse(source)
     # Each renamed import of a forbidden client: the new name counts as the client, and the import
