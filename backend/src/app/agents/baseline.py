@@ -1,0 +1,249 @@
+"""The single-agent baseline (PR E2; decision 0012, design "The single-agent baseline").
+
+One agent, with the same tested code the team reaches, decides what to do with each message: the
+baseline measures orchestration (one agent choosing the next step) against the team's supervisor
+graph, not code against no code. It exists only for the evaluations: `AGENT_DESIGN=baseline`
+selects it and production refuses that setting (app/settings.py).
+
+Its tools:
+
+- through Layover's MCP server: `find_departure`, and `web_search` (place, topic and country from
+  Layover's lists; the server builds the query, so the agent can't send free text);
+- as functions: `update_brief`, a thin wrapper over the brief's `next_step`, and `parse_budget`.
+
+It gives the same events as the team's graph (`app.llm.maf.graph.GraphEvent`), so `run_chat` saves
+the same trip and sends the same `ChatEvent`s. The agent's answer only names an outcome; the
+replies are the same fixed wording and widgets the team uses, built by the same code from what the
+tools returned (the brief step, the search result), never from the model's own words.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import nullcontext
+from dataclasses import dataclass
+from typing import Literal
+
+from mcp.server.mcpserver import MCPServer
+from pydantic import BaseModel, ConfigDict
+
+from app.agents import brief as brief_agent
+from app.agents.brief import BriefExtraction
+from app.agents.classifier import conversation
+from app.agents.models import ANONYMOUS, AgentModels
+from app.agents.supervisor import (
+    CANT_HELP_TEXT,
+    DECLINE_TEXT,
+    NOT_YET,
+    WEB_TEXT,
+    Reply,
+    Route,
+    SearchFn,
+    Turn,
+    WebSearchFailed,
+    not_known,
+)
+from app.brief.state import BriefStep, next_step
+from app.contract.intent import Intent
+from app.contract.widgets.web_results import WebResults
+from app.llm.core.errors import SchemaMismatch
+from app.llm.maf.graph import GraphEvent
+from app.llm.maf.mcp import mcp_tools
+from app.llm.maf.prompts import load_prompt
+from app.mcp.server import build_server
+from app.tools.query_check import SearchRefused, bind_trip
+from app.tools.search_query import SearchQuery
+
+FEATURE = "baseline"
+Outcome = Literal["brief", "web_search", "decline", "not_yet", "clarify"]
+ROUTE_OF: dict[Outcome, Route] = {
+    "brief": "brief",
+    "web_search": "search",
+    "decline": "decline",
+    "not_yet": "not_yet",
+    "clarify": "clarify",
+}
+
+
+class BaselineAnswer(BaseModel):
+    """What the agent decided. Only the outcome, the intent for `not_yet` and the question for
+    `clarify` are read: the reply's words come from Layover's fixed wording."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Outcome
+    intent: Intent | None
+    question: str | None
+
+
+class BaselineError(Exception):
+    """The agent's answer can't be used."""
+
+
+class BriefStepView(BaseModel):
+    """What `update_brief` tells the agent: the next step, as plain facts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["ask", "choose", "summary", "confirmed"]
+    ask: str | None
+    problem: str | None
+    options: list[str]
+    missing: list[str]
+
+
+def parse_budget(text: str) -> str:
+    """Check whether the traveller's words are a clear total budget in pounds.
+
+    Returns "clear amount in pounds", "another currency" or "unclear"."""
+    return brief_agent.check_budget(text)
+
+
+class _Run:
+    """What one run's tools saw: the brief's latest step, the search result, and whether the
+    route is known yet (the chat run creates the trip once, when it is)."""
+
+    def __init__(self, turn: Turn, search: SearchFn | None) -> None:
+        self.turn = turn
+        self._search = search
+        self.step: BriefStep | None = None
+        self.web: WebResults | SearchRefused | None = None
+        self._routed = False
+
+    async def route(self, route: Route) -> None:
+        if self._routed:
+            return
+        self._routed = True
+        if self.turn.routed is not None:
+            await self.turn.routed(route)
+
+    async def search(self, query: SearchQuery) -> WebResults | SearchRefused:
+        # The trip is made before the search, as the team's search route does: the checked search
+        # runs only against a trip that exists.
+        await self.route("search")
+        if self._search is None:  # the server is built with a search only when there is one
+            raise BaselineError("no search")
+        self.web = await self._search(query)
+        return self.web
+
+    async def apply(self, extraction: BriefExtraction) -> BriefStepView:
+        await self.route("brief")
+        state = self.step.state if self.step is not None else self.turn.brief
+        step = next_step(state, brief_agent.checked(extraction))
+        self.step = step
+        return BriefStepView(
+            action=step.action,
+            ask=step.ask,
+            problem=step.problem,
+            options=[o.label for o in step.options],
+            missing=list(step.state.missing),
+        )
+
+
+def update_brief_tool(run: _Run) -> Callable[[BriefExtraction], Awaitable[BriefStepView]]:
+    async def update_brief(extraction: BriefExtraction) -> BriefStepView:
+        """Record what the traveller's latest message says about their trip and get the next
+        step. Fill in only what the latest message says; leave the rest null. Layover's code
+        checks the departure and the budget again and decides what happens next."""
+        # MAF may hand the nested arguments over as a plain dict: read them into the model.
+        return await run.apply(BriefExtraction.model_validate(extraction))
+
+    return update_brief
+
+
+def _route_of(answer: BaselineAnswer) -> Route:
+    if answer.outcome == "not_yet" and answer.intent not in NOT_YET:
+        return "clarify"  # nothing says which "not yet" it is, so it asks
+    return ROUTE_OF[answer.outcome]
+
+
+def _message(turn: Turn) -> str:
+    asked = any(t.role == "layover" for t in turn.history)
+    lines = [
+        f"Brief so far: {brief_agent._brief_so_far(turn.brief)}",
+        f"Layover asked last: {brief_agent.last_question(turn.brief, asked) or '(nothing yet)'}",
+    ]
+    if turn.brief.pending_choices:
+        labels = ", ".join(o.label for o in turn.brief.pending_choices)
+        lines.append(f"Airports offered for the traveller to pick from: {labels}")
+    lines.append(conversation(turn.text, turn.history))
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Baseline:
+    """One agent that does what the team does, behind the same events."""
+
+    models: AgentModels
+    server: MCPServer
+    search: SearchFn | None = None
+
+    @classmethod
+    def on(
+        cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None
+    ) -> Baseline:
+        return cls(models, server, search)
+
+    async def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
+        """The graph's events: `classify` while the agent decides (the trip is made inside it, at
+        the first tool that shows the route), then the route's step, then the `Reply`."""
+        yield GraphEvent("started", "classify")
+        run = _Run(turn, self.search)
+        answer = await self._decide(run)
+        route = _route_of(answer)
+        await run.route(route)
+        yield GraphEvent("finished", "classify")
+        yield GraphEvent("started", route)
+        reply = self._reply(run, answer)
+        yield GraphEvent("finished", route)
+        yield GraphEvent("output", route, reply)
+
+    async def _decide(self, run: _Run) -> BaselineAnswer:
+        gateway = await self.models.gateway("brief")
+        prompt = load_prompt("baseline")
+        # With a search, the agent's server is built here around it, so what `web_search` finds is
+        # kept for the reply. Either way the only search tool is the MCP `web_search`.
+        server = build_server(run.search) if self.search is not None else self.server
+        allowed = ["find_departure"]
+        if self.search is not None:
+            allowed.append("web_search")
+        try:
+            with bind_trip(run.turn.trip_id) if run.turn.trip_id else nullcontext():
+                async with mcp_tools(server, allowed=allowed) as tools:
+                    agent = gateway.agent(
+                        [tools, update_brief_tool(run), parse_budget],
+                        instructions=prompt.text,
+                        name="baseline",
+                    )
+                    with gateway.call_options(ANONYMOUS, FEATURE, prompt):
+                        response = await agent.run(
+                            _message(run.turn), options={"response_format": BaselineAnswer}
+                        )
+            value = response.value
+        except SchemaMismatch:
+            raise BaselineError("SchemaMismatch") from None
+        if not isinstance(value, BaselineAnswer):
+            raise BaselineError("no structured answer")
+        return value
+
+    def _reply(self, run: _Run, answer: BaselineAnswer) -> Reply:
+        outcome = answer.outcome
+        if outcome == "brief":
+            if run.step is None:
+                raise BaselineError("no brief step")
+            reply = brief_agent.reply_for(run.step)
+            return Reply(reply.text, reply.widgets, reply.state)
+        if outcome == "web_search":
+            result = run.web
+            if result is None or isinstance(result, SearchRefused):
+                return Reply(CANT_HELP_TEXT)
+            if result.state == "filled":
+                return Reply(WEB_TEXT, [result])
+            if result.state == "error":
+                raise WebSearchFailed
+            return Reply(CANT_HELP_TEXT)
+        if outcome == "decline":
+            return Reply(DECLINE_TEXT)
+        if outcome == "not_yet" and answer.intent in NOT_YET:
+            return not_known(answer.intent)
+        return Reply(answer.question or "What would you like Layover to help with?")

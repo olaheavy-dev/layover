@@ -11,8 +11,9 @@ no transaction is held across a model call, .claude/rules/fastapi.md):
 2. An existing trip saves the traveller's message first (a resend with the same message ID is
    saved once). If Layover already replied to that message (the client lost the end of the
    stream and pressed "Try again"), the saved reply is sent again and nothing runs or is saved.
-3. The supervisor's graph runs; each step is a `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`. On a
-   first message, once the route is known, the trip is created and the message saved, and
+3. The supervisor's graph (or the baseline, one agent behind the same events) runs; each step is
+   a `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`. On a first message, once the route is known, the
+   trip is created and the message saved, and
    `trip_created` is sent; a `not_travel` first message creates nothing and sends none.
 4. The reply and the brief are saved together, once per traveller message.
 5. The reply's text and widgets, then `RUN_FINISHED`.
@@ -32,6 +33,7 @@ import structlog
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents.baseline import Baseline
 from app.agents.classifier import TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import STEP_NAMES, Reply, Route, Supervisor, Team, Turn
@@ -138,7 +140,7 @@ def reply_events(message_id: str, text: str, widgets: Sequence[Widget]) -> list[
 
 async def run_chat(
     sessions: async_sessionmaker[AsyncSession],
-    team: Team,
+    team: Team | Baseline,
     trip_id: str | None,
     message: UserMessage,
     run_id: str,
@@ -209,7 +211,8 @@ async def run_chat(
         # The trip is bound here, on the server: the web search checks against this trip only.
         turn = Turn(text, history_of(messages), brief, routed=keep, trip_id=thread_id)
         reply: Reply | None = None
-        async for step in Supervisor(team).run(turn):
+        graph = team if isinstance(team, Baseline) else Supervisor(team)
+        async for step in graph.run(turn):
             sub_id = f"{run_id}-{step.step_id}"
             if step.kind == "started":
                 yield SubagentStarted(
