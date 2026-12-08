@@ -14,6 +14,7 @@ from anyio import fail_after
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from structlog.testing import capture_logs
 
 from app.agents.brief import extract
 from app.agents.classifier import classify
@@ -79,12 +80,48 @@ async def test_scripted_runs_through_the_gateway_chain(scripted: AgentModels) ->
 async def test_scripted_call_is_recorded_at_zero_under_scripted(
     scripted: AgentModels, db_session: AsyncSession
 ) -> None:
-    """Working: scripted calls report 0 tokens in and 0 out, so the cost is 0 micro-USD."""
+    """Working: scripted calls report 0 tokens in and 0 out, so the cost is 0 micro-USD.
+
+    Source: the scripted client's zero usage (`UsageDetails(0, 0)` in `app/llm/maf/scripted.py`)
+    and the gateway's cost formula (`app/llm/core/prices.py`)."""
     await classify(NEW_TRIP, [], models=scripted)
     rows = (await db_session.scalars(select(LlmCall))).all()
     assert len(rows) == 1
     assert rows[0].model == "scripted"
     assert rows[0].cost_micro_usd == 0
+
+
+@pytest.mark.block_network
+async def test_personal_data_is_redacted_before_the_scripted_client_sees_it(
+    scripted: AgentModels,
+) -> None:
+    """Redaction runs on the scripted path, in front of the client. A message with an email
+    address never matches a script key (the script holds none), so the run fails, and what the
+    client was given holds no address."""
+    address = "jo.example@example.com"
+    with pytest.raises(NOT_SCRIPTED):
+        await classify(f"Somewhere warm in May, write to {address}", [], models=scripted)
+    gateway = await scripted.gateway("classifier")
+    client = client_of(scripted, gateway.client())
+    given = " ".join(
+        content.text or ""
+        for message in client.seen[-1]
+        for content in message.contents
+        if content.type == "text"
+    )
+    assert "Somewhere warm in May" in given
+    assert address not in given
+
+
+def test_scripted_mode_is_logged_once_at_start_up(settings: Settings) -> None:
+    """The `chat_replies_scripted` event is said when the models are built in scripted mode, and
+    not in agents mode."""
+    scripted = settings.model_copy(update={"chat_replies": "scripted"})
+    agents = settings.model_copy(update={"chat_replies": "agents"})
+    with capture_logs() as logs:
+        AgentModels(scripted, lambda: None)  # type: ignore[arg-type,return-value]
+        AgentModels(agents, lambda: None)  # type: ignore[arg-type,return-value]
+    assert [log["event"] for log in logs].count("chat_replies_scripted") == 1
 
 
 @pytest.mark.block_network

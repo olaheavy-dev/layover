@@ -374,7 +374,7 @@ async def test_no_transaction_is_open_while_streaming(
     """The traveller's message is committed before the model runs, the reply before the client
     sees it, and nothing is held open between events."""
     trip_id = await create_trip(db_session)
-    seen: list[int] = []
+    seen: list[tuple[str, int]] = []
     real_run_chat = run_chat
 
     async def peeking(*args: Any, **kwargs: Any) -> Any:
@@ -382,14 +382,23 @@ async def test_no_transaction_is_open_while_streaming(
             yield event
             trip = await load_trip(db_session, trip_id)
             assert trip is not None
-            seen.append(len(trip.messages))
+            seen.append((event.type, len(trip.messages)))
 
     monkeypatch.setattr(chat_routes, "run_chat", peeking)
     await db_client.post(f"/v1/trips/{trip_id}/chat", json=BODY)
     assert len(seen) > 2
-    assert seen == sorted(seen)
-    assert seen[0] <= 1
-    assert seen[-1] == 2
+    # The traveller's message is saved before the first event after RUN_STARTED, and nothing else
+    # is saved until the reply, which is saved before the client sees any of its text.
+    before_reply = [
+        count
+        for kind, count in seen
+        if not kind.startswith("TEXT_MESSAGE") and kind not in ("RUN_FINISHED", "RUN_STARTED")
+    ]
+    assert before_reply
+    assert set(before_reply) == {1}
+    text_events = [count for kind, count in seen if kind.startswith("TEXT_MESSAGE")]
+    assert text_events
+    assert set(text_events) == {2}
 
 
 async def test_a_message_with_a_nul_character_is_a_422_problem(

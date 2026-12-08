@@ -4,8 +4,9 @@ It sits where the provider's client would, inside the gateway's middleware chain
 the budget), so a scripted call goes through exactly what a real call goes through. It answers the
 agents' structured outputs from `scripted_replies.json`, keyed by the agent asking ("classifier",
 "brief") and by the traveller's exact message. A message with no entry raises `NotScripted`, so a
-missing entry fails loudly. Scripted calls report zero usage, so the gateway records them at $0
-under the model name `scripted`.
+missing entry fails loudly. A message with personal data never matches a script key: redaction
+changes it first, and the script holds none. Scripted calls report zero usage, so the gateway
+records them at $0 under the model name `scripted`.
 
 `ScriptedBase` is the provider-level fake the backend tests also build on (tests/harness/maf.py).
 """
