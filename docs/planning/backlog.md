@@ -40,11 +40,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 73 | #131 | `guard-bash.py` docstring says a bare push from a feature branch is allowed; the code refuses it | Build 3 | `noticed` in the pre-push review of the PR for #130; template candidate |
 | 75 | #135 | Upstream "never reuse a running server" to house-template-nextjs | Build 3 | `noticed` in the fix for #97; template candidate |
 | 79 | #143 | Upstream the `.pnpm-store/` ignore to house-template-base | Build 3 | `noticed` in the fix for #140; template candidate |
-| 80 | #147 | `tools/__pycache__/` is not git-ignored | Build 2 | `noticed` while building #139; carry with #143 |
 | 81 | #149 | Upstream the proxy's own timer (#133) to house-template-nextjs | Build 3 | `noticed` in the fix for #133; template candidate |
 | 88 | #160 | Template: keep IDs out of problem instances, error logs and spans | Build 3 | `noticed` in #154; template candidate |
 | 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 3 | `noticed` in #154; template candidate; point (4) fixed with #170 |
-| 90 | #162 | Trip store: test a concurrent resend with the same client message ID, with a barrier forcing overlap | Build 2 | `noticed` in #154 (Task 4's review) |
 | 93 | #167 | `.gitignore` does not ignore `__pycache__` | Build 2 | `noticed` in #165's review; sits with the other template-file fixes |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 2 | `noticed` in #165's review |
 | 95 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 3 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
@@ -57,7 +55,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 3 | `noticed` in PR D (#157); `template-candidate` |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 3 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 7 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
-| 123 | #229 | The step 2 runner can't run one case on the real models | Build 2 | `noticed` in the #227/#226 follow-up PR; small, before the step 2 gate if a single-case recheck is needed |
 | 124 | #232 | Build step 2 gate: evaluations, Floorplan map, triage and review | Build 2 | The gate (owner, 8 Dec 2026: "Fix small, move the rest (Recommended)", "Load it in this session", "Yes, within the $20 (Recommended)"); in progress on `chore/build-2-gate` |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
@@ -65,6 +62,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; with #93; PR C (#156, merged in #187) kept the old layout for it |
 | 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register) |
 | 67 | #114 | Contract fields for the place widgets (from #79) | Build 3 | `noticed`; step 3's plan proposes them for the owner |
+| 126 | #235 | The step 2 runner's pre-trial estimate is far above the real trial cost | Build 3 | `noticed` at the step 2 gate: the gate's rerun needed the limit raised to $21 for one run |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
