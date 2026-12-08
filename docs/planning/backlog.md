@@ -45,6 +45,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 89 | #161 | Template: stale text and test isolation after `llm: maf` | Build 3 | `noticed` in #154; template candidate; point (4) fixed with #170 |
 | 93 | #167 | `.gitignore` does not ignore `__pycache__` | Build 2 | `noticed` in #165's review; sits with the other template-file fixes |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 2 | `noticed` in #165's review |
+| 124 | #232 | Build step 2 gate: evaluations, Floorplan map, triage and review | Build 2 | The gate (owner, 8 Dec 2026: "Fix small, move the rest (Recommended)", "Load it in this session", "Yes, within the $20 (Recommended)"); in review on `chore/build-2-gate` |
 | 95 | #171 | Stop hook runs `make check-fast` in the current folder, so it fails from `backend/` | Build 3 | `noticed` in the fix for #170; template candidate, owner-only (`.claude/hooks/`) |
 | 97 | #179 | `make record-llm` also re-records the agents' cassettes with the template's pinned models | Build 3 | `noticed` in PR B (#155); `mk/fastapi.mk` is template-owned |
 | 99 | #182 | A reloaded chat reply shows text before widgets, unlike the live stream | Build 3 | `noticed` in PR C (#156) |
@@ -55,7 +56,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 3 | `noticed` in PR D (#157); `template-candidate` |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 3 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 7 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
-| 124 | #232 | Build step 2 gate: evaluations, Floorplan map, triage and review | Build 2 | The gate (owner, 8 Dec 2026: "Fix small, move the rest (Recommended)", "Load it in this session", "Yes, within the $20 (Recommended)"); in progress on `chore/build-2-gate` |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |

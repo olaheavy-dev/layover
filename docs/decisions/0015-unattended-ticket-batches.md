@@ -2,6 +2,8 @@
 
 Status: Accepted (29 Nov 2026).
 
+Superseded in part by [0021](0021-batches-two-in-parallel.md) on 8 Dec 2026: two tickets may be built at once.
+
 ## Context
 
 The owner runs Claude Code unattended in an agent sandbox and steers it from the Claude app. The sandbox's set-up is in the owner's private infrastructure repository; this public repository names no server, address or host ([0014](0014-hosting-and-database.md)).
