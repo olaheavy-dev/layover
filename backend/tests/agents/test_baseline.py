@@ -356,3 +356,18 @@ async def test_the_app_answers_with_the_baseline_when_the_setting_says_so(
     other = create_app(settings.model_copy(update={"database_url": SecretStr(database_url)}))
     async with LifespanManager(other):
         assert isinstance(other.state.team, Team)
+
+
+def test_the_baseline_prompt_lists_exactly_the_approved_topics() -> None:
+    """The baseline's topic list and `search_topics.TOPICS` cannot drift apart (names and texts),
+    as the classifier's cannot: a new topic added to one design only would put the other at a
+    disadvantage."""
+    import re
+
+    from app.llm.maf.prompts import load_prompt
+    from app.tools.search_topics import TOPICS
+
+    text = load_prompt("baseline").text
+    after = text.split("only when the question is clearly about that topic", 1)[1]
+    listed = re.findall(r"^- `([a-z_]+)`: (.+)$", after, re.MULTILINE)
+    assert dict(listed) == TOPICS

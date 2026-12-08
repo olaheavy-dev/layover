@@ -14,7 +14,8 @@ Its tools:
 It gives the same events as the team's graph (`app.llm.maf.graph.GraphEvent`), so `run_chat` saves
 the same trip and sends the same `ChatEvent`s. The agent's answer only names an outcome; the
 replies are the same fixed wording and widgets the team uses, built by the same code from what the
-tools returned (the brief step, the search result), never from the model's own words.
+tools returned (the brief step, the search result). The one exception is `clarify`, which shows the
+model's own question, as the team's classifier does.
 """
 
 from __future__ import annotations

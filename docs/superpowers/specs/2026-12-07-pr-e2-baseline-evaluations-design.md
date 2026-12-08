@@ -66,7 +66,7 @@ Decision 0012 chose a team of agents under a supervisor, "measured against a sin
   - starts a throwaway PostgreSQL, as `frontend/scripts/e2e-backend.sh` does;
   - for each model (Haiku, then Sonnet) and each design (team, baseline), runs every built case's trips 3 times through `run_chat`, with scripted-mode search (the recorded results) and the real model;
   - reads the event stream and the gateway's `llm_call` rows for tokens and cost, and times each run.
-- **Before any call,** it prints the trip set's size (cases × trips × runs × models × designs) and an estimated cost, from the prices in `app/llm/prices.py` and a per-trip token estimate taken from the cassettes. It stops without running if the estimate would take the month past the $20 limit (`month_spend` plus the estimate). The gateway's monthly check still refuses any call past the limit while it runs.
+- **Before any call,** it prints the trip set's size (cases × trips × runs × models × designs) and an estimated cost, from the prices in `app/llm/prices.py` and an assumed prompt size (`PROMPT_TOKENS_ESTIMATE`). A measured trial (one trip per model and design) then replaces the assumption with the real cost per message before the full set runs; the cassettes are not used for the estimate. It stops without running if the estimate would take the month past the $20 limit (`month_spend` plus the estimate). The gateway's monthly check still refuses any call past the limit while it runs.
 - `ReportInfo.model_calls` and `trips_run` become real counts.
 - **The key** is `ANTHROPIC_API_KEY="$SHARED_ANTHROPIC_API_KEY"`, on that one command only.
 
@@ -108,4 +108,4 @@ The step 2 gate compares it with build 1's report, which has no evaluation set (
 
 - The baseline prompt's wording, within the rules of the team's prompts (no people, dates, numbers, health or contact details in search fields; 0019).
 - The traveller scripts for each case.
-- The per-trip token estimate's method, as long as it comes from measured cassette usage, not a typed guess.
+- The pre-trial estimate's method. It uses an assumed prompt size, labelled "assumed"; the measured trial decides.
