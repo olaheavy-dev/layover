@@ -20,12 +20,13 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0012](0012-agent-team.md) | Agent design: a team of agents, measured against a single-agent baseline | Accepted; built with MAF (0013) |
 | [0013](0013-microsoft-agent-framework.md) | Agent framework: Microsoft Agent Framework, in Python | Accepted |
 | [0014](0014-hosting-and-database.md) | Hosting: a shared DigitalOcean server in London, with the database in Neon | Accepted |
-| [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted; point 1 amended by 0018 |
+| [0015](0015-unattended-ticket-batches.md) | Unattended ticket batches: the agent pushes and merges without prompting | Accepted; point 1 amended by 0018; "one issue at a time" superseded by [0021](0021-batches-two-in-parallel.md) |
 | [0016](0016-langsmith-check-at-first-use.md) | The LangSmith check happens before Layover first sends anything to LangSmith | Accepted |
 | [0017](0017-web-search-label.md) | A fifth source label, Web search, for web search results | Accepted |
 | [0018](0018-sandbox-bypass-mode.md) | Bypass mode allowed, and only `gh api` deletes ask | Accepted; amends 0015 point 1 |
 | [0019](0019-web-search-place-and-topic.md) | Web search queries are built from a checked place and a fixed topic | Accepted, point 2 amended by [0020](0020-place-list-rules.md); supersedes the web-search privacy check of PR D |
 | [0020](0020-place-list-rules.md) | Which places the web search's place list keeps | Accepted; amends point 2 of 0019 |
+| [0021](0021-batches-two-in-parallel.md) | Unattended ticket batches may build two tickets at once | Accepted; supersedes in part 0015 |
 
 ## Register
 
