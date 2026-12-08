@@ -428,7 +428,10 @@ def test_no_committed_alias_is_shorter_than_three_characters() -> None:
     for country, rows in raw["places"].items():
         for row in rows:
             for alias in row[3] if len(row) > 3 else []:
-                code = re.fullmatch(r"[A-Z]{2}", alias) is not None
+                letters = re.sub(r"[\W_]+", "", alias)
+                code = re.fullmatch(r"[A-Z]{2}", letters) is not None and not any(
+                    c.isdigit() for c in alias
+                )
                 if len(fold(alias).replace(" ", "")) < 3 and not code:
                     bad.append((country, row[1], alias))
     assert not bad, bad[:10]

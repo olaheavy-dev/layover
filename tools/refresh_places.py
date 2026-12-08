@@ -252,12 +252,18 @@ def _search_fold(text: str) -> str:
     return " ".join(re.sub(r"[\W_]+", " ", _fold(text)).split())
 
 
+def _is_code(alias: str) -> bool:
+    """2 ASCII capitals, perhaps written with dots, spaces or a sign ("U.S.", "B&H"), and no digit."""
+    return not any(c.isdigit() for c in alias) and re.fullmatch(r"[A-Z]{2}", re.sub(r"[\W_]+", "", alias)) is not None
+
+
 def _long_enough(alias: str) -> bool:
     """An alias must be 3 characters or more once the web search folds it, counting its letters and digits
     without the spaces (#226): shorter ones ("by", "li", "Sé", ".re", "Ky.") are ordinary words or fragments that
-    send a search to the wrong place, and one that folds to nothing matches any text. The one exception is
-    exactly 2 ASCII capitals, as Wikidata writes a code ("US", "DC", "QC"). Applies to every kind of place."""
-    if re.fullmatch(r"[A-Z]{2}", alias):
+    send a search to the wrong place, and one that folds to nothing matches any text. The one exception is a
+    code: exactly 2 ASCII capitals once dots, spaces and signs are left out ("US", "U.S.", "DC", "D.C.", "B&H"),
+    with no digit. Applies to every kind of place."""
+    if _is_code(alias):
         return True
     return len(_search_fold(alias).replace(" ", "")) >= 3
 

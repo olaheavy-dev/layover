@@ -277,7 +277,7 @@ class Parse(unittest.TestCase):
         row = b("Q30", "United States", "Q30", "United States", aliases="America|United States of America")
         row["shortNames"] = {"type": "literal", "value": "USA|U.S."}
         found = r.parse_results(payloads(countries=[row]))
-        self.assertEqual(found[0]["aliases"], ["America", "USA", "United States of America"])
+        self.assertEqual(found[0]["aliases"], ["America", "U.S.", "USA", "United States of America"])
 
     def test_the_country_query_asks_for_english_short_names(self) -> None:
         self.assertIn("wdt:P1813", r.build_queries()["countries"])
@@ -942,9 +942,11 @@ class ShortAliasRule(unittest.TestCase):
     """#226: an alias that folds to fewer than 3 characters is dropped, unless it is 2 ASCII capitals."""
 
     def test_the_rule(self) -> None:
-        for dropped in ("", "I", "Am", "cx", "Sé", "Dc", "É", "\ufffd\ufffd\ufffd\ufffd", ".re", "Ky.", "K1", "A."):
+        for dropped in ("", "I", "Am", "cx", "Sé", "Dc", "É", "\ufffd\ufffd\ufffd\ufffd", ".re", "Ky.", "K1", "A.", "D.c.", "K.1"):
             self.assertFalse(r._long_enough(dropped), dropped)
-        for kept in ("DC", "CA", "Man", "Ély", "St. Ives"):
+        # A code written with dots or a sign keeps its 2 capitals ("U.S.", "D.C.", "B&H"): the
+        # classifier may name a place that way, and it folds to its own key ("u s").
+        for kept in ("DC", "CA", "Man", "Ély", "St. Ives", "U.S.", "D.C.", "U. S.", "B&H"):
             self.assertTrue(r._long_enough(kept), kept)
 
     def test_it_applies_to_every_kind(self) -> None:
