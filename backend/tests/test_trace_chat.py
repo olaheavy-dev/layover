@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator, Sequence
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -90,20 +91,79 @@ def text_of(span: ReadableSpan) -> str:
     return "\n".join(parts)
 
 
-async def _remove_rows(database_url: str) -> None:
-    """Delete what the chat committed (a trip and its messages, the budget's rows), so no later
-    test finds them. Other tests roll their rows back, so these tables are empty without this run.
-    Not a savepoint on `db_session`: a connection opened before the database instrumentation
-    starts is never traced, so the INSERT spans would be missing. The first-message lock's own
-    connection holds no rows."""
+SPEND_COLUMNS = {
+    "llm_spend_day": ("day",),
+    "llm_spend_user_day": ("day", "user_ref"),
+}
+
+
+async def _snapshot(database_url: str) -> dict[str, Any]:
+    """What is in the database now: trip and call IDs, and every row of the two spend tables
+    (keyed by their primary keys)."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.connect() as connection:
+            trips = {row[0] for row in await connection.execute(text("SELECT id FROM trips"))}
+            calls = {row[0] for row in await connection.execute(text("SELECT id FROM llm_call"))}
+            spend: dict[str, dict[tuple[Any, ...], dict[str, Any]]] = {}
+            for table, keys in SPEND_COLUMNS.items():
+                result = await connection.execute(text(f"SELECT * FROM {table}"))  # noqa: S608
+                spend[table] = {
+                    tuple(row[key] for key in keys): dict(row) for row in result.mappings().all()
+                }
+            return {"trips": trips, "calls": calls, "spend": spend}
+    finally:
+        await engine.dispose()
+
+
+async def _restore(database_url: str, before: dict[str, Any]) -> None:
+    """Remove only what this test's request created and put changed spend rows back as they were,
+    so no later test finds them and a database someone pointed TEST_DATABASE_URL at keeps its real
+    trips and spend. Not a savepoint on `db_session`: a connection opened before the database
+    instrumentation starts is never traced, so the INSERT spans would be missing. The
+    first-message lock's own connection holds no rows."""
+    after = await _snapshot(database_url)
     engine = create_async_engine(database_url, poolclass=NullPool)
     try:
         async with engine.begin() as connection:
-            await connection.execute(text("DELETE FROM trips"))  # messages and briefs cascade
-            for table in ("llm_call", "llm_spend_user_day", "llm_spend_day"):
-                await connection.execute(text(f"DELETE FROM {table}"))  # noqa: S608 - fixed names
+            for trip_id in after["trips"] - before["trips"]:  # messages and briefs cascade
+                await connection.execute(text("DELETE FROM trips WHERE id = :id"), {"id": trip_id})
+            for call_id in after["calls"] - before["calls"]:
+                await connection.execute(
+                    text("DELETE FROM llm_call WHERE id = :id"), {"id": call_id}
+                )
+            for table, keys in SPEND_COLUMNS.items():
+                where = " AND ".join(f"{key} = :{key}" for key in keys)
+                for key, row in after["spend"][table].items():
+                    old = before["spend"][table].get(key)
+                    if old is None:
+                        await connection.execute(
+                            text(f"DELETE FROM {table} WHERE {where}"),  # noqa: S608 - fixed names
+                            row_keys(keys, key),
+                        )
+                    elif old != row:
+                        sets = ", ".join(f"{c} = :{c}" for c in old if c not in keys)
+                        await connection.execute(
+                            text(f"UPDATE {table} SET {sets} WHERE {where}"),  # noqa: S608
+                            old,
+                        )
     finally:
         await engine.dispose()
+
+
+def row_keys(keys: tuple[str, ...], values: tuple[Any, ...]) -> dict[str, Any]:
+    return dict(zip(keys, values, strict=True))
+
+
+UNRELATED_TRIP = "e3-unrelated-trip"
+
+
+async def _unseed(database_url: str, today: date) -> None:
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with engine.begin() as connection:
+        await connection.execute(text("DELETE FROM trips WHERE id = :id"), {"id": UNRELATED_TRIP})
+        await connection.execute(text("DELETE FROM llm_spend_day WHERE day = :day"), {"day": today})
+    await engine.dispose()
 
 
 # block_network: model providers stay unreachable; the test database on this machine does not.
@@ -129,6 +189,25 @@ async def test_one_chat_message_gives_one_trace(
     app = create_app(settings, telemetry=telemetry)
     assert app.state.settings.chat_mode == "scripted"
     body = {"runId": "run-1", "message": {"id": str(uuid.uuid4()), "content": MESSAGE}}
+    # An unrelated trip and today's spend row, as a real database would hold: both must come out
+    # of the request unchanged.
+    today = datetime.now(UTC).date()
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("INSERT INTO trips (id) VALUES (:id) ON CONFLICT DO NOTHING"),
+            {"id": UNRELATED_TRIP},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO llm_spend_day (day, committed_micro_usd, warned)"
+                " VALUES (:day, 7, false) ON CONFLICT DO NOTHING"
+            ),
+            {"day": today},
+        )
+    await engine.dispose()
+    before = await _snapshot(database_url)
+    assert UNRELATED_TRIP in before["trips"]
     try:
         async with LifespanManager(app) as manager:
             transport = httpx.ASGITransport(app=manager.app)
@@ -140,7 +219,16 @@ async def test_one_chat_message_gives_one_trace(
                 response = await client.post("/v1/chat", json=body, headers=headers)
                 assert response.status_code == 200
     finally:
-        await _remove_rows(database_url)
+        after_request = await _snapshot(database_url)
+        await _restore(database_url, before)
+        restored = await _snapshot(database_url)
+        await _unseed(database_url, today)
+    # The request did write rows (else the clean-up proves nothing)...
+    assert after_request["trips"] - before["trips"]
+    assert after_request["calls"] - before["calls"]
+    # ...and afterwards the database is as it was, the unrelated trip and the spend row included.
+    assert before["spend"]["llm_spend_day"][(today,)]["committed_micro_usd"] == 7
+    await _unseed(database_url, today)
     spans = [s for s in exporter.spans if s.context is not None]
 
     [route] = [s for s in spans if s.name == "POST /v1/chat"]
