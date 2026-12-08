@@ -158,11 +158,19 @@ def row_keys(keys: tuple[str, ...], values: tuple[Any, ...]) -> dict[str, Any]:
 UNRELATED_TRIP = "e3-unrelated-trip"
 
 
-async def _unseed(database_url: str, today: date) -> None:
+async def _unseed(database_url: str, today: date, *, trip: bool, spend: bool) -> None:
+    """Remove only the seed rows this test inserted: on a database that already held a trip with
+    that id or a spend row for today, those rows are real and stay."""
     engine = create_async_engine(database_url, poolclass=NullPool)
     async with engine.begin() as connection:
-        await connection.execute(text("DELETE FROM trips WHERE id = :id"), {"id": UNRELATED_TRIP})
-        await connection.execute(text("DELETE FROM llm_spend_day WHERE day = :day"), {"day": today})
+        if trip:
+            await connection.execute(
+                text("DELETE FROM trips WHERE id = :id"), {"id": UNRELATED_TRIP}
+            )
+        if spend:
+            await connection.execute(
+                text("DELETE FROM llm_spend_day WHERE day = :day"), {"day": today}
+            )
     await engine.dispose()
 
 
@@ -194,17 +202,21 @@ async def test_one_chat_message_gives_one_trace(
     today = datetime.now(UTC).date()
     engine = create_async_engine(database_url, poolclass=NullPool)
     async with engine.begin() as connection:
-        await connection.execute(
-            text("INSERT INTO trips (id) VALUES (:id) ON CONFLICT DO NOTHING"),
-            {"id": UNRELATED_TRIP},
-        )
-        await connection.execute(
-            text(
-                "INSERT INTO llm_spend_day (day, committed_micro_usd, warned)"
-                " VALUES (:day, 7, false) ON CONFLICT DO NOTHING"
-            ),
-            {"day": today},
-        )
+        seeded_trip = (
+            await connection.execute(
+                text("INSERT INTO trips (id) VALUES (:id) ON CONFLICT DO NOTHING"),
+                {"id": UNRELATED_TRIP},
+            )
+        ).rowcount == 1
+        seeded_spend = (
+            await connection.execute(
+                text(
+                    "INSERT INTO llm_spend_day (day, committed_micro_usd, warned)"
+                    " VALUES (:day, 7, false) ON CONFLICT DO NOTHING"
+                ),
+                {"day": today},
+            )
+        ).rowcount == 1
     await engine.dispose()
     before = await _snapshot(database_url)
     assert UNRELATED_TRIP in before["trips"]
@@ -222,13 +234,14 @@ async def test_one_chat_message_gives_one_trace(
         after_request = await _snapshot(database_url)
         await _restore(database_url, before)
         restored = await _snapshot(database_url)
-        await _unseed(database_url, today)
+        await _unseed(database_url, today, trip=seeded_trip, spend=seeded_spend)
     # The request did write rows (else the clean-up proves nothing)...
     assert after_request["trips"] - before["trips"]
     assert after_request["calls"] - before["calls"]
     # ...and afterwards the database is as it was, the unrelated trip and the spend row included.
     assert restored == before
-    assert before["spend"]["llm_spend_day"][(today,)]["committed_micro_usd"] == 7
+    # Today's spend row is in the snapshot: the seed's, or a real one that was already there.
+    assert (today,) in before["spend"]["llm_spend_day"]
     spans = [s for s in exporter.spans if s.context is not None]
 
     [route] = [s for s in spans if s.name == "POST /v1/chat"]
@@ -316,3 +329,40 @@ async def test_no_exporter_but_local_otlp(
         provider.shutdown()
     with pytest.raises(ValueError, match="LANGSMITH_TRACING"):
         Settings(_env_file=None, app_env="local", langsmith_tracing=True)
+
+
+async def test_the_clean_up_leaves_a_spend_row_it_did_not_seed(database_url: str) -> None:
+    """On a database that already holds today's spend row, the seed's clean-up must not remove it:
+    `_unseed` deletes only what this test inserted."""
+    today = datetime.now(UTC).date()
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with engine.begin() as connection:
+        existed = (
+            await connection.execute(
+                text("SELECT 1 FROM llm_spend_day WHERE day = :day"), {"day": today}
+            )
+        ).first() is not None
+        if not existed:
+            await connection.execute(
+                text(
+                    "INSERT INTO llm_spend_day (day, committed_micro_usd, warned)"
+                    " VALUES (:day, 99, false)"
+                ),
+                {"day": today},
+            )
+    try:
+        await _unseed(database_url, today, trip=False, spend=False)
+        async with engine.begin() as connection:
+            row = (
+                await connection.execute(
+                    text("SELECT 1 FROM llm_spend_day WHERE day = :day"), {"day": today}
+                )
+            ).first()
+        assert row is not None
+    finally:
+        if not existed:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("DELETE FROM llm_spend_day WHERE day = :day"), {"day": today}
+                )
+        await engine.dispose()
