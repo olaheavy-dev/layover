@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 8 Dec 2026: decision 0021 (#233, unattended batches may build two tickets at once) is written on `docs/batches-two-in-parallel` and going to review. The step 2 gate (#232) is in progress on `chore/build-2-gate`. PR E3 (#221) merged in #231: tests prove one chat message gives one trace (request, agent steps, model calls, database queries, no message text) and that the local setup exports only to the local OTLP endpoint; no product code changed. Earlier on 8 Dec 2026: E2 (#220, #213) merged in #228, with the first step 2 evaluation report; its follow-ups #227 and #226 merged in #230. Next: the step 2 gate, which reruns the evaluations.
+Last updated: 8 Dec 2026: the step 2 gate (#232) is going to review on `chore/build-2-gate`: the evaluations were rerun (`docs/evaluations/reports/build-2.md`; BRIEF-02 and WIDGET-01 now pass on the team design after #227), the Floorplan map is `docs/floorplan/build-2.html`, #229, #162 and #147 are fixed, and the other 33 Build 2 issues moved to the step that needs them. Decision 0021 (#233, unattended batches may build two tickets at once) merged in #234. PR E3 (#221) merged in #231: tests prove one chat message gives one trace (request, agent steps, model calls, database queries, no message text) and that the local setup exports only to the local OTLP endpoint; no product code changed. Earlier on 8 Dec 2026: E2 (#220, #213) merged in #228, with the first step 2 evaluation report; its follow-ups #227 and #226 merged in #230. Next: the step 2 gate, which reruns the evaluations.
 
 ## Stage
 
@@ -26,7 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **PR E3 (#221)**, branch `feat/pr-e3-trace`, going to review: the trace tests (`backend/tests/test_trace_chat.py`).
+- **The step 2 gate (#232)**, branch `chore/build-2-gate`, going to review.
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -154,7 +154,7 @@ Unattended ticket batches may now build two tickets at once, with merges one at 
 2. **Step 2: the full trace** is pinned by PR E3 (#221): `test_one_chat_message_gives_one_trace` (route, agent steps, model calls and database queries in one trace, no message text) and `test_no_exporter_but_local_otlp`. The live look in the Aspire dashboard is in "Owner to-dos".
 3. **Step 7 (hosting, [0014](../decisions/0014-hosting-and-database.md)):** an image-publishing workflow must pass `--build-context samples=schemas/samples` to the backend build. A failed trip page answers HTTP 200, so uptime checks should watch the backend's `/health/ready`.
 4. **Template candidates** (labelled `template-candidate`, Build 2, now including #143, #149 and the fix for #170): offer them to the template layers in one batch.
-5. **Small Build 2 tickets left for a later batch:** #147 (`tools/__pycache__/`, with #143), #87, #89, #108, #92, #96. #131 and #171 are in `.claude/hooks/`, owner-only.
+5. **Issues moved at the step 2 gate:** 33 Build 2 issues moved to the step that needs them, 25 of them to step 3 (the template upstreams are taken at the step 3 gate); the gate PR lists each with its reason.
 6. **Watch for upstream support (#71):** OpenTelemetry SDK 3, ESLint 10, TypeScript 7; jsdom 31 moves with that batch.
 7. **Watch: the app host's `vscode-jsonrpc` hold (#100).** The app host moved to TypeScript 7 and Node types 26 on 23 Nov 2026, separately from the website's upgrades in #71. `vscode-jsonrpc` stays on 8.x, and Dependabot ignores its major versions, because Aspire 17's generated transport imports `vscode-jsonrpc/node.js`, which version 10 doesn't export (`aspire run` fails at start-up). Lift the hold when Aspire's generated code supports version 10.
 
@@ -171,6 +171,8 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 
 ## Owner to-dos
 
+- **Decide when their step comes** (moved at the step 2 gate): #207 (the token for the monthly data-refresh PR, step 7), #182 and #184 (contract changes, step 3), #203 (what a widget's "Try again" does, step 3).
+- **The gate's evaluation limit:** the rerun on 8 Dec 2026 needed the limit raised to $21 for one run (your answer); #235 fixes the runner's over-cautious pre-trial estimate.
 - **Check the full trace under Aspire:** open Aspire, send one chat message, and see one trace from the website to PostgreSQL (register, 22 Nov 2026). The tests cover the backend's part, including joining the website's `traceparent`; this is the look at the real thing.
 - **Still blocked for the agent sandbox** (checked 30 Nov 2026): `www.iata.org` and `docs.ag-ui.com` (the network proxy refuses them; add them in your infrastructure repository if needed); `support.travelpayouts.com` refuses automated readers itself, so read Travelpayouts' partner terms in a browser; `ourairports.com` fails the sandbox's certificate check (its GitHub data mirror works). Wikidata, `api.travelpayouts.com`, Duffel, Anthropic's and LangChain's pages, ESLint and Prettier are now reachable.
 - **Copy review of PR E1's wording** (the PR description lists it): the busy answer now shows when a retried first message waits more than 10 seconds, and its wording says the message was not sent although it may have been received; the website's journeys now show real replies ("A new trip", "I read that as: …", "Is that right? Nothing is searched until you confirm.", "How many nights would you like to stay?", "Which airport would you fly from?", the web search lines).
