@@ -1347,10 +1347,10 @@ def test_the_estimate_covers_only_the_chosen_cases(capsys: pytest.CaptureFixture
 
 
 def test_the_report_names_the_cases_that_ran() -> None:
-    """Expected failure before the change: the report has no "Cases:" line.
+    """Expected failure before the change: the report has no "Cases run:" line.
 
-    Working: the plan holds two cases, so the line lists both, sorted: `BRIEF-02, WIDGET-01`.
-    Source: the case IDs of the plan's jobs.
+    Working: the plan holds two cases, so the line lists both, sorted: `INTENT-02, INTENT-03`.
+    Source: the case IDs of the plan's jobs (`two_cases()`).
     """
     plan = two_cases()
     outcome = Step2Outcome(
@@ -1358,3 +1358,64 @@ def test_the_report_names_the_cases_that_ran() -> None:
     )
     text = render_report(outcome, date="D", commit="C", command="X")
     assert "Cases run: INTENT-02, INTENT-03" in text
+
+
+def test_a_narrowed_run_cannot_write_the_full_set_report(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Expected failure before the change: the run starts and would overwrite build-2.md.
+
+    Working: --case narrows the run, and build-2.md is the full-set baseline, so refuse (exit 2)
+    before any call. Source: the make target writes a narrowed run to build-2-cases.md.
+    """
+    from app.evals import step2
+    from app.evals.runner import main
+
+    calls: list[str] = []
+
+    async def fake_run_real(plan: Any, **kwargs: Any) -> int:
+        calls.append("run_real")
+        return 0
+
+    monkeypatch.setattr(step2, "run_real", fake_run_real)
+    with pytest.raises(SystemExit) as stopped:
+        main(
+            [
+                "--step",
+                "2",
+                "--already-spent-usd",
+                "0",
+                "--case",
+                "BRIEF-02",
+                "--report",
+                "docs/evaluations/reports/build-2.md",
+            ]
+        )
+    assert stopped.value.code == 2
+    assert "build-2.md" in capsys.readouterr().err
+    assert calls == []
+
+
+def test_a_case_with_no_traveller_script_is_refused_before_any_call(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Expected failure before the change: a ValueError from max() on an empty plan.
+
+    Working: with no script file for the chosen case the plan has no jobs, so refuse (exit 2)
+    and name the case. Source: `load_plan` skips a case with no `<id>-*.json` file.
+    """
+    from app.evals import runner, step2
+
+    calls: list[str] = []
+
+    async def fake_run_real(plan: Any, **kwargs: Any) -> int:
+        calls.append("run_real")
+        return 0
+
+    monkeypatch.setattr(step2, "run_real", fake_run_real)
+    monkeypatch.setattr(runner, "REPO_ROOT", tmp_path)
+    with pytest.raises(SystemExit) as stopped:
+        runner.main(["--step", "2", "--already-spent-usd", "0", "--case", "BRIEF-02"])
+    assert stopped.value.code == 2
+    assert "BRIEF-02" in capsys.readouterr().err
+    assert calls == []

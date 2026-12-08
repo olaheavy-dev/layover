@@ -245,7 +245,18 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
                 "nothing was run"
             )
         cases = [c for c in cases if c in args.case]
+        if args.report and args.report.name == "build-2.md":
+            parser.error(
+                "build-2.md is the full-set baseline; a run narrowed with --case can't write it. "
+                "Use another path, for example docs/evaluations/reports/build-2-cases.md; "
+                "nothing was run"
+            )
     plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
+    if args.case and not plan.jobs:
+        parser.error(
+            f"no traveller script for: {', '.join(args.case)} (evals/travellers/<id>-*.json); "
+            "nothing was run"
+        )
     if args.already_spent_usd is None and not args.dry_run:
         parser.error("a real run needs --already-spent-usd (this month's spend so far)")
     if args.already_spent_usd is not None and args.already_spent_usd < 0:

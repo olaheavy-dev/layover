@@ -151,8 +151,8 @@ async def test_concurrent_resend_with_the_same_message_id_saves_one_message(
 ) -> None:
     # Two real connections send the same client message ID. A barrier forces the overlap: session A
     # takes the trip's row lock and saves the message but does not commit; session B starts, and
-    # we wait until Postgres shows B waiting on the lock; only then does A commit. B then finds
-    # A's message and returns the same seq. Cleaned up by hand: no rollback here.
+    # we wait until Postgres shows B's own backend (by PID) waiting on a lock; only then does A
+    # commit. B then finds A's message and returns the same seq. Cleaned up by hand: no rollback.
     from sqlalchemy import text
 
     from app.trips.models import TripMessage
@@ -168,8 +168,12 @@ async def test_concurrent_resend_with_the_same_message_id_saves_one_message(
                 first, trip_id, "traveller", "hello", [], client_message_id=message_id
             )
 
+            second_pid: asyncio.Future[int] = asyncio.get_running_loop().create_future()
+
             async def resend() -> int:
                 async with AsyncSession(engine, expire_on_commit=False) as second:
+                    # The second session's own backend PID, so the barrier watches only its wait.
+                    second_pid.set_result(await second.scalar(text("select pg_backend_pid()")))
                     seq = await append_message(
                         second, trip_id, "traveller", "hello", [], client_message_id=message_id
                     )
@@ -177,10 +181,12 @@ async def test_concurrent_resend_with_the_same_message_id_saves_one_message(
                     return seq
 
             second_call = asyncio.create_task(resend())
+            pid = await asyncio.wait_for(second_pid, timeout=10)
             async with AsyncSession(engine) as watcher:
                 for _ in range(200):  # up to 10 seconds
                     waiting = await watcher.scalar(
-                        text("select count(*) from pg_locks where not granted")
+                        text("select count(*) from pg_locks where pid = :pid and not granted"),
+                        {"pid": pid},
                     )
                     if waiting:
                         break
