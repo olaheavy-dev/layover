@@ -23,6 +23,7 @@
 - The key goes only on the command that needs it: `ANTHROPIC_API_KEY="$SHARED_ANTHROPIC_API_KEY"`. Tavily is never called: the evaluations use `WebSearch.with_fixture`.
 - Cases are scored by code, by what the traveller gets, never by route. A case becomes `built` when its check exists. The runner exits 0 whatever the scores.
 - New case IDs: `INTENT-09` (`with_children`) and `INTENT-10` (`dress_code`). An ID is never reused (`tools/check_eval_ids.py`).
+- Every traveller message the runner sends gets a fresh `uuid.uuid4()` as its `client_message_id`. Since PR E1 (#224), a first message with a UUID ID that matches an earlier trip's first message (same text, within 15 minutes) rejoins that trip and replays its reply. Reused IDs would score stale answers. A test pins that two runs of the same case make two trips.
 - No figure in the report is typed by hand (AGENTS.md rule 1). No new dependency. British English. No attribution lines.
 - Never run `make check` in a subagent. Run `make check-fast` before each commit.
 
@@ -95,7 +96,7 @@
 - Consumes: `CHECKS` (Task 3), `Baseline` (Task 1), `WebSearch.with_fixture` (E1), `month_spend` (`app/agents/models.py`).
 - Produces: `python -m app.evals.runner --step 2 [--report PATH] [--dry-run]`. `--dry-run` prints the size and the estimate and makes no call.
 
-- [ ] **Step 1: Failing tests (no real model)**
+- [ ] **Step 1: Failing tests (no real model)** (including `test_each_run_uses_fresh_message_ids`: two runs of one case make two trips)
   - `test_size_and_estimate_are_printed_before_any_call`
   - `test_no_call_when_the_estimate_passes_the_month` (Review Focus 4: a fake `month_spend`)
   - `test_partial_report_names_the_missing_runs` (Review Focus 5)
