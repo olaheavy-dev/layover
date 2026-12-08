@@ -261,6 +261,28 @@ describe("useChat", () => {
     expect(second.threadId).toBe(TRIP);
   });
 
+  it("retry before trip_created posts to /v1/chat again with the same id and text", async () => {
+    // #178: the connection is lost before trip_created, so the website does not know the trip.
+    // "Try again" must send the same message id AND the same text to /v1/chat, which is what lets
+    // the backend rejoin the trip the first send made.
+    const cut = sampleRun("brief-first-message").slice(0, 1); // RUN_STARTED only
+    const fake = fakeFetch([{ events: cut }, { events: sampleRun("brief-first-message") }]);
+    const { result } = renderHook(() => useChat(null, { fetch: fake.fetch }));
+    await act(async () => {
+      await result.current.send("Somewhere warm in May");
+    });
+    expect(result.current.tripId).toBeNull();
+    await act(async () => {
+      await result.current.retry();
+    });
+    expect(nth(fake.seen, 0).url).toBe("/api/v1/chat");
+    expect(nth(fake.seen, 1).url).toBe("/api/v1/chat");
+    const first = nth(fake.seen, 0).body as { message: { id: string; content: string } };
+    const second = nth(fake.seen, 1).body as { message: { id: string; content: string } };
+    expect(second.message).toEqual(first.message);
+    expect(second.message.content).toBe("Somewhere warm in May");
+  });
+
   it("ignores a trip_created whose id is not a trip id", async () => {
     const run = [
       nth(sampleRun("declined"), 0),

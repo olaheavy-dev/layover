@@ -215,18 +215,23 @@ test.describe("the chat", () => {
     ).toBeVisible();
     await expect(log.getByText(/From a web search, not checked by Layover/).first()).toBeVisible();
     await expect(log.getByText(/Retrieved \d{1,2} \w{3} \d{4}/).first()).toBeVisible();
+    // The recorded search has results: one of them is a link, shown by its own host.
+    await expect(log.locator('a[href*="celina-tours.com"]').first()).toBeVisible();
   });
 
-  test("a retry after a lost connection keeps one trip", async ({ page }) => {
+  test("a retry after trip_created keeps one trip", async ({ page }) => {
     // The real backend runs the first message and makes the trip; the browser only gets the
-    // stream up to trip_created, as if the connection dropped there (#178).
+    // stream up to trip_created, as if the connection dropped just after it (#178). The retry
+    // therefore goes to the trip's own route. The backend's join when the connection drops
+    // BEFORE trip_created is covered by test_chat_run.py, and the website's resend of the same
+    // id and text by client.test.ts.
     let posts = 0;
     await page.route("**/api/v1/chat", async (route) => {
       posts += 1;
       const real = await route.fetch();
       const events = (await real.text()).split("\n\n").filter(Boolean);
       const end = events.findIndex((event) => event.includes('"trip_created"'));
-      expect(end).toBeGreaterThan(-1);
+      if (end < 0) throw new Error("no trip_created in the stream");
       await route.fulfill({
         status: 200,
         headers: { "content-type": "text/event-stream" },
