@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import random
-import unicodedata
+import re
 from datetime import date
 from pathlib import Path
 from typing import get_args
@@ -20,6 +20,7 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 
 from app.tools import search_query
+from app.tools.folding import fold
 from app.tools.search_query import (
     NotSearchable,
     Place,
@@ -416,7 +417,10 @@ def test_uk_only_name_is_not_searched() -> None:
 
 
 def test_no_committed_alias_is_shorter_than_three_characters() -> None:
-    """#226: an alias folds to 3+ characters, unless it is 2 ASCII capitals (a code like "DC")."""
+    """#226: an alias folds (as the web search folds it) to 3+ characters without spaces.
+
+    The one exception is 2 ASCII capitals, a code like "DC".
+    """
     path = Path(search_query.__file__).parent.parent / "data" / "places.json"
     raw = json.loads(path.read_text("utf-8"))
     assert raw["fields"] == ["id", "name", "kind", "aliases"]
@@ -424,9 +428,7 @@ def test_no_committed_alias_is_shorter_than_three_characters() -> None:
     for country, rows in raw["places"].items():
         for row in rows:
             for alias in row[3] if len(row) > 3 else []:
-                letters = unicodedata.normalize("NFKD", alias)
-                folded = "".join(c for c in letters if not unicodedata.combining(c)).casefold()
-                code = len(alias) == 2 and alias.isascii() and alias.isupper()
-                if len(folded.strip()) < 3 and not code:
+                code = re.fullmatch(r"[A-Z]{2}", alias) is not None
+                if len(fold(alias).replace(" ", "")) < 3 and not code:
                     bad.append((country, row[1], alias))
     assert not bad, bad[:10]
