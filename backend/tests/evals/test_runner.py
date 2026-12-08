@@ -7,6 +7,10 @@ imported. Every test uses a fake driver, a fake `month_spend` or a fake chat, so
 from __future__ import annotations
 
 import asyncio
+import os
+import signal
+import subprocess
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
@@ -578,6 +582,66 @@ async def test_an_interrupt_still_writes_the_partial_report_and_is_raised_again(
     assert FakeRealDriver.log[-1] == "close"
 
 
+def test_sigterm_becomes_a_system_exit_and_the_old_handler_comes_back() -> None:
+    """`docker stop` or a CI cancel sends SIGTERM: the default would end the process with no
+    cleanup, leaving the database container running. As a `SystemExit` it runs the `finally`."""
+    from app.evals.step2 import sigterm_exits
+
+    before = signal.getsignal(signal.SIGTERM)
+
+    def terminated() -> None:
+        with sigterm_exits():
+            assert signal.getsignal(signal.SIGTERM) is not before
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(1)  # the handler runs at the next line of Python: this ends early
+
+    with pytest.raises(SystemExit):
+        terminated()
+    assert signal.getsignal(signal.SIGTERM) is before
+
+
+async def test_a_terminate_signal_still_stops_the_database_and_writes_the_partial_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.evals.step2 import run_real
+
+    class Terminated(FakeRealDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if FakeRealDriver.log.count("trip") == 5:
+                os.kill(os.getpid(), signal.SIGTERM)
+            return await super().__call__(job)
+
+    stopped: list[str] = []
+
+    @contextmanager
+    def database() -> Iterator[str]:
+        try:
+            yield "postgresql+psycopg://a:b@h/d"
+        finally:
+            stopped.append("container stopped")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    FakeRealDriver.log = []
+    reports: list[str] = []
+    before = signal.getsignal(signal.SIGTERM)
+    with pytest.raises(SystemExit):
+        await run_real(
+            two_cases(),
+            already_spent_micro=0,
+            cap_usd=Decimal(20),
+            max_tokens=1024,
+            max_calls=6,
+            command="X",
+            write_report=reports.append,
+            database=database,
+            make_driver=Terminated,
+        )
+    assert stopped == ["container stopped"]
+    assert len(reports) == 1
+    assert "Status: partial" in reports[0]
+    assert signal.getsignal(signal.SIGTERM) is before
+
+
 @pytest.mark.parametrize("error", [asyncio.CancelledError, KeyboardInterrupt])
 async def test_run_step2_marks_an_interrupt_partial_and_raises_it_again(error: Any) -> None:
     class Stops(FakeDriver):
@@ -772,3 +836,39 @@ def test_the_limit_given_on_a_real_run_is_the_one_run_real_gets(
     assert main(["--step", "2", "--already-spent-usd", "3", "--monthly-limit-usd", "30"]) == 0
     assert got["cap_usd"] == Decimal(30)
     assert got["already_spent_micro"] == 3_000_000
+
+
+def test_a_missing_docker_is_said_plainly(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.evals import trips
+
+    def no_docker(*args: Any, **kwargs: Any) -> Any:
+        raise FileNotFoundError(2, "No such file or directory", "docker")
+
+    monkeypatch.setattr("app.evals.trips.subprocess.run", no_docker)
+    with pytest.raises(trips.ThrowawayDatabaseError, match="Docker is not installed"):
+        trips.throwaway_database().__enter__()
+
+
+def test_a_failed_docker_command_gives_its_stderr(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.evals import trips
+
+    def fails(*args: Any, **kwargs: Any) -> Any:
+        raise subprocess.CalledProcessError(
+            125, ["docker", "run"], stderr="Cannot connect to the Docker daemon"
+        )
+
+    monkeypatch.setattr("app.evals.trips.subprocess.run", fails)
+    with pytest.raises(trips.ThrowawayDatabaseError) as raised:
+        trips.throwaway_database().__enter__()
+    assert "Cannot connect to the Docker daemon" in str(raised.value)
+
+
+def test_the_help_says_the_spend_is_this_utc_months_and_a_new_month_starts_on_the_1st() -> None:
+    from app.evals.runner import ALREADY_SPENT_HELP
+
+    for words in ("this calendar month", "UTC", "1st", "new month"):
+        assert words in ALREADY_SPENT_HELP
+    makefile = (Path(__file__).parents[3] / "mk" / "agents.mk").read_text(encoding="utf-8")
+    line = next(ln for ln in makefile.splitlines() if ln.startswith("eval-step2:"))
+    for words in ("this calendar month", "UTC", "1st"):
+        assert words in line

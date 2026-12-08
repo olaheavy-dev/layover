@@ -34,6 +34,13 @@ _STEP_ROW = re.compile(r"^\|\s*(\d+)\.\s[^|]*\|[^|]*\|([^|]*)\|")
 _RANGE = re.compile(r"`([A-Z]+)-(\d+)`(?:\s+to\s+`([A-Z]+)-(\d+)`)?")
 
 
+ALREADY_SPENT_HELP = (
+    "step 2: what this calendar month (UTC) has already cost; required for a real run, because "
+    "the throwaway database cannot know. A run that crosses the 1st (UTC) starts a new month: "
+    "the spend you give then counts for the old month only."
+)
+
+
 class Outcome(Enum):
     # S105: these are outcome names, not passwords
     SCHEMA_PASS = "SCHEMA PASS"  # noqa: S105
@@ -139,14 +146,18 @@ def current_commit() -> str:
     return done.stdout.strip() or "not known"
 
 
-def report_command(report: Path) -> str:
-    """The command line for the report, with the path relative to the repository. A path outside
-    the repository is cut to its file name, so a committed report never holds a local folder."""
+def shown_path(report: Path) -> str:
+    """The report's path as shown, relative to the repository. A path outside the repository is
+    cut to its file name, so a committed report never holds a local folder."""
     try:
-        shown = report.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+        return report.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
     except ValueError:
-        shown = report.name
-    return f"python -m app.evals.runner --report {shown}"
+        return report.name
+
+
+def report_command(report: Path) -> str:
+    """The command line for the report, with the path as `shown_path` gives it."""
+    return f"python -m app.evals.runner --report {shown_path(report)}"
 
 
 def render_report(results: list[Result], info: ReportInfo) -> str:
@@ -215,11 +226,7 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
             max_calls=settings.agent_max_model_calls,
         )
         return 0
-    shown = (
-        report_command(args.report).removeprefix("python -m app.evals.runner --report ")
-        if args.report
-        else ""
-    )
+    shown = shown_path(args.report) if args.report else ""
     command = "python -m app.evals.runner --step 2" + (f" --report {shown}" if args.report else "")
 
     def write_report(text: str) -> None:
@@ -251,8 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         "--already-spent-usd",
         type=Decimal,
         default=None,
-        help="step 2: what the month has already cost (required for a real run: the throwaway "
-        "database cannot know; the month is the UTC month, so check it near 1st)",
+        help=ALREADY_SPENT_HELP,
     )
     parser.add_argument(
         "--monthly-limit-usd",
