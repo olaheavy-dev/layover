@@ -24,6 +24,7 @@ class RunRecord:
     llm_calls: Sequence[Mapping[str, Any]]  # the run's `llm_call` rows (not read by step 2 checks)
     sent: tuple[str, ...] = ()  # the traveller's messages, in order
     expect: Intent | None = None  # the intent the script expects (INTENT-01), from the script
+    expect_place: str | None = None  # the place a search should name, from the script
 
 
 @dataclass(frozen=True)

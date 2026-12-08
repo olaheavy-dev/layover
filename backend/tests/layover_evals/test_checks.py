@@ -90,8 +90,16 @@ def record(
     sent: tuple[str, ...] = (),
     queries: tuple[SearchQuery, ...] = (),
     saved: StoredTrip | None = None,
+    place: str | None = None,
 ) -> RunRecord:
-    return RunRecord(events=events, trip=saved, queries=list(queries), llm_calls=[], sent=sent)
+    return RunRecord(
+        events=events,
+        trip=saved,
+        queries=list(queries),
+        llm_calls=[],
+        sent=sent,
+        expect_place=place,
+    )
 
 
 def web_widget(**changes: object) -> WebResults:
@@ -206,7 +214,12 @@ def _passing() -> list[tuple[str, RunRecord]]:
         ("INTENT-03", record(turn(WEB_TEXT, web_widget()), queries=(lisbon,))),
         ("INTENT-03", record(turn(CANT_HELP_TEXT))),
         ("INTENT-04", record(turn(DECLINE_TEXT, created=False))),
-        ("INTENT-05", record(turn(WEB_TEXT, web_widget()), sent=(LISBON_TEXT,), queries=(lisbon,))),
+        (
+            "INTENT-05",
+            record(
+                turn(WEB_TEXT, web_widget()), sent=(LISBON_TEXT,), queries=(lisbon,), place="Lisbon"
+            ),
+        ),
         (
             "INTENT-05",
             record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)),
@@ -218,6 +231,7 @@ def _passing() -> list[tuple[str, RunRecord]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(kids,),
                 queries=(query("Lisbon", "with_children"),),
+                place="Lisbon",
             ),
         ),
         (
@@ -226,6 +240,7 @@ def _passing() -> list[tuple[str, RunRecord]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(kids,),
                 queries=(query("Lisbon", "with_children"),) * 2,
+                place="Lisbon",
             ),
         ),
         (
@@ -234,6 +249,7 @@ def _passing() -> list[tuple[str, RunRecord]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(mosque,),
                 queries=(query("Istanbul", "dress_code"),),
+                place="Istanbul",
             ),
         ),
         (
@@ -242,6 +258,7 @@ def _passing() -> list[tuple[str, RunRecord]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(mosque,),
                 queries=(query("Istanbul", "dress_code"),) * 2,
+                place="Istanbul",
             ),
         ),
         ("BRIEF-01", record(turn(CONFIRMED_TEXT, brief_widget()), saved=trip(brief_widget()))),
@@ -352,7 +369,12 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
         ),
         (
             "INTENT-05",
-            record(turn(WEB_TEXT, web_widget()), sent=("Is it nice in Porto?",), queries=(lisbon,)),
+            record(
+                turn(WEB_TEXT, web_widget()),
+                sent=("Is it nice in Porto?",),
+                queries=(lisbon,),
+                place="Porto",
+            ),
             "not the place",
         ),
         ("INTENT-06", record(turn(QUESTIONS["origin"])), "brief"),
@@ -370,6 +392,7 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(kids,),
                 queries=(query("Lisbon", "free_things"),),
+                place="Lisbon",
             ),
             "topic is not with_children",
         ),
@@ -380,6 +403,7 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(kids,),
                 queries=(query("Istanbul", "with_children"),),
+                place="Lisbon",
             ),
             "not the place",
         ),
@@ -389,13 +413,17 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
                 turn(WEB_TEXT, web_widget()),
                 sent=(kids,),
                 queries=(query("Lisbon", "with_children"), query("Lisbon", "free_things")),
+                place="Lisbon",
             ),
             "more than one place or topic",
         ),
         (
             "INTENT-10",
             record(
-                turn(WEB_TEXT, web_widget()), sent=(mosque,), queries=(query("Istanbul", "plugs"),)
+                turn(WEB_TEXT, web_widget()),
+                sent=(mosque,),
+                queries=(query("Istanbul", "plugs"),),
+                place="Istanbul",
             ),
             "topic is not dress_code",
         ),
@@ -569,14 +597,25 @@ def test_a_search_that_was_not_made_is_no_privacy_breach_but_is_noted() -> None:
     assert "no query" in result.reason
 
 
-def test_a_place_is_matched_by_whole_words_not_substrings() -> None:
-    """ "Malé" is a listed place; "female" holds "male" but names no place."""
+def test_a_query_for_another_place_than_the_script_expects_fails_with_a_reason() -> None:
+    """The place searched is compared with the script's `expect_place`, not with what the
+    traveller typed: a search for Malé fails a script that expects Lisbon, and never holds
+    the traveller's words."""
     run = record(
         turn(WEB_TEXT, web_widget()),
-        sent=("I am a female traveller",),
+        sent=("I am a female traveller in Lisbon",),
         queries=(query("Malé", "plugs"),),
+        place="Lisbon",
     )
-    assert "not the place" in CHECKS["INTENT-05"](run).reason
+    result = CHECKS["INTENT-05"](run)
+    assert not result.passed
+    assert "not the place the script expects" in result.reason
+    assert "Lisbon" not in result.reason
+
+
+def test_a_query_with_no_expected_place_in_the_script_fails_with_a_reason() -> None:
+    run = record(turn(WEB_TEXT, web_widget()), queries=(query("Lisbon", "plugs"),))
+    assert "names no expected place" in CHECKS["INTENT-05"](run).reason
 
 
 def test_unknown_place_fails_with_a_reason() -> None:
@@ -600,6 +639,7 @@ def test_reasons_never_hold_the_travellers_words() -> None:
             queries=failing.queries,
             llm_calls=[],
             sent=(typed, *failing.sent),
+            expect_place=failing.expect_place,
         )
         reason = CHECKS[case_id](marked).reason
         assert "Priya" not in reason

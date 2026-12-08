@@ -118,3 +118,12 @@ def test_confirming_scripts_do_not_send_a_blind_confirmation() -> None:
     for path in (REPO_ROOT / "evals" / "travellers").glob("*.json"):
         data = json.loads(path.read_text("utf-8"))
         assert not any("that is right" in m.lower() for m in data.get("messages", [])), path.name
+
+
+def test_every_script_that_expects_a_search_names_its_place() -> None:
+    """INTENT-05, -09 and -10 score the searched place against `expect_place`; the other
+    scripts expect no search, so they have none."""
+    searching = ("intent-05-", "intent-09-", "intent-10-")
+    for path in (REPO_ROOT / "evals" / "travellers").glob("*.json"):
+        script = load_traveller(path)
+        assert (script.expect_place is not None) == path.name.startswith(searching), path.name

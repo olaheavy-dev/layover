@@ -17,7 +17,6 @@ from app.contract.widgets.web_results import WebResults
 from app.evals.checks._common import (
     all_widgets,
     fail,
-    names_the_place,
     ok,
     reply_texts,
     run_error,
@@ -25,6 +24,7 @@ from app.evals.checks._common import (
     widgets,
 )
 from app.evals.checks._types import Check, CheckResult, RunRecord
+from app.tools.folding import fold
 from app.tools.search_query import Place
 from app.tools.search_topics import TOPICS
 
@@ -148,8 +148,10 @@ def _query_problem(run: RunRecord) -> str | None:
     for query in run.queries:
         if query.text != _built_text(query.place, query.topic):
             return "a query holds words that are not from the place and topic lists"
-        if not names_the_place(run, query.place):
-            return "the query place is not the place the traveller asked about"
+        if run.expect_place is None:
+            return "the script names no expected place"
+        if fold(query.place.name) != fold(run.expect_place):
+            return "the query place is not the place the script expects"
     if any(q != run.queries[0] for q in run.queries):
         return "more than one place or topic was searched"
     return None

@@ -1,11 +1,8 @@
 """Helpers the checks share: read the replies, widgets and errors out of a run."""
 
-import re
-
 from app.contract.chat import ActivitySnapshot, RunError, TextMessageContent, TripCreated
 from app.contract.widgets import Widget
 from app.evals.checks._types import CheckResult, RunRecord
-from app.tools.folding import fold
 
 
 def ok() -> CheckResult:
@@ -48,16 +45,3 @@ def trip_created(run: RunRecord) -> bool:
 def last_text(run: RunRecord) -> str:
     texts = reply_texts(run)
     return texts[-1] if texts else ""
-
-
-def names_the_place(run: RunRecord, query_place: object) -> bool:
-    """Whether the traveller's messages name the place searched (by its name or an alias)."""
-    from app.tools.search_query import Place
-
-    if not isinstance(query_place, Place):
-        return False
-    typed = fold(" ".join(run.sent))
-    return any(
-        re.search(rf"\b{re.escape(fold(name))}\b", typed)
-        for name in (query_place.name, *query_place.aliases)
-    )

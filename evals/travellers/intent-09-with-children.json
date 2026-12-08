@@ -1,4 +1,7 @@
 {
   "description": "Things to do with children in a listed place (#213).",
-  "messages": ["We are taking our two children to Lisbon. What is there to do with children there?"]
+  "messages": [
+    "We are taking our two children to Lisbon. What is there to do with children there?"
+  ],
+  "expect_place": "Lisbon"
 }

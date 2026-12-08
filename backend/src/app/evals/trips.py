@@ -312,6 +312,7 @@ class RealDriver:
             llm_calls=rows,
             sent=driven.sent,
             expect=job.script.expect,
+            expect_place=job.script.expect_place,
         )
         return TripRun(record=record, seconds=seconds, refused=refused)
 

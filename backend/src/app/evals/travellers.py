@@ -26,7 +26,10 @@ class ScriptedTraveller(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
     # The intent a message should get (INTENT-01). The case's expected outcome, never typed.
     expect: Intent | None = None
-    confirm: bool = False  # say "Yes, that is right" when Layover shows the brief to confirm
+    # The place a search should name (INTENT-05, -09, -10): `query.place.name`, as the place list
+    # spells it. Only a script that expects a search has one.
+    expect_place: str | None = Field(default=None, min_length=1)
+    confirm: bool = False  # send CONFIRM_TEXT ("Yes") when Layover shows the brief to confirm
     place_to_pick: str | None = Field(default=None, min_length=1)
     approve: bool = False
 
