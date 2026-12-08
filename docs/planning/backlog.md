@@ -58,6 +58,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 2 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 2 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
 | 118 | #221 | Build 2 PR E3: one trace from the chat to the database | Build 2 | Third of the three PRs; after E2 |
+| 123 | #229 | The step 2 runner can't run one case on the real models | Build 2 | `noticed` in the #227/#226 follow-up PR; small, before the step 2 gate if a single-case recheck is needed |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
