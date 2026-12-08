@@ -20,11 +20,13 @@ import sys
 import time
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 
 from app.evals.cases import CASES_MD, REPO_ROOT, Case, parse_cases
 from app.evals.checks.widget_schemas import check_widget_samples, widget_kind
+from app.llm.core.prices import MICRO_USD
 
 DIRECTION_MD = REPO_ROOT / "docs" / "product" / "01-research-and-direction.md"
 
@@ -178,11 +180,66 @@ def render_report(results: list[Result], info: ReportInfo) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.step != 2 or args.case:
+        parser.error("--step takes 2, and not --case")
+    import asyncio
+
+    from app.evals import step2
+    from app.evals.checks import CHECKS
+    from app.settings import Settings
+
+    settings = Settings()
+    cases = [
+        c.case_id for c in parse_cases(CASES_MD) if c.status == "built" and c.case_id in CHECKS
+    ]
+    plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
+    already = int(args.already_spent_usd * MICRO_USD)
+    cap = settings.llm_monthly_budget_usd
+    if args.dry_run:
+        step2.print_dry_run(
+            plan,
+            already_spent_micro=already,
+            cap_micro=int(cap * MICRO_USD),
+            max_tokens=settings.llm_max_tokens,
+        )
+        return 0
+    command = "python -m app.evals.runner --step 2" + (
+        f" --report {report_command(args.report).split('--report ')[1]}" if args.report else ""
+    )
+    code, text = asyncio.run(
+        step2.run_real(
+            plan,
+            already_spent_micro=already,
+            cap_usd=cap,
+            max_tokens=settings.llm_max_tokens,
+            command=command,
+        )
+    )
+    if args.report and text:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(text, encoding="utf-8")
+        print(f"Report written: {report_command(args.report).split('--report ')[1]}")
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.evals.runner")
     parser.add_argument("--case", help="run one case by ID, for example WIDGET-03")
     parser.add_argument("--report", type=Path, help="also write a Markdown report to this path")
+    parser.add_argument("--step", type=int, help="2: run the step 2 trips on the real models")
+    parser.add_argument("--dry-run", action="store_true", help="step 2: print size and estimate")
+    parser.add_argument(
+        "--already-spent-usd",
+        type=Decimal,
+        default=Decimal(0),
+        help="step 2: what the month has already cost (the throwaway database cannot know)",
+    )
     args = parser.parse_args(argv)
+    if args.step is not None:
+        return _step_main(args, parser)
+    if args.dry_run:
+        parser.error("--dry-run needs --step 2")
     if args.report and args.case:
         parser.error("--report writes a whole-set baseline; it can't be used with --case")
     started = time.perf_counter()
