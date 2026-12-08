@@ -271,3 +271,77 @@ def test_format_pounds_refuses_another_currency() -> None:
     """
     with pytest.raises(ValueError, match="pounds only"):
         format_pounds(MoneyValue(amount_minor=80_000, currency="EUR"))
+
+
+def test_parse_budget_pound_total_phrases_give_pence() -> None:
+    """Working: "£800" with a trailing total phrase is 800 pounds; 800 x 100 = 80,000 pence.
+
+    "in total", "total", "altogether", "all in" and "all-in" only say the figure is the whole
+    budget, so they are dropped, like a hedge.
+
+    Source: the traveller's words "£800 in total" and the like; 1 pound = 100 pence (GBP's
+    minor-unit exponent 2, backend/src/app/data/currencies.json, ISO 4217 List One).
+    """
+    for text in ("£800 in total", "£800 total", "£800 altogether", "£800 all in", "£800 all-in"):
+        assert parse_budget(text) == pence(80_000), text
+
+
+def test_parse_budget_thousands_comma_with_total_phrase() -> None:
+    """Working: "£1,200" is 1,200 pounds; 1,200 x 100 = 120,000 pence.
+
+    Source: the traveller's words "£1,200 in total"; 1 pound = 100 pence (GBP's minor-unit
+    exponent 2, backend/src/app/data/currencies.json, ISO 4217 List One).
+    """
+    assert parse_budget("£1,200 in total") == pence(120_000)
+
+
+def test_parse_budget_leading_budget_words_are_dropped() -> None:
+    """Working: "budget £800 in total" and "budget of £800" are 800 pounds; 800 x 100 = 80,000
+    pence.
+
+    Source: the traveller's words; 1 pound = 100 pence (GBP's minor-unit exponent 2,
+    backend/src/app/data/currencies.json, ISO 4217 List One).
+    """
+    assert parse_budget("budget £800 in total") == pence(80_000)
+    assert parse_budget("budget of £800") == pence(80_000)
+
+
+def test_parse_budget_hedge_with_total_phrase() -> None:
+    """Working: "about £800 in total" is 800 pounds; 800 x 100 = 80,000 pence.
+
+    Source: the traveller's words; 1 pound = 100 pence (GBP's minor-unit exponent 2,
+    backend/src/app/data/currencies.json, ISO 4217 List One).
+    """
+    assert parse_budget("about £800 in total") == pence(80_000)
+
+
+def test_parse_budget_euro_total_is_named_not_converted() -> None:
+    """Working: "€800 in total" names euros; no conversion, so no figure is worked out.
+
+    Source: the traveller's words "€800 in total"; ISO 4217 code EUR for the euro sign.
+    """
+    assert parse_budget("€800 in total") == OtherCurrency("EUR")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "£800 per person",
+        "£800 each",
+        "£800 pp",
+        "£800 for both of us",
+        "in total",
+        "budget",
+        "£0 in total",
+        "£800 total in total",
+        "£800 per person in total",
+        "£800 pp all in",
+    ],
+)
+def test_parse_budget_total_phrase_does_not_make_unclear_text_clear(text: str) -> None:
+    """Working: no amount is read, so no figure is worked out; the answer stays Unclear.
+
+    Source: the traveller's words; a per-person, bare, zero or doubled-total text is not one
+    exact total (a zero budget is a likely slip, decision 0011 rule 4).
+    """
+    assert parse_budget(text) == Unclear(text)

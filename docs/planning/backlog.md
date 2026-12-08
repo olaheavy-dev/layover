@@ -57,11 +57,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 105 | #198 | MAF's MCP tool needs tenacity, which the llm: maf extra doesn't bring | Build 2 | `noticed` in PR D (#157); `template-candidate` |
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 2 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 2 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
-| 115 | #213 | PR E evaluations: add cases for the with_children and dress_code search topics | Build 2 | `noticed` in #202's reviews; built in PR E2 (#220) as `INTENT-09` and `INTENT-10`; in review |
-| 117 | #220 | Build 2 PR E2: single-agent baseline and the step 2 evaluations (with #213) | Build 2 | Second of the three PRs; in review. First report: `docs/evaluations/reports/build-2.md` (8 Dec 2026) |
-| 121 | #227 | The budget reader can't read "£800 in total" | Build 2 | `noticed` by the first E2 evaluation run (`BRIEF-02` and `WIDGET-01` at 0/3); fix right after E2 merges, test-first |
-| 122 | #226 | Place list: drop empty and very short aliases | Build 2 | `noticed` after #217; cleared with #227 right after E2 merges |
 | 118 | #221 | Build 2 PR E3: one trace from the chat to the database | Build 2 | Third of the three PRs; after E2 |
+| 123 | #229 | The step 2 runner can't run one case on the real models | Build 2 | `noticed` in the #227/#226 follow-up PR; small, before the step 2 gate if a single-case recheck is needed |
 | 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |

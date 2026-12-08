@@ -192,7 +192,7 @@ class Parse(unittest.TestCase):
         )
         # Thai dropped (not Latin); 61 characters dropped; "portugal" repeats the name once folded;
         # "Portugália" folds to "portugalia", the same as "Portugalia", so only the first is kept.
-        self.assertEqual(found[0]["aliases"], ["A", "Lusitania", "Portugalia"])
+        self.assertEqual(found[0]["aliases"], ["Lusitania", "Portugalia"])
 
     def test_a_long_country_name_becomes_its_short_name_everywhere(self) -> None:
         # Working: Wikidata labels Q29999 "Kingdom of the Netherlands" and lists "Netherlands" as an alias.
@@ -933,9 +933,51 @@ class ShortCountryAliases(unittest.TestCase):
         self.assertEqual(aliases["Belarus"], ["Belorussia"])
         self.assertEqual(aliases["Australia"], ["AU", "Straya"])
 
-    def test_a_short_place_alias_is_not_changed(self) -> None:
-        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[b("Q597", "Lisbon", "Q45", "Portugal", aliases="li", population="545796")]))
-        self.assertEqual([p["aliases"] for p in found if p["name"] == "Lisbon"], [["li"]])
+    def test_a_short_place_alias_is_dropped(self) -> None:
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[b("Q597", "Lisbon", "Q45", "Portugal", aliases="li|Lisboa", population="545796")]))
+        self.assertEqual([p["aliases"] for p in found if p["name"] == "Lisbon"], [["Lisboa"]])
+
+
+class ShortAliasRule(unittest.TestCase):
+    """#226: an alias that folds to fewer than 3 characters is dropped, unless it is 2 ASCII capitals."""
+
+    def test_the_rule(self) -> None:
+        for dropped in ("", "I", "Am", "cx", "Sé", "Dc", "É", "\ufffd\ufffd\ufffd\ufffd", ".re", "Ky.", "K1", "A.", "D.c.", "K.1"):
+            self.assertFalse(r._long_enough(dropped), dropped)
+        # A code written with dots or a sign keeps its 2 capitals ("U.S.", "D.C.", "B&H"): the
+        # classifier may name a place that way, and it folds to its own key ("u s").
+        for kept in ("DC", "CA", "Man", "Ély", "St. Ives", "U.S.", "D.C.", "U. S.", "B&H"):
+            self.assertTrue(r._long_enough(kept), kept)
+
+    def test_it_applies_to_every_kind(self) -> None:
+        found = r.parse_results(
+            payloads(
+                countries=[PORTUGAL],
+                regions=[b("Q1", "Quebec", "Q45", "Portugal", aliases="QC|Qc|Que")],
+                settlements=[b("Q2", "Porto", "Q45", "Portugal", aliases="Am|PO|Oporto", population="20000")],
+            )
+        )
+        aliases = {p["name"]: p["aliases"] for p in found}
+        self.assertEqual(aliases["Quebec"], ["QC", "Que"])
+        self.assertEqual(aliases["Porto"], ["Oporto", "PO"])
+
+    def test_reapply_to_a_committed_document_removes_only_short_aliases(self) -> None:
+        document = {
+            "source": {"name": "Wikidata"},
+            "uk_names": ["Leeds"],
+            "places": [
+                {"id": "Q1", "name": "Ab", "country": "X", "kind": "place", "aliases": ["Am", "Abc", "ZZ", "é"]},
+                {"id": "Q2", "name": "Cd", "country": "X", "kind": "region", "aliases": ["cx"]},
+            ],
+        }
+        out, removed = r.reapply_alias_rules(document)
+        self.assertEqual(removed, {"place": 2, "region": 1})
+        self.assertEqual([p["aliases"] for p in out["places"]], [["Abc", "ZZ"], []])
+        self.assertEqual(out["source"], document["source"])
+        self.assertEqual(out["uk_names"], ["Leeds"])
+        again, none = r.reapply_alias_rules(out)
+        self.assertEqual(none, {})
+        self.assertEqual(again, out)
 
 
 class CountryIds(unittest.TestCase):
