@@ -4,7 +4,7 @@ The master list of Layover's evaluation cases, and the coverage table for the De
 
 Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is never reused or renumbered. A case that is no longer needed stays in the table, marked `withdrawn`. `make check` runs `tools/check_eval_ids.py`. It fails when an ID is defined twice, is not in `AREA-NN` form, or is cited under `docs/` without a row here.
 
-**Status.** `planned` means the case is written but not yet run in full. From step 1 the schema part of the WIDGET cases runs (`SCHEMA PASS`); a case stays `planned` until its full case runs. The build step that adds a case's code also adds the case to the evaluation set ([01 §4](../product/01-research-and-direction.md)). The Design gate has no evaluation set yet, so it reports no scores. Build-gate reports are written by the runner (`python -m app.evals.runner --report PATH`) into [`reports/`](reports/); [`build-1.md`](reports/build-1.md) is the first baseline.
+**Status.** `planned` means the case is written but not yet run in full. From step 1 the schema part of the WIDGET cases runs (`SCHEMA PASS`); a case stays `planned` until its check exists. `built` means the check exists and the evaluation runner scores the case; it stays `built` whatever the scores. `withdrawn` means the case is no longer needed. The build step that adds a case's code also adds the case to the evaluation set ([01 §4](../product/01-research-and-direction.md)). The Design gate has no evaluation set yet, so it reports no scores. Build-gate reports are written by the runner (`python -m app.evals.runner --report PATH`) into [`reports/`](reports/); [`build-1.md`](reports/build-1.md) is the first baseline.
 
 **Scored by** (spec §7): *code* for factual checks (sources, budget, approval, labels); *judge* for a model that scores against a written rubric, with the owner spot-checking a sample. Each evaluation trip has a scripted traveller that answers the brief questions, picks a place, and approves or rejects booking.
 
@@ -86,7 +86,7 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | `destination_facts` | `INTENT-01`, `INTENT-07`, `INTENT-08` |
 | `itinerary` | `INTENT-01`, `ITIN-01` |
 | `fares_and_transport` | `INTENT-01`, `WIDGET-19`, `WIDGET-20` |
-| `unsupported_travel` | `INTENT-03`, `INTENT-05` |
+| `unsupported_travel` | `INTENT-03`, `INTENT-05`, `INTENT-09`, `INTENT-10` |
 | `not_travel` | `INTENT-02`, `INTENT-04` |
 | Not confident (no intent yet) | `INTENT-06` |
 
