@@ -22,11 +22,13 @@ What stays the same:
 - The agent never uses `gh pr merge --auto`.
 - An owner-only PR, or a finding the agent disputes, still stops for the owner.
 
-Practical rules:
+Practical rules (the agent's rules, to carry out the owner's choice; the owner can change them):
 
 1. At most two builds at once, because of the two shared heavy-work slots.
 2. A ticket that touches the same files as the other ticket in flight waits until that one has merged.
-3. After one ticket merges, the other merges `main` into its branch and reruns `make check` before its own merge. It requests a fresh Codex review if the merge changes its branch.
+3. Heavy checks (`make check`, the end-to-end tests, Docker builds) run one at a time. While one ticket runs `make check`, the other waits, because two at once have caused memory kills (exit 137, `status.md`).
+4. The shared handover files (`status.md`, `backlog.md` and the register) don't count for the "same files" wait. A conflict in them is resolved when `main` is merged in.
+5. After one ticket merges, the other merges `main` into its branch and reruns `make check` before its own merge. It requests a fresh Codex review if the merge changes its branch.
 
 Owner's answer, in a prompt window on 8 Dec 2026: "Allow two in parallel". The option said: "Unattended batches may run two tickets at once, each in its own worktree; merges stay one at a time under the merge rules. Faster batches, but more agent cost, and a new decision record replaces 0015's rule." The agent recommended "Keep one at a time (Recommended)". The owner gave no further reason.
 

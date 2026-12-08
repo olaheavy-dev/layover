@@ -52,7 +52,7 @@ Streams A to C can be built at the same time, then joined before Task 9's first 
 
 ### 4. Use waiting time (owner decision for unattended batches)
 
-While one PR waits for Codex or CI, start the next item's plan and failing tests. Never merge or push from that waiting state without the checks the merge rules need. In an unattended ticket batch this breaks the rule that a ticket is merged before a third starts ([0021](../decisions/0021-batches-two-in-parallel.md) allows two at once), so there it still needs the owner's decision first; elsewhere it needs none.
+While one PR waits for Codex or CI, start the next item's plan and failing tests. Never merge or push from that waiting state without the checks the merge rules need. In an unattended ticket batch this breaks the limit of two tickets in flight ([0021](../decisions/0021-batches-two-in-parallel.md)), so there it still needs the owner's decision first; elsewhere it needs none.
 
 ### 5. Group small docs changes in one PR (already allowed)
 
