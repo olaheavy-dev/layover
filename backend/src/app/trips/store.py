@@ -11,6 +11,7 @@ read with the Web search label, so a trip saved then still loads. The rows are n
 from __future__ import annotations
 
 import secrets
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -62,21 +63,37 @@ async def create_trip(session: AsyncSession, trip_id: str | None = None) -> str:
 RETRY_WINDOW = timedelta(minutes=15)
 
 
+def _is_canonical_uuid(value: str) -> bool:
+    try:
+        return str(uuid.UUID(value)) == value
+    except ValueError:
+        return False
+
+
 async def find_retried_trip(
-    session: AsyncSession, client_message_id: str, text: str, now: datetime
+    session: AsyncSession, client_message_id: str, text: str, now: datetime | None = None
 ) -> str | None:
     """The trip whose first traveller message (`seq == 1`) has this `client_message_id` and exactly
     this text, saved within the last 15 minutes (#178: "Try again" on a first message).
 
     The trip ID is the only key to a trip, so the lookup needs the random message ID, the exact
-    words and a recent first message: a guess can't reach someone else's trip."""
+    words and a recent first message: a guess can't reach someone else's trip. The server can't
+    make the client's IDs random, so only a canonical UUID (lower case, with hyphens: what the
+    website's `crypto.randomUUID()` makes) can rejoin; any other ID returns None, and the chat
+    makes a new trip, as it did before #178.
+
+    The window is measured in the database, with its own `now()`, because `created_at` is the
+    database's clock too. Tests may pass `now` instead."""
+    if not _is_canonical_uuid(client_message_id):
+        return None
+    cutoff = (now - RETRY_WINDOW) if now is not None else (func.now() - RETRY_WINDOW)
     return await session.scalar(
         select(TripMessage.trip_id).where(
             TripMessage.client_message_id == client_message_id,
             TripMessage.seq == 1,
             TripMessage.role == "traveller",
             TripMessage.text == text,
-            TripMessage.created_at >= now - RETRY_WINDOW,
+            TripMessage.created_at >= cutoff,
         )
     )
 

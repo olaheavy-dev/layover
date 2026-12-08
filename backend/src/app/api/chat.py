@@ -19,7 +19,6 @@ What a run saves, and when, is in app/chat/run.py.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
@@ -127,9 +126,7 @@ async def chat(request: Request, _: Gate, body: ChatInput) -> StreamingResponse:
     lease: RunLease | None = None
     try:
         async with request.app.state.sessionmaker() as session:
-            existing = await find_retried_trip(
-                session, body.message.id, body.message.content, datetime.now(UTC)
-            )
+            existing = await find_retried_trip(session, body.message.id, body.message.content)
         trip_id = existing or new_trip_id()
         try:
             lease = acquire_run(trip_id)

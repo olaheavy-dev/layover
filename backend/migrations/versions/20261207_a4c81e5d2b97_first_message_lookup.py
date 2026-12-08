@@ -3,7 +3,7 @@
 Adds a partial index on `trip_messages (client_message_id)` for first traveller messages
 (`seq = 1`), the rows `find_retried_trip` looks up. Downgrading drops the index.
 
-Revision ID: 20261207_0009
+Revision ID: a4c81e5d2b97
 Revises: 186a21c3c5ed
 Create Date: 2026-12-07
 """
@@ -15,7 +15,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "20261207_0009"
+revision: str = "a4c81e5d2b97"
 down_revision: str | Sequence[str] | None = "186a21c3c5ed"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

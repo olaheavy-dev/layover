@@ -92,6 +92,16 @@ def use(app: FastAPI, script: Scripted) -> None:
     app.state.team = script.team()
 
 
+# Canonical UUIDs, like the website's `crypto.randomUUID()`: only these can rejoin (#178).
+UUID_1 = "3f2a1c10-0000-4000-8000-000000000001"
+UUID_2 = "3f2a1c10-0000-4000-8000-000000000002"
+UUID_3 = "3f2a1c10-0000-4000-8000-000000000003"
+UUID_4 = "3f2a1c10-0000-4000-8000-000000000004"
+UUID_5 = "3f2a1c10-0000-4000-8000-000000000005"
+UUID_6 = "3f2a1c10-0000-4000-8000-000000000006"
+UUID_7 = "3f2a1c10-0000-4000-8000-000000000007"
+
+
 def body(text: str, message_id: str = "m-1") -> dict[str, Any]:
     return {"runId": "run-1", "message": {"id": message_id, "content": text}}
 
@@ -645,8 +655,8 @@ async def test_same_first_message_twice_gives_one_trip(
 ) -> None:
     use(app, Scripted("plan_trip"))
     before = await trips(db_session)
-    first = parse((await db_client.post("/v1/chat", json=body("June please", "first-1"))).text)
-    again = parse((await db_client.post("/v1/chat", json=body("June please", "first-1"))).text)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_1))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", UUID_1))).text)
     assert len(trip_ids(first)) == 1
     assert trip_ids(again) == trip_ids(first)  # the website learns the ID again
     assert await trips(db_session) - before == 1
@@ -657,8 +667,8 @@ async def test_same_id_other_text_gives_a_new_trip(
 ) -> None:
     use(app, Scripted("plan_trip"))
     before = await trips(db_session)
-    first = parse((await db_client.post("/v1/chat", json=body("June please", "first-2"))).text)
-    other = parse((await db_client.post("/v1/chat", json=body("July please", "first-2"))).text)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_2))).text)
+    other = parse((await db_client.post("/v1/chat", json=body("July please", UUID_2))).text)
     assert trip_ids(other) != trip_ids(first)
     assert await trips(db_session) - before == 2
 
@@ -667,15 +677,29 @@ async def test_same_pair_after_15_minutes_gives_a_new_trip(
     app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
     use(app, Scripted("plan_trip"))
-    first = parse((await db_client.post("/v1/chat", json=body("June please", "first-3"))).text)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_3))).text)
     await db_session.execute(
         update(TripMessage)
-        .where(TripMessage.client_message_id == "first-3")
+        .where(TripMessage.client_message_id == UUID_3)
         .values(created_at=datetime.now(UTC) - timedelta(minutes=16))
     )
     await db_session.commit()
-    again = parse((await db_client.post("/v1/chat", json=body("June please", "first-3"))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", UUID_3))).text)
     assert trip_ids(again) != trip_ids(first)
+
+
+async def test_a_non_uuid_message_id_never_rejoins(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Rejoining trusts the message ID to be random, so only a canonical UUID (what the website's
+    `crypto.randomUUID()` makes) can rejoin. Expected failure before the fix: the second post
+    rejoined the first trip, so there was one trip, not two."""
+    use(app, Scripted("plan_trip"))
+    before = await trips(db_session)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", "m-1"))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", "m-1"))).text)
+    assert trip_ids(again) != trip_ids(first)
+    assert await trips(db_session) - before == 2
 
 
 async def test_a_later_message_with_that_id_does_not_match(
@@ -685,9 +709,9 @@ async def test_a_later_message_with_that_id_does_not_match(
     use(app, Scripted("plan_trip"))
     trip_id = await create_trip(db_session)
     await append_message(db_session, trip_id, "traveller", "hello", [], "other-1")
-    await append_message(db_session, trip_id, "traveller", "June please", [], "later-1")
+    await append_message(db_session, trip_id, "traveller", "June please", [], UUID_4)
     await db_session.commit()
-    events = parse((await db_client.post("/v1/chat", json=body("June please", "later-1"))).text)
+    events = parse((await db_client.post("/v1/chat", json=body("June please", UUID_4))).text)
     assert trip_ids(events)
     assert trip_ids(events) != [trip_id]
 
@@ -710,9 +734,9 @@ async def test_retry_after_the_reply_was_saved_replays_it_with_no_model_call(
 ) -> None:
     script = Scripted("plan_trip", Extracted(when="June"))
     use(app, script)
-    first = parse((await db_client.post("/v1/chat", json=body("June please", "replay-1"))).text)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_5))).text)
     calls = list(script.calls)
-    again = parse((await db_client.post("/v1/chat", json=body("June please", "replay-1"))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", UUID_5))).text)
     assert script.calls == calls  # no classifier or brief call on the retry
     assert trip_ids(again) == trip_ids(first)
     assert said(again) == said(first)
@@ -737,10 +761,11 @@ async def test_retry_during_the_first_run_waits_then_joins(
     before = await trips(db_session)
 
     async def post() -> httpx.Response:
-        return await db_client.post("/v1/chat", json=body("June please", "during-1"))
+        return await db_client.post("/v1/chat", json=body("June please", UUID_6))
 
     first = asyncio.create_task(post())
-    await entered.wait()
+    with anyio.fail_after(5):  # a broken lock fails fast instead of hanging
+        await entered.wait()
     retry = asyncio.create_task(post())
     await asyncio.sleep(0.3)
     assert not retry.done()  # waiting for the first run's lock
@@ -773,11 +798,13 @@ async def test_retry_past_ten_seconds_gets_busy(
     before = await trips(db_session)
 
     async def post() -> httpx.Response:
-        return await db_client.post("/v1/chat", json=body("June please", "busy-1"))
+        return await db_client.post("/v1/chat", json=body("June please", UUID_7))
 
     first = asyncio.create_task(post())
-    await entered.wait()
-    busy = await post()
+    with anyio.fail_after(5):  # a broken lock fails fast instead of hanging
+        await entered.wait()
+    with anyio.fail_after(5):
+        busy = await post()
     assert busy.status_code == 409
     assert busy.json()["detail"] == "This trip already has a run in progress."
     gate.set()
@@ -874,7 +901,8 @@ async def test_the_lock_is_free_after_the_request_is_cancelled_mid_run(
                 pass
 
     task = asyncio.create_task(drive())
-    await entered.wait()
+    with anyio.fail_after(5):  # a broken lock fails fast instead of hanging
+        await entered.wait()
     scope.cancel()
     await task
     assert unlocked == [True]  # the unlock ran to the end, not cancelled with the stream
