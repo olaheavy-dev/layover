@@ -464,7 +464,8 @@ async def test_scripted_web_question_shows_results_without_a_tavily_key(
 
 
 def test_chat_module_has_no_sample_code() -> None:
-    """The chat routes only run the workflow; the samples stay for the gallery's endpoints."""
+    """The chat routes only run the workflow; the samples stay for the gallery's endpoints and the
+    contract tests."""
     for name in ("load_sample_chat", "NEW_TRIP_SAMPLE", "TRIP_SAMPLE", "_named_sample"):
         assert not hasattr(chat_routes, name), name
     import inspect
