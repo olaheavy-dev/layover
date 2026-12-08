@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -139,6 +139,64 @@ async def test_two_sessions_adding_to_one_trip_get_distinct_positions(database_u
 
         seqs = await asyncio.gather(*(add(f"m{i}") for i in range(6)))
         assert sorted(seqs) == [1, 2, 3, 4, 5, 6]
+    finally:
+        async with AsyncSession(engine) as cleanup:
+            await cleanup.execute(delete(Trip).where(Trip.id == trip_id))
+            await cleanup.commit()
+        await engine.dispose()
+
+
+async def test_concurrent_resend_with_the_same_message_id_saves_one_message(
+    database_url: str,
+) -> None:
+    # Two real connections send the same client message ID. A barrier forces the overlap: session A
+    # takes the trip's row lock and saves the message but does not commit; session B starts, and
+    # we wait until Postgres shows B waiting on the lock; only then does A commit. B then finds
+    # A's message and returns the same seq. Cleaned up by hand: no rollback here.
+    from sqlalchemy import text
+
+    from app.trips.models import TripMessage
+
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with AsyncSession(engine, expire_on_commit=False) as setup:
+        trip_id = await create_trip(setup)
+        await setup.commit()
+    message_id = str(uuid.uuid4())
+    try:
+        async with AsyncSession(engine, expire_on_commit=False) as first:
+            seq_a = await append_message(
+                first, trip_id, "traveller", "hello", [], client_message_id=message_id
+            )
+
+            async def resend() -> int:
+                async with AsyncSession(engine, expire_on_commit=False) as second:
+                    seq = await append_message(
+                        second, trip_id, "traveller", "hello", [], client_message_id=message_id
+                    )
+                    await second.commit()
+                    return seq
+
+            second_call = asyncio.create_task(resend())
+            async with AsyncSession(engine) as watcher:
+                for _ in range(200):  # up to 10 seconds
+                    waiting = await watcher.scalar(
+                        text("select count(*) from pg_locks where not granted")
+                    )
+                    if waiting:
+                        break
+                    await asyncio.sleep(0.05)
+                else:
+                    pytest.fail("the second call never waited on the trip's lock")
+            assert not second_call.done()
+            await first.commit()
+        seq_b = await asyncio.wait_for(second_call, timeout=10)
+
+        assert seq_a == seq_b == 1
+        async with AsyncSession(engine) as check:
+            saved = await check.scalar(
+                select(func.count()).select_from(TripMessage).where(TripMessage.trip_id == trip_id)
+            )
+        assert saved == 1
     finally:
         async with AsyncSession(engine) as cleanup:
             await cleanup.execute(delete(Trip).where(Trip.id == trip_id))
