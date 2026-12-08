@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from collections.abc import AsyncIterator, MutableMapping
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -31,6 +32,11 @@ from app.tools import search_query
 from app.tools.query_check import WebSearch
 from app.tracing import export_requested, instrument_database
 
+# The recorded Tavily reply the scripted web search answers from. A copy of
+# backend/tests/recorded/tavily/lisbon-public-transport.json (a test keeps them equal), so the app
+# never reads the tests folder.
+SCRIPTED_SEARCH = Path(__file__).resolve().parent / "data" / "scripted_search_lisbon.json"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -49,16 +55,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.agent_models = AgentModels(settings, lambda: app.state.budget_sessionmaker)
     # The checked web search (app/tools/query_check.py): Tavily's key from settings only. Layover's
     # MCP server (built in create_app) serves it, and the agents reach the server in process.
-    app.state.web_search = WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
+    # With CHAT_REPLIES=scripted it answers from a recorded reply instead and calls no one.
+    scripted = settings.chat_mode == "scripted"
+    app.state.web_search = (
+        WebSearch.with_fixture(app.state.sessionmaker, SCRIPTED_SEARCH)
+        if scripted
+        else WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
+    )
     # The place list (about 2 MB) is read and indexed here, once, so the first web question does
     # not block the event loop while it loads (app/tools/search_query.py).
     search_query.warm()
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
-    # never a run error that each Try again would repeat (and pay a classifier call for).
+    # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,
+    # the team always has one (the recorded one).
     app.state.team = Team.on(
         app.state.agent_models,
         server=app.state.mcp_server,
-        search=app.state.web_search if settings.tavily_api_key else None,
+        search=app.state.web_search if scripted or settings.tavily_api_key else None,
     )
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider

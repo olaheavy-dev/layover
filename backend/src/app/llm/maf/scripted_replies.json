@@ -1,0 +1,83 @@
+{
+  "classifier": {
+    "Somewhere warm in May, about £800 for two, from Manchester": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    },
+    "Should I buy shares?": {
+      "intent": "not_travel",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    },
+    "sample: declined": {
+      "intent": "not_travel",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    },
+    "How do I get around Lisbon?": {
+      "intent": "unsupported_travel",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": "Portugal"
+        }
+      ],
+      "search_topic": "public_transport"
+    },
+    "Four nights somewhere warm in May, about £800 for two, from Manchester": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    },
+    "Four nights somewhere warm in May, about £800 for two, from London": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
+    }
+  },
+  "brief": {
+    "Somewhere warm in May, about £800 for two, from Manchester": {
+      "origin_text": "Manchester",
+      "when": "May",
+      "nights": null,
+      "adults": 2,
+      "children": null,
+      "budget_text": "about £800",
+      "feel": "warm",
+      "confirms": false
+    },
+    "Four nights somewhere warm in May, about £800 for two, from Manchester": {
+      "origin_text": "Manchester",
+      "when": "May",
+      "nights": 4,
+      "adults": 2,
+      "children": null,
+      "budget_text": "about £800",
+      "feel": "warm",
+      "confirms": false
+    },
+    "Four nights somewhere warm in May, about £800 for two, from London": {
+      "origin_text": "London",
+      "when": "May",
+      "nights": 4,
+      "adults": 2,
+      "children": null,
+      "budget_text": "about £800",
+      "feel": "warm",
+      "confirms": false
+    }
+  }
+}

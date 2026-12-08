@@ -60,23 +60,31 @@ def test_langsmith_tracing_is_refused() -> None:
     assert Settings(_env_file=None).langsmith_tracing is False
 
 
-def test_chat_runs_the_samples_unless_agents_are_chosen() -> None:
+def test_unset_is_scripted_outside_production_and_agents_in_production() -> None:
     """Model calls cost money, so outside production the agents run only when asked for."""
     with_key = Settings(_env_file=None, anthropic_api_key=SecretStr("sk-ant-x"))
-    assert not with_key.chat_uses_agents
-    assert Settings(_env_file=None, chat_replies="agents").chat_uses_agents
-    assert Settings(
-        _env_file=None,
-        app_env="production",
-        database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
-    ).chat_uses_agents
+    assert with_key.chat_mode == "scripted"
+    assert Settings(_env_file=None, chat_replies="agents").chat_mode == "agents"
+    assert (
+        Settings(
+            _env_file=None,
+            app_env="production",
+            database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
+        ).chat_mode
+        == "agents"
+    )
 
 
-def test_production_refuses_sample_replies() -> None:
+def test_production_refuses_scripted() -> None:
     with pytest.raises(ValueError, match="CHAT_REPLIES"):
         Settings(
             _env_file=None,
             app_env="production",
             database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
-            chat_replies="samples",
+            chat_replies="scripted",
         )
+
+
+def test_samples_is_rejected() -> None:
+    with pytest.raises(ValueError, match="chat_replies"):
+        Settings(_env_file=None, chat_replies="samples")

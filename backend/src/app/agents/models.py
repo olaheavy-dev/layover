@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.auth import User
 from app.llm.core.budget import LlmSpendDay, utc_today
 from app.llm.core.prices import MICRO_USD
+from app.llm.maf import scripted
 from app.llm.maf.gateway import Gateway
 from app.problems import Problem
 from app.settings import Settings
@@ -89,6 +90,9 @@ class AgentModels:
         self.monthly_cap = int(settings.llm_monthly_budget_usd * MICRO_USD)
         self.daily_cap = int(settings.llm_daily_budget_usd * MICRO_USD)
         self._gateways: dict[str, Gateway] = {}
+        if settings.chat_mode == "scripted":
+            # Said once at start-up, so a developer never mistakes these for real replies.
+            log.info("chat_replies_scripted")
 
     def model_of(self, role: Role) -> str:
         """The gateway model name, "anthropic:<id>", for a role."""
@@ -106,6 +110,9 @@ class AgentModels:
                 self._settings.model_copy(update={"llm_model": model}), self._sessionmaker
             )
             gateway.meter.today = self.today
+            if self._settings.chat_mode == "scripted":
+                # The scripted client goes where the provider's would, inside the gateway's chain.
+                scripted.install(gateway)
             self._gateways[model] = gateway
         return gateway
 

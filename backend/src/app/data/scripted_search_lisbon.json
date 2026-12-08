@@ -1,0 +1,67 @@
+{
+  "provider": "tavily",
+  "captured_at": "2026-12-07",
+  "source": "https://docs.tavily.com/documentation/api-reference/endpoint/search",
+  "request": {
+    "method": "POST",
+    "url": "https://api.tavily.com/search",
+    "json": {
+      "query": "Lisbon, Portugal public transport",
+      "search_depth": "basic",
+      "max_results": 5,
+      "include_answer": false,
+      "include_raw_content": false,
+      "include_images": false
+    }
+  },
+  "response": {
+    "query": "Lisbon, Portugal public transport",
+    "follow_up_questions": null,
+    "answer": null,
+    "images": [],
+    "results": [
+      {
+        "url": "https://celina-tours.com/blog/en/how-public-transport-works-in-lisbon",
+        "title": "How Public Transport Works in Lisbon -",
+        "score": 0.81242126,
+        "content": "## 1. Main Means of Public Transport in Lisbon\n\n### 1.1. Lisbon Metro (Lisbon Metro)\n\nThe Lisbon Metro is the fastest and most efficient means of transport to get around the city. It connects the airport to the center and covers a large part of the city with its four lines:\n\nBlue Line (Reboleira – Santa Apolonia)  \nYellow Line (Odivelas – Rato)  \nGreen Line (Telheiras – Cais do Sodré)  \nRed Line (Airport – São Sebastião) [...] Lisbon is a vibrant and historic city, with narrow streets and hills that make public transport an essential option for residents and tourists alike. The city’s transportation system is efficient, accessible and offers several options for getting around, including metro, buses, trams (electric), suburban trains (trains), ferries and shared mobility services. This detailed guide will explain everything you need to know to get around Lisbon with ease.",
+        "raw_content": null,
+        "id": "9c395e-00"
+      },
+      {
+        "url": "https://housinganywhere.com/Lisbon--Portugal/public-transport-lisbon",
+        "title": "Lisbon public transport: The ultimate beginner’s guide for newcomers",
+        "score": 0.8106289,
+        "content": "Lisbon's public transport runs on one shared ticketing system across metro, bus, tram, and train, with a single trip costing €1.80 and monthly passes starting at €30. One of the key things you need to figure out when searching for homes for rent in Lisbon is whether there are easy public transport connections nearby. Luckily, Lisbon's public transport network is extensive. So, no matter which of Lisbon's neighbourhoods you pick, you can travel seamlessly. [...] Lisbon also has night buses. There are 2 types: the Night Bus (lines 1 and 2), which operates only on the weekends and public holidays, and the Rede da Madrugade (201—210 lines), which is available every day.\n\nIf you're planning your move and want to keep your commute as smooth as possible, check out the best neighbourhoods to live in Lisbon for easy public transport access. [...] If Lisbon is your first stop in Portugal and you’re relocating from abroad, see our guide to moving to Portugal made easy for a step-by-step checklist.\n\nCan I use one ticket for buses, trams, and metro in Lisbon? Yes. A single €1.80 ticket covers unlimited transfers between the Carris network (bus and tram) and the metro within 1 hour of your first validation. Trains from CP and Fertagus run on a separate fare system.",
+        "raw_content": null,
+        "id": "dbaf84-01"
+      },
+      {
+        "url": "https://www.searchandstay.com/destinations/post/public-transport-and-getting-around-in-lisbon-lisbon-portugal",
+        "title": "Public Transport and Getting Around in Lisbon, Lisbon, Portugal | Search and Stay - Search and Stay",
+        "score": 0.79198194,
+        "content": "Getting around Lisbon is straightforward and convenient, thanks to its well-developed public transport network. This makes it easier for families to enjoy their holiday activities without the hassle of driving or parking. The city’s public transport system includes trams, buses, metro, and funiculars, all integrated into a seamless network that connects the main neighborhoods, historical sites, and scenic districts. The use of a Lisboa Card, available for 24, 48, or 72 hours, offers unlimited [...] ## Public Transport Options in Lisbon for Families\n\nUnderstanding the different modes of public transport is vital when planning your stay in Lisbon. The tram network, especially the iconic Tram 28, is a favorite among tourists and families alike because it passes through many of the city’s major attractions in historic neighborhoods such as Alfama, Graça, and Baixa. Riding the tram allows the family to enjoy scenic views and experience authentic Lisbon daily life safely and comfortably. [...] Public transport in Lisbon is generally safe and reliable, but it’s advisable to keep an eye on belongings, especially in crowded trains and buses. Strollers and young children can be easily transported on all public modes, with priority seats available and lifts at major stations. Plan your routes ahead of time using transit apps or the Lisboa Card map to reduce waiting times and avoid long walks with young children.",
+        "raw_content": null,
+        "id": "a7048f-02"
+      },
+      {
+        "url": "https://erasmusu.com/en/erasmus-lisbon/erasmus-blog/public-transport-in-lisbon-getting-around-lisbon-1223620",
+        "title": "Public transport in Lisbon - Getting around Lisbon | Erasmus blog Lisbon, Portugal",
+        "score": 0.7871142,
+        "content": "The subway has four lines (the blue, the yellow, the green and the red), and they cover all the city of Lisbon. Usually, people that need to move inside Lisbon use the subway, so expect it to be sometimes really crowded, especially during the summer, because of all the tourists. The subway (depending on the stations) opens at 6 am and close at 1 am., here you have the schedules. Check here the Map of Lisbon’s Subway.\n\n## Bus [...] Most buses run from 6 am. until 9 pm, but the most popular lines run until midnight. Check here the Lisbon bus schedule. Besides, you still have night services, for those who return home from the party (this is the best option during the night, besides, you have the taxi). Check here Lisbon night bus service. The night service includes all the districts of Lisbon, so don’t worry if you can’t get to a specific part of Lisbon. You can check thismap of Lisbon bus lines, so that you can see which [...] The bus tickets can be brought on board, (one ticket, Bus on-board fare costs € 1.80), or the best way is to take a card (costs € 0.50 in the subway’s machine). This card is valid for every transport in Lisbon and then you can charge it for as many trips as you need.\n\nYou have different bus stations in Lisbon, if you want to travel throughout the country you can take a bus with Rede Expressos, in Sete Rios.\n\n## Tram",
+        "raw_content": null,
+        "id": "53d5ff-03"
+      },
+      {
+        "url": "https://www.flatio.com/blog/lisbon-transportation-guide-flights-buses-trains-metro-tram-taxis-ride-sharing-apps-renting-a-car-and-more",
+        "title": "A guide to transportation in Lisbon, Portugal - Flatio",
+        "score": 0.7867867,
+        "content": "The Lisbon transit map map provides an overview of the city's bus, tram, and metro routes, helping travelers navigate the transportation network with ease. Maps are available at metro stations, tourist information centers, and online for convenient access.\n\n#### How to use public transport in Lisbon\n\nUsing public transport in Lisbon is straightforward. Travelers can board buses, trams, and the metro at designated stops and stations indicated by signage. [...] However, passengers can save money by using the public transport pass, which offers discounted fares for multiple journeys.\n\n#### Lisbon tram routes\n\nLisbon's tram network covers several routes that wind through the city's historic neighborhoods and scenic districts.\n\nSome of the most popular tram routes include Tram 28, which passes through the Alfama, Baixa, and Graça districts, offering stunning views of Lisbon's landmarks along the way. [...] Let’s explore how to travel in Lisbon. In addition to taxis, visitors can utilize the city's efficient public transportation system, including trams, buses, trains, and the metro, to easily navigate between neighborhoods and attractions.\n\n### Lisbon public transportation\n\nLisbon's public transportation system makes it simple to explore the city's streets and iconic landmarks. With buses, trams, trains, and the metro, getting around is convenient and affordable.",
+        "raw_content": null,
+        "id": "88e9bb-04"
+      }
+    ],
+    "response_time": 2.64,
+    "request_id": "6fa7a706-ea86-4f7f-a6fa-50e42ceeade7"
+  }
+}

@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from types import SimpleNamespace
 from typing import Any, cast
 
 import anthropic
 import httpx2
 from agent_framework import (
-    BaseChatClient,
     ChatMiddlewareLayer,
     ChatResponse,
     ChatResponseUpdate,
@@ -23,7 +22,6 @@ from agent_framework import (
     FunctionInvocationLayer,
     FunctionTool,
     Message,
-    ResponseStream,
     UsageDetails,
 )
 from agent_framework.observability import ChatTelemetryLayer
@@ -38,6 +36,7 @@ from app.llm.core.errors import ProviderError
 from app.llm.core.redaction import Redactor
 from app.llm.maf.gateway import Gateway, NoExtraChatMiddleware, check_chain
 from app.llm.maf.middleware import tagged
+from app.llm.maf.scripted import ScriptedBase as AppScriptedBase
 from app.llm.maf.steps import step_limit_reached
 from app.settings import Settings
 from tests.harness import AsksTool, Failure, FakeEmbeddingsApi, Reply
@@ -101,92 +100,57 @@ def error_of(failure: Failure) -> Exception:
     return wrapped
 
 
-class ScriptedBase(BaseChatClient[Any]):
-    """The provider-level fake: answers (or fails) from a script, one item per call, and remembers
-    the messages and options it was given."""
+class ScriptedBase(AppScriptedBase):
+    """The app's provider-level fake (app/llm/maf/scripted.py) taking the harness's neutral script
+    items: a Reply, a Failure, an AsksTool or a ready ChatResponse."""
 
     def __init__(
         self, script: Sequence[Reply | Failure | ChatResponse[Any]], **kwargs: Any
     ) -> None:
-        super().__init__(**kwargs)
-        self.script: list[Reply | Failure | ChatResponse[Any]] = list(script)
-        self.seen: list[list[Message]] = []
-        self.seen_options: list[Mapping[str, Any]] = []
+        super().__init__(script, **kwargs)
 
-    def _inner_get_response(
-        self,
-        *,
-        messages: Sequence[Message],
-        stream: bool,
-        options: Mapping[str, Any],
-        **kwargs: Any,
-    ) -> Awaitable[ChatResponse[Any]] | ResponseStream[ChatResponseUpdate, ChatResponse[Any]]:
-        if stream:
-            return self._stream(messages, options)
-
-        async def answer() -> ChatResponse[Any]:
-            self.seen.append(list(messages))
-            self.seen_options.append(dict(options))
-            item = self.script.pop(0)
-            if isinstance(item, ChatResponse):  # a test that needs tool calls or other contents
-                if options.get("tool_choice") == "none":
-                    # Like a provider told to offer no tools: it answers in text.
-                    return ChatResponse(messages=[Message("assistant", ["done"])])
-                return item
-            if isinstance(item, Failure):
-                raise error_of(item)
-            if isinstance(item, AsksTool):
-                return _asks(item, options)
-            response = ChatResponse(
-                messages=[Message("assistant", [item.text])], model="scripted-model"
+    def response_for(self, item: Any, options: Mapping[str, Any]) -> ChatResponse[Any]:
+        if isinstance(item, ChatResponse):  # a test that needs tool calls or other contents
+            if options.get("tool_choice") == "none":
+                # Like a provider told to offer no tools: it answers in text.
+                return ChatResponse(messages=[Message("assistant", ["done"])])
+            return item
+        if isinstance(item, Failure):
+            raise error_of(item)
+        if isinstance(item, AsksTool):
+            return _asks(item, options)
+        response = ChatResponse(
+            messages=[Message("assistant", [item.text])], model="scripted-model"
+        )
+        if item.usage is not None:
+            given, produced = item.usage
+            response.usage_details = UsageDetails(
+                input_token_count=given, output_token_count=produced
             )
-            if item.usage is not None:
-                given, produced = item.usage
-                response.usage_details = UsageDetails(
-                    input_token_count=given, output_token_count=produced
-                )
-            return response
+        return response
 
-        return answer()
-
-    def _stream(
-        self, messages: Sequence[Message], options: Mapping[str, Any]
-    ) -> ResponseStream[ChatResponseUpdate, ChatResponse[Any]]:
+    def updates_for(self, item: Any, options: Mapping[str, Any]) -> Iterator[ChatResponseUpdate]:
         """The scripted item as a provider streams it (adapted from the founder's MAF lab): the
         text in its pieces, then any other contents (tool calls), then the usage."""
-
-        async def updates() -> AsyncGenerator[ChatResponseUpdate]:
-            self.seen.append(list(messages))
-            self.seen_options.append(dict(options))
-            item = self.script.pop(0)
-            if isinstance(item, Failure):
-                raise error_of(item)
-            if isinstance(item, AsksTool):
-                item = _asks(item, options)
-            if isinstance(item, ChatResponse):
-                for message in item.messages:
-                    yield ChatResponseUpdate(
-                        role="assistant", contents=list(message.contents), message_id="msg_scripted"
-                    )
-                if item.usage_details is not None:
-                    yield _usage_update(item.usage_details)
-                return
-            for piece in item.streamed():
+        if isinstance(item, Failure):
+            raise error_of(item)
+        if isinstance(item, AsksTool):
+            item = _asks(item, options)
+        if isinstance(item, ChatResponse):
+            for message in item.messages:
                 yield ChatResponseUpdate(
-                    role="assistant", contents=[Content.from_text(piece)], message_id="msg_scripted"
+                    role="assistant", contents=list(message.contents), message_id="msg_scripted"
                 )
-            if item.usage is not None:
-                given, produced = item.usage
-                yield _usage_update(
-                    UsageDetails(input_token_count=given, output_token_count=produced)
-                )
-
-        response_format = options.get("response_format")
-
-        def final(collected: Sequence[ChatResponseUpdate]) -> ChatResponse[Any]:
-            return ChatResponse.from_updates(collected, output_format_type=response_format)
-
-        return ResponseStream(updates(), finalizer=final)
+            if item.usage_details is not None:
+                yield _usage_update(item.usage_details)
+            return
+        for piece in item.streamed():
+            yield ChatResponseUpdate(
+                role="assistant", contents=[Content.from_text(piece)], message_id="msg_scripted"
+            )
+        if item.usage is not None:
+            given, produced = item.usage
+            yield _usage_update(UsageDetails(input_token_count=given, output_token_count=produced))
 
 
 def offers_tools(options: Mapping[str, Any]) -> bool:

@@ -160,7 +160,7 @@ test("/trip/{id}, a working trip, is accessible, runs within its CSP and fits th
   expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   expect(errors).toEqual([]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(page).toHaveTitle("Warm break, May · Layover");
+  await expect(page).toHaveTitle("A new trip · Layover");
   const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scroll).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
   await expect(page).toHaveScreenshot("trip-working.png", { fullPage: true });

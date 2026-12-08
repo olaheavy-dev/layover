@@ -46,11 +46,11 @@ export default defineConfig({
       // The backend, from source, as `make dev` runs it (uv is installed in CI), with a throwaway
       // PostgreSQL in Docker (scripts/e2e-backend.sh): the chat routes save working trips. An
       // empty ENV_FILE keeps a developer's own backend settings file (and its keys) out. SIGTERM
-      // lets the script stop its database container. CHAT_REPLIES=samples: the chat streams the
-      // shared sample runs, so no test ever calls (and pays for) a model, even with a key set.
+      // lets the script stop its database container. CHAT_REPLIES=scripted: the agents answer
+      // from a script, so no test ever calls (and pays for) a model, even with a key set.
       command: `scripts/e2e-backend.sh ${API_PORT}`,
       url: `http://127.0.0.1:${API_PORT}/health/live`,
-      env: { APP_ENV: "local", ENV_FILE: "", CHAT_REPLIES: "samples" },
+      env: { APP_ENV: "local", ENV_FILE: "", CHAT_REPLIES: "scripted" },
       reuseExistingServer: REUSE,
       timeout: 180_000,
       gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },

@@ -18,6 +18,20 @@ CLIENTS = {
     "BaseChatClient",
 }
 
+# The scripted model (CHAT_REPLIES=scripted) subclasses the base chat client and builds no provider
+# client; scripted.install puts it on the gateway behind the same check_chain. Nothing else here.
+ALLOWED_IN: dict[str, frozenset[str]] = {"scripted.py": frozenset({"BaseChatClient"})}
+
+
+def client_lines(source: str, allowed: frozenset[str]) -> list[int]:
+    """The lines of `source` that name a MAF client other than the `allowed` ones."""
+    lines: list[int] = []
+    for node in ast.walk(ast.parse(source)):
+        name = node.id if isinstance(node, ast.Name) else getattr(node, "attr", None)
+        if name in CLIENTS - allowed:
+            lines.append(node.lineno)  # type: ignore[attr-defined]
+    return lines
+
 
 def imported(path: Path) -> list[str]:
     names: list[str] = []
@@ -45,11 +59,22 @@ def test_a_maf_client_is_built_only_by_the_gateway() -> None:
     for path in MAF.glob("*.py"):
         if path.name == "gateway.py":
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
-            name = node.id if isinstance(node, ast.Name) else getattr(node, "attr", None)
-            if name in CLIENTS:
-                offenders.append(f"{path.name}:{node.lineno}")  # type: ignore[attr-defined]
+        allowed = ALLOWED_IN.get(path.name, frozenset())
+        offenders += [f"{path.name}:{line}" for line in client_lines(path.read_text(), allowed)]
     assert offenders == []
+
+
+def test_only_scripted_py_has_an_allowance() -> None:
+    """The scripted model may name the base chat client and nothing else; no other file may."""
+    assert {"scripted.py": frozenset({"BaseChatClient"})} == ALLOWED_IN
+
+
+def test_the_checker_flags_a_provider_client_in_scripted_py() -> None:
+    allowed = ALLOWED_IN["scripted.py"]
+    assert client_lines("class A(BaseChatClient[Any]): ...", allowed) == []
+    assert client_lines("x = AnthropicClient(model='m')", allowed) == [1]
+    assert client_lines("from agent_framework.openai import OpenAIChatClient", allowed) == []
+    assert client_lines("y = module.OpenAIChatClient()", allowed) == [1]
 
 
 def test_the_maf_adapter_imports_no_langchain() -> None:

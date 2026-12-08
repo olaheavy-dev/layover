@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
+from datetime import timedelta
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
-from sqlalchemy import delete
+from sqlalchemy import delete, func
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -212,3 +214,64 @@ async def test_a_reply_is_found_by_its_message_id_not_its_position(
     assert trip is not None
     assert [m.text for m in trip.messages].count("Reply to A") == 1
     assert "Reply to A again" not in [m.text for m in trip.messages]
+
+
+async def test_find_retried_trip_matches_id_text_first_message_and_window(
+    db_session: AsyncSession,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.trips.store import find_retried_trip
+
+    first_id, second_id = str(uuid.uuid4()), str(uuid.uuid4())
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "June please", [], first_id)
+    await append_message(db_session, trip_id, "traveller", "second", [], second_id)
+    await db_session.commit()
+    now = datetime.now(UTC)
+    assert await find_retried_trip(db_session, first_id, "June please", now) == trip_id
+    assert await find_retried_trip(db_session, first_id, "July please", now) is None
+    assert await find_retried_trip(db_session, second_id, "second", now) is None  # seq 2
+    later = now + timedelta(minutes=15, seconds=1)
+    # Working: 15 min + 1 s is 1 s past the 15-minute window, so there is no match.
+    # Source: RETRY_WINDOW (15 minutes), the agent's call of 7 Dec 2026 in docs/decisions/README.md
+    # and "Why both the text and the time window" in the E1 design.
+    assert await find_retried_trip(db_session, first_id, "June please", later) is None
+
+
+async def test_find_retried_trip_uses_the_database_clock_when_no_time_is_given(
+    db_session: AsyncSession,
+) -> None:
+    """The window compares `created_at` (the database's clock) with the database's own `now()`,
+    never the app's clock (two hosts can disagree). Expected failure before the fix: `now` was
+    required, so a call without it raised TypeError."""
+    from sqlalchemy import update
+
+    from app.trips.models import TripMessage
+    from app.trips.store import find_retried_trip
+
+    message_id = str(uuid.uuid4())
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "June please", [], message_id)
+    await db_session.commit()
+    assert await find_retried_trip(db_session, message_id, "June please") == trip_id
+    # Working: a message saved 16 minutes ago is 1 minute past the 15-minute window.
+    # Source: RETRY_WINDOW and the register line of 7 Dec 2026 (docs/decisions/README.md).
+    await db_session.execute(
+        update(TripMessage)
+        .where(TripMessage.client_message_id == message_id)
+        .values(created_at=func.now() - timedelta(minutes=16))
+    )
+    await db_session.commit()
+    assert await find_retried_trip(db_session, message_id, "June please") is None
+
+
+async def test_find_retried_trip_ignores_an_id_that_is_not_a_uuid(
+    db_session: AsyncSession,
+) -> None:
+    from app.trips.store import find_retried_trip
+
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "June please", [], "m-1")
+    await db_session.commit()
+    assert await find_retried_trip(db_session, "m-1", "June please") is None

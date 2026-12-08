@@ -144,12 +144,17 @@ async def run_chat(
     run_id: str,
     *,
     new_id: str | None = None,
+    rejoin: bool = False,
 ) -> AsyncIterator[ChatEvent]:
     """Run one message. `trip_id` is None for a first message (`POST /v1/chat`), whose trip, if
     kept, gets `new_id` (made here when not given). The route has already checked that an
-    existing trip exists, and holds the trip's run lease."""
+    existing trip exists, and holds the trip's run lease. `rejoin` marks a retried first message
+    that found its trip (#178): the run goes on that trip and sends `trip_created` again, so the
+    website learns the ID."""
     thread_id = trip_id or new_id or new_trip_id()
     yield RunStarted(thread_id=thread_id, run_id=run_id)
+    if rejoin:
+        yield TripCreated(name="trip_created", value=TripCreatedValue(trip_id=thread_id))
     created = False
     try:
         stored: StoredTrip | None = None

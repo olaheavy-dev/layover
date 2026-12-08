@@ -4,28 +4,36 @@ tests/agents/). Real database, real routes, real graph."""
 
 from __future__ import annotations
 
+import asyncio
+import time
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import TypeAdapter
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
 from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Team
+from app.api.chat import Hold, _agent_stream
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
+from app.chat.first_lock import FirstMessageLock, take_first_message_lock
 from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
+from app.chat.runs import RunInProgress, acquire_run
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
+    ChatInput,
     TextMessageContent,
     TextMessageEnd,
     TextMessageStart,
@@ -37,7 +45,7 @@ from app.settings import Settings
 from app.tools.airports import Found, find_departure
 from app.tools.query_check import WebSearch
 from app.tools.search_query import PlaceAsk, SearchQuery
-from app.trips.models import Trip
+from app.trips.models import Trip, TripMessage
 from app.trips.store import append_message, create_trip, save_brief
 
 pytestmark = pytest.mark.anyio
@@ -82,6 +90,16 @@ class Scripted:
 
 def use(app: FastAPI, script: Scripted) -> None:
     app.state.team = script.team()
+
+
+# Canonical UUIDs, like the website's `crypto.randomUUID()`: only these can rejoin (#178).
+UUID_1 = "3f2a1c10-0000-4000-8000-000000000001"
+UUID_2 = "3f2a1c10-0000-4000-8000-000000000002"
+UUID_3 = "3f2a1c10-0000-4000-8000-000000000003"
+UUID_4 = "3f2a1c10-0000-4000-8000-000000000004"
+UUID_5 = "3f2a1c10-0000-4000-8000-000000000005"
+UUID_6 = "3f2a1c10-0000-4000-8000-000000000006"
+UUID_7 = "3f2a1c10-0000-4000-8000-000000000007"
 
 
 def body(text: str, message_id: str = "m-1") -> dict[str, Any]:
@@ -623,3 +641,366 @@ async def test_without_a_tavily_key_web_questions_get_i_cant_help(
     run error that every Try again would repeat (and pay a classifier call for)."""
     assert settings.tavily_api_key is None
     assert app.state.team.search is None
+
+
+# ---- #178: a retried first message rejoins its trip ----------------------------------------
+
+
+def trip_ids(events: list[Any]) -> list[str]:
+    return [e.value.trip_id for e in events if e.type == "CUSTOM" and e.name == "trip_created"]
+
+
+async def test_same_first_message_twice_gives_one_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    use(app, Scripted("plan_trip"))
+    before = await trips(db_session)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_1))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", UUID_1))).text)
+    assert len(trip_ids(first)) == 1
+    assert trip_ids(again) == trip_ids(first)  # the website learns the ID again
+    assert await trips(db_session) - before == 1
+
+
+async def test_same_id_other_text_gives_a_new_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    use(app, Scripted("plan_trip"))
+    before = await trips(db_session)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_2))).text)
+    other = parse((await db_client.post("/v1/chat", json=body("July please", UUID_2))).text)
+    assert trip_ids(other) != trip_ids(first)
+    assert await trips(db_session) - before == 2
+
+
+async def test_same_pair_after_15_minutes_gives_a_new_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    use(app, Scripted("plan_trip"))
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_3))).text)
+    await db_session.execute(
+        update(TripMessage)
+        .where(TripMessage.client_message_id == UUID_3)
+        .values(created_at=datetime.now(UTC) - timedelta(minutes=16))
+    )
+    await db_session.commit()
+    again = parse((await db_client.post("/v1/chat", json=body("June please", UUID_3))).text)
+    assert trip_ids(again) != trip_ids(first)
+
+
+async def test_a_non_uuid_message_id_never_rejoins(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Rejoining trusts the message ID to be random, so only a canonical UUID (what the website's
+    `crypto.randomUUID()` makes) can rejoin. Expected failure before the fix: the second post
+    rejoined the first trip, so there was one trip, not two."""
+    use(app, Scripted("plan_trip"))
+    before = await trips(db_session)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", "m-1"))).text)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", "m-1"))).text)
+    assert trip_ids(again) != trip_ids(first)
+    assert await trips(db_session) - before == 2
+
+
+async def test_a_later_message_with_that_id_does_not_match(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Only a trip's first message (seq 1) can be rejoined."""
+    use(app, Scripted("plan_trip"))
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "hello", [], "other-1")
+    await append_message(db_session, trip_id, "traveller", "June please", [], UUID_4)
+    await db_session.commit()
+    events = parse((await db_client.post("/v1/chat", json=body("June please", UUID_4))).text)
+    assert trip_ids(events)
+    assert trip_ids(events) != [trip_id]
+
+
+async def test_retried_declined_message_creates_no_trip(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    script = Scripted("not_travel")
+    use(app, script)
+    before = await trips(db_session)
+    for _ in range(2):
+        events = parse((await db_client.post("/v1/chat", json=body("Shares?", "declined-1"))).text)
+        assert not trip_ids(events)
+    assert script.calls == ["classify", "classify"]  # classified again, as before
+    assert await trips(db_session) == before
+
+
+async def test_retry_after_the_reply_was_saved_replays_it_with_no_model_call(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    first = parse((await db_client.post("/v1/chat", json=body("June please", UUID_5))).text)
+    calls = list(script.calls)
+    again = parse((await db_client.post("/v1/chat", json=body("June please", UUID_5))).text)
+    assert script.calls == calls  # no classifier or brief call on the retry
+    assert trip_ids(again) == trip_ids(first)
+    assert said(again) == said(first)
+    assert again[-1].type == "RUN_FINISHED"
+
+
+async def test_retry_during_the_first_run_waits_then_joins(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    gate, entered = asyncio.Event(), asyncio.Event()
+    team: Team = script.team()
+    inner = team.classify
+
+    async def slow(text: str, history: Sequence[TurnSummary]) -> Classified:
+        entered.set()
+        await gate.wait()
+        return await inner(text, history)
+
+    app.state.team = replace(team, classify=slow)
+    before = await trips(db_session)
+
+    async def post() -> httpx.Response:
+        return await db_client.post("/v1/chat", json=body("June please", UUID_6))
+
+    first = asyncio.create_task(post())
+    with anyio.fail_after(5):  # a broken lock fails fast instead of hanging
+        await entered.wait()
+    retry = asyncio.create_task(post())
+    await asyncio.sleep(0.3)
+    assert not retry.done()  # waiting for the first run's lock
+    gate.set()
+    first_events = parse((await first).text)
+    retry_events = parse((await retry).text)
+    assert trip_ids(retry_events) == trip_ids(first_events) != []
+    assert await trips(db_session) - before == 1
+
+
+async def test_retry_past_ten_seconds_gets_busy(
+    app: FastAPI,
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.3)
+    script = Scripted("plan_trip", Extracted(when="June"))
+    use(app, script)
+    gate, entered = asyncio.Event(), asyncio.Event()
+    team: Team = script.team()
+    inner = team.classify
+
+    async def slow(text: str, history: Sequence[TurnSummary]) -> Classified:
+        entered.set()
+        await gate.wait()
+        return await inner(text, history)
+
+    app.state.team = replace(team, classify=slow)
+    before = await trips(db_session)
+
+    async def post() -> httpx.Response:
+        return await db_client.post("/v1/chat", json=body("June please", UUID_7))
+
+    first = asyncio.create_task(post())
+    with anyio.fail_after(5):  # a broken lock fails fast instead of hanging
+        await entered.wait()
+    with anyio.fail_after(5):
+        busy = await post()
+    assert busy.status_code == 409
+    assert busy.json()["detail"] == "This trip already has a run in progress."
+    gate.set()
+    await first
+    assert await trips(db_session) - before == 1
+
+
+# ---- #178: the first-message lock is always let go ------------------------------------------
+
+
+async def a_retry_gets_in_at_once(
+    db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, message_id: str
+) -> None:
+    """A second first message with this ID takes the lock without waiting (the wait is cut to 1 s
+    here, so a leaked lock fails fast with the busy answer)."""
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 1.0)
+    started = time.monotonic()
+    retry = await asyncio.wait_for(
+        db_client.post("/v1/chat", json=body("June please", message_id)), 5
+    )
+    assert retry.status_code == 200
+    assert time.monotonic() - started < 0.9
+
+
+async def test_the_lock_is_free_after_a_run_that_ends_in_run_error(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("model down")
+    use(app, script)
+    events = parse((await db_client.post("/v1/chat", json=body("June please", "free-a"))).text)
+    assert events[-1].type == "RUN_ERROR"
+    await a_retry_gets_in_at_once(db_client, monkeypatch, "free-a")
+
+
+async def test_the_lock_is_free_after_an_exception_in_the_run(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("broken")
+        yield  # pragma: no cover  (makes this an async generator)
+
+    monkeypatch.setattr("app.api.chat.run_chat", broken)
+    with pytest.raises(RuntimeError):
+        await db_client.post("/v1/chat", json=body("June please", "free-b"))
+    monkeypatch.undo()
+    use(app, Scripted("plan_trip"))
+    await a_retry_gets_in_at_once(db_client, monkeypatch, "free-b")
+
+
+async def test_the_lock_is_free_after_the_request_is_cancelled_mid_run(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A client that goes away while the model is working makes the server cancel the stream's
+    anyio scope. The route's stream is driven here inside such a scope: anyio cancellation is
+    level-triggered, so every await in the stream's `finally` is cancelled again unless the lock's
+    release is shielded."""
+    script = Scripted("plan_trip", Extracted(when="June"))
+    gate, entered = asyncio.Event(), asyncio.Event()
+    team: Team = script.team()
+    inner = team.classify
+
+    async def slow(text: str, history: Sequence[TurnSummary]) -> Classified:
+        entered.set()
+        await gate.wait()
+        return await inner(text, history)
+
+    app.state.team = replace(team, classify=slow)
+    request = SimpleNamespace(app=app)
+    lock = await take_first_message_lock(app.state.engine, "free-c")
+    hold = Hold(acquire_run("free-c-trip"), lock)
+    unlocked: list[bool] = []
+    execute = AsyncConnection.execute
+
+    async def watched(self: AsyncConnection, statement: Any, *args: Any, **kwargs: Any) -> Any:
+        result = await execute(self, statement, *args, **kwargs)
+        if "pg_advisory_unlock" in str(statement):
+            unlocked.append(True)  # the unlock ran to the end
+        return result
+
+    monkeypatch.setattr(AsyncConnection, "execute", watched)
+    stream = _agent_stream(
+        request,  # type: ignore[arg-type]
+        hold,
+        None,
+        ChatInput.model_validate(body("June please", "free-c")),
+        "free-c-trip",
+    )
+    scope = anyio.CancelScope()
+
+    async def drive() -> None:
+        with scope:
+            async for _ in stream:
+                pass
+
+    task = asyncio.create_task(drive())
+    with anyio.fail_after(5):  # a broken lock fails fast instead of hanging
+        await entered.wait()
+    scope.cancel()
+    await task
+    assert unlocked == [True]  # the unlock ran to the end, not cancelled with the stream
+    app.state.team = team
+    await a_retry_gets_in_at_once(db_client, monkeypatch, "free-c")
+
+
+async def test_a_hanging_unlock_is_given_up_and_the_connection_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A half-open socket can leave `pg_advisory_unlock` waiting for ever: release must return
+    within its bound, and the connection must still be invalidated and closed."""
+    monkeypatch.setattr("app.chat.first_lock.UNLOCK_SECONDS", 0.2)
+    steps: list[str] = []
+
+    class Hanging:
+        async def execute(self, *args: Any, **kwargs: Any) -> None:
+            await asyncio.Event().wait()
+
+        async def invalidate(self) -> None:
+            steps.append("invalidate")
+
+        async def close(self) -> None:
+            steps.append("close")
+
+    lock = FirstMessageLock(Hanging(), 1)  # type: ignore[arg-type]
+    with anyio.fail_after(3):
+        await lock.release()
+    assert steps == ["invalidate", "close"]
+
+
+async def test_the_connection_is_closed_even_if_invalidating_it_fails() -> None:
+    steps: list[str] = []
+
+    class Failing:
+        async def execute(self, *args: Any, **kwargs: Any) -> None:
+            return None
+
+        async def invalidate(self) -> None:
+            steps.append("invalidate")
+            raise RuntimeError("invalidate failed")
+
+        async def close(self) -> None:
+            steps.append("close")
+
+    lock = FirstMessageLock(Failing(), 1)  # type: ignore[arg-type]
+    with anyio.fail_after(3):
+        await lock.release()  # must not raise
+    assert steps == ["invalidate", "close"]
+
+
+class _BusyConn:
+    """A fake lock connection that never gets the lock, for the acquire path's clean-up."""
+
+    def __init__(self, steps: list[str], invalidate: str) -> None:
+        self.steps = steps
+        self.mode = invalidate
+
+    async def execution_options(self, **kwargs: Any) -> _BusyConn:
+        return self
+
+    async def scalar(self, *args: Any, **kwargs: Any) -> bool:
+        return False
+
+    async def invalidate(self) -> None:
+        self.steps.append("invalidate")
+        if self.mode == "raise":
+            raise RuntimeError("invalidate failed")
+        if self.mode == "hang":
+            await asyncio.Event().wait()
+
+    async def close(self) -> None:
+        self.steps.append("close")
+
+
+def _busy_engine(steps: list[str], invalidate: str) -> Any:
+    async def connect() -> _BusyConn:
+        return _BusyConn(steps, invalidate)
+
+    return SimpleNamespace(connect=connect)
+
+
+async def test_a_failed_invalidate_while_taking_the_lock_still_closes_and_reports_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.0)
+    steps: list[str] = []
+    with anyio.fail_after(3), pytest.raises(RunInProgress):
+        await take_first_message_lock(_busy_engine(steps, "raise"), "busy-raise")
+    assert steps == ["invalidate", "close"]
+
+
+async def test_a_hanging_invalidate_while_taking_the_lock_is_given_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr("app.chat.first_lock.UNLOCK_SECONDS", 0.2)
+    steps: list[str] = []
+    with anyio.fail_after(3), pytest.raises(RunInProgress):
+        await take_first_message_lock(_busy_engine(steps, "hang"), "busy-hang")
+    assert steps == ["invalidate", "close"]
