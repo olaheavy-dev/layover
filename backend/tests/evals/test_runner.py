@@ -603,27 +603,59 @@ async def test_a_monthly_refusal_is_counted_too() -> None:
     assert driver.refusals == 1
 
 
-async def test_a_trial_trip_that_ended_in_an_error_stops_with_the_reason() -> None:
+def errored_run(job: Job, calls: int = 2) -> TripRun:
+    """A trip that sent every opening message of its script, then ended in RUN_ERROR."""
     from app.contract.chat import RunError
+
+    done = run_of(job, calls=calls)
+    record = RunRecord(
+        events=[RunError(message="x", code="run_failed")],
+        trip=None,
+        queries=[],
+        llm_calls=done.record.llm_calls,
+        sent=done.record.sent,
+    )
+    return TripRun(record, 1.0)
+
+
+async def test_an_errored_trial_trip_still_gives_the_estimate() -> None:
+    """The baseline can end a trip in an error (for example, the model gives the `brief` outcome
+    without calling `update_brief`). That is a result to score, and its calls were measured, so the
+    trial goes on.
+    Working: two_cases() is 2 cases x 3 runs x 1 model x 2 designs = 12 jobs of 1 message each.
+    Each trial trip makes 2 calls at 1000 micro-USD = 2000 for 1 message sent. Per pass: 6 messages
+    x 2000 = 12000; 2 passes (team, baseline) = 24000 micro-USD, which prints as $0.0240.
+    Source: run_of() and FakeDriver's cost (1000) above; measured_micro()'s rule, per message sent.
+    """
 
     class Errors(FakeDriver):
         async def __call__(self, job: Job) -> TripRun:
             self.jobs.append(job)
-            done = run_of(job)  # sends every message of its script, so only the error differs
-            record = RunRecord(
-                events=[RunError(message="x", code="run_failed")],
-                trip=None,
-                queries=[],
-                llm_calls=done.record.llm_calls,
-                sent=done.record.sent,
-            )
-            return TripRun(record, 1.0)
+            return errored_run(job)
 
     driver = Errors()
-    outcome, _ = await go(two_cases(), driver)
-    assert "ended in an error" in outcome.note
+    outcome, lines = await go(two_cases(), driver)
+    assert outcome.status == "complete"
+    assert len(outcome.results) == 12
+    assert all(r.errored for r in outcome.results)
+    assert any("Measured estimate: $0.0240" in line for line in lines)
+    assert any("ended in an error" in line and "still counts" in line for line in lines)
+
+
+async def test_a_trial_trip_with_no_model_call_stops_with_the_reason() -> None:
+    """No call was measured, so there is no cost to estimate from: nothing more runs."""
+
+    class NoCalls(FakeDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            self.jobs.append(job)
+            return errored_run(job, calls=0)
+
+    driver = NoCalls()
+    outcome, lines = await go(two_cases(), driver)
     assert len(driver.jobs) == 1
     assert outcome.status == "not run"
+    assert "made no model call" in outcome.note
+    assert any("nothing more was run" in line for line in lines)
 
 
 async def test_the_month_is_read_again_after_the_trial() -> None:

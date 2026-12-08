@@ -272,13 +272,22 @@ async def run_step2(
                 outcome.note = "refused in the trial"
                 return outcome
             outcome.trial.append(result)
-            if result.errored or result.sent < len(job.script.messages):
-                what = "ended in an error" if result.errored else "sent too few messages"
+            # An error is a result to score (the baseline can end a trip in one), and the
+            # estimate is per message actually sent, so an errored trip still measures its cost.
+            # It can't when no call was made, or when the opening messages weren't all sent.
+            stop = None
+            if result.calls == 0:
+                stop = "made no model call"
+            elif result.sent < len(job.script.messages):
+                stop = "sent too few messages"
+            if stop is not None:
                 outcome.note = (
-                    f"a trial trip {what} ({job.label()}): its cost can't give an estimate"
+                    f"a trial trip {stop} ({job.label()}): its cost can't give an estimate"
                 )
                 out(f"{outcome.note}: nothing more was run.")
                 return outcome
+            if result.errored:
+                out(f"A trial trip ended in an error ({job.label()}): its cost still counts.")
         estimate = measured_micro(outcome.trial, plan.jobs)
         spent = await month_spent()
         out(
