@@ -361,6 +361,14 @@ def _passes(results: Sequence[JobResult], case_id: str, design: str, model: str)
     return f"{passed}/{len(done)}"
 
 
+# One fixed line under the cost tables: the two designs do not read the same text.
+TOKENS_NOTE = (
+    "Note: the baseline's web search results go back into its model's context (through the MCP "
+    "tool result), so its input tokens on web cases include them. The team's search step shows "
+    "no result text to a model."
+)
+
+
 def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str) -> str:
     plan = outcome.plan
     lines = [
@@ -416,7 +424,7 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
                 f"{round(sum(r.output_tokens for r in rs) / len(rs))} | "
                 f"{usd(sum(r.cost_micro for r in rs))} |"
             )
-    lines += ["", "## Why runs failed", ""]
+    lines += ["", TOKENS_NOTE, "", "## Why runs failed", ""]
     failures: Counter[tuple[str, str, str, str, str]] = Counter(
         (r.job.model, r.job.design, r.job.case_id, r.job.script_name, r.reason)
         for r in outcome.results

@@ -29,6 +29,7 @@ from app.evals.checks import CheckResult, RunRecord
 from app.evals.step2 import (
     HAIKU,
     SONNET,
+    TOKENS_NOTE,
     Job,
     JobResult,
     Step2Outcome,
@@ -236,6 +237,19 @@ def test_report_numbers_come_from_results() -> None:
     assert "Model calls: 24" in text
     assert "Total cost: $0.0480" in text
     assert "Status: complete" in text
+
+
+def test_the_report_says_baseline_input_tokens_include_web_search_results() -> None:
+    """One fixed line under the cost tables (task 1 review, M3): the baseline reads its search
+    results through the MCP tool result, the team's search step shows none to a model."""
+    plan = two_cases()
+    results = [JobResult(j, True, "", 1.0, 100, 10, 0, 2) for j in plan.jobs]
+    outcome = Step2Outcome(plan=plan, results=results, trial=[], missing=[], status="complete")
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert text.count(TOKENS_NOTE) == 1
+    assert (
+        text.index("| baseline | 6 |") < text.index(TOKENS_NOTE) < text.index("## Why runs failed")
+    )
 
 
 def test_the_report_says_why_runs_failed() -> None:
