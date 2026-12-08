@@ -36,11 +36,11 @@ SONNET = "claude-sonnet-5-5"
 DESIGNS: tuple[str, ...] = ("team", "baseline")
 RUNS_PER_CASE = 3  # owner, 7 Dec 2026: "3 runs each (Recommended)"
 
-# Assumptions for the upper bound before the trial, replaced by measured tokens after it: how many
-# model calls one traveller message may make (the team's classifier and brief agent, or the
-# baseline's agent and its tool rounds), and how many prompt tokens one call may send.
-CALLS_PER_MESSAGE_BOUND = 6
-PROMPT_TOKENS_BOUND = 8_000
+# Assumption for the estimate before the trial (replaced by measured tokens after it): how many
+# prompt tokens one call sends. The number of calls per message is the gateway's own limit,
+# `Settings.agent_max_model_calls`, which it enforces. This is an estimate, not a bound: the
+# gateway's monthly check is the hard stop.
+PROMPT_TOKENS_ESTIMATE = 8_000
 
 Status = Literal["complete", "partial", "not run"]
 Driver = Callable[["Job"], Awaitable["TripRun"]]
@@ -83,6 +83,8 @@ class JobResult:
     output_tokens: int
     cost_micro: int
     calls: int
+    sent: int = 0  # the traveller messages actually sent
+    errored: bool = False  # the run ended in an error event
 
 
 @dataclass(frozen=True)
@@ -127,19 +129,22 @@ class Step2Outcome:
     missing: list[Job]
     status: Status
     note: str = ""
-    extra: dict[str, str] = field(default_factory=dict)
+    refused: list[JobResult] = field(default_factory=list)  # the refused trip: counted, not scored
+    spent_before_micro: int = 0  # the month's spend when the run started (the `spent=` given)
+    limit_micro: int = 0
+    needed_limit_micro: int | None = None  # the limit at which the full set would fit
 
     @property
     def trips_run(self) -> int:
-        return len(self.results) + len(self.trial)
+        return len(self.results) + len(self.trial) + len(self.refused)
 
     @property
     def model_calls(self) -> int:
-        return sum(r.calls for r in (*self.results, *self.trial))
+        return sum(r.calls for r in (*self.results, *self.trial, *self.refused))
 
     @property
     def cost_micro(self) -> int:
-        return sum(r.cost_micro for r in (*self.results, *self.trial))
+        return sum(r.cost_micro for r in (*self.results, *self.trial, *self.refused))
 
 
 def build_plan(
@@ -172,24 +177,31 @@ def usd(micro: int) -> str:
     return f"${Decimal(micro) / MICRO_USD:.4f}"
 
 
-def upper_bound_micro(jobs: Sequence[Job], max_tokens: int) -> int:
-    """Before any measurement: each message makes at most `CALLS_PER_MESSAGE_BOUND` calls, each
-    reserving the gateway's ceiling for a prompt of `PROMPT_TOKENS_BOUND` tokens and `max_tokens`
-    of output, at the model's price in app/llm/prices.py."""
+def usd_up(micro: int) -> str:
+    """Dollars rounded UP to the next 0.0001, so a limit printed with it always fits the figure."""
+    ten_thousandths = -(-micro // 100)
+    return f"${Decimal(ten_thousandths) / 10_000:.4f}"
+
+
+def estimate_before_trial_micro(jobs: Sequence[Job], max_tokens: int, max_calls: int) -> int:
+    """Before any measurement: each message makes up to `max_calls` calls (the gateway's own
+    limit, `agent_max_model_calls`), each reserving the gateway's ceiling for a prompt of
+    `PROMPT_TOKENS_ESTIMATE` tokens and `max_tokens` of output, at the price in app/llm/prices.py.
+    An estimate, not a bound: the prompt size is assumed."""
     return sum(
         j.messages
-        * CALLS_PER_MESSAGE_BOUND
-        * ceiling(PRICES[f"anthropic:{j.model}"], PROMPT_TOKENS_BOUND, max_tokens)
+        * max_calls
+        * ceiling(PRICES[f"anthropic:{j.model}"], PROMPT_TOKENS_ESTIMATE, max_tokens)
         for j in jobs
     )
 
 
 def measured_micro(trial: Sequence[JobResult], jobs: Sequence[Job]) -> int:
-    """The full set's cost from the trial: each pass's measured cost per traveller message, times
-    the messages that pass will send (rounded up)."""
+    """The full set's cost from the trial: each pass's measured cost per traveller message actually
+    sent, times the most messages that pass can send (rounded up)."""
     total = 0
     for t in trial:
-        sent = max(len(t.job.script.messages) + len(t.job.script.answers), 1)
+        sent = max(t.sent, 1)
         pass_messages = sum(
             j.messages for j in jobs if (j.model, j.design) == (t.job.model, t.job.design)
         )
@@ -213,6 +225,8 @@ def _result(job: Job, run: TripRun, check: Check) -> JobResult:
         output_tokens=sum(int(r.get("output_tokens") or 0) for r in rows),
         cost_micro=sum(int(r.get("cost_micro_usd") or 0) for r in rows),
         calls=len(rows),
+        sent=len(run.record.sent),
+        errored=_errored(run),
     )
 
 
@@ -223,50 +237,91 @@ async def run_step2(
     month_spent: MonthSpent,
     cap_micro: int,
     max_tokens: int,
+    max_calls: int = 13,
     out: Callable[[str], None] = print,
     checks: Mapping[str, Check] = CHECKS,
 ) -> Step2Outcome:
     out(plan.size_line())
     trial_jobs = plan.trial_jobs()
-    bound = upper_bound_micro(plan.jobs, max_tokens)
-    out(f"Estimate before the trial (upper bound, not measured): {usd(bound)}")
+    bound = estimate_before_trial_micro(plan.jobs, max_tokens, max_calls)
+    out(f"Estimate before the trial (assumed prompt size, not measured): {usd(bound)}")
     spent = await month_spent()
     out(f"Month so far: {usd(spent)} of {usd(cap_micro)}")
-    trial_bound = upper_bound_micro(trial_jobs, max_tokens)
+    outcome = Step2Outcome(
+        plan, [], [], list(plan.jobs), "not run", spent_before_micro=spent, limit_micro=cap_micro
+    )
+    trial_bound = estimate_before_trial_micro(trial_jobs, max_tokens, max_calls)
     if spent + trial_bound > cap_micro:
-        out(f"The trial's upper bound ({usd(trial_bound)}) passes the month: nothing was run.")
-        return Step2Outcome(plan, [], [], list(plan.jobs), "not run", "the trial does not fit")
-
-    trial: list[JobResult] = []
-    for job in trial_jobs:
-        run = await driver(job)
-        trial.append(_result(job, run, checks[job.case_id]))
-        if run.refused:
-            out("A call was refused during the trial: nothing more was run.")
-            return Step2Outcome(plan, [], trial, list(plan.jobs), "not run", "refused in the trial")
-    estimate = measured_micro(trial, plan.jobs)
-    spent = await month_spent()
-    out(f"Trial: {usd(sum(t.cost_micro for t in trial))}. Measured estimate: {usd(estimate)}")
-    if spent + estimate > cap_micro:
+        out(f"The trial's estimate ({usd(trial_bound)}) passes the month: nothing was run.")
+        outcome.note = "the trial does not fit"
+        return outcome
+    index = 0
+    try:
+        for job in trial_jobs:
+            run = await driver(job)
+            result = _result(job, run, checks[job.case_id])
+            if run.refused:
+                outcome.refused.append(result)
+                out("A call was refused during the trial: nothing more was run.")
+                outcome.note = "refused in the trial"
+                return outcome
+            outcome.trial.append(result)
+            if result.errored or result.sent < len(job.script.messages):
+                what = "ended in an error" if result.errored else "sent too few messages"
+                outcome.note = (
+                    f"a trial trip {what} ({job.label()}): its cost can't give an estimate"
+                )
+                out(f"{outcome.note}: nothing more was run.")
+                return outcome
+        estimate = measured_micro(outcome.trial, plan.jobs)
+        spent = await month_spent()
         out(
-            f"The estimate ({usd(estimate)}) plus the month ({usd(spent)}) passes "
-            f"{usd(cap_micro)}: nothing more was run."
+            f"Trial: {usd(sum(t.cost_micro for t in outcome.trial))}. "
+            f"Measured estimate: {usd(estimate)}"
         )
-        return Step2Outcome(
-            plan, [], trial, list(plan.jobs), "not run", "the estimate does not fit"
-        )
+        if spent + estimate > cap_micro:
+            outcome.needed_limit_micro = spent + estimate
+            outcome.note = "the estimate does not fit"
+            out(
+                f"The estimate ({usd(estimate)}) plus the month ({usd(spent)}) passes "
+                f"{usd(cap_micro)}: nothing more was run. A monthly limit of "
+                f"{usd_up(spent + estimate)} would fit; the owner decides whether to raise it "
+                "(--monthly-limit-usd)."
+            )
+            return outcome
 
-    results: list[JobResult] = []
-    for index, job in enumerate(plan.jobs):
-        run = await driver(job)
-        if not run.refused and _errored(run) and await month_spent() >= cap_micro:
-            # The gateway's own reservation refused the call that would cross the line.
-            run = TripRun(run.record, run.seconds, refused=True)
-        if run.refused:
-            out(f"A call was refused: the report is partial ({len(plan.jobs) - index} not run).")
-            return Step2Outcome(plan, results, trial, plan.jobs[index:], "partial", "refused")
-        results.append(_result(job, run, checks[job.case_id]))
-    return Step2Outcome(plan, results, trial, [], "complete")
+        for index, job in enumerate(plan.jobs):
+            run = await driver(job)
+            result = _result(job, run, checks[job.case_id])
+            if run.refused:
+                out(
+                    f"A call was refused: the report is partial ({len(plan.jobs) - index} not run)."
+                )
+                outcome.refused.append(result)
+                outcome.missing = plan.jobs[index:]
+                outcome.status = "partial"
+                outcome.note = "refused"
+                return outcome
+            outcome.results.append(result)
+        outcome.missing = []
+        outcome.status = "complete"
+        return outcome
+    except (Exception, KeyboardInterrupt) as error:
+        # Any failure ends as a partial report with what was done: never lose the record.
+        outcome.note = f"stopped by {type(error).__name__}"
+        outcome.status = "partial" if outcome.results else "not run"
+        outcome.missing = plan.jobs[len(outcome.results) :]
+        out(f"The run stopped ({type(error).__name__}): the report holds what was done.")
+        return outcome
+    finally:
+        try:
+            out(f"Month so far, as the gateway sees it: {usd(await month_spent())}")
+        except Exception:
+            out("Month so far: not read")
+        out(
+            f"Cost of this run so far: {usd(outcome.cost_micro)} "
+            f"({outcome.trips_run} trips, {outcome.model_calls} model calls)"
+        )
 
 
 def _passes(results: Sequence[JobResult], case_id: str, design: str, model: str) -> str:
@@ -296,14 +351,22 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
         f"Date: {date}",
         f"HEAD when run: {commit}",
         f"Command: `{command}`",
+        f"Monthly limit used: {usd(outcome.limit_micro)}",
+        f"Month's spend before this run (as given): {usd(outcome.spent_before_micro)}",
         "",
         plan.size_line(),
-        f"Trips run: {outcome.trips_run} (including the trial: {len(outcome.trial)})",
+        f"Trips run: {outcome.trips_run}",
+        f"The trial's {len(outcome.trial)} trips and {len(outcome.refused)} refused trips count "
+        "toward the trips, calls and cost but are not scored.",
         f"Model calls: {outcome.model_calls}",
         f"Total cost: {usd(outcome.cost_micro)}",
     ]
     if outcome.note:
         lines.append(f"Note: {outcome.note}")
+    if outcome.needed_limit_micro is not None:
+        lines.append(
+            f"A monthly limit of {usd_up(outcome.needed_limit_micro)} would fit the full set."
+        )
     case_ids = sorted({j.case_id for j in plan.jobs})
     for model in plan.models:
         lines += [
@@ -352,14 +415,16 @@ def load_plan(travellers: Path, case_ids: Sequence[str]) -> Plan:
     return build_plan(scripts)
 
 
-def print_dry_run(plan: Plan, *, already_spent_micro: int, cap_micro: int, max_tokens: int) -> None:
+def print_dry_run(
+    plan: Plan, *, already_spent_micro: int, cap_micro: int, max_tokens: int, max_calls: int
+) -> None:
     """The size and the estimate, and no call."""
     print(plan.size_line())
     print(
-        "Estimate before the trial (upper bound, not measured): "
-        f"{usd(upper_bound_micro(plan.jobs, max_tokens))} "
-        f"({CALLS_PER_MESSAGE_BOUND} calls per message at most, each reserving the gateway's "
-        f"ceiling for {PROMPT_TOKENS_BOUND} prompt tokens and {max_tokens} output tokens, "
+        "Estimate before the trial (assumed prompt size, not measured): "
+        f"{usd(estimate_before_trial_micro(plan.jobs, max_tokens, max_calls))} "
+        f"(up to {max_calls} calls per message, the gateway's own limit, each reserving the "
+        f"ceiling for {PROMPT_TOKENS_ESTIMATE} prompt tokens and {max_tokens} output tokens, "
         "at the prices in app/llm/prices.py)"
     )
     print(f"Month so far: {usd(already_spent_micro)} of {usd(cap_micro)} (as given, not measured)")
@@ -372,6 +437,7 @@ async def run_real(
     already_spent_micro: int,
     cap_usd: Decimal,
     max_tokens: int,
+    max_calls: int,
     command: str,
 ) -> tuple[int, str]:
     import os
@@ -388,18 +454,24 @@ async def run_real(
     with throwaway_database() as url:
         driver = RealDriver(url, SCRIPTED_SEARCH, cap_usd)
         try:
-
-            async def month_spent() -> int:
-                return already_spent_micro + await driver.month_spent()
-
+            # The database starts empty: one row for the month so far, so the gateway's monthly
+            # check, the runner's gates and the report all see the same total.
+            await driver.seed(already_spent_micro)
             outcome = await run_step2(
-                plan, driver, month_spent=month_spent, cap_micro=cap_micro, max_tokens=max_tokens
+                plan,
+                driver,
+                month_spent=driver.month_spent,
+                cap_micro=cap_micro,
+                max_tokens=max_tokens,
+                max_calls=max_calls,
             )
         finally:
             await driver.aclose()
     text = render_report(
         outcome, date=date.today().isoformat(), commit=current_commit(), command=command
     )
+    if outcome.trips_run == 0:
+        text = ""  # nothing ran: leave an earlier report alone
     print(
         f"Status: {outcome.status}. Trips run: {outcome.trips_run}. "
         f"Model calls: {outcome.model_calls}. Cost: {usd(outcome.cost_micro)}"

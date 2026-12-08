@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.contract.chat import (
     ChatEvent,
@@ -29,11 +31,13 @@ from app.evals.step2 import (
     Step2Outcome,
     TripRun,
     build_plan,
+    estimate_before_trial_micro,
+    measured_micro,
     render_report,
     run_step2,
 )
 from app.evals.travellers import ScriptedTraveller
-from app.evals.trips import drive_script
+from app.evals.trips import RealDriver, drive_script, pass_settings, seed_month_spend
 from app.trips.store import StoredTrip, new_trip_id
 
 pytestmark = pytest.mark.anyio
@@ -95,14 +99,17 @@ def month(spent: int) -> Any:
     return month_spent
 
 
-async def go(plan: Any, driver: Any, spent: int = 0) -> tuple[Step2Outcome, list[str]]:
+async def go(
+    plan: Any, driver: Any, spent: int = 0, cap: int = CAP
+) -> tuple[Step2Outcome, list[str]]:
     lines: list[str] = []
     outcome = await run_step2(
         plan,
         driver,
         month_spent=month(spent),
-        cap_micro=CAP,
+        cap_micro=cap,
         max_tokens=1024,
+        max_calls=6,
         out=lines.append,
         checks={"INTENT-02": checks, "INTENT-03": checks},
     )
@@ -124,12 +131,13 @@ async def test_size_and_estimate_are_printed_before_any_call() -> None:
         month_spent=month(0),
         cap_micro=CAP,
         max_tokens=1024,
+        max_calls=6,
         out=lines.append,
         checks={"INTENT-02": checks, "INTENT-03": checks},
     )
     # 2 cases x 1 script x 3 runs x 1 model x 2 designs
     assert any(line.startswith("Trip set: 12 trips") for line in seen)
-    assert any(line.startswith("Estimate before the trial (upper bound") for line in seen)
+    assert any(line.startswith("Estimate before the trial (assumed prompt size") for line in seen)
 
 
 async def test_no_call_when_the_estimate_passes_the_month() -> None:
@@ -267,3 +275,166 @@ def test_models_are_haiku_then_sonnet() -> None:
     plan = two_cases((HAIKU, SONNET))
     assert [j.model for j in plan.jobs[:1]] == [HAIKU]
     assert plan.jobs[-1].model == SONNET
+
+
+# Working for the gates below: a Haiku call's ceiling is 10560 micro-USD (8000 prompt tokens at
+# 1 USD per million, plus 1024 output tokens at 2.50 USD per million: 8000 + 2560).
+# The trial is 2 trips x 1 message x 6 calls = 12 calls: 126720 micro-USD.
+# Source: app/llm/prices.py (Haiku, long-prompt rates), and ceiling() in app/llm/core/prices.py.
+TRIAL_ESTIMATE = 126_720
+
+
+async def test_the_trial_gate_runs_when_it_fits_exactly_and_not_one_micro_usd_over() -> None:
+    fits, _ = await go(two_cases(), FakeDriver(), spent=CAP - TRIAL_ESTIMATE)
+    assert len(fits.trial) == 2
+    driver = FakeDriver()
+    over, _ = await go(two_cases(), driver, spent=CAP - TRIAL_ESTIMATE + 1)
+    assert driver.jobs == []
+    assert over.status == "not run"
+
+
+async def test_the_measured_gate_runs_when_it_fits_exactly_and_not_one_micro_usd_over() -> None:
+    # Measured: 12 trips x 1 message x 2 calls x 8000 micro-USD = 192000 (the trial bound, 126720,
+    # fits under it). The fake month is fixed, so spend + estimate = CAP exactly, or CAP + 1.
+    fits, _ = await go(two_cases(), FakeDriver(cost=8000), spent=CAP - 192_000)
+    assert fits.status == "complete"
+    over, lines = await go(two_cases(), FakeDriver(cost=8000), spent=CAP - 191_999)
+    assert over.status == "not run"
+    assert len(over.trial) == 2
+    assert over.results == []
+    # The limit that would fit is spent + estimate = CAP + 1, to be taken to the owner.
+    assert over.needed_limit_micro == CAP + 1
+    assert any("$20.0001 would fit" in line for line in lines)
+
+
+async def test_a_refusal_in_the_trial_stops_everything() -> None:
+    driver = FakeDriver(refuse_from=0)
+    outcome, _ = await go(two_cases(), driver)
+    assert len(driver.jobs) == 1
+    assert outcome.status == "not run"
+    assert outcome.note == "refused in the trial"
+    assert len(outcome.refused) == 1  # counted, not scored
+
+
+async def test_a_trial_that_sent_too_few_messages_stops_with_the_reason() -> None:
+    class Short(FakeDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            self.jobs.append(job)
+            done = run_of(job)
+            record = RunRecord(
+                events=[], trip=None, queries=[], llm_calls=done.record.llm_calls, sent=()
+            )
+            return TripRun(record, 1.0)
+
+    driver = Short()
+    outcome, lines = await go(two_cases(), driver)
+    assert len(driver.jobs) == 1
+    assert "sent too few messages" in outcome.note
+    assert any("nothing more was run" in line for line in lines)
+
+
+def test_the_estimate_divides_by_the_messages_actually_sent() -> None:
+    # A script of 1 message and 1 answer (2 at most). The trial sent 1 (Layover had the answer
+    # already) and cost 2000. Per message sent: 2000. A pass sends up to 2 x 6 jobs = 12 messages:
+    # 24000 per pass, 2 passes (team, baseline) = 48000. Dividing by the script's 2 gives 24000.
+    script = ScriptedTraveller(messages=["ok"], answers={"origin": "x"})
+    plan = build_plan({"INTENT-02": [("a.json", script)]}, models=(HAIKU,), runs=6)
+    trial = [JobResult(j, True, "", 1.0, 0, 0, 2000, 2, sent=1) for j in plan.trial_jobs()]
+    assert measured_micro(trial, plan.jobs) == 48_000
+
+
+async def test_any_exception_ends_as_partial_with_the_results_so_far() -> None:
+    class Crash(FakeDriver):
+        async def __call__(self, job: Job) -> TripRun:
+            if len(self.jobs) == 5:
+                raise RuntimeError("boom")
+            return await super().__call__(job)
+
+    outcome, lines = await go(two_cases(), Crash())
+    assert outcome.status == "partial"
+    assert len(outcome.results) == 3
+    assert len(outcome.missing) == 9
+    assert outcome.note == "stopped by RuntimeError"
+    assert any(line.startswith("Cost of this run so far") for line in lines)
+
+
+def test_the_report_shows_the_limit_and_the_given_spend_and_the_unscored_trips() -> None:
+    plan = two_cases()
+    outcome = Step2Outcome(
+        plan=plan, results=[], trial=[], missing=[], status="not run",
+        spent_before_micro=12_500_000, limit_micro=25_000_000,
+    )  # fmt: skip
+    text = render_report(outcome, date="D", commit="C", command="X")
+    assert "Monthly limit used: $25.0000" in text
+    assert "Month's spend before this run (as given): $12.5000" in text
+    assert "not scored" in text
+
+
+def test_the_estimate_before_the_trial_uses_the_gateways_call_limit() -> None:
+    plan = two_cases()
+    one = estimate_before_trial_micro(plan.trial_jobs(), 1024, 1)
+    assert estimate_before_trial_micro(plan.trial_jobs(), 1024, 13) == 13 * one
+
+
+def test_each_pass_sets_every_role_to_one_model() -> None:
+    settings = pass_settings("postgresql+psycopg://a:b@h/d", SONNET, "baseline", 20)
+    assert {settings.classifier_model, settings.brief_model, settings.comparison_model} == {SONNET}
+    assert settings.agent_design == "baseline"
+    assert settings.chat_mode == "agents"
+    assert settings.llm_monthly_budget_usd == 20
+
+
+async def test_the_driver_counts_a_reservation_refusal() -> None:
+    from types import SimpleNamespace
+
+    from app.llm.core.budget import BudgetExhausted
+
+    async def refuse(*args: Any, **kwargs: Any) -> int:
+        raise BudgetExhausted
+
+    meter = SimpleNamespace(reserve=refuse)
+
+    async def gateway(role: str) -> Any:
+        return SimpleNamespace(meter=meter)
+
+    models = SimpleNamespace(gateway=gateway)
+    driver = RealDriver("postgresql+psycopg://a:b@h/d", Path("x.json"), 20)
+    driver._watch_refusals(models)
+    gw = await models.gateway("brief")
+    with pytest.raises(BudgetExhausted):
+        await gw.meter.reserve()
+    assert driver.refusals == 1
+
+
+@pytest.mark.parametrize("left", [1000, 0])
+async def test_the_gateway_itself_refuses_past_the_seeded_limit(
+    db_session: AsyncSession, left: int
+) -> None:
+    """Seeding the given spend means the gateway's monthly check sees it (C1): with 1000 micro-USD
+    left its cap for the day is 1000, and with none left it refuses before sending anything."""
+    from datetime import date
+
+    from app.agents.models import AgentModels, MonthlyBudgetExhausted
+
+    sessions = async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    today = date(2026, 12, 15)
+    settings = pass_settings("postgresql+psycopg://a:b@h/d", HAIKU, "team", 20)
+    models = AgentModels(settings, lambda: sessions, today=lambda: today)
+    async with sessions() as session:
+        await seed_month_spend(session, today, CAP - left)
+    if left == 0:
+        with pytest.raises(MonthlyBudgetExhausted):
+            await models.gateway("brief")
+    else:
+        assert (await models.gateway("brief")).meter.cap == left
+
+
+def test_a_real_run_needs_the_given_spend_and_refuses_a_negative_one() -> None:
+    from app.evals.runner import main
+
+    with pytest.raises(SystemExit):
+        main(["--step", "2"])
+    with pytest.raises(SystemExit):
+        main(["--step", "2", "--already-spent-usd", "-1", "--dry-run"])

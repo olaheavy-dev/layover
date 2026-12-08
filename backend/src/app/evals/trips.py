@@ -11,6 +11,7 @@ that trip and replays its reply, so a reused ID would score a stale answer.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -137,7 +138,7 @@ def throwaway_database() -> Iterator[str]:
         else:
             raise RuntimeError("PostgreSQL did not become ready in 60 s")
         url = f"postgresql+psycopg://app:app@127.0.0.1:{port}/app"
-        env = {**__import__("os").environ, "DATABASE_URL": url}
+        env = {**os.environ, "DATABASE_URL": url}
         subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "heads"],
             cwd=BACKEND, env=env, check=True, capture_output=True,
@@ -148,6 +149,35 @@ def throwaway_database() -> Iterator[str]:
             ["docker", "stop", "--time", "1", container],  # noqa: S607
             capture_output=True, check=False,
         )  # fmt: skip
+
+
+def pass_settings(url: str, model: str, design: str, limit_usd: Any) -> Any:
+    """The settings of one pass: every role on `model`, the chosen design, the real model, and
+    `limit_usd` as both the monthly and the daily limit (the monthly check lowers the day's)."""
+    from pydantic import SecretStr
+
+    from app.settings import Settings
+
+    return Settings(
+        database_url=SecretStr(url),
+        chat_replies="agents",
+        agent_design=design,
+        classifier_model=model,
+        brief_model=model,
+        comparison_model=model,
+        llm_daily_budget_usd=limit_usd,
+        llm_monthly_budget_usd=limit_usd,
+    )
+
+
+async def seed_month_spend(session: AsyncSession, today: Any, micro: int) -> None:
+    """One `llm_spend_day` row, on the first of the month, so `month_spend` (and so the gateway's
+    monthly check) counts the spend made before this run."""
+    from app.llm.core.budget import LlmSpendDay
+
+    if micro > 0:
+        session.add(LlmSpendDay(day=today.replace(day=1), committed_micro_usd=micro))
+        await session.commit()
 
 
 class RealDriver:
@@ -161,35 +191,25 @@ class RealDriver:
         self._passes: dict[tuple[str, str], Any] = {}
         self._engines: list[Any] = []
         self._seen: set[Any] = set()
+        self.refusals = 0
 
     def _pass(self, model: str, design: str) -> Any:
         key = (model, design)
         if key in self._passes:
             return self._passes[key]
-        from pydantic import SecretStr
-
         from app.agents.baseline import Baseline
         from app.agents.models import AgentModels
         from app.agents.supervisor import Team
         from app.db import create_engine, create_sessionmaker
         from app.mcp.server import build_server
-        from app.settings import Settings
         from app.tools.query_check import WebSearch
 
-        settings = Settings(
-            database_url=SecretStr(self._url),
-            chat_replies="agents",
-            agent_design=design,
-            classifier_model=model,
-            brief_model=model,
-            comparison_model=model,
-            llm_daily_budget_usd=self._cap,
-            llm_monthly_budget_usd=self._cap,
-        )
+        settings = pass_settings(self._url, model, design, self._cap)
         engine = create_engine(settings)
         self._engines.append(engine)
         sessions = create_sessionmaker(engine)
         models = AgentModels(settings, lambda: sessions)
+        self._watch_refusals(models)
         queries: list[SearchQuery] = []
         inner = WebSearch.with_fixture(sessions, self._recording)
 
@@ -206,6 +226,44 @@ class RealDriver:
         built = (sessions, team, queries, models)
         self._passes[key] = built
         return built
+
+    def _watch_refusals(self, models: Any) -> None:
+        """Count every call the gateway refuses for the budget (the month's check, or a
+        reservation that would cross the line). `run_chat` reports the reservation refusal as a
+        plain `run_failed`, so the driver watches the gateway itself: a refusal stops the run."""
+        from app.agents.models import MonthlyBudgetExhausted
+        from app.llm.core.budget import BudgetExhausted
+
+        original = models.gateway
+
+        async def gateway(role: Any) -> Any:
+            try:
+                gw = await original(role)
+            except MonthlyBudgetExhausted:
+                self.refusals += 1
+                raise
+            if not getattr(gw.meter, "_watched", False):
+                reserve = gw.meter.reserve
+
+                async def watched(*args: Any, **kwargs: Any) -> Any:
+                    try:
+                        return await reserve(*args, **kwargs)
+                    except BudgetExhausted:
+                        self.refusals += 1
+                        raise
+
+                gw.meter.reserve = watched
+                gw.meter._watched = True
+            return gw
+
+        models.gateway = gateway
+
+    async def seed(self, micro: int) -> None:
+        from app.llm.core.budget import utc_today
+
+        sessions = self._pass("claude-haiku-5-5", "team")[0]
+        async with sessions() as session:
+            await seed_month_spend(session, utc_today(), micro)
 
     async def month_spent(self) -> int:
         """The month's spend so far on this throwaway database, in micro-USD (`month_spend`)."""
@@ -238,12 +296,13 @@ class RealDriver:
             async with sessions() as session:
                 return await load_trip(session, trip_id)
 
+        before = self.refusals
         started = time.perf_counter()
         driven = await drive_script(chat, load, job.script)
         seconds = time.perf_counter() - started
         async with sessions() as session:
             rows = await _new_calls(session, self._seen, LlmCall)
-        refused = any(
+        refused = self.refusals > before or any(
             isinstance(e, RunError) and e.code == "model_budget_used_up" for e in driven.events
         )
         record = RunRecord(
@@ -257,8 +316,7 @@ class RealDriver:
         return TripRun(record=record, seconds=seconds, refused=refused)
 
     async def aclose(self) -> None:
-        for _, team, _, models in self._passes.values():
-            del team
+        for _, _, _, models in self._passes.values():
             await models.aclose()
         for engine in self._engines:
             await engine.dispose()
@@ -274,7 +332,9 @@ async def _new_calls(session: AsyncSession, seen: set[Any], model: Any) -> list[
             "status": r.status,
             "input_tokens": r.input_tokens or 0,
             "output_tokens": r.output_tokens or 0,
-            "cost_micro_usd": r.cost_micro_usd or 0,
+            "cost_micro_usd": r.cost_micro_usd
+            if r.cost_micro_usd is not None
+            else r.reserved_micro_usd,
             "latency_ms": r.latency_ms,
             "feature": r.feature,
         }

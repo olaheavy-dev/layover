@@ -194,32 +194,39 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
         c.case_id for c in parse_cases(CASES_MD) if c.status == "built" and c.case_id in CHECKS
     ]
     plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
-    already = int(args.already_spent_usd * MICRO_USD)
-    cap = settings.llm_monthly_budget_usd
+    if args.already_spent_usd is None and not args.dry_run:
+        parser.error("a real run needs --already-spent-usd (this month's spend so far)")
+    if args.already_spent_usd is not None and args.already_spent_usd < 0:
+        parser.error("--already-spent-usd can't be negative")
+    already = int((args.already_spent_usd or Decimal(0)) * MICRO_USD)
+    cap = args.monthly_limit_usd or settings.llm_monthly_budget_usd
+    if cap <= 0:
+        parser.error("--monthly-limit-usd must be above 0")
     if args.dry_run:
         step2.print_dry_run(
             plan,
             already_spent_micro=already,
             cap_micro=int(cap * MICRO_USD),
             max_tokens=settings.llm_max_tokens,
+            max_calls=settings.agent_max_model_calls,
         )
         return 0
-    command = "python -m app.evals.runner --step 2" + (
-        f" --report {report_command(args.report).split('--report ')[1]}" if args.report else ""
-    )
+    shown = report_command(args.report).removeprefix("python -m app.evals.runner --report ")
+    command = "python -m app.evals.runner --step 2" + (f" --report {shown}" if args.report else "")
     code, text = asyncio.run(
         step2.run_real(
             plan,
             already_spent_micro=already,
             cap_usd=cap,
             max_tokens=settings.llm_max_tokens,
+            max_calls=settings.agent_max_model_calls,
             command=command,
         )
     )
     if args.report and text:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(text, encoding="utf-8")
-        print(f"Report written: {report_command(args.report).split('--report ')[1]}")
+        print(f"Report written: {shown}")
     return code
 
 
@@ -232,8 +239,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--already-spent-usd",
         type=Decimal,
-        default=Decimal(0),
-        help="step 2: what the month has already cost (the throwaway database cannot know)",
+        default=None,
+        help="step 2: what the month has already cost (required for a real run: the throwaway "
+        "database cannot know; the month is the UTC month, so check it near 1st)",
+    )
+    parser.add_argument(
+        "--monthly-limit-usd",
+        type=Decimal,
+        default=None,
+        help="step 2: this run's monthly limit (default: the llm_monthly_budget_usd setting). "
+        "Only the owner raises it.",
     )
     args = parser.parse_args(argv)
     if args.step is not None:
