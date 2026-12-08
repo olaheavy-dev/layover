@@ -227,8 +227,8 @@ async def test_one_chat_message_gives_one_trace(
     assert after_request["trips"] - before["trips"]
     assert after_request["calls"] - before["calls"]
     # ...and afterwards the database is as it was, the unrelated trip and the spend row included.
+    assert restored == before
     assert before["spend"]["llm_spend_day"][(today,)]["committed_micro_usd"] == 7
-    await _unseed(database_url, today)
     spans = [s for s in exporter.spans if s.context is not None]
 
     [route] = [s for s in spans if s.name == "POST /v1/chat"]
