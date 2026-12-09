@@ -87,6 +87,39 @@ def test_ended_currency_is_not_current() -> None:
     assert found.code == "EUR"
 
 
+def test_france_uses_the_euro_not_the_cfp_franc() -> None:
+    """France (Q142) gives EUR: the CFP franc applies only to parts, and the franc ended in 1999.
+
+    Working: Wikidata Q142 has FRF (ended 1 Jan 1999), XPF three times with "applies to part"
+    (P518: Q35555, Q33788, Q30971) and EUR with none. Only EUR is left.
+    Source: https://www.wikidata.org/wiki/Q142, read 9 Dec 2026 (recorded answer).
+    """
+    found = currency_for("Q142")
+    assert found is not None
+    assert found.code == "EUR"
+
+
+def test_one_preferred_currency_is_chosen_by_wikidata() -> None:
+    """Lithuania (Q37) gives EUR: preferred rank, while the talonas (no end time) is normal.
+
+    Working: Wikidata Q37 has LTT (normal, no end), LTL (normal, ended 31 Dec 2014) and EUR
+    (preferred). Exactly one preferred statement is left, so EUR.
+    Source: https://www.wikidata.org/wiki/Q37, read 9 Dec 2026 (recorded answer).
+    """
+    found = currency_for("Q37")
+    assert found is not None
+    assert found.code == "EUR"
+
+
+def test_a_country_with_only_part_statements_is_not_known() -> None:
+    """The Netherlands (Q29999): every current currency statement names a part, so none shows.
+
+    Working: Wikidata Q29999 has AWG, EUR, USD and XCG, each with P518; ANG and NLG are ended.
+    Source: https://www.wikidata.org/wiki/Q29999, read 9 Dec 2026 (recorded answer).
+    """
+    assert currency_for("Q29999") is None
+
+
 def test_every_country_in_the_place_list_is_in_the_file() -> None:
     """Each country of places.json has an entry (maybe with no currency), so none goes missing."""
     places = json.loads((DATA.parent / "places.json").read_text(encoding="utf-8"))

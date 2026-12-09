@@ -1,7 +1,7 @@
 """Tests for tools/refresh_country_currencies.py: the pure rules, on a recorded Wikidata answer, no network.
 
 The recording is backend/tests/recorded/wikidata/country-currencies.json (captured 9 Dec 2026 from
-https://query-next.wikidata.org/sparql for Portugal Q45, the United Kingdom Q145, Panama Q804 and Croatia Q224).
+https://query-next.wikidata.org/sparql for Q45, Q145, Q804, Q224, Q142, Q29999, Q213, Q37 and Q36).
 Wikidata data is CC0 (https://www.wikidata.org/wiki/Wikidata:Licensing, read 9 Dec 2026).
 
 Run with: make check-design (it runs every tools/test_*.py). The live query is a `live` test in
@@ -24,7 +24,17 @@ import refresh_country_currencies as r  # noqa: E402
 
 RECORDING = Path(__file__).resolve().parent.parent / "backend" / "tests" / "recorded" / "wikidata" / "country-currencies.json"
 TODAY = date(2026, 12, 9)
-NAMES = {"Q45": "Portugal", "Q145": "United Kingdom", "Q804": "Panama", "Q224": "Croatia"}
+NAMES = {
+    "Q45": "Portugal",
+    "Q145": "United Kingdom",
+    "Q804": "Panama",
+    "Q224": "Croatia",
+    "Q142": "France",
+    "Q29999": "Netherlands",
+    "Q213": "Czech Republic",
+    "Q37": "Lithuania",
+    "Q36": "Poland",
+}
 
 
 def recorded_rows() -> list[dict]:
@@ -69,6 +79,57 @@ class CurrentCurrencies(unittest.TestCase):
     def test_a_country_with_no_row_is_kept_with_no_currencies(self) -> None:
         entries = r.current_currencies([], {"Q9": "Nowhere"}, TODAY)
         self.assertEqual(entries, [{"wikidata": "Q9", "name": "Nowhere", "currencies": []}])
+
+
+class Qualifiers(unittest.TestCase):
+    """Wikidata's own rank, "applies to part" and code rules. Working is from the recorded answer."""
+
+    def entries(self) -> list[dict]:
+        return r.current_currencies(recorded_rows(), NAMES, TODAY)
+
+    def test_one_preferred_statement_wins(self) -> None:
+        """Lithuania (Q37): EUR is preferred rank; LTT (no end time) is normal rank, so EUR alone.
+
+        Working: recorded rows for Q37: LTT normal, no end; LTL normal, ended 2014-12-31; EUR preferred.
+        LTL is ended, leaving LTT (normal) and EUR (preferred); exactly one preferred, so EUR.
+        """
+        self.assertEqual(codes(self.entries(), "Q37"), ["EUR"])
+
+    def test_two_preferred_statements_stay_unresolved(self) -> None:
+        """Poland (Q36): PLN and PLZ are both preferred rank, so neither wins (Not known downstream).
+
+        Working: recorded rows for Q36: PLZ preferred, PLN preferred, neither ended: two preferred.
+        """
+        self.assertEqual(codes(self.entries(), "Q36"), ["PLN", "PLZ"])
+
+    def test_drops_statements_that_apply_to_a_part(self) -> None:
+        """France (Q142): XPF carries "applies to part" (P518: Q35555, Q33788, Q30971), so it goes.
+
+        Working: recorded rows for Q142: FRF ended 1999-01-01; XPF three rows with P518; EUR with none.
+        Left after dropping parts and ended: EUR.
+        """
+        self.assertEqual(codes(self.entries(), "Q142"), ["EUR"])
+
+    def test_a_country_whose_only_current_statements_name_parts_has_none(self) -> None:
+        """Netherlands (Q29999): every current statement (AWG, EUR, USD, XCG) has P518, so none is left.
+
+        Working: recorded rows for Q29999: AWG, EUR, USD, XCG preferred with P518; ANG and NLG ended.
+        """
+        self.assertEqual(codes(self.entries(), "Q29999"), [])
+
+    def test_a_jurisdiction_that_is_the_country_itself_is_kept(self) -> None:
+        base = {"country": "Q1", "currency": "Q2", "code": "XXX", "name": "x", "end": None,
+                "rank": "NormalRank", "part": None}
+        self.assertTrue(r.is_current({**base, "jurisdiction": "Q1"}, TODAY))
+        self.assertFalse(r.is_current({**base, "jurisdiction": "Q9"}, TODAY))
+
+    def test_drops_codes_that_are_not_three_letters(self) -> None:
+        """Czech Republic (Q213): code "203" (numeric) is dropped, leaving CZK (both preferred rank).
+
+        Working: recorded rows for Q213: 200 and CSK ended 1993-02-07; "203" and CZK current. "203"
+        does not match ^[A-Z]{3}$, so CZK alone.
+        """
+        self.assertEqual(codes(self.entries(), "Q213"), ["CZK"])
 
 
 class Countries(unittest.TestCase):
