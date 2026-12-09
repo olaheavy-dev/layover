@@ -1,0 +1,130 @@
+"""Tests for the country currency lookup (app.sources.currency), written before the code.
+
+Expected failure before app.sources.currency exists: every test fails at import
+(ModuleNotFoundError). The data file's own tests fail until `country_currencies.json` exists.
+The expected values are from Wikidata (data is CC0: https://www.wikidata.org/wiki/Wikidata:Licensing,
+read 9 Dec 2026), the file's capture date being the date its refresh ran.
+"""
+
+import importlib
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from app.sources.currency import CountryCurrency, currency_for
+from tests.recorded_check import load_recording
+
+DATA = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "country_currencies.json"
+_SOURCE = json.loads(DATA.read_text(encoding="utf-8"))["source"]
+DOWNLOADED = date.fromisoformat(_SOURCE["downloaded"])
+
+
+def test_portugal_uses_the_euro() -> None:
+    """Portugal (Q45) uses the euro: EUR, "euro", a Cached label dated by the file.
+
+    Working: Wikidata Q45 (Portugal) has one current "currency" statement (P38) with no end
+    time: Q4916, the euro. Q4916 has ISO 4217 code (P498) "EUR" and English label "euro". Its other
+    statement, the escudo (Q468474), ended on 28 Feb 2002, so it is not current.
+    Source: https://www.wikidata.org/wiki/Q45 and https://www.wikidata.org/wiki/Q4916, read
+    9 Dec 2026
+    (the recorded answer is backend/tests/recorded/wikidata/country-currencies.json).
+    """
+    found = currency_for("Q45")
+    assert isinstance(found, CountryCurrency)
+    assert (found.code, found.name) == ("EUR", "euro")
+    assert found.source.status == "cached"
+    assert found.source.source == "Wikidata"
+    assert found.source.data_date == DOWNLOADED
+
+
+def test_united_kingdom_uses_pounds() -> None:
+    """The United Kingdom (Q145) uses GBP, "pound sterling".
+
+    Working: Wikidata Q145 has one current currency statement: Q25224, with ISO 4217 code "GBP" and
+    English label "pound sterling". places.json lists no UK place, so the refresh tool adds Q145.
+    Source: https://www.wikidata.org/wiki/Q145, read 9 Dec 2026.
+    """
+    found = currency_for("Q145")
+    assert found is not None
+    assert (found.code, found.name) == ("GBP", "pound sterling")
+
+
+def test_two_currencies_is_not_known() -> None:
+    """Panama (Q804) has two current currencies, so no single one is shown.
+
+    Working: Wikidata Q804 has two currency statements with no end time: Q210472 (PAB, "Panamanian
+    balboa") and Q4917 (USD, "United States dollar"). Choosing one would be a guess, so the answer
+    is None, shown as "Not known" (decision 0011 rules 1 and 4).
+    Source: https://www.wikidata.org/wiki/Q804, read 9 Dec 2026 (recorded answer, 4 rows for Q804's
+    current statements and none ended).
+    """
+    assert currency_for("Q804") is None
+
+
+def test_unknown_country_is_not_known() -> None:
+    """An ID that is not in the file gives None, never a default such as GBP.
+
+    Working: "Q0" is not a Wikidata item, so the file has no entry for it.
+    Source: decision 0011 rule 4 (missing data is never shown as a favourable value).
+    """
+    assert currency_for("Q0") is None
+    assert currency_for("") is None
+    assert currency_for("not an id") is None
+
+
+def test_ended_currency_is_not_current() -> None:
+    """Croatia (Q224) gives the euro; the kuna (HRK) ended on 31 Dec 2022.
+
+    Working: Wikidata Q224 holds HRK (end 2022-12-31), HRD (end 1994-05-30) and EUR (no end time).
+    Only the euro is current, so the lookup gives one currency, EUR.
+    Source: https://www.wikidata.org/wiki/Q224, read 9 Dec 2026.
+    """
+    found = currency_for("Q224")
+    assert found is not None
+    assert found.code == "EUR"
+
+
+def test_every_country_in_the_place_list_is_in_the_file() -> None:
+    """Each country of places.json has an entry (maybe with no currency), so none goes missing."""
+    places = json.loads((DATA.parent / "places.json").read_text(encoding="utf-8"))
+    wanted = {e[0] for entries in places["places"].values() for e in entries if e[2] == "country"}
+    have = {c["wikidata"] for c in json.loads(DATA.read_text(encoding="utf-8"))["countries"]}
+    assert wanted <= have
+
+
+def test_the_recording_has_its_date_and_source() -> None:
+    """The recorded Wikidata answer behind the refresh tool's tests has its date and source."""
+    recording = load_recording("wikidata", "country-currencies")
+    assert recording.captured_at == date(2026, 12, 9)
+    assert str(recording.source).startswith("https://query-next.wikidata.org/")
+    assert len(recording.response["results"]["bindings"]) > 0
+
+
+@pytest.mark.live
+def test_live_wikidata_still_gives_portugal_the_euro() -> None:
+    """Calls the real query service (never in make check): Portugal still has only the euro.
+
+    Working: the same query as tools/refresh_country_currencies.py for Q45; the euro (Q4916, EUR)
+    has no end time. Source: https://www.wikidata.org/wiki/Q45, read 9 Dec 2026.
+    """
+    import httpx
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+    tool = importlib.import_module("refresh_country_currencies")
+
+    answer = httpx.post(
+        tool.SPARQL_URL,
+        data={"query": tool.build_query(["Q45"])},
+        headers={
+            "User-Agent": tool.DEFAULT_USER_AGENT,
+            "Accept": "application/sparql-results+json",
+        },
+        timeout=60,
+    )
+    answer.raise_for_status()
+    rows = tool.parse_results(answer.json())
+    current = [r["code"] for r in rows if tool.is_current(r, date.today())]
+    assert current == ["EUR"]
