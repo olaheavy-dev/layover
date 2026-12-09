@@ -53,7 +53,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 108 | #203 | Widget error states show a "Try again" button that does nothing | Build 3 | `noticed` in Codex round 4 on #200; since build step 1 |
 | 109 | #207 | Monthly automatic PR that refreshes Layover's data files | Build 7 | Owner chose "Monthly automatic PR" (5 Dec 2026, register); sets up a scheduled workflow, so owner-only (`.github/`); refreshes `places.json` among other files |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 7 | `noticed` in #165's review; layout polish before going public, with #92; found by the step 2 gate's review (no milestone before) |
-| 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line |
+| 19 | #34 | No chosen source for a place's currency | Build 3 | `noticed` in the boards PR; pick a source before the `money` widget shows a currency line. **In review** (Wikidata data file: `tools/refresh_country_currencies.py`, `country_currencies.json`, `app/sources/currency.py`; #114 uses the lookup next) |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
