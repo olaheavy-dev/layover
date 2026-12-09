@@ -26,6 +26,8 @@ CLAUDE.local.md
 coverage/
 *.log
 __pycache__/
+# Written by a narrowed step 2 run (make eval-step2 case=...), never committed
+docs/evaluations/reports/build-2-cases.md
 
 # Editors and OS
 .DS_Store

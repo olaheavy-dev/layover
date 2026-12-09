@@ -34,6 +34,8 @@ Planned folder, added when its stage starts: `docs/architecture/` for system dia
 | [Floorplan snapshot, Design gate](floorplan/design.html) | A blueprint map of the planned code, drawn from the approved design | Snapshot, 20 Nov 2026 |
 | [Evaluation report, build step 1](evaluations/reports/build-1.md) | The first baseline: quality (schema checks only), speed and tokens | Baseline, 23 Nov 2026 |
 | [Floorplan snapshot, build step 1](floorplan/build-1.html) | A map of the real code at the end of build step 1 | Snapshot, 23 Nov 2026 |
+| [Evaluation report, build step 2](evaluations/reports/build-2.md) | Both designs on Haiku and Sonnet: quality, speed and tokens | Report, 8 Dec 2026 |
+| [Floorplan snapshot, build step 2](floorplan/build-2.html) | A map of the real code at the end of build step 2 | Snapshot, 8 Dec 2026 |
 | [Decision register](decisions/README.md) | Every decision's status and record | Current |
 | [Ordered backlog](planning/backlog.md) | Every open issue in order, by stage milestone, and the stage gate | Current |
 | [Status](planning/status.md) | Open pull requests, next steps, blockers and the owner's to-dos; overwritten every session | Current |

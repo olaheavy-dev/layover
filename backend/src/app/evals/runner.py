@@ -68,6 +68,8 @@ class Result:
         if self.outcome is Outcome.NOT_RUN:
             return f"NOT RUN (needs step {self.step})"
         if self.outcome is Outcome.SCHEMA_PASS:
+            if self.case.status == "built":
+                return "SCHEMA PASS; full case built (run with --step 2)"
             return f"SCHEMA PASS (full case needs step {self.step})"
         return str(self.outcome.value)
 
@@ -252,10 +254,10 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
                 "nothing was run"
             )
     plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
-    if args.case and not plan.jobs:
+    if args.case and set(args.case) - set(plan.case_ids):
         parser.error(
-            f"no traveller script for: {', '.join(args.case)} (evals/travellers/<id>-*.json); "
-            "nothing was run"
+            f"no traveller script for: {', '.join(sorted(set(args.case) - set(plan.case_ids)))} "
+            "(evals/travellers/<id>-*.json); nothing was run"
         )
     if args.already_spent_usd is None and not args.dry_run:
         parser.error("a real run needs --already-spent-usd (this month's spend so far)")
