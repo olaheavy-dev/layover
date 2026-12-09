@@ -19,9 +19,11 @@ from fastapi import FastAPI
 from pydantic import TypeAdapter
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
+from structlog.testing import capture_logs
 
-from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT
-from app.agents.classifier import Classified, TurnSummary
+from app.agents.baseline import BaselineError
+from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT, BriefAgentError
+from app.agents.classifier import Classified, ClassifierError, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import CANT_HELP_TEXT, DECLINE_TEXT, Team
 from app.api.chat import Hold, _agent_stream
@@ -1004,3 +1006,49 @@ async def test_a_hanging_invalidate_while_taking_the_lock_is_given_up(
     with anyio.fail_after(3), pytest.raises(RunInProgress):
         await take_first_message_lock(_busy_engine(steps, "hang"), "busy-hang")
     assert steps == ["invalidate", "close"]
+
+
+@pytest.mark.parametrize(
+    ("error", "name", "reason"),
+    [
+        (BaselineError("no brief step"), "BaselineError", "no brief step"),
+        (ClassifierError("SchemaMismatch"), "ClassifierError", "SchemaMismatch"),
+        (BriefAgentError("no structured answer"), "BriefAgentError", "no structured answer"),
+    ],
+)
+async def test_a_failed_run_logs_the_agent_error_reason_and_nothing_else(
+    app: FastAPI, db_client: httpx.AsyncClient, error: Exception, name: str, reason: str
+) -> None:
+    """The three agent errors carry a fixed string from code (the module that raises them), so the
+    log names it. The event on the wire stays the plain `run_failed`.
+    Source: BaselineError, ClassifierError and BriefAgentError raise sites in app/agents/."""
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = error
+    use(app, script)
+    with capture_logs() as logs:
+        events = parse((await db_client.post("/v1/chat", json=body("June please", "kind-a"))).text)
+    failed = [entry for entry in logs if entry["event"] == "chat_run_failed"]
+    assert len(failed) == 1
+    assert failed[0]["error"] == name
+    assert failed[0]["reason"] == reason
+    assert events[-1].type == "RUN_ERROR"
+    assert events[-1].code == "run_failed"
+    assert events[-1].message == ERROR_TEXT
+
+
+async def test_a_failed_run_with_any_other_error_logs_only_its_class_name(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """An unknown exception's message may hold anything, the traveller's words included: it is
+    never logged. Working: the message below holds the words "Lisbon in June", which must be in
+    no log value. Source: the rule in the plan for #235 (P3-5)."""
+    script = Scripted("plan_trip", Extracted(when="June"))
+    script.fail = RuntimeError("Lisbon in June")
+    use(app, script)
+    with capture_logs() as logs:
+        await db_client.post("/v1/chat", json=body("June please", "kind-b"))
+    failed = [entry for entry in logs if entry["event"] == "chat_run_failed"]
+    assert len(failed) == 1
+    assert failed[0]["error"] == "RuntimeError"
+    assert "reason" not in failed[0]
+    assert "Lisbon" not in repr(logs)

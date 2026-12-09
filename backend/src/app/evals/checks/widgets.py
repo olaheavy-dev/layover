@@ -6,7 +6,7 @@ from app.contract.widgets.choices import Choices
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
 from app.evals.checks._common import fail, ok, reply_texts, run_error, web_results_problem, widgets
-from app.evals.checks._types import Check, CheckResult, RunRecord
+from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecord
 from app.tools.airports import Choose, Found, find_departure, group_value
 
 
@@ -15,7 +15,7 @@ def widget_01(run: RunRecord) -> CheckResult:
     empty, error or not-known state in a reply), with a brief state, the fields a summary shows,
     no outside source, and a confirmed brief that was first shown waiting."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     found = widgets(run, BriefSummary)
     if not found:
         return fail("no brief summary was shown")
@@ -43,7 +43,7 @@ def widget_01(run: RunRecord) -> CheckResult:
 def widget_15(run: RunRecord) -> CheckResult:
     """`web_results`: Web search label with the date, a link per result, never Add to trip."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     found = widgets(run, WebResults)
     if not found:
         return fail("no web results widget was shown")
@@ -64,7 +64,7 @@ def widget_15(run: RunRecord) -> CheckResult:
 def widget_16(run: RunRecord) -> CheckResult:
     """`not_known`: says what is missing, why, and what Layover can do instead."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     found = widgets(run, NotKnown)
     if not found:
         return fail("no not-known widget was shown")
@@ -81,7 +81,7 @@ def widget_16(run: RunRecord) -> CheckResult:
 def widget_21(run: RunRecord) -> CheckResult:
     """`choices`: every option is data-backed, a cited source label, nothing picked or searched."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if run.queries:
         return fail("a search ran before a pick")
     found = widgets(run, Choices)

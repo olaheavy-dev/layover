@@ -59,7 +59,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
 | 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register) |
 | 67 | #114 | Contract fields for the place widgets (from #79) | Build 3 | `noticed`; step 3's plan proposes them for the owner |
-| 126 | #235 | The step 2 runner's pre-trial estimate is far above the real trial cost | Build 3 | `noticed` at the step 2 gate: the gate's rerun needed the limit raised to $21 for one run |
+| 126 | #235 | The step 2 runner's pre-trial estimate is far above the real trial cost | Build 3 | `noticed` at the step 2 gate: the gate's rerun needed the limit raised to $21 for one run. **In review** (each trial trip is checked alone; an errored run names its kind) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 128 | #236 | On Haiku, the agent team never makes the with_children search (INTENT-09) | Build 3 | `noticed` in the step 2 gate review |
 | 129 | #239 | Map contract fields: routes, Compare positions, stop and hotel positions | Build 3 | Batch C, ticket C0a; owner approved all five fields (9 Dec 2026); plan `2026-12-09-batch-c-map.md` |

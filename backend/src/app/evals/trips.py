@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -342,7 +343,9 @@ class RealDriver:
         before = self.refusals
         started = time.perf_counter()
         try:
-            driven = await drive_script(chat, load, job.script)
+            # `run_chat` logs why a run failed (`chat_run_failed`): keep that line for the record.
+            with recording_failures() as logs:
+                driven = await drive_script(chat, load, job.script)
         except Exception as error:
             # The trip may have made (and been billed for) calls before it failed: read them, so
             # the report's cost and call counts still include them.
@@ -366,6 +369,7 @@ class RealDriver:
             sent=driven.sent,
             expect=job.script.expect,
             expect_place=job.script.expect_place,
+            error_kind=_error_kind(logs),
         )
         return TripRun(record=record, seconds=seconds, refused=refused)
 
@@ -374,6 +378,45 @@ class RealDriver:
             await models.aclose()
         for engine in self._engines:
             await engine.dispose()
+
+
+@contextmanager
+def recording_failures() -> Iterator[list[dict[str, Any]]]:
+    """Copy each `chat_run_failed` log line into the list, while the block runs.
+
+    It puts one extra processor first in structlog's processor chain and takes it out again. The
+    other processors and the output are not changed, so the console keeps every log line (gateway
+    warnings, budget refusals). A processor takes `(logger, method_name, event_dict)` and returns
+    the event dict: https://www.structlog.org/en/stable/processors.html. The chain is read and set
+    with `structlog.get_config()` and `structlog.configure()`:
+    https://www.structlog.org/en/stable/configuration.html. This works because the loggers are not
+    cached on first use (app/log.py). The runner drives one trip at a time."""
+    seen: list[dict[str, Any]] = []
+
+    def record(logger: Any, method_name: str, event_dict: Any) -> Any:
+        if event_dict.get("event") == "chat_run_failed":
+            seen.append(dict(event_dict))
+        return event_dict
+
+    original = structlog.get_config()["processors"]
+    structlog.configure(processors=[record, *original])
+    try:
+        yield seen
+    finally:
+        structlog.configure(processors=original)
+
+
+def _error_kind(logs: list[Any]) -> str | None:
+    """The kind of the run's error from the `chat_run_failed` log line: "Class: reason" for an
+    agent error (whose reason is a fixed string in code), the class name alone for any other. A
+    trip of several messages can log more than one: the last one is kept."""
+    failed = [entry for entry in logs if entry.get("event") == "chat_run_failed"]
+    if not failed:
+        return None
+    error, reason = failed[-1].get("error"), failed[-1].get("reason")
+    if not error:
+        return None
+    return f"{error}: {reason}" if reason else str(error)
 
 
 async def _new_calls(session: AsyncSession, seen: set[Any], model: Any) -> list[dict[str, Any]]:

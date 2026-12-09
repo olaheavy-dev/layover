@@ -33,8 +33,9 @@ import structlog
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.baseline import Baseline
-from app.agents.classifier import TurnSummary
+from app.agents.baseline import Baseline, BaselineError
+from app.agents.brief import BriefAgentError
+from app.agents.classifier import ClassifierError, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
 from app.agents.supervisor import STEP_NAMES, Reply, Route, Supervisor, Team, Turn
 from app.brief.state import BriefState
@@ -72,6 +73,9 @@ from app.trips.store import (
 )
 
 log = structlog.get_logger()
+
+# Errors the agents raise with a fixed message from code (for example "no brief step").
+AGENT_ERRORS = (BaselineError, ClassifierError, BriefAgentError)
 
 ERROR_TEXT = "Layover could not finish that just now. Try again."
 OVERTAKEN_TEXT = (
@@ -262,7 +266,10 @@ async def run_chat(
         yield RunFinished(thread_id=thread_id, run_id=run_id)
     except Exception as exc:  # every failure ends the run the same way, with no text of its own
         budget = isinstance(exc, MonthlyBudgetExhausted)
-        log.warning("chat_run_failed", error=type(exc).__name__)
+        # The reason is logged only for Layover's own agent errors: their messages are fixed
+        # strings in code, never the traveller's words. Any other exception keeps its class name.
+        reason = {"reason": str(exc)} if isinstance(exc, AGENT_ERRORS) else {}
+        log.warning("chat_run_failed", error=type(exc).__name__, **reason)
         yield RunError(
             message=BUDGET_TEXT if budget else ERROR_TEXT,
             code="model_budget_used_up" if budget else "run_failed",
