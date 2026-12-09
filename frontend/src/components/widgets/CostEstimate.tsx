@@ -178,11 +178,11 @@ function Verdict({ cost }: { cost: Cost }) {
         : `${amount} ${cost.budget_position} your ${budget} budget on the known costs${
             cost.budget_position === "over" ? " alone" : ""
           }.`;
-    const rest = cost.is_partial
-      ? cost.budget_position === "over"
-        ? " The costs that are not known would add to it."
-        : " The costs that are not known could take it over."
-      : "";
+    // The boards end an over-budget line at "alone": nothing follows it.
+    const rest =
+      cost.is_partial && cost.budget_position !== "over"
+        ? " The costs that are not known could take it over."
+        : "";
     return (
       <p className="text-sm">
         <strong>{headline}</strong>

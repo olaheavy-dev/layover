@@ -16,9 +16,12 @@ import type { components } from "@/lib/api/schema";
 import { dateRange, formatMoney, longDate, plural } from "./format";
 import { NotKnown } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, ActionLink, Actions, AVIASALES_URL } from "./WidgetParts";
+import { ActionButton, ActionLink, Actions } from "./WidgetParts";
 
 type Booking = components["schemas"]["BookingApproval"];
+
+// The Aviasales home page, for "Look on Aviasales" when the sandbox has no offer.
+const AVIASALES_URL = "https://www.aviasales.com/";
 
 const SANDBOX = (
   <p className="bg-bg-tertiary text-text-primary border-border-primary inline-flex items-center gap-1.5 self-start rounded-md border px-3 py-1.5 text-sm font-medium">

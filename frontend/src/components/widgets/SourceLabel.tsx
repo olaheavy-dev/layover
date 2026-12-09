@@ -11,13 +11,18 @@ type Label = components["schemas"]["SourceLabel"];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// A capture time up to this far ahead of "now" is clock skew between two machines, not a fault: it
+// counts as age 0. This is a tolerance in code, not a product figure.
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 // "Cached, 3 days old" (decision 0011 rule 2). The age is whole days between `captured_at` and
 // `now`. With no capture time, the release date is shown; with neither, no age is invented.
 function cachedText(label: Label, now: Date): string {
-  // An unparseable or future time is never turned into an age: fall through to the next value.
+  // An unparseable time, or one further ahead than the skew allowance, is never turned into an
+  // age: fall through to the next value.
   const captured = label.captured_at ? new Date(label.captured_at).getTime() : Number.NaN;
-  if (!Number.isNaN(captured) && captured <= now.getTime()) {
-    const days = Math.floor((now.getTime() - captured) / DAY_MS);
+  if (!Number.isNaN(captured) && captured <= now.getTime() + CLOCK_SKEW_MS) {
+    const days = Math.max(0, Math.floor((now.getTime() - captured) / DAY_MS));
     if (days === 0) return "Cached, less than a day old";
     return `Cached, ${days} ${days === 1 ? "day" : "days"} old`;
   }
@@ -84,4 +89,10 @@ export function SourceLabel({ label, now: given }: { label: Label; now?: Date })
       <span className="text-text-secondary">{label.source}</span>
     </span>
   );
+}
+
+// "Source: Not known": the one wording for a value or widget with no source label. Layover shows
+// no value without a label, so a missing label says so (decision 0011 rule 2).
+export function SourceNotKnown({ as: Tag = "span" }: { as?: "span" | "p" }) {
+  return <Tag className="text-text-secondary text-xs">Source: Not known</Tag>;
 }

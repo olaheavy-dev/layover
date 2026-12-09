@@ -31,7 +31,7 @@ function PlaceList({ places }: { places: { place: Place; note: string | null }[]
               <strong>{place.name}</strong>
               {note ? ` (${note})` : ""}
             </span>
-            {place.url ? <ActionLink href={place.url}>See it on a map</ActionLink> : null}
+            <ActionLink href={place.url}>See it on a map</ActionLink>
           </span>
         </li>
       ))}

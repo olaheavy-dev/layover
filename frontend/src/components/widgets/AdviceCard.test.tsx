@@ -82,4 +82,24 @@ describe("AdviceCard", () => {
     render(<AdviceCard widget={await sampleOf("advice_card", "loading")} />);
     expect(screen.getByRole("status")).toHaveTextContent("Loading Travel advice");
   });
+
+  it("drops a non-http FCDO link: no link at all", async () => {
+    const widget = {
+      ...(await sampleOf("advice_card", "filled")),
+      fcdo_url: "javascript:alert(1)",
+    };
+    render(<AdviceCard widget={widget} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("no footer note in error or not_known", async () => {
+    for (const state of ["error", "not_known"] as const) {
+      const { container, unmount } = render(
+        <AdviceCard widget={await sampleOf("advice_card", state)} />,
+      );
+      expect(screen.queryByText("Layover’s copy")).toBeNull();
+      expect(container.querySelector("footer")).not.toHaveTextContent("Layover’s copy");
+      unmount();
+    }
+  });
 });

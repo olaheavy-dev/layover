@@ -78,4 +78,10 @@ describe("Daylight", () => {
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\d{2}:\d{2}/);
   });
+
+  it("drops a non-http credit link", async () => {
+    const widget = { ...(await sampleOf("daylight", "filled")), credit_url: "javascript:alert(1)" };
+    render(<Daylight widget={widget} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
 });

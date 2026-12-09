@@ -1,7 +1,6 @@
-import { Circle } from "lucide-react";
-
 import type { components } from "@/lib/api/schema";
 
+import { NotKnownValue } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
 
 type NotKnownContract = components["schemas"]["NotKnown"];
@@ -19,10 +18,10 @@ export function NotKnownWidget({ widget }: { widget: NotKnownContract }) {
       title={widget.missing ?? "Not known"}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
+      skipSourceCheck
       notice={
-        <p className="text-status-not-known inline-flex items-center gap-1.5 self-start text-sm italic">
-          <Circle className="size-3" aria-hidden="true" />
-          <span>Not known</span>
+        <p className="self-start text-sm">
+          <NotKnownValue />
         </p>
       }
     >

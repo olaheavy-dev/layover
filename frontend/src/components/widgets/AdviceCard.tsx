@@ -16,11 +16,9 @@ const ICON = <ArrowUpRight className="size-4" aria-hidden="true" />;
 // rule 6). The link stays in every state. The widget never judges a destination itself.
 export function AdviceCard({ widget }: { widget: Advice }) {
   const link = (text: string) => (
-    <p>
-      <ActionLink href={widget.fcdo_url} icon={ICON}>
-        {text}
-      </ActionLink>
-    </p>
+    <ActionLink href={widget.fcdo_url} icon={ICON} paragraph>
+      {text}
+    </ActionLink>
   );
   const readLink = link(`Read the FCDO advice for ${widget.place}`);
   const updated = widget.updated_on ? shortDate(widget.updated_on) : null;

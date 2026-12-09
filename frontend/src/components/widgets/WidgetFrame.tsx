@@ -1,12 +1,14 @@
 import { CircleAlert } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
+import type { SampleWidget } from "@/lib/samples";
 
 import { NotKnown } from "./NotKnown";
-import { SourceLabel } from "./SourceLabel";
+import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 
 type Label = components["schemas"]["SourceLabel"];
-export type WidgetState = "loading" | "filled" | "empty" | "error" | "not_known";
+// The states every widget of the generated contract shares.
+export type WidgetState = SampleWidget["widget"]["state"];
 
 // The card every widget sits in: a title, the body for its state, and the source footer.
 // `children` is the filled body. The other states have a shared shape so each widget needn't
@@ -20,6 +22,7 @@ export function WidgetFrame({
   now,
   notice,
   footerNote,
+  skipSourceCheck = false,
   loadingBody,
   children,
 }: {
@@ -33,6 +36,9 @@ export function WidgetFrame({
   notice?: React.ReactNode;
   // A short fixed label that sits in the footer beside the source labels.
   footerNote?: React.ReactNode;
+  // True when the widget needs no source label (a standalone answer) or names its sources in the
+  // footer note itself, so the frame must not add "Source: Not known".
+  skipSourceCheck?: boolean;
   // Replaces the two grey bars shown while loading, for a widget with its own placeholder shapes.
   loadingBody?: React.ReactNode;
   children?: React.ReactNode;
@@ -66,6 +72,8 @@ export function WidgetFrame({
       body = children;
       break;
   }
+  // A filled widget with no source label says so, once, here: no widget keeps its own note.
+  const noSource = state === "filled" && sources.length === 0 && !skipSourceCheck;
   return (
     <section
       className="bg-bg-secondary border-border-primary flex flex-col gap-3 rounded-md border p-4"
@@ -74,11 +82,12 @@ export function WidgetFrame({
       <h3 className="font-display text-lg font-semibold">{title}</h3>
       {notice}
       {body}
-      {sources.length > 0 || footerNote ? (
+      {sources.length > 0 || footerNote || noSource ? (
         <footer className="border-border-primary flex flex-wrap gap-x-4 gap-y-1 border-t pt-2">
           {sources.map((label, index) => (
             <SourceLabel key={`${label.source}-${index}`} label={label} now={now} />
           ))}
+          {noSource ? <SourceNotKnown /> : null}
           {footerNote}
         </footer>
       ) : null}

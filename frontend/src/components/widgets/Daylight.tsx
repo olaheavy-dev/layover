@@ -45,10 +45,10 @@ export function Daylight({ widget }: { widget: Light }) {
             }
           />
         </dl>
-        {widget.credit_url && credit ? (
-          <p>
-            <ActionLink href={widget.credit_url}>Times from {credit}</ActionLink>
-          </p>
+        {credit ? (
+          <ActionLink href={widget.credit_url} paragraph>
+            Times from {credit}
+          </ActionLink>
         ) : null}
       </div>
     );

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import { FareCard } from "./FareCard";
 import { sampleOf, sampleStates, TEST_NOW } from "./testing";
@@ -71,5 +71,23 @@ describe("FareCard", () => {
     const widget = { ...(await sampleOf("fare_card", "filled")), search_url: null };
     render(<FareCard widget={widget} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("drops a non-http search link", async () => {
+    const widget = {
+      ...(await sampleOf("fare_card", "filled")),
+      search_url: "javascript:alert(1)",
+    };
+    render(<FareCard widget={widget} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("error with no sources invents no label", async () => {
+    const widget = { ...(await sampleOf("fare_card", "error")), sources: [] };
+    const { container } = render(<FareCard widget={widget} />);
+    expect(screen.queryByText("Travelpayouts")).toBeNull();
+    expect(screen.queryByText("Unavailable")).toBeNull();
+    const footer = within(container.querySelector("footer") as HTMLElement);
+    expect(footer.getAllByText("Source: Not known")).toHaveLength(1);
   });
 });

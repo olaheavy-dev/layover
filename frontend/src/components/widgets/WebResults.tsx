@@ -6,20 +6,11 @@ import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
+import { httpUrl } from "./WidgetParts";
 
 type Web = components["schemas"]["WebResults"];
 
 const LABEL = "From a web search, not checked by Layover";
-
-// Only http and https addresses become links. The host is read from the address itself.
-function parse(value: string): URL | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
-  } catch {
-    return null;
-  }
-}
 
 // Web results: short quotes with links and the retrieval date. They are never Live or Cached
 // facts, so they carry their own label, and the widget has no "Add to trip" action (decision 0011
@@ -27,8 +18,8 @@ function parse(value: string): URL | null {
 export function WebResults({ widget }: { widget: Web }) {
   // A result with no usable http or https link is left out: each result shown has its link.
   const results = (widget.results ?? []).flatMap((result) => {
-    const url = parse(result.url);
-    return url ? [{ ...result, url }] : [];
+    const target = httpUrl(result.url);
+    return target ? [{ ...result, url: new URL(target) }] : [];
   });
   // Parse the time, then format it in UTC, as the other date helpers do.
   const time = widget.retrieved_at ? new Date(widget.retrieved_at) : null;
@@ -88,6 +79,7 @@ export function WebResults({ widget }: { widget: Web }) {
       title="Web results"
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={[]}
+      skipSourceCheck={widget.sources.length > 0}
       footerNote={
         showFooter ? (
           <>

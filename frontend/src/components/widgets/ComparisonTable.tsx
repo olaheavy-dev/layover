@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import type { components } from "@/lib/api/schema";
 
-import { listingSource, pageEdited, unavailableLabel, type CostLine, type Part } from "./costLines";
+import { listingSource, pageEdited, type CostLine, type Part } from "./costLines";
 import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel } from "./SourceLabel";
@@ -61,12 +61,9 @@ function note(part: Part, line: CostLine): string {
   return `${unit} a ${part === "stay" ? "night" : "meal"}, an estimate${detail ? ` ${detail}` : ""}`;
 }
 
-function costRow(
-  name: string,
-  part: Part,
-  line: CostLine | null | undefined,
-  sources: Table["sources"],
-) {
+// A line with no amount is "Unavailable" only when its own source label says the source could not
+// answer; otherwise it is "Not known". Another card's label never decides it.
+function costRow(name: string, part: Part, line: CostLine | null | undefined) {
   const value = line?.amount ? shownMoney(line.amount) : null;
   if (line?.amount && value) {
     const text = note(part, line);
@@ -81,7 +78,7 @@ function costRow(
       />
     );
   }
-  if (unavailableLabel(part, sources)) {
+  if (line?.source?.status === "unavailable") {
     return <Row key={part} name={name} value="Unavailable" meta={<span>{line?.missing}</span>} />;
   }
   return <Row key={part} name={name} meta={<NotKnown missing={line?.missing} />} />;
@@ -129,7 +126,7 @@ function Against({ card }: { card: PlaceCard }) {
   );
 }
 
-function Ready({ card, sources }: { card: PlaceCard; sources: Table["sources"] }) {
+function Ready({ card }: { card: PlaceCard }) {
   const weather = card.weather;
   const readings = weather
     ? [
@@ -145,9 +142,9 @@ function Ready({ card, sources }: { card: PlaceCard; sources: Table["sources"] }
   return (
     <>
       <dl className="flex flex-col gap-2 text-sm">
-        {costRow("Flights", "flights", card.flights, sources)}
-        {costRow("Stay", "stay", card.stay, sources)}
-        {costRow("Meals", "meals", card.meals, sources)}
+        {costRow("Flights", "flights", card.flights)}
+        {costRow("Stay", "stay", card.stay)}
+        {costRow("Meals", "meals", card.meals)}
         {card.known_costs?.amount && shownMoney(card.known_costs.amount) ? (
           <Row
             name="Known costs"
@@ -189,7 +186,7 @@ function Ready({ card, sources }: { card: PlaceCard; sources: Table["sources"] }
   );
 }
 
-function CardBody({ card, sources }: { card: PlaceCard; sources: Table["sources"] }) {
+function CardBody({ card }: { card: PlaceCard }) {
   if (card.card_state === "loading") {
     return (
       <>
@@ -256,7 +253,7 @@ function CardBody({ card, sources }: { card: PlaceCard; sources: Table["sources"
       </>
     );
   }
-  return <Ready card={card} sources={sources} />;
+  return <Ready card={card} />;
 }
 
 export function ComparisonTable({ widget }: { widget: Table }) {
@@ -339,6 +336,9 @@ export function ComparisonTable({ widget }: { widget: Table }) {
   return (
     <WidgetFrame title="Compare places" state="filled" sources={widget.sources}>
       <div className="@container flex flex-col gap-2">
+        {widget.state === "not_known" && widget.missing ? (
+          <NotKnown missing={widget.missing} />
+        ) : null}
         <p className="text-text-secondary text-xs @[34rem]:hidden">
           Scroll sideways to see the other places.
         </p>
@@ -357,7 +357,7 @@ export function ComparisonTable({ widget }: { widget: Table }) {
                   <span className="text-text-secondary text-xs">Your place</span>
                 ) : null}
               </div>
-              <CardBody card={card} sources={widget.sources} />
+              <CardBody card={card} />
             </li>
           ))}
         </ul>
