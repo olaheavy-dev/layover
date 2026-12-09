@@ -150,7 +150,7 @@ Unattended ticket batches may now build two tickets at once, with merges one at 
 
 ### Batches planned (9 Dec 2026)
 
-The owner agreed four ticket batches, with every plan written and every question answered before any build (answers in the [register](../decisions/README.md#register), 9 Dec 2026). Nothing is built yet. The plans:
+The owner agreed four ticket batches, with every plan written and every question answered before any build (answers in the [register](../decisions/README.md#register), 9 Dec 2026). Nothing is built yet, except that #235 is in review (its PR is open; the build is done). The plans:
 
 - **A, step 2 leftovers** (#235, #236, #179): [`2026-12-09-batch-a-step2-leftovers.md`](../superpowers/plans/2026-12-09-batch-a-step2-leftovers.md). The real-model rerun for #236 costs about $3.30.
 - **B, widgets and contract** (#89, #34, #108, #182, #203, #80, #114, #64, #184): [`2026-12-09-batch-b-widgets-contract.md`](../superpowers/plans/2026-12-09-batch-b-widgets-contract.md).

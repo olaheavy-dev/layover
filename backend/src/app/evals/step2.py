@@ -6,8 +6,10 @@
 2. Print its size and an estimate before any call. Before the trial the estimate uses the gateway's
    reservation (the most a call can cost, `ceiling`, for an assumed prompt size) times the gateway's
    own call limit. It is an estimate, not a bound: the gateway's monthly check is the hard stop.
-3. Run the trial: one trip per model and design. It counts toward the month. If even the trial's
-   estimate would pass the month's limit, nothing runs.
+3. Run the trial: one trip per model and design. It counts toward the month. Each trial trip is
+   checked alone, just before it runs: the month read fresh from the ledger plus that trip's own
+   worst case must fit the limit, or it and everything after it is not run (owner, 9 Dec 2026).
+   The whole trial's worst case is printed for information only.
 4. Estimate the full set from the trial's measured cost per traveller message. If `month_spent`
    plus that estimate passes the limit, nothing more runs.
 5. Run the full set. If a call is refused partway (the gateway's monthly check), stop: the report
@@ -32,6 +34,7 @@ from typing import Any, Literal
 
 from app.contract.chat import RunError
 from app.evals.checks import CHECKS, Check, CheckResult, RunRecord
+from app.evals.checks._types import ERRORED_REASON
 from app.evals.travellers import ScriptedTraveller
 from app.llm.core.prices import MICRO_USD, ceiling
 from app.llm.prices import PRICES
@@ -261,6 +264,9 @@ def _result(job: Job, run: TripRun, check: Check) -> JobResult:
         checked = check(run.record)
     except Exception as error:  # a broken check fails its run: it never stops a paid run
         checked = CheckResult(False, f"the check raised {type(error).__name__}")
+    if checked.reason == ERRORED_REASON and run.record.error_kind:
+        # A model mistake reads differently from an outage in the "Why runs failed" table.
+        checked = CheckResult(checked.passed, f"{ERRORED_REASON} ({run.record.error_kind})")
     rows = run.record.llm_calls
     return JobResult(
         job=job,
@@ -303,14 +309,26 @@ async def run_step2(
     if holder is not None:
         holder.append(outcome)
     trial_bound = estimate_before_trial_micro(trial_jobs, max_tokens, max_calls)
-    if spent + trial_bound > cap_micro:
-        out(f"The trial's estimate ({usd(trial_bound)}) passes the month: nothing was run.")
-        outcome.note = "the trial does not fit"
-        return outcome
+    out(
+        f"The trial's worst case, all {len(trial_jobs)} trips together: {usd(trial_bound)} "
+        "(information only: each trip is checked alone, with the month read fresh before it)"
+    )
     index = 0
     in_full_set = False
     try:
         for job in trial_jobs:
+            # Each trial trip alone (owner, 9 Dec 2026): the month as the ledger holds it now, plus
+            # this trip's own worst case, must fit. The gateway's checks stay the hard stop.
+            trip_bound = estimate_before_trial_micro([job], max_tokens, max_calls)
+            trip_spent = await month_spent()
+            if trip_spent + trip_bound > cap_micro:
+                more = " more" if outcome.trial else ""
+                out(
+                    f"The trial trip's estimate ({usd(trip_bound)}) plus the month "
+                    f"({usd(trip_spent)}) passes {usd(cap_micro)}: nothing{more} was run."
+                )
+                outcome.note = f"a trial trip does not fit the month ({job.label()})"
+                return outcome
             run = await driver(job)
             result = _result(job, run, checks[job.case_id])
             if run.refused:

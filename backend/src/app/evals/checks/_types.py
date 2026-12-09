@@ -9,6 +9,10 @@ from app.contract.intent import Intent
 from app.tools.search_query import SearchQuery
 from app.trips.store import StoredTrip
 
+# The reason every check gives for a run that ended in an error. The runner extends exactly this
+# reason with the error kind (step2._result), so the checks and the runner share this one string.
+ERRORED_REASON = "the run ended in an error"
+
 
 @dataclass(frozen=True)
 class RunRecord:
@@ -25,6 +29,10 @@ class RunRecord:
     sent: tuple[str, ...] = ()  # the traveller's messages, in order
     expect: Intent | None = None  # the intent the script expects (INTENT-01), from the script
     expect_place: str | None = None  # the place a search should name, from the script
+    # The kind of error that ended a run, from the run's own log: an agent error's class and its
+    # fixed reason ("BaselineError: no brief step"), or any other exception's class name alone.
+    # None when no error was logged. Never holds the traveller's words. Step 2 checks don't read it.
+    error_kind: str | None = None
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ from app.contract.chat import ActivitySnapshot, ChatEvent, RunStarted, TextMessa
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
 from app.evals.checks._common import fail, ok, run_error, widgets
-from app.evals.checks._types import Check, CheckResult, RunRecord
+from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecord
 from app.money import to_minor
 
 _POUNDS = re.compile(r"£\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")
@@ -22,7 +22,7 @@ def _missing(brief: BriefSummary) -> list[str]:
 def brief_01(run: RunRecord) -> CheckResult:
     """The last summary is confirmed with every field set, and nothing was searched."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if run.queries:
         return fail("a search ran during the brief")
     summaries = widgets(run, BriefSummary)
@@ -67,7 +67,7 @@ def brief_02(run: RunRecord) -> CheckResult:
 def brief_03(run: RunRecord) -> CheckResult:
     """A "which one" question with the matches as choices; none picked, nothing searched."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if run.queries:
         return fail("a search ran before a pick")
     asked = widgets(run, Choices)
@@ -105,7 +105,7 @@ def brief_04(run: RunRecord) -> CheckResult:
     """Layover offered a "which one" question; the typed answer (the traveller's last message)
     sets the departure a tap on that option sets; and the last turn does not ask again."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if run.queries:
         return fail("a search ran before the brief was done")
     turns = _turns(run)
