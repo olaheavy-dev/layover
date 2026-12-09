@@ -89,7 +89,10 @@ def test_widget_schema_check_runs() -> None:
     for n in range(1, 21):
         result = run_case(_by_id()[f"WIDGET-{n:02d}"], steps)
         assert result.outcome is Outcome.SCHEMA_PASS, (n, result.detail)
-        assert result.line() == f"SCHEMA PASS (full case needs step {steps[f'WIDGET-{n:02d}']})"
+        if _by_id()[f"WIDGET-{n:02d}"].status == "built":
+            assert result.line() == "SCHEMA PASS; full case built (run with --step 2)"
+        else:
+            assert result.line() == f"SCHEMA PASS (full case needs step {steps[f'WIDGET-{n:02d}']})"
 
 
 def test_widget_check_fails_when_a_state_is_missing(tmp_path: Path) -> None:

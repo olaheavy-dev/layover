@@ -68,6 +68,8 @@ class Result:
         if self.outcome is Outcome.NOT_RUN:
             return f"NOT RUN (needs step {self.step})"
         if self.outcome is Outcome.SCHEMA_PASS:
+            if self.case.status == "built":
+                return "SCHEMA PASS; full case built (run with --step 2)"
             return f"SCHEMA PASS (full case needs step {self.step})"
         return str(self.outcome.value)
 
@@ -225,8 +227,8 @@ def write_step2_report(path: Path, text: str) -> Path:
 
 
 def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    if args.step != 2 or args.case:
-        parser.error("--step takes 2, and not --case")
+    if args.step != 2:
+        parser.error("--step takes 2")
     import asyncio
 
     from app.evals import step2
@@ -237,7 +239,26 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
     cases = [
         c.case_id for c in parse_cases(CASES_MD) if c.status == "built" and c.case_id in CHECKS
     ]
+    if args.case:
+        unknown = [c for c in args.case if c not in cases]
+        if unknown:
+            parser.error(
+                f"unknown case: {', '.join(unknown)} (step 2 runs: {', '.join(cases)}); "
+                "nothing was run"
+            )
+        cases = [c for c in cases if c in args.case]
+        if args.report and args.report.name == "build-2.md":
+            parser.error(
+                "build-2.md is the full-set baseline; a run narrowed with --case can't write it. "
+                "Use another path, for example docs/evaluations/reports/build-2-cases.md; "
+                "nothing was run"
+            )
     plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
+    if args.case and set(args.case) - set(plan.case_ids):
+        parser.error(
+            f"no traveller script for: {', '.join(sorted(set(args.case) - set(plan.case_ids)))} "
+            "(evals/travellers/<id>-*.json); nothing was run"
+        )
     if args.already_spent_usd is None and not args.dry_run:
         parser.error("a real run needs --already-spent-usd (this month's spend so far)")
     if args.already_spent_usd is not None and args.already_spent_usd < 0:
@@ -260,7 +281,11 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
         )
         return 0
     shown = shown_path(args.report) if args.report else ""
-    command = "python -m app.evals.runner --step 2" + (f" --report {shown}" if args.report else "")
+    command = (
+        "python -m app.evals.runner --step 2"
+        + "".join(f" --case {c}" for c in args.case or [])
+        + (f" --report {shown}" if args.report else "")
+    )
 
     def write_report(text: str) -> None:
         if args.report:
@@ -286,7 +311,12 @@ def main(argv: list[str] | None = None) -> int:
         prog="python -m app.evals.runner",
         epilog=LEFTOVERS_HELP,
     )
-    parser.add_argument("--case", help="run one case by ID, for example WIDGET-03")
+    parser.add_argument(
+        "--case",
+        action="append",
+        help="run one case by ID, for example WIDGET-03; with --step 2, repeat it to run "
+        "only those cases",
+    )
     parser.add_argument("--report", type=Path, help="also write a Markdown report to this path")
     parser.add_argument("--step", type=int, help="2: run the step 2 trips on the real models")
     parser.add_argument("--dry-run", action="store_true", help="step 2: print size and estimate")
@@ -311,12 +341,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--dry-run needs --step 2")
     if args.report and args.case:
         parser.error("--report writes a whole-set baseline; it can't be used with --case")
+    if args.case and len(args.case) > 1:
+        parser.error("--case can be repeated only with --step 2")
     started = time.perf_counter()
     cases = parse_cases(CASES_MD)
     if args.case:
-        cases = [c for c in cases if c.case_id == args.case]
+        cases = [c for c in cases if c.case_id == args.case[0]]
         if not cases:
-            print(f"unknown case: {args.case}")
+            print(f"unknown case: {args.case[0]}")
             return 1
     results = run_cases(cases, build_step_map())
     seconds = time.perf_counter() - started
