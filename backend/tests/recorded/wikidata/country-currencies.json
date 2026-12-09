@@ -1,0 +1,225 @@
+{
+  "provider": "wikidata",
+  "captured_at": "2026-12-09",
+  "source": "https://query-next.wikidata.org/sparql",
+  "request": {
+    "method": "POST",
+    "url": "https://query-next.wikidata.org/sparql",
+    "query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nSELECT ?country ?currency ?code ?label ?end ?rank WHERE {\n  VALUES ?country { wd:Q145 wd:Q224 wd:Q45 wd:Q804 }\n  ?country p:P38 ?st . ?st ps:P38 ?currency . ?st wikibase:rank ?rank .\n  OPTIONAL { ?st pq:P582 ?end }\n  ?currency wdt:P498 ?code .\n  ?currency rdfs:label ?label . FILTER(LANG(?label) = \"en\")\n}\nORDER BY ?country ?currency"
+  },
+  "response": {
+    "head": {
+      "vars": [
+        "country",
+        "currency",
+        "code",
+        "label",
+        "end",
+        "rank"
+      ]
+    },
+    "results": {
+      "bindings": [
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q145"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q25224"
+          },
+          "code": {
+            "type": "literal",
+            "value": "GBP"
+          },
+          "label": {
+            "type": "literal",
+            "value": "pound sterling",
+            "xml:lang": "en"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#NormalRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q224"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q26360"
+          },
+          "code": {
+            "type": "literal",
+            "value": "HRK"
+          },
+          "label": {
+            "type": "literal",
+            "value": "Croatian kuna",
+            "xml:lang": "en"
+          },
+          "end": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+            "type": "literal",
+            "value": "2022-12-31T00:00:00Z"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#NormalRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q224"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4916"
+          },
+          "code": {
+            "type": "literal",
+            "value": "EUR"
+          },
+          "label": {
+            "type": "literal",
+            "value": "euro",
+            "xml:lang": "en"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#PreferredRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q224"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q595634"
+          },
+          "code": {
+            "type": "literal",
+            "value": "HRD"
+          },
+          "label": {
+            "type": "literal",
+            "value": "Croatian dinar",
+            "xml:lang": "en"
+          },
+          "end": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+            "type": "literal",
+            "value": "1994-05-30T00:00:00Z"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#NormalRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q45"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q468474"
+          },
+          "code": {
+            "type": "literal",
+            "value": "PTE"
+          },
+          "label": {
+            "type": "literal",
+            "value": "Portuguese escudo",
+            "xml:lang": "en"
+          },
+          "end": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+            "type": "literal",
+            "value": "2002-02-28T00:00:00Z"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#NormalRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q45"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4916"
+          },
+          "code": {
+            "type": "literal",
+            "value": "EUR"
+          },
+          "label": {
+            "type": "literal",
+            "value": "euro",
+            "xml:lang": "en"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#PreferredRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q804"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q210472"
+          },
+          "code": {
+            "type": "literal",
+            "value": "PAB"
+          },
+          "label": {
+            "type": "literal",
+            "value": "Panamanian balboa",
+            "xml:lang": "en"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#NormalRank"
+          }
+        },
+        {
+          "country": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q804"
+          },
+          "currency": {
+            "type": "uri",
+            "value": "http://www.wikidata.org/entity/Q4917"
+          },
+          "code": {
+            "type": "literal",
+            "value": "USD"
+          },
+          "label": {
+            "type": "literal",
+            "value": "United States dollar",
+            "xml:lang": "en"
+          },
+          "rank": {
+            "type": "uri",
+            "value": "http://wikiba.se/ontology#NormalRank"
+          }
+        }
+      ]
+    }
+  }
+}
