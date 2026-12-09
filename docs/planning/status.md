@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 9 Dec 2026, after planning four ticket batches (see "Batches planned (9 Dec 2026)" under Next steps). Earlier that day, end of session: **build step 2 is finished.** Its gate (#232) merged in #237 and the Build 2 milestone is closed. On 8 to 9 Dec 2026: PR E2 (#220, #213: the single-agent baseline and 16 code-scored cases) merged in #228; its follow-ups #227 ("£800 in total") and #226 (short place aliases) in #230; PR E3 (#221: one trace from the chat to the database, tests only) in #231; decision 0021 (#233: unattended batches may build two tickets at once) in #234; the gate in #237 (evaluations rerun in `docs/evaluations/reports/build-2.md`, the Floorplan map `docs/floorplan/build-2.html`, #229, #162, #147 and #167 fixed, 35 issues moved to the step that needs them). The month's model spend is $12.9081 by the gateway's count (the gate's run). Next: plan build step 3 ("Facts about one place"). Known failure carried into step 3: on Haiku the agent team makes no search for INTENT-09 (#236).
+Last updated: 9 Dec 2026, end of session (the owner's usage limit was close): **the batch builds have started.** Round 1 merged: #235 in #248 (the evaluation runner checks each trial trip against the month, and names the error kind) and #89 in #250 (widget consistency: one link check, one Not known value, a source line on every widget). Round 2 is half done: #34 (a place's currency from a Wikidata data file) is in review as #252; #108 (widget polish) has not started. The batch plans, their 14-round order and the owner's 19 answers merged in #246 (`docs/superpowers/plans/2026-12-09-batch-*.md`). Earlier on 9 Dec 2026: build step 2 finished (gate #232, merged in #237). The month's model spend is $12.9081 by the gateway's count; nothing was spent on 9 Dec.
 
 ## Stage
 
@@ -26,6 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+- **#252** (#34, batch B round 2: a place's currency from a Wikidata data file), branch `feat/currency-source`: task review passed, `make check` passed, Codex and CI running at handover. Merge it when every merge rule holds (it is in the owner's batch approval).
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -142,6 +143,12 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
+**Start here (the batch, 14 rounds, plans in `docs/superpowers/plans/2026-12-09-batch-*.md`; at most two tickets at once, heavy checks and merges one at a time, decision 0021):**
+1. Merge #252 (#34) when Codex and CI are green.
+2. Round 2: #108 (widget polish). Round 3: #182 with #239 (map contract fields). Round 4: #114 with #236 (the Haiku INTENT-09 fix and its approved rerun, about $3.30, after #235: now merged). Then rounds 5 to 14 as the plans say.
+3. #247 (screenshot widths 768 and 1024, owner: "Add 768 + 1024, browser 1440 (Recommended)") runs alone after round 7 and before #93. Until then, every website ticket also gets a live browser check at 768, 1024 and 1440 px by the visual reviewer.
+4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook fails in a subfolder, #171); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
+
 **Start here:** plan build step 3, "Facts about one place" ([01 §4](../product/01-research-and-direction.md#4-build-order)): brainstorm with the owner, then the plan. Its milestone holds the template upstreams (taken at the step 3 gate), #235 and #236 (the evaluation runner's estimate and the Haiku team's INTENT-09 gap), #166, #182, #184, #203 and the place widgets' contract fields.
 
 The MVP is the build order through step 7, public (owner, 8 Dec 2026: "Through step 7, public"; register).
@@ -192,6 +199,10 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
 ## Owner to-dos
+
+- **Copy review from #250 (#89, merged):** the over-budget line now differs between widgets, each as its own board says. The cost estimate keeps "…on the known costs alone. The costs that are not known would add to it.", and the compare card ends at "alone." Decide whether they should match. "Source: Not known" now shows on every filled widget with no source label; it used to show on 5.
+- **olaheavy-dev/infra#203:** list the three house templates in the sandbox notes (PRs only), per your answer "Yes, PRs only (Recommended)". It is needed before batch D's template PRs.
+- **#249:** the Netherlands, Denmark, Taiwan, Saint Helena and Poland show the currency as Not known. A data-rule follow-up, no decision needed unless you want them sooner.
 
 - **Decide when their step comes** (moved at the step 2 gate): #207 (the token for the monthly data-refresh PR, step 7). #182, #184 and #203 were decided on 9 Dec 2026 (batch B).
 - **CodeQL on the step 2 snapshot (done):** alert #21 (`js/missing-origin-check`, `docs/floorplan/build-2.html`) was dismissed by the agent on the owner's instruction, with the reason in the alert (register, 9 Dec 2026).
