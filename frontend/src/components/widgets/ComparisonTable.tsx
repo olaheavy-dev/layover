@@ -263,7 +263,12 @@ export function ComparisonTable({ widget }: { widget: Table }) {
   if (cards.length === 0) {
     if (widget.state === "empty") {
       return (
-        <WidgetFrame title="No place fits yet" state="filled" sources={widget.sources}>
+        <WidgetFrame
+          title="No place fits yet"
+          state="filled"
+          sources={widget.sources}
+          skipSourceCheck
+        >
           <div className="flex flex-col gap-3">
             <p className="text-sm">
               <strong>Nothing fits your brief yet.</strong>
@@ -336,9 +341,6 @@ export function ComparisonTable({ widget }: { widget: Table }) {
   return (
     <WidgetFrame title="Compare places" state="filled" sources={widget.sources}>
       <div className="@container flex flex-col gap-2">
-        {widget.state === "not_known" && widget.missing ? (
-          <NotKnown missing={widget.missing} />
-        ) : null}
         <p className="text-text-secondary text-xs @[34rem]:hidden">
           Scroll sideways to see the other places.
         </p>

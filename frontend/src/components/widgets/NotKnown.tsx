@@ -28,7 +28,7 @@ export function NotKnown({
 }) {
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p>
+      <p className="flex">
         <NotKnownValue />
       </p>
       {missing ? <p className="text-text-primary">{missing}</p> : null}

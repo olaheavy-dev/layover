@@ -73,6 +73,11 @@ describe("FareCard", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("error body says Unavailable, as the board shows", async () => {
+    render(<FareCard widget={await sampleOf("fare_card", "error")} />);
+    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+  });
+
   it("drops a non-http search link", async () => {
     const widget = {
       ...(await sampleOf("fare_card", "filled")),
@@ -86,7 +91,6 @@ describe("FareCard", () => {
     const widget = { ...(await sampleOf("fare_card", "error")), sources: [] };
     const { container } = render(<FareCard widget={widget} />);
     expect(screen.queryByText("Travelpayouts")).toBeNull();
-    expect(screen.queryByText("Unavailable")).toBeNull();
     const footer = within(container.querySelector("footer") as HTMLElement);
     expect(footer.getAllByText("Source: Not known")).toHaveLength(1);
   });

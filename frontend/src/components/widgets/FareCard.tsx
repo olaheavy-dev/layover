@@ -1,11 +1,12 @@
-import { ArrowUpRight, RefreshCw } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
 import { formatMoney } from "./format";
 import { NotKnown } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, ActionLink } from "./WidgetParts";
+import { ErrorNote } from "./PlaceParts";
+import { ActionLink } from "./WidgetParts";
 
 type Fare = components["schemas"]["FareCard"];
 
@@ -24,18 +25,9 @@ export function FareCard({ widget }: { widget: Fare }) {
   let state: "loading" | "filled" | "empty" = widget.state === "loading" ? "loading" : "filled";
   if (widget.state === "error") {
     body = (
-      <div className="flex flex-col items-start gap-2" role="alert">
-        <p className="text-sm">
-          Layover could not check fares for this route just now. No fare is shown.
-        </p>
+      <ErrorNote message="Layover could not check fares for this route just now. No fare is shown.">
         {link("Search flights on Aviasales")}
-        <ActionButton
-          variant="secondary"
-          icon={<RefreshCw className="size-4" aria-hidden="true" />}
-        >
-          Try again
-        </ActionButton>
-      </div>
+      </ErrorNote>
     );
   } else if (
     widget.state === "not_known" ||

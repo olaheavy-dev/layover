@@ -184,11 +184,10 @@ describe("ComparisonTable", () => {
     expect(within(valenciaFlights).getByText("Not known")).toBeInTheDocument();
   });
 
-  it("shows the not_known summary", async () => {
+  it("not_known: no summary above the cards, as the board has none", async () => {
     const widget = await sampleOf("comparison_table", "not_known");
     render(<ComparisonTable widget={widget} />);
-    expect(widget.missing).toBeTruthy();
-    expect(screen.getByText(widget.missing as string)).toBeInTheDocument();
+    expect(screen.queryByText(widget.missing as string)).toBeNull();
   });
 
   it("over budget ends at alone, as the compare board says", async () => {
@@ -203,5 +202,14 @@ describe("ComparisonTable", () => {
     );
     expect(valletta.queryByText(/would add to it/)).toBeNull();
     expect(container.textContent).not.toMatch(/would add to it/);
+  });
+
+  it("empty: no source footer, as the board has none", async () => {
+    const { container } = render(
+      <ComparisonTable
+        widget={{ ...(await sampleOf("comparison_table", "empty")), sources: [] }}
+      />,
+    );
+    expect(container.querySelector("footer")).toBeNull();
   });
 });
