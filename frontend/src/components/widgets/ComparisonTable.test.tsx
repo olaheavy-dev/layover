@@ -160,4 +160,56 @@ describe("ComparisonTable", () => {
     expect(screen.queryByText(/1 places/)).toBeNull();
     expect(screen.getByRole("list", { name: "The 1 place compared" })).toBeInTheDocument();
   });
+
+  it("unavailable is decided per line", async () => {
+    // Lisbon's flights line says its own source was unavailable. Valencia's flights line has no
+    // answer and no label, so it is Not known even though the widget's sources hold an
+    // unavailable Travelpayouts label (error sample).
+    const widget = structuredClone(await sampleOf("comparison_table", "error"));
+    const lisbon = widget.cards?.find((c) => c.place === "Lisbon");
+    const valencia = widget.cards?.find((c) => c.place === "Valencia");
+    if (!lisbon || !valencia) throw new Error("No Lisbon or Valencia card");
+    lisbon.flights = {
+      missing: "Travelpayouts did not answer",
+      source: { status: "unavailable", source: "Travelpayouts" },
+    };
+    valencia.flights = { missing: "no cached fare" };
+    render(<ComparisonTable widget={widget} />);
+    const lisbonFlights = within(card("Lisbon")).getByText("Flights").closest("div") as HTMLElement;
+    const valenciaFlights = within(card("Valencia"))
+      .getByText("Flights")
+      .closest("div") as HTMLElement;
+    expect(within(lisbonFlights).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(valenciaFlights).queryByText("Unavailable")).toBeNull();
+    expect(within(valenciaFlights).getByText("Not known")).toBeInTheDocument();
+  });
+
+  it("not_known: no summary above the cards, as the board has none", async () => {
+    const widget = await sampleOf("comparison_table", "not_known");
+    render(<ComparisonTable widget={widget} />);
+    expect(screen.queryByText(widget.missing as string)).toBeNull();
+  });
+
+  it("over budget ends at alone, as the compare board says", async () => {
+    // The compare boards (compare-filled) end the over-budget line with "on the known costs
+    // alone." The cost estimate has its own board wording, so the two differ by design.
+    const { container } = render(
+      <ComparisonTable widget={await sampleOf("comparison_table", "filled")} />,
+    );
+    const valletta = within(card("Valletta"));
+    expect(card("Valletta").textContent).toContain(
+      "About £100 over your budget on the known costs alone.",
+    );
+    expect(valletta.queryByText(/would add to it/)).toBeNull();
+    expect(container.textContent).not.toMatch(/would add to it/);
+  });
+
+  it("empty: no source footer, as the board has none", async () => {
+    const { container } = render(
+      <ComparisonTable
+        widget={{ ...(await sampleOf("comparison_table", "empty")), sources: [] }}
+      />,
+    );
+    expect(container.querySelector("footer")).toBeNull();
+  });
 });

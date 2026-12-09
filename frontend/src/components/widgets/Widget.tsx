@@ -26,12 +26,15 @@ import { TransportRoute } from "./TransportRoute";
 import { WebResults } from "./WebResults";
 
 type AnyWidget = SampleWidget["widget"];
+type Kind = AnyWidget["kind"];
+
+// Each component takes the widget of its own kind, as the generated contract types it.
+type Registry = { [K in Kind]?: ComponentType<{ widget: Extract<AnyWidget, { kind: K }> }> };
 
 // Widget components by `kind`. Each widget task adds its own entry here. A kind with no entry
 // shows Not known. The fields of a widget are not checked here: they are trusted as the contract
 // defines them, except money, where a bad amount or currency shows Not known (see formatMoney).
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const REGISTRY: Partial<Record<string, ComponentType<{ widget: any }>>> = {
+const REGISTRY: Registry = {
   brief_summary: BriefSummary,
   comparison_table: ComparisonTable,
   fare_card: FareCard,
@@ -56,7 +59,9 @@ const REGISTRY: Partial<Record<string, ComponentType<{ widget: any }>>> = {
 };
 
 export function Widget({ widget }: { widget: AnyWidget }) {
-  const Component = REGISTRY[widget.kind];
+  // The registry is keyed by kind, so one lookup cannot be narrowed to one component type: the
+  // cast says that the entry for `widget.kind` takes this widget.
+  const Component = REGISTRY[widget.kind] as ComponentType<{ widget: AnyWidget }> | undefined;
   if (!Component) {
     return <NotKnown missing="This part of the trip can't be shown" />;
   }

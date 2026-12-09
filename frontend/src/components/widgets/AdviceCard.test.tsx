@@ -82,4 +82,27 @@ describe("AdviceCard", () => {
     render(<AdviceCard widget={await sampleOf("advice_card", "loading")} />);
     expect(screen.getByRole("status")).toHaveTextContent("Loading Travel advice");
   });
+
+  it("falls back to the FCDO index when the address is not http(s)", async () => {
+    const widget = {
+      ...(await sampleOf("advice_card", "filled")),
+      fcdo_url: "javascript:alert(1)",
+    };
+    render(<AdviceCard widget={widget} />);
+    expect(screen.getByRole("link", { name: /Read the FCDO advice for Portugal/ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice",
+    );
+  });
+
+  it("no footer note in error or not_known", async () => {
+    for (const state of ["error", "not_known"] as const) {
+      const { container, unmount } = render(
+        <AdviceCard widget={await sampleOf("advice_card", state)} />,
+      );
+      expect(screen.queryByText("Layover’s copy")).toBeNull();
+      expect(container.querySelector("footer")).not.toHaveTextContent("Layover’s copy");
+      unmount();
+    }
+  });
 });

@@ -178,6 +178,8 @@ function Verdict({ cost }: { cost: Cost }) {
         : `${amount} ${cost.budget_position} your ${budget} budget on the known costs${
             cost.budget_position === "over" ? " alone" : ""
           }.`;
+    // The cost estimate's own board (widgets-place) says "would add to it" after an over-budget
+    // line. The compare card's board ends at "alone", so the two widgets differ by design.
     const rest = cost.is_partial
       ? cost.budget_position === "over"
         ? " The costs that are not known would add to it."

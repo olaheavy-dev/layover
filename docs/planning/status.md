@@ -157,6 +157,8 @@ The owner agreed four ticket batches, with every plan written and every question
 - **C, the map** (#239, #240, #93, #166, #241, #242): [`2026-12-09-batch-c-map.md`](../superpowers/plans/2026-12-09-batch-c-map.md). The owner chose to add the contract fields now (not the recommendation).
 - **D, template upstreams** (#72, #73, #76, #87, #91, #109, #110, #129, #131, #135, #143, #149, #160, #161, #171, #198, then the copier update): [`2026-12-09-batch-d-template-upstreams.md`](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md). #40 is closed and #126 is parked.
 
+- **#89 (widget consistency) is in review** on `fix/widget-consistency`, the first ticket of batch B.
+
 **Cross-batch order** (two tickets at a time at most, different files; the same table is in each plan): 1: #89 and #235. 2: #108 and #34. 3: #182 and #239. 4: #114 and #236. 5: #64 and #240. 6: #203, alone. 7: #184 and the base template PR. 8: #93 and the FastAPI template PR. 9: #166 and the Next.js template PR. 10: #241 and #80. 11: #242 and #179. 12: the Layover docs and chore group (#110, #109, #161, #76) and #160 (Layover part). 13: #72 and the #91 drift record. 14: the copier update, alone.
 
 **Waiting on the owner:**
@@ -164,7 +166,7 @@ The owner agreed four ticket batches, with every plan written and every question
 - Merge the three template PRs (base, FastAPI, Next.js) and their release PRs; agents open them and never merge there.
 - Merge the copier update into Layover (round 14); it is owner-only because it brings `.claude/hooks/` changes.
 - Infra request `olaheavy-dev/infra#203`: ask for the three template repositories to be listed in the sandbox notes.
-- Copy review of the new traveller wording from batch B (it ships as written in each PR): "Averages for 1991–2020" under the climate chart; the legend "Typical low (dashed line)"; "No national public holidays in August. Regional holidays may still apply."; "{country} uses the {currency name}" (for example "Morocco uses the Moroccan dirham"); "The rain still shows."; "15 May, the middle of the month: your dates are not set yet"; "Rate for 18 Nov 2026" (when no publisher is named); "Or type your own answer below."; and the one wording for stay and over budget picked from the boards in #89.
+- Copy review of the new traveller wording from batch B (it ships as written in each PR): "Averages for 1991–2020" under the climate chart; the legend "Typical low (dashed line)"; "No national public holidays in August. Regional holidays may still apply."; "{country} uses the {currency name}" (for example "Morocco uses the Moroccan dirham"); "The rain still shows."; "15 May, the middle of the month: your dates are not set yet"; "Rate for 18 Nov 2026" (when no publisher is named); "Or type your own answer below."; and the one wording for stay and over budget picked from the boards in #89; the cost estimate and the compare card word the over-budget line differently, each as its own board says (the owner decides whether to unify them).
 - Batch C: #48 (the privacy notice) now names OpenFreeMap.
 
 0. **Map-first trip (#165, merged in #169 on 30 Nov 2026):** next, #93 builds the real map with MapLibre and OpenFreeMap (Liberty, with `poi_r1`, `poi_r7`, `poi_r20` and `building-3d` off), and #115 and #116 add the contract fields for the arc, the strip and the routes.

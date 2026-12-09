@@ -37,6 +37,7 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
       title="Choose one"
       state={widget.state}
       sources={widget.sources}
+      skipSourceCheck
       missing={widget.missing}
       loadingBody={
         <div className="flex flex-col gap-2" role="status">

@@ -3,7 +3,6 @@ import type { components } from "@/lib/api/schema";
 import { monthName, shortWeekdayDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
-import { missingSourceNote } from "./ProposedParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type PublicHolidaysWidget = components["schemas"]["PublicHolidays"];
@@ -77,7 +76,6 @@ export function PublicHolidays({ widget }: { widget: PublicHolidaysWidget }) {
       title="Public holidays"
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
-      footerNote={missingSourceNote(widget.sources.length, widget.state === "loading")}
     >
       {body}
     </WidgetFrame>

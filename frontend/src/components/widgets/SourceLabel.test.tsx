@@ -130,4 +130,18 @@ describe("SourceLabel", () => {
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
   });
+
+  it("small clock skew: a captured_at 2 minutes ahead counts as age 0", () => {
+    // Working: 2 minutes ahead is inside the 5 minute allowance, so the age is 0 whole days.
+    const label: Label = { status: "cached", source: "S", captured_at: "2026-11-18T09:02:00Z" };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByText("Cached, less than a day old")).toBeInTheDocument();
+  });
+
+  it("large clock skew: a captured_at 2 hours ahead says age not known", () => {
+    // Working: 2 hours = 120 minutes, past the 5 minute allowance.
+    const label: Label = { status: "cached", source: "S", captured_at: "2026-11-18T11:00:00Z" };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
+  });
 });
