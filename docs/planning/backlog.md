@@ -28,7 +28,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 41 | #73 | PR title check is cancelled when Dependabot rebases and renames a PR at once | Build 3 | `noticed` while triaging the Dependabot PRs; template candidate, owner-only (`.github/`) |
 | 43 | #76 | `backend/pyproject.toml` says Dependabot groups the agent-framework packages for review, but no such group exists | Build 3 | `noticed` in the 0013 review; template candidate, owner-only (`.github/`) |
 | 52 | #87 | Prefetch requests skip the proxy, so their response has no CSP header | Build 3 | `noticed` in PR D's reviews; template candidate |
-| 54 | #89 | Widget consistency: one link check, one Not known value, and source fallbacks in every widget | Build 3 | `noticed` in PR D's reviews |
+| 54 | #89 | Widget consistency: one link check, one Not known value, and source fallbacks in every widget | Build 3 | In review (branch `fix/widget-consistency`); `noticed` in PR D's reviews |
 | 56 | #91 | Template drift from PR D: proxy, the API proxy rename and the e2e page list | Build 3 | `noticed` in PR D's reviews; template candidate |
 | 57 | #92 | Website layout drift from the approved boards | Build 7 | `noticed` in PR D's visual review |
 | 59 | #96 | Aspire hosting packages in apphost/aspire.config.json get no update alerts | Build 7 | `noticed` in PR E's final review |

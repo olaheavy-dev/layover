@@ -100,7 +100,7 @@ describe("WidgetFrame notice", () => {
     expect(screen.queryByText("Source: Not known")).toBeNull();
   });
 
-  it("shows Source: Not known once when there are sources but none is the problem", () => {
+  it("says nothing about a missing source when a source is listed", () => {
     render(<WidgetFrame title="Money" state="filled" sources={[live]} now={NOW} />);
     expect(screen.queryByText("Source: Not known")).toBeNull();
   });

@@ -4,7 +4,7 @@ import { clockTime, dayMonth, hoursMinutes } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionLink } from "./WidgetParts";
+import { ActionLink, httpUrl } from "./WidgetParts";
 
 type Light = components["schemas"]["Daylight"];
 
@@ -46,9 +46,13 @@ export function Daylight({ widget }: { widget: Light }) {
           />
         </dl>
         {credit ? (
-          <ActionLink href={widget.credit_url} paragraph>
-            Times from {credit}
-          </ActionLink>
+          httpUrl(widget.credit_url) ? (
+            <ActionLink href={widget.credit_url} paragraph>
+              Times from {credit}
+            </ActionLink>
+          ) : (
+            <p className="text-text-secondary text-sm">Times from {credit}</p>
+          )
         ) : null}
       </div>
     );

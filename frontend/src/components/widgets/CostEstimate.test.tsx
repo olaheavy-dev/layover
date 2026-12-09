@@ -73,7 +73,7 @@ describe("CostEstimate", () => {
     expect(
       screen.getByText("About £100 over your £800 budget on the known costs alone."),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/would add to it/)).toBeNull();
+    expect(screen.getByText(/The costs that are not known would add to it/)).toBeInTheDocument();
     expect(within(line("Flights")).getByText("£242")).toBeInTheDocument();
   });
 

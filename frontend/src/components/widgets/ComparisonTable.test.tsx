@@ -191,9 +191,9 @@ describe("ComparisonTable", () => {
     expect(screen.getByText(widget.missing as string)).toBeInTheDocument();
   });
 
-  it("says over budget in the same words as the cost estimate", async () => {
-    // The boards (compare-filled, place-side-answer) end the over-budget line with "on the known
-    // costs alone." and add nothing after it.
+  it("over budget ends at alone, as the compare board says", async () => {
+    // The compare boards (compare-filled) end the over-budget line with "on the known costs
+    // alone." The cost estimate has its own board wording, so the two differ by design.
     const { container } = render(
       <ComparisonTable widget={await sampleOf("comparison_table", "filled")} />,
     );

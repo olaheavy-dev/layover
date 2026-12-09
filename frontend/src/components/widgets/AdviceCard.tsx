@@ -6,9 +6,13 @@ import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionLink } from "./WidgetParts";
+import { ActionLink, httpUrl } from "./WidgetParts";
 
 type Advice = components["schemas"]["AdviceCard"];
+
+// The FCDO index, used when the advice's own address is not a usable http(s) address, so the
+// advice never shows without an FCDO link (decision 0011 rule 6).
+const FCDO_INDEX_URL = "https://www.gov.uk/foreign-travel-advice";
 
 const ICON = <ArrowUpRight className="size-4" aria-hidden="true" />;
 
@@ -16,7 +20,7 @@ const ICON = <ArrowUpRight className="size-4" aria-hidden="true" />;
 // rule 6). The link stays in every state. The widget never judges a destination itself.
 export function AdviceCard({ widget }: { widget: Advice }) {
   const link = (text: string) => (
-    <ActionLink href={widget.fcdo_url} icon={ICON} paragraph>
+    <ActionLink href={httpUrl(widget.fcdo_url) ?? FCDO_INDEX_URL} icon={ICON} paragraph>
       {text}
     </ActionLink>
   );

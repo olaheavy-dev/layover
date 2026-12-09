@@ -83,13 +83,16 @@ describe("AdviceCard", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Travel advice");
   });
 
-  it("drops a non-http FCDO link: no link at all", async () => {
+  it("falls back to the FCDO index when the address is not http(s)", async () => {
     const widget = {
       ...(await sampleOf("advice_card", "filled")),
       fcdo_url: "javascript:alert(1)",
     };
     render(<AdviceCard widget={widget} />);
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("link", { name: /Read the FCDO advice for Portugal/ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice",
+    );
   });
 
   it("no footer note in error or not_known", async () => {

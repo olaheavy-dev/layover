@@ -1,14 +1,13 @@
 import { CircleAlert } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
-import type { SampleWidget } from "@/lib/samples";
 
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 
 type Label = components["schemas"]["SourceLabel"];
 // The states every widget of the generated contract shares.
-export type WidgetState = SampleWidget["widget"]["state"];
+export type WidgetState = components["schemas"]["AdviceCard"]["state"];
 
 // The card every widget sits in: a title, the body for its state, and the source footer.
 // `children` is the filled body. The other states have a shared shape so each widget needn't
