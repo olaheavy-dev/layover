@@ -20,7 +20,7 @@ export function NotKnownWidget({ widget }: { widget: NotKnownContract }) {
       sources={widget.sources}
       skipSourceCheck
       notice={
-        <p className="self-start text-sm">
+        <p className="flex self-start text-sm">
           <NotKnownValue />
         </p>
       }
