@@ -149,7 +149,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 3. #247 (screenshot widths 768 and 1024, owner: "Add 768 + 1024, browser 1440 (Recommended)") runs alone after round 7 and before #93. Until then, every website ticket also gets a live browser check at 768, 1024 and 1440 px by the visual reviewer.
 4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook fails in a subfolder, #171); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
 
-**Start here:** plan build step 3, "Facts about one place" ([01 §4](../product/01-research-and-direction.md#4-build-order)): brainstorm with the owner, then the plan. Its milestone holds the template upstreams (taken at the step 3 gate), #235 and #236 (the evaluation runner's estimate and the Haiku team's INTENT-09 gap), #166, #182, #184, #203 and the place widgets' contract fields.
+**Step 3's own build** (the research agent, "Facts about one place") still needs its design session; the batches above prepare for it.
 
 The MVP is the build order through step 7, public (owner, 8 Dec 2026: "Through step 7, public"; register).
 
@@ -157,14 +157,14 @@ Unattended ticket batches may now build two tickets at once, with merges one at 
 
 ### Batches planned (9 Dec 2026)
 
-The owner agreed four ticket batches, with every plan written and every question answered before any build (answers in the [register](../decisions/README.md#register), 9 Dec 2026). Nothing is built yet, except that #235 is in review (its PR is open; the build is done). The plans:
+The owner agreed four ticket batches, with every plan written and every question answered before any build (answers in the [register](../decisions/README.md#register), 9 Dec 2026). Building started on 9 Dec 2026: round 1 merged (#235 in #248, #89 in #250); #34 is in review as #252 (see "Start here" above).
 
 - **A, step 2 leftovers** (#235, #236, #179): [`2026-12-09-batch-a-step2-leftovers.md`](../superpowers/plans/2026-12-09-batch-a-step2-leftovers.md). The real-model rerun for #236 costs about $3.30.
 - **B, widgets and contract** (#89, #34, #108, #182, #203, #80, #114, #64, #184): [`2026-12-09-batch-b-widgets-contract.md`](../superpowers/plans/2026-12-09-batch-b-widgets-contract.md).
 - **C, the map** (#239, #240, #93, #166, #241, #242): [`2026-12-09-batch-c-map.md`](../superpowers/plans/2026-12-09-batch-c-map.md). The owner chose to add the contract fields now (not the recommendation).
 - **D, template upstreams** (#72, #73, #76, #87, #91, #109, #110, #129, #131, #135, #143, #149, #160, #161, #171, #198, then the copier update): [`2026-12-09-batch-d-template-upstreams.md`](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md). #40 is closed and #126 is parked.
 
-- **#89 (widget consistency) is in review** on `fix/widget-consistency`, the first ticket of batch B.
+- **#89 (widget consistency) merged in #250**; **#235 (the runner's per-trip trial check) merged in #248**; **#34 is in review as #252**.
 
 **Cross-batch order** (two tickets at a time at most, different files; the same table is in each plan): 1: #89 and #235. 2: #108 and #34. 3: #182 and #239. 4: #114 and #236. 5: #64 and #240. 6: #203, alone. 7: #184 and the base template PR. 8: #93 and the FastAPI template PR. 9: #166 and the Next.js template PR. 10: #241 and #80. 11: #242 and #179. 12: the Layover docs and chore group (#110, #109, #161, #76) and #160 (Layover part). 13: #72 and the #91 drift record. 14: the copier update, alone.
 
@@ -206,7 +206,7 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 
 - **Decide when their step comes** (moved at the step 2 gate): #207 (the token for the monthly data-refresh PR, step 7). #182, #184 and #203 were decided on 9 Dec 2026 (batch B).
 - **CodeQL on the step 2 snapshot (done):** alert #21 (`js/missing-origin-check`, `docs/floorplan/build-2.html`) was dismissed by the agent on the owner's instruction, with the reason in the alert (register, 9 Dec 2026).
-- **The gate's evaluation limit:** the rerun on 8 Dec 2026 needed the limit raised to $21 for one run (your answer); #235 fixes the runner's over-cautious pre-trial estimate.
+- **The gate's evaluation limit:** the rerun on 8 Dec 2026 needed the limit raised to $21 for one run (your answer); #235 fixed the runner's over-cautious pre-trial estimate (merged in #248), so later runs need no raised limit.
 - **Check the full trace under Aspire:** open Aspire, send one chat message, and see one trace from the website to PostgreSQL (register, 22 Nov 2026). The tests cover the backend's part, including joining the website's `traceparent`; this is the look at the real thing.
 - **Still blocked for the agent sandbox** (checked 30 Nov 2026): `www.iata.org` and `docs.ag-ui.com` (the network proxy refuses them; add them in your infrastructure repository if needed); `support.travelpayouts.com` refuses automated readers itself, so read Travelpayouts' partner terms in a browser; `ourairports.com` fails the sandbox's certificate check (its GitHub data mirror works). Wikidata, `api.travelpayouts.com`, Duffel, Anthropic's and LangChain's pages, ESLint and Prettier are now reachable.
 - **Copy review of PR E1's wording** (the PR description lists it): the busy answer now shows when a retried first message waits more than 10 seconds, and its wording says the message was not sent although it may have been received; the website's journeys now show real replies ("A new trip", "I read that as: …", "Is that right? Nothing is searched until you confirm.", "How many nights would you like to stay?", "Which airport would you fly from?", the web search lines).
