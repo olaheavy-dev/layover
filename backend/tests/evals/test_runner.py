@@ -38,6 +38,7 @@ from app.evals.step2 import (
     JobResult,
     Step2Outcome,
     TripRun,
+    _result,
     build_plan,
     estimate_before_trial_micro,
     measured_micro,
@@ -108,7 +109,7 @@ def month(spent: int) -> Any:
 
 
 async def go(
-    plan: Any, driver: Any, spent: int = 0, cap: int = CAP
+    plan: Any, driver: Any, spent: int = 0, cap: int = CAP, max_calls: int = 6
 ) -> tuple[Step2Outcome, list[str]]:
     lines: list[str] = []
     outcome = await run_step2(
@@ -117,7 +118,7 @@ async def go(
         month_spent=month(spent),
         cap_micro=cap,
         max_tokens=1024,
-        max_calls=6,
+        max_calls=max_calls,
         out=lines.append,
         checks={"INTENT-02": checks, "INTENT-03": checks},
     )
@@ -360,18 +361,76 @@ def test_models_are_haiku_then_sonnet() -> None:
 
 # Working for the gates below: a Haiku call's ceiling is 10560 micro-USD (8000 prompt tokens at
 # 1 USD per million, plus 1024 output tokens at 2.50 USD per million: 8000 + 2560).
-# The trial is 2 trips x 1 message x 6 calls = 12 calls: 126720 micro-USD.
+# Each trial trip is 1 message x 6 calls = 6 calls: 63360 micro-USD. Each trip is checked alone
+# (owner, 9 Dec 2026: "Each trial trip alone (Recommended)"), and the two trips make 126720.
 # Source: app/llm/prices.py (Haiku, long-prompt rates), and ceiling() in app/llm/core/prices.py.
-TRIAL_ESTIMATE = 126_720
+TRIAL_TRIP_ESTIMATE = 63_360
 
 
-async def test_the_trial_gate_runs_when_it_fits_exactly_and_not_one_micro_usd_over() -> None:
-    fits, _ = await go(two_cases(), FakeDriver(), spent=CAP - TRIAL_ESTIMATE)
+async def test_the_trial_gate_runs_a_trip_when_it_fits_exactly_and_not_one_micro_usd_over() -> None:
+    fits, _ = await go(two_cases(), FakeDriver(), spent=CAP - TRIAL_TRIP_ESTIMATE)
     assert len(fits.trial) == 2
     driver = FakeDriver()
-    over, _ = await go(two_cases(), driver, spent=CAP - TRIAL_ESTIMATE + 1)
+    over, _ = await go(two_cases(), driver, spent=CAP - TRIAL_TRIP_ESTIMATE + 1)
     assert driver.jobs == []
     assert over.status == "not run"
+
+
+def longest_plan() -> Any:
+    """One script of 8 messages, on both models and both designs: the trial is 4 trips of 8."""
+    eight = ScriptedTraveller(messages=[f"m{i}" for i in range(8)])
+    return build_plan({"INTENT-02": [("intent-02-a.json", eight)]}, models=(HAIKU, SONNET), runs=3)
+
+
+# Working for the two tests below (13 calls per message, 1024 output tokens, 8000 prompt tokens):
+# a Haiku call reserves 10560 micro-USD (8000 x 1 + 1024 x 2.50), so a Haiku message is
+# 13 x 10560 = 137,280 and an 8-message Haiku trip is 1,098,240 ($1.0982).
+# A Sonnet call reserves 42240 micro-USD (8000 x 4, the 1-hour cache-write rate, the highest, plus
+# 1024 x 10), so a message is 13 x 42240 = 549,120 and an 8-message trip is 4,392,960 ($4.3930).
+# The four trial trips together: 2 x 1,098,240 + 2 x 4,392,960 = 10,982,400 ($10.98).
+# Source: app/llm/prices.py (Haiku, Sonnet), and ceiling() in app/llm/core/prices.py.
+async def test_the_trial_runs_when_each_trip_fits_though_the_four_together_do_not() -> None:
+    """With $9.80 spent and a $20 limit: the four together are 9,800,000 + 10,982,400 = 20,782,400,
+    over the limit (the old check refused), but the largest single trip is 9,800,000 + 4,392,960 =
+    14,192,960, under it. So all 4 trial trips run."""
+    driver = FakeDriver()
+    outcome, _ = await go(longest_plan(), driver, spent=9_800_000, max_calls=13)
+    assert len(outcome.trial) == 4
+    assert len(driver.jobs) >= 4
+    assert outcome.note == ""
+
+
+async def test_a_trial_trip_that_does_not_fit_stops_the_run() -> None:
+    """With $16.00 spent: a Haiku trip is 16,000,000 + 1,098,240 = 17,098,240, which fits, so both
+    Haiku trips run. The first Sonnet trip is 16,000,000 + 4,392,960 = 20,392,960, over the
+    $20 limit: it is not run, nothing more runs, and the note names that trip."""
+    driver = FakeDriver()
+    outcome, lines = await go(longest_plan(), driver, spent=16_000_000, max_calls=13)
+    assert [(j.model, j.design) for j in driver.jobs] == [(HAIKU, "team"), (HAIKU, "baseline")]
+    assert len(outcome.trial) == 2
+    assert outcome.results == []
+    assert outcome.status == "not run"
+    assert outcome.note == (
+        "a trial trip does not fit the month (`INTENT-02` team claude-sonnet-5-5 run 1)"
+    )
+    assert any("nothing more was run" in line for line in lines)
+
+
+async def test_a_full_month_runs_no_trial() -> None:
+    """The month is at the limit: the first trip's own estimate (63,360) passes it. Nothing runs
+    and nothing is spent."""
+    driver = FakeDriver()
+    outcome, _ = await go(two_cases(), driver, spent=CAP)
+    assert driver.jobs == []
+    assert outcome.trial == []
+    assert outcome.cost_micro == 0
+    assert outcome.status == "not run"
+
+
+async def test_the_whole_sets_worst_case_is_still_printed_as_information() -> None:
+    """The line before the trial keeps its label, now with the trial's own check beside it."""
+    _, lines = await go(longest_plan(), FakeDriver(), spent=9_800_000, max_calls=13)
+    assert any(line.startswith("Estimate before the trial (assumed prompt size") for line in lines)
 
 
 async def test_the_measured_gate_runs_when_it_fits_exactly_and_not_one_micro_usd_over() -> None:
@@ -798,10 +857,12 @@ async def test_a_trial_trip_with_no_model_call_stops_with_the_reason() -> None:
 
 async def test_the_month_is_read_again_after_the_trial() -> None:
     """The trial's own spend (the gateway's rows) is only seen by reading the month again."""
-    readings = iter([0])
+    # Reads: the start, then one before each of the 2 trial trips (each trip is checked alone),
+    # then after the trial: 0, 0, 0, and then the month is full.
+    readings = iter([0, 0, 0])
 
     async def month_spent() -> int:
-        return next(readings, CAP)  # 0 at the start, then the month is full
+        return next(readings, CAP)
 
     driver = FakeDriver()
     outcome = await run_step2(
@@ -1419,3 +1480,87 @@ def test_a_case_with_no_traveller_script_is_refused_before_any_call(
     assert stopped.value.code == 2
     assert "BRIEF-02" in capsys.readouterr().err
     assert calls == []
+
+
+# Errors named by kind (#235, P3-5).
+
+
+async def test_an_errored_run_names_its_error_kind() -> None:
+    job = Job("INTENT-02", "a.json", OK, "baseline", HAIKU, 0)
+    errored = errored_run(job)
+    record = RunRecord(
+        events=errored.record.events,
+        trip=None,
+        queries=[],
+        llm_calls=errored.record.llm_calls,
+        sent=errored.record.sent,
+        error_kind="BaselineError: no brief step",
+    )
+
+    def ended_in_error(_record: RunRecord) -> CheckResult:
+        return CheckResult(False, "the run ended in an error")
+
+    result = _result(job, TripRun(record, 1.0), ended_in_error)
+    assert result.reason == "the run ended in an error (BaselineError: no brief step)"
+    assert result.errored
+
+
+async def test_an_error_without_a_kind_keeps_the_plain_reason() -> None:
+    job = Job("INTENT-02", "a.json", OK, "baseline", HAIKU, 0)
+
+    def ended_in_error(_record: RunRecord) -> CheckResult:
+        return CheckResult(False, "the run ended in an error")
+
+    result = _result(job, errored_run(job), ended_in_error)
+    assert result.reason == "the run ended in an error"
+
+
+async def test_another_reason_is_never_given_a_kind() -> None:
+    """Only the plain "ended in an error" reason is extended: a check's other reasons stay."""
+    job = Job("INTENT-02", "a.json", OK, "baseline", HAIKU, 0)
+    errored = errored_run(job)
+    record = RunRecord(
+        events=errored.record.events, trip=None, queries=[], llm_calls=[],
+        error_kind="BaselineError: no search",
+    )  # fmt: skip
+
+    def other(_record: RunRecord) -> CheckResult:
+        return CheckResult(False, "no search was made")
+
+    assert _result(job, TripRun(record, 1.0), other).reason == "no search was made"
+
+
+@pytest.mark.parametrize(
+    ("logged", "kind"),
+    [
+        ({"error": "BaselineError", "reason": "no brief step"}, "BaselineError: no brief step"),
+        ({"error": "APIConnectionError"}, "APIConnectionError"),
+        (None, None),
+    ],
+)
+async def test_the_driver_records_the_error_kind(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, logged: Any, kind: Any
+) -> None:
+    """The driver keeps what `run_chat` logs as `chat_run_failed` in the record. Working: a log of
+    error="BaselineError" with reason="no brief step" gives "BaselineError: no brief step"; an
+    error with no reason gives its class name; no such log gives None. Source: the log event in
+    app/chat/run.py."""
+    import structlog
+
+    from app.evals import trips
+
+    sessions = async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    driver = RealDriver("postgresql+psycopg://a:b@h/d", Path("x.json"), 20)
+    driver._passes[(HAIKU, "team")] = (sessions, object(), [], object())
+
+    async def fake_drive(chat: Any, load: Any, script: Any) -> Any:
+        if logged is not None:
+            structlog.get_logger().warning("chat_run_failed", **logged)
+        structlog.get_logger().warning("something_else", error="Other")
+        return trips.Driven(events=[], sent=("x",), trip_id=None, trip=None)
+
+    monkeypatch.setattr(trips, "drive_script", fake_drive)
+    job = Job("INTENT-02", "a.json", OK, "team", HAIKU, 0)
+    assert (await driver(job)).record.error_kind == kind

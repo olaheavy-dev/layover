@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from structlog.testing import capture_logs
 
 from app.contract.chat import ChatEvent, RunError, RunStarted, TripCreated, UserMessage
 from app.evals.checks import RunRecord
@@ -342,7 +343,9 @@ class RealDriver:
         before = self.refusals
         started = time.perf_counter()
         try:
-            driven = await drive_script(chat, load, job.script)
+            # `run_chat` logs why a run failed (`chat_run_failed`): keep that line for the record.
+            with capture_logs() as logs:
+                driven = await drive_script(chat, load, job.script)
         except Exception as error:
             # The trip may have made (and been billed for) calls before it failed: read them, so
             # the report's cost and call counts still include them.
@@ -366,6 +369,7 @@ class RealDriver:
             sent=driven.sent,
             expect=job.script.expect,
             expect_place=job.script.expect_place,
+            error_kind=_error_kind(logs),
         )
         return TripRun(record=record, seconds=seconds, refused=refused)
 
@@ -374,6 +378,18 @@ class RealDriver:
             await models.aclose()
         for engine in self._engines:
             await engine.dispose()
+
+
+def _error_kind(logs: list[Any]) -> str | None:
+    """The kind of the run's error from the `chat_run_failed` log line: "Class: reason" for an
+    agent error (whose reason is a fixed string in code), the class name alone for any other."""
+    failed = [entry for entry in logs if entry.get("event") == "chat_run_failed"]
+    if not failed:
+        return None
+    error, reason = failed[-1].get("error"), failed[-1].get("reason")
+    if not error:
+        return None
+    return f"{error}: {reason}" if reason else str(error)
 
 
 async def _new_calls(session: AsyncSession, seen: set[Any], model: Any) -> list[dict[str, Any]]:
