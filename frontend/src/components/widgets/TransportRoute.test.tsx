@@ -167,4 +167,33 @@ describe("TransportRoute", () => {
     expect(within(footer).getByText("Source: Not known")).toBeInTheDocument();
     expect(within(footer).getByText(CREDIT)).toBeInTheDocument();
   });
+
+  it("bus and coach legs use the bus icon", async () => {
+    const base = await sampleOf("transport_route", "filled");
+    const legs = [
+      { mode: "bus", minutes: 10, description: "Bus 140" },
+      { mode: "Coach", minutes: 20, description: "National Express" },
+      { mode: "walk", minutes: 5, description: "Walk" },
+    ];
+    const { container } = render(<TransportRoute widget={{ ...base, legs }} />);
+    expect(container.querySelectorAll(".lucide-bus")).toHaveLength(2);
+    expect(container.querySelectorAll(".lucide-footprints")).toHaveLength(1);
+  });
+
+  it("Live TfL plan with a cached step says 'TfL plan', never 'Live'", async () => {
+    const base = await sampleOf("transport_route", "filled");
+    render(
+      <TransportRoute
+        widget={{
+          ...base,
+          sources: [
+            { status: "live", source: "TfL Unified API (Journey Planner)" },
+            { status: "cached", source: "TfL stop data" },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText(/^TfL plan for Sat 15 May 2027/)).toBeInTheDocument();
+    expect(screen.queryByText(/Live TfL plan/)).toBeNull();
+  });
 });

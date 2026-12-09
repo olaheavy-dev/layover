@@ -1,12 +1,12 @@
-import { Circle, MapPinned, Star } from "lucide-react";
+import { MapPinned, Star } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
 import { plural } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions } from "./WidgetParts";
+import { ActionButton, Actions, httpUrl } from "./WidgetParts";
 
 type HotelListWidget = components["schemas"]["HotelList"];
 type Hotel = components["schemas"]["Hotel"];
@@ -22,33 +22,15 @@ function Banner({ children }: { children: React.ReactNode }) {
   );
 }
 
-function NotKnownValue() {
-  return (
-    <span className="text-status-not-known inline-flex items-center gap-1.5 italic">
-      <Circle className="size-3" aria-hidden="true" />
-      <span>Not known</span>
-    </span>
-  );
-}
-
-// Only http and https addresses become links; anything else is shown as text.
+// Only http and https addresses become links; anything else is Not known.
 function website(value: string): React.ReactNode {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return <NotKnownValue />;
-    return (
-      <a
-        href={url.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-text-link underline"
-      >
-        {url.host}
-      </a>
-    );
-  } catch {
-    return <NotKnownValue />;
-  }
+  const target = httpUrl(value);
+  if (!target) return <NotKnownValue />;
+  return (
+    <a href={target} target="_blank" rel="noopener noreferrer" className="text-text-link underline">
+      {new URL(target).host}
+    </a>
+  );
 }
 
 function Row({

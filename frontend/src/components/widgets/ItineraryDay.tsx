@@ -1,11 +1,11 @@
-import { CalendarPlus, Circle, MapPinned, RefreshCw } from "lucide-react";
+import { CalendarPlus, MapPinned, RefreshCw } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
 import { clockTime, weekdayDate } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
-import { SourceLabel } from "./SourceLabel";
+import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
 import { ActionButton, Actions } from "./WidgetParts";
 
@@ -21,14 +21,7 @@ function Banner({ children }: { children: React.ReactNode }) {
   );
 }
 
-function HoursNotKnown() {
-  return (
-    <span className="text-status-not-known inline-flex items-center gap-1.5 italic">
-      <Circle className="size-3" aria-hidden="true" />
-      <span>Opening times: Not known</span>
-    </span>
-  );
-}
+const HoursNotKnown = () => <NotKnownValue label="Opening times" />;
 
 // Opening hours come from the sample as given, never filled in. A "known" stop with either time
 // missing or unreadable is Not known, never half a range.
@@ -93,7 +86,9 @@ function StopRow({ stop, number }: { stop: Stop; number: number }) {
             </p>
           )
         ) : (
-          <p className="text-text-secondary text-xs">Source: Not known</p>
+          <p>
+            <SourceNotKnown />
+          </p>
         )}
       </div>
     </li>

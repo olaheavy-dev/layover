@@ -49,18 +49,36 @@ export function ActionButton({
   );
 }
 
+// Only http and https addresses become links (the one link check every widget uses).
+export function httpUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+// A link out. An address that is missing or not http(s) gives no link and no text: a link label
+// with nowhere to go would only look broken.
 export function ActionLink({
   href,
   icon,
+  paragraph = false,
   children,
 }: {
-  href: string;
+  href: string | null | undefined;
   icon?: ReactNode;
+  // Wrap the link in its own paragraph; the paragraph goes too when there is no link.
+  paragraph?: boolean;
   children: ReactNode;
 }) {
-  return (
+  const target = httpUrl(href);
+  if (!target) return null;
+  const link = (
     <a
-      href={href}
+      href={target}
       target="_blank"
       rel="noopener noreferrer"
       className="text-text-link inline-flex min-h-11 items-center gap-1.5 text-sm underline"
@@ -69,9 +87,8 @@ export function ActionLink({
       {icon}
     </a>
   );
+  return paragraph ? <p>{link}</p> : link;
 }
-
-export const AVIASALES_URL = "https://www.aviasales.com/";
 
 export function Actions({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2">{children}</div>;

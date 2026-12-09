@@ -1,9 +1,8 @@
 import type { components } from "@/lib/api/schema";
 
 import { dayMonth, durationWords, utcOffset } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
-import { missingSourceNote, NotKnownValue } from "./ProposedParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type TimeDifferenceWidget = components["schemas"]["TimeDifference"];
@@ -60,7 +59,6 @@ export function TimeDifference({ widget }: { widget: TimeDifferenceWidget }) {
       title={`Time in ${widget.place}`}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
-      footerNote={missingSourceNote(widget.sources.length, widget.state === "loading")}
     >
       {body}
     </WidgetFrame>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import { WidgetFrame } from "./WidgetFrame";
 
@@ -20,8 +20,15 @@ describe("WidgetFrame", () => {
     expect(container.querySelector("footer")).toBeInTheDocument();
   });
 
-  it("shows no footer when there are no sources", () => {
-    const { container } = render(<WidgetFrame title="Money" state="filled" sources={[]} />);
+  it("shows no footer while loading with no sources", () => {
+    const { container } = render(<WidgetFrame title="Money" state="loading" sources={[]} />);
+    expect(container.querySelector("footer")).toBeNull();
+  });
+
+  it("shows no footer for a widget that needs no source", () => {
+    const { container } = render(
+      <WidgetFrame title="Money" state="filled" sources={[]} skipSourceCheck />,
+    );
     expect(container.querySelector("footer")).toBeNull();
   });
 
@@ -61,5 +68,40 @@ describe("WidgetFrame notice", () => {
     );
     expect(screen.getByText("A standing notice")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading Try booking");
+  });
+
+  it("filled with no sources says Source: Not known", () => {
+    const { container } = render(<WidgetFrame title="Money" state="filled" sources={[]} />);
+    expect(
+      within(container.querySelector("footer") as HTMLElement).getByText("Source: Not known"),
+    ).toBeInTheDocument();
+  });
+
+  it("filled with no sources keeps the footer note beside Source: Not known", () => {
+    render(
+      <WidgetFrame title="Money" state="filled" sources={[]} footerNote={<span>A note</span>} />,
+    );
+    expect(screen.getByText("Source: Not known")).toBeInTheDocument();
+    expect(screen.getByText("A note")).toBeInTheDocument();
+  });
+
+  it("says nothing about sources while loading, or when sources are listed in the footer note", () => {
+    const { rerender } = render(<WidgetFrame title="Money" state="loading" sources={[]} />);
+    expect(screen.queryByText("Source: Not known")).toBeNull();
+    rerender(
+      <WidgetFrame
+        title="Money"
+        state="filled"
+        sources={[]}
+        skipSourceCheck
+        footerNote="Source: X"
+      />,
+    );
+    expect(screen.queryByText("Source: Not known")).toBeNull();
+  });
+
+  it("says nothing about a missing source when a source is listed", () => {
+    render(<WidgetFrame title="Money" state="filled" sources={[live]} now={NOW} />);
+    expect(screen.queryByText("Source: Not known")).toBeNull();
   });
 });

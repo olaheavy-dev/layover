@@ -40,6 +40,7 @@ export function BriefSummary({ widget }: { widget: Brief }) {
         title="Your brief"
         state={widget.state === "filled" ? "not_known" : widget.state}
         sources={widget.sources}
+        skipSourceCheck
         missing={widget.missing}
       />
     );
@@ -52,6 +53,7 @@ export function BriefSummary({ widget }: { widget: Brief }) {
         title="Your brief"
         state={widget.state}
         sources={widget.sources}
+        skipSourceCheck
         missing={widget.missing}
       >
         <div className="flex flex-col gap-3">
@@ -75,6 +77,7 @@ export function BriefSummary({ widget }: { widget: Brief }) {
       title="Your brief"
       state={widget.state}
       sources={widget.sources}
+      skipSourceCheck
       missing={widget.missing}
     >
       <div className="flex flex-col gap-3">

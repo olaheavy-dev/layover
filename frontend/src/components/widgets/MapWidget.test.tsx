@@ -90,4 +90,16 @@ describe("MapWidget", () => {
     expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Places on the map" })).not.toBeInTheDocument();
   });
+
+  it("drops a non-http map link", async () => {
+    const base = await sampleOf("map", "filled");
+    const widget = {
+      ...base,
+      centre: base.centre ? { ...base.centre, url: "javascript:alert(1)" } : base.centre,
+      hotel: base.hotel ? { ...base.hotel, url: "/relative" } : base.hotel,
+      stops: (base.stops ?? []).map((stop) => ({ ...stop, url: "javascript:alert(1)" })),
+    };
+    render(<MapWidget widget={widget} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
 });

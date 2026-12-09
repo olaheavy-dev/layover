@@ -1,11 +1,11 @@
-import { Footprints, TrainFront } from "lucide-react";
+import { Bus, Footprints, TrainFront } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
 import { clockTime, shortWeekdayDate } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
-import { missingSourceNote, NotKnownValue, OutLink } from "./ProposedParts";
+import { OutLink } from "./ProposedParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type TransportRouteWidget = components["schemas"]["TransportRoute"];
@@ -20,6 +20,14 @@ const CREDITS = (
     <span>Contains OS data © Crown copyright and database rights 2016</span>
   </span>
 );
+
+// Walking, bus and coach have their own icons; every other mode (rail, tube, tram) shows the train.
+function ModeIcon({ mode }: { mode: string }) {
+  const name = mode.toLowerCase();
+  if (name === "walk") return <Footprints className="size-4" aria-hidden="true" />;
+  if (name === "bus" || name === "coach") return <Bus className="size-4" aria-hidden="true" />;
+  return <TrainFront className="size-4" aria-hidden="true" />;
+}
 
 const PLAN_LINK = (
   <OutLink href={TFL_JOURNEY_PLANNER_URL}>Plan it on the TfL Journey Planner</OutLink>
@@ -59,11 +67,7 @@ export function TransportRoute({ widget }: { widget: TransportRouteWidget }) {
               className="border-border-primary grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-t py-3 text-sm first:border-t-0"
             >
               <span className="bg-bg-tertiary text-accent-primary grid size-8 place-items-center rounded-full">
-                {leg.mode.toLowerCase() === "walk" ? (
-                  <Footprints className="size-4" aria-hidden="true" />
-                ) : (
-                  <TrainFront className="size-4" aria-hidden="true" />
-                )}
+                <ModeIcon mode={leg.mode} />
               </span>
               <span>{leg.description ?? leg.mode}</span>
               <span className="font-semibold whitespace-nowrap">{leg.minutes} min</span>
@@ -86,14 +90,7 @@ export function TransportRoute({ widget }: { widget: TransportRouteWidget }) {
       title={`To ${widget.destination}`}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
-      footerNote={
-        widget.state === "loading" ? undefined : (
-          <>
-            {missingSourceNote(widget.sources.length, false)}
-            {CREDITS}
-          </>
-        )
-      }
+      footerNote={widget.state === "loading" ? undefined : CREDITS}
     >
       {body}
     </WidgetFrame>
