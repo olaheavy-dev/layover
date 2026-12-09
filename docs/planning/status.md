@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 9 Dec 2026, end of session: **build step 2 is finished.** Its gate (#232) merged in #237 and the Build 2 milestone is closed. On 8 to 9 Dec 2026: PR E2 (#220, #213: the single-agent baseline and 16 code-scored cases) merged in #228; its follow-ups #227 ("£800 in total") and #226 (short place aliases) in #230; PR E3 (#221: one trace from the chat to the database, tests only) in #231; decision 0021 (#233: unattended batches may build two tickets at once) in #234; the gate in #237 (evaluations rerun in `docs/evaluations/reports/build-2.md`, the Floorplan map `docs/floorplan/build-2.html`, #229, #162, #147 and #167 fixed, 35 issues moved to the step that needs them). The month's model spend is $12.9081 by the gateway's count (the gate's run). Next: plan build step 3 ("Facts about one place"). Known failure carried into step 3: on Haiku the agent team makes no search for INTENT-09 (#236).
+Last updated: 9 Dec 2026, after planning four ticket batches (see "Batches planned (9 Dec 2026)" under Next steps). Earlier that day, end of session: **build step 2 is finished.** Its gate (#232) merged in #237 and the Build 2 milestone is closed. On 8 to 9 Dec 2026: PR E2 (#220, #213: the single-agent baseline and 16 code-scored cases) merged in #228; its follow-ups #227 ("£800 in total") and #226 (short place aliases) in #230; PR E3 (#221: one trace from the chat to the database, tests only) in #231; decision 0021 (#233: unattended batches may build two tickets at once) in #234; the gate in #237 (evaluations rerun in `docs/evaluations/reports/build-2.md`, the Floorplan map `docs/floorplan/build-2.html`, #229, #162, #147 and #167 fixed, 35 issues moved to the step that needs them). The month's model spend is $12.9081 by the gateway's count (the gate's run). Next: plan build step 3 ("Facts about one place"). Known failure carried into step 3: on Haiku the agent team makes no search for INTENT-09 (#236).
 
 ## Stage
 
@@ -148,6 +148,25 @@ The MVP is the build order through step 7, public (owner, 8 Dec 2026: "Through s
 
 Unattended ticket batches may now build two tickets at once, with merges one at a time ([0021](../decisions/0021-batches-two-in-parallel.md), #233).
 
+### Batches planned (9 Dec 2026)
+
+The owner agreed four ticket batches, with every plan written and every question answered before any build (answers in the [register](../decisions/README.md#register), 9 Dec 2026). Nothing is built yet. The plans:
+
+- **A, step 2 leftovers** (#235, #236, #179): [`2026-12-09-batch-a-step2-leftovers.md`](../superpowers/plans/2026-12-09-batch-a-step2-leftovers.md). The real-model rerun for #236 costs about $3.30.
+- **B, widgets and contract** (#89, #34, #108, #182, #203, #80, #114, #64, #184): [`2026-12-09-batch-b-widgets-contract.md`](../superpowers/plans/2026-12-09-batch-b-widgets-contract.md).
+- **C, the map** (#239, #240, #93, #166, #241, #242): [`2026-12-09-batch-c-map.md`](../superpowers/plans/2026-12-09-batch-c-map.md). The owner chose to add the contract fields now (not the recommendation).
+- **D, template upstreams** (#72, #73, #76, #87, #91, #109, #110, #129, #131, #135, #143, #149, #160, #161, #171, #198, then the copier update): [`2026-12-09-batch-d-template-upstreams.md`](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md). #40 is closed and #126 is parked.
+
+**Cross-batch order** (two tickets at a time at most, different files; the same table is in each plan): 1: #89 and #235. 2: #108 and #34. 3: #203 and #239. 4: #114 and #236. 5: #64 and #182. 6: #184 and #240. 7: #93 and the base template PR. 8: #166 and the FastAPI template PR. 9: #241 and the Next.js template PR. 10: #242 and #80. 11: the Layover docs and chore group (#110, #109, #161, #76) and #179. 12: #160 (Layover part) and #72. 13: the #91 drift record. 14: the copier update, alone.
+
+**Waiting on the owner:**
+
+- Merge the three template PRs (base, FastAPI, Next.js) and their release PRs; agents open them and never merge there.
+- Merge the copier update into Layover (round 14); it is owner-only because it brings `.claude/hooks/` changes.
+- Infra request `olaheavy-dev/infra#203`: ask for the three template repositories to be listed in the sandbox notes.
+- Copy review of the new traveller wording from batch B (it ships as written in each PR): "Averages for 1991–2020" under the climate chart; the legend "Typical low (dashed line)"; "No national public holidays in August. Regional holidays may still apply."; "{country} uses the {currency name}" (for example "Morocco uses the Moroccan dirham"); "The rain still shows."; "15 May, the middle of the month: your dates are not set yet"; "Or type your own answer below."; and the one wording for stay and over budget picked from the boards in #89.
+- Batch C: #48 (the privacy notice) now names OpenFreeMap.
+
 0. **Map-first trip (#165, merged in #169 on 30 Nov 2026):** next, #93 builds the real map with MapLibre and OpenFreeMap (Liberty, with `poi_r1`, `poi_r7`, `poi_r20` and `building-3d` off), and #115 and #116 add the contract fields for the arc, the strip and the routes.
 0b. **Build the map-first layout in the website (#166, with #93):** PR C (#156) connected the chat only and left the trip layout for #166 (owner, 30 Nov 2026: "Chat only, layout later (Recommended)"). The boards are the minimum for each screen, and improvements beyond them are welcome (register, 30 Nov 2026). The viewer artifact "Layover design boards" shows the map-first board since 30 Nov 2026 (the repository stays the master copy). #167 (`.gitignore` lacks `__pycache__`) is fixed in the gate PR with #147; #168 (board pages scroll sideways at 390 px) is in Build 7, and #166 is in Build 3.
 0c. **City groups for PR B's Task 6 ("Any London airport"): decided 30 Nov 2026, built in PR B (#155)** ([register](../decisions/README.md#register)): Wikidata's "place served" ([P931](https://www.wikidata.org/wiki/Property:P931)), the four groups that two or more listed airports served on 30 Nov 2026; a refresh that finds a new group, or loses one, goes to the owner first (owner: "Wikidata (Recommended)", "All four groups (Recommended)"). A query that day on the [Wikidata Query Service](https://query.wikidata.org/) (items with an IATA code, `P238`, in the United Kingdom, `P17` = `Q145`, with their `P931` values), checked against the UK airports with scheduled service in OurAirports' [`airports.csv`](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv), gave London (LHR, LGW, STN, LTN, LCY, SEN), Belfast (BFS, BHD), Glasgow (GLA, PIK) and Shetland Islands (LSI, LWK), the same as the `city_code` in Travelpayouts' [`airports.json`](https://api.travelpayouts.com/data/en/airports.json) (downloaded the same day; its terms not found). OurAirports' `keywords` tag only five London airports "LON" (no Southend). For the refresh tool: three codes match two Wikidata items each (CAL, CWL, NQY: an RAF station or heliport shares the code), so pick the airport item; five small airports have no P931 and get no group.
@@ -172,7 +191,7 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 
 ## Owner to-dos
 
-- **Decide when their step comes** (moved at the step 2 gate): #207 (the token for the monthly data-refresh PR, step 7), #182 and #184 (contract changes, step 3), #203 (what a widget's "Try again" does, step 3).
+- **Decide when their step comes** (moved at the step 2 gate): #207 (the token for the monthly data-refresh PR, step 7). #182, #184 and #203 were decided on 9 Dec 2026 (batch B).
 - **CodeQL on the step 2 snapshot:** `docs/floorplan/build-2.html` bundles the same elkjs as `build-1.html`, so CodeQL may raise `js/missing-origin-check` again, as alert #19 at step 1. If it does, dismiss it with the same reason as #19, or the merge stalls (merge rule 4).
 - **The gate's evaluation limit:** the rerun on 8 Dec 2026 needed the limit raised to $21 for one run (your answer); #235 fixes the runner's over-cautious pre-trial estimate.
 - **Check the full trace under Aspire:** open Aspire, send one chat message, and see one trace from the website to PostgreSQL (register, 22 Nov 2026). The tests cover the backend's part, including joining the website's `traceparent`; this is the look at the real thing.
