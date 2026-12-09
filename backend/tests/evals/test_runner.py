@@ -396,7 +396,9 @@ async def test_the_trial_runs_when_each_trip_fits_though_the_four_together_do_no
     driver = FakeDriver()
     outcome, _ = await go(longest_plan(), driver, spent=9_800_000, max_calls=13)
     assert len(outcome.trial) == 4
-    assert len(driver.jobs) >= 4
+    # Working: 4 trial trips + 3 runs x 4 passes (2 models x 2 designs) x 1 script = 12 = 16 trips.
+    # Source: longest_plan() above.
+    assert len(driver.jobs) == 16
     assert outcome.note == ""
 
 
@@ -428,9 +430,42 @@ async def test_a_full_month_runs_no_trial() -> None:
 
 
 async def test_the_whole_sets_worst_case_is_still_printed_as_information() -> None:
-    """The line before the trial keeps its label, now with the trial's own check beside it."""
+    """The line before the trial keeps its label, and the trial's own worst case is printed beside
+    it as information only. Working: 4 trips = 10,982,400 micro-USD = $10.9824 (see above).
+    Source: longest_plan() and the prices in app/llm/prices.py."""
     _, lines = await go(longest_plan(), FakeDriver(), spent=9_800_000, max_calls=13)
     assert any(line.startswith("Estimate before the trial (assumed prompt size") for line in lines)
+    assert (
+        "The trial's worst case, all 4 trips together: $10.9824 "
+        "(information only: each trip is checked alone, with the month read fresh before it)"
+    ) in lines
+
+
+async def test_a_trial_trip_is_refused_when_the_trips_before_it_used_the_room() -> None:
+    """The month rises between trial trips: the first trip's own spend counts in the second's check.
+    Working: a Haiku trip (1 message, 6 calls) is 63,360. Readings: the start 0, before trip 1: 0
+    (0 + 63,360 fits), before trip 2: CAP - 63,360 + 1 (that + 63,360 = CAP + 1, over). Trip 2 is
+    not run. Source: the Haiku ceiling in app/llm/prices.py, 6 x 10,560."""
+    readings = iter([0, 0, CAP - TRIAL_TRIP_ESTIMATE + 1])
+
+    async def month_spent() -> int:
+        return next(readings, CAP)
+
+    driver = FakeDriver()
+    outcome = await run_step2(
+        two_cases(),
+        driver,
+        month_spent=month_spent,
+        cap_micro=CAP,
+        max_tokens=1024,
+        max_calls=6,
+        out=lambda _line: None,
+        checks={"INTENT-02": checks, "INTENT-03": checks},
+    )
+    assert len(driver.jobs) == 1
+    assert len(outcome.trial) == 1
+    assert outcome.note.startswith("a trial trip does not fit the month (")
+    assert outcome.status == "not run"
 
 
 async def test_the_measured_gate_runs_when_it_fits_exactly_and_not_one_micro_usd_over() -> None:
@@ -1564,3 +1599,37 @@ async def test_the_driver_records_the_error_kind(
     monkeypatch.setattr(trips, "drive_script", fake_drive)
     job = Job("INTENT-02", "a.json", OK, "team", HAIKU, 0)
     assert (await driver(job)).record.error_kind == kind
+
+
+async def test_a_log_line_still_reaches_the_console_while_a_trip_is_driven(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Capturing the error kind adds one processor and removes the others from nothing: an
+    ordinary log line (a gateway warning) is still printed, and the chain is put back after.
+    Source: structlog processors, https://www.structlog.org/en/stable/processors.html."""
+    import structlog
+
+    from app.evals import trips
+
+    sessions = async_sessionmaker(
+        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    driver = RealDriver("postgresql+psycopg://a:b@h/d", Path("x.json"), 20)
+    driver._passes[(HAIKU, "team")] = (sessions, object(), [], object())
+    before = list(structlog.get_config()["processors"])
+
+    async def fake_drive(chat: Any, load: Any, script: Any) -> Any:
+        structlog.get_logger().warning("gateway_warning_for_the_console")
+        structlog.get_logger().warning(
+            "chat_run_failed", error="BaselineError", reason="no brief step"
+        )
+        return trips.Driven(events=[], sent=("x",), trip_id=None, trip=None)
+
+    monkeypatch.setattr(trips, "drive_script", fake_drive)
+    job = Job("INTENT-02", "a.json", OK, "team", HAIKU, 0)
+    run = await driver(job)
+    out = capsys.readouterr().out
+    assert "gateway_warning_for_the_console" in out
+    assert "chat_run_failed" in out
+    assert run.record.error_kind == "BaselineError: no brief step"
+    assert structlog.get_config()["processors"] == before

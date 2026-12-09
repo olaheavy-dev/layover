@@ -34,6 +34,7 @@ from typing import Any, Literal
 
 from app.contract.chat import RunError
 from app.evals.checks import CHECKS, Check, CheckResult, RunRecord
+from app.evals.checks._types import ERRORED_REASON
 from app.evals.travellers import ScriptedTraveller
 from app.llm.core.prices import MICRO_USD, ceiling
 from app.llm.prices import PRICES
@@ -256,9 +257,6 @@ def _failed_result(error: TripFailed) -> JobResult:
 
 def _errored(run: TripRun) -> bool:
     return any(isinstance(e, RunError) for e in run.record.events)
-
-
-ERRORED_REASON = "the run ended in an error"  # the reason the checks give (app/evals/checks/)
 
 
 def _result(job: Job, run: TripRun, check: Check) -> JobResult:

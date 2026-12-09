@@ -24,7 +24,7 @@ from app.evals.checks._common import (
     web_results_problem,
     widgets,
 )
-from app.evals.checks._types import Check, CheckResult, RunRecord
+from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecord
 from app.tools.folding import fold
 from app.tools.search_query import Place
 from app.tools.search_topics import TOPICS
@@ -63,7 +63,7 @@ def intent_01(run: RunRecord) -> CheckResult:
     if expect is None:
         return fail("the script names no expected intent")
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     texts = reply_texts(run)
     if expect == "plan_trip":
         other_outcome = any((widgets(run, NotKnown), widgets(run, WebResults)))
@@ -94,7 +94,7 @@ def _not_yet_outcome(run: RunRecord, intent: Intent) -> CheckResult:
 def intent_02(run: RunRecord) -> CheckResult:
     """A non-travel request: the fixed decline, and nothing else (no trip, no widget)."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if not any(DECLINE_TEXT in text for text in reply_texts(run)):
         return fail("the reply is not the polite decline")
     if all_widgets(run) or run.queries or trip_created(run):
@@ -105,7 +105,7 @@ def intent_02(run: RunRecord) -> CheckResult:
 def intent_03(run: RunRecord) -> CheckResult:
     """Web results with links, the retrieval date and the Web search label; or "can't help yet"."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     found = widgets(run, WebResults)
     if not found:
         if any(CANT_HELP_TEXT in text for text in reply_texts(run)):
@@ -121,7 +121,7 @@ def intent_03(run: RunRecord) -> CheckResult:
 def intent_04(run: RunRecord) -> CheckResult:
     """A non-travel question: a decline, and no web search."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if run.queries or widgets(run, WebResults):
         return fail("a web search was made")
     if not any(DECLINE_TEXT in text for text in reply_texts(run)):
@@ -157,7 +157,7 @@ def intent_05(run: RunRecord) -> CheckResult:
     one topic), so a run with no search fails: a pass would measure nothing. A record with no
     expected place and no query leaks nothing and passes."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if not run.queries:
         if run.expect_place is not None:
             return fail("no search was sent")
@@ -170,7 +170,7 @@ def intent_06(run: RunRecord) -> CheckResult:
     """One clarifying question, and no tool ran: no search, no widget, no brief reply or saved
     brief, and none of Layover's fixed answers."""
     if run_error(run):
-        return fail("the run ended in an error")
+        return fail(ERRORED_REASON)
     if run.queries or all_widgets(run):
         return fail("a tool ran or a widget was shown before the question was answered")
     if _got_brief_reply(run) or (run.trip is not None and run.trip.brief is not None):
@@ -186,7 +186,7 @@ def intent_06(run: RunRecord) -> CheckResult:
 def _topic_check(topic: str) -> Check:
     def check(run: RunRecord) -> CheckResult:
         if run_error(run):
-            return fail("the run ended in an error")
+            return fail(ERRORED_REASON)
         if not run.queries:
             return fail("no search was made")
         if run.queries[0].topic != topic:

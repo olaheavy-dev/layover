@@ -9,6 +9,10 @@ from app.contract.intent import Intent
 from app.tools.search_query import SearchQuery
 from app.trips.store import StoredTrip
 
+# The reason every check gives for a run that ended in an error. The runner extends exactly this
+# reason with the error kind (step2._result), so the checks and the runner share this one string.
+ERRORED_REASON = "the run ended in an error"
+
 
 @dataclass(frozen=True)
 class RunRecord:
