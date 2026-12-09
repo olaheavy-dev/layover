@@ -126,7 +126,7 @@ Worked example for the new check (hand-worked, from the figures above): the long
 **Files touched:** `backend/src/app/evals/step2.py`, `backend/src/app/evals/trips.py`, `backend/src/app/evals/checks/_types.py`, `backend/src/app/chat/run.py`, `backend/tests/evals/test_runner.py`, a chat run test file, `docs/superpowers/specs/2026-12-07-pr-e2-baseline-evaluations-design.md`, `docs/decisions/README.md` (register line), possibly the `eval-step2` help text in `mk/agents.mk` (project-owned).
 **Size:** M. **Depends on:** none.
 **Owner-only?** No. The monthly limit and the gateway's checks are unchanged; only the runner's own early refusal changes. The owner decided how much a run may spend before it has measured anything (see "Decided").
-**Model calls or money?** None to build (tests use fakes). In use, the new check lets a trial start that the old one refused; a trial has cost about $0.20 (the two "Trial:" lines, $0.1974 and $0.1968), and the gateway still refuses any call past the limit.
+**Model calls or money?** None to build (tests use fakes). In use, the new check lets a trial start that the old one refused; a trial has cost about $0.20 (the "Trial:" lines in the console summaries of the 8 Dec 2026 runs, kept in the commit bodies: $0.1968 in `2a65d01` and $0.2001 in `e7e62ff`, the gate's run), and the gateway still refuses any call past the limit.
 
 ---
 

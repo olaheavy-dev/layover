@@ -85,7 +85,7 @@ Counts: 9 issues; 6 owner questions, all answered on 9 Dec 2026; sizes S 2, M 5,
 **Approach:** (the owner chose the Wikidata data file) a refresh script in the pattern of `tools/refresh_places.py` runs one Wikidata SPARQL query: each country's ISO 3166-1 alpha-2 code (P297) and its current currency (P38, no end date, not deprecated) with the currency's ISO 4217 code (P498) and English label. It writes `backend/src/app/data/country_currencies.json` with the source, query, download date and licence (CC0), keyed by the country's Wikidata ID, which `places.json` already holds for every country. `app/sources/currency.py` gives `currency_for(country_qid) -> CountryCurrency | None` with a Cached source label dated by the download. A country with no currency or with more than one current currency returns None (shown as Not known, never guessed: **Agent's call**). The row goes in the "Chosen" table of `data-sources.md`, and a register line records the choice.
 
 **Acceptance criteria and tests:**
-- Portugal (Q45) gives EUR, "euro", Cached with the file's date: `backend/tests/sources/test_currency.py::test_portugal_uses_the_euro` (expected value cited to Wikidata Q45 P38 and Q4916 P498, with the date read).
+- Portugal (Q45) gives EUR, "euro", Cached with the file's date: `backend/tests/sources/test_currency.py::test_portugal_uses_the_euro` (expected value cited to the Wikidata licensing page (read 9 Dec 2026: Wikidata data is CC0, so P38 and P498 are free to use) and Wikidata Q45 P38 and Q4916 P498, with the date read).
 - The UK gives GBP: `test_united_kingdom_uses_pounds` (cited to Wikidata Q145).
 - A country with two current currencies gives None: `test_two_currencies_is_not_known`. The builder picks the example from the recorded answer and cites it (Panama, which uses the balboa and the US dollar, is a likely one; not checked against Wikidata yet).
 - An unknown ID gives None, never GBP: `test_unknown_country_is_not_known`.
@@ -167,7 +167,7 @@ Counts: 9 issues; 6 owner questions, all answered on 9 Dec 2026; sizes S 2, M 5,
 3. Language: British English where the library has it for the country (GB has `en_GB`), otherwise American English as the library gives it (`en_US`), quoted as they come. The language is chosen per country from the library's supported languages, never by translating.
 
 **Acceptance criteria and tests** (each expected value worked by hand and cited):
-- GB, May 2027: the two dates 3 May and 31 May 2027, cited to GOV.UK `bank-holidays.json` (`england-and-wales` and `scotland` both list them): `test_holidays.py::test_gb_national_may_2027`.
+- GB, May 2027: the two dates 3 May and 31 May 2027, cited to GOV.UK `bank-holidays.json` (`england-and-wales` and `scotland` both list them; the file at `https://www.gov.uk/bank-holidays.json` was read on 9 Dec 2026): `test_holidays.py::test_gb_national_may_2027`.
 - GB, August 2027: empty national list, and the widget marks regional holidays as possible; cited to GOV.UK (`scotland` 2 Aug, `england-and-wales` 30 Aug): `::test_gb_august_regional_may_apply`.
 - The library raising `RuntimeError` gives `state="error"` with an Unavailable label, and no crash: `::test_library_failure_is_the_error_state`.
 - Holiday names use British English where the library has it and American English otherwise, for Portugal (`en_US`) and GB (`en_GB`): `::test_holiday_name_language_pt`, `::test_holiday_name_language_gb`.
@@ -251,6 +251,7 @@ Board-approved wording is marked "(board)"; everything else is new.
 - #108: "Averages for 1991–2020" under the climate chart (new); the legend "Typical low (dashed line)" (changed from "dotted line").
 - #80: the empty state for a country with regional holidays, for example "No national public holidays in August. Regional holidays may still apply." (new). Error state: the website's existing error line for the holidays card (no change planned).
 - #114: "Portugal uses the euro" (board), built as "{country} uses the {currency name}", so other places read "Morocco uses the Moroccan dirham" (new pattern); "European Central Bank rate for 18 Nov 2026" (board); "15 May, the middle of the month: your dates are not set yet" (board words, new join); "The temperatures still show." (board) and "The rain still shows." (new).
+- #114: "Rate for 18 Nov 2026" when no publisher is named (the fallback, new).
 - #64: "This place uses pounds sterling, so there is no exchange rate to show." (board).
 - #184: "3 nights", "5 nights", "7 nights", "Something else" (`sample-data.md`); the hint under the buttons, "Or type your own answer below." (new, adapted from the board's "Or type another airport below.").
 
@@ -278,7 +279,7 @@ None is already done. Two notes:
 
 Inside this batch, two tickets may build at once only when they share no files:
 
-- **The website lane runs in order, one ticket at a time:** #89, #108, #203, #114, #64, #184. They share the widget files, the generated files (`schemas/**`, `schema.d.ts`), `widgets/__init__.py` and `money.py`, the contract tests (`test_widgets.py`, `test_samples.py`) and the gallery screenshots.
+- **The website lane runs in order, one ticket at a time:** #89, #108, #114, #64, #203, #184. They share the widget files, the generated files (`schemas/**`, `schema.d.ts`), `widgets/__init__.py` and `money.py`, the contract tests (`test_widgets.py`, `test_samples.py`) and the gallery screenshots.
 - **Backend-only tickets pair with that lane:** #34 with #89 or #108 (no shared file; #34 must merge before #114); #182 with any lane ticket that touches no contract file (it must merge before #203, which edits the same `ConnectedChat.test.tsx`); #80 with a website-only ticket such as C3 (it touches `schema.d.ts`, so never with #114, #64 or #184). **#203 runs alone**, after #64: both change the money gallery screenshots (the money error state shows "Try again").
 - **#182 changes no generated file.** If its docstring edit in `contract/chat.py` changes an exported schema description, it runs alone.
 - **#184 merges after #236 (batch A)** and after #64.

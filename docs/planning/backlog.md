@@ -62,10 +62,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 126 | #235 | The step 2 runner's pre-trial estimate is far above the real trial cost | Build 3 | `noticed` at the step 2 gate: the gate's rerun needed the limit raised to $21 for one run |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 128 | #236 | On Haiku, the agent team never makes the with_children search (INTENT-09) | Build 3 | `noticed` in the step 2 gate review |
-| 129 | #239 | Map contract fields: routes, Compare and stop and hotel positions (C0a) | Build 3 | Batch C; owner approved all five fields (9 Dec 2026); plan `2026-12-09-batch-c-map.md` |
-| 130 | #240 | Map position data: OurAirports airports and Wikidata place positions (C0b) | Build 3 | Batch C; adds the data-sources rows when the data lands |
-| 131 | #241 | Map marks: arcs, Compare pins and day routes (C3) | Build 3 | Batch C; after #166 |
-| 132 | #242 | Fact rows in the trip panel (C4) | Build 3 | Batch C; split out of #166 (owner, 9 Dec 2026) |
+| 129 | #239 | Map contract fields: routes, Compare positions, stop and hotel positions | Build 3 | Batch C, ticket C0a; owner approved all five fields (9 Dec 2026); plan `2026-12-09-batch-c-map.md` |
+| 130 | #240 | Map position data: airport coordinates from OurAirports, place coordinates from Wikidata | Build 3 | Batch C, ticket C0b; adds the data-sources rows when the data lands |
+| 131 | #241 | Map marks: the flight arc and plane, Compare arcs, numbered day routes, "Not on the map" lines | Build 3 | Batch C, ticket C3; after #166 |
+| 132 | #242 | Fact rows: restyle five fact widgets as rows in the trip panel | Build 3 | Batch C, ticket C4; split out of #166 (owner, 9 Dec 2026) |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |

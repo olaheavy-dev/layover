@@ -81,7 +81,7 @@ A position is never shown as a figure. Even so, each widget that carries positio
 - "Wikidata" (cached, with its download date);
 - "OpenStreetMap" (live or cached).
 
-This follows the existing source-label rules. A `SourceLabel` test covers each widget.
+This follows the existing source-label rules. **Sample widgets keep their existing "Sample" label** (the sample trip and the gallery); the new source names ("OurAirports", "Wikidata", "OpenStreetMap") apply to working trips, when steps 3 to 5 fill the fields. Tests in `backend/tests/contract/test_common.py` (names to confirm): `test_sample_widgets_with_positions_keep_the_sample_label`, `test_fare_card_route_lists_ourairports`, `test_comparison_table_positions_list_ourairports_and_wikidata`, `test_itinerary_day_positions_list_openstreetmap`, `test_hotel_list_positions_list_openstreetmap`.
 
 ### Left out on purpose
 
@@ -114,7 +114,7 @@ Until each step, the website draws these from the **sample trip only**, labelled
 - A `FlightRoute` needs both ends: `::test_route_needs_both_ends`.
 - A `walk` stop has no position: `::test_walk_stops_have_no_position`.
 - Every sample validates, every kind still has every state, and the trip sample matches its widget samples: `test_samples.py::test_every_sample_validates`, `::test_every_kind_has_every_state`, `::test_trip_matches_widget_samples` (existing).
-- Each widget that carries positions lists its position source in `sources`, and the source label test covers it: `test_common.py` (a `SourceLabel` case per widget, names to confirm).
+- Each widget that carries positions lists its position source in `sources`, and one `test_common.py` case per widget covers it (the five names in "Labels" above).
 - `check-api-types` passes in `make check`.
 
 **Files touched:**
@@ -143,7 +143,7 @@ Until each step, the website draws these from the **sample trip only**, labelled
 - **Use:**
   - `tools/refresh_uk_airports.py` already reads `airports.csv`. It adds `lat` and `lon` (4 decimal places) to both lists in `uk_airports.json`: 54 UK airports and 4,079 elsewhere.
   - The file grows by about 85 KB, from 282 KB to about 370 KB, which is under the 1 MB commit limit.
-  - My count on 9 Dec 2026 found 4,009 airports with scheduled service and an IATA code in the large, medium and small types. That matches the scale of the existing list.
+  - The file already holds 4,133 airports (54 UK and 4,079 elsewhere). The planner's own count of a different filter is dropped; C0b reports the count its refresh writes, with the filter used and the download date.
 - **The data-sources row it needs:** a change to the existing row (`docs/references/data-sources.md`, line 17):
 
   > [OurAirports](https://ourairports.com/data/) | Airports, countries, regions. Layover's UK airports and the airports elsewhere with scheduled service and an IATA code, **each with its position (`latitude_deg`, `longitude_deg`, rounded to 4 decimal places)**, are in `backend/src/app/data/uk_airports.json`, made by `tools/refresh_uk_airports.py` from the GitHub mirror of `airports.csv` (downloaded <date>) | Public domain ("All data is released to the Public Domain, and comes with no guarantee of accuracy or fitness for use", [data page](https://ourairports.com/data/), read 9 Dec 2026); mirror under the Unlicense | Real | Reference tables; **airport ends of the map's flight arc** | [0008](../decisions/0008-retrieval-no-knowledge-graph.md)
@@ -154,7 +154,7 @@ Until each step, the website draws these from the **sample trip only**, labelled
 
 - **Today:** `places.json` holds no coordinates. Each entry is `[id, name, kind, aliases?]`, with 37,115 entries (213 countries, 3,334 regions and 33,568 places). The file is 2,054,129 bytes.
 - **The refresh must add:**
-  - `tools/refresh_places.py` reads [P625 "coordinate location"](https://www.wikidata.org/wiki/Property:P625) (CC0, like the rest of the list) in the same queries.
+  - `tools/refresh_places.py` reads [P625 "coordinate location"](https://www.wikidata.org/wiki/Property:P625) (CC0, like the rest of the list; the [Wikidata licensing page](https://www.wikidata.org/wiki/Wikidata:Licensing) was read on 9 Dec 2026 and gives all Wikidata data CC0) in the same queries.
   - It writes a fifth field, `[lat, lon]` rounded to 4 decimal places, or leaves the field out when Wikidata has none.
   - When an item has several P625 values, it keeps the preferred-rank value, and otherwise gives no position. It never averages them (agent's call).
   - `fields` in the file changes to `["id", "name", "kind", "aliases", "position"]`.
@@ -501,9 +501,9 @@ No. Neither issue is done: `MapWidget.tsx` says "No map library is installed yet
 Inside this batch:
 
 - **C0a and C0b may build together** (no shared file besides the handover files). In the cross-batch order they do not, because each has a different partner: C0a pairs with #182 and needs #89 merged; C0b needs #34 merged and pairs with #64.
-- **C1, C2, C3 and C4 run one at a time, in that order.** They share `TripMap.tsx`, the trip page, `TripSections.tsx`, the e2e specs and the trip screenshots (C2 touches nearly every trip page screenshot). While one of them builds, no ticket from another batch may change `frontend/e2e/screenshots/`, `frontend/src/components/widgets/` or the trip pages.
+- **C1, C2, C3 and C4 run one at a time, in that order.** They share `TripMap.tsx`, the trip page, `TripSections.tsx`, the e2e specs and the trip screenshots (C2 touches nearly every trip page screenshot). While one of them builds, no other batch edits `TripMap.tsx`, `TripSections.tsx`, the trip pages or the `trip-*` and `s-sample-lisbon-*` screenshots.
 - **C1 waits for C0a.** C2 waits for C1. C3 waits for C2. C4 waits for C3 and for batch B's widget tickets.
-- Tickets that may pair with C1 to C4 from other batches have no frontend files: the D template PRs (other repositories) and #80 (backend, a widget contract, `PublicHolidays.tsx`).
+- Tickets that may pair with C1 to C4 from other batches share none of those files: the D template PRs (other repositories) and #80. #80 does have frontend files: `PublicHolidays.tsx`, its test, `schema.d.ts` and its gallery screenshot (`dev-widgets-public-holidays-*`). None of them is a file that C3 (#241) changes (C3 edits `map/marks/*`, `TripMap.tsx`, `TripSections.tsx`, `pages.spec.ts` and the trip screenshots), which is why #80 pairs with C3 in round 10. The sample trip has no `public_holidays` widget, so the trip screenshots do not show it.
 
 ### Cross-batch build order (all four batches)
 
