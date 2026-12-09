@@ -175,7 +175,7 @@ Counts: 9 issues; 6 owner questions, all answered on 9 Dec 2026; sizes S 2, M 5,
 
 **Files touched:** `backend/src/app/sources/holidays.py`, `backend/src/app/contract/widgets/public_holidays.py` (only if a flag `has_regions: bool` is needed for the empty line; **Agent's call:** add it, default False), `schemas/widgets/public_holidays.schema.json` and `schema.d.ts` (generated), `backend/tests/sources/test_holidays.py`, `frontend/src/components/widgets/PublicHolidays.tsx` and its test.
 
-Note: the `has_regions` flag makes #80 touch generated files. That is still safe in round 3, because #203 touches neither the contract nor `schema.d.ts`.
+Note: the `has_regions` flag makes #80 touch generated files. That is safe beside a website-only ticket (C3 in the cross-batch order), because that ticket touches neither the contract nor `schema.d.ts`.
 
 **Depends on:** none. **Owner-only?** No. **Model calls?** None.
 
@@ -279,7 +279,7 @@ None is already done. Two notes:
 Inside this batch, two tickets may build at once only when they share no files:
 
 - **The website lane runs in order, one ticket at a time:** #89, #108, #203, #114, #64, #184. They share the widget files, the generated files (`schemas/**`, `schema.d.ts`), `widgets/__init__.py` and `money.py`, the contract tests (`test_widgets.py`, `test_samples.py`) and the gallery screenshots.
-- **Backend-only tickets pair with that lane:** #34 with #89 or #108 (no shared file; #34 must merge before #114); #182 with any lane ticket that touches no contract file (it must merge before #203, which edits the same `ConnectedChat.test.tsx`); #80 with #203 (it touches `schema.d.ts`, so never with #114, #64 or #184).
+- **Backend-only tickets pair with that lane:** #34 with #89 or #108 (no shared file; #34 must merge before #114); #182 with any lane ticket that touches no contract file (it must merge before #203, which edits the same `ConnectedChat.test.tsx`); #80 with a website-only ticket such as C3 (it touches `schema.d.ts`, so never with #114, #64 or #184). **#203 runs alone**, after #64: both change the money gallery screenshots (the money error state shows "Try again").
 - **#182 changes no generated file.** If its docstring edit in `contract/chat.py` changes an exported schema description, it runs alone.
 - **#184 merges after #236 (batch A)** and after #64.
 
@@ -291,23 +291,23 @@ Two tickets at most build at once (decision 0021), and only when their files are
 |---|---|---|
 | 1 | B #89 (website widgets, L) | A #235 (runner estimate, `backend/src/app/evals`, `chat/run.py`) |
 | 2 | B #108 (widget polish) | B #34 (currency source: tools, data, `sources/currency.py`) |
-| 3 | B #203 ("Try again") | C C0a #239 (map contract fields) |
+| 3 | B #182 (samples: text before widgets) | C C0a #239 (map contract fields) |
 | 4 | B #114 (place widgets' contract fields) | A #236 (classifier prompt, cassettes, evaluation rerun) |
-| 5 | B #64 (pounds-only money card) | B #182 (samples: text before widgets) |
-| 6 | B #184 (quick answers, `quick_answers`) | C C0b #240 (airport and place positions data) |
-| 7 | C C1 #93 (MapLibre base map) | D1 base template PR |
-| 8 | C C2 #166 (map-first layout) | D2 FastAPI template PR |
-| 9 | C C3 #241 (map marks) | D3 Next.js template PR |
-| 10 | C C4 #242 (fact rows) | B #80 (holidays adapter) |
-| 11 | D4 Layover docs and chore group (#110, #109, #161, #76) | A #179 (`record-llm` scope) |
-| 12 | D5 #160 Layover part | D6 #72 (`third-party.md` check) |
-| 13 | D7 #91 drift record | (free) |
+| 5 | B #64 (pounds-only money card) | C C0b #240 (airport and place positions data) |
+| 6 | B #203 ("Try again"), alone | (none: it and #64 both change the money gallery screenshots) |
+| 7 | B #184 (quick answers, `quick_answers`) | D1 base template PR |
+| 8 | C C1 #93 (MapLibre base map) | D2 FastAPI template PR |
+| 9 | C C2 #166 (map-first layout) | D3 Next.js template PR |
+| 10 | C C3 #241 (map marks) | B #80 (holidays adapter) |
+| 11 | C C4 #242 (fact rows) | A #179 (`record-llm` scope) |
+| 12 | D4 Layover docs and chore group (#110, #109, #161, #76) | D5 #160 Layover part |
+| 13 | D6 #72 (`third-party.md` check) | D7 #91 drift record |
 | 14 | D8 copier update into Layover, alone, merged by the owner | (none) |
 
 Why this order, and the file overlaps it avoids:
 
 - **One serial lane for the website and the contract.** B's website tickets (#89, #108, #203, #114, #64, #184) and C's tickets C1 to C4 all edit widget components, `Widget.tsx`, `schema.d.ts` or the gallery and trip screenshots (`frontend/e2e/screenshots/`). They never run together. C1 to C4 come after #184 so that `MapWidget.tsx`, `Money.tsx`, `Daylight.tsx`, `ClimateChart.tsx`, `CostEstimate.tsx` and `AdviceCard.tsx` are not edited by two tickets in turn without a merge between.
-- **Contract tickets never pair with each other.** #114, #64, #184, #80 and C0a all regenerate `schemas/**` and `schema.d.ts`, and edit `backend/tests/contract/test_widgets.py` or `test_samples.py`. C0a also edits the `comparison_table` samples that #89 edits, so it waits for #89. C0a pairs only with #203 (no contract files). #80 pairs only with C4 (no contract files).
+- **Contract tickets never pair with each other.** #114, #64, #184, #80 and C0a all regenerate `schemas/**` and `schema.d.ts`, and edit `backend/tests/contract/test_widgets.py` or `test_samples.py`. C0a also edits the `comparison_table` samples that #89 edits, so it waits for #89. C0a pairs only with #182 (no contract files). #80 pairs only with a website-only ticket (C3). #203 runs alone, after #64: both change the money gallery screenshots (the money error state shows "Try again").
 - **#34 before C0b.** Both edit `docs/references/data-sources.md`. #34 also has to merge before #114 (it needs the currency lookup).
 - **#235 before #236, and both before #184 merges.** #236's rerun writes `docs/evaluations/reports/build-2-cases.md` and needs the runner fix. It runs before #184 so that the quick-answers change cannot move a score in the rerun.
 - **#235 against B.** #235 edits `backend/src/app/chat/run.py`. #182 reads `reply_events` in that file but changes only tests, a docstring in `contract/chat.py` and samples, so they don't overlap. If #182's builder finds that `chat/run.py` must change, it waits for #235 to merge.

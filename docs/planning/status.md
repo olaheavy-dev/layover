@@ -157,7 +157,7 @@ The owner agreed four ticket batches, with every plan written and every question
 - **C, the map** (#239, #240, #93, #166, #241, #242): [`2026-12-09-batch-c-map.md`](../superpowers/plans/2026-12-09-batch-c-map.md). The owner chose to add the contract fields now (not the recommendation).
 - **D, template upstreams** (#72, #73, #76, #87, #91, #109, #110, #129, #131, #135, #143, #149, #160, #161, #171, #198, then the copier update): [`2026-12-09-batch-d-template-upstreams.md`](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md). #40 is closed and #126 is parked.
 
-**Cross-batch order** (two tickets at a time at most, different files; the same table is in each plan): 1: #89 and #235. 2: #108 and #34. 3: #203 and #239. 4: #114 and #236. 5: #64 and #182. 6: #184 and #240. 7: #93 and the base template PR. 8: #166 and the FastAPI template PR. 9: #241 and the Next.js template PR. 10: #242 and #80. 11: the Layover docs and chore group (#110, #109, #161, #76) and #179. 12: #160 (Layover part) and #72. 13: the #91 drift record. 14: the copier update, alone.
+**Cross-batch order** (two tickets at a time at most, different files; the same table is in each plan): 1: #89 and #235. 2: #108 and #34. 3: #182 and #239. 4: #114 and #236. 5: #64 and #240. 6: #203, alone. 7: #184 and the base template PR. 8: #93 and the FastAPI template PR. 9: #166 and the Next.js template PR. 10: #241 and #80. 11: #242 and #179. 12: the Layover docs and chore group (#110, #109, #161, #76) and #160 (Layover part). 13: #72 and the #91 drift record. 14: the copier update, alone.
 
 **Waiting on the owner:**
 

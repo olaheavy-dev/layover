@@ -66,9 +66,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 130 | #240 | Map position data: OurAirports airports and Wikidata place positions (C0b) | Build 3 | Batch C; adds the data-sources rows when the data lands |
 | 131 | #241 | Map marks: arcs, Compare pins and day routes (C3) | Build 3 | Batch C; after #166 |
 | 132 | #242 | Fact rows in the trip panel (C4) | Build 3 | Batch C; split out of #166 (owner, 9 Dec 2026) |
-| 133 | #243 | Template `record-llm` key check asks only for the OpenAI models' key | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
-| 134 | #244 | "No search was made" should name the reply the traveller saw | Build 3 | `noticed` in the plan for #236 (batch A) |
-| 135 | #245 | Holidays: pick a place's region for regional lists | Build 3 | `noticed` in the plan for #80 (batch B) |
+| 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
+| 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
+| 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
