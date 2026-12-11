@@ -11,11 +11,12 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from app.sources.currency import CountryCurrency, currency_for
-from tests.recorded_check import load_recording
+from tests.recorded_check import RECORDED_DIR, find_secrets, load_recording
 
 DATA = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "country_currencies.json"
 _SOURCE = json.loads(DATA.read_text(encoding="utf-8"))["source"]
@@ -128,36 +129,76 @@ def test_every_country_in_the_place_list_is_in_the_file() -> None:
     assert wanted <= have
 
 
+# The countries the recording holds: those this file and tools/test_refresh_country_currencies.py
+# check, each test's docstring saying which rule its country shows.
+RECORDED_COUNTRIES = ["Q142", "Q145", "Q213", "Q224", "Q29999", "Q36", "Q37", "Q45", "Q804"]
+RECORDING_PATH = RECORDED_DIR / "wikidata" / "country-currencies.json"
+
+
+def _refresh_tool() -> Any:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+    return importlib.import_module("refresh_country_currencies")
+
+
 def test_the_recording_has_its_date_and_source() -> None:
     """The recorded Wikidata answer behind the refresh tool's tests has its date and source."""
     recording = load_recording("wikidata", "country-currencies")
-    assert recording.captured_at == date(2026, 12, 9)
+    assert recording.captured_at <= date.today()
     assert str(recording.source).startswith("https://query-next.wikidata.org/")
     assert len(recording.response["results"]["bindings"]) > 0
 
 
-@pytest.mark.live
-def test_live_wikidata_still_gives_portugal_the_euro() -> None:
-    """Calls the real query service (never in make check): Portugal still has only the euro.
+def test_the_recording_is_what_the_live_test_asks_for() -> None:
+    """The recorded query is the one the live test sends, so running the live test refreshes it.
 
-    Working: the same query as tools/refresh_country_currencies.py for Q45; the euro (Q4916, EUR)
-    has no end time. Source: https://www.wikidata.org/wiki/Q45, read 9 Dec 2026.
+    Without this, the live test could check one country while the parser tests read a recording
+    of nine that nothing rewrites (Codex on #252; AGENTS.md: a recording is refreshed by running the
+    live test that wrote it).
+    """
+    tool = _refresh_tool()
+    recording = load_recording("wikidata", "country-currencies")
+    assert recording.request["query"] == tool.build_query(RECORDED_COUNTRIES)
+    assert recording.request["url"] == tool.SPARQL_URL
+
+
+@pytest.mark.live
+def test_live_wikidata_rewrites_the_recording() -> None:
+    """Calls the real query service (never in make check) and rewrites the recording, dated today.
+
+    Run by hand: `uv run pytest tests/sources/test_currency.py -m live`. The recording is written
+    before the check below, so a changed answer is kept and the refresh tool's tests show what
+    changed (their working then needs checking against Wikidata again).
+
+    Working: Portugal (Q45) still has one current currency, the euro (Q4916, EUR), with no end time.
+    Source: https://www.wikidata.org/wiki/Q45, read 9 Dec 2026.
     """
     import httpx
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
-    tool = importlib.import_module("refresh_country_currencies")
-
+    tool = _refresh_tool()
+    query = tool.build_query(RECORDED_COUNTRIES)
     answer = httpx.post(
         tool.SPARQL_URL,
-        data={"query": tool.build_query(["Q45"])},
+        data={"query": query},
         headers={
             "User-Agent": tool.DEFAULT_USER_AGENT,
             "Accept": "application/sparql-results+json",
         },
-        timeout=60,
+        timeout=tool.TIMEOUT_SECONDS,
     )
     answer.raise_for_status()
-    rows = tool.parse_results(answer.json())
-    current = [r["code"] for r in rows if tool.is_current(r, date.today())]
+    recording = {
+        "provider": "wikidata",
+        "captured_at": date.today().isoformat(),
+        "source": tool.SPARQL_URL,
+        "request": {"method": "POST", "url": tool.SPARQL_URL, "query": query},
+        "response": answer.json(),
+    }
+    assert find_secrets(recording) == []
+    RECORDING_PATH.write_text(
+        json.dumps(recording, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    rows = tool.parse_results(recording["response"])
+    today = date.today()
+    current = [r["code"] for r in rows if r["country"] == "Q45" and tool.is_current(r, today)]
     assert current == ["EUR"]
