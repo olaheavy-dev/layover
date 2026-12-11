@@ -28,7 +28,9 @@ check: $(CHECKS) ## Everything CI runs
 check-quick: $(FAST_CHECKS) ## Lint, format and type checks only: run by the agent stop hook
 	@echo "check-quick: ok"
 
-# Order matters: heavy steps run one at a time (a 2 GB sandbox), so keep the list in layer order.
+# Order matters: heavy steps run one at a time (a 2 GB sandbox), so keep the list in layer order, and never in
+# parallel, even under make -j.
+.NOTPARALLEL: check-fast
 check-fast: check-quick $(FAST_TESTS) ## Check-quick plus the tests (browser tests only when the website changed): run by the pre-push hook and agents before a push
 	@echo "check-fast: ok"
 

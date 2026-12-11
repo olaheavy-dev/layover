@@ -64,7 +64,7 @@ While one PR waits for Codex or CI, start the next item's plan and failing tests
 - **Before opening a PR:** update the branch from `main`, so a conflict shows before review, not after.
 - **PR titles:** the subject starts with a lowercase letter and has no full stop at the end (`.github/workflows/pr-title.yml`).
 - **Every fact in a doc carries its source and date,** research notes included (rule 1, "No unsourced claims"), before Codex sees it.
-- **Run `make check-fast` before committing,** not only before pushing, so lint errors show early.
+- **Run `make check-quick` before committing,** not only before pushing, so lint errors show early (`make check-fast` now runs the tests too, #251).
 
 ## Suggested order
 

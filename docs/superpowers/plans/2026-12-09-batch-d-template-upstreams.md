@@ -6,7 +6,7 @@
 
 **Architecture:** no new Layover code beyond one check (`tools/check_third_party.py`) and one record (`docs/references/template-drift.md`). Three template PRs (one per repository), four Layover PRs, and one owner-merged copier update.
 
-**Spec:** GitHub issues #72, #73, #76, #87, #91, #109, #110, #129, #131, #135, #143, #149, #160, #161, #171, #198; infra request `olaheavy-dev/infra#203`; decision 0021; the `AGENTS.md` of each template repository (read it before working there).
+**Spec:** GitHub issues #72, #73, #76, #87, #91, #109, #110, #129, #131, #135, #143, #149, #160, #161, #258 (replaces #171), #198; infra request `olaheavy-dev/infra#203`; decision 0021; the `AGENTS.md` of each template repository (read it before working there).
 
 ## Global Constraints
 
@@ -48,7 +48,7 @@
 | #149 | Proxy's own timer | nextjs only | S | nextjs: `template/frontend/src/lib/api/proxy.ts`, `proxy.test.ts` | same file as #91 (one PR) |
 | #160 | IDs out of problem instances, logs and spans | fastapi + Layover | M | `backend/src/app/limits.py`, `problems.py`, tests; fastapi: `log.py`, `problems.py`, `limits.py`, `db.py`, `llm/core/errors.py`, tests, golden files | none |
 | #161 | Stale text and test isolation after `llm: maf` | fastapi + Layover | S | `.claude/rules/fastapi.md`, `backend/tests/evals/conftest.py`; fastapi: `.claude/rules/fastapi.md.jinja`, `tests/test_telemetry.py` | none |
-| #171 | Stop hook runs in the current folder | base; Layover via the copier update | S | base: `template/.claude/hooks/stop-checks.py`, `tests/test_hooks.py` | none |
+| #258 (replaces #171) | `check-quick` and `check-fast` split; the stop hook runs `check-quick` from the repository root (Layover's #251) | base, FastAPI, Next.js; Layover via the copier update | M | base: `Makefile`, `template/.claude/hooks/stop-checks.py`, `tests/test_hooks.py`; FastAPI and Next.js: their `mk/*.mk` | none |
 | #198 | MAF MCP tool needs tenacity | fastapi only | S | fastapi: `template/backend/pyproject.toml`, `uv.lock` | links to fastapi#75 |
 | (new) | Copier update of the three layers | Layover | L | many template-owned files | all template PRs released |
 
@@ -56,7 +56,7 @@ Sizes for the 16 issues: **S 13, M 3 (#72, #91, #160)**. The new copier update t
 
 ## Grouped by target repository
 
-**house-template-base** (one PR, or two if the owner wants the workflow change apart): #131 (docstring), #171 (stop hook `cwd` + test), #143 (`.gitignore` line), #73 (pr-title concurrency), #76 (dependabot group).
+**house-template-base** (one PR, or two if the owner wants the workflow change apart): #131 (docstring), #258 (the `check-quick` split, the stop hook from the root, and a test), #143 (`.gitignore` line), #73 (pr-title concurrency), #76 (dependabot group).
 
 **house-template-fastapi** (D2, one PR): #129 (ping tests), #160 (route template everywhere, `hide_parameters=True`, 413 `instance`), #161 points 1 and 3, #109 (references), #76 (comment), #198 (tenacity in the `maf` extra). Its `tests/test_golden_render.py` golden files change with it.
 
@@ -64,7 +64,7 @@ Sizes for the 16 issues: **S 13, M 3 (#72, #91, #160)**. The new copier update t
 
 **Layover only** (these can merge in the batch): #110, #72, and the Layover parts of #109, #160, #161 and #91, plus #76's local Dependabot group. Suggested PRs: D4 `docs:`/`chore:` for #110, #109 local, #161 local, #76 local (no shared files with D5 or D6); D5 `fix:` #160 local (limits.py and problems.py); D6 `feat:`/`chore:` #72; D7 `docs:` #91's drift record.
 
-**After the template releases:** one Layover PR, "chore: update the template layers" (D8), owner-only (it brings `.claude/hooks/` changes). Then close the template-only issues (#129, #131, #135, #143, #149, #171, #198) with links.
+**After the template releases:** one Layover PR, "chore: update the template layers" (D8), owner-only (it brings `.claude/hooks/` changes). Then close the template-only issues (#129, #131, #135, #143, #149, #171, #258, #198) with links.
 
 ## Scope after the owner's answers
 
@@ -76,7 +76,7 @@ Sizes for the 16 issues: **S 13, M 3 (#72, #91, #160)**. The new copier update t
 
 | Ticket | What | Issues | Repository | Size | Merged by |
 |---|---|---|---|---|---|
-| D1 | Base template PR | #131 (docstring), #171 (stop hook `cwd` and test), #143 (`.gitignore` line), #73 (pr-title concurrency), #76 (Dependabot group) | `house-template-base` | M together | owner |
+| D1 | Base template PR | #131 (docstring), #258 (the `check-quick` split and the stop hook from the root), #143 (`.gitignore` line), #73 (pr-title concurrency), #76 (Dependabot group) | `house-template-base` | M together | owner |
 | D2 | FastAPI template PR | #129 (ping tests), #160 (route template, `hide_parameters=True`, 413 `instance`), #161 points 1 and 3, #109 (references), #76 (comment), #198 (tenacity in the `maf` extra) | `house-template-fastapi` | L together | owner |
 | D3 | Next.js template PR | #149 (own timer), #91 (`badSegment` rename, real-404 note), #135 (reuse setting, test, rules line), #87 (comment and test) | `house-template-nextjs` | M together | owner |
 | D4 | Layover docs and chore group | #110, #109 (Layover part), #161 (Layover part), #76 (local Dependabot group and comment) | Layover | S | agent, under "When merging" |
@@ -167,6 +167,8 @@ Per-issue detail follows. For each template issue the template PR comes first; t
 - **Acceptance criteria:** Layover: review of the two text changes. Template: a test after the tracer test asserts the global provider is the one the session started with.
 
 ### #171 Stop hook runs `make check-fast` in the current folder
+
+**Update, 11 Dec 2026:** Layover's #251 built this in Layover (the stop hook runs `make check-quick` from the repository root), so #171 closes there. #258 carries the whole change to the templates; read it, not this section, for D1.
 - **Approach:** upstream issue house-template-base#58 exists. In `template/.claude/hooks/stop-checks.py`, pass `cwd=os.environ.get("CLAUDE_PROJECT_DIR")` (the hooks reference documents this variable: https://code.claude.com/docs/en/hooks.md), falling back to the git top-level folder when it is unset.
 - **Acceptance criteria:** base `tests/test_hooks.py`: "the stop hook runs from a subfolder and still finds the Makefile"; "with `CLAUDE_PROJECT_DIR` unset it uses the git root".
 - **Owner-only?** In Layover yes (through the copier update). Close base#58 and Layover #171 when released and taken.

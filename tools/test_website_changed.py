@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -73,6 +74,41 @@ class WebsiteChanged(unittest.TestCase):
     def test_no_origin_main_is_changed(self) -> None:
         self.git("update-ref", "-d", "refs/remotes/origin/main")
         self.assertTrue(self.changed())
+
+    def test_committed_rename_out_of_frontend_is_changed(self) -> None:
+        self.git("mv", "frontend/page.tsx", "backend/page.tsx")
+        self.git("commit", "-q", "-m", "move")
+        self.assertTrue(self.changed())
+
+    def test_staged_rename_into_frontend_is_changed(self) -> None:
+        self.git("mv", "backend/app.py", "frontend/app.py")
+        self.assertTrue(self.changed())
+
+    def test_committed_delete_in_frontend_is_changed(self) -> None:
+        self.git("rm", "-q", "frontend/page.tsx")
+        self.git("commit", "-q", "-m", "delete")
+        self.assertTrue(self.changed())
+
+    def test_untracked_non_ascii_name_is_changed(self) -> None:
+        self.write("frontend/café.tsx", "new\n")
+        self.assertTrue(self.changed())
+
+    def test_git_missing_is_changed(self) -> None:
+        with mock.patch.object(wc.subprocess, "run", side_effect=FileNotFoundError("git")):
+            self.assertTrue(self.changed())
+
+    def test_git_timeout_is_changed(self) -> None:
+        timeout = subprocess.TimeoutExpired(["git"], 30)
+        with mock.patch.object(wc.subprocess, "run", side_effect=timeout):
+            self.assertTrue(self.changed())
+
+    def test_exit_codes(self) -> None:
+        """0 runs the browser tests and SKIP skips them; a crash exits 1, which also runs them."""
+        with mock.patch.object(wc, "website_changed", return_value=True):
+            self.assertEqual(wc.main(), 0)
+        with mock.patch.object(wc, "website_changed", return_value=False):
+            self.assertEqual(wc.main(), wc.SKIP)
+        self.assertNotIn(wc.SKIP, (0, 1, 2))
 
     def test_fast_e2e_forces(self) -> None:
         self.commit("backend/app.py")
