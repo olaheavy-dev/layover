@@ -244,3 +244,55 @@ async def test_weather_is_destination_facts_with_no_search_fields(models: AgentM
     assert got.result.intent == "destination_facts"
     assert got.places == ()
     assert got.topic is None
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_things_to_do_with_children_is_a_web_question_with_its_topic(
+    models: AgentModels,
+) -> None:
+    """INTENT-09 (#236): who is going does not make a question about a place a trip plan. The
+    script's exact message is `unsupported_travel`, place Lisbon, topic `with_children`."""
+    got = await classify(
+        "We are taking our two children to Lisbon. What is there to do with children there?",
+        [],
+        models=models,
+    )
+    assert got.result.intent == "unsupported_travel"
+    assert [ask.name for ask in got.places] == ["Lisbon"]
+    assert got.topic == "with_children"
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_trip_with_children_is_still_a_trip_plan(models: AgentModels) -> None:
+    """#236 guard: saying that children are going, in a trip request, is still `plan_trip`,
+    with no search fields."""
+    got = await classify("Two adults and two children from Manchester in May", [], models=models)
+    assert got.result.intent == "plan_trip"
+    assert got.places == ()
+    assert got.topic is None
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_currency_question_is_still_destination_facts(models: AgentModels) -> None:
+    """#236 guard: money and currency are a fact Layover answers itself, not a web search."""
+    got = await classify("What currency do they use in Portugal?", [], models=models)
+    assert got.result.intent == "destination_facts"
+    assert got.places == ()
+    assert got.topic is None
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_beach_holiday_with_the_kids_is_still_a_trip_plan(models: AgentModels) -> None:
+    """#236 guard: a holiday request that says who is going is still `plan_trip`."""
+    got = await classify("A beach holiday with the kids in August from Bristol", [], models=models)
+    assert got.result.intent == "plan_trip"
+    assert got.places == ()
+    assert got.topic is None
