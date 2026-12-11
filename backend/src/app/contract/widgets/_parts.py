@@ -100,3 +100,54 @@ def check_partial_flag(
 
 Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class GeoPoint(Part):
+    """A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.
+
+    Both numbers come together. A position we do not have is `null` for the whole point, never
+    0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,
+    stop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)
+    is done once, by the refresh tools or adapters, not here.
+    """
+
+    lat: Latitude
+    lon: Longitude
+
+    @model_validator(mode="after")
+    def _not_zero_zero(self) -> Self:
+        if self.lat == 0 and self.lon == 0:
+            raise ValueError("a position of 0, 0 is a missing value: send null instead")
+        return self
+
+
+class Airport(Part):
+    """An airport the map can place. An airport we cannot place is not sent."""
+
+    iata: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
+    name: Annotated[str, Field(min_length=1)]
+    position: GeoPoint
+
+
+class FlightRoute(Part):
+    """The two airports of a flight. If either end is unknown, the whole route is `null`."""
+
+    origin: Airport
+    destination: Airport
+
+    @model_validator(mode="after")
+    def _ends_differ(self) -> Self:
+        if self.origin.iata == self.destination.iata:
+            raise ValueError("a route needs two different airports")
+        return self
+
+
+def check_position_source(
+    sources: list[SourceLabel], prefix: str, what: str, *, needed: bool
+) -> None:
+    """A widget that carries positions lists where they came from (decision 0011, rule 2).
+
+    `prefix` is the start of the source name, such as "OurAirports"; the match ignores case.
+    """
+    if needed and not any(s.source.casefold().startswith(prefix.casefold()) for s in sources):
+        raise ValueError(f"{what} need {prefix} in sources")

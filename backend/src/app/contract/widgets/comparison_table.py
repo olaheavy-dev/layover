@@ -9,9 +9,12 @@ from app.contract.widgets._parts import (
     BudgetPosition,
     CostLine,
     Fare,
+    FlightRoute,
+    GeoPoint,
     Part,
     check_budget_gap,
     check_partial_flag,
+    check_position_source,
 )
 
 
@@ -37,6 +40,8 @@ class PlaceCard(Part):
     budget_gap: MoneyEstimate | None = None  # how far from the budget; never negative
     budget_position: BudgetPosition | None = None
     weather: Weather | None = None
+    route: FlightRoute | None = None  # the arc for this place; null draws no arc
+    position: GeoPoint | None = None  # the pin for this place; null means "Not on the map"
 
     @model_validator(mode="after")
     def _partial_and_budget(self) -> Self:
@@ -57,3 +62,19 @@ class ComparisonTable(WidgetBase):
     cards: list[PlaceCard] = Field(default_factory=list)
     chosen_place: str | None = None
     rules_out: str | None = None  # empty state: the part of the brief that rules places out
+
+    @model_validator(mode="after")
+    def _positions_name_their_sources(self) -> Self:
+        check_position_source(
+            self.sources,
+            "OurAirports",
+            "airport positions",
+            needed=any(c.route is not None for c in self.cards),
+        )
+        check_position_source(
+            self.sources,
+            "Wikidata",
+            "place positions",
+            needed=any(c.position is not None for c in self.cards),
+        )
+        return self

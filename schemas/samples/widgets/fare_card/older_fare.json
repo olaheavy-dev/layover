@@ -22,6 +22,29 @@
       "status": "cached",
       "source": "Travelpayouts",
       "captured_at": "2026-11-12T09:00:00Z"
+    },
+    {
+      "status": "cached",
+      "source": "OurAirports",
+      "data_date": "2026-12-11"
     }
-  ]
+  ],
+  "route": {
+    "origin": {
+      "iata": "MAN",
+      "name": "Manchester Airport",
+      "position": {
+        "lat": 53.3494,
+        "lon": -2.2795
+      }
+    },
+    "destination": {
+      "iata": "MLA",
+      "name": "Malta International Airport",
+      "position": {
+        "lat": 35.8459,
+        "lon": 14.4915
+      }
+    }
+  }
 }

@@ -147,6 +147,28 @@
             "source": "Open-Meteo",
             "captured_at": "2026-11-18T09:00:00Z"
           }
+        },
+        "route": {
+          "origin": {
+            "iata": "MAN",
+            "name": "Manchester Airport",
+            "position": {
+              "lat": 53.3494,
+              "lon": -2.2795
+            }
+          },
+          "destination": {
+            "iata": "LIS",
+            "name": "Lisbon Humberto Delgado Airport",
+            "position": {
+              "lat": 38.7813,
+              "lon": -9.1359
+            }
+          }
+        },
+        "position": {
+          "lat": 38.708,
+          "lon": -9.139
         }
       },
       {
@@ -242,6 +264,28 @@
             "source": "Open-Meteo",
             "captured_at": "2026-11-18T09:00:00Z"
           }
+        },
+        "route": {
+          "origin": {
+            "iata": "MAN",
+            "name": "Manchester Airport",
+            "position": {
+              "lat": 53.3494,
+              "lon": -2.2795
+            }
+          },
+          "destination": {
+            "iata": "VLC",
+            "name": "Valencia Airport",
+            "position": {
+              "lat": 39.4892,
+              "lon": -0.481
+            }
+          }
+        },
+        "position": {
+          "lat": 39.47,
+          "lon": -0.3764
         }
       },
       {
@@ -369,6 +413,28 @@
             "source": "Open-Meteo",
             "captured_at": "2026-11-18T09:00:00Z"
           }
+        },
+        "route": {
+          "origin": {
+            "iata": "MAN",
+            "name": "Manchester Airport",
+            "position": {
+              "lat": 53.3494,
+              "lon": -2.2795
+            }
+          },
+          "destination": {
+            "iata": "MLA",
+            "name": "Malta International Airport",
+            "position": {
+              "lat": 35.8459,
+              "lon": 14.4915
+            }
+          }
+        },
+        "position": {
+          "lat": 35.8978,
+          "lon": 14.5125
         }
       }
     ],
@@ -388,6 +454,16 @@
         "status": "live",
         "source": "Open-Meteo",
         "captured_at": "2026-11-18T09:00:00Z"
+      },
+      {
+        "status": "cached",
+        "source": "OurAirports",
+        "data_date": "2026-12-11"
+      },
+      {
+        "status": "cached",
+        "source": "Wikidata",
+        "data_date": "2026-12-11"
       }
     ]
   },
@@ -417,8 +493,31 @@
           "status": "cached",
           "source": "Travelpayouts",
           "captured_at": "2026-11-15T09:00:00Z"
+        },
+        {
+          "status": "cached",
+          "source": "OurAirports",
+          "data_date": "2026-12-11"
         }
-      ]
+      ],
+      "route": {
+        "origin": {
+          "iata": "MAN",
+          "name": "Manchester Airport",
+          "position": {
+            "lat": 53.3494,
+            "lon": -2.2795
+          }
+        },
+        "destination": {
+          "iata": "LIS",
+          "name": "Lisbon Humberto Delgado Airport",
+          "position": {
+            "lat": 38.7813,
+            "lon": -9.1359
+          }
+        }
+      }
     },
     {
       "kind": "cost_estimate",
@@ -674,17 +773,29 @@
       {
         "name": "Sample Hotel Alfama",
         "area": "Alfama",
-        "stars": 4
+        "stars": 4,
+        "position": {
+          "lat": 38.71177,
+          "lon": -9.12838
+        }
       },
       {
         "name": "Sample Guesthouse Baixa",
-        "area": "Baixa"
+        "area": "Baixa",
+        "position": {
+          "lat": 38.71012,
+          "lon": -9.13702
+        }
       },
       {
         "name": "Sample Hotel Belém",
         "area": "Belém",
         "stars": 3,
-        "website": "https://sample.example/"
+        "website": "https://sample.example/",
+        "position": {
+          "lat": 38.69777,
+          "lon": -9.20943
+        }
       }
     ],
     "selection": "chosen",
@@ -713,7 +824,11 @@
           },
           "hours_status": "known",
           "opens": "10:00:00",
-          "closes": "18:00:00"
+          "closes": "18:00:00",
+          "position": {
+            "lat": 38.71393,
+            "lon": -9.13348
+          }
         },
         {
           "name": "Miradouro de Santa Luzia",
@@ -722,7 +837,11 @@
             "source": "OpenStreetMap",
             "captured_at": "2026-11-18T09:00:00Z"
           },
-          "hours_status": "not_known"
+          "hours_status": "not_known",
+          "position": {
+            "lat": 38.71174,
+            "lon": -9.13013
+          }
         },
         {
           "name": "A walk through Alfama",
@@ -762,7 +881,11 @@
             "source": "OpenStreetMap",
             "captured_at": "2026-11-18T09:00:00Z"
           },
-          "hours_status": "not_known"
+          "hours_status": "not_known",
+          "position": {
+            "lat": 38.69159,
+            "lon": -9.21593
+          }
         },
         {
           "name": "Mosteiro dos Jerónimos",
@@ -773,7 +896,11 @@
           },
           "hours_status": "known",
           "opens": "10:00:00",
-          "closes": "17:30:00"
+          "closes": "17:30:00",
+          "position": {
+            "lat": 38.69775,
+            "lon": -9.20559
+          }
         }
       ],
       "sources": [
