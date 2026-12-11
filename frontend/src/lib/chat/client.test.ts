@@ -90,8 +90,8 @@ describe("useChat", () => {
   });
 
   it.each([
-    ["brief-confirmed", ["widget", "text"]],
-    ["web-results", ["widget", "text"]],
+    ["brief-confirmed", ["text", "widget"]],
+    ["web-results", ["text", "widget"]],
     ["not-known-facts", ["text", "widget"]],
     ["declined", ["text"]],
     ["clarifying", ["text"]],

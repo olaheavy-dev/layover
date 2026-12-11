@@ -12,6 +12,10 @@ Task 11). A `not_travel` first message creates no trip and sends no `trip_create
 `POST /v1/trips/{trip_id}/chat` the path's `trip_id` wins: a body `threadId` that differs is a 422
 problem (checked by the route).
 
+A reply's text comes before its widgets (#182). A saved reply is one message with its text and a
+list of widgets, so a reload draws the text first; the live stream sends them in that order too,
+so the two read the same.
+
 Which part is working uses `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`, not `STEP_*`: they carry
 the part's name and a run id that other events can point at.
 """
