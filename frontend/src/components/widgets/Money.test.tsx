@@ -145,6 +145,7 @@ describe("Money", () => {
     render(
       <Money widget={{ ...base, country, currency_name: currency, currency_source: source }} />,
     );
+    expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.getByText(`${country} uses the ${currency}`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
     expect(
