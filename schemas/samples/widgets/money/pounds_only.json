@@ -1,0 +1,22 @@
+{
+  "kind": "money",
+  "state": "filled",
+  "from_currency": "GBP",
+  "to_currency": "GBP",
+  "country": "United Kingdom",
+  "currency_name": "pound sterling",
+  "currency_source": {
+    "status": "cached",
+    "source": "Wikidata",
+    "source_url": "https://www.wikidata.org/wiki/Property:P38",
+    "data_date": "2026-12-09"
+  },
+  "sources": [
+    {
+      "status": "cached",
+      "source": "Wikidata",
+      "source_url": "https://www.wikidata.org/wiki/Property:P38",
+      "data_date": "2026-12-09"
+    }
+  ]
+}

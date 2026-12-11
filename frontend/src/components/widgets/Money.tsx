@@ -6,18 +6,24 @@ import { ErrorNote, frameState } from "./PlaceParts";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
 
+// The approved edge-states board's line (docs/design/boards/screens/edge-gbp.html).
+const POUNDS_LINE = "This place uses pounds sterling, so there is no exchange rate to show.";
+
 type MoneyWidget = components["schemas"]["Money"];
 
 // The exchange rate with its date, and a conversion only when the contract carries one. The
 // frontend does no conversion: every figure is the contract's (decision 0011 rule 3).
 export function Money({ widget }: { widget: MoneyWidget }) {
+  // A place that uses pounds has no rate: none is ever built, whatever a stored trip carries.
+  const poundsOnly = widget.to_currency === "GBP";
   const rate =
-    widget.rate && widget.to_currency
+    !poundsOnly && widget.rate && widget.to_currency
       ? `${currencySymbol(widget.from_currency)}1 = ${currencySymbol(widget.to_currency)}${widget.rate}`
       : null;
-  const date = widget.rate_date ? shortDate(widget.rate_date) : null;
-  const amount = widget.conversion ? formatMoney(widget.conversion.amount) : null;
-  const converted = widget.conversion ? formatMoney(widget.conversion.converted) : null;
+  const date = !poundsOnly && widget.rate_date ? shortDate(widget.rate_date) : null;
+  const amount = !poundsOnly && widget.conversion ? formatMoney(widget.conversion.amount) : null;
+  const converted =
+    !poundsOnly && widget.conversion ? formatMoney(widget.conversion.converted) : null;
   // "Portugal uses the euro", only with the country, the name and its source label together.
   const currencyLine =
     widget.country && widget.currency_name && widget.currency_source ? (
@@ -34,7 +40,12 @@ export function Money({ widget }: { widget: MoneyWidget }) {
       <ErrorNote message="Layover could not check the exchange rate just now. No rate is shown." />
     );
   } else if (widget.state === "filled") {
-    body = !rate ? (
+    body = poundsOnly ? (
+      // The board's line (edge-gbp): nothing to convert, so no rate and no Not known. The fact is
+      // said once: its Wikidata label is in the frame's footer, which the contract guarantees
+      // (currency_source is one of sources). Owner, 11 Dec 2026: "One line, with its source".
+      <p className="text-sm">{POUNDS_LINE}</p>
+    ) : !rate ? (
       <div className="flex flex-col gap-2">
         <NotKnown missing={widget.missing ?? "the exchange rate"} />
         {currencyLine}

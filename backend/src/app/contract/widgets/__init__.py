@@ -85,7 +85,7 @@ WIDGET_STATES: dict[str, tuple[str, ...]] = {
     "climate_chart": ("filled", "loading", "error", "not_known"),
     "sea_conditions": ("filled", "loading", "error", "not_known"),
     "daylight": ("filled", "loading", "error", "not_known"),
-    "money": ("filled", "loading", "error", "not_known", "conversion"),
+    "money": ("filled", "loading", "error", "not_known", "conversion", "pounds_only"),
     "advice_card": ("filled", "loading", "error", "not_known"),
     "place_intro": ("filled", "loading", "error", "not_known", "fallback"),
     "map": ("filled", "loading", "error", "centre_only"),
