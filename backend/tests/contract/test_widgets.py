@@ -1040,7 +1040,11 @@ def test_money_currency_source_is_live_or_cached() -> None:
         "sources": [{"status": "live", "source": "Frankfurter"}],
     }
     refused = [
-        {"status": "web_search", "source": "Tavily web search", "captured_at": "2026-11-18T09:00:00Z"},
+        {
+            "status": "web_search",
+            "source": "Tavily web search",
+            "captured_at": "2026-11-18T09:00:00Z",
+        },
         {"status": "unavailable", "source": "Wikidata"},
         {"status": "fallback", "source": "Wikidata"},
     ]
