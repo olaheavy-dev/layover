@@ -423,7 +423,7 @@ def test_no_committed_alias_is_shorter_than_three_characters() -> None:
     """
     path = Path(search_query.__file__).parent.parent / "data" / "places.json"
     raw = json.loads(path.read_text("utf-8"))
-    assert raw["fields"] == ["id", "name", "kind", "aliases"]
+    assert raw["fields"] == ["id", "name", "kind", "aliases", "position"]
     bad = []
     for country, rows in raw["places"].items():
         for row in rows:
@@ -435,3 +435,28 @@ def test_no_committed_alias_is_shorter_than_three_characters() -> None:
                 if len(fold(alias).replace(" ", "")) < 3 and not code:
                     bad.append((country, row[1], alias))
     assert not bad, bad[:10]
+
+
+def test_the_committed_positions_are_valid_and_the_matcher_ignores_them() -> None:
+    """#240: a place's fifth field is `[lat, lon]` to 4 places, never 0, 0 or out of range.
+
+    The place list the matcher builds has the same entries with or without it.
+    Source: places.json, Wikidata P625 (CC0); the contract's GeoPoint refuses 0, 0 (decision 0011).
+    """
+    path = Path(search_query.__file__).parent.parent / "data" / "places.json"
+    raw = json.loads(path.read_text("utf-8"))
+    entries = [row for rows in raw["places"].values() for row in rows]
+    with_position = 0
+    for row in entries:
+        if len(row) > 4:
+            with_position += 1
+            assert isinstance(row[3], list), row  # the aliases keep their place, even when empty
+            lat, lon = row[4]
+            assert -90 <= lat <= 90, row
+            assert -180 <= lon <= 180, row
+            assert (lat, lon) != (0, 0), row
+            assert round(lat, 4) == lat, row
+            assert round(lon, 4) == lon, row
+    assert with_position > 0.9 * len(entries)  # Wikidata has P625 for nearly every listed place
+    assert len(search_query.places()) == len(entries)
+    assert all(isinstance(p.aliases, tuple) for p in search_query.places())
