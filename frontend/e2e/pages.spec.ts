@@ -78,9 +78,10 @@ test("/dev/widgets: each section matches its screenshot", async ({ page }) => {
   for (let index = 0; index < count; index++) {
     const section = sections.nth(index);
     const kind = (await section.getAttribute("aria-labelledby"))!.replace("kind-", "");
-    // A few pixels of anti-aliasing may differ between runs in Playwright's Linux image: the
-    // web_results globe icon differed by 2 pixels on some runs (#269), which CI hid with its one
-    // retry. 4 pixels cannot hide a real change: one changed letter alters hundreds of pixels.
+    // In the agent sandbox's run of Playwright's Linux image, the web_results globe icon differed
+    // by 2 pixels on 3 runs out of 3 (#269), while CI matched exactly: the machines rasterise it
+    // slightly differently. A changed letter, a missing icon or a moved line changes far more
+    // than 4 pixels, so this allowance hides no real change.
     await expect(section).toHaveScreenshot(`dev-widgets-${kind}.png`, { maxDiffPixels: 4 });
   }
 });
