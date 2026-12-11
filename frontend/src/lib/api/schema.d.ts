@@ -189,6 +189,17 @@ export interface components {
             /** Layover Copy */
             layover_copy?: string | null;
         };
+        /**
+         * Airport
+         * @description An airport the map can place. An airport we cannot place is not sent.
+         */
+        Airport: {
+            /** Iata */
+            iata: string;
+            /** Name */
+            name: string;
+            position: components["schemas"]["GeoPoint"];
+        };
         /** BookingApproval */
         BookingApproval: {
             /**
@@ -507,6 +518,7 @@ export interface components {
             fare?: components["schemas"]["Fare"] | null;
             /** Search Url */
             search_url?: string | null;
+            route?: components["schemas"]["FlightRoute"] | null;
         };
         /** FareList */
         FareList: {
@@ -543,6 +555,29 @@ export interface components {
             /** Missing */
             missing?: string | null;
         };
+        /**
+         * FlightRoute
+         * @description The two airports of a flight. If either end is unknown, the whole route is `null`.
+         */
+        FlightRoute: {
+            origin: components["schemas"]["Airport"];
+            destination: components["schemas"]["Airport"];
+        };
+        /**
+         * GeoPoint
+         * @description A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.
+         *
+         *     Both numbers come together. A position we do not have is `null` for the whole point, never
+         *     0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,
+         *     stop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)
+         *     is done once, by the refresh tools or adapters, not here.
+         */
+        GeoPoint: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -568,6 +603,7 @@ export interface components {
             stars?: number | null;
             /** Website */
             website?: string | null;
+            position?: components["schemas"]["GeoPoint"] | null;
         };
         /** HotelList */
         HotelList: {
@@ -772,6 +808,8 @@ export interface components {
             /** Budget Position */
             budget_position?: ("under" | "over" | "on") | null;
             weather?: components["schemas"]["Weather"] | null;
+            route?: components["schemas"]["FlightRoute"] | null;
+            position?: components["schemas"]["GeoPoint"] | null;
         };
         /** PlaceIntro */
         PlaceIntro: {
@@ -925,6 +963,7 @@ export interface components {
             /** Closes */
             closes?: string | null;
             source?: components["schemas"]["SourceLabel"] | null;
+            position?: components["schemas"]["GeoPoint"] | null;
         };
         /** TimeDifference */
         TimeDifference: {

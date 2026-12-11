@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from app.contract.common import (
     NO_OUTSIDE_SOURCE,
@@ -12,6 +12,9 @@ from app.contract.common import (
     SourceLabel,
     WidgetBase,
 )
+from app.contract.samples import load_sample_widgets
+from app.contract.widgets import Widget
+from app.settings import DEFAULT_SAMPLES_DIR
 
 
 class _Widget(WidgetBase):
@@ -154,3 +157,105 @@ def test_web_search_label_is_only_for_web_results() -> None:
     with pytest.raises(ValidationError, match="web_results"):
         _Widget(kind="weather", state="filled", sources=[_web_label()])
     assert _Widget(kind="web_results", state="filled", sources=[_web_label()]).sources
+
+
+# --- Map fields (#239): a widget that carries positions names where they came from --------------
+
+_MAN = {"iata": "MAN", "name": "Manchester Airport", "position": {"lat": 53.3494, "lon": -2.2795}}
+_LIS = {
+    "iata": "LIS",
+    "name": "Lisbon Humberto Delgado Airport",
+    "position": {"lat": 38.7813, "lon": -9.1359},
+}
+_ROUTE = {"origin": _MAN, "destination": _LIS}
+_POINT = {"lat": 38.7140, "lon": -9.1335}
+_TRAVELPAYOUTS = {"status": "cached", "source": "Travelpayouts", "data_date": "2026-11-15"}
+_OURAIRPORTS = {"status": "cached", "source": "OurAirports", "data_date": "2026-12-11"}
+_WIKIDATA = {"status": "cached", "source": "Wikidata", "data_date": "2026-12-11"}
+_OSM = {
+    "status": "live",
+    "source": "OpenStreetMap, through Overpass",
+    "captured_at": "2026-11-18T09:00:00Z",
+}
+
+
+def _widget(payload: dict[str, object]) -> object:
+    return TypeAdapter(Widget).validate_python({"state": "filled", **payload})
+
+
+def _refused(payload: dict[str, object]) -> None:
+    with pytest.raises(ValidationError, match="sources"):
+        _widget(payload)
+
+
+def test_widgets_with_positions_are_marked_samples() -> None:
+    """The "Sample" marking is the loader's `is_sample` flag, not a source name: every shipped
+    sample that carries a map field is marked as a sample, and still validates."""
+    items = load_sample_widgets(DEFAULT_SAMPLES_DIR)
+
+    def has_map_field(widget: object) -> bool:
+        text = widget.model_dump_json(exclude_none=True)  # type: ignore[attr-defined]
+        return '"route"' in text or '"position"' in text
+
+    with_fields = [i for i in items if has_map_field(i.widget)]
+    assert with_fields
+    assert all(i.is_sample is True for i in with_fields)
+
+
+def test_fare_card_route_lists_ourairports() -> None:
+    base = {"kind": "fare_card", "origin": "MAN", "destination": "LIS", "month": "2027-05"}
+    _widget({**base, "route": _ROUTE, "sources": [_TRAVELPAYOUTS, _OURAIRPORTS]})
+    _refused({**base, "route": _ROUTE, "sources": [_TRAVELPAYOUTS]})
+    _widget({**base, "route": None, "sources": [_TRAVELPAYOUTS]})  # no route: nothing to name
+
+
+def test_comparison_table_positions_list_ourairports_and_wikidata() -> None:
+    base = {"kind": "comparison_table", "sources": [_TRAVELPAYOUTS]}
+    card = {"place": "Lisbon", "card_state": "ready"}
+    _widget({**base, "cards": [{**card, "position": _POINT}], "sources": [_WIKIDATA]})
+    _refused({**base, "cards": [{**card, "position": _POINT}]})  # no Wikidata
+    _refused({**base, "cards": [{**card, "position": _POINT}], "sources": [_OURAIRPORTS]})
+    _widget({**base, "cards": [{**card, "route": _ROUTE}], "sources": [_OURAIRPORTS]})
+    _refused(
+        {**base, "cards": [{**card, "route": _ROUTE}], "sources": [_WIKIDATA]}
+    )  # no OurAirports
+    _widget({**base, "cards": [{**card}], "sources": [_TRAVELPAYOUTS]})  # nothing placed
+
+
+def test_itinerary_day_positions_list_openstreetmap() -> None:
+    base = {"kind": "itinerary_day", "day_number": 1, "starts_from_centre": True}
+    stop = {"name": "Castelo de São Jorge", "position": {"lat": 38.71393, "lon": -9.13348}}
+    _widget({**base, "stops": [stop], "sources": [_OSM]})
+    _refused({**base, "stops": [stop], "sources": [_TRAVELPAYOUTS]})
+    _widget({**base, "stops": [{"name": "Castelo de São Jorge"}], "sources": [_WIKIDATA]})
+
+
+def test_hotel_list_positions_list_openstreetmap() -> None:
+    base = {"kind": "hotel_list", "place": "Lisbon"}
+    hotel = {"name": "Sample Hotel Alfama", "position": {"lat": 38.71177, "lon": -9.12838}}
+    _widget({**base, "hotels": [hotel], "sources": [_OSM]})
+    _refused({**base, "hotels": [hotel], "sources": [_WIKIDATA]})
+    _widget({**base, "hotels": [{"name": "Sample Hotel Alfama"}], "sources": [_WIKIDATA]})
+
+
+def test_a_wikidata_stop_is_accepted() -> None:
+    base = {"kind": "itinerary_day", "day_number": 1, "starts_from_centre": True}
+    stop = {"name": "Castelo de São Jorge", "position": {"lat": 38.71389, "lon": -9.13333}}
+    _widget({**base, "stops": [stop], "sources": [_WIKIDATA]})
+
+
+def test_an_unavailable_source_label_does_not_stand_behind_a_position() -> None:
+    """An unavailable or fallback label says the source gave nothing, so it is refused."""
+    base = {"kind": "fare_card", "origin": "MAN", "destination": "LIS", "month": "2027-05"}
+    for status in ("unavailable", "fallback"):
+        _refused({**base, "route": _ROUTE, "sources": [{**_OURAIRPORTS, "status": status}]})
+    day = {"kind": "itinerary_day", "day_number": 1, "starts_from_centre": True}
+    stop = {"name": "Castelo", "position": {"lat": 38.71389, "lon": -9.13333}}
+    _refused({**day, "stops": [stop], "sources": [{**_OSM, "status": "unavailable"}]})
+    hotels = {
+        "kind": "hotel_list",
+        "place": "Lisbon",
+        "hotels": [{"name": "S", "position": _POINT}],
+    }
+    _refused({**hotels, "sources": [{**_OSM, "status": "unavailable"}]})
+    _refused({**hotels, "sources": [_WIKIDATA]})  # hotels take OpenStreetMap only

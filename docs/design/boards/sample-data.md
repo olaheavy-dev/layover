@@ -123,7 +123,7 @@ Used on the map-first boards ([#165](https://github.com/olaheavy-dev/layover/iss
 
 ### Map positions
 
-Real places take their position from the item's coordinate (property P625) on [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), a source already listed in `docs/references/data-sources.md`. Each was checked on 29 Nov 2026. Porto uses the municipality item, because that is the item with the city's centre point.
+Real places take their position from the item's coordinate (property P625) on [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), a source already listed in `docs/references/data-sources.md`. Each was checked on 29 Nov 2026; the four stops and the three city centres used by Compare were read again on 11 Dec 2026, and the contract samples use the stops to 5 decimal places. Porto uses the municipality item, because that is the item with the city's centre point.
 
 | Name | Longitude | Latitude | Source |
 |---|---|---|---|
@@ -131,17 +131,27 @@ Real places take their position from the item's coordinate (property P625) on [W
 | Lisbon Airport | -9.1342 | 38.7742 | Wikidata Q403671, checked 29 Nov 2026 |
 | Valencia Airport | -0.4817 | 39.4894 | Wikidata Q20455825, checked 29 Nov 2026 |
 | Malta International Airport | 14.4775 | 35.8575 | Wikidata Q672289, checked 29 Nov 2026 |
-| Lisbon (city centre) | -9.1390 | 38.7080 | Wikidata Q597, checked 29 Nov 2026 |
-| Valencia (city centre) | -0.3764 | 39.4700 | Wikidata Q8818, checked 29 Nov 2026 |
-| Valletta (city centre) | 14.5125 | 35.8978 | Wikidata Q23800, checked 29 Nov 2026 |
+| Lisbon (city centre) | -9.1390 | 38.7080 | Wikidata Q597, checked 29 Nov 2026; read again on 11 Dec 2026 (unchanged) |
+| Valencia (city centre) | -0.3764 | 39.4700 | Wikidata Q8818, checked 29 Nov 2026; read again on 11 Dec 2026 (unchanged) |
+| Valletta (city centre) | 14.5125 | 35.8978 | Wikidata Q23800, checked 29 Nov 2026; read again on 11 Dec 2026 (unchanged) |
 | Porto (city centre) | -8.6108 | 41.1500 | Wikidata Q36433, checked 29 Nov 2026 |
-| Castelo de São Jorge | -9.1333 | 38.7139 | Wikidata Q636780, checked 29 Nov 2026 |
-| Miradouro de Santa Luzia | -9.1302 | 38.7117 | Wikidata Q6837314, checked 29 Nov 2026 |
-| Torre de Belém | -9.2158 | 38.6914 | Wikidata Q215003, checked 29 Nov 2026 |
-| Mosteiro dos Jerónimos | -9.2056 | 38.6978 | Wikidata Q272781, checked 29 Nov 2026 |
+| Castelo de São Jorge | -9.13333 | 38.71389 | Wikidata Q636780, read again on 11 Dec 2026 (5 decimal places) |
+| Miradouro de Santa Luzia | -9.13021 | 38.71169 | Wikidata Q6837314, read again on 11 Dec 2026 (5 decimal places) |
+| Torre de Belém | -9.21583 | 38.69139 | Wikidata Q215003, read again on 11 Dec 2026 (5 decimal places) |
+| Mosteiro dos Jerónimos | -9.20560 | 38.69785 | Wikidata Q272781, read again on 11 Dec 2026 (5 decimal places) |
 | Sample Hotel Alfama | -9.1288 | 38.7108 | Made up, not a real position (in Alfama) |
 | Sample Hotel Belém | -9.2085 | 38.6955 | Made up, not a real position (in Belém) |
+| Sample Guesthouse Baixa | -9.1370 | 38.7101 | Made up, not a real position (in Baixa) |
 | A walk through Alfama | Not pinned | Not pinned | No single position: it is a walk. It is the "listed but not pinned" example |
+
+The contract samples' flight routes (`fare_card.route`, `comparison_table.cards[].route`, #239) take their airport positions from OurAirports instead, the source the map contract names for airports. They differ from the Wikidata rows above in the third decimal place. Read from OurAirports' [`airports.csv`](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv) (public domain) on 11 Dec 2026, rounded to 4 decimal places:
+
+| Airport | Longitude | Latitude | Source |
+|---|---|---|---|
+| Manchester Airport (MAN) | -2.2795 | 53.3494 | OurAirports `airports.csv`, read 11 Dec 2026 |
+| Lisbon Airport (LIS) | -9.1359 | 38.7813 | OurAirports `airports.csv`, read 11 Dec 2026 |
+| Valencia Airport (VLC) | -0.4810 | 39.4892 | OurAirports `airports.csv`, read 11 Dec 2026 |
+| Malta International Airport (MLA) | 14.4915 | 35.8459 | OurAirports `airports.csv`, read 11 Dec 2026 |
 
 ### Cheapest each day
 

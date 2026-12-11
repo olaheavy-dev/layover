@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "GeoPoint": {
+      "additionalProperties": false,
+      "description": "A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.\n\nBoth numbers come together. A position we do not have is `null` for the whole point, never\n0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,\nstop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)\nis done once, by the refresh tools or adapters, not here.",
+      "properties": {
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "title": "GeoPoint",
+      "type": "object"
+    },
     "Hotel": {
       "additionalProperties": false,
       "properties": {
@@ -18,6 +42,17 @@
         "name": {
           "title": "Name",
           "type": "string"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "stars": {
           "anyOf": [
