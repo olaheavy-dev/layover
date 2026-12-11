@@ -55,6 +55,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 139 | #260 | `/dev/widgets` logs a React hydration error (#418, text mismatch) | Build 3 | `noticed` in #108's visual review; not yet checked on `main` |
 | 140 | #263 | Source labels say "data released" for a data file's download date | Build 3 | `noticed` in #239's pre-push review; the currency source already does it |
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
+| 142 | #267 | "Middle of the month" in TimeDifference has no check; one bad stored widget fails the whole trip | Build 3 | `noticed` in #114's re-review; part 2 is a product choice for the owner or the step 3 plan |
 | 35 | #64 | No contract state for the pounds-only money card | Build 3 | `noticed` in PR B |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
