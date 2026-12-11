@@ -59,7 +59,7 @@ function Chart({ months, label }: { months: Month[]; label: string }) {
         points={line((m) => m.low_c)}
         fill="none"
         strokeWidth="2"
-        strokeDasharray="3 4"
+        strokeDasharray="6 4"
         className="stroke-chart-1"
       />
       {months.map((m, i) => (
@@ -110,9 +110,11 @@ function Cell({ value, unit = "" }: { value: number | null | undefined; unit?: s
 export function ClimateChart({ widget }: { widget: Climate }) {
   const months = widget.months ?? [];
   const names = months.map((m) => monthName(m.month)).filter((n): n is string => n !== null);
-  const period = widget.averages_period?.replace("-", " to ") ?? null;
+  // A blank period is treated as missing, so no "Averages for" line or caption shows without one.
+  const rawPeriod = widget.averages_period?.trim() || null;
+  const period = rawPeriod?.replace("-", " to ") ?? null;
   // The line under the chart reads the period as a range ("1991–2020"); the table caption keeps "to".
-  const periodRange = widget.averages_period?.replace("-", "–") ?? null;
+  const periodRange = rawPeriod?.replace("-", "–") ?? null;
   const highlight = months.find((m) => m.month === widget.highlight_month);
   const highlightName = highlight ? monthName(highlight.month) : null;
   const highlightSummary = highlight && highlightName ? summary(highlight, highlightName) : null;

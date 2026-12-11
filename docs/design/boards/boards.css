@@ -1348,7 +1348,7 @@ img {
 }
 
 .swatch--low {
-  border-top-style: dotted;
+  border-top-style: dashed;
 }
 
 .swatch--bar {

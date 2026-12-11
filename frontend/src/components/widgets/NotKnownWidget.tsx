@@ -24,14 +24,16 @@ export function NotKnownWidget({ widget }: { widget: NotKnownContract }) {
         </p>
       }
     >
-      <dl className="flex flex-col gap-2 text-sm">
-        {rows.map((row) => (
-          <div key={row.name}>
-            <dt className="text-text-secondary">{row.name}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {rows.length > 0 && (
+        <dl className="flex flex-col gap-2 text-sm">
+          {rows.map((row) => (
+            <div key={row.name}>
+              <dt className="text-text-secondary">{row.name}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </WidgetFrame>
   );
 }

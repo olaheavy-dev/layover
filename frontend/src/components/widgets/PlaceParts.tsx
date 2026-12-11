@@ -10,8 +10,8 @@ export function frameState(state: WidgetState): WidgetState {
 }
 
 // "Unavailable" in words with an icon, what could not be checked, and Try again. Only the first
-// two sit in the alert, so a screen reader does not read the links and the button as an alert. The retry is not
-// wired yet: the chat and the trip store come in later steps.
+// two sit in the alert, so a screen reader does not read the links and the button as an alert.
+// The retry is not wired yet: the chat and the trip store come in later steps.
 export function ErrorNote({ message, children }: { message: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-2">

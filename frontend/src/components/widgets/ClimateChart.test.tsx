@@ -56,6 +56,15 @@ describe("ClimateChart", () => {
     expect(screen.queryByText(/^Averages for/)).not.toBeInTheDocument();
   });
 
+  it("a blank period shows no line", async () => {
+    for (const averages_period of ["", "   "]) {
+      const widget = { ...(await sampleOf("climate_chart", "filled")), averages_period };
+      const { unmount } = render(<ClimateChart widget={widget} />);
+      expect(screen.queryByText(/^Averages for/)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("legend matches the dashed line", async () => {
     const { container } = render(
       <ClimateChart widget={await sampleOf("climate_chart", "filled")} />,

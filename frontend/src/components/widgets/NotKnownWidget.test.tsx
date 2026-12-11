@@ -37,6 +37,18 @@ describe("NotKnownWidget", () => {
     expect(screen.queryByText("Why")).toBeNull();
     expect(screen.queryByText("What Layover can do")).toBeNull();
     expect(screen.getByText("Not known")).toBeInTheDocument();
+    // The missing text still shows once, as the title.
+    expect(screen.getByRole("heading", { name: widget.missing as string })).toBeInTheDocument();
+  });
+
+  it("renders no empty list when there are no rows", async () => {
+    const widget = {
+      ...(await sampleOf("not_known", "not_known")),
+      reason: null,
+      instead: null,
+    };
+    const { container } = render(<NotKnownWidget widget={widget} />);
+    expect(container.querySelector("dl")).toBeNull();
   });
 
   it("does not repeat the title", async () => {
