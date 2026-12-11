@@ -41,16 +41,10 @@ export function Money({ widget }: { widget: MoneyWidget }) {
     );
   } else if (widget.state === "filled") {
     body = poundsOnly ? (
-      // The board's line (edge-gbp): nothing to convert, so no rate and no Not known.
-      <div className="flex flex-col gap-2">
-        <p className="text-sm">{POUNDS_LINE}</p>
-        {/* The frame's footer already shows the same Wikidata label, so it is not drawn twice. */}
-        {widget.country && widget.currency_name ? (
-          <p className="text-text-secondary text-sm">
-            {widget.country} uses the {widget.currency_name}
-          </p>
-        ) : null}
-      </div>
+      // The board's line (edge-gbp): nothing to convert, so no rate and no Not known. The fact is
+      // said once: its Wikidata label is in the frame's footer, which the contract guarantees
+      // (currency_source is one of sources). Owner, 11 Dec 2026: "One line, with its source".
+      <p className="text-sm">{POUNDS_LINE}</p>
     ) : !rate ? (
       <div className="flex flex-col gap-2">
         <NotKnown missing={widget.missing ?? "the exchange rate"} />

@@ -174,7 +174,10 @@ describe("Money", () => {
     const { container } = render(<Money widget={await sampleOf("money", "pounds_only")} />);
     expect(screen.getByRole("heading", { name: "Money" })).toBeInTheDocument();
     expect(screen.getByText(POUNDS_LINE)).toBeInTheDocument();
-    expect(screen.getByText(`${country} uses the ${currency}`)).toBeInTheDocument();
+    // The owner chose one line with its source (11 Dec 2026): the fact is said once, by the
+    // board's line, with the Wikidata label in the footer; "{country} uses the {currency}" is not
+    // repeated on this card.
+    expect(screen.queryByText(`${country} uses the ${currency}`)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
     expect(screen.getByText("Cached, data released 9 Dec 2026")).toBeInTheDocument();
     expect(screen.queryByText("Not known")).not.toBeInTheDocument();
