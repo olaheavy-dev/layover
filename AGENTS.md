@@ -40,7 +40,7 @@ The process is the owner's shared agent workflow, [agent-workflows](https://gith
 | 1b. UI or journey work: design review before planning | `design-reviewer` (house-reviewers) | as the agent sets |
 | 2. Plan | Superpowers `writing-plans` | Opus |
 | 3. Build each task | Superpowers `subagent-driven-development` (or `executing-plans`) with `test-driven-development`, plus the project's `test-first` skill for anything numeric | Sonnet |
-| 4. Verify: `make check` and the criteria-to-test map | Superpowers `verification-before-completion` | Sonnet |
+| 4. Verify: `make check` (in the agent sandbox, `make check-fast`; CI runs `make check`) and the criteria-to-test map | Superpowers `verification-before-completion` | Sonnet |
 | 5. Pre-push review in a fresh context, under "Code Review Rules" | Superpowers `requesting-code-review` plus `code-security-reviewer`; `visual-reviewer` for UI changes | Opus |
 | 6. Open the PR | Superpowers `finishing-a-development-branch` and the `pr` skill | Sonnet |
 | 7. Codex review; handle comments | `@codex review`, then Superpowers `receiving-code-review` | Opus |
@@ -54,7 +54,7 @@ If a skill or agent isn't loaded in a session, read its instructions file rather
 - **Issues and plans:** every change starts from a GitHub issue with its goal and acceptance criteria (the "Task" issue form), each criterion with the test that proves it, including edge, error and empty states; a small change gets a short plan. Specs and plans go in `docs/superpowers/specs/` and `docs/superpowers/plans/` (committed), per-plan ledgers in `.superpowers/` (git-ignored). Post a plain-language summary of each plan in the chat.
 - **Backlog and stages:** open issues are listed in order in `docs/planning/backlog.md`; each issue title starts with its order number (`[01]`) and sits in its stage's milestone. The [Layover build](https://github.com/orgs/olaheavy-dev/projects/5) board (To do, In progress, In review, Done) shows progress; `backlog.md` stays the ordered list. A card moves by its Status: In progress when work starts, In review when the issue's PR opens, Done when it merges. Whoever opens, closes or moves an issue updates both: the list changes in the PR that does it.
 - **Decisions:** a hard-to-reverse choice gets a record in `docs/decisions/`; an easily reversible one gets a line in the register.
-- **Checks:** `make check` before pushing is the verification step; `make check-fast` runs in the pre-push and stop hooks. A UI change also gets before-and-after screenshots.
+- **Checks:** `make check` before pushing is the verification step. In the agent sandbox, run `make check-fast` instead (lint, types and unit tests, and the browser tests only when the branch changes `frontend/` or `schemas/`); CI runs the full `make check` on every PR, and it must pass before a merge. `make check-fast` runs in the pre-push hook; the stop hook runs the lighter `make check-quick` (lint, format and types). A UI change also gets before-and-after screenshots.
 - **Criteria to tests:** before the pre-push review, name the test (file and test name, or evaluation case ID) that proves each acceptance criterion and edge state, in the PR description. A criterion with no named test is a gap to fix first.
 - **Handover:** at the end of every session, overwrite `docs/planning/status.md` (open PRs, next steps, blockers, owner to-dos).
 
@@ -137,7 +137,7 @@ After merging, post a one-line summary: what merged, and any follow-up issues.
 
 - Keep to the model split in "How work flows".
 - Read only the files a task needs; keep PRs to one topic, but group small related documentation changes into one PR under one issue, extending the issue's scope in a comment.
-- Run `make check` and the pre-push review before pushing, so external review rounds are rare.
+- Run `make check` (in the agent sandbox, `make check-fast`) and the pre-push review before pushing, so external review rounds are rare.
 - Wait for reviews and checks in the background with long intervals; don't poll.
 - Before an expensive task (model calls, large media processing), say so and suggest a cheaper route if there is one.
 
@@ -148,6 +148,7 @@ After merging, post a one-line summary: what merged, and any follow-up issues.
 | `make help` | Every target, including those the stack layers add |
 | `make install` | Install toolchains, dependencies and the git hooks |
 | `make check` | Everything CI runs: the base checks plus each layer's checks |
-| `make check-fast` | The quick subset the pre-push hook and the agent stop hook run |
+| `make check-quick` | Lint, format and type checks only: the agent stop hook runs it |
+| `make check-fast` | `check-quick`, then the backend and website unit tests, and the browser tests only when the branch changes `frontend/` or `schemas/`: the pre-push hook and agents in the sandbox run it |
 | `make repo-settings` | Apply the rulesets in `.github/rulesets/` and the security settings to the GitHub repository (owner only) |
 | `make template-status` | Show whether each template layer has a newer version |

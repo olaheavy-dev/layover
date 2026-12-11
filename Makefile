@@ -12,10 +12,11 @@ COPIER_VERSION := 9.19.1
 INSTALLS := install-base
 CHECKS := check-base
 FAST_CHECKS :=
+FAST_TESTS :=
 
 -include mk/*.mk
 
-.PHONY: help install check check-fast install-base check-base repo-settings template-status
+.PHONY: help install check check-quick check-fast install-base check-base repo-settings template-status
 
 help: ## List every target
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' Makefile $(wildcard mk/*.mk) | sort | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -24,7 +25,11 @@ install: $(INSTALLS) ## Install toolchains, dependencies and git hooks
 
 check: $(CHECKS) ## Everything CI runs
 
-check-fast: $(FAST_CHECKS) ## Quick checks: run by the pre-push hook and the agent stop hook
+check-quick: $(FAST_CHECKS) ## Lint, format and type checks only: run by the agent stop hook
+	@echo "check-quick: ok"
+
+# Order matters: heavy steps run one at a time (a 2 GB sandbox), so keep the list in layer order.
+check-fast: check-quick $(FAST_TESTS) ## Check-quick plus the tests (browser tests only when the website changed): run by the pre-push hook and agents before a push
 	@echo "check-fast: ok"
 
 install-base: ## Install pre-commit and the git hooks

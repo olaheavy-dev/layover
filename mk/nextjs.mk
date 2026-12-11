@@ -13,8 +13,9 @@ E2E := $(FRONTEND) $(if $(E2E_DOCKER),e2e:docker,e2e)
 INSTALLS += install-nextjs
 CHECKS += check-nextjs check-api-types
 FAST_CHECKS += check-fast-nextjs
+FAST_TESTS += test-fast-nextjs
 
-.PHONY: install-nextjs check-nextjs check-fast-nextjs lock-frontend dev-frontend test-frontend build-frontend e2e-frontend screenshots-frontend image-frontend up-frontend api-types check-api-types
+.PHONY: install-nextjs check-nextjs check-fast-nextjs test-fast-nextjs lock-frontend dev-frontend test-frontend build-frontend e2e-frontend screenshots-frontend image-frontend up-frontend api-types check-api-types
 
 install-nextjs: ## Install the frontend's dependencies (from frontend/pnpm-lock.yaml; needs Node 26 and pnpm 12) and, without E2E_DOCKER, Playwright's Chromium
 	$(FRONTEND) install --frozen-lockfile
@@ -30,9 +31,19 @@ check-nextjs: ## Frontend: peer dependencies, lint, format, types, unit tests, a
 	$(FRONTEND) build
 	$(E2E)
 
-check-fast-nextjs: ## Frontend: lint and types (the pre-push and stop-hook checks)
+check-fast-nextjs: ## Frontend: lint and types (the quick checks)
 	$(FRONTEND) lint
 	$(FRONTEND) typecheck
+
+# Layover: the browser tests run only when the branch changes frontend/ or schemas/ (tools/website_changed.py;
+# FAST_E2E=1 or 0 forces it). CI's make check always runs them (#251).
+test-fast-nextjs: ## Frontend: unit tests, then the build and browser tests when the website changed
+	$(FRONTEND) test
+	@if $(TOOLS_PYTHON) tools/website_changed.py; then \
+		$(FRONTEND) build && $(E2E); \
+	else \
+		echo "browser tests skipped: no change in frontend/ or schemas/ compared with origin/main (FAST_E2E=1 forces them; CI runs them)"; \
+	fi
 
 lock-frontend: ## Update frontend/pnpm-lock.yaml after changing frontend/package.json
 	$(FRONTEND) install --lockfile-only

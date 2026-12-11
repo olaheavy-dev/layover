@@ -26,6 +26,8 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+- **#251** (`make check-fast` runs the tests; branch `chore/check-fast-tests`): `make check-fast` is lint, types and unit tests, plus the browser tests only when the branch changes `frontend/` or `schemas/` (`tools/website_changed.py`). The stop hook runs the new `make check-quick` from the repository root (fixes #171). CI runs the full `make check` as before. Owner-only merge: it changes `.claude/hooks/stop-checks.py` and `.claude/settings.json`. Owner to-do: merge it, then add the template-candidate issue to the batch D upstreams.
+
 - **#252** (#34, batch B round 2: a place's currency from a Wikidata data file), branch `feat/currency-source`: task review passed and `make check` passed, but Codex found a **P1** that is not fixed yet. The live test (`backend/tests/sources/test_currency.py`, around line 163) queries only Portugal and discards the answer, so it cannot refresh the nine-country recording the rule tests use (`AGENTS.md`: a recording is refreshed by running the live test that wrote it). Fix: the live test queries the recorded countries and rewrites the recording with its capture date. Then push, reply on the thread, ask Codex again, and merge when every rule holds.
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
@@ -147,7 +149,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 1. Fix #252's P1 (the live test must refresh the currency recording), then merge it when Codex and CI are green.
 2. Round 2: #108 (widget polish). Round 3: #182 with #239 (map contract fields). Round 4: #114 with #236 (the Haiku INTENT-09 fix and its approved rerun, about $3.30, after #235: now merged). Then rounds 5 to 14 as the plans say.
 3. #247 (screenshot widths 768 and 1024, owner: "Add 768 + 1024, browser 1440 (Recommended)") runs alone after round 7 and before #93. Until then, every website ticket also gets a live browser check at 768, 1024 and 1440 px by the visual reviewer.
-4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook fails in a subfolder, #171); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
+4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook now runs from any subfolder: #171, fixed with #251); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
 
 **Step 3's own build** (the research agent, "Facts about one place") still needs its design session; the batches above prepare for it.
 
