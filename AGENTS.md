@@ -40,7 +40,7 @@ The process is the owner's shared agent workflow, [agent-workflows](https://gith
 | 1b. UI or journey work: design review before planning | `design-reviewer` (house-reviewers) | as the agent sets |
 | 2. Plan | Superpowers `writing-plans` | Opus |
 | 3. Build each task | Superpowers `subagent-driven-development` (or `executing-plans`) with `test-driven-development`, plus the project's `test-first` skill for anything numeric | Sonnet |
-| 4. Verify: `make check` and the criteria-to-test map | Superpowers `verification-before-completion` | Sonnet |
+| 4. Verify: `make check` (in the agent sandbox, `make check-fast`; CI runs `make check`) and the criteria-to-test map | Superpowers `verification-before-completion` | Sonnet |
 | 5. Pre-push review in a fresh context, under "Code Review Rules" | Superpowers `requesting-code-review` plus `code-security-reviewer`; `visual-reviewer` for UI changes | Opus |
 | 6. Open the PR | Superpowers `finishing-a-development-branch` and the `pr` skill | Sonnet |
 | 7. Codex review; handle comments | `@codex review`, then Superpowers `receiving-code-review` | Opus |
@@ -54,7 +54,7 @@ If a skill or agent isn't loaded in a session, read its instructions file rather
 - **Issues and plans:** every change starts from a GitHub issue with its goal and acceptance criteria (the "Task" issue form), each criterion with the test that proves it, including edge, error and empty states; a small change gets a short plan. Specs and plans go in `docs/superpowers/specs/` and `docs/superpowers/plans/` (committed), per-plan ledgers in `.superpowers/` (git-ignored). Post a plain-language summary of each plan in the chat.
 - **Backlog and stages:** open issues are listed in order in `docs/planning/backlog.md`; each issue title starts with its order number (`[01]`) and sits in its stage's milestone. The [Layover build](https://github.com/orgs/olaheavy-dev/projects/5) board (To do, In progress, In review, Done) shows progress; `backlog.md` stays the ordered list. A card moves by its Status: In progress when work starts, In review when the issue's PR opens, Done when it merges. Whoever opens, closes or moves an issue updates both: the list changes in the PR that does it.
 - **Decisions:** a hard-to-reverse choice gets a record in `docs/decisions/`; an easily reversible one gets a line in the register.
-- **Checks:** `make check` before pushing is the verification step; `make check-fast` runs in the pre-push and stop hooks. A UI change also gets before-and-after screenshots.
+- **Checks:** `make check` before pushing is the verification step. In the agent sandbox, run `make check-fast` instead (lint, types and unit tests, and the browser tests only when the branch changes `frontend/` or `schemas/`); CI runs the full `make check` on every PR, and it must pass before a merge. `make check-fast` runs in the pre-push hook; the stop hook runs the lighter `make check-quick` (lint, format and types). A UI change also gets before-and-after screenshots.
 - **Criteria to tests:** before the pre-push review, name the test (file and test name, or evaluation case ID) that proves each acceptance criterion and edge state, in the PR description. A criterion with no named test is a gap to fix first.
 - **Handover:** at the end of every session, overwrite `docs/planning/status.md` (open PRs, next steps, blockers, owner to-dos).
 
@@ -79,7 +79,7 @@ If a skill or agent isn't loaded in a session, read its instructions file rather
 **Ticket batches (agent sandbox)** ([0015](docs/decisions/0015-unattended-ticket-batches.md), [0021](docs/decisions/0021-batches-two-in-parallel.md)): when the owner lists several issues for the unattended agent sandbox, work in two phases.
 
 1. **Plan, with the owner present.** Brainstorm and plan every listed issue first, and ask all clarifying questions at once, in one prompt window where you can. Save each agreed plan as usual. Build nothing until every plan is agreed.
-2. **Build, two issues at a time at most (the sandbox has two shared heavy-work slots), without prompting** ([0021](docs/decisions/0021-batches-two-in-parallel.md)). Hand each issue to a fresh subagent (`subagent-driven-development`) and follow "How work flows" for it: test first, `make check`, pre-push review, a PR with `@codex review`, fixes, and a squash merge only under "When merging". Move the issue's board card at each step and update `backlog.md` and `status.md` in the PR, as for any other issue. Post the one-line summary after each merge, then start the next issue. Each build has its own subagent, git worktree and branch. Merges happen one at a time. An issue that touches the same files as the other one in flight waits; the shared handover files (`status.md`, `backlog.md`, the register) don't count, and a conflict in them is resolved when `main` is merged in. Heavy checks (`make check`, the end-to-end tests, Docker builds) run one at a time: while one issue runs `make check`, the other waits. After one merges, the other merges `main` into its branch, reruns `make check`, and gets a fresh Codex review if its branch changed, before its own merge.
+2. **Build, two issues at a time at most (the sandbox has two shared heavy-work slots), without prompting** ([0021](docs/decisions/0021-batches-two-in-parallel.md)). Hand each issue to a fresh subagent (`subagent-driven-development`) and follow "How work flows" for it: test first, `make check-fast`, pre-push review, a PR with `@codex review`, fixes, and a squash merge only under "When merging". Move the issue's board card at each step and update `backlog.md` and `status.md` in the PR, as for any other issue. Post the one-line summary after each merge, then start the next issue. Each build has its own subagent, git worktree and branch. Merges happen one at a time. An issue that touches the same files as the other one in flight waits; the shared handover files (`status.md`, `backlog.md`, the register) don't count, and a conflict in them is resolved when `main` is merged in. Heavy checks (`make check`, `make check-fast`, the end-to-end tests, Docker builds) run one at a time: while one issue runs `make check-fast`, the other waits. After one merges, the other merges `main` into its branch, reruns `make check-fast`, and gets a fresh Codex review if its branch changed, before its own merge.
 
 - Use the `gh` CLI for everything on GitHub. The GitHub MCP connector isn't available in the sandbox, by design.
 - **Stop and ask the owner** for everything the rules above and rule 3 already stop for (an undecided product choice, a dependency not yet approved, work well beyond the issue, three failed attempts at the same problem, a plan that conflicts with a decision), for any command that still asks for permission, and also for: a PR on the owner-only merge list, a finding you dispute as wrong, a plan that proves wrong while building, or a site the sandbox's network proxy refuses (adding one is a change in the owner's private infrastructure repository). Otherwise keep going.
@@ -137,7 +137,7 @@ After merging, post a one-line summary: what merged, and any follow-up issues.
 
 - Keep to the model split in "How work flows".
 - Read only the files a task needs; keep PRs to one topic, but group small related documentation changes into one PR under one issue, extending the issue's scope in a comment.
-- Run `make check` and the pre-push review before pushing, so external review rounds are rare.
+- Run `make check` (in the agent sandbox, `make check-fast`) and the pre-push review before pushing, so external review rounds are rare.
 - Wait for reviews and checks in the background with long intervals; don't poll.
 - Before an expensive task (model calls, large media processing), say so and suggest a cheaper route if there is one.
 
@@ -148,6 +148,7 @@ After merging, post a one-line summary: what merged, and any follow-up issues.
 | `make help` | Every target, including those the stack layers add |
 | `make install` | Install toolchains, dependencies and the git hooks |
 | `make check` | Everything CI runs: the base checks plus each layer's checks |
-| `make check-fast` | The quick subset the pre-push hook and the agent stop hook run |
+| `make check-quick` | Lint, format and type checks only: the agent stop hook runs it |
+| `make check-fast` | `check-quick`, then the backend and website unit tests, and the browser tests only when the branch changes `frontend/` or `schemas/`: the pre-push hook and agents in the sandbox run it |
 | `make repo-settings` | Apply the rulesets in `.github/rulesets/` and the security settings to the GitHub repository (owner only) |
 | `make template-status` | Show whether each template layer has a newer version |

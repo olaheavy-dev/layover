@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 9 Dec 2026, end of session (the owner's usage limit was close): **the batch builds have started.** Round 1 merged: #235 in #248 (the evaluation runner checks each trial trip against the month, and names the error kind) and #89 in #250 (widget consistency: one link check, one Not known value, a source line on every widget). Round 2 is half done: #34 (a place's currency from a Wikidata data file) is in review as #252, with one Codex P1 left to fix; #108 (widget polish) has not started. The batch plans, their 14-round order and the owner's 19 answers merged in #246 (`docs/superpowers/plans/2026-12-09-batch-*.md`). Earlier on 9 Dec 2026: build step 2 finished (gate #232, merged in #237). The month's model spend is $12.9081 by the gateway's count; nothing was spent on 9 Dec.
+Last updated: 11 Dec 2026, mid-session: Dependabot #254, #255 and #256 merged; #252 merged (#34); #251 is in review (owner merge). The rest of this header is from 9 Dec 2026 and is overwritten at the end of the session. 9 Dec 2026, end of session (the owner's usage limit was close): **the batch builds have started.** Round 1 merged: #235 in #248 (the evaluation runner checks each trial trip against the month, and names the error kind) and #89 in #250 (widget consistency: one link check, one Not known value, a source line on every widget). Round 2 is half done: #34 (a place's currency from a Wikidata data file) is in review as #252, with one Codex P1 left to fix; #108 (widget polish) has not started. The batch plans, their 14-round order and the owner's 19 answers merged in #246 (`docs/superpowers/plans/2026-12-09-batch-*.md`). Earlier on 9 Dec 2026: build step 2 finished (gate #232, merged in #237). The month's model spend is $12.9081 by the gateway's count; nothing was spent on 9 Dec.
 
 ## Stage
 
@@ -26,7 +26,8 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#252** (#34, batch B round 2: a place's currency from a Wikidata data file), branch `feat/currency-source`: Codex's P1 is fixed (11 Dec 2026). The live test (`test_live_wikidata_rewrites_the_recording`) now sends the recording's nine-country query and rewrites the recording with its capture date, and a new offline test pins the recorded query to what the live test sends. Its one live run showed that Wikidata's answer has changed, so the refresh is #257, a PR of its own after #252 merges. #249 and #257 are now in the backlog. Waits for Codex's re-review and green checks, then merges.
+- **#251** (`make check-fast` runs the tests; branch `chore/check-fast-tests`): `make check-fast` is lint, types and unit tests, plus the browser tests only when the branch changes `frontend/` or `schemas/` (`tools/website_changed.py`). The stop hook runs the new `make check-quick` from the repository root (fixes #171). CI runs the full `make check` as before. Owner-only merge: it changes `.claude/hooks/stop-checks.py` and `.claude/settings.json`. Owner to-do: merge it, then add the template-candidate issue to the batch D upstreams.
+- **#252** (#34, a place's currency from a Wikidata data file) merged on 11 Dec 2026, after Codex found no issues on its fix for the P1. Follow-ups: #257 (refresh the recording: Wikidata's answer has changed) and #249.
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
@@ -144,10 +145,10 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 ## Next steps
 
 **Start here (the batch, 14 rounds, plans in `docs/superpowers/plans/2026-12-09-batch-*.md`; at most two tickets at once, heavy checks and merges one at a time, decision 0021):**
-1. Fix #252's P1 (the live test must refresh the currency recording), then merge it when Codex and CI are green.
+1. #252 merged on 11 Dec 2026 (round 2's first half). Its follow-ups: #257 (refresh the Wikidata recording in a PR of its own) and #249. #251 (`make check-fast` runs the tests) waits for the owner's merge; its template upstream is #258 (batch D).
 2. Round 2: #108 (widget polish). Round 3: #182 with #239 (map contract fields). Round 4: #114 with #236 (the Haiku INTENT-09 fix and its approved rerun, about $3.30, after #235: now merged). Then rounds 5 to 14 as the plans say.
 3. #247 (screenshot widths 768 and 1024, owner: "Add 768 + 1024, browser 1440 (Recommended)") runs alone after round 7 and before #93. Until then, every website ticket also gets a live browser check at 768, 1024 and 1440 px by the visual reviewer.
-4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook fails in a subfolder, #171); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
+4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook now runs from any subfolder: #171, fixed with #251); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
 
 **Step 3's own build** (the research agent, "Facts about one place") still needs its design session; the batches above prepare for it.
 

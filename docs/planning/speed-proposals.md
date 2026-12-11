@@ -26,6 +26,7 @@ The agent sandbox lets only a small number of heavy commands (`make`, `docker bu
 - **What:** a push that changes only Markdown runs `make check-fast` (the pre-push hook already does) instead of the full `make check`. CI still runs the full check before any merge, so nothing unchecked reaches `main`.
 - **Gain:** about 8 minutes per docs push; about 30 minutes on 30 Nov 2026.
 - **Risk:** a docs change can still fail a docs check (for example the evaluation-ID check in `make check-design`). CI catches it before the merge, but later. `check-fast` includes `check-design`, so most such failures are still caught before the push.
+- **Update, 11 Dec 2026 (#251):** `make check-fast` now also runs the tests (the browser tests only when the website or `schemas/` changed), so a docs-only push is slower than the 8 minutes above. The lint, format and type checks are `make check-quick`.
 - **Changes:** the "One check command" rule in the house rules and `AGENTS.md` ("Checks"), so it is a convention change with a recorded reason.
 
 ### 2. Run independent tickets in parallel, at most two at a time (owner decision for unattended batches)
@@ -63,7 +64,7 @@ While one PR waits for Codex or CI, start the next item's plan and failing tests
 - **Before opening a PR:** update the branch from `main`, so a conflict shows before review, not after.
 - **PR titles:** the subject starts with a lowercase letter and has no full stop at the end (`.github/workflows/pr-title.yml`).
 - **Every fact in a doc carries its source and date,** research notes included (rule 1, "No unsourced claims"), before Codex sees it.
-- **Run `make check-fast` before committing,** not only before pushing, so lint errors show early.
+- **Run `make check-quick` before committing,** not only before pushing, so lint errors show early (`make check-fast` now runs the tests too, #251).
 
 ## Suggested order
 

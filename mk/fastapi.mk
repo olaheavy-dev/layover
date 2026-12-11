@@ -15,8 +15,9 @@ LIVE := uv --directory backend run --locked $(EXTRAS) $(if $(wildcard backend/.e
 INSTALLS += install-fastapi
 CHECKS += check-fastapi
 FAST_CHECKS += check-fast-fastapi
+FAST_TESTS += test-fast-fastapi
 
-.PHONY: install-fastapi check-fastapi check-fast-fastapi lock dev test db-up migrate migration record-llm eval image up llm-report
+.PHONY: install-fastapi check-fastapi check-fast-fastapi test-fast-fastapi lock dev test db-up migrate migration record-llm eval image up llm-report
 
 install-fastapi: ## Install the backend's Python and dependencies (from backend/uv.lock)
 	uv --directory backend sync --locked $(EXTRAS)
@@ -29,10 +30,13 @@ check-fastapi: ## Backend: lint, format, types, import contracts and tests (test
 	$(BACKEND) lint-imports --config llm-contracts.toml
 	env -u LLM_EVAL $(BACKEND) pytest
 
-check-fast-fastapi: ## Backend: lint, format and types (the pre-push and stop-hook checks)
+check-fast-fastapi: ## Backend: lint, format and types (the quick checks)
 	$(BACKEND) ruff check
 	$(BACKEND) ruff format --check
 	$(BACKEND) mypy src tests migrations
+
+test-fast-fastapi: ## Backend: the tests, as in make check (they need Docker)
+	env -u LLM_EVAL $(BACKEND) pytest
 
 lock: ## Update backend/uv.lock after changing backend/pyproject.toml
 	uv --directory backend lock
