@@ -32,7 +32,7 @@ export function Daylight({ widget }: { widget: Light }) {
         {day ? (
           <p className="text-text-secondary text-sm">
             {day}
-            {widget.dates_set ? "" : ": your dates are not set yet"}
+            {widget.dates_set ? "" : ", the middle of the month: your dates are not set yet"}
           </p>
         ) : null}
         <dl className="flex flex-col gap-2">

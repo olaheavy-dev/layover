@@ -998,3 +998,124 @@ def test_walk_stops_have_no_position() -> None:
     TypeAdapter(Widget).validate_python(
         {**base, "stops": [{"name": "Castelo", "kind": "place", "position": LIS_POINT}]}
     )
+
+
+WIKIDATA_CACHED = {
+    "status": "cached",
+    "source": "Wikidata",
+    "source_url": "https://www.wikidata.org/wiki/Property:P38",
+    "data_date": "2026-12-09",
+}
+
+
+def test_money_currency_needs_its_source() -> None:
+    """A currency name with no label is an unsourced fact (decision 0011 rules 1 and 2)."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "country": "Portugal",
+        "currency_name": "euro",
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+    }
+    with pytest.raises(ValidationError, match="currency_source"):
+        adapter.validate_python(base)
+    ok = adapter.validate_python({**base, "currency_source": WIKIDATA_CACHED})
+    assert ok.currency_name == "euro"  # type: ignore[union-attr]
+    # A source with no currency name says nothing, and is rejected.
+    with pytest.raises(ValidationError, match="currency_name"):
+        adapter.validate_python({**base, "currency_name": None, "currency_source": WIKIDATA_CACHED})
+
+
+def test_money_currency_source_is_live_or_cached() -> None:
+    """Only a Live or Cached label can stand behind the currency line (decision 0011 rule 2): a web
+    search label belongs to `web_results` only (0017), and an Unavailable or Fallback label vouches
+    for nothing, so a stated fact with one is refused. Codex on #268."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "country": "Portugal",
+        "currency_name": "euro",
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+    }
+    refused = [
+        {
+            "status": "web_search",
+            "source": "Tavily web search",
+            "captured_at": "2026-11-18T09:00:00Z",
+        },
+        {"status": "unavailable", "source": "Wikidata"},
+        {"status": "fallback", "source": "Wikidata"},
+    ]
+    for label in refused:
+        with pytest.raises(ValidationError, match="currency_source"):
+            adapter.validate_python({**base, "currency_source": label})
+    assert adapter.validate_python({**base, "currency_source": WIKIDATA_CACHED})
+
+
+def test_money_currency_line_needs_its_country() -> None:
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    with pytest.raises(ValidationError, match="country"):
+        adapter.validate_python(
+            {
+                "kind": "money",
+                "state": "filled",
+                "currency_name": "euro",
+                "currency_source": WIKIDATA_CACHED,
+                "sources": [{"status": "live", "source": "Frankfurter"}],
+            }
+        )
+
+
+def test_money_new_fields_default_to_null() -> None:
+    money = TypeAdapter(Widget).validate_python(
+        {"kind": "money", "state": "loading", "sources": []}
+    )
+    assert money.country is None  # type: ignore[union-attr]
+    assert money.currency_name is None  # type: ignore[union-attr]
+    assert money.currency_source is None  # type: ignore[union-attr]
+    assert money.rate_publisher is None  # type: ignore[union-attr]
+
+
+def test_money_rate_publisher_is_not_blank() -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python(
+            {"kind": "money", "state": "loading", "sources": [], "rate_publisher": " "}
+        )
+
+
+@pytest.mark.parametrize("field", ["country", "currency_name"])
+def test_money_currency_text_is_not_blank(field: str) -> None:
+    payload: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "country": "Portugal",
+        "currency_name": "euro",
+        "currency_source": WIKIDATA_CACHED,
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+        field: "  ",
+    }
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python(payload)
+
+
+def test_daylight_without_dates_uses_the_middle_of_the_month() -> None:
+    """The card says "the middle of the month" as fact, so the day must be the 15th.
+
+    Source: docs/design/boards/sample-data.md (dates rule, register 20 Nov 2026): 15 May 2027.
+    """
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "daylight",
+        "state": "filled",
+        "place": "Lisbon",
+        "dates_set": False,
+        "sources": [{"status": "live", "source": "sunrise-sunset.org"}],
+    }
+    adapter.validate_python({**base, "day": "2027-05-15"})
+    with pytest.raises(ValidationError, match="15"):
+        adapter.validate_python({**base, "day": "2027-05-20"})
+    # With dates set, any day is allowed; with no day, nothing is claimed.
+    adapter.validate_python({**base, "dates_set": True, "day": "2027-05-20"})
+    adapter.validate_python({**base, "day": None})

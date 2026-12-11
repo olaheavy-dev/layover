@@ -108,6 +108,39 @@ describe("ClimateChart", () => {
     expect(cells.map((c) => c.textContent)).toEqual(["22°C", "14°C", "Not known"]);
   });
 
+  it("one series not known, the temperatures still show", async () => {
+    // Source: schemas/samples/widgets/climate_chart/not_known.json (no rainy_days in any month).
+    render(<ClimateChart widget={await sampleOf("climate_chart", "not_known")} />);
+    expect(screen.getByText("The temperatures still show.")).toBeInTheDocument();
+    expect(screen.queryByText("The rain still shows.")).not.toBeInTheDocument();
+  });
+
+  it("no temperatures, the rain still shows", async () => {
+    const sample = await sampleOf("climate_chart", "not_known");
+    const widget = {
+      ...sample,
+      missing: "temperatures: no source Layover uses has them for this place and period",
+      months: (sample.months ?? []).map((m) => ({
+        month: m.month,
+        high_c: null,
+        low_c: null,
+        rainy_days: 5,
+      })),
+    };
+    render(<ClimateChart widget={widget} />);
+    expect(screen.getByText("The rain still shows.")).toBeInTheDocument();
+    // No temperature line is drawn, so the legend does not list one.
+    expect(screen.queryByText("Typical high (line)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Typical low (dashed line)")).not.toBeInTheDocument();
+    expect(screen.getByText("Rainy days in the month (bars)")).toBeInTheDocument();
+    expect(screen.queryByText("The temperatures still show.")).not.toBeInTheDocument();
+  });
+
+  it("a filled chart with every series says nothing about what still shows", async () => {
+    render(<ClimateChart widget={await sampleOf("climate_chart", "filled")} />);
+    expect(screen.queryByText(/still show/)).not.toBeInTheDocument();
+  });
+
   it("loading: a busy status and no figure", async () => {
     const { container } = render(
       <ClimateChart widget={await sampleOf("climate_chart", "loading")} />,
