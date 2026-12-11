@@ -27,8 +27,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 ## Open pull requests
 
 - **#251** (`make check-fast` runs the tests; branch `chore/check-fast-tests`): `make check-fast` is lint, types and unit tests, plus the browser tests only when the branch changes `frontend/` or `schemas/` (`tools/website_changed.py`). The stop hook runs the new `make check-quick` from the repository root (fixes #171). CI runs the full `make check` as before. Owner-only merge: it changes `.claude/hooks/stop-checks.py` and `.claude/settings.json`. Owner to-do: merge it, then add the template-candidate issue to the batch D upstreams.
-
-- **#252** (#34, batch B round 2: a place's currency from a Wikidata data file), branch `feat/currency-source`: task review passed and `make check` passed, but Codex found a **P1** that is not fixed yet. The live test (`backend/tests/sources/test_currency.py`, around line 163) queries only Portugal and discards the answer, so it cannot refresh the nine-country recording the rule tests use (`AGENTS.md`: a recording is refreshed by running the live test that wrote it). Fix: the live test queries the recorded countries and rewrites the recording with its capture date. Then push, reply on the thread, ask Codex again, and merge when every rule holds.
+- **#252** (#34, a place's currency from a Wikidata data file) merged on 11 Dec 2026, after Codex found no issues on its fix for the P1. Follow-ups: #257 (refresh the recording: Wikidata's answer has changed) and #249.
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
