@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import { BookingApproval } from "./BookingApproval";
 import { sampleOf, sampleStates, TEST_NOW } from "./testing";
@@ -160,6 +160,19 @@ describe("BookingApproval", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/£/);
+  });
+
+  it("error: the alert wraps only the message, not the source label or button", async () => {
+    const widget = await sampleOf("booking_approval", "error");
+    render(<BookingApproval widget={widget} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(
+      "UnavailableLayover could not reach the Duffel sandbox just now. Nothing was ordered.",
+    );
+    expect(within(alert).queryByRole("button")).toBeNull();
+    for (const label of widget.sources) {
+      expect(within(alert).queryByText(label.source)).toBeNull();
+    }
   });
 
   it("shows Not known for a price that is missing, never zero, and offers no Approve", async () => {

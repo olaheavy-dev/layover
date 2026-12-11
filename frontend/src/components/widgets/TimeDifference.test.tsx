@@ -88,7 +88,7 @@ describe("TimeDifference", () => {
         "Layover could not read the time zone data just now. No time difference is shown.",
       ),
     ).toBeInTheDocument();
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByText(/ahead|behind|Same time/)).toBeNull();
   });
 

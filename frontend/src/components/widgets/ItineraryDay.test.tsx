@@ -168,7 +168,7 @@ describe("ItineraryDay", () => {
         "Layover could not read places for Day 2 from OpenStreetMap or Wikivoyage just now.",
       ),
     ).toBeInTheDocument();
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });

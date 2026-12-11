@@ -99,7 +99,7 @@ describe("WebResults", () => {
         "I can’t help with that yet. The web search did not answer just now.",
       ),
     ).toBeInTheDocument();
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });

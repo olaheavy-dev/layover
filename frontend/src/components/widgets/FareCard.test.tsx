@@ -55,6 +55,18 @@ describe("FareCard", () => {
     expect(container.textContent).not.toMatch(/£/);
   });
 
+  it("error: the alert wraps only the message, not the source label, link or button", async () => {
+    const widget = await sampleOf("fare_card", "error");
+    render(<FareCard widget={widget} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^UnavailableLayover could not check fares/);
+    expect(within(alert).queryByRole("button")).toBeNull();
+    expect(within(alert).queryByRole("link")).toBeNull();
+    for (const label of widget.sources) {
+      expect(within(alert).queryByText(label.source)).toBeNull();
+    }
+  });
+
   it("not_known: says Not known with the reason, never a price, and still links to Aviasales", async () => {
     const { container } = render(<FareCard widget={await sampleOf("fare_card", "not_known")} />);
     expect(screen.getByText("Not known")).toBeInTheDocument();

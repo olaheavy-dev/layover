@@ -62,7 +62,7 @@ describe("PublicHolidays", () => {
         "Layover could not work out the public holidays for Portugal just now. No holidays are shown. That does not mean there are none.",
       ),
     ).toBeInTheDocument();
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.getByText("Portugal, May 2027")).toBeInTheDocument();
   });

@@ -33,7 +33,7 @@ export function WidgetFrame({
   now?: Date;
   // A line that stays above the body in every state, such as "Sandbox: no real booking or payment".
   notice?: React.ReactNode;
-  // A short fixed label that sits in the footer beside the source labels.
+  // A short fixed label that sits in the footer, on its own line below the source labels.
   footerNote?: React.ReactNode;
   // True when the widget needs no source label (a standalone answer) or names its sources in the
   // footer note itself, so the frame must not add "Source: Not known".
@@ -82,12 +82,16 @@ export function WidgetFrame({
       {notice}
       {body}
       {sources.length > 0 || footerNote || noSource ? (
-        <footer className="border-border-primary flex flex-wrap gap-x-4 gap-y-1 border-t pt-2">
-          {sources.map((label, index) => (
-            <SourceLabel key={`${label.source}-${index}`} label={label} now={now} />
-          ))}
-          {noSource ? <SourceNotKnown /> : null}
-          {footerNote}
+        <footer className="border-border-primary flex flex-col gap-1 border-t pt-2">
+          {sources.length > 0 || noSource ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {sources.map((label, index) => (
+                <SourceLabel key={`${label.source}-${index}`} label={label} now={now} />
+              ))}
+              {noSource ? <SourceNotKnown /> : null}
+            </div>
+          ) : null}
+          {footerNote ? <div>{footerNote}</div> : null}
         </footer>
       ) : null}
     </section>
