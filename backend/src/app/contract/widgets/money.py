@@ -47,3 +47,13 @@ class Money(WidgetBase):
         if source is not None and source.status not in ("live", "cached"):
             raise ValueError("currency_source must be a live or cached label (0011 rule 2)")
         return self
+
+    @model_validator(mode="after")
+    def _pounds_have_no_rate(self) -> Self:
+        # A place that uses pounds has nothing to convert to: no rate, no rate date, no conversion.
+        # The card then says so, and can never show "£1 = £1" (decision 0011 rule 4, #64).
+        if self.to_currency == "GBP" and (
+            self.rate is not None or self.rate_date is not None or self.conversion is not None
+        ):
+            raise ValueError("a place that uses pounds has no rate, rate date or conversion")
+        return self

@@ -6,6 +6,9 @@ import { ErrorNote, frameState } from "./PlaceParts";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
 
+// The approved edge-states board's line (docs/design/boards/screens/edge-gbp.html).
+const POUNDS_LINE = "This place uses pounds sterling, so there is no exchange rate to show.";
+
 type MoneyWidget = components["schemas"]["Money"];
 
 // The exchange rate with its date, and a conversion only when the contract carries one. The
@@ -28,13 +31,24 @@ export function Money({ widget }: { widget: MoneyWidget }) {
         <SourceLabel label={widget.currency_source} />
       </p>
     ) : null;
+  // A place that uses pounds: the contract carries GBP as its currency and, by its validator, no rate.
+  const poundsOnly = widget.to_currency === "GBP" && !widget.rate && currencyLine !== null;
   let body: React.ReactNode = null;
   if (widget.state === "error") {
     body = (
       <ErrorNote message="Layover could not check the exchange rate just now. No rate is shown." />
     );
   } else if (widget.state === "filled") {
-    body = !rate ? (
+    body = poundsOnly ? (
+      // The board's line (edge-gbp): nothing to convert, so no rate and no Not known.
+      <div className="flex flex-col gap-2">
+        <p className="text-sm">{POUNDS_LINE}</p>
+        {/* The frame's footer already shows the same Wikidata label, so it is not drawn twice. */}
+        <p className="text-text-secondary text-sm">
+          {widget.country} uses the {widget.currency_name}
+        </p>
+      </div>
+    ) : !rate ? (
       <div className="flex flex-col gap-2">
         <NotKnown missing={widget.missing ?? "the exchange rate"} />
         {currencyLine}

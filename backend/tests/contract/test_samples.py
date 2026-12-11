@@ -203,3 +203,28 @@ def test_money_sample_currency_is_the_recorded_one() -> None:
         assert money.currency_name == recorded.name, name  # type: ignore[union-attr]
         assert money.currency_source == recorded.source, name  # type: ignore[union-attr]
         assert money.to_currency == recorded.code, name  # type: ignore[union-attr]
+
+
+def test_money_pounds_only_sample_is_the_recorded_united_kingdom() -> None:
+    """The pounds-only sample's country and currency are the recorded Q145 entry, not typed (#64).
+
+    Source: backend/src/app/data/country_currencies.json (Wikidata, CC0): entry Q145.
+    """
+    data = json.loads(
+        (Path(__file__).resolve().parents[2] / "src/app/data/country_currencies.json").read_text(
+            "utf-8"
+        )
+    )
+    entry = next(c for c in data["countries"] if c["wikidata"] == "Q145")
+    recorded = currency_for("Q145")
+    assert recorded is not None
+    assert recorded.code == entry["currencies"][0]["code"] == "GBP"
+    money = {(s.kind, s.state): s.widget for s in load_sample_widgets(ROOT)}[
+        ("money", "pounds_only")
+    ]
+    assert money.country == entry["name"]  # type: ignore[union-attr]
+    assert money.currency_name == recorded.name  # type: ignore[union-attr]
+    assert money.currency_source == recorded.source  # type: ignore[union-attr]
+    assert money.to_currency == recorded.code  # type: ignore[union-attr]
+    assert money.rate is None  # type: ignore[union-attr]
+    assert money.conversion is None  # type: ignore[union-attr]

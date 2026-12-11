@@ -23,6 +23,7 @@ describe("Money", () => {
       "filled",
       "loading",
       "not_known",
+      "pounds_only",
     ]);
   });
 
@@ -163,5 +164,34 @@ describe("Money", () => {
   it("not_known with no currency source shows no currency line", async () => {
     const { container } = render(<Money widget={await sampleOf("money", "not_known")} />);
     expect(container.textContent).not.toMatch(/uses the/);
+  });
+  // Source: backend/src/app/data/country_currencies.json (Wikidata, CC0), entry Q145, read from the
+  // file. The line is the approved board's: docs/design/boards/screens/edge-gbp.html.
+  const POUNDS_LINE = "This place uses pounds sterling, so there is no exchange rate to show.";
+
+  it("pounds-only shows no rate", async () => {
+    const { country, currency } = recorded("Q145");
+    const { container } = render(<Money widget={await sampleOf("money", "pounds_only")} />);
+    expect(screen.getByRole("heading", { name: "Money" })).toBeInTheDocument();
+    expect(screen.getByText(POUNDS_LINE)).toBeInTheDocument();
+    expect(screen.getByText(`${country} uses the ${currency}`)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
+    expect(screen.getByText("Cached, data released 9 Dec 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Not known")).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/=/);
+  });
+
+  it("pounds-only never shows a rate of 1", async () => {
+    const { container } = render(<Money widget={await sampleOf("money", "pounds_only")} />);
+    expect(container.textContent).not.toMatch(/£1\b/);
+    expect(container.textContent).not.toMatch(/\b1(\.0+)?\b/);
+    expect(container.textContent).not.toMatch(/Rate for|rate for \d/);
+  });
+
+  it("a rate-less card for another currency is still Not known, not the pounds line", async () => {
+    const widget = { ...(await sampleOf("money", "filled")), rate: null };
+    render(<Money widget={widget} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.queryByText(POUNDS_LINE)).not.toBeInTheDocument();
   });
 });

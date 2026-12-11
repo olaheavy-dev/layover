@@ -1,6 +1,8 @@
 """Tests for the 21 widget models."""
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -1098,6 +1100,51 @@ def test_money_currency_text_is_not_blank(field: str) -> None:
     }
     with pytest.raises(ValidationError):
         TypeAdapter(Widget).validate_python(payload)
+
+
+def test_money_pounds_has_no_rate() -> None:
+    """A place that uses pounds has no exchange rate: a rate, its date or a conversion with GBP as
+    the place's currency is refused, so the card can never say "£1 = £1" (rule 4, #64).
+
+    Source: backend/src/app/data/country_currencies.json (Wikidata, CC0): entry Q145.
+    """
+    data_file = Path(__file__).resolve().parents[2] / "src/app/data/country_currencies.json"
+    entry = next(
+        c for c in json.loads(data_file.read_text("utf-8"))["countries"] if c["wikidata"] == "Q145"
+    )
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "from_currency": "GBP",
+        "to_currency": entry["currencies"][0]["code"],
+        "country": entry["name"],
+        "currency_name": entry["currencies"][0]["name"],
+        "currency_source": WIKIDATA_CACHED,
+        "sources": [WIKIDATA_CACHED],
+    }
+    ok = adapter.validate_python(base)
+    assert ok.rate is None  # type: ignore[union-attr]
+    for extra in (
+        {"rate": "1"},
+        {"rate": "1.15"},
+        {"rate_date": "2026-11-18"},
+        {
+            "conversion": {
+                "amount": _money_value(50000, "GBP"),
+                "converted": _money_value(50000, "GBP"),
+            }
+        },
+    ):
+        with pytest.raises(ValidationError, match="pounds"):
+            adapter.validate_python({**base, **extra})
+    # Another currency keeps its rate.
+    other = {**base, "to_currency": "EUR", "rate": "1.15", "rate_date": "2026-11-18"}
+    assert adapter.validate_python(other)
+
+
+def _money_value(minor: int, currency: str) -> dict[str, Any]:
+    return {"amount_minor": minor, "currency": currency}
 
 
 def test_daylight_without_dates_uses_the_middle_of_the_month() -> None:
