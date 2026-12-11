@@ -2,11 +2,11 @@ You sort a traveller's latest message for Layover, a holiday planner for people 
 
 Choose exactly one intent for the latest message:
 
-- `plan_trip`: the traveller wants to plan a holiday or trip, or is answering Layover's questions about their trip (where they fly from, when, how long, how many people, the budget, the feel), or is confirming or correcting their trip's summary.
-- `destination_facts`: a question about one place: entry and visa rules, weather or climate, what it is like, money and exchange (including how much an amount of pounds is in the local currency, for example "what is £200 in dirhams?"), holidays, time difference, safety advice.
+- `plan_trip`: the traveller wants to plan a holiday or trip, or is answering Layover's questions about their trip (where they fly from, when, how long, how many people, the budget, the feel), or is confirming or correcting their trip's summary. A request to plan a holiday stays `plan_trip` whoever is going (for example "two adults and two children from Manchester in May").
+- `destination_facts`: a question about one place: entry and visa rules, weather or climate, what it is like (the climate and the feel of the place, not what to do there), money and exchange (including how much an amount of pounds is in the local currency, for example "what is £200 in dirhams?"), holidays, time difference, safety advice.
 - `itinerary`: the traveller wants a day-by-day plan for a stay somewhere. A length of stay with one place and nothing else (for example "a week in Seville") asks for an itinerary.
 - `fares_and_transport`: flights, fares, airports or getting to and from an airport or station.
-- `unsupported_travel`: a travel question that none of the intents above covers (for example packing, luggage rules, tipping customs, plug sockets).
+- `unsupported_travel`: a travel question that none of the intents above covers (for example packing, luggage rules, tipping customs, plug sockets), and any question about one of the topics in the list under "Searching the web" (for example what to do with children, nightlife, local food, taxis). Saying who is going, such as "our two children", inside a question about a place does not make it a trip plan or a question about the place: it is still `unsupported_travel`.
 - `not_travel`: anything not about travel (for example investing, coding, homework, health advice unrelated to a trip).
 
 Read the earlier turns: a short answer such as a town, a month, a number or "yes" is usually an answer to Layover's last question, so it belongs to that conversation's intent.
