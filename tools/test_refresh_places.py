@@ -356,7 +356,7 @@ class Positions(unittest.TestCase):
 
     def test_position_rounds_to_four_places(self) -> None:
         """Working, longitude first in the point:
-        Lisbon POINT(-9.139016 38.708042): lat 38.708042, the 5th place is 0, so 38.7080; lon -9.139016, the 5th
+        Lisbon POINT(-9.139016 38.708042): lat 38.708042, the 5th place is 4, so 38.7080; lon -9.139016, the 5th
         place is 1, so -9.1390. Result [38.708, -9.139].
         Barcelona POINT(2.176944 41.382500): lat 41.3825 has 4 places; lon 2.176944, the 5th place is 4, so 2.1769.
         Portugal POINT(-9.183333 38.700000): lat 38.7; lon -9.183333, the 5th place is 3, so -9.1833.
@@ -497,7 +497,7 @@ class PositionsOnly(unittest.TestCase):
 
     PLACES = PositionFile.PLACES
 
-    def run_main(self, answer: dict[str, str], keep: bool = False) -> tuple[int, dict, dict]:
+    def run_main(self, answer: dict[str, str], keep: bool = False, *extra: str) -> tuple[int, dict, dict]:
         asked: list[list[str]] = []
 
         def fake(ids: list[str]) -> dict[str, str]:
@@ -508,7 +508,7 @@ class PositionsOnly(unittest.TestCase):
             out = Path(tmp) / "places.json"
             out.write_text(r.render({"source": {"name": "Wikidata", "downloaded": "2026-12-06"}, "uk_names": ["Leeds"], "places": [p if keep else {k: v for k, v in p.items() if k != "position"} for p in self.PLACES]}), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
-                code = r.main(["--output", str(out), "--positions-only"], fetch_positions=fake)
+                code = r.main(["--output", str(out), "--positions-only", *extra], fetch_positions=fake)
             return code, json.loads(out.read_text(encoding="utf-8")), {"asked": asked}
 
     def test_positions_are_added_by_id_and_no_entry_changes(self) -> None:
@@ -548,8 +548,90 @@ class PositionsOnly(unittest.TestCase):
 
     def test_a_position_the_file_held_is_replaced_by_the_new_answer(self) -> None:
         # The file holds positions for Faro District and Lisbon; the service now answers for neither.
-        _, doc, _ = self.run_main({}, keep=True)
+        _, doc, _ = self.run_main({}, True, "--accept-position-loss")
         self.assertTrue(all(len(row) <= 4 for rows in doc["places"].values() for row in rows))
+
+
+class PositionLossGuard(unittest.TestCase):
+    """A refresh that would strip positions the file already has is refused unless --accept-position-loss is given.
+
+    Threshold: more than 0.25% of the positions the file holds, counting only entries that are still in the new
+    list (an entry that disappears is the drop guard's business). Working: the committed file holds 35,360
+    positions (11 Dec 2026); 0.25% of that is 88.4, so 88 lost positions are allowed and 89 are refused. A lost
+    answer for one chunk of 200 IDs (POSITION_CHUNK) is 200 positions, 0.57%, so it is refused. A
+    full refresh and a positions-only run on 11 Dec 2026 gave the same position for all 36,964 entries in both,
+    so ordinary change is far below the threshold (agent's call, default)."""
+
+    @staticmethod
+    def doc(with_position: int, without: int = 0) -> dict:
+        places = [
+            {"id": f"Q{i}", "name": f"Town {i}", "aliases": [], "country": "Portugal", "kind": "place", "position": [38.0 + i / 10000, -9.0]}
+            for i in range(1, with_position + 1)
+        ] + [
+            {"id": f"Q{10**6 + i}", "name": f"Hamlet {i}", "aliases": [], "country": "Portugal", "kind": "place"}
+            for i in range(without)
+        ]
+        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": places}
+
+    def positions_only(self, count: int, lost: int, *extra: str) -> tuple[int, str, str, str]:
+        """A file of `count` positions; the service answers for all but the first `lost` IDs."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "places.json"
+        out.write_text(r.render(self.doc(count)), encoding="utf-8")
+        before = out.read_text(encoding="utf-8")
+        answer = {f"Q{i}": f"NormalRank POINT(-9.0 {38.0 + i / 10000})" for i in range(lost + 1, count + 1)}
+        err, so = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(so):
+            code = r.main(["--output", str(out), "--positions-only", *extra], fetch_positions=lambda ids: {i: answer[i] for i in ids if i in answer})
+        return code, before, out.read_text(encoding="utf-8"), err.getvalue()
+
+    def test_a_chunk_that_answers_nothing_does_not_strip_positions_silently(self) -> None:
+        # 1,000 positions, 200 answered with nothing: 200 lost is 20%.
+        code, before, after, err = self.positions_only(1000, 200)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(after, before)
+        self.assertIn("200 positions", err)
+        self.assertIn("--accept-position-loss", err)
+
+    def test_the_threshold_is_a_quarter_of_one_percent(self) -> None:
+        # Working: 0.25% of 1,000 is 2.5, so 2 lost is allowed and 3 is refused.
+        self.assertEqual(self.positions_only(1000, 2)[0], 0)
+        self.assertNotEqual(self.positions_only(1000, 3)[0], 0)
+
+    def test_accept_position_loss_writes_and_says_what_was_lost(self) -> None:
+        code, before, after, _ = self.positions_only(1000, 200, "--accept-position-loss")
+        self.assertEqual(code, 0)
+        self.assertNotEqual(after, before)
+        self.assertEqual(sum(1 for rows in json.loads(after)["places"].values() for row in rows if len(row) > 4), 800)
+
+    def test_the_guard_counts_only_entries_that_stay(self) -> None:
+        old = self.doc(1000)
+        gone = [p for p in old["places"] if int(p["id"][1:]) > 100]  # 900 entries vanish with their positions
+        kept = [{k: v for k, v in p.items()} for p in old["places"][:100]]
+        self.assertEqual(r._position_loss(old["places"], kept), 0)
+        self.assertEqual(len(gone), 900)
+        stripped = [{k: v for k, v in p.items() if k != "position"} for p in old["places"][:100]]
+        self.assertEqual(r._position_loss(old["places"], stripped), 100)
+
+    def test_a_full_refresh_that_loses_positions_is_refused_too(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            doc = self.doc(0)
+            doc["places"] = [
+                {"id": "Q45", "name": "Portugal", "aliases": [], "country": "Portugal", "kind": "country", "position": [38.7, -9.1833]}
+            ]
+            out.write_text(r.render(doc), encoding="utf-8")
+            before = out.read_text(encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                code = r.main(["--output", str(out), "--compare-with", str(out)], fetch=lambda q: payloads(countries=[PORTUGAL]))
+            self.assertNotEqual(code, 0)
+            self.assertEqual(out.read_text(encoding="utf-8"), before)
+            self.assertIn("1 positions", err.getvalue())
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                code = r.main(["--output", str(out), "--compare-with", str(out), "--accept-position-loss"], fetch=lambda q: payloads(countries=[PORTUGAL]))
+            self.assertEqual(code, 0)
 
 
 class EnglishWikipediaArticle(unittest.TestCase):

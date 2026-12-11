@@ -36,6 +36,10 @@ gets a fifth field, `position`, `[lat, lon]` to 4 places (tools/position.py), an
 several values the tool keeps the preferred-rank one; with no preferred rank it needs exactly one normal value;
 deprecated values are never used; it never averages. A point of 0, 0, out of range, or on another globe is dropped.
 
+Guard: a refresh, full or positions-only, that would strip positions from entries that stay in the list is refused
+when it loses more than 0.25% of the file's positions (MAX_POSITION_LOSS, the agent's call: a lost answer for one chunk
+of 200 IDs is 200 of 35,360 positions, 0.57%), unless --accept-position-loss is given. The 0020 drop guard is unchanged.
+
 Positions only (`--positions-only`, the plan's fallback "P625 as a separate query joined by ID"): reads the file given by
 --output, asks for P625 of its entries' IDs only, 200 at a time, and rewrites it with `position` set from the answer
 (and removed where the answer has none). No entry is added, dropped or renamed, so it also works when a full refresh
@@ -666,6 +670,35 @@ def _drop_problems(path: Path, places: list[Row]) -> list[str]:
     return problems
 
 
+MAX_POSITION_LOSS = 0.0025  # the agent's call (default): refuse a refresh that strips more than 0.25% of the positions
+
+
+def _position_loss(before: list[Row], after: list[Row]) -> int:
+    """How many entries had a position and are still in the list without one.
+
+    An entry that disappears is not counted: the drop guard is about entries."""
+    kept = {(p["country"], p["id"]): "position" in p for p in after}
+    return sum(1 for p in before if p.get("position") and kept.get((p["country"], p["id"])) is False)
+
+
+def _position_problems(before: list[Row], after: list[Row]) -> list[str]:
+    """A message when the new list loses more than MAX_POSITION_LOSS of the positions the old one holds."""
+    held = sum(1 for p in before if p.get("position"))
+    lost = _position_loss(before, after)
+    if lost > held * MAX_POSITION_LOSS:
+        return [f"{lost} positions of the {held} in the file would vanish (more than {MAX_POSITION_LOSS:.2%})"]
+    return []
+
+
+def _refuse_position_loss(problems: list[str]) -> None:
+    print(
+        "The new list has far fewer positions than the current file, so nothing was written:\n  "
+        + "\n  ".join(problems)
+        + "\nCheck the result, then run again with --accept-position-loss if the loss is right.",
+        file=sys.stderr,
+    )
+
+
 def _write_whole(path: Path, text: str) -> None:
     """Write to a temporary file in the same folder, then swap it in: an interrupted run leaves the old file whole."""
     temporary = path.with_name(path.name + ".tmp")
@@ -685,6 +718,11 @@ def main(
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument(
         "--compare-with", type=Path, default=None, help="the list the drop guard compares with (default: the committed list)"
+    )
+    parser.add_argument(
+        "--accept-position-loss",
+        action="store_true",
+        help="write even when the new list has far fewer positions than the file (see MAX_POSITION_LOSS)",
     )
     parser.add_argument("--accept-drop", action="store_true", help="write even when the list shrinks past the limits")
     parser.add_argument(
@@ -707,12 +745,17 @@ def main(
 
     if args.positions_only:
         document = load_document(args.output)
+        before = [dict(p) for p in document["places"]]
         answer = fetch_positions([p["id"] for p in document["places"]])
         for p in document["places"]:
             position = _position(answer[p["id"]]) if p["id"] in answer else None
             p.pop("position", None)
             if position is not None:
                 p["position"] = position
+        problems = _position_problems(before, document["places"])
+        if problems and not args.accept_position_loss:
+            _refuse_position_loss(problems)
+            return 1
         document["source"]["positions"] = {
             "name": "Wikidata P625 (coordinate location), joined by ID",
             "downloaded": datetime.now(timezone.utc).date().isoformat(),
@@ -764,6 +807,16 @@ def main(
             return 1
         if refusal:
             print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
+        try:
+            old_places = load_document(compare)["places"]
+        except (OSError, ValueError, KeyError, TypeError):
+            old_places = []  # nothing readable to compare with
+        position_problems = _position_problems(old_places, places)
+        if position_problems and not args.accept_position_loss:
+            _refuse_position_loss(position_problems)
+            return 1
+        if position_problems:
+            print("Accepted (--accept-position-loss):\n  " + "\n  ".join(position_problems))
     _write_whole(args.output, render(document))
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
     return 0

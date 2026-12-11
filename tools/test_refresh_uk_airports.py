@@ -61,7 +61,7 @@ class Positions(unittest.TestCase):
 
     Rule: round half up, away from zero (agent's call: the plan, 9 Dec 2026, fixes 4 places and names no
     rule; at the 5th place a half is about 0.5 m, so no result depends on it). Rows below are from the
-    recorded `airports.csv` of the GitHub mirror, read 11 Dec 2026.
+    `airports.csv` of the GitHub mirror, read 11 Dec 2026.
     """
 
     def test_position_rounds_to_four_places(self) -> None:
