@@ -29,7 +29,7 @@ describe("ClimateChart", () => {
       screen.getByText("May: highs of 22°C, lows of 14°C and 5 rainy days, typically."),
     ).toBeInTheDocument();
     expect(screen.getByText("Typical high (line)")).toBeInTheDocument();
-    expect(screen.getByText("Typical low (dotted line)")).toBeInTheDocument();
+    expect(screen.getByText("Typical low (dashed line)")).toBeInTheDocument();
     expect(screen.getByText("Rainy days in the month (bars)")).toBeInTheDocument();
     const table = screen.getByRole("table", {
       name: "Typical weather, averages for 1991 to 2020",
@@ -42,6 +42,29 @@ describe("ClimateChart", () => {
     ).toEqual(["25°C", "16°C", "2"]);
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByText("Open-Meteo")).toBeInTheDocument();
+  });
+
+  it("shows the averages period by the chart", async () => {
+    render(<ClimateChart widget={await sampleOf("climate_chart", "filled")} />);
+    // The table is closed, so this is the line under the chart, not the table caption.
+    expect(screen.getByText("Averages for 1991–2020")).toBeVisible();
+  });
+
+  it("no period, no line", async () => {
+    const widget = { ...(await sampleOf("climate_chart", "filled")), averages_period: null };
+    render(<ClimateChart widget={widget} />);
+    expect(screen.queryByText(/^Averages for/)).not.toBeInTheDocument();
+  });
+
+  it("legend matches the dashed line", async () => {
+    const { container } = render(
+      <ClimateChart widget={await sampleOf("climate_chart", "filled")} />,
+    );
+    expect(screen.queryByText(/dotted/)).not.toBeInTheDocument();
+    expect(screen.getByText("Typical low (dashed line)")).toBeInTheDocument();
+    // The drawn line and the legend swatch are both dashed.
+    expect(container.querySelector("polyline[stroke-dasharray]")).not.toBeNull();
+    expect(container.querySelector("li span.border-dashed")).not.toBeNull();
   });
 
   it("says 1 rainy day, not 1 rainy days", async () => {

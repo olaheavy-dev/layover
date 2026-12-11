@@ -5,11 +5,10 @@ import { WidgetFrame } from "./WidgetFrame";
 
 type NotKnownContract = components["schemas"]["NotKnown"];
 
-// The standalone "Not known" answer: what is missing, why, and what Layover can do instead. Each
+// The standalone "Not known" answer: why, and what Layover can do instead. Each
 // row comes from the contract; a row it does not give is left out, never filled in.
 export function NotKnownWidget({ widget }: { widget: NotKnownContract }) {
   const rows = [
-    { name: "What is missing", value: widget.missing },
     { name: "Why", value: widget.reason },
     { name: "What Layover can do", value: widget.instead },
   ].filter((row) => row.value);

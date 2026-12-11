@@ -16,7 +16,6 @@ describe("NotKnownWidget", () => {
     );
     expect(screen.getByRole("heading", { name: "Local bus fares in Lisbon" })).toBeInTheDocument();
     expect(screen.getByText("Not known")).toBeInTheDocument();
-    expect(screen.getByText("What is missing")).toBeInTheDocument();
     expect(screen.getByText("Why")).toBeInTheDocument();
     expect(screen.getByText("What Layover can do")).toBeInTheDocument();
     expect(screen.getByText("None of the sources Layover uses has them")).toBeInTheDocument();
@@ -37,7 +36,15 @@ describe("NotKnownWidget", () => {
     render(<NotKnownWidget widget={widget} />);
     expect(screen.queryByText("Why")).toBeNull();
     expect(screen.queryByText("What Layover can do")).toBeNull();
-    expect(screen.getByText("What is missing")).toBeInTheDocument();
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+  });
+
+  it("does not repeat the title", async () => {
+    const widget = await sampleOf("not_known", "not_known");
+    render(<NotKnownWidget widget={widget} />);
+    expect(screen.queryByText("What is missing")).toBeNull();
+    // The missing text shows once: as the title.
+    expect(screen.getAllByText(widget.missing as string)).toHaveLength(1);
   });
 
   it("with no missing text, the title is just Not known", async () => {
