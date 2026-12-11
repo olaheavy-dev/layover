@@ -26,7 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#252** (#34, batch B round 2: a place's currency from a Wikidata data file), branch `feat/currency-source`: task review passed and `make check` passed, but Codex found a **P1** that is not fixed yet. The live test (`backend/tests/sources/test_currency.py`, around line 163) queries only Portugal and discards the answer, so it cannot refresh the nine-country recording the rule tests use (`AGENTS.md`: a recording is refreshed by running the live test that wrote it). Fix: the live test queries the recorded countries and rewrites the recording with its capture date. Then push, reply on the thread, ask Codex again, and merge when every rule holds.
+- **#252** (#34, batch B round 2: a place's currency from a Wikidata data file), branch `feat/currency-source`: Codex's P1 is fixed (11 Dec 2026). The live test (`test_live_wikidata_rewrites_the_recording`) now sends the recording's nine-country query and rewrites the recording with its capture date, and a new offline test pins the recorded query to what the live test sends. Its one live run showed that Wikidata's answer has changed, so the refresh is #257, a PR of its own after #252 merges. #249 and #257 are now in the backlog. Waits for Codex's re-review and green checks, then merges.
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)

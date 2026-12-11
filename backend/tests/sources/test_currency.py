@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from app.sources.currency import CountryCurrency, currency_for
-from tests.recorded_check import RECORDED_DIR, find_secrets, load_recording
+from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
 
 DATA = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "country_currencies.json"
 _SOURCE = json.loads(DATA.read_text(encoding="utf-8"))["source"]
@@ -194,6 +194,9 @@ def test_live_wikidata_rewrites_the_recording() -> None:
         "response": answer.json(),
     }
     assert find_secrets(recording) == []
+    # Refuse an answer that is not a valid recording, or has no rows, before it replaces the file.
+    Recording.model_validate(recording)
+    assert recording["response"]["results"]["bindings"]
     RECORDING_PATH.write_text(
         json.dumps(recording, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )

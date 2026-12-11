@@ -24,6 +24,8 @@ import refresh_country_currencies as r  # noqa: E402
 
 RECORDING = Path(__file__).resolve().parent.parent / "backend" / "tests" / "recorded" / "wikidata" / "country-currencies.json"
 TODAY = date(2026, 12, 9)
+# The same nine countries as RECORDED_COUNTRIES in backend/tests/sources/test_currency.py, whose
+# live test writes the recording: add a country to both, then refresh the recording.
 NAMES = {
     "Q45": "Portugal",
     "Q145": "United Kingdom",
