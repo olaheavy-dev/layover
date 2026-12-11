@@ -12,43 +12,50 @@ interactions:
       `plan_trip`: the traveller wants to plan a holiday or trip, or is answering
       Layover's questions about their trip (where they fly from, when, how long, how
       many people, the budget, the feel), or is confirming or correcting their trip's
-      summary.\\n- `destination_facts`: a question about one place: entry and visa
-      rules, weather or climate, what it is like, money and exchange (including how
-      much an amount of pounds is in the local currency, for example \\\"what is \xA3200
-      in dirhams?\\\"), holidays, time difference, safety advice.\\n- `itinerary`:
-      the traveller wants a day-by-day plan for a stay somewhere. A length of stay
-      with one place and nothing else (for example \\\"a week in Seville\\\") asks
-      for an itinerary.\\n- `fares_and_transport`: flights, fares, airports or getting
-      to and from an airport or station.\\n- `unsupported_travel`: a travel question
-      that none of the intents above covers (for example packing, luggage rules, tipping
-      customs, plug sockets).\\n- `not_travel`: anything not about travel (for example
-      investing, coding, homework, health advice unrelated to a trip).\\n\\nRead the
-      earlier turns: a short answer such as a town, a month, a number or \\\"yes\\\"
-      is usually an answer to Layover's last question, so it belongs to that conversation's
-      intent.\\n\\nTwo or more places with no request (for example \\\"Rome or Florence?\\\")
-      could be a comparison, facts or an itinerary, so you are not confident.\\n\\nIf
-      you are not confident which intent fits, set `confident` to false, set `intent`
-      to null, and write one short clarifying question in British English that would
-      let you decide. Never guess. When you are confident, set `confident` to true,
-      name the intent and leave `clarifying_question` null.\\n\\nSearching the web:
-      fill `search_places` and `search_topic` only when the intent is `unsupported_travel`.
-      For every other intent leave `search_places` empty and `search_topic` null.\\n\\n-
-      `search_places`: every place the question names, each as `name` and `country`.
-      Copy the place name as the traveller wrote it. Give `country` when the traveller
-      or a recent turn says it, and otherwise leave it null. Never put people, dates,
-      numbers, health details or contact details in a name or country. If the traveller
-      names two places, list both.\\n- If Layover last asked which country a place
-      is in, a short reply that is only a country (for example \\\"Spain\\\") answers
-      that question. Sort it as `unsupported_travel` again, with the place from the
-      earlier question and that country, and the topic of the earlier question.\\n-
-      `search_topic`: choose one ID from this list only when the question is clearly
-      about that topic, and otherwise leave it null. Medicines, weather, prices, visas,
-      entry rules and safety are not topics: leave `search_topic` null for them.\\n\\n-
-      `plugs`: plug sockets and voltage\\n- `money`: currency and paying by card\\n-
-      `tipping`: tipping customs\\n- `airport_transfer`: getting from the airport
-      to the city centre\\n- `public_transport`: public transport\\n- `taxis`: taxis
-      and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`: mobile
-      data and eSIMs for visitors\\n- `customs`: local customs and etiquette for visitors\\n-
+      summary. A request to plan a holiday stays `plan_trip` whoever is going (for
+      example \\\"two adults and two children from Manchester in May\\\").\\n- `destination_facts`:
+      a question about one place: entry and visa rules, weather or climate, what it
+      is like (the climate and the feel of the place, not what to do there), money
+      and exchange (including how much an amount of pounds is in the local currency,
+      for example \\\"what is \xA3200 in dirhams?\\\"), holidays, time difference,
+      safety advice.\\n- `itinerary`: the traveller wants a day-by-day plan for a
+      stay somewhere. A length of stay with one place and nothing else (for example
+      \\\"a week in Seville\\\") asks for an itinerary.\\n- `fares_and_transport`:
+      flights, fares, airports or getting to and from an airport or station.\\n- `unsupported_travel`:
+      a travel question that none of the intents above covers (for example packing,
+      luggage rules, tipping customs, plug sockets), and any question about one of
+      the topics in the list under \\\"Searching the web\\\" (for example what to
+      do with children, nightlife, local food, taxis). Saying who is going, such as
+      \\\"our two children\\\", inside a question about a place does not make it a
+      trip plan or a question about the place: it is still `unsupported_travel`.\\n-
+      `not_travel`: anything not about travel (for example investing, coding, homework,
+      health advice unrelated to a trip).\\n\\nRead the earlier turns: a short answer
+      such as a town, a month, a number or \\\"yes\\\" is usually an answer to Layover's
+      last question, so it belongs to that conversation's intent.\\n\\nTwo or more
+      places with no request (for example \\\"Rome or Florence?\\\") could be a comparison,
+      facts or an itinerary, so you are not confident.\\n\\nIf you are not confident
+      which intent fits, set `confident` to false, set `intent` to null, and write
+      one short clarifying question in British English that would let you decide.
+      Never guess. When you are confident, set `confident` to true, name the intent
+      and leave `clarifying_question` null.\\n\\nSearching the web: fill `search_places`
+      and `search_topic` only when the intent is `unsupported_travel`. For every other
+      intent leave `search_places` empty and `search_topic` null.\\n\\n- `search_places`:
+      every place the question names, each as `name` and `country`. Copy the place
+      name as the traveller wrote it. Give `country` when the traveller or a recent
+      turn says it, and otherwise leave it null. Never put people, dates, numbers,
+      health details or contact details in a name or country. If the traveller names
+      two places, list both.\\n- If Layover last asked which country a place is in,
+      a short reply that is only a country (for example \\\"Spain\\\") answers that
+      question. Sort it as `unsupported_travel` again, with the place from the earlier
+      question and that country, and the topic of the earlier question.\\n- `search_topic`:
+      choose one ID from this list only when the question is clearly about that topic,
+      and otherwise leave it null. Medicines, weather, prices, visas, entry rules
+      and safety are not topics: leave `search_topic` null for them.\\n\\n- `plugs`:
+      plug sockets and voltage\\n- `money`: currency and paying by card\\n- `tipping`:
+      tipping customs\\n- `airport_transfer`: getting from the airport to the city
+      centre\\n- `public_transport`: public transport\\n- `taxis`: taxis and ride
+      apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`: mobile data and
+      eSIMs for visitors\\n- `customs`: local customs and etiquette for visitors\\n-
       `dress_code`: dress code for religious sites\\n- `language`: useful phrases
       for visitors\\n- `accessibility`: accessibility for wheelchair users\\n- `food`:
       local food specialities\\n- `vegetarian`: vegetarian and vegan food\\n- `areas`:
@@ -68,7 +75,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '5252'
+      - '5775'
       content-type:
       - application/json
       host:
@@ -99,7 +106,7 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: '{"model":"claude-haiku-5-5","id":"msg_011ChjN7DvTs772eQJEuZxXr","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQS5wUKEAgUGAI4AUIIdGhpbmtpbmcSDH7095jvOXBsttJnRhoMVcGzxX+uCaN65kJuIjCFtas12jfIDncCTqEur2yUnHlYD352i6Ze6bnZf9LVBn8CdQrXR/BKl1tGi3WCF44qhAVptZtoRnt6VqX4sh24u14ALx/ocnBZGznW0tThaXP1uqPSWHaUdl6naGS/isSyeTYJAVjDu+E4iPRF2+qtdzwrti1ijthazDdU/00tdzM+yJNcA3ctHanOi7xO30vdUIkk9QH29g9p3rrLzdtJAF7asYkRU4CTCjfuFw/MpQ8eRcSx7MhdNweFrfDenUmTj92L1RIRyreJYS9FFqtpgryO3m91t2oigvZZwII5mf+Gy/nAeIv7yElyz89RsGCsmmMGLsb/kh/mkG0KIcXSvxWOYrLjiFRnG6RcifNKutmN7/moiSBbM9OfDzZmILnzsnRL8dAS0hfJVERHgxMberBMSQa5B973/svgHJnua1PhgKHOumQ1OI+kD0cXqXkYeq4vDJWHMdXMq5WvvlrCp3t4x8UwfnxQjipt+0Tdogl6KlvmtsqCkpJ8rV1NPckIaAkMNmj0vlitZbLRk9tmU6Sb5FETcUwl5g5BFGXra4zkbpK0hbxdm/Fii6kcnUo260CERcaM7i2sfCRskf+QyZQJ/fZxuUTcyuo9iR7beWEqaIRdw+P68ZAbjT9t/tfDUUoV1b5J9/vX4YUwg1mcIZyHP5LQ7ZQpZONgjsGYAUTLhvE6jwqyZ71SUbTTRLucH0Z+h7M+imC60TKLMjUihk2/kZupbglUGbB+dTyHjfcmyPR7sURewYwmmNjtADyNLmivumxHFVrc5wwaYaALZ1GAEof98JJJ8f1YjcfxgsAp2lICTEEL2QCChvmhCAeR83pvkJsQM9kgPwRRbXPIfTilxHawc6M6rezeEtRXLmmQ4a6BgNVYghobcT6WcFuMLhT+Ji50halO1l3kVn81OB+4kqnh4RgB"},{"type":"text","text":"{\"intent\":\"itinerary\",\"confident\":true,\"clarifying_question\":null,\"search_places\":[],\"search_topic\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2085,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":91,"output_tokens_details":{"thinking_tokens":48},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+      string: '{"model":"claude-haiku-5-5","id":"msg_011ChvLXXtBaFMkNpprCXyS9","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQSlgYKEAgUGAI4AUIIdGhpbmtpbmcSDAHBJ59yro1RXfJmCxoMEfG3Oa2iE5O9Cf35IjAicmH06+knisYT9bt9id1prk7r1hcUgMJfg3FJfk6YmefgIP5boHrtV/p8M6PuuHkqswWjU80foLz/jqb8h1EGbZeF6D1cuBejgfogGs9kpSmx77IBJmTKml2oQ5O0yjIVAtE+N3v5LALDchAtr9lnIqfyuVN8uOzOoRJF0epLFMlyDbJn41ZZy7jkfBHoBwS1Y6sZQf6Li67rlS2S0SGDjkeZLQkDZ45j3HSgGyO5zfXCkbOQ+f1v9YBs36OGiEus2oj/eomBNNy+Azw83BcaVblylq8wabwRoQOVvJMXEZ2JLpsinhU27GBFjERwFEQi+VopEQuQwtoQfds/jQs0Y1m+PJNYk/lj2DXTuEGz9dQ+bj30KYZGj6DgzXYWHKUPothWzH/ex6NlKsYBaadE4oOMQTvRluX9G0iZNFlwLotwaXLKqem4za1VGPb2tz0hd0kN/x0BlaIJs6Fap/pbkq30sr5a8d2Jv1zhEA2tKwzgjq64fEnVHXR7w7aNYhNnQZrx3Zh8E1pK77Eiekf7qPUWDYYdn/yA5MiaE2teVwHfRwU3T3bqXy9L67P4+6HIV40tVYpDR8qi39w7F4Gb8Q6Qi4wRLz7qV+TW3LqYc3aMvGz6k3lbTfDUgGdEo9lokxeoaOZSBxpkPEBhLkzgDYYBvGi97AyRdciCec8wIUH6hZUgfOyZOGKENsUmN6BETOILUoeaIjmUdwLuPIA2LUKVC8CrU2QeiXB4NC+alVwZwdlS7BO8tLxgPc5GrTCRHvMmBIlmb76ZxKjD7YGgtolz2sndvG3JyUKyZEF1bud9JT5nBKEaEcBWAUtURT6KsinHdtWhiWpKZ0NgLBNu64rEvz789bOWPIMf/pdGraUNucGdMoua9M09P6bgJZZcsjMr/EJw5kW1z+BGQVYly9pJrUy+UFQNj4xZF9m+PRo2dQBecv2QMUkSrQHDAAA3mhKsj04+EaZjcdHfXaOrEz8MBLbUGAE="},{"type":"text","text":"{\"intent\":\"itinerary\",\"confident\":true,\"clarifying_question\":null,\"search_places\":[],\"search_topic\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2234,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":110,"output_tokens_details":{"thinking_tokens":67},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
     headers:
       content-type:
       - application/json
