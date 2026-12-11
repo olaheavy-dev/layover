@@ -145,8 +145,12 @@ export function ClimateChart({ widget }: { widget: Climate }) {
         />
         <Legend
           items={[
-            { text: "Typical high (line)", className: "border-chart-1" },
-            { text: "Typical low (dashed line)", className: "border-chart-1 border-dashed" },
+            ...(hasTemps
+              ? [
+                  { text: "Typical high (line)", className: "border-chart-1" },
+                  { text: "Typical low (dashed line)", className: "border-chart-1 border-dashed" },
+                ]
+              : []),
             ...(hasRain
               ? [{ text: "Rainy days in the month (bars)", className: "border-chart-2" }]
               : []),

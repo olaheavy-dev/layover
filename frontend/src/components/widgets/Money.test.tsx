@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { render, screen, within } from "@testing-library/react";
 
 import { Money } from "./Money";
@@ -36,10 +39,11 @@ describe("Money", () => {
 
   it("shows Portugal uses the euro with its source", async () => {
     // Source: schemas/samples/widgets/money/filled.json, from backend/src/app/data/country_currencies.json
-    // (Wikidata, CC0, downloaded 2026-12-09). Working: the label's age is not computed here; the
-    // test clock is TEST_NOW, so "Cached" carries a date, not an invented age.
+    // (Wikidata, CC0, downloaded 2026-12-09).
     render(<Money widget={await sampleOf("money", "filled")} />);
     expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
+    // The label says it is cached data from the file's download date, and names its source.
+    expect(screen.getByText("Cached, data released 9 Dec 2026")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Wikidata" });
     expect(link).toHaveAttribute("href", "https://www.wikidata.org/wiki/Property:P38");
   });
@@ -120,5 +124,43 @@ describe("Money", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/=/);
+  });
+
+  // Source: backend/src/app/data/country_currencies.json (Wikidata, CC0), entry Q1028. The values
+  // are read from the file, not typed here.
+  function recorded(qid: string) {
+    const file = path.join(process.cwd(), "../backend/src/app/data/country_currencies.json");
+    const data = JSON.parse(readFileSync(file, "utf8")) as {
+      countries: { wikidata: string; name: string; currencies: { name: string }[] }[];
+    };
+    const entry = data.countries.find((c) => c.wikidata === qid);
+    if (!entry || !entry.currencies[0]) throw new Error(`No currency for ${qid}`);
+    return { country: entry.name, currency: entry.currencies[0].name };
+  }
+
+  it("not_known still shows the currency line", async () => {
+    const { country, currency } = recorded("Q1028");
+    const base = await sampleOf("money", "not_known");
+    const source = (await sampleOf("money", "filled")).currency_source;
+    render(
+      <Money widget={{ ...base, country, currency_name: currency, currency_source: source }} />,
+    );
+    expect(screen.getByText(`${country} uses the ${currency}`)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
+    expect(
+      screen.getByText("the local currency is not in the European Central Bank's reference rates"),
+    ).toBeInTheDocument();
+  });
+
+  it("filled with no rate still shows the currency line", async () => {
+    const widget = { ...(await sampleOf("money", "filled")), rate: null };
+    render(<Money widget={widget} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
+  });
+
+  it("not_known with no currency source shows no currency line", async () => {
+    const { container } = render(<Money widget={await sampleOf("money", "not_known")} />);
+    expect(container.textContent).not.toMatch(/uses the/);
   });
 });

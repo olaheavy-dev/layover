@@ -129,6 +129,10 @@ describe("ClimateChart", () => {
     };
     render(<ClimateChart widget={widget} />);
     expect(screen.getByText("The rain still shows.")).toBeInTheDocument();
+    // No temperature line is drawn, so the legend does not list one.
+    expect(screen.queryByText("Typical high (line)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Typical low (dashed line)")).not.toBeInTheDocument();
+    expect(screen.getByText("Rainy days in the month (bars)")).toBeInTheDocument();
     expect(screen.queryByText("The temperatures still show.")).not.toBeInTheDocument();
   });
 

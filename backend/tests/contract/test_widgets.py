@@ -1056,3 +1056,39 @@ def test_money_rate_publisher_is_not_blank() -> None:
         TypeAdapter(Widget).validate_python(
             {"kind": "money", "state": "loading", "sources": [], "rate_publisher": " "}
         )
+
+
+@pytest.mark.parametrize("field", ["country", "currency_name"])
+def test_money_currency_text_is_not_blank(field: str) -> None:
+    payload: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "country": "Portugal",
+        "currency_name": "euro",
+        "currency_source": WIKIDATA_CACHED,
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+        field: "  ",
+    }
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python(payload)
+
+
+def test_daylight_without_dates_uses_the_middle_of_the_month() -> None:
+    """The card says "the middle of the month" as fact, so the day must be the 15th.
+
+    Source: docs/design/boards/sample-data.md (dates rule, register 20 Nov 2026): 15 May 2027.
+    """
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "daylight",
+        "state": "filled",
+        "place": "Lisbon",
+        "dates_set": False,
+        "sources": [{"status": "live", "source": "sunrise-sunset.org"}],
+    }
+    adapter.validate_python({**base, "day": "2027-05-15"})
+    with pytest.raises(ValidationError, match="15"):
+        adapter.validate_python({**base, "day": "2027-05-20"})
+    # With dates set, any day is allowed; with no day, nothing is claimed.
+    adapter.validate_python({**base, "dates_set": True, "day": "2027-05-20"})
+    adapter.validate_python({**base, "day": None})

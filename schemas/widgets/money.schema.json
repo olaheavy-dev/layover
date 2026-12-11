@@ -125,6 +125,7 @@
       "anyOf": [
         {
           "minLength": 1,
+          "pattern": "\\S",
           "type": "string"
         },
         {
@@ -138,6 +139,7 @@
       "anyOf": [
         {
           "minLength": 1,
+          "pattern": "\\S",
           "type": "string"
         },
         {

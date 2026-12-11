@@ -35,7 +35,10 @@ export function Money({ widget }: { widget: MoneyWidget }) {
     );
   } else if (widget.state === "filled") {
     body = !rate ? (
-      <NotKnown missing={widget.missing ?? "the exchange rate"} />
+      <div className="flex flex-col gap-2">
+        <NotKnown missing={widget.missing ?? "the exchange rate"} />
+        {currencyLine}
+      </div>
     ) : (
       <div className="flex flex-col gap-2">
         {amount && converted ? (
@@ -64,11 +67,19 @@ export function Money({ widget }: { widget: MoneyWidget }) {
         {currencyLine}
       </div>
     );
+  } else if (widget.state === "not_known" && currencyLine) {
+    // The frame's own not-known body has no room for the currency line, so this card draws both.
+    body = (
+      <div className="flex flex-col gap-2">
+        <NotKnown missing={widget.missing ?? "the exchange rate"} />
+        {currencyLine}
+      </div>
+    );
   }
   return (
     <WidgetFrame
       title="Money"
-      state={frameState(widget.state)}
+      state={frameState(widget.state === "not_known" && currencyLine ? "filled" : widget.state)}
       sources={widget.sources}
       missing={widget.missing}
     >

@@ -178,15 +178,28 @@ def test_every_widget_sample_is_marked_as_a_sample() -> None:
 
 
 def test_money_sample_currency_is_the_recorded_one() -> None:
-    """The sample's "Portugal uses the euro" is the lookup's own answer (#34), not typed twice.
+    """The samples' "Portugal uses the euro" is the lookup's own answer (#34), not typed twice.
 
-    Source: backend/src/app/data/country_currencies.json (Wikidata, CC0): Q45, EUR, "euro".
+    Source: backend/src/app/data/country_currencies.json (Wikidata, CC0): entry Q45.
     """
+    data = json.loads(
+        (Path(__file__).resolve().parents[2] / "src/app/data/country_currencies.json").read_text(
+            "utf-8"
+        )
+    )
+    entry = next(c for c in data["countries"] if c["wikidata"] == "Q45")
     recorded = currency_for("Q45")
     assert recorded is not None
+    assert recorded.code == entry["currencies"][0]["code"]
     by_name = {(s.kind, s.state): s.widget for s in load_sample_widgets(ROOT)}
-    for state in ("filled", "conversion"):
-        money = by_name[("money", state)]
-        assert money.country == "Portugal", state  # type: ignore[union-attr]
-        assert money.currency_name == recorded.name, state  # type: ignore[union-attr]
-        assert money.currency_source == recorded.source, state  # type: ignore[union-attr]
+    trip_money = next(w for w in load_sample_trip(ROOT).place_widgets if w.kind == "money")
+    candidates = {
+        "filled": by_name[("money", "filled")],
+        "conversion": by_name[("money", "conversion")],
+        "trip": trip_money,
+    }
+    for name, money in candidates.items():
+        assert money.country == entry["name"], name  # type: ignore[union-attr]
+        assert money.currency_name == recorded.name, name  # type: ignore[union-attr]
+        assert money.currency_source == recorded.source, name  # type: ignore[union-attr]
+        assert money.to_currency == recorded.code, name  # type: ignore[union-attr]

@@ -26,8 +26,8 @@ class Money(WidgetBase):
     conversion: Conversion | None = None
     # "Portugal uses the euro": the country, the currency's English name and where Layover learned
     # it (the Wikidata lookup, `app.sources.currency`). The name never travels without its label.
-    country: Annotated[str, Field(min_length=1)] | None = None
-    currency_name: Annotated[str, Field(min_length=1)] | None = None
+    country: Annotated[str, Field(min_length=1, pattern=r"\S")] | None = None
+    currency_name: Annotated[str, Field(min_length=1, pattern=r"\S")] | None = None
     currency_source: SourceLabel | None = None
     # Who publishes the rate ("European Central Bank"), set by the rate's adapter; a field, not text
     # parsed from the source label's name. Null when the adapter does not name one.
