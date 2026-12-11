@@ -27,11 +27,61 @@ describe("Money", () => {
     const { container } = render(<Money widget={await sampleOf("money", "filled")} />);
     expect(screen.getByRole("heading", { name: "Money" })).toBeInTheDocument();
     expect(screen.getByText("£1 = €1.15")).toBeInTheDocument();
-    expect(screen.getByText("Rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("European Central Bank rate for 18 Nov 2026")).toBeInTheDocument();
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByText("Frankfurter")).toBeInTheDocument();
     // The sample has no conversion, so none is shown.
     expect(container.textContent).not.toMatch(/about €/);
+  });
+
+  it("shows Portugal uses the euro with its source", async () => {
+    // Source: schemas/samples/widgets/money/filled.json, from backend/src/app/data/country_currencies.json
+    // (Wikidata, CC0, downloaded 2026-12-09). Working: the label's age is not computed here; the
+    // test clock is TEST_NOW, so "Cached" carries a date, not an invented age.
+    render(<Money widget={await sampleOf("money", "filled")} />);
+    expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Wikidata" });
+    expect(link).toHaveAttribute("href", "https://www.wikidata.org/wiki/Property:P38");
+  });
+
+  it("no currency line without a source", async () => {
+    const widget = {
+      ...(await sampleOf("money", "filled")),
+      currency_name: null,
+      currency_source: null,
+    };
+    const { container } = render(<Money widget={widget} />);
+    expect(container.textContent).not.toMatch(/uses the/);
+    expect(screen.queryByRole("link", { name: "Wikidata" })).not.toBeInTheDocument();
+  });
+
+  it("no currency line without a country", async () => {
+    const widget = { ...(await sampleOf("money", "filled")), country: null };
+    const { container } = render(<Money widget={widget} />);
+    expect(container.textContent).not.toMatch(/uses the/);
+  });
+
+  it("names the rate's publisher", async () => {
+    render(<Money widget={await sampleOf("money", "conversion")} />);
+    expect(screen.getByText("European Central Bank rate for 18 Nov 2026")).toBeInTheDocument();
+  });
+
+  it("no publisher, plain rate date", async () => {
+    const widget = { ...(await sampleOf("money", "filled")), rate_publisher: null };
+    render(<Money widget={widget} />);
+    expect(screen.getByText("Rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(screen.queryByText(/European Central Bank/)).not.toBeInTheDocument();
+  });
+
+  it("another place reads from its own data", async () => {
+    // The wording pattern is "{country} uses the {currency name}"; the values are the contract's.
+    const widget = {
+      ...(await sampleOf("money", "filled")),
+      country: "Morocco",
+      currency_name: "Moroccan dirham",
+    };
+    render(<Money widget={widget} />);
+    expect(screen.getByText("Morocco uses the Moroccan dirham")).toBeInTheDocument();
   });
 
   it("conversion: the amount and the converted figure as the contract gives them", async () => {

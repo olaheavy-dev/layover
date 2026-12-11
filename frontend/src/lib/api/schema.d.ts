@@ -743,6 +743,13 @@ export interface components {
             /** Rate Date */
             rate_date?: string | null;
             conversion?: components["schemas"]["Conversion"] | null;
+            /** Country */
+            country?: string | null;
+            /** Currency Name */
+            currency_name?: string | null;
+            currency_source?: components["schemas"]["SourceLabel"] | null;
+            /** Rate Publisher */
+            rate_publisher?: string | null;
         };
         /**
          * MoneyEstimate

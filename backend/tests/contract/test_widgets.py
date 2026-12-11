@@ -998,3 +998,61 @@ def test_walk_stops_have_no_position() -> None:
     TypeAdapter(Widget).validate_python(
         {**base, "stops": [{"name": "Castelo", "kind": "place", "position": LIS_POINT}]}
     )
+
+
+WIKIDATA_CACHED = {
+    "status": "cached",
+    "source": "Wikidata",
+    "source_url": "https://www.wikidata.org/wiki/Property:P38",
+    "data_date": "2026-12-09",
+}
+
+
+def test_money_currency_needs_its_source() -> None:
+    """A currency name with no label is an unsourced fact (decision 0011 rules 1 and 2)."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "country": "Portugal",
+        "currency_name": "euro",
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+    }
+    with pytest.raises(ValidationError, match="currency_source"):
+        adapter.validate_python(base)
+    ok = adapter.validate_python({**base, "currency_source": WIKIDATA_CACHED})
+    assert ok.currency_name == "euro"  # type: ignore[union-attr]
+    # A source with no currency name says nothing, and is rejected.
+    with pytest.raises(ValidationError, match="currency_name"):
+        adapter.validate_python({**base, "currency_name": None, "currency_source": WIKIDATA_CACHED})
+
+
+def test_money_currency_line_needs_its_country() -> None:
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    with pytest.raises(ValidationError, match="country"):
+        adapter.validate_python(
+            {
+                "kind": "money",
+                "state": "filled",
+                "currency_name": "euro",
+                "currency_source": WIKIDATA_CACHED,
+                "sources": [{"status": "live", "source": "Frankfurter"}],
+            }
+        )
+
+
+def test_money_new_fields_default_to_null() -> None:
+    money = TypeAdapter(Widget).validate_python(
+        {"kind": "money", "state": "loading", "sources": []}
+    )
+    assert money.country is None  # type: ignore[union-attr]
+    assert money.currency_name is None  # type: ignore[union-attr]
+    assert money.currency_source is None  # type: ignore[union-attr]
+    assert money.rate_publisher is None  # type: ignore[union-attr]
+
+
+def test_money_rate_publisher_is_not_blank() -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python(
+            {"kind": "money", "state": "loading", "sources": [], "rate_publisher": " "}
+        )

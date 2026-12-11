@@ -2104,6 +2104,43 @@
           ],
           "default": null
         },
+        "country": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        },
+        "currency_name": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency Name"
+        },
+        "currency_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceLabel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "from_currency": {
           "default": "GBP",
           "pattern": "^[A-Z]{3}$",
@@ -2155,6 +2192,20 @@
           ],
           "default": null,
           "title": "Rate Date"
+        },
+        "rate_publisher": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rate Publisher"
         },
         "sources": {
           "items": {

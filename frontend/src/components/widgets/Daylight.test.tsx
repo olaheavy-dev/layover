@@ -25,7 +25,7 @@ describe("Daylight", () => {
   it("filled: the day, sunrise, sunset, day length, credit link and source", async () => {
     render(<Daylight widget={await sampleOf("daylight", "filled")} />);
     expect(screen.getByRole("heading", { name: "Daylight" })).toBeInTheDocument();
-    expect(screen.getByText("15 May: your dates are not set yet")).toBeInTheDocument();
+    expect(screen.getByText(/15 May, the middle of the month/)).toBeInTheDocument();
     const value = (term: string) => {
       const dt = screen.getByText(term, { selector: "dt" });
       return within(dt.parentElement as HTMLElement).getByText((_, el) => el?.tagName === "DD");
@@ -38,6 +38,14 @@ describe("Daylight", () => {
       "https://sunrise-sunset.org/",
     );
     expect(screen.getByText("Live")).toBeInTheDocument();
+  });
+
+  it("says the middle of the month", async () => {
+    // Source: schemas/samples/widgets/daylight/filled.json (day 2027-05-15, dates_set false).
+    render(<Daylight widget={await sampleOf("daylight", "filled")} />);
+    expect(
+      screen.getByText("15 May, the middle of the month: your dates are not set yet"),
+    ).toBeInTheDocument();
   });
 
   it("when the dates are set the day shows without the not-set line", async () => {

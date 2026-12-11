@@ -2,11 +2,11 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
-from app.contract.common import MoneyValue, WidgetBase
+from app.contract.common import MoneyValue, SourceLabel, WidgetBase
 from app.contract.widgets._parts import Part
 
 Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
@@ -24,3 +24,21 @@ class Money(WidgetBase):
     rate: Decimal | None = Field(default=None, gt=0)
     rate_date: date | None = None
     conversion: Conversion | None = None
+    # "Portugal uses the euro": the country, the currency's English name and where Layover learned
+    # it (the Wikidata lookup, `app.sources.currency`). The name never travels without its label.
+    country: Annotated[str, Field(min_length=1)] | None = None
+    currency_name: Annotated[str, Field(min_length=1)] | None = None
+    currency_source: SourceLabel | None = None
+    # Who publishes the rate ("European Central Bank"), set by the rate's adapter; a field, not text
+    # parsed from the source label's name. Null when the adapter does not name one.
+    rate_publisher: Annotated[str, Field(min_length=1, pattern=r"\S")] | None = None
+
+    @model_validator(mode="after")
+    def _currency_line_is_sourced(self) -> Self:
+        if self.currency_name is not None and self.currency_source is None:
+            raise ValueError("currency_name needs currency_source (decision 0011 rules 1 and 2)")
+        if self.currency_name is None and self.currency_source is not None:
+            raise ValueError("currency_source without a currency_name says nothing")
+        if self.currency_name is not None and self.country is None:
+            raise ValueError("currency_name needs the country it is used in")
+        return self
