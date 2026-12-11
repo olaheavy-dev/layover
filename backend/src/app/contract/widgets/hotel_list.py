@@ -35,8 +35,7 @@ class HotelList(WidgetBase):
     def _positions_name_their_source(self) -> Self:
         check_position_source(
             self.sources,
-            "OpenStreetMap",
-            "hotel positions",
+            "hotel",
             needed=any(h.position is not None for h in self.hotels),
         )
         return self

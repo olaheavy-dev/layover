@@ -19,7 +19,5 @@ class FareCard(WidgetBase):
 
     @model_validator(mode="after")
     def _route_names_its_source(self) -> Self:
-        check_position_source(
-            self.sources, "OurAirports", "airport positions", needed=self.route is not None
-        )
+        check_position_source(self.sources, "airport", needed=self.route is not None)
         return self

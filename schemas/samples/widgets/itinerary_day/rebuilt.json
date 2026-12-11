@@ -14,8 +14,8 @@
       },
       "hours_status": "not_known",
       "position": {
-        "lat": 38.69159,
-        "lon": -9.21593
+        "lat": 38.69139,
+        "lon": -9.21583
       }
     },
     {
@@ -29,8 +29,8 @@
       "opens": "10:00:00",
       "closes": "17:30:00",
       "position": {
-        "lat": 38.69775,
-        "lon": -9.20559
+        "lat": 38.69785,
+        "lon": -9.2056
       }
     }
   ],
@@ -39,6 +39,11 @@
       "status": "live",
       "source": "OpenStreetMap, through Overpass",
       "captured_at": "2026-11-18T09:00:00Z"
+    },
+    {
+      "status": "cached",
+      "source": "Wikidata",
+      "data_date": "2026-12-11"
     }
   ]
 }

@@ -142,12 +142,30 @@ class FlightRoute(Part):
         return self
 
 
-def check_position_source(
-    sources: list[SourceLabel], prefix: str, what: str, *, needed: bool
-) -> None:
+# Which source names may stand behind each kind of position (decision 0011, rule 2). The names are
+# matched at the start of the label's source, ignoring case, and only a live or cached label
+# counts. Renaming a source here needs a migration of saved trips: their stored labels would
+# stop matching.
+POSITION_SOURCES: dict[str, tuple[str, ...]] = {
+    "airport": ("OurAirports",),
+    "place": ("Wikidata",),
+    "stop": ("OpenStreetMap", "Wikidata"),
+    "hotel": ("OpenStreetMap",),
+}
+
+
+def check_position_source(sources: list[SourceLabel], field: str, *, needed: bool) -> None:
     """A widget that carries positions lists where they came from (decision 0011, rule 2).
 
-    `prefix` is the start of the source name, such as "OurAirports"; the match ignores case.
+    `field` is a key of POSITION_SOURCES. An unavailable or fallback label does not count: it
+    says the source gave nothing, so it cannot stand behind a position.
     """
-    if needed and not any(s.source.casefold().startswith(prefix.casefold()) for s in sources):
-        raise ValueError(f"{what} need {prefix} in sources")
+    if not needed:
+        return
+    allowed = POSITION_SOURCES[field]
+    if not any(
+        s.status in ("live", "cached")
+        and any(s.source.casefold().startswith(name.casefold()) for name in allowed)
+        for s in sources
+    ):
+        raise ValueError(f"{field} positions need a live or cached source in sources: {allowed}")

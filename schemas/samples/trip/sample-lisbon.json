@@ -773,29 +773,17 @@
       {
         "name": "Sample Hotel Alfama",
         "area": "Alfama",
-        "stars": 4,
-        "position": {
-          "lat": 38.71177,
-          "lon": -9.12838
-        }
+        "stars": 4
       },
       {
         "name": "Sample Guesthouse Baixa",
-        "area": "Baixa",
-        "position": {
-          "lat": 38.71012,
-          "lon": -9.13702
-        }
+        "area": "Baixa"
       },
       {
         "name": "Sample Hotel Belém",
         "area": "Belém",
         "stars": 3,
-        "website": "https://sample.example/",
-        "position": {
-          "lat": 38.69777,
-          "lon": -9.20943
-        }
+        "website": "https://sample.example/"
       }
     ],
     "selection": "chosen",
@@ -826,8 +814,8 @@
           "opens": "10:00:00",
           "closes": "18:00:00",
           "position": {
-            "lat": 38.71393,
-            "lon": -9.13348
+            "lat": 38.71389,
+            "lon": -9.13333
           }
         },
         {
@@ -839,8 +827,8 @@
           },
           "hours_status": "not_known",
           "position": {
-            "lat": 38.71174,
-            "lon": -9.13013
+            "lat": 38.71169,
+            "lon": -9.13021
           }
         },
         {
@@ -864,6 +852,11 @@
           "status": "cached",
           "source": "Wikivoyage, Lisbon",
           "captured_at": "2026-11-14T09:00:00Z"
+        },
+        {
+          "status": "cached",
+          "source": "Wikidata",
+          "data_date": "2026-12-11"
         }
       ]
     },
@@ -883,8 +876,8 @@
           },
           "hours_status": "not_known",
           "position": {
-            "lat": 38.69159,
-            "lon": -9.21593
+            "lat": 38.69139,
+            "lon": -9.21583
           }
         },
         {
@@ -898,8 +891,8 @@
           "opens": "10:00:00",
           "closes": "17:30:00",
           "position": {
-            "lat": 38.69775,
-            "lon": -9.20559
+            "lat": 38.69785,
+            "lon": -9.2056
           }
         }
       ],
@@ -908,6 +901,11 @@
           "status": "live",
           "source": "OpenStreetMap, through Overpass",
           "captured_at": "2026-11-18T09:00:00Z"
+        },
+        {
+          "status": "cached",
+          "source": "Wikidata",
+          "data_date": "2026-12-11"
         }
       ]
     },

@@ -52,8 +52,7 @@ class ItineraryDay(WidgetBase):
     def _positions_name_their_source(self) -> Self:
         check_position_source(
             self.sources,
-            "OpenStreetMap",
-            "stop positions",
+            "stop",
             needed=any(s.position is not None for s in self.stops),
         )
         return self

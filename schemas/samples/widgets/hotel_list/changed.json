@@ -6,29 +6,17 @@
     {
       "name": "Sample Hotel Alfama",
       "area": "Alfama",
-      "stars": 4,
-      "position": {
-        "lat": 38.71177,
-        "lon": -9.12838
-      }
+      "stars": 4
     },
     {
       "name": "Sample Guesthouse Baixa",
-      "area": "Baixa",
-      "position": {
-        "lat": 38.71012,
-        "lon": -9.13702
-      }
+      "area": "Baixa"
     },
     {
       "name": "Sample Hotel Belém",
       "area": "Belém",
       "stars": 3,
-      "website": "https://sample.example/",
-      "position": {
-        "lat": 38.69777,
-        "lon": -9.20943
-      }
+      "website": "https://sample.example/"
     }
   ],
   "selection": "changed",

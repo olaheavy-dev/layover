@@ -188,9 +188,9 @@ def _refused(payload: dict[str, object]) -> None:
         _widget(payload)
 
 
-def test_sample_widgets_with_positions_keep_the_sample_label() -> None:
-    """The "Sample" label is the loader's `is_sample` flag, not a source name: every shipped
-    sample that carries a map field is still marked as a sample, and still validates."""
+def test_widgets_with_positions_are_marked_samples() -> None:
+    """The "Sample" marking is the loader's `is_sample` flag, not a source name: every shipped
+    sample that carries a map field is marked as a sample, and still validates."""
     items = load_sample_widgets(DEFAULT_SAMPLES_DIR)
 
     def has_map_field(widget: object) -> bool:
@@ -226,7 +226,7 @@ def test_itinerary_day_positions_list_openstreetmap() -> None:
     base = {"kind": "itinerary_day", "day_number": 1, "starts_from_centre": True}
     stop = {"name": "Castelo de São Jorge", "position": {"lat": 38.71393, "lon": -9.13348}}
     _widget({**base, "stops": [stop], "sources": [_OSM]})
-    _refused({**base, "stops": [stop], "sources": [_WIKIDATA]})
+    _refused({**base, "stops": [stop], "sources": [_TRAVELPAYOUTS]})
     _widget({**base, "stops": [{"name": "Castelo de São Jorge"}], "sources": [_WIKIDATA]})
 
 
@@ -236,3 +236,26 @@ def test_hotel_list_positions_list_openstreetmap() -> None:
     _widget({**base, "hotels": [hotel], "sources": [_OSM]})
     _refused({**base, "hotels": [hotel], "sources": [_WIKIDATA]})
     _widget({**base, "hotels": [{"name": "Sample Hotel Alfama"}], "sources": [_WIKIDATA]})
+
+
+def test_a_wikidata_stop_is_accepted() -> None:
+    base = {"kind": "itinerary_day", "day_number": 1, "starts_from_centre": True}
+    stop = {"name": "Castelo de São Jorge", "position": {"lat": 38.71389, "lon": -9.13333}}
+    _widget({**base, "stops": [stop], "sources": [_WIKIDATA]})
+
+
+def test_an_unavailable_source_label_does_not_stand_behind_a_position() -> None:
+    """An unavailable or fallback label says the source gave nothing, so it is refused."""
+    base = {"kind": "fare_card", "origin": "MAN", "destination": "LIS", "month": "2027-05"}
+    for status in ("unavailable", "fallback"):
+        _refused({**base, "route": _ROUTE, "sources": [{**_OURAIRPORTS, "status": status}]})
+    day = {"kind": "itinerary_day", "day_number": 1, "starts_from_centre": True}
+    stop = {"name": "Castelo", "position": {"lat": 38.71389, "lon": -9.13333}}
+    _refused({**day, "stops": [stop], "sources": [{**_OSM, "status": "unavailable"}]})
+    hotels = {
+        "kind": "hotel_list",
+        "place": "Lisbon",
+        "hotels": [{"name": "S", "position": _POINT}],
+    }
+    _refused({**hotels, "sources": [{**_OSM, "status": "unavailable"}]})
+    _refused({**hotels, "sources": [_WIKIDATA]})  # hotels take OpenStreetMap only

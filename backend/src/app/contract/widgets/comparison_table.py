@@ -67,14 +67,12 @@ class ComparisonTable(WidgetBase):
     def _positions_name_their_sources(self) -> Self:
         check_position_source(
             self.sources,
-            "OurAirports",
-            "airport positions",
+            "airport",
             needed=any(c.route is not None for c in self.cards),
         )
         check_position_source(
             self.sources,
-            "Wikidata",
-            "place positions",
+            "place",
             needed=any(c.position is not None for c in self.cards),
         )
         return self

@@ -15,8 +15,8 @@
       "opens": "10:00:00",
       "closes": "18:00:00",
       "position": {
-        "lat": 38.71393,
-        "lon": -9.13348
+        "lat": 38.71389,
+        "lon": -9.13333
       }
     },
     {
@@ -28,8 +28,8 @@
       },
       "hours_status": "not_known",
       "position": {
-        "lat": 38.71174,
-        "lon": -9.13013
+        "lat": 38.71169,
+        "lon": -9.13021
       }
     },
     {
@@ -53,6 +53,11 @@
       "status": "cached",
       "source": "Wikivoyage, Lisbon",
       "captured_at": "2026-11-14T09:00:00Z"
+    },
+    {
+      "status": "cached",
+      "source": "Wikidata",
+      "data_date": "2026-12-11"
     }
   ]
 }
