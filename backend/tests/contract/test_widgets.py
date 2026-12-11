@@ -874,3 +874,127 @@ def test_an_old_web_results_label_is_read_as_web_search() -> None:
     assert source["status"] == "live"  # the stored value is not changed in place
     other = {"kind": "fare_card", "sources": [{"status": "live", "source": "X"}]}
     assert upgrade_stored_widget(other) is other
+
+
+# --- Map fields (#239): routes and positions, null when unknown ---------------------------------
+
+LIS_POINT = {"lat": 38.7813, "lon": -9.1359}  # OurAirports, LIS, rounded to 4 places
+MAN_POINT = {"lat": 53.3494, "lon": -2.2795}
+LIS = {"iata": "LIS", "name": "Lisbon Humberto Delgado Airport", "position": LIS_POINT}
+MAN = {"iata": "MAN", "name": "Manchester Airport", "position": MAN_POINT}
+ROUTE = {"origin": MAN, "destination": LIS}
+
+
+OSM = {"status": "live", "source": "OpenStreetMap, through Overpass"}
+OURAIRPORTS = {"status": "cached", "source": "OurAirports", "data_date": "2026-12-11"}
+
+
+def _hotels(*hotels: dict[str, Any]) -> dict[str, Any]:
+    return {**_payload("hotel_list"), "sources": [OSM], "hotels": list(hotels)}
+
+
+def _fare_with(**extra: Any) -> dict[str, Any]:
+    return {**_payload("fare_card"), "sources": [OURAIRPORTS], **extra}
+
+
+def _card(**extra: Any) -> dict[str, Any]:
+    return {"place": "Lisbon", "card_state": "ready", **extra}
+
+
+def test_map_fields_default_to_null() -> None:
+    """Each of the five map fields is optional and null when it is not sent."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    fare = adapter.validate_python(_payload("fare_card"))
+    assert fare.route is None  # type: ignore[union-attr]
+    table = adapter.validate_python({**_payload("comparison_table"), "cards": [_card()]})
+    assert table.cards[0].route is None  # type: ignore[union-attr]
+    assert table.cards[0].position is None  # type: ignore[union-attr]
+    day = adapter.validate_python(
+        {**_payload("itinerary_day"), "stops": [{"name": "Castelo de São Jorge"}]}
+    )
+    assert day.stops[0].position is None  # type: ignore[union-attr]
+    hotels = adapter.validate_python({**_payload("hotel_list"), "hotels": [{"name": "Sample"}]})
+    assert hotels.hotels[0].position is None  # type: ignore[union-attr]
+    # An explicit null is the same thing.
+    adapter.validate_python({**_payload("fare_card"), "route": None})
+    adapter.validate_python({**_payload("hotel_list"), "hotels": [{"name": "S", "position": None}]})
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "ok"),
+    [
+        (90, 180, True),  # the edges are allowed
+        (-90, -180, True),
+        (90.0001, 0.5, False),
+        (-90.0001, 0.5, False),
+        (10, 180.0001, False),
+        (10, -180.0001, False),
+    ],
+)
+def test_geo_point_ranges(lat: float, lon: float, ok: bool) -> None:
+    """Working: latitude runs -90 (south pole) to 90 (north pole); longitude -180 to 180."""
+    payload = _hotels({"name": "S", "position": {"lat": lat, "lon": lon}})
+    if ok:
+        TypeAdapter(Widget).validate_python(payload)
+    else:
+        with pytest.raises(ValidationError):
+            TypeAdapter(Widget).validate_python(payload)
+
+
+def test_geo_point_refuses_zero_zero() -> None:
+    """Working: 0, 0 lies in the sea off West Africa, so no airport or place has it. It would be
+    a missing value shown as a place (decision 0011, rule 4); the way to say "unknown" is null."""
+    payload = _hotels({"name": "S", "position": {"lat": 0, "lon": 0}})
+    with pytest.raises(ValidationError, match="0, 0"):
+        TypeAdapter(Widget).validate_python(payload)
+    # A real place on the equator or the Greenwich meridian is fine: only both zero is refused.
+    for point in ({"lat": 0, "lon": 32.5}, {"lat": 51.4769, "lon": 0}):
+        TypeAdapter(Widget).validate_python(_hotels({"name": "S", "position": point}))
+
+
+def test_geo_point_needs_both_numbers() -> None:
+    for point in ({"lat": 38.7}, {"lon": -9.1}, {}):
+        with pytest.raises(ValidationError):
+            TypeAdapter(Widget).validate_python(_hotels({"name": "S", "position": point}))
+
+
+def test_airport_needs_iata_name_and_position() -> None:
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    ok = _fare_with(route=ROUTE)
+    adapter.validate_python(ok)
+    for bad_iata in ("lis", "LISB", "LI", "L1S", ""):
+        with pytest.raises(ValidationError):
+            adapter.validate_python(
+                {**ok, "route": {"origin": MAN, "destination": {**LIS, "iata": bad_iata}}}
+            )
+    for missing in ("iata", "name", "position"):
+        airport = {k: v for k, v in LIS.items() if k != missing}
+        with pytest.raises(ValidationError):
+            adapter.validate_python({**ok, "route": {"origin": MAN, "destination": airport}})
+    # An airport with a null position is not an airport we can place: not sent at all.
+    with pytest.raises(ValidationError):
+        adapter.validate_python(
+            {**ok, "route": {"origin": MAN, "destination": {**LIS, "position": None}}}
+        )
+
+
+def test_route_needs_both_ends() -> None:
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base = _fare_with()
+    for route in ({"origin": MAN}, {"destination": LIS}, {"origin": MAN, "destination": None}):
+        with pytest.raises(ValidationError):
+            adapter.validate_python({**base, "route": route})
+    with pytest.raises(ValidationError):  # the two ends differ
+        adapter.validate_python({**base, "route": {"origin": MAN, "destination": MAN}})
+
+
+def test_walk_stops_have_no_position() -> None:
+    """A walk has no single position, so a position on a walk stop is refused."""
+    base = {**_payload("itinerary_day"), "starts_from_centre": True, "sources": [OSM]}
+    walk = {"name": "A walk through Alfama", "kind": "walk"}
+    TypeAdapter(Widget).validate_python({**base, "stops": [walk]})
+    with pytest.raises(ValidationError, match="walk"):
+        TypeAdapter(Widget).validate_python({**base, "stops": [{**walk, "position": LIS_POINT}]})
+    TypeAdapter(Widget).validate_python(
+        {**base, "stops": [{"name": "Castelo", "kind": "place", "position": LIS_POINT}]}
+    )

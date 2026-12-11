@@ -1,5 +1,31 @@
 {
   "$defs": {
+    "Airport": {
+      "additionalProperties": false,
+      "description": "An airport the map can place. An airport we cannot place is not sent.",
+      "properties": {
+        "iata": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Iata",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/GeoPoint"
+        }
+      },
+      "required": [
+        "iata",
+        "name",
+        "position"
+      ],
+      "title": "Airport",
+      "type": "object"
+    },
     "Fare": {
       "additionalProperties": false,
       "description": "A cached return fare per person. It always carries when it was captured.\n\nNo \"too old\" limit lives here; build step 4 sets it.",
@@ -22,6 +48,48 @@
         "source"
       ],
       "title": "Fare",
+      "type": "object"
+    },
+    "FlightRoute": {
+      "additionalProperties": false,
+      "description": "The two airports of a flight. If either end is unknown, the whole route is `null`.",
+      "properties": {
+        "destination": {
+          "$ref": "#/$defs/Airport"
+        },
+        "origin": {
+          "$ref": "#/$defs/Airport"
+        }
+      },
+      "required": [
+        "origin",
+        "destination"
+      ],
+      "title": "FlightRoute",
+      "type": "object"
+    },
+    "GeoPoint": {
+      "additionalProperties": false,
+      "description": "A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.\n\nBoth numbers come together. A position we do not have is `null` for the whole point, never\n0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,\nstop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)\nis done once, by the refresh tools or adapters, not here.",
+      "properties": {
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "title": "GeoPoint",
       "type": "object"
     },
     "MoneyValue": {
@@ -157,6 +225,17 @@
     "origin": {
       "title": "Origin",
       "type": "string"
+    },
+    "route": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FlightRoute"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "search_url": {
       "anyOf": [

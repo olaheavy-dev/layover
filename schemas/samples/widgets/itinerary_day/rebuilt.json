@@ -12,7 +12,11 @@
         "source": "OpenStreetMap",
         "captured_at": "2026-11-18T09:00:00Z"
       },
-      "hours_status": "not_known"
+      "hours_status": "not_known",
+      "position": {
+        "lat": 38.69139,
+        "lon": -9.21583
+      }
     },
     {
       "name": "Mosteiro dos Jerónimos",
@@ -23,7 +27,11 @@
       },
       "hours_status": "known",
       "opens": "10:00:00",
-      "closes": "17:30:00"
+      "closes": "17:30:00",
+      "position": {
+        "lat": 38.69785,
+        "lon": -9.2056
+      }
     }
   ],
   "sources": [
@@ -31,6 +39,11 @@
       "status": "live",
       "source": "OpenStreetMap, through Overpass",
       "captured_at": "2026-11-18T09:00:00Z"
+    },
+    {
+      "status": "cached",
+      "source": "Wikidata",
+      "data_date": "2026-12-11"
     }
   ]
 }
