@@ -274,3 +274,25 @@ async def test_a_trip_with_children_is_still_a_trip_plan(models: AgentModels) ->
     assert got.result.intent == "plan_trip"
     assert got.places == ()
     assert got.topic is None
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_currency_question_is_still_destination_facts(models: AgentModels) -> None:
+    """#236 guard: money and currency are a fact Layover answers itself, not a web search."""
+    got = await classify("What currency do they use in Portugal?", [], models=models)
+    assert got.result.intent == "destination_facts"
+    assert got.places == ()
+    assert got.topic is None
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_beach_holiday_with_the_kids_is_still_a_trip_plan(models: AgentModels) -> None:
+    """#236 guard: a holiday request that says who is going is still `plan_trip`."""
+    got = await classify("A beach holiday with the kids in August from Bristol", [], models=models)
+    assert got.result.intent == "plan_trip"
+    assert got.places == ()
+    assert got.topic is None
