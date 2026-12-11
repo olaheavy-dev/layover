@@ -144,6 +144,15 @@ Real places take their position from the item's coordinate (property P625) on [W
 | Sample Guesthouse Baixa | -9.1370 | 38.7101 | Made up, not a real position (in Baixa) |
 | A walk through Alfama | Not pinned | Not pinned | No single position: it is a walk. It is the "listed but not pinned" example |
 
+The contract samples' flight routes (`fare_card.route`, `comparison_table.cards[].route`, #239) take their airport positions from OurAirports instead, the source the map contract names for airports. They differ from the Wikidata rows above in the third decimal place. Read from OurAirports' [`airports.csv`](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv) (public domain) on 11 Dec 2026, rounded to 4 decimal places:
+
+| Airport | Longitude | Latitude | Source |
+|---|---|---|---|
+| Manchester Airport (MAN) | -2.2795 | 53.3494 | OurAirports `airports.csv`, read 11 Dec 2026 |
+| Lisbon Airport (LIS) | -9.1359 | 38.7813 | OurAirports `airports.csv`, read 11 Dec 2026 |
+| Valencia Airport (VLC) | -0.4810 | 39.4892 | OurAirports `airports.csv`, read 11 Dec 2026 |
+| Malta International Airport (MLA) | 14.4915 | 35.8459 | OurAirports `airports.csv`, read 11 Dec 2026 |
+
 ### Cheapest each day
 
 Used for the dates-given state: outbound Wed 12 May 2027, MAN to Lisbon, return, per person. Working: 1 May 2027 is a Saturday, so 8 May is a Saturday and 12 May 2027 is a Wednesday. Source for every row: made up for the boards.
