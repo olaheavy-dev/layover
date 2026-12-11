@@ -88,10 +88,11 @@ describe("FareList", () => {
         "Layover could not check fares from Bristol just now. No fare is shown.",
       ),
     ).toBeInTheDocument();
-    expect(
-      within(alert).getByRole("link", { name: "Search flights on Aviasales" }),
-    ).toHaveAttribute("href", "https://www.aviasales.com/");
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Search flights on Aviasales" })).toHaveAttribute(
+      "href",
+      "https://www.aviasales.com/",
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(container.textContent).not.toMatch(/£/);
   });

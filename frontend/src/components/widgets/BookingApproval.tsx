@@ -96,14 +96,16 @@ export function BookingApproval({ widget }: { widget: Booking }) {
   if (widget.state === "error") {
     return frame(
       "filled",
-      <div className="flex flex-col items-start gap-2" role="alert">
-        <p className="text-status-warning inline-flex items-center gap-1.5 text-sm font-medium">
-          <CircleAlert className="size-4" aria-hidden="true" />
-          Unavailable
-        </p>
-        <p className="text-sm">
-          Layover could not reach the Duffel sandbox just now. Nothing was ordered.
-        </p>
+      <div className="flex flex-col items-start gap-2">
+        <div className="flex flex-col items-start gap-2" role="alert">
+          <p className="text-status-warning inline-flex items-center gap-1.5 text-sm font-medium">
+            <CircleAlert className="size-4" aria-hidden="true" />
+            Unavailable
+          </p>
+          <p className="text-sm">
+            Layover could not reach the Duffel sandbox just now. Nothing was ordered.
+          </p>
+        </div>
         <ActionButton
           variant="secondary"
           icon={<RefreshCw className="size-4" aria-hidden="true" />}

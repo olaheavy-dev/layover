@@ -19,7 +19,7 @@ function scale(values: number[], top: number, bottom: number) {
   return (value: number) => bottom - ((value - min) / span) * (bottom - top);
 }
 
-// A drawing of the contract's figures: a line for highs, a dotted line for lows and bars for
+// A drawing of the contract's figures: a line for highs, a dashed line for lows and bars for
 // rainy days. The scale only places the marks on the page; no figure is worked out here.
 function Chart({ months, label }: { months: Month[]; label: string }) {
   const step = months.length > 1 ? (W - 2 * PAD) / (months.length - 1) : 0;
@@ -59,7 +59,7 @@ function Chart({ months, label }: { months: Month[]; label: string }) {
         points={line((m) => m.low_c)}
         fill="none"
         strokeWidth="2"
-        strokeDasharray="3 4"
+        strokeDasharray="6 4"
         className="stroke-chart-1"
       />
       {months.map((m, i) => (
@@ -110,7 +110,11 @@ function Cell({ value, unit = "" }: { value: number | null | undefined; unit?: s
 export function ClimateChart({ widget }: { widget: Climate }) {
   const months = widget.months ?? [];
   const names = months.map((m) => monthName(m.month)).filter((n): n is string => n !== null);
-  const period = widget.averages_period?.replace("-", " to ") ?? null;
+  // A blank period is treated as missing, so no "Averages for" line or caption shows without one.
+  const rawPeriod = widget.averages_period?.trim() || null;
+  const period = rawPeriod?.replace("-", " to ") ?? null;
+  // The line under the chart reads the period as a range ("1991–2020"); the table caption keeps "to".
+  const periodRange = rawPeriod?.replace("-", "–") ?? null;
   const highlight = months.find((m) => m.month === widget.highlight_month);
   const highlightName = highlight ? monthName(highlight.month) : null;
   const highlightSummary = highlight && highlightName ? summary(highlight, highlightName) : null;
@@ -134,12 +138,15 @@ export function ClimateChart({ widget }: { widget: Climate }) {
         <Legend
           items={[
             { text: "Typical high (line)", className: "border-chart-1" },
-            { text: "Typical low (dotted line)", className: "border-chart-1 border-dotted" },
+            { text: "Typical low (dashed line)", className: "border-chart-1 border-dashed" },
             ...(hasRain
               ? [{ text: "Rainy days in the month (bars)", className: "border-chart-2" }]
               : []),
           ]}
         />
+        {periodRange ? (
+          <p className="text-text-secondary text-xs">Averages for {periodRange}</p>
+        ) : null}
         {widget.state === "not_known" && widget.missing ? (
           <NotKnown missing={widget.missing} />
         ) : null}

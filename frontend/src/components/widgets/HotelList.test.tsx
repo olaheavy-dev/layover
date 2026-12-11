@@ -127,10 +127,8 @@ describe("HotelList", () => {
     expect(
       within(alert).getByText("Layover could not read the hotel list from OpenStreetMap just now."),
     ).toBeInTheDocument();
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
-    expect(
-      within(alert).getByRole("button", { name: "Skip, start from the centre" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Skip, start from the centre" })).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 

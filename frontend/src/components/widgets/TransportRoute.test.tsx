@@ -101,9 +101,9 @@ describe("TransportRoute", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(alert).getByRole("link", { name: "Plan it on the TfL Journey Planner" }),
+      screen.getByRole("link", { name: "Plan it on the TfL Journey Planner" }),
     ).toHaveAttribute("href", TFL);
-    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.queryByText(/About/)).toBeNull();
     expect(

@@ -77,12 +77,30 @@ describe("WidgetFrame notice", () => {
     ).toBeInTheDocument();
   });
 
-  it("filled with no sources keeps the footer note beside Source: Not known", () => {
+  it("filled with no sources keeps the footer note with Source: Not known", () => {
     render(
       <WidgetFrame title="Money" state="filled" sources={[]} footerNote={<span>A note</span>} />,
     );
     expect(screen.getByText("Source: Not known")).toBeInTheDocument();
     expect(screen.getByText("A note")).toBeInTheDocument();
+  });
+
+  it("footer note sits on its own line below the source labels", () => {
+    render(
+      <WidgetFrame
+        title="Money"
+        state="filled"
+        sources={[live]}
+        now={NOW}
+        footerNote={<span>A note</span>}
+      />,
+    );
+    const label = screen.getByText("Frankfurter");
+    const note = screen.getByText("A note");
+    // Different rows: no shared flex-wrap parent, and the note comes after the labels.
+    expect(label.closest("footer > div")).not.toBe(note.closest("footer > div"));
+    const row = label.closest("footer > div") as HTMLElement;
+    expect(row.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("says nothing about sources while loading, or when sources are listed in the footer note", () => {
