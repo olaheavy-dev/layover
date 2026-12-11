@@ -5,8 +5,10 @@ field names are camelCase on the wire and the `type` strings are AG-UI's. Python
 snake_case; `model_dump(by_alias=True)` and `model_validate` use the wire names.
 
 A widget travels as an `ACTIVITY_SNAPSHOT` whose `activityType` is the widget's `kind` and
-whose `content` is the widget. A new trip is announced by AG-UI's `CUSTOM` event named
-`trip_created`, whose `value` is `{"tripId": ...}`: `RUN_STARTED` comes first, before Layover knows
+whose `content` is the widget. A reply's text comes before its widgets (#182): a saved reply is one
+message with its text and a list of widgets, so a reload draws the text first, and a live stream
+sends them in that order too, so the two read the same. A new trip is announced by AG-UI's
+`CUSTOM` event named `trip_created`, whose `value` is `{"tripId": ...}`: `RUN_STARTED` comes first, before Layover knows
 whether the message is about travel, so its `threadId` alone can't say a trip was made (plan,
 Task 11). A `not_travel` first message creates no trip and sends no `trip_created`. On
 `POST /v1/trips/{trip_id}/chat` the path's `trip_id` wins: a body `threadId` that differs is a 422

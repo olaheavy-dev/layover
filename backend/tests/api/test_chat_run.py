@@ -389,6 +389,21 @@ async def test_retrying_an_overtaken_message_runs_nothing_and_saves_nothing(
     assert trip["departure"]["codes"] == ["LGW"]
 
 
+def test_reply_events_text_before_widgets() -> None:
+    """#182: every widget snapshot comes after the text's end, so the live stream reads the same
+    as the saved message after a reload."""
+    from app.chat.run import reply_events
+
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    brief = BriefState(origin=man.departure).summary()
+    events = reply_events("reply-1", "Some words. More words.", [brief, brief])
+    end = next(i for i, e in enumerate(events) if isinstance(e, TextMessageEnd))
+    snapshots = [i for i, e in enumerate(events) if isinstance(e, ActivitySnapshot)]
+    assert len(snapshots) == 2
+    assert all(i > end for i in snapshots)
+
+
 def test_each_widget_has_its_own_message_id() -> None:
     """Codex round 2 (comment 4758583473): the website replaces a part with the same message ID,
     so a widget that reused the text's ID erased the text, and two widgets erased each other."""

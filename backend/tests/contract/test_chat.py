@@ -255,6 +255,17 @@ def test_text_messages_open_stream_and_close_in_order() -> None:
         assert not open_ids, f"{name}: a text message is never closed"
 
 
+def test_samples_send_text_before_widgets() -> None:
+    """A reply's text comes before its widgets (#182): a reload draws the saved text first, so a
+    live run that sent a widget first read differently after a refresh."""
+    for name in sample_chat_names(DEFAULT_SAMPLES_DIR):
+        events = load_sample_chat(DEFAULT_SAMPLES_DIR, name)
+        text_ends = [i for i, e in enumerate(events) if isinstance(e, TextMessageEnd)]
+        snapshots = [i for i, e in enumerate(events) if isinstance(e, ActivitySnapshot)]
+        if text_ends and snapshots:
+            assert max(text_ends) < min(snapshots), f"{name}: a widget comes before the text"
+
+
 def test_chat_samples_are_marked_as_samples(tmp_path: Path) -> None:
     (tmp_path / "chat").mkdir()
     (tmp_path / "chat" / "bad.json").write_text('{"events": []}')
