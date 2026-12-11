@@ -132,6 +132,7 @@ def places() -> tuple[Place, ...]:
     rows: list[Place] = []
     for country, entries in _raw()["places"].items():
         for row in entries:
+            # row[4], the map's position [lat, lon], is not read here.
             aliases = tuple(row[3]) if len(row) > 3 else ()
             rows.append(Place(row[0], row[1], country, row[2], aliases))
     return tuple(rows)

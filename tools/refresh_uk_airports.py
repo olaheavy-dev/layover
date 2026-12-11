@@ -12,8 +12,13 @@ https://ourairports.com/help/data-dictionary.html. A row is kept when `iso_count
 `scheduled_service` is "yes", `iata_code` is not empty and `type` is not "closed". Each airport
 keeps OurAirports' own `name`, `municipality` and `type`.
 
+Positions: each airport also has `lat` and `lon`, OurAirports' `latitude_deg` and `longitude_deg`
+(WGS84 decimal degrees) rounded to 4 places (tools/position.py). A row with no valid position (empty,
+not a number, out of range, or 0, 0) keeps its airport and has no `lat` or `lon`. OurAirports gives "no
+guarantee of accuracy" (https://ourairports.com/data/); the map's arc is a symbol, not the flight path.
+
 Not-UK list (`elsewhere`): the same rows for every other country, as `{iata, municipality,
-country}` only. The departure lookup uses it to say "that is not a UK airport" instead of
+country, lat, lon}` only. The departure lookup uses it to say "that is not a UK airport" instead of
 "I don't know that place".
 
 City groups: Wikidata's "place served by transport hub" (P931), read from the Wikidata Query
@@ -59,6 +64,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from position import round_position  # noqa: E402
+
 CSV_URL = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
 SPARQL_URL = "https://query.wikidata.org/sparql"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "app" / "data" / "uk_airports.json"
@@ -77,10 +85,16 @@ def _has_service(row: dict[str, str]) -> bool:
     return row["scheduled_service"] == "yes" and bool(row["iata_code"]) and row["type"] != "closed"
 
 
+def _position(row: dict[str, str]) -> Row:
+    """`{"lat", "lon"}` for a row with a valid position, else nothing."""
+    found = round_position(row.get("latitude_deg"), row.get("longitude_deg"))
+    return {} if found is None else {"lat": found[0], "lon": found[1]}
+
+
 def uk_airports(csv_text: str) -> list[Row]:
     """The UK airports with scheduled service and an IATA code, sorted by code."""
     found = [
-        {"iata": r["iata_code"], "name": r["name"], "municipality": r["municipality"], "type": r["type"]}
+        {"iata": r["iata_code"], "name": r["name"], "municipality": r["municipality"], "type": r["type"], **_position(r)}
         for r in _rows(csv_text)
         if r["iso_country"] == "GB" and _has_service(r)
     ]
@@ -94,7 +108,12 @@ def elsewhere(csv_text: str) -> list[Row]:
         if r["iso_country"] != "GB" and _has_service(r):
             found.setdefault(
                 r["iata_code"],
-                {"iata": r["iata_code"], "municipality": r["municipality"], "country": r["iso_country"]},
+                {
+                    "iata": r["iata_code"],
+                    "municipality": r["municipality"],
+                    "country": r["iso_country"],
+                    **_position(r),
+                },
             )
     return [found[code] for code in sorted(found)]
 
