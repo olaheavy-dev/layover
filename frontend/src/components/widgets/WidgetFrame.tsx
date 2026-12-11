@@ -91,7 +91,7 @@ export function WidgetFrame({
               {noSource ? <SourceNotKnown /> : null}
             </div>
           ) : null}
-          {footerNote ? <div>{footerNote}</div> : null}
+          {footerNote ? <div className="flex flex-wrap gap-x-4 gap-y-1">{footerNote}</div> : null}
         </footer>
       ) : null}
     </section>
