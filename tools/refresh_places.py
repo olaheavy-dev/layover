@@ -30,6 +30,22 @@ query in 1.5 seconds. QLever needs explicit PREFIX lines, which the old service 
 generic User-Agent is enough here. The population bands and the splitting below stay, as a guard
 against time-outs (TIMEOUT_SECONDS here, or the service stopping a query).
 
+Positions (#240): each query also reads P625 "coordinate location" (CC0; https://www.wikidata.org/wiki/Property:P625),
+as `?positions`: every statement's rank and its WKT point, "PreferredRank POINT(<lon> <lat>)", joined by "|". An entry
+gets a fifth field, `position`, `[lat, lon]` to 4 places (tools/position.py), and has none when Wikidata has none. With
+several values the tool keeps the preferred-rank one; with no preferred rank it needs exactly one normal value;
+deprecated values are never used; it never averages. A point of 0, 0, out of range, or on another globe is dropped.
+
+Guard: a refresh, full or positions-only, that would strip positions from entries that stay in the list is refused
+when it loses more than 0.25% of the file's positions (MAX_POSITION_LOSS, the agent's call: a lost answer for one chunk
+of 200 IDs is 200 of 35,360 positions, 0.57%), unless --accept-position-loss is given. The 0020 drop guard is unchanged.
+
+Positions only (`--positions-only`, the plan's fallback "P625 as a separate query joined by ID"): reads the file given by
+--output, asks for P625 of its entries' IDs only, 200 at a time, and rewrites it with `position` set from the answer
+(and removed where the answer has none). No entry is added, dropped or renamed, so it also works when a full refresh
+would change the list for another reason. `source.positions` records its date, licence and query; `source.downloaded`
+and `source.query` still describe the list.
+
 Why: a web search query is built from a place on this list, never from the traveller's own words
 (docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md). Wikidata is CC0.
 
@@ -69,6 +85,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from position import round_position  # noqa: E402
+
 SPARQL_URL = "https://query-next.wikidata.org/sparql"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "app" / "data" / "places.json"
 # The list the drop guard compares a refresh with, unless --compare-with says another.
@@ -80,7 +99,7 @@ MIN_POPULATION = 15000
 UK = "Q145"
 COUNTRY_GROUP = 3
 MAX_ALIAS_LENGTH = 60
-FIELDS = ["id", "name", "kind", "aliases"]
+FIELDS = ["id", "name", "kind", "aliases", "position"]
 # A single large country whose query the service still stops is fetched in bands:
 # (low, high) with the low end included and the high end excluded; None means no upper end.
 POPULATION_BANDS: tuple[tuple[int, int | None], ...] = ((MIN_POPULATION, 30000), (30000, 100000), (100000, None))
@@ -97,6 +116,8 @@ class QueryTimeout(Exception):
 _PREFIXES = (
     "PREFIX wd: <http://www.wikidata.org/entity/>\n"
     "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n"
+    "PREFIX p: <http://www.wikidata.org/prop/>\n"
+    "PREFIX ps: <http://www.wikidata.org/prop/statement/>\n"
     "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n"
     "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n"
     "PREFIX schema: <http://schema.org/>\n"
@@ -108,10 +129,15 @@ _ITEM_COUNTRY = "?item wdt:P17/wdt:P17? ?country ."
 # For a territory: Wikidata also puts some of its places in it only by location (P131), with P17 = the United Kingdom
 # (Providenciales: P131 = Turks and Caicos Islands).
 _TERRITORY_COUNTRY = "{ ?item wdt:P17/wdt:P17? ?country } UNION { ?item wdt:P131+ ?country } ."
+# P625 coordinate location, with each statement's rank (#240): the rank decides which value is kept.
+_POSITIONS_SELECT = (
+    '(GROUP_CONCAT(DISTINCT CONCAT(STRAFTER(STR(?rank), "#"), " ", STR(?coord)); separator="|") AS ?positions)'
+)
 _TAIL = (
     '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
     '  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = "en")\n'
     '  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n'
+    "  OPTIONAL { ?item p:P625 ?statement . ?statement ps:P625 ?coord ; wikibase:rank ?rank }\n"
     "}\n"
     "GROUP BY ?item ?itemLabel ?country ?countryLabel ?population"
 )
@@ -160,7 +186,9 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
     article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
-        '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {\n'
+        '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) '
+        + _POSITIONS_SELECT
+        + " WHERE {\n"
         f"  {kind_clause}\n"
         f"{population}"
         f"{article}"
@@ -175,7 +203,7 @@ def build_queries() -> dict[str, str]:
     """The four SPARQL queries, by name."""
     countries = _PREFIXES + (
         "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
-        "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) WHERE {\n"
+        "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) " + _POSITIONS_SELECT + " WHERE {\n"
         f"  {_country_set('item')}"
         "  BIND(?item AS ?country)\n"
         '  OPTIONAL { ?item wdt:P1813 ?short . FILTER(LANG(?short) = "en") }\n'
@@ -189,7 +217,9 @@ def build_queries() -> dict[str, str]:
         )
     )
     regions = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) WHERE {\n"
+        "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
+        + _POSITIONS_SELECT
+        + " WHERE {\n"
         f"  {_SOVEREIGN}"
         # Regions of the country, and of a country (Q6256) that is part of it (the Dutch provinces).
         "  { ?country wdt:P150 ?item } UNION { ?part wdt:P17 ?country . ?part wdt:P31 wd:Q6256 . ?part wdt:P150 ?item }\n"
@@ -285,6 +315,31 @@ def _clean_aliases(name: str, raw: str) -> list[str]:
     return kept
 
 
+_WKT = re.compile(r"POINT\((-?[0-9.]+) (-?[0-9.]+)\)")
+
+
+def _position(positions: str) -> list[float] | None:
+    """`[lat, lon]` from the query's ?positions, or None.
+
+    The preferred-rank values are used when there are any, otherwise the normal ones; deprecated values and
+    anything that is not a plain WGS84 `POINT(<lon> <lat>)` (another globe, a word) are left out. Exactly one
+    distinct point must remain, so several that differ give None: the tool never averages."""
+    by_rank: dict[str, set[tuple[float, float]]] = {"PreferredRank": set(), "NormalRank": set()}
+    for entry in positions.split("|"):
+        rank, _, point = entry.partition(" ")
+        match = _WKT.fullmatch(point)
+        if rank not in by_rank or match is None:
+            continue
+        found = round_position(match.group(2), match.group(1))  # the point is longitude first
+        if found is not None:
+            by_rank[rank].add(found)
+    chosen = by_rank["PreferredRank"] or by_rank["NormalRank"]
+    if len(chosen) != 1:
+        return None
+    lat, lon = next(iter(chosen))
+    return [lat, lon]
+
+
 _KINDS = {"countries": "country", "regions": "region", "settlements": "place", "islands": "place"}
 
 
@@ -340,6 +395,9 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             # Q33690701, 1 link) with an older, higher population than the real one (Q597, 267 links).
             links = float(b["sitelinks"]["value"]) if "sitelinks" in b else 0.0
             row = {"id": item, "name": name, "aliases": aliases, "country": country, "kind": kind}
+            position = _position(b["positions"]["value"]) if "positions" in b else None
+            if position is not None:
+                row["position"] = position
             key = (name, country)
             # A country entry beats a place of the same name in the same country (Luxembourg, Japan);
             # otherwise the item with more Wikipedia links wins, then the more populous.
@@ -366,6 +424,42 @@ def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
             raw = b["aliases"]["value"] if "aliases" in b else ""
             names.update(_clean_aliases(name, raw))
     return sorted(names)
+
+
+POSITION_CHUNK = 200  # IDs per query: a GET URL carries them all, and 500 gave HTTP 414 (URI too long)
+
+
+def chunks(items: list[str], size: int) -> list[list[str]]:
+    return [items[start : start + size] for start in range(0, len(items), size)]
+
+
+def build_positions_query(ids: list[str]) -> str:
+    """P625 with each statement's rank, for these items only (the plan's fallback: joined by ID). The IDs go into
+    the query text, so each must be a Q-number."""
+    bad = [i for i in ids if not re.fullmatch(r"Q[0-9]+", i)]
+    if bad:
+        raise ValueError(f"{len(bad)} IDs are not Q-numbers")
+    return _positions_query(" ".join("wd:" + i for i in ids))
+
+
+def _positions_query(items: str) -> str:
+    return _PREFIXES + (
+        f"SELECT ?item {_POSITIONS_SELECT} WHERE {{\n"
+        f"  VALUES ?item {{ {items} }}\n"
+        "  OPTIONAL { ?item p:P625 ?statement . ?statement ps:P625 ?coord ; wikibase:rank ?rank }\n"
+        "}\n"
+        "GROUP BY ?item"
+    )
+
+
+def fetch_positions(ids: list[str]) -> dict[str, str]:
+    """The ?positions text of each item that has any, by ID."""
+    found: dict[str, str] = {}
+    for chunk in chunks(ids, POSITION_CHUNK):
+        for b in _tries(build_positions_query(chunk), 3):
+            if "positions" in b and b["positions"]["value"]:
+                found[_qid(b["item"]["value"])] = b["positions"]["value"]
+    return found
 
 
 def _fetch_one(query: str) -> dict[str, Any]:
@@ -497,14 +591,17 @@ def render(document: Row) -> str:
     """JSON with one place per line, so a refresh shows as a small diff.
 
     Places are grouped by country, and a place is a short list in the order of "fields"; the aliases come
-    last and are left out when empty. The field names and each country's name are written once, not
-    46,000 times, which keeps the file about a quarter smaller than one object per place.
+    last and are left out when empty; the position `[lat, lon]` follows them (an empty aliases list holds
+    their place when there is a position and no alias). The field names and each country's name are written
+    once, not 46,000 times, which keeps the file about a quarter smaller than one object per place.
     """
     groups: dict[str, list[str]] = {}
     for p in document["places"]:
         row: list[Any] = [p["id"], p["name"], p["kind"]]
-        if p["aliases"]:
-            row.append(p["aliases"])
+        if p["aliases"] or p.get("position"):
+            row.append(p["aliases"])  # an empty list holds the aliases' place when there is a position
+        if p.get("position"):
+            row.append(p["position"])
         groups.setdefault(p["country"], []).append("      " + json.dumps(row, ensure_ascii=False, separators=(",", ":")))
     body = ",\n".join(
         f"    {json.dumps(country, ensure_ascii=False)}: [\n" + ",\n".join(groups[country]) + "\n    ]" for country in sorted(groups)
@@ -533,7 +630,10 @@ def load_document(path: Path) -> Row:
     """Read a committed list (the format `render` writes) back into the form `render` takes."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     places = [
-        {"id": row[0], "name": row[1], "kind": row[2], "aliases": list(row[3]) if len(row) > 3 else [], "country": country}
+        {
+            "id": row[0], "name": row[1], "kind": row[2], "aliases": list(row[3]) if len(row) > 3 else [],
+            "country": country, **({"position": list(row[4])} if len(row) > 4 else {}),
+        }
         for country, rows in raw["places"].items()
         for row in rows
     ]
@@ -570,6 +670,35 @@ def _drop_problems(path: Path, places: list[Row]) -> list[str]:
     return problems
 
 
+MAX_POSITION_LOSS = 0.0025  # the agent's call (default): refuse a refresh that strips more than 0.25% of the positions
+
+
+def _position_loss(before: list[Row], after: list[Row]) -> int:
+    """How many entries had a position and are still in the list without one.
+
+    An entry that disappears is not counted: the drop guard is about entries."""
+    kept = {(p["country"], p["id"]): "position" in p for p in after}
+    return sum(1 for p in before if p.get("position") and kept.get((p["country"], p["id"])) is False)
+
+
+def _position_problems(before: list[Row], after: list[Row]) -> list[str]:
+    """A message when the new list loses more than MAX_POSITION_LOSS of the positions the old one holds."""
+    held = sum(1 for p in before if p.get("position"))
+    lost = _position_loss(before, after)
+    if lost > held * MAX_POSITION_LOSS:
+        return [f"{lost} positions of the {held} in the file would vanish (more than {MAX_POSITION_LOSS:.2%})"]
+    return []
+
+
+def _refuse_position_loss(problems: list[str]) -> None:
+    print(
+        "The new list has far fewer positions than the current file, so nothing was written:\n  "
+        + "\n  ".join(problems)
+        + "\nCheck the result, then run again with --accept-position-loss if the loss is right.",
+        file=sys.stderr,
+    )
+
+
 def _write_whole(path: Path, text: str) -> None:
     """Write to a temporary file in the same folder, then swap it in: an interrupted run leaves the old file whole."""
     temporary = path.with_name(path.name + ".tmp")
@@ -580,13 +709,27 @@ def _write_whole(path: Path, text: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch) -> int:
+def main(
+    argv: list[str] | None = None,
+    fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch,
+    fetch_positions: Callable[[list[str]], dict[str, str]] = fetch_positions,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument(
         "--compare-with", type=Path, default=None, help="the list the drop guard compares with (default: the committed list)"
     )
+    parser.add_argument(
+        "--accept-position-loss",
+        action="store_true",
+        help="write even when the new list has far fewer positions than the file (see MAX_POSITION_LOSS)",
+    )
     parser.add_argument("--accept-drop", action="store_true", help="write even when the list shrinks past the limits")
+    parser.add_argument(
+        "--positions-only",
+        action="store_true",
+        help="read P625 for the entries already in the file given by --output, joined by ID, and change nothing else",
+    )
     parser.add_argument(
         "--reapply-alias-rules",
         action="store_true",
@@ -598,6 +741,30 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
         document, removed = reapply_alias_rules(load_document(args.output))
         _write_whole(args.output, render(document))
         print(f"Rewrote {args.output}: removed {sum(removed.values())} aliases ({json.dumps(removed, sort_keys=True)}).")
+        return 0
+
+    if args.positions_only:
+        document = load_document(args.output)
+        before = [dict(p) for p in document["places"]]
+        answer = fetch_positions([p["id"] for p in document["places"]])
+        for p in document["places"]:
+            position = _position(answer[p["id"]]) if p["id"] in answer else None
+            p.pop("position", None)
+            if position is not None:
+                p["position"] = position
+        problems = _position_problems(before, document["places"])
+        if problems and not args.accept_position_loss:
+            _refuse_position_loss(problems)
+            return 1
+        document["source"]["positions"] = {
+            "name": "Wikidata P625 (coordinate location), joined by ID",
+            "downloaded": datetime.now(timezone.utc).date().isoformat(),
+            "licence": "CC0",
+            "query": _positions_query(f"<wd:Q-numbers of the entries, {POSITION_CHUNK} at a time>"),
+        }
+        _write_whole(args.output, render(document))
+        found = sum(1 for p in document["places"] if "position" in p)
+        print(f"Wrote {args.output}: {found} of {len(document['places'])} entries have a position.")
         return 0
 
     queries = build_queries()
@@ -640,6 +807,16 @@ def main(argv: list[str] | None = None, fetch: Callable[[dict[str, str]], dict[s
             return 1
         if refusal:
             print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
+        try:
+            old_places = load_document(compare)["places"]
+        except (OSError, ValueError, KeyError, TypeError):
+            old_places = []  # nothing readable to compare with
+        position_problems = _position_problems(old_places, places)
+        if position_problems and not args.accept_position_loss:
+            _refuse_position_loss(position_problems)
+            return 1
+        if position_problems:
+            print("Accepted (--accept-position-loss):\n  " + "\n  ".join(position_problems))
     _write_whole(args.output, render(document))
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
     return 0

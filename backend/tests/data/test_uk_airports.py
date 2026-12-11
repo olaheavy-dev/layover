@@ -75,3 +75,38 @@ def test_elsewhere_lists_non_uk_airports_by_code(data: dict[str, Any]) -> None:
         assert re.fullmatch(r"[A-Z]{3}", row["iata"])
         assert row["country"] != "GB"
         assert row["iata"] not in uk
+
+
+def test_every_listed_airport_has_a_valid_position(data: dict[str, Any]) -> None:
+    """#240. Source: uk_airports.json, OurAirports `latitude_deg` and `longitude_deg` (public).
+
+    A position is `lat` and `lon` together, to 4 places, inside the WGS84 ranges and never 0, 0
+    (the contract's GeoPoint refuses 0, 0: decision 0011, rule 4). An airport OurAirports cannot
+    place has neither.
+    """
+    for key in ("airports", "elsewhere"):
+        placed = 0
+        for airport in data[key]:
+            assert ("lat" in airport) == ("lon" in airport), airport["iata"]
+            if "lat" not in airport:
+                continue
+            placed += 1
+            lat, lon = airport["lat"], airport["lon"]
+            assert -90 <= lat <= 90, airport["iata"]
+            assert -180 <= lon <= 180, airport["iata"]
+            assert (lat, lon) != (0, 0), airport["iata"]
+            assert round(lat, 4) == lat, airport["iata"]
+            assert round(lon, 4) == lon, airport["iata"]
+        assert placed > 0.99 * len(data[key]), key
+
+
+def test_the_uk_airports_sit_in_the_uk(data: dict[str, Any]) -> None:
+    """#240. A loose box around the UK: latitude 49 to 61 north, longitude 9 west to 2 east.
+
+    The box is the agent's sanity check, not a source: it only catches swapped or sign-flipped
+    numbers. Every listed UK airport with a position must fall inside it.
+    """
+    for airport in data["airports"]:
+        if "lat" in airport:
+            assert 49 <= airport["lat"] <= 61, airport["iata"]
+            assert -9 <= airport["lon"] <= 2, airport["iata"]

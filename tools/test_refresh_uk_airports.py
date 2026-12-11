@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import refresh_uk_airports as r  # noqa: E402
 
-HEADER = "id,ident,type,name,iso_country,municipality,scheduled_service,iata_code\n"
+HEADER = "id,ident,type,name,iso_country,municipality,scheduled_service,iata_code,latitude_deg,longitude_deg\n"
 
 
 def csv_text(*rows: str) -> str:
@@ -54,6 +54,75 @@ class Airports(unittest.TestCase):
             '3,EGLL,large_airport,London Heathrow Airport,GB,London,yes,LHR',
         )
         self.assertEqual(r.elsewhere(text), [{"iata": "CDG", "municipality": "Paris", "country": "FR"}])
+
+
+class Positions(unittest.TestCase):
+    """The position of each airport: OurAirports' `latitude_deg` and `longitude_deg`, rounded to 4 places.
+
+    Rule: round half up, away from zero (agent's call: the plan, 9 Dec 2026, fixes 4 places and names no
+    rule; at the 5th place a half is about 0.5 m, so no result depends on it). Rows below are from the
+    `airports.csv` of the GitHub mirror, read 11 Dec 2026.
+    """
+
+    def test_position_rounds_to_four_places(self) -> None:
+        """Working, from the CSV rows (latitude_deg, longitude_deg):
+
+        LHR 51.470748, -0.459909: the 5th place of 51.470748 is 4, so it stays 51.4707; of -0.459909 it is 0,
+        so it stays -0.4599.
+        CDG 49.00896, 2.554117: the 5th place of 49.00896 is 6, so 49.0089 goes up to 49.0090; of 2.554117
+        it is 1, so it stays 2.5541.
+        LIS 38.7813, -9.13592: 38.7813 has 4 places already; the 5th place of -9.13592 is 2, so it stays
+        -9.1359.
+        Rule cases, made up to show the rule: 10.000049 is just below half (10.0000), 10.00005 is exactly half
+        (up to 10.0001), 10.000051 is just above (10.0001); the negatives mirror them: -10.000049 gives -10.0,
+        -10.00005 gives -10.0001, -10.000051 gives -10.0001 (half away from zero).
+        """
+        text = csv_text(
+            '2434,EGLL,large_airport,London Heathrow Airport,GB,London,yes,LHR,51.470748,-0.459909',
+            '4185,LFPG,large_airport,Charles de Gaulle International Airport,FR,Paris,yes,CDG,49.00896,2.554117',
+            '4461,LPPT,large_airport,Lisbon Humberto Delgado Airport,PT,Lisbon,yes,LIS,38.7813,-9.13592',
+        )
+        (lhr,) = r.uk_airports(text)
+        self.assertEqual((lhr["lat"], lhr["lon"]), (51.4707, -0.4599))
+        by_code = {row["iata"]: row for row in r.elsewhere(text)}
+        self.assertEqual((by_code["CDG"]["lat"], by_code["CDG"]["lon"]), (49.0090, 2.5541))
+        self.assertEqual((by_code["LIS"]["lat"], by_code["LIS"]["lon"]), (38.7813, -9.1359))
+        for raw, expected in [
+            ("10.000049", 10.0), ("10.00005", 10.0001), ("10.000051", 10.0001),
+            ("-10.000049", -10.0), ("-10.00005", -10.0001), ("-10.000051", -10.0001),
+        ]:
+            rounded = r.uk_airports(csv_text(f"1,A,small_airport,A,GB,A,yes,AAA,{raw},1.5"))[0]["lat"]
+            self.assertEqual(rounded, expected, raw)
+
+    def test_invalid_positions_are_dropped(self) -> None:
+        """A position of 0, 0, outside 90 / 180, empty or not a number is never written: the airport stays,
+        with no `lat` and `lon`. 0 on one axis alone is real (the equator): 0, 32.4 stays.
+        Source: the contract's GeoPoint refuses 0, 0 (decision 0011, rule 4); WGS84 ranges are -90 to 90 and
+        -180 to 180."""
+        rows = [
+            "1,A,small_airport,A,GB,A,yes,ZER,0,0",
+            "2,B,small_airport,B,GB,B,yes,ROU,0.00001,-0.00001",
+            "3,C,small_airport,C,GB,C,yes,NOR,90.1,10",
+            "4,D,small_airport,D,GB,D,yes,EAS,10,180.1",
+            "5,E,small_airport,E,GB,E,yes,EMP,,",
+            "6,F,small_airport,F,GB,F,yes,TXT,north,west",
+            "7,G,small_airport,G,GB,G,yes,EQU,0,32.4",
+            "8,H,small_airport,H,GB,H,yes,NAN,nan,10",
+            "9,I,small_airport,I,FR,I,yes,FRZ,0,0",
+        ]
+        found = {a["iata"]: a for a in r.uk_airports(csv_text(*rows))}
+        for code in ("ZER", "NOR", "EAS", "EMP", "TXT", "NAN"):
+            self.assertIn(code, found)
+            self.assertNotIn("lat", found[code], code)
+            self.assertNotIn("lon", found[code], code)
+        # 0.00001 and -0.00001 round to 0.0 and -0.0 together: that is 0, 0, so no position.
+        self.assertNotIn("lat", found["ROU"])
+        self.assertEqual((found["EQU"]["lat"], found["EQU"]["lon"]), (0.0, 32.4))
+        # -0.00004 rounds to zero: it is written as 0.0, never -0.0.
+        (small,) = r.uk_airports(csv_text("1,A,small_airport,A,GB,A,yes,NEG,-0.00004,32.4"))
+        self.assertEqual(str(small["lat"]), "0.0")
+        (elsewhere,) = r.elsewhere(csv_text(*rows))
+        self.assertEqual(elsewhere, {"iata": "FRZ", "municipality": "I", "country": "FR"})
 
 
 class Items(unittest.TestCase):
