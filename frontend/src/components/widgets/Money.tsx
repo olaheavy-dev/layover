@@ -14,13 +14,16 @@ type MoneyWidget = components["schemas"]["Money"];
 // The exchange rate with its date, and a conversion only when the contract carries one. The
 // frontend does no conversion: every figure is the contract's (decision 0011 rule 3).
 export function Money({ widget }: { widget: MoneyWidget }) {
+  // A place that uses pounds has no rate: none is ever built, whatever a stored trip carries.
+  const poundsOnly = widget.to_currency === "GBP";
   const rate =
-    widget.rate && widget.to_currency
+    !poundsOnly && widget.rate && widget.to_currency
       ? `${currencySymbol(widget.from_currency)}1 = ${currencySymbol(widget.to_currency)}${widget.rate}`
       : null;
-  const date = widget.rate_date ? shortDate(widget.rate_date) : null;
-  const amount = widget.conversion ? formatMoney(widget.conversion.amount) : null;
-  const converted = widget.conversion ? formatMoney(widget.conversion.converted) : null;
+  const date = !poundsOnly && widget.rate_date ? shortDate(widget.rate_date) : null;
+  const amount = !poundsOnly && widget.conversion ? formatMoney(widget.conversion.amount) : null;
+  const converted =
+    !poundsOnly && widget.conversion ? formatMoney(widget.conversion.converted) : null;
   // "Portugal uses the euro", only with the country, the name and its source label together.
   const currencyLine =
     widget.country && widget.currency_name && widget.currency_source ? (
@@ -31,8 +34,6 @@ export function Money({ widget }: { widget: MoneyWidget }) {
         <SourceLabel label={widget.currency_source} />
       </p>
     ) : null;
-  // A place that uses pounds: the contract carries GBP as its currency and, by its validator, no rate.
-  const poundsOnly = widget.to_currency === "GBP" && !widget.rate && currencyLine !== null;
   let body: React.ReactNode = null;
   if (widget.state === "error") {
     body = (
@@ -44,9 +45,11 @@ export function Money({ widget }: { widget: MoneyWidget }) {
       <div className="flex flex-col gap-2">
         <p className="text-sm">{POUNDS_LINE}</p>
         {/* The frame's footer already shows the same Wikidata label, so it is not drawn twice. */}
-        <p className="text-text-secondary text-sm">
-          {widget.country} uses the {widget.currency_name}
-        </p>
+        {widget.country && widget.currency_name ? (
+          <p className="text-text-secondary text-sm">
+            {widget.country} uses the {widget.currency_name}
+          </p>
+        ) : null}
       </div>
     ) : !rate ? (
       <div className="flex flex-col gap-2">

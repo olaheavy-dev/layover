@@ -1143,6 +1143,81 @@ def test_money_pounds_has_no_rate() -> None:
     assert adapter.validate_python(other)
 
 
+def _pounds_base() -> dict[str, Any]:
+    """A pounds card built from the recorded Q145 entry (United Kingdom, GBP)."""
+    data_file = Path(__file__).resolve().parents[2] / "src/app/data/country_currencies.json"
+    entry = next(
+        c for c in json.loads(data_file.read_text("utf-8"))["countries"] if c["wikidata"] == "Q145"
+    )
+    return {
+        "kind": "money",
+        "state": "filled",
+        "to_currency": entry["currencies"][0]["code"],
+        "country": entry["name"],
+        "currency_name": entry["currencies"][0]["name"],
+        "currency_source": WIKIDATA_CACHED,
+        "sources": [WIKIDATA_CACHED],
+    }
+
+
+def test_money_pounds_filled_carries_its_sourced_currency_line() -> None:
+    """A filled pounds card states a fact (the place uses pounds), so it needs the country, the
+    name and a currency source that is one of its own source labels (P2-1, P2-2 of #64)."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base = _pounds_base()
+    assert adapter.validate_python(base)
+    for field in ("currency_source", "country", "currency_name"):
+        with pytest.raises(ValidationError, match="pounds"):
+            adapter.validate_python({**base, field: None})
+    other = {"status": "live", "source": "Frankfurter"}
+    with pytest.raises(ValidationError, match="pounds"):
+        adapter.validate_python({**base, "sources": [other]})
+
+
+def test_money_pounds_is_never_not_known() -> None:
+    """There is no rate to be unknown for a pounds place; loading and error stay allowed."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base = _pounds_base()
+    with pytest.raises(ValidationError, match="pounds"):
+        adapter.validate_python({**base, "state": "not_known", "missing": "the exchange rate"})
+    assert adapter.validate_python(
+        {"kind": "money", "state": "loading", "to_currency": "GBP", "sources": []}
+    )
+    assert adapter.validate_python(
+        {
+            "kind": "money",
+            "state": "error",
+            "to_currency": "GBP",
+            "sources": [{"status": "unavailable", "source": "Frankfurter"}],
+        }
+    )
+
+
+def test_money_same_currency_has_no_rate() -> None:
+    """A rate or conversion from a currency to itself says nothing (EUR to EUR)."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "from_currency": "EUR",
+        "to_currency": "EUR",
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+    }
+    assert adapter.validate_python(base)
+    with pytest.raises(ValidationError, match="same currency"):
+        adapter.validate_python({**base, "rate": "1"})
+    with pytest.raises(ValidationError, match="same currency"):
+        adapter.validate_python(
+            {
+                **base,
+                "conversion": {
+                    "amount": _money_value(100, "EUR"),
+                    "converted": _money_value(100, "EUR"),
+                },
+            }
+        )
+
+
 def _money_value(minor: int, currency: str) -> dict[str, Any]:
     return {"amount_minor": minor, "currency": currency}
 

@@ -182,10 +182,17 @@ describe("Money", () => {
   });
 
   it("pounds-only never shows a rate of 1", async () => {
-    const { container } = render(<Money widget={await sampleOf("money", "pounds_only")} />);
-    expect(container.textContent).not.toMatch(/£1\b/);
-    expect(container.textContent).not.toMatch(/\b1(\.0+)?\b/);
-    expect(container.textContent).not.toMatch(/Rate for|rate for \d/);
+    // A stored old trip may still carry a rate of 1 for a pounds place: it is never shown.
+    const widget = {
+      ...(await sampleOf("money", "pounds_only")),
+      rate: "1",
+      rate_date: "2026-11-18",
+    };
+    const { container } = render(<Money widget={widget} />);
+    expect(screen.getByText(POUNDS_LINE)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/£1/);
+    expect(container.textContent).not.toMatch(/=/);
+    expect(container.textContent).not.toMatch(/Rate for|rate for/);
   });
 
   it("a rate-less card for another currency is still Not known, not the pounds line", async () => {

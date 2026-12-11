@@ -56,6 +56,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 140 | #263 | Source labels say "data released" for a data file's download date | Build 3 | `noticed` in #239's pre-push review; the currency source already does it |
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 142 | #267 | "Middle of the month" in TimeDifference has no check; one bad stored widget fails the whole trip | Build 3 | `noticed` in #114's re-review; part 2 is a product choice for the owner or the step 3 plan |
+| 143 | #269 | The web results phone screenshot differs by 2 pixels in the agent sandbox | Build 3 | `noticed` in #108 and #64 |
+| 144 | #270 | Wikidata is replacing English labels with "mul" labels, so a full place-list refresh drops Angola | Build 3 | `noticed` in #240; needs the owner's decision under 0020 |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
 | 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register) |

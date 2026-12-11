@@ -52,8 +52,26 @@ class Money(WidgetBase):
     def _pounds_have_no_rate(self) -> Self:
         # A place that uses pounds has nothing to convert to: no rate, no rate date, no conversion.
         # The card then says so, and can never show "£1 = £1" (decision 0011 rule 4, #64).
-        if self.to_currency == "GBP" and (
-            self.rate is not None or self.rate_date is not None or self.conversion is not None
+        no_rate = self.rate is None and self.rate_date is None and self.conversion is None
+        if self.to_currency == "GBP":
+            if not no_rate:
+                raise ValueError("a place that uses pounds has no rate, rate date or conversion")
+            if self.state == "not_known":
+                raise ValueError("a place that uses pounds has no rate to be not known")
+            if self.state == "filled":
+                # The card states a fact (the place uses pounds), so it carries the sourced line,
+                # and the footer shows that same source (the card draws it only once).
+                source = self.currency_source
+                if source is None or self.country is None or self.currency_name is None:
+                    raise ValueError(
+                        "a filled pounds card needs country, currency_name and currency_source"
+                    )
+                if source not in self.sources:
+                    raise ValueError("a pounds card's currency_source must be one of its sources")
+        elif (
+            self.to_currency == self.from_currency
+            and self.to_currency is not None
+            and (self.rate is not None or self.conversion is not None)
         ):
-            raise ValueError("a place that uses pounds has no rate, rate date or conversion")
+            raise ValueError("a rate or conversion needs two currencies, not the same currency")
         return self
