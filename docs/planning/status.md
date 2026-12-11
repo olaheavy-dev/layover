@@ -32,6 +32,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 - **#252** (#34, a place's currency from a Wikidata data file) merged on 11 Dec 2026, after Codex found no issues on its fix for the P1. Follow-ups: #257 (refresh the recording: Wikidata's answer has changed) and #249.
 - **#108** (widget polish) merged as #261 on 11 Dec 2026. Follow-up: #260 (a hydration error on `/dev/widgets`).
 - **#239** (map contract fields) merged as #264 on 11 Dec 2026. Follow-up: #263 ("data released" wording); #116 now covers only its points 8 to 10.
+- **#240** (`[130]` map position data; branch `feat/position-data`, this PR): `uk_airports.json` has `lat` and `lon` for each airport (OurAirports, 4 places, refreshed 11 Dec 2026: 54 UK and 4,079 elsewhere, all with a position) and `places.json` has a fifth field `position` for 35,360 of its 37,115 entries (Wikidata P625). A full places refresh on 11 Dec 2026 would have lost all 140 Angola entries, because Wikidata removed Angola's English label on 8 Dec (only a `mul` label is left), so the positions were added with the new `--positions-only` mode and no entry changed. Open for the owner: whether `refresh_places.py` should fall back to the `mul` label (a place-list rule, so a decision under 0020).
 - **Dependabot #123** (the website's npm-major group, which replaced #119 on 26 Nov 2026): fails `make check` and stays the tracker for #71. Review it as a major update once it turns green.
 
 ## The first ticket batch (29 Nov 2026)
