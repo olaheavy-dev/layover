@@ -52,7 +52,7 @@ States to draw with these places:
 
 | Widget | Sample content |
 |---|---|
-| `money` | £1 = €1.15, European Central Bank rate for 18 Nov 2026, Live. Conversion: £500 is about €575 (£500 × 1.15 = €575) |
+| `money` | £1 = €1.15, European Central Bank rate for 18 Nov 2026, Live. Conversion: £500 is about €575 (£500 × 1.15 = €575). Currency line: "Portugal uses the euro", read from `backend/src/app/data/country_currencies.json` (Wikidata, CC0, downloaded 9 Dec 2026), labelled Cached with that date and a link to Wikidata |
 | `daylight` | One day is needed and the dates are not set, so the card says "15 May, the middle of the month: your dates are not set yet" (the dates rule in the register, 20 Nov 2026). 15 May 2027: sunrise 06:20, sunset 20:40, day length 14 h 20 min (20:40 − 06:20 = 14 h 20 min). Credit: a visible link to sunrise-sunset.org on the card |
 | `climate_chart` | The May row above. The months either side for the chart: April 20°C and 12°C, 7 rainy days; June 25°C and 16°C, 2 rainy days. Averages period: 1991 to 2020, Live |
 | `place_intro`, and the hero place line | The hero line "Portugal’s capital, on the river Tagus." carries its source beside the photo credit: "Place line: Wikivoyage, Lisbon, Cached, 4 days old". Two sentences in Layover's own words, with "Source: Wikivoyage, Lisbon, page edited March 2026, Cached, 4 days old". For the Fallback state: "Fallback: Wikipedia, Lisbon" |

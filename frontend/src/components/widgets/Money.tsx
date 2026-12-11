@@ -3,6 +3,7 @@ import type { components } from "@/lib/api/schema";
 import { currencySymbol, formatMoney, shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
+import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
 
 type MoneyWidget = components["schemas"]["Money"];
@@ -17,6 +18,16 @@ export function Money({ widget }: { widget: MoneyWidget }) {
   const date = widget.rate_date ? shortDate(widget.rate_date) : null;
   const amount = widget.conversion ? formatMoney(widget.conversion.amount) : null;
   const converted = widget.conversion ? formatMoney(widget.conversion.converted) : null;
+  // "Portugal uses the euro", only with the country, the name and its source label together.
+  const currencyLine =
+    widget.country && widget.currency_name && widget.currency_source ? (
+      <p className="text-text-secondary flex flex-col gap-0.5 text-sm">
+        <span>
+          {widget.country} uses the {widget.currency_name}
+        </span>
+        <SourceLabel label={widget.currency_source} />
+      </p>
+    ) : null;
   let body: React.ReactNode = null;
   if (widget.state === "error") {
     body = (
@@ -24,7 +35,10 @@ export function Money({ widget }: { widget: MoneyWidget }) {
     );
   } else if (widget.state === "filled") {
     body = !rate ? (
-      <NotKnown missing={widget.missing ?? "the exchange rate"} />
+      <div className="flex flex-col gap-2">
+        <NotKnown missing={widget.missing ?? "the exchange rate"} />
+        {currencyLine}
+      </div>
     ) : (
       <div className="flex flex-col gap-2">
         {amount && converted ? (
@@ -45,14 +59,27 @@ export function Money({ widget }: { widget: MoneyWidget }) {
             {widget.conversion ? <NotKnown missing="the converted amount" /> : null}
           </>
         )}
-        {date ? <p className="text-text-secondary text-sm">Rate for {date}</p> : null}
+        {date ? (
+          <p className="text-text-secondary text-sm">
+            {widget.rate_publisher ? `${widget.rate_publisher} rate` : "Rate"} for {date}
+          </p>
+        ) : null}
+        {currencyLine}
+      </div>
+    );
+  } else if (widget.state === "not_known" && currencyLine) {
+    // The frame's own not-known body has no room for the currency line, so this card draws both.
+    body = (
+      <div className="flex flex-col gap-2">
+        <NotKnown missing={widget.missing ?? "the exchange rate"} />
+        {currencyLine}
       </div>
     );
   }
   return (
     <WidgetFrame
       title="Money"
-      state={frameState(widget.state)}
+      state={frameState(widget.state === "not_known" && currencyLine ? "filled" : widget.state)}
       sources={widget.sources}
       missing={widget.missing}
     >

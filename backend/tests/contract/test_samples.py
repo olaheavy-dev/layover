@@ -19,6 +19,7 @@ from app.contract.samples import (
 )
 from app.contract.widgets import WIDGET_KINDS, WIDGET_STATES, CostEstimate, Widget
 from app.settings import DEFAULT_SAMPLES_DIR
+from app.sources.currency import currency_for
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ROOT = DEFAULT_SAMPLES_DIR
@@ -174,3 +175,31 @@ def test_loaders_fail_clearly_when_the_folder_is_missing(tmp_path: Path) -> None
 
 def test_every_widget_sample_is_marked_as_a_sample() -> None:
     assert all(item.is_sample is True for item in load_sample_widgets(ROOT))
+
+
+def test_money_sample_currency_is_the_recorded_one() -> None:
+    """The samples' "Portugal uses the euro" is the lookup's own answer (#34), not typed twice.
+
+    Source: backend/src/app/data/country_currencies.json (Wikidata, CC0): entry Q45.
+    """
+    data = json.loads(
+        (Path(__file__).resolve().parents[2] / "src/app/data/country_currencies.json").read_text(
+            "utf-8"
+        )
+    )
+    entry = next(c for c in data["countries"] if c["wikidata"] == "Q45")
+    recorded = currency_for("Q45")
+    assert recorded is not None
+    assert recorded.code == entry["currencies"][0]["code"]
+    by_name = {(s.kind, s.state): s.widget for s in load_sample_widgets(ROOT)}
+    trip_money = next(w for w in load_sample_trip(ROOT).place_widgets if w.kind == "money")
+    candidates = {
+        "filled": by_name[("money", "filled")],
+        "conversion": by_name[("money", "conversion")],
+        "trip": trip_money,
+    }
+    for name, money in candidates.items():
+        assert money.country == entry["name"], name  # type: ignore[union-attr]
+        assert money.currency_name == recorded.name, name  # type: ignore[union-attr]
+        assert money.currency_source == recorded.source, name  # type: ignore[union-attr]
+        assert money.to_currency == recorded.code, name  # type: ignore[union-attr]

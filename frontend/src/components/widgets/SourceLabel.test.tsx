@@ -144,4 +144,33 @@ describe("SourceLabel", () => {
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
   });
+
+  it("links the source name", () => {
+    const label: Label = {
+      status: "cached",
+      source: "Wikidata",
+      source_url: "https://www.wikidata.org/wiki/Property:P38",
+      data_date: "2026-12-09",
+    };
+    render(<SourceLabel label={label} now={NOW} />);
+    const link = screen.getByRole("link", { name: "Wikidata" });
+    expect(link).toHaveAttribute("href", "https://www.wikidata.org/wiki/Property:P38");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("no link for a non-http address", () => {
+    const label = {
+      status: "live",
+      source: "Frankfurter",
+      source_url: "javascript:alert(1)",
+    } as Label;
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Frankfurter")).toBeInTheDocument();
+  });
+
+  it("no source_url, no link", () => {
+    render(<SourceLabel label={{ status: "live", source: "Frankfurter" }} now={NOW} />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });

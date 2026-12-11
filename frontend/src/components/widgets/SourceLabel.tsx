@@ -6,6 +6,7 @@ import type { components } from "@/lib/api/schema";
 
 import { shortDate } from "./format";
 import { useTime } from "./TimeContext";
+import { httpUrl } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 
@@ -80,13 +81,26 @@ export function SourceLabel({ label, now: given }: { label: Label; now?: Date })
   if (time.asOf && (label.status === "live" || label.status === "cached")) {
     text = `${text}, as of ${shortDate(now.toISOString().slice(0, 10))}`;
   }
+  // The source name links to the provider's page when the label has an http(s) address.
+  const href = httpUrl(label.source_url);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
       <span className={`inline-flex items-center gap-1 ${colour}`}>
         {icon}
         <span>{text}</span>
       </span>
-      <span className="text-text-secondary">{label.source}</span>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-text-link underline"
+        >
+          {label.source}
+        </a>
+      ) : (
+        <span className="text-text-secondary">{label.source}</span>
+      )}
     </span>
   );
 }

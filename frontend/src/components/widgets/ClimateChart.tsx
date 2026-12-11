@@ -119,6 +119,14 @@ export function ClimateChart({ widget }: { widget: Climate }) {
   const highlightName = highlight ? monthName(highlight.month) : null;
   const highlightSummary = highlight && highlightName ? summary(highlight, highlightName) : null;
   const hasRain = months.some((m) => m.rainy_days != null);
+  const hasTemps = months.some((m) => m.high_c != null || m.low_c != null);
+  // When one whole series is missing, the page says the other still shows.
+  const stillShows =
+    hasTemps && !hasRain
+      ? "The temperatures still show."
+      : !hasTemps && hasRain
+        ? "The rain still shows."
+        : null;
 
   let body: React.ReactNode = null;
   if (widget.state === "error") {
@@ -137,8 +145,12 @@ export function ClimateChart({ widget }: { widget: Climate }) {
         />
         <Legend
           items={[
-            { text: "Typical high (line)", className: "border-chart-1" },
-            { text: "Typical low (dashed line)", className: "border-chart-1 border-dashed" },
+            ...(hasTemps
+              ? [
+                  { text: "Typical high (line)", className: "border-chart-1" },
+                  { text: "Typical low (dashed line)", className: "border-chart-1 border-dashed" },
+                ]
+              : []),
             ...(hasRain
               ? [{ text: "Rainy days in the month (bars)", className: "border-chart-2" }]
               : []),
@@ -148,7 +160,10 @@ export function ClimateChart({ widget }: { widget: Climate }) {
           <p className="text-text-secondary text-xs">Averages for {periodRange}</p>
         ) : null}
         {widget.state === "not_known" && widget.missing ? (
-          <NotKnown missing={widget.missing} />
+          <>
+            <NotKnown missing={widget.missing} />
+            {stillShows ? <p className="text-text-secondary text-sm">{stillShows}</p> : null}
+          </>
         ) : null}
         <details>
           <summary className="text-text-link min-h-11 cursor-pointer text-sm underline">
