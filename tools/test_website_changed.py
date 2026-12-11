@@ -13,6 +13,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import website_changed as wc  # noqa: E402
 
+def setUpModule() -> None:
+    """Drop every GIT_* variable, such as GIT_DIR and GIT_INDEX_FILE, which git sets while a hook
+    runs. Left in place, they point these tests' git commands at the real repository, not the
+    throwaway one (found when the pre-push hook ran them, #251)."""
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    patcher = mock.patch.dict(os.environ, clean, clear=True)
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
+
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
