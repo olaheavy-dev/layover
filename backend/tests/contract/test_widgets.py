@@ -1027,6 +1027,29 @@ def test_money_currency_needs_its_source() -> None:
         adapter.validate_python({**base, "currency_name": None, "currency_source": WIKIDATA_CACHED})
 
 
+def test_money_currency_source_is_live_or_cached() -> None:
+    """Only a Live or Cached label can stand behind the currency line (decision 0011 rule 2): a web
+    search label belongs to `web_results` only (0017), and an Unavailable or Fallback label vouches
+    for nothing, so a stated fact with one is refused. Codex on #268."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "money",
+        "state": "filled",
+        "country": "Portugal",
+        "currency_name": "euro",
+        "sources": [{"status": "live", "source": "Frankfurter"}],
+    }
+    refused = [
+        {"status": "web_search", "source": "Tavily web search", "captured_at": "2026-11-18T09:00:00Z"},
+        {"status": "unavailable", "source": "Wikidata"},
+        {"status": "fallback", "source": "Wikidata"},
+    ]
+    for label in refused:
+        with pytest.raises(ValidationError, match="currency_source"):
+            adapter.validate_python({**base, "currency_source": label})
+    assert adapter.validate_python({**base, "currency_source": WIKIDATA_CACHED})
+
+
 def test_money_currency_line_needs_its_country() -> None:
     adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
     with pytest.raises(ValidationError, match="country"):

@@ -41,4 +41,8 @@ class Money(WidgetBase):
             raise ValueError("currency_source without a currency_name says nothing")
         if self.currency_name is not None and self.country is None:
             raise ValueError("currency_name needs the country it is used in")
+        # Only a Live or Cached label stands behind a stated fact: Web search belongs to
+        # web_results only (0017), and Unavailable or Fallback vouch for nothing (Codex on #268).
+        if self.currency_source is not None and self.currency_source.status not in ("live", "cached"):
+            raise ValueError("currency_source must be a live or cached label (decision 0011 rule 2)")
         return self
