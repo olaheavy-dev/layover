@@ -123,7 +123,7 @@ Used on the map-first boards ([#165](https://github.com/olaheavy-dev/layover/iss
 
 ### Map positions
 
-Real places take their position from the item's coordinate (property P625) on [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), a source already listed in `docs/references/data-sources.md`. Each was checked on 29 Nov 2026; the four stops were read again on 11 Dec 2026, and the contract samples use them to 5 decimal places. Porto uses the municipality item, because that is the item with the city's centre point.
+Real places take their position from the item's coordinate (property P625) on [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), a source already listed in `docs/references/data-sources.md`. Each was checked on 29 Nov 2026; the four stops and the three city centres used by Compare were read again on 11 Dec 2026, and the contract samples use the stops to 5 decimal places. Porto uses the municipality item, because that is the item with the city's centre point.
 
 | Name | Longitude | Latitude | Source |
 |---|---|---|---|
@@ -131,9 +131,9 @@ Real places take their position from the item's coordinate (property P625) on [W
 | Lisbon Airport | -9.1342 | 38.7742 | Wikidata Q403671, checked 29 Nov 2026 |
 | Valencia Airport | -0.4817 | 39.4894 | Wikidata Q20455825, checked 29 Nov 2026 |
 | Malta International Airport | 14.4775 | 35.8575 | Wikidata Q672289, checked 29 Nov 2026 |
-| Lisbon (city centre) | -9.1390 | 38.7080 | Wikidata Q597, checked 29 Nov 2026 |
-| Valencia (city centre) | -0.3764 | 39.4700 | Wikidata Q8818, checked 29 Nov 2026 |
-| Valletta (city centre) | 14.5125 | 35.8978 | Wikidata Q23800, checked 29 Nov 2026 |
+| Lisbon (city centre) | -9.1390 | 38.7080 | Wikidata Q597, checked 29 Nov 2026; read again on 11 Dec 2026 (unchanged) |
+| Valencia (city centre) | -0.3764 | 39.4700 | Wikidata Q8818, checked 29 Nov 2026; read again on 11 Dec 2026 (unchanged) |
+| Valletta (city centre) | 14.5125 | 35.8978 | Wikidata Q23800, checked 29 Nov 2026; read again on 11 Dec 2026 (unchanged) |
 | Porto (city centre) | -8.6108 | 41.1500 | Wikidata Q36433, checked 29 Nov 2026 |
 | Castelo de São Jorge | -9.13333 | 38.71389 | Wikidata Q636780, read again on 11 Dec 2026 (5 decimal places) |
 | Miradouro de Santa Luzia | -9.13021 | 38.71169 | Wikidata Q6837314, read again on 11 Dec 2026 (5 decimal places) |
