@@ -25,6 +25,7 @@ Hosting is decided ([0014](../decisions/0014-hosting-and-database.md), 23 Nov 20
 The Claude GitHub App is installed on this repository, as on FastPilot and Vestagraph (owner, 29 Nov 2026: "so agents react faster to PR events"; register, 29 Nov 2026). GitHub grants it its full permission set, including write to contents, pull requests, issues, workflows and actions; it acts only when a Claude feature uses it. The agent sandbox keeps its own narrower token.
 
 ## Open pull requests
+- **#269** (`[143]` the widget gallery screenshots; branch `fix/screenshot-tolerance`): the section comparison allows 4 pixels of anti-aliasing difference. The web_results globe icon differed by 2 pixels on some runs in Playwright's Linux image; CI hid it with its one retry, and the sandbox (no retries) failed three times in a row on #64's branch.
 
 - **#251** merged as #259 on 11 Dec 2026 (owner merge): `make check-fast` runs the tests, and the stop hook runs `make check-quick` from the repository root. The "Project reply" is on #251 and infra#206; the template upstream is #258.
 - **#182** (a reply's text comes before its widgets) merged as #262 on 11 Dec 2026, with the owner's go-ahead for rounds 3 to 6 in the register.
