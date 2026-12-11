@@ -17,6 +17,7 @@ import threading
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -24,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import refresh_places as r  # noqa: E402
 
 
-def b(item: str, label: str, country: str, country_label: str, aliases: str = "", population: str | None = None, article: bool = True) -> dict:
+def b(item: str, label: str, country: str, country_label: str, aliases: str = "", population: str | None = None, article: bool = True, positions: str = "") -> dict:
     """One SPARQL JSON binding, in the shape the Wikidata Query Service returns."""
     row = {
         "item": {"type": "uri", "value": f"http://www.wikidata.org/entity/{item}"},
@@ -36,6 +37,9 @@ def b(item: str, label: str, country: str, country_label: str, aliases: str = ""
         row["aliases"] = {"type": "literal", "value": aliases}
     if population is not None:
         row["population"] = {"type": "literal", "value": population}
+    # P625 coordinate locations: "<rank> POINT(<lon> <lat>)" entries joined by "|" (the query's ?positions).
+    if positions:
+        row["positions"] = {"type": "literal", "value": positions}
     # How many English Wikipedia articles the item has (0 or 1). Settlement and island rows carry it.
     row["articles"] = {"type": "literal", "value": "1" if article else "0"}
     return row
@@ -324,7 +328,7 @@ class Parse(unittest.TestCase):
             }
         )
         doc = json.loads(text)
-        self.assertEqual(doc["fields"], ["id", "name", "kind", "aliases"])
+        self.assertEqual(doc["fields"], ["id", "name", "kind", "aliases", "position"])
         self.assertEqual(
             doc["places"],
             {
@@ -333,6 +337,219 @@ class Parse(unittest.TestCase):
             },
         )
         self.assertEqual(doc["uk_names"], ["Manchester"])
+
+
+class Positions(unittest.TestCase):
+    """P625 "coordinate location" (#240). The service gives a WKT point, "POINT(<lon> <lat>)" (longitude first),
+    with the statement's rank. Rule: round half up, away from zero, to 4 places (tools/position.py).
+
+    Worked examples come from the service's own rows, read on 11 Dec 2026 (query-next.wikidata.org, P625 of
+    Q597, Q1492 and Q45): Lisbon POINT(-9.139016 38.708042), Barcelona POINT(2.176944 41.382500), Portugal
+    POINT(-9.183333 38.700000), all NormalRank."""
+
+    def position(self, positions: str) -> list | None:
+        found = r.parse_results(
+            payloads(countries=[PORTUGAL], settlements=[b("Q597", "Lisbon", "Q45", "Portugal", population="545796", positions=positions)])
+        )
+        (lisbon,) = [p for p in found if p["name"] == "Lisbon"]
+        return lisbon.get("position")
+
+    def test_position_rounds_to_four_places(self) -> None:
+        """Working, longitude first in the point:
+        Lisbon POINT(-9.139016 38.708042): lat 38.708042, the 5th place is 0, so 38.7080; lon -9.139016, the 5th
+        place is 1, so -9.1390. Result [38.708, -9.139].
+        Barcelona POINT(2.176944 41.382500): lat 41.3825 has 4 places; lon 2.176944, the 5th place is 4, so 2.1769.
+        Portugal POINT(-9.183333 38.700000): lat 38.7; lon -9.183333, the 5th place is 3, so -9.1833.
+        Rule cases, made up to show the rule: 10.000049 just below half gives 10.0, 10.00005 exactly half gives
+        10.0001, 10.000051 just above gives 10.0001; -10.000049 gives -10.0, -10.00005 gives -10.0001, -10.000051
+        gives -10.0001 (half away from zero)."""
+        self.assertEqual(self.position("NormalRank POINT(-9.139016 38.708042)"), [38.708, -9.139])
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q45", "Portugal", "Q45", "Portugal", positions="NormalRank POINT(-9.183333 38.700000)")],
+                regions=[b("Q1492", "Barcelona", "Q45", "Portugal", positions="NormalRank POINT(2.176944 41.382500)")],
+            )
+        )
+        by_name = {p["name"]: p["position"] for p in found}
+        self.assertEqual(by_name, {"Portugal": [38.7, -9.1833], "Barcelona": [41.3825, 2.1769]})
+        for raw, expected in [
+            ("10.000049", 10.0), ("10.00005", 10.0001), ("10.000051", 10.0001),
+            ("-10.000049", -10.0), ("-10.00005", -10.0001), ("-10.000051", -10.0001),
+        ]:
+            self.assertEqual(self.position(f"NormalRank POINT(1.5 {raw})"), [expected, 1.5], raw)
+
+    def test_a_single_normal_position_is_kept(self) -> None:
+        self.assertEqual(self.position("NormalRank POINT(-9.139016 38.708042)"), [38.708, -9.139])
+
+    def test_preferred_rank_position_wins(self) -> None:
+        """Working: an item with a normal value POINT(1.0 2.0) and a preferred value POINT(3.0 4.0) keeps the
+        preferred one, [4.0, 3.0] (lat 4, lon 3). Rule: the plan, 9 Dec 2026, "keeps the preferred-rank value";
+        Wikidata's help on ranks says a preferred statement is the best one for use
+        (https://www.wikidata.org/wiki/Help:Ranking)."""
+        self.assertEqual(self.position("NormalRank POINT(1.0 2.0)|PreferredRank POINT(3.0 4.0)"), [4.0, 3.0])
+        # A deprecated value is never used, even when it is the only one.
+        self.assertIsNone(self.position("DeprecatedRank POINT(3.0 4.0)"))
+        self.assertEqual(self.position("DeprecatedRank POINT(1.0 2.0)|NormalRank POINT(3.0 4.0)"), [4.0, 3.0])
+
+    def test_several_positions_without_a_preferred_one_gives_none(self) -> None:
+        """Working: two normal values POINT(1.0 2.0) and POINT(3.0 4.0) are two places, and the tool never
+        averages: no position (not [3.0, 2.0], the average of the latitudes 2 and 4 and the longitudes 1 and 3).
+        Two preferred values that differ are also no position; two that round to the same point are one."""
+        self.assertIsNone(self.position("NormalRank POINT(1.0 2.0)|NormalRank POINT(3.0 4.0)"))
+        self.assertIsNone(self.position("PreferredRank POINT(1.0 2.0)|PreferredRank POINT(3.0 4.0)"))
+        self.assertEqual(self.position("PreferredRank POINT(1.00001 2.00001)|PreferredRank POINT(1.00002 2.00002)"), [2.0, 1.0])
+
+    def test_invalid_positions_are_dropped(self) -> None:
+        """A point of 0, 0, outside latitude -90 to 90 or longitude -180 to 180, on another globe, or not a number
+        is dropped and the entry stays. Source: the contract's GeoPoint refuses 0, 0 (decision 0011, rule 4);
+        WGS84 ranges. Wikidata writes another globe as POINT with a leading entity IRI (the Moon is
+        <http://www.wikidata.org/entity/Q405> Point(...))."""
+        for raw in [
+            "NormalRank POINT(0 0)",
+            "NormalRank POINT(0.00001 -0.00001)",
+            "NormalRank POINT(10 90.5)",
+            "NormalRank POINT(180.5 10)",
+            "NormalRank POINT(abc def)",
+            "NormalRank POINT(10)",
+            "NormalRank <http://www.wikidata.org/entity/Q405> Point(10.0 20.0)",
+            "NormalRank nothing",
+            "SomeOtherRank POINT(10 20)",
+        ]:
+            self.assertIsNone(self.position(raw), raw)
+        self.assertEqual(self.position("NormalRank POINT(32.4 0)"), [0.0, 32.4])
+
+    def test_an_item_without_a_position_keeps_its_entry(self) -> None:
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[b("Q597", "Lisbon", "Q45", "Portugal", population="545796")]))
+        lisbon = [p for p in found if p["name"] == "Lisbon"]
+        self.assertEqual(len(lisbon), 1)
+        self.assertNotIn("position", lisbon[0])
+
+    def test_every_query_asks_for_the_coordinate_location(self) -> None:
+        """P625 is read in the same queries (the plan's first choice), for the four and the two territory queries."""
+        texts = {**r.build_queries(), **{f"{k} (territories)": v for k, v in r.build_territory_queries().items()}}
+        for name, text in texts.items():
+            self.assertIn("p:P625", text, name)
+            self.assertIn("wikibase:rank", text, name)
+            self.assertIn("AS ?positions", text, name)
+
+
+class PositionFile(unittest.TestCase):
+    """The file: "position" is the fifth field, `[lat, lon]`, left out when there is none."""
+
+    PLACES = [
+        {"id": "Q244", "name": "Faro District", "aliases": ["Algarve"], "country": "Portugal", "kind": "region", "position": [37.0194, -7.9304]},
+        {"id": "Q597", "name": "Lisbon", "aliases": [], "country": "Portugal", "kind": "place", "position": [38.708, -9.139]},
+        {"id": "Q1", "name": "Porto", "aliases": ["Oporto"], "country": "Portugal", "kind": "place"},
+        {"id": "Q29", "name": "Spain", "aliases": [], "country": "Spain", "kind": "country"},
+    ]
+
+    def doc(self) -> dict:
+        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": self.PLACES}
+
+    def test_the_position_is_the_fifth_field_and_aliases_hold_its_place_when_empty(self) -> None:
+        written = json.loads(r.render(self.doc()))
+        self.assertEqual(written["fields"], ["id", "name", "kind", "aliases", "position"])
+        self.assertEqual(
+            written["places"]["Portugal"],
+            [
+                ["Q244", "Faro District", "region", ["Algarve"], [37.0194, -7.9304]],
+                ["Q597", "Lisbon", "place", [], [38.708, -9.139]],
+                ["Q1", "Porto", "place", ["Oporto"]],
+            ],
+        )
+        self.assertEqual(written["places"]["Spain"], [["Q29", "Spain", "country"]])
+
+    def test_the_file_reads_back_the_same(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "places.json"
+            path.write_text(r.render(self.doc()), encoding="utf-8")
+            loaded = r.load_document(path)
+        self.assertEqual(sorted(loaded["places"], key=lambda p: p["id"]), sorted(self.PLACES, key=lambda p: p["id"]))
+
+    def test_reapplying_the_alias_rules_keeps_positions(self) -> None:
+        document, removed = r.reapply_alias_rules(self.doc())
+        self.assertEqual(removed, {})
+        self.assertEqual([p.get("position") for p in document["places"]], [[37.0194, -7.9304], [38.708, -9.139], None, None])
+
+    def test_main_writes_the_position_through(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = r.main(
+                    ["--output", str(out)],
+                    fetch=lambda queries: payloads(
+                        countries=[PORTUGAL],
+                        settlements=[b("Q597", "Lisbon", "Q45", "Portugal", population="545796", positions="NormalRank POINT(-9.139016 38.708042)")],
+                    ),
+                )
+            self.assertEqual(code, 0)
+            doc = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(doc["fields"], ["id", "name", "kind", "aliases", "position"])
+            self.assertEqual(doc["places"]["Portugal"], [["Q597", "Lisbon", "place", [], [38.708, -9.139]], ["Q45", "Portugal", "country"]])
+
+
+class PositionsOnly(unittest.TestCase):
+    """The plan's fallback (#240): P625 as a separate query joined by ID, run over the entries already in the file.
+
+    It is used when a full refresh would change the list for reasons that have nothing to do with positions
+    (11 Dec 2026: Wikidata's bot removed Angola's English label, so a full refresh lost all 140 Angola entries).
+    No entry is added, dropped or renamed; only `position` changes."""
+
+    PLACES = PositionFile.PLACES
+
+    def run_main(self, answer: dict[str, str], keep: bool = False) -> tuple[int, dict, dict]:
+        asked: list[list[str]] = []
+
+        def fake(ids: list[str]) -> dict[str, str]:
+            asked.append(ids)
+            return {i: answer[i] for i in ids if i in answer}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            out.write_text(r.render({"source": {"name": "Wikidata", "downloaded": "2026-12-06"}, "uk_names": ["Leeds"], "places": [p if keep else {k: v for k, v in p.items() if k != "position"} for p in self.PLACES]}), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = r.main(["--output", str(out), "--positions-only"], fetch_positions=fake)
+            return code, json.loads(out.read_text(encoding="utf-8")), {"asked": asked}
+
+    def test_positions_are_added_by_id_and_no_entry_changes(self) -> None:
+        """Working: Lisbon Q597 NormalRank POINT(-9.139016 38.708042) gives [38.708, -9.139] (as in
+        Positions.test_position_rounds_to_four_places). Faro District Q244 has two normal values, so none."""
+        code, doc, seen = self.run_main(
+            {"Q597": "NormalRank POINT(-9.139016 38.708042)", "Q244": "NormalRank POINT(1 2)|NormalRank POINT(3 4)", "Q29": "NormalRank POINT(0 0)"}
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            doc["places"],
+            {
+                "Portugal": [["Q244", "Faro District", "region", ["Algarve"]], ["Q597", "Lisbon", "place", [], [38.708, -9.139]], ["Q1", "Porto", "place", ["Oporto"]]],
+                "Spain": [["Q29", "Spain", "country"]],
+            },
+        )
+        self.assertEqual(doc["fields"], ["id", "name", "kind", "aliases", "position"])
+        self.assertEqual(doc["uk_names"], ["Leeds"])
+        self.assertEqual(sorted(i for ids in seen["asked"] for i in ids), ["Q1", "Q244", "Q29", "Q597"])
+
+    def test_the_source_records_the_positions_query_and_date(self) -> None:
+        _, doc, _ = self.run_main({})
+        self.assertEqual(doc["source"]["downloaded"], "2026-12-06")  # the entries' own date is not changed
+        positions = doc["source"]["positions"]
+        self.assertRegex(positions["downloaded"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertIn("p:P625", positions["query"])
+        self.assertEqual(positions["licence"], "CC0")
+
+    def test_the_query_joins_by_id_in_chunks_and_checks_the_ids(self) -> None:
+        self.assertIn("VALUES ?item { wd:Q1 wd:Q2 }", r.build_positions_query(["Q1", "Q2"]))
+        self.assertEqual([len(c) for c in r.chunks([f"Q{i}" for i in range(1, 1202)], 500)], [500, 500, 201])
+        # A full chunk of the longest IDs must fit in a GET URL: 500 IDs gave HTTP 414 on 11 Dec 2026.
+        full = r.build_positions_query([f"Q{10**8 + i}" for i in range(r.POSITION_CHUNK)])
+        self.assertLess(len(r.SPARQL_URL + "?" + urllib.parse.urlencode({"query": full})), 8000)
+        with self.assertRaises(ValueError):
+            r.build_positions_query(["Q1", "Q2 } DROP"])
+
+    def test_a_position_the_file_held_is_replaced_by_the_new_answer(self) -> None:
+        # The file holds positions for Faro District and Lisbon; the service now answers for neither.
+        _, doc, _ = self.run_main({}, keep=True)
+        self.assertTrue(all(len(row) <= 4 for rows in doc["places"].values() for row in rows))
 
 
 class EnglishWikipediaArticle(unittest.TestCase):
@@ -508,7 +725,7 @@ class Queries(unittest.TestCase):
         # QLever (query-next.wikidata.org) does not add PREFIX lines the way the old service did.
         for name, text in r.build_queries().items():
             declared = set(re.findall(r"^PREFIX (\w+):", text, flags=re.MULTILINE))
-            used = set(re.findall(r"(?<![\w?])(wd|wdt|rdfs|skos|schema|wikibase):", text))
+            used = set(re.findall(r"(?<![\w?])(wd|wdt|p|ps|rdfs|skos|schema|wikibase):", text))
             self.assertTrue(used, name)
             self.assertLessEqual(used, declared, f"{name} uses a prefix it does not declare")
 

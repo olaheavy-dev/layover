@@ -3,7 +3,7 @@
 The data is `data/uk_airports.json`: UK airports with scheduled service (OurAirports), city groups
 (Wikidata "place served by transport hub", P931) and a short list of airports elsewhere, so a
 foreign city can be told "not a UK airport". Nothing here is typed by hand: labels come from the
-file.
+file. Each airport's `lat` and `lon` (the map's arc, #240) are not read here.
 
 Labels. An airport is "<OurAirports name without a trailing ' Airport'> (<IATA>)", for example
 "London Heathrow (LHR)" from "London Heathrow Airport". A name with no trailing "Airport" is kept
