@@ -120,6 +120,15 @@
           "default": null,
           "title": "Data Date"
         },
+        "date_kind": {
+          "default": "released",
+          "enum": [
+            "downloaded",
+            "released"
+          ],
+          "title": "Date Kind",
+          "type": "string"
+        },
         "source": {
           "minLength": 1,
           "title": "Source",

@@ -56,6 +56,30 @@ describe("SourceLabel", () => {
     expect(screen.getByText("Cached, data released 18 Nov 2026")).toBeInTheDocument();
   });
 
+  it("a downloaded file says downloaded", () => {
+    // Working: a label with date_kind "downloaded" and data_date 9 Dec 2026 is a file Layover
+    // downloaded that day, so it reads "downloaded 9 Dec 2026", never "released".
+    const label: Label = {
+      status: "cached",
+      source: "Wikidata",
+      data_date: "2026-12-09",
+      date_kind: "downloaded",
+    };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByText("Cached, downloaded 9 Dec 2026")).toBeInTheDocument();
+  });
+
+  it("a publisher's date still says released", () => {
+    const label: Label = {
+      status: "cached",
+      source: "Frankfurter",
+      data_date: "2026-11-18",
+      date_kind: "released",
+    };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByText("Cached, data released 18 Nov 2026")).toBeInTheDocument();
+  });
+
   it("says 1 day old, not 1 days old", () => {
     const label: Label = { status: "cached", source: "S", captured_at: "2026-11-17T09:00:00Z" };
     render(<SourceLabel label={label} now={NOW} />);

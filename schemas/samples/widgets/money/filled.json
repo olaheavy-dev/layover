@@ -11,7 +11,8 @@
     "status": "cached",
     "source": "Wikidata",
     "source_url": "https://www.wikidata.org/wiki/Property:P38",
-    "data_date": "2026-12-09"
+    "data_date": "2026-12-09",
+    "date_kind": "downloaded"
   },
   "rate_publisher": "European Central Bank",
   "sources": [

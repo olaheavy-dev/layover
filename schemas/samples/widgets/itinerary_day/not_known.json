@@ -43,7 +43,8 @@
     {
       "status": "cached",
       "source": "Wikidata",
-      "data_date": "2026-12-11"
+      "data_date": "2026-12-11",
+      "date_kind": "downloaded"
     }
   ]
 }

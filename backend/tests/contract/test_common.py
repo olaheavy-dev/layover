@@ -259,3 +259,17 @@ def test_an_unavailable_source_label_does_not_stand_behind_a_position() -> None:
     }
     _refused({**hotels, "sources": [{**_OSM, "status": "unavailable"}]})
     _refused({**hotels, "sources": [_WIKIDATA]})  # hotels take OpenStreetMap only
+
+
+def test_date_kind_defaults_to_released() -> None:
+    """A label saved before `date_kind` existed reads as a publisher's release date.
+
+    Working: a label with only `data_date` has no `date_kind`, so it must read "released", the
+    wording every saved trip used before this field (#263).
+    """
+    saved = {"status": "cached", "source": "FCDO", "data_date": "2026-11-04"}
+    assert SourceLabel.model_validate(saved).date_kind == "released"
+    downloaded = SourceLabel.model_validate({**saved, "date_kind": "downloaded"})
+    assert downloaded.date_kind == "downloaded"
+    with pytest.raises(ValidationError):
+        SourceLabel.model_validate({**saved, "date_kind": "made"})
