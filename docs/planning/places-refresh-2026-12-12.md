@@ -4,7 +4,7 @@ The full refresh of `backend/src/app/data/places.json` after the `mul` label fix
 
 ## The run
 
-- Command: `tools/refresh_places.py` (generic User-Agent, no `--accept-drop`, no `--accept-position-loss`), wrapped in a small script that also saved the raw query answers so entries could be traced afterwards; the drop guard compared with the file on `main`.
+- Command: `tools/refresh_places.py` (generic User-Agent, no `--accept-drop`, no `--accept-position-loss`), wrapped in a small script that also saved the raw query answers so entries could be traced while writing this report (they were deleted afterwards to free disk space, so they are not kept); the drop guard compared with the file on `main`.
 - Query time: 1,004 s (16 min 44 s); 21 min 4 s with the wait for the shared lock and start-up. The last full run, on 11 Dec 2026, took 16 min 38 s.
 - The 0020 drop guard did **not** stop the run: the total rose, no country is gone and none lost more than half. The position guard did not stop it either: 0 positions lost.
 - An earlier run the same day, before #283, gave the same result except for six entries (Łowicz, Hafnarfjörður and Plœmeur, which the old Latin-script test refused, and Erbaa, Karasu and Kericho, which Wikidata edited within hours) and one more drop (Ovruch urban hromada, below).
