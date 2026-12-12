@@ -273,8 +273,18 @@ def _label(b: dict[str, Any], var: str) -> str:
     return ""
 
 
+# Latin letters that Unicode NFKD does not fold, mapped to their usual ASCII forms (#280): without this, a
+# Latin-script name such as Łowicz or Hafnarfjörður failed the Latin-script test.
+_LATIN_WITHOUT_DECOMPOSITION = str.maketrans({
+    "Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "Ð": "D", "ð": "d", "Ø": "O", "ø": "o",
+    "Æ": "AE", "æ": "ae", "Œ": "OE", "œ": "oe", "ß": "ss", "Þ": "Th", "þ": "th", "ı": "i",
+    "Ħ": "H", "ħ": "h",
+})
+
+
 def _fold(text: str) -> str:
     """Letters without accents, lower case: only used to spot duplicates and Latin script."""
+    text = text.translate(_LATIN_WITHOUT_DECOMPOSITION)
     return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
 
 

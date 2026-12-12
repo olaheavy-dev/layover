@@ -154,6 +154,16 @@ class Parse(unittest.TestCase):
         found = r.parse_results(payloads(countries=[both]))
         self.assertEqual([(p["name"], p["country"]) for p in found], [("Portugal", "Portugal")])
 
+    def test_latin_letters_without_a_decomposition_count_as_latin(self) -> None:
+        """Ł, ð, œ, ø, æ, ß and þ are Latin letters that Unicode NFKD does not fold (#280): Łowicz (Q109992),
+        whose Wikidata "mul" label is "Łowicz" (read 12 Dec 2026 in #270b), must be kept."""
+        for name in ("Łowicz", "Hafnarfjörður", "Plœmeur", "Tromsø", "Ærø", "Großbeeren", "Þingvellir"):
+            with self.subTest(name=name):
+                self.assertEqual(r._label({"itemMul": {"value": name}}, "item"), name)
+        self.assertEqual(r._fold("Łowicz"), "lowicz")
+        # Greek is still not Latin.
+        self.assertEqual(r._label({"itemMul": {"value": "Ελλάδα"}}, "item"), "")
+
     def test_a_mul_label_not_in_latin_script_is_not_used(self) -> None:
         """A "mul" name a UK traveller cannot type is not used (0019: names a UK traveller could type;
         the same Latin-script test as for aliases). Pre-push review of #270a."""
