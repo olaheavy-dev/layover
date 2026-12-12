@@ -26,6 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+- **Issue #280** (`[148]` the Latin-script check) merged as #283 on 12 Dec 2026: `tools/refresh_places.py` folds Latin letters that Unicode NFKD does not (Ł, Đ, ð, Ø, æ, œ, ß, þ, ı: the same table as the backend's matching), so a `mul` name such as Łowicz passes. #270b reruns the refresh after it.
 - **#263** (`[140]`) merged as #282 on 12 Dec 2026: `SourceLabel` gains `date_kind` (`"downloaded"` or `"released"`, default `"released"`). The currency file, OurAirports and Wikidata labels say "Cached, downloaded 9 Dec 2026"; an exchange rate's date stays "data released". The owner chose "'Cached, downloaded 9 Dec 2026' (Recommended)" on 11 Dec 2026.
 - **#276** (`[147]`, fix/web-search-error-label, in review when pushed): a failed web search now shows its "Unavailable" label with "Tavily web search" in the card's footer (the backend and sample already carried it; the website hid it). Decision 0017 keeps the Web search label for results only. The owner chose "Add 'Unavailable' + source (Recommended)" on 11 Dec 2026. The hotel list error's "Skip, start from the centre" link no longer sits 4 px right of the message above it. Saved trips are unchanged: a stored web results error with no label still loads and shows "Source: Not known".
 - **#270a** (`[144]`) merged as #279 on 12 Dec 2026: `tools/refresh_places.py` uses an item's English label, and otherwise its `mul` label (code only). The full refresh is #270b, the next PR.
