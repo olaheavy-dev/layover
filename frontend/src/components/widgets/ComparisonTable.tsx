@@ -1,6 +1,6 @@
 "use client";
 
-import { OctagonAlert, Pencil, RefreshCw, Repeat2 } from "lucide-react";
+import { OctagonAlert, Pencil, Repeat2 } from "lucide-react";
 import { useState } from "react";
 
 import type { components } from "@/lib/api/schema";
@@ -216,13 +216,6 @@ function CardBody({ card }: { card: PlaceCard }) {
           Layover could not check fares, costs or weather for {card.place} just now. The other
           places are not affected.
         </p>
-        <ActionButton
-          variant="secondary"
-          label={`Try again for ${card.place}`}
-          icon={<RefreshCw className="size-4" aria-hidden="true" />}
-        >
-          Try again
-        </ActionButton>
       </div>
     );
   }

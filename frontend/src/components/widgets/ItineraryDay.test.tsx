@@ -159,7 +159,7 @@ describe("ItineraryDay", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Day 1");
   });
 
-  it("error: Unavailable, what failed, Try again, and no stops", async () => {
+  it("error: Unavailable, what failed, and no stops", async () => {
     render(<ItineraryDay widget={await sampleOf("itinerary_day", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
@@ -168,7 +168,7 @@ describe("ItineraryDay", () => {
         "Layover could not read places for Day 2 from OpenStreetMap or Wikivoyage just now.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });

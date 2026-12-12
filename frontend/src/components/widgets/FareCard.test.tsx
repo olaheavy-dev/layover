@@ -46,16 +46,23 @@ describe("FareCard", () => {
     expect(screen.queryByText(/£/)).not.toBeInTheDocument();
   });
 
-  it("error: Unavailable, no fare, a search link and Try again", async () => {
+  it("error: Unavailable, no fare, a search link", async () => {
     const { container } = render(<FareCard widget={await sampleOf("fare_card", "error")} />);
     expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
     expect(screen.getByText(/No fare is shown/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Search flights on Aviasales/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(container.textContent).not.toMatch(/£/);
   });
 
-  it("error: the alert wraps only the message, not the source label, link or button", async () => {
+  it("no Try again in a widget error", async () => {
+    render(<FareCard widget={await sampleOf("fare_card", "error")} />);
+    // The error state did render: "Unavailable" shows, and still there is no Try again.
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+  });
+
+  it("error: the alert wraps only the message, not the source label or link", async () => {
     const widget = await sampleOf("fare_card", "error");
     render(<FareCard widget={widget} />);
     const alert = screen.getByRole("alert");

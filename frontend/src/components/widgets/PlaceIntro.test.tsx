@@ -74,14 +74,14 @@ describe("PlaceIntro", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading About Lisbon");
   });
 
-  it("error: what could not be read, no introduction, Try again", async () => {
+  it("error: what could not be read, no introduction", async () => {
     const { container } = render(<PlaceIntro widget={await sampleOf("place_intro", "error")} />);
     expect(
       screen.getByText(
         "Layover could not read the Wikivoyage guide just now. No introduction is shown.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/capital/);
   });

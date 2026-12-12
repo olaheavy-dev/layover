@@ -114,6 +114,7 @@ The owner chose "Yes, one page (Recommended)":
    - If the traveller confirms it, the comparison starts.
 4. The Compare section shows three loading place cards. Each card fills in as its research agent finishes.
    - If one agent fails, its card shows the error state with "Try again". The other two cards stay.
+     *Update, 11 Dec 2026 (#203): the failed card has no "Try again" yet; the real retry is #275.*
    - If a place has too little data for a row, that row says "not known".
 5. The traveller chooses a place, or swaps one for a place of their own.
 6. The canvas adds the chosen place, then the Stay section.

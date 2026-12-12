@@ -149,7 +149,7 @@ describe("ClimateChart", () => {
     expect(container.textContent).not.toMatch(/°C/);
   });
 
-  it("error: says what could not be checked, shows no figure and offers Try again", async () => {
+  it("error: says what could not be checked, shows no figure", async () => {
     const { container } = render(
       <ClimateChart widget={await sampleOf("climate_chart", "error")} />,
     );
@@ -158,7 +158,7 @@ describe("ClimateChart", () => {
         "Layover could not check the typical weather just now. No temperatures or rainy days are shown.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/°C/);
   });

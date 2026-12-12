@@ -89,7 +89,7 @@ describe("TransportRoute", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`Loading ${TITLE}`);
   });
 
-  it("error: Unavailable, what failed, the TfL link, Try again, credits, and no route", async () => {
+  it("error: Unavailable, what failed, the TfL link, credits, and no route", async () => {
     const { container } = render(
       <TransportRoute widget={await sampleOf("transport_route", "error")} />,
     );
@@ -103,7 +103,7 @@ describe("TransportRoute", () => {
     expect(
       screen.getByRole("link", { name: "Plan it on the TfL Journey Planner" }),
     ).toHaveAttribute("href", TFL);
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.queryByText(/About/)).toBeNull();
     expect(

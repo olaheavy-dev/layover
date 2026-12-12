@@ -90,7 +90,7 @@ describe("WebResults", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Web results");
   });
 
-  it("error: Unavailable, the chat line, Try again, no results", async () => {
+  it("error: Unavailable, the chat line, no results", async () => {
     render(<WebResults widget={await sampleOf("web_results", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe("WebResults", () => {
         "I can’t help with that yet. The web search did not answer just now.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });

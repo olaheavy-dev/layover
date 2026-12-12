@@ -6,7 +6,6 @@ import {
   CircleX,
   FlaskConical,
   Pencil,
-  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -106,12 +105,6 @@ export function BookingApproval({ widget }: { widget: Booking }) {
             Layover could not reach the Duffel sandbox just now. Nothing was ordered.
           </p>
         </div>
-        <ActionButton
-          variant="secondary"
-          icon={<RefreshCw className="size-4" aria-hidden="true" />}
-        >
-          Try again
-        </ActionButton>
       </div>,
     );
   }

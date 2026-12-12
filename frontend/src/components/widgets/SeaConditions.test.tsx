@@ -56,14 +56,14 @@ describe("SeaConditions", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Sea temperature");
   });
 
-  it("error: what could not be checked, no figure, Try again", async () => {
+  it("error: what could not be checked, no figure", async () => {
     const { container } = render(
       <SeaConditions widget={await sampleOf("sea_conditions", "error")} />,
     );
     expect(
       screen.getByText("Layover could not check the sea temperature just now. No figure is shown."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/°C/);
   });
