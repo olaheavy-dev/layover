@@ -58,6 +58,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 144 | #270 | Wikidata is replacing English labels with "mul" labels, so a full place-list refresh drops Angola | Build 3 | `noticed` in #240; needs the owner's decision under 0020 |
 | 145 | #271 | A redaction timing test failed once on main's CI (84x at 16x the size) | Build 3 | `noticed` in #269's review; did not repeat on the next run; `template-candidate` |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
+| 147 | #276 | Two small widget error-state gaps: hotel list link indent, web results error has no source label | Build 3 | `noticed` in #203's visual review; part 2 may be a copy and product choice |
 | 46 | #80 | Holidays adapter: regional lists, the error state and holiday-name language | Build 3 | `noticed` in PR C's final review |
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
 | 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register) |
