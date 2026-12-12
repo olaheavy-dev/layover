@@ -78,7 +78,9 @@ export function WebResults({ widget }: { widget: Web }) {
     <WidgetFrame
       title="Web results"
       state={widget.state === "loading" ? "loading" : "filled"}
-      sources={[]}
+      // A failed search has no results, so it carries its Unavailable label (decision 0017 keeps the
+      // Web search label for results only). Results name their source in the footer note below.
+      sources={widget.state === "error" ? widget.sources : []}
       skipSourceCheck={widget.sources.length > 0}
       footerNote={
         showFooter ? (

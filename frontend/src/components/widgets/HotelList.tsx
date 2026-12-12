@@ -85,7 +85,8 @@ export function HotelList({ widget }: { widget: HotelListWidget }) {
   if (widget.state === "error") {
     body = (
       <ErrorNote message="Layover could not read the hotel list from OpenStreetMap just now.">
-        {SKIP}
+        {/* The link has 4 px of side padding (px-1); -ml-1 puts its text under the message above. */}
+        <div className="-ml-1">{SKIP}</div>
       </ErrorNote>
     );
   } else if (widget.state !== "empty" && widget.selection !== "skipped" && hotels.length === 0) {

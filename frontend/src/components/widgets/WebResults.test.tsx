@@ -63,9 +63,12 @@ describe("WebResults", () => {
     expect(screen.getByRole("link", { name: /sample page two/ })).toBeInTheDocument();
   });
 
-  it("error: the footer adds no status", async () => {
+  it("the error card says Unavailable and names Tavily", async () => {
     const { container } = render(<WebResults widget={await sampleOf("web_results", "error")} />);
-    expect(container.querySelector("footer")).toBeNull();
+    const footer = within(container.querySelector("footer") as HTMLElement);
+    expect(footer.getByText("Unavailable")).toBeInTheDocument();
+    expect(footer.getByText("Tavily web search")).toBeInTheDocument();
+    expect(footer.queryByText(/Web search|Live|Cached/)).toBeNull();
   });
 
   it("filled with no retrieval date says Not known, never a made-up date", async () => {
