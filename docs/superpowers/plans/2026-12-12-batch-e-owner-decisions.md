@@ -74,19 +74,37 @@ Test: the existing data tests, plus `test_angola_is_back` in `backend/tests/data
 
 ## #267 [142]: one stored widget that no longer validates
 
-**Part 2 (the owner's choice):**
-- When `GET /v1/trips/{id}` (`backend/src/app/api/trips.py`) loads a trip, each stored widget is validated on its own.
-- One that fails becomes that kind's `error` state, with an Unavailable label and the line "Layover could not show this part of your trip. The rest is unchanged." The problem is logged with the widget kind and the error type only: no trip ID and no content.
-- The rest of the trip loads.
-- A stored widget whose kind is unknown is shown the same way, as a generic error card.
+**The contract first (Codex on #278).** One representation covers every stored card that no longer loads, whatever its kind, because the widget list only takes known kinds, and `not_known` refuses an error state.
+- **A new widget kind, `unloadable`**, with one state, `error`.
+- **Its fields:**
+  - `original_kind: str`: the stored kind, as text, so it may be a kind that no longer exists;
+  - `sources: [{"status": "unavailable", "source": "Layover"}]`: Layover itself failed to show the card. No outside value is shown.
+- **The contract:** it joins the `Widget` union and `WIDGET_STATES` (`unloadable: ["error"]`), with a sample `schemas/samples/widgets/unloadable/error.json`. The schemas and `schema.d.ts` are generated.
+- **The backend:** when `GET /v1/trips/{id}` (`backend/src/app/api/trips.py`) loads a trip, it validates each stored widget on its own. One that fails, whether a known kind that no longer passes or an unknown kind, is returned as `unloadable`, with `original_kind` set. The rest of the trip loads.
+  - The problem is logged with `original_kind` and the error's type only: no trip ID and no content.
+  - Nothing is written back to the database. The stored card stays as it was, so a later fix can still read it.
+- **The website:** a new `UnloadableWidget`.
+  - Its title comes from `original_kind` through the existing kind-to-title names, and falls back to "Part of your trip" for an unknown kind.
+  - Its body is the "Unavailable" marker and the owner's line, "Layover could not show this part of your trip. The rest is unchanged.". There's no Try again (#203).
+  - The widget switch routes `unloadable` to it, and the gallery shows its sample.
 
 **Part 1:** a `time_difference` validator, so that `dates_set` false means day 15, as #268 did for `daylight`.
 
-**Tests:**
-- `backend/tests/api/test_trips.py::test_a_stale_widget_shows_its_error_and_the_trip_loads`;
-- `::test_a_stale_widget_is_logged_without_trip_content`;
-- `test_widgets.py::test_time_difference_without_dates_uses_the_middle_of_the_month`;
-- the website shows the line: `TripWidget.test.tsx` (or the component that draws a stored error) "a stored card that no longer loads says so".
+**Tests** (each fails before its change):
+- `backend/tests/api/test_trips.py`:
+  - `test_a_stale_widget_becomes_unloadable_and_the_trip_loads`: a stored `daylight` with `dates_set` false on day 20;
+  - `test_an_unknown_kind_becomes_unloadable`;
+  - `test_an_unloadable_widget_is_logged_without_trip_content`;
+  - `test_the_stored_widget_is_not_rewritten`.
+- `backend/tests/contract/test_widgets.py`:
+  - `test_unloadable_has_only_an_error_state`;
+  - `test_time_difference_without_dates_uses_the_middle_of_the_month`.
+- `test_samples.py::test_every_kind_has_every_state`, now with `unloadable`.
+- `UnloadableWidget.test.tsx`:
+  - "says the card could not be shown, and the rest is unchanged";
+  - "an unknown kind is titled Part of your trip";
+  - "no Try again".
+- From the API to the screen: a website test feeds the trip page a trip whose response carries an `unloadable` widget, and checks the owner's line (`TripPage.test.tsx` or the component that draws a saved trip's widgets).
 
 **Wording** for the owner's copy review: "Layover could not show this part of your trip. The rest is unchanged."
 
