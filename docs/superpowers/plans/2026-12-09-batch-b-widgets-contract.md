@@ -153,6 +153,8 @@ Counts: 9 issues; 6 owner questions, all answered on 9 Dec 2026; sizes S 2, M 5,
 
 **Depends on:** #108 (same files). **Owner-only?** No. **Model calls?** None.
 
+**11 Dec 2026: the plan proved wrong while building.** A resend replays the saved reply (`run.py`), so the button couldn't re-run anything. The owner chose "Remove now, plan retry (Recommended)"; the real retry is #275. #203 now removes the button from every widget error state; the approach above is kept for #275.
+
 ## #80 [46] Holidays adapter (M)
 
 **Goal:** the holidays adapter is right for countries with regional holidays, never crashes, and uses the agreed language for holiday names.

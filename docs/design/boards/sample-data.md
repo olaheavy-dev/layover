@@ -47,6 +47,7 @@ States to draw with these places:
 - Valencia's stay row is the "Not known" row in the comparison.
 - Valletta is the "over budget" state of `cost_estimate`.
 - For the error state of one comparison card, Valletta's card fails and offers "Try again".
+  *Update, 11 Dec 2026 (#203): the card has no "Try again" yet; the real retry is #275.*
 
 ## The chosen place: Lisbon
 

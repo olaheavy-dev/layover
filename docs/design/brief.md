@@ -166,6 +166,8 @@ The states:
 - **Loading:** placeholder shapes in the form of the widget while its tool runs (benchmark rule 12).
 - **Empty:** the source answered, but it has no items for a list widget. For example, OpenStreetMap has no hotels tagged near the place. The widget says what it looked for and what the traveller can do next. A widget that shows one value has no Empty state: a missing value is "Not known".
 - **Error:** Layover asked the source and the source failed. The label says "Unavailable", the widget says what could not be checked, and it offers "Try again" where a retry can help. An error never shows a zero, an old figure as current, or a favourable value (decision 0011, rule 4).
+
+*Update, 11 Dec 2026 (#203):* a widget's error state does not offer "Try again" yet. A resend replays the saved reply, so the button could not re-run anything, and the owner chose "Remove now, plan retry (Recommended)". The boards still draw the button; the real retry is #275. The chat's own "Try again" for a failed run is unchanged.
 - **Not known:** no source that Layover uses has the value. It is quiet italic text with an empty dot, and it says what is missing (brief, "Unavailable and Not known"). It can be the whole widget or one row inside it.
 - **Fallback:** Layover used a second recorded source because the first had no data. The label says "Fallback" and names the source. Only `place_intro` has a second source today (Wikipedia when Wikivoyage has no guide). A new fallback needs its own row in [data sources](../references/data-sources.md) first.
 
