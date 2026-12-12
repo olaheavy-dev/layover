@@ -862,6 +862,37 @@ def test_web_results_take_the_web_search_label() -> None:
     assert WebResults.model_validate({**_WEB, "sources": [label]}).sources[0].status == "web_search"
 
 
+def test_web_results_error_names_its_source() -> None:
+    """A failed search has no results, so it is labelled Unavailable with the search's own source
+    name (decision 0017), the one the adapter uses. A stored error saved without a label still
+    loads (the website then says the source is not known)."""
+    from app.tools.web_search import SOURCE
+
+    samples = Path(__file__).resolve().parents[3] / "schemas/samples/widgets"
+    sample = json.loads((samples / "web_results" / "error.json").read_text(encoding="utf-8"))
+    label = WebResults.model_validate(sample).sources[0]
+    assert (label.status, label.source) == ("unavailable", SOURCE)
+    unlabelled = {**sample, "sources": []}
+    assert WebResults.model_validate(unlabelled).sources == []
+
+
+def test_a_failed_search_never_takes_the_web_search_label() -> None:
+    """Decision 0017: a failed search is labelled Unavailable; the Web search label is for results
+    (and an empty search, which did run). So an error with it is refused."""
+    web_search = {
+        "status": "web_search",
+        "source": "Tavily web search",
+        "captured_at": "2026-11-18T09:00:00Z",
+    }
+    unavailable = {"status": "unavailable", "source": "Tavily web search"}
+    error = {"kind": "web_results", "state": "error", "question": "Q"}
+    with pytest.raises(ValidationError, match="Unavailable"):
+        WebResults.model_validate({**error, "sources": [web_search]})
+    assert WebResults.model_validate({**error, "sources": [unavailable]}).state == "error"
+    empty = {"kind": "web_results", "state": "empty", "question": "Q"}
+    assert WebResults.model_validate({**empty, "sources": [web_search]}).state == "empty"
+
+
 def test_an_old_web_results_label_is_read_as_web_search() -> None:
     """Trips saved before decision 0017 hold `live` on their web results (the sample runs saved
     them); they are read as Web search, so they still load."""

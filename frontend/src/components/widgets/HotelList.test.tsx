@@ -132,6 +132,14 @@ describe("HotelList", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 
+  it("error: the Skip link's text lines up with the message above it", async () => {
+    // The link variant has 4 px of side padding (px-1); its wrapper pulls it back by the same 4 px.
+    render(<HotelList widget={await sampleOf("hotel_list", "error")} />);
+    const skip = screen.getByRole("button", { name: "Skip, start from the centre" });
+    expect(skip).toHaveClass("px-1");
+    expect(skip.parentElement).toHaveClass("-ml-1");
+  });
+
   it("a website that is not http or https is not made a link", async () => {
     const base = await sampleOf("hotel_list", "filled");
     const widget = {
