@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { WidgetFrame } from "./WidgetFrame";
 
 const NOW = new Date("2026-11-18T09:00:00Z");
-const live = { status: "live" as const, source: "Frankfurter" };
+const live = { status: "live" as const, source: "Frankfurter", date_kind: "released" as const };
 
 describe("WidgetFrame", () => {
   it("shows the title, the body and the source footer when filled", () => {

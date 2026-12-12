@@ -178,7 +178,7 @@ describe("ComparisonTable", () => {
     if (!lisbon || !valencia) throw new Error("No Lisbon or Valencia card");
     lisbon.flights = {
       missing: "Travelpayouts did not answer",
-      source: { status: "unavailable", source: "Travelpayouts" },
+      source: { status: "unavailable", source: "Travelpayouts", date_kind: "released" as const },
     };
     valencia.flights = { missing: "no cached fare" };
     render(<ComparisonTable widget={widget} />);

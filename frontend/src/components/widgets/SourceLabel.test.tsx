@@ -15,7 +15,9 @@ describe("SourceLabel", () => {
     // Working: NOW is 2026-11-18T09:00:00Z, so the date part is 18 Nov 2026 (UTC).
     render(
       <TimeProvider now={NOW} asOf>
-        <SourceLabel label={{ status: "live", source: "Frankfurter" }} />
+        <SourceLabel
+          label={{ status: "live", source: "Frankfurter", date_kind: "released" as const }}
+        />
       </TimeProvider>,
     );
     expect(screen.getByText("Live, as of 18 Nov 2026")).toBeInTheDocument();
@@ -27,6 +29,7 @@ describe("SourceLabel", () => {
     const label: Label = {
       status: "cached",
       source: "Travelpayouts",
+      date_kind: "released" as const,
       captured_at: "2026-11-15T09:00:00Z",
     };
     render(<SourceLabel label={label} now={NOW} />);
@@ -37,6 +40,7 @@ describe("SourceLabel", () => {
     const label: Label = {
       status: "cached",
       source: "Travelpayouts",
+      date_kind: "released" as const,
       captured_at: "2026-11-15T09:00:00Z",
     };
     const { container } = render(<SourceLabel label={label} now={NOW} />);
@@ -46,8 +50,18 @@ describe("SourceLabel", () => {
 
   it("shows a cached data_date given as a full timestamp the same as a plain date", () => {
     // Working: both forms name 18 Nov 2026 (UTC); the time of day is dropped.
-    const plain: Label = { status: "cached", source: "S", data_date: "2026-11-18" };
-    const full: Label = { status: "cached", source: "S", data_date: "2026-11-18T09:30:00Z" };
+    const plain: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      data_date: "2026-11-18",
+    };
+    const full: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      data_date: "2026-11-18T09:30:00Z",
+    };
     const first = render(<SourceLabel label={plain} now={NOW} />);
     const plainText = first.container.textContent;
     first.unmount();
@@ -81,19 +95,34 @@ describe("SourceLabel", () => {
   });
 
   it("says 1 day old, not 1 days old", () => {
-    const label: Label = { status: "cached", source: "S", captured_at: "2026-11-17T09:00:00Z" };
+    const label: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      captured_at: "2026-11-17T09:00:00Z",
+    };
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, 1 day old")).toBeInTheDocument();
   });
 
   it("shows the release date when a cached label has only a data date", () => {
-    const label: Label = { status: "cached", source: "Foursquare", data_date: "2026-11-04" };
+    const label: Label = {
+      status: "cached",
+      source: "Foursquare",
+      date_kind: "released" as const,
+      data_date: "2026-11-04",
+    };
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, data released 4 Nov 2026")).toBeInTheDocument();
   });
 
   it("never invents an age when a cached label has neither", () => {
-    render(<SourceLabel label={{ status: "cached", source: "S" }} now={NOW} />);
+    render(
+      <SourceLabel
+        label={{ status: "cached", source: "S", date_kind: "released" as const }}
+        now={NOW}
+      />,
+    );
     expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
   });
 
@@ -102,7 +131,12 @@ describe("SourceLabel", () => {
     ["fallback", "Fallback"],
     ["unavailable", "Unavailable"],
   ] as const)("shows %s as the word %s", (status, word) => {
-    render(<SourceLabel label={{ status, source: "Frankfurter" }} now={NOW} />);
+    render(
+      <SourceLabel
+        label={{ status, source: "Frankfurter", date_kind: "released" as const }}
+        now={NOW}
+      />,
+    );
     expect(screen.getByText(word)).toBeInTheDocument();
     expect(screen.getByText("Frankfurter")).toBeInTheDocument();
   });
@@ -112,6 +146,7 @@ describe("SourceLabel", () => {
     const label: Label = {
       status: "web_search",
       source: "Tavily web search",
+      date_kind: "released" as const,
       captured_at: "2026-11-18T09:00:00Z",
     };
     const { container } = render(
@@ -127,13 +162,24 @@ describe("SourceLabel", () => {
   });
 
   it("never invents a retrieval date for a Web search label without one", () => {
-    const label: Label = { status: "web_search", source: "Tavily web search", captured_at: "bad" };
+    const label: Label = {
+      status: "web_search",
+      source: "Tavily web search",
+      date_kind: "released" as const,
+      captured_at: "bad",
+    };
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("From a web search, not checked by Layover")).toBeInTheDocument();
   });
 
   it("never prints NaN or throws for an unparseable captured_at or data_date", () => {
-    const bad: Label = { status: "cached", source: "S", captured_at: "bad", data_date: "bad" };
+    const bad: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      captured_at: "bad",
+      data_date: "bad",
+    };
     expect(() => render(<SourceLabel label={bad} now={NOW} />)).not.toThrow();
     expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
   });
@@ -142,6 +188,7 @@ describe("SourceLabel", () => {
     const label: Label = {
       status: "cached",
       source: "S",
+      date_kind: "released" as const,
       captured_at: "bad",
       data_date: "2026-11-04",
     };
@@ -150,21 +197,36 @@ describe("SourceLabel", () => {
   });
 
   it("does not claim freshness for a captured_at in the future", () => {
-    const label: Label = { status: "cached", source: "S", captured_at: "2026-11-19T09:00:00Z" };
+    const label: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      captured_at: "2026-11-19T09:00:00Z",
+    };
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
   });
 
   it("small clock skew: a captured_at 2 minutes ahead counts as age 0", () => {
     // Working: 2 minutes ahead is inside the 5 minute allowance, so the age is 0 whole days.
-    const label: Label = { status: "cached", source: "S", captured_at: "2026-11-18T09:02:00Z" };
+    const label: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      captured_at: "2026-11-18T09:02:00Z",
+    };
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, less than a day old")).toBeInTheDocument();
   });
 
   it("large clock skew: a captured_at 2 hours ahead says age not known", () => {
     // Working: 2 hours = 120 minutes, past the 5 minute allowance.
-    const label: Label = { status: "cached", source: "S", captured_at: "2026-11-18T11:00:00Z" };
+    const label: Label = {
+      status: "cached",
+      source: "S",
+      date_kind: "released" as const,
+      captured_at: "2026-11-18T11:00:00Z",
+    };
     render(<SourceLabel label={label} now={NOW} />);
     expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
   });
@@ -173,6 +235,7 @@ describe("SourceLabel", () => {
     const label: Label = {
       status: "cached",
       source: "Wikidata",
+      date_kind: "released" as const,
       source_url: "https://www.wikidata.org/wiki/Property:P38",
       data_date: "2026-12-09",
     };
@@ -194,7 +257,12 @@ describe("SourceLabel", () => {
   });
 
   it("no source_url, no link", () => {
-    render(<SourceLabel label={{ status: "live", source: "Frankfurter" }} now={NOW} />);
+    render(
+      <SourceLabel
+        label={{ status: "live", source: "Frankfurter", date_kind: "released" as const }}
+        now={NOW}
+      />,
+    );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
