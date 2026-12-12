@@ -31,6 +31,8 @@ class WebResults(WidgetBase):
             raise ValueError("filled web results need retrieved_at")
         if any(s.status not in ("web_search", "unavailable") for s in self.sources):
             raise ValueError("web results are labelled Web search or Unavailable (decision 0017)")
+        if self.state == "error" and any(s.status == "web_search" for s in self.sources):
+            raise ValueError("a failed search is labelled Unavailable, not Web search (0017)")
         return self
 
 
