@@ -1,0 +1,11 @@
+{
+  "kind": "unloadable",
+  "state": "error",
+  "original_kind": "daylight",
+  "sources": [
+    {
+      "status": "unavailable",
+      "source": "Layover"
+    }
+  ]
+}

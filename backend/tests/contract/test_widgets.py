@@ -1,4 +1,4 @@
-"""Tests for the 21 widget models."""
+"""Tests for the 22 widget models."""
 
 import json
 from datetime import UTC, datetime
@@ -41,6 +41,7 @@ EXPECTED_KINDS = (
     "fare_list",
     "transport_route",
     "choices",
+    "unloadable",
 )
 
 SOURCE = {"status": "live", "source": "Open-Meteo"}
@@ -81,17 +82,21 @@ MINIMAL: dict[str, dict[str, Any]] = {
     "fare_list": {"origin": "BRS", "month": "2027-03"},
     "transport_route": {"origin": "Paddington", "destination": "Heathrow", "dates_set": True},
     "choices": {"question": "Which airport?", "options": [OPTION_A, OPTION_B]},
+    "unloadable": {
+        "original_kind": "daylight",
+        "sources": [{"status": "unavailable", "source": "Layover"}],
+    },
 }
 
 
 def _payload(kind: str) -> dict[str, Any]:
-    state = "not_known" if kind == "not_known" else "loading"
+    state = {"not_known": "not_known", "unloadable": "error"}.get(kind, "loading")
     extra = {"missing": "no source has it"} if kind == "not_known" else {}
     return {"kind": kind, "state": state, "sources": [], **extra, **MINIMAL[kind]}
 
 
-def test_twenty_one_kinds() -> None:
-    assert len(WIDGET_KINDS) == 21
+def test_twenty_two_kinds() -> None:
+    assert len(WIDGET_KINDS) == 22
     assert WIDGET_KINDS == EXPECTED_KINDS
 
 
@@ -132,15 +137,16 @@ def test_no_source_kinds() -> None:
 
 
 def test_states_cover_brief() -> None:
-    """Every kind has states; all but `not_known` include `loading`.
+    """Every kind has states; all but `not_known` and `unloadable` include `loading`.
 
     The brief's "Widget states" table says `not_known` has no Loading state (Layover writes it
-    without an outside call), so it is the one kind without `loading`.
+    without an outside call), so it has no `loading`.
+    Nor has `unloadable`, which only shows an error.
     """
     assert set(WIDGET_STATES) == set(WIDGET_KINDS)
     for kind, states in WIDGET_STATES.items():
         assert len(states) == len(set(states)), kind
-        if kind == "not_known":
+        if kind in ("not_known", "unloadable"):
             assert "loading" not in states
         else:
             assert "loading" in states, kind
@@ -1272,3 +1278,47 @@ def test_daylight_without_dates_uses_the_middle_of_the_month() -> None:
     # With dates set, any day is allowed; with no day, nothing is claimed.
     adapter.validate_python({**base, "dates_set": True, "day": "2027-05-20"})
     adapter.validate_python({**base, "day": None})
+
+
+def test_time_difference_without_dates_uses_the_middle_of_the_month() -> None:
+    """Like `daylight`: the card says "the middle of the month" as fact, so the day is the 15th.
+
+    Working: dates_set false means no dates were given, so the card shows the 15th (15 May 2027).
+    Source: docs/design/boards/sample-data.md (dates rule, register 20 Nov 2026).
+    """
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    base: dict[str, Any] = {
+        "kind": "time_difference",
+        "state": "filled",
+        "place": "Lisbon",
+        "dates_set": False,
+        "sources": [{"status": "live", "source": "IANA tz database"}],
+    }
+    adapter.validate_python({**base, "on_date": "2027-05-15"})
+    with pytest.raises(ValidationError, match="15"):
+        adapter.validate_python({**base, "on_date": "2027-05-20"})
+    adapter.validate_python({**base, "dates_set": True, "on_date": "2027-05-20"})
+    adapter.validate_python({**base, "on_date": None})
+
+
+def test_unloadable_has_only_an_error_state() -> None:
+    """`unloadable` is Layover's own failure to show a stored card: only `error`, one Layover
+    Unavailable label, and the stored kind as text (it may be a kind that no longer exists)."""
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    good: dict[str, Any] = {
+        "kind": "unloadable",
+        "state": "error",
+        "original_kind": "daylight",
+        "sources": [{"status": "unavailable", "source": "Layover"}],
+    }
+    adapter.validate_python(good)
+    adapter.validate_python({**good, "original_kind": "a_kind_that_no_longer_exists"})
+    for state in ("filled", "loading", "empty", "not_known"):
+        with pytest.raises(ValidationError):
+            adapter.validate_python({**good, "state": state, "missing": "x"})
+    with pytest.raises(ValidationError):
+        adapter.validate_python({**good, "sources": []})
+    with pytest.raises(ValidationError):
+        adapter.validate_python({**good, "sources": [{"status": "live", "source": "Layover"}]})
+    with pytest.raises(ValidationError):
+        adapter.validate_python({k: v for k, v in good.items() if k != "original_kind"})

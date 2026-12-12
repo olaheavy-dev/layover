@@ -1,0 +1,111 @@
+"""`GET /v1/trips/{id}` when a stored widget no longer validates (#267). Real database, real
+route. A card that fails comes back as `unloadable`; the rest of the trip loads; nothing is
+rewritten in the database."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from structlog.testing import capture_logs
+
+from app.trips.models import TripMessage
+from app.trips.store import append_message, create_trip
+
+pytestmark = pytest.mark.anyio
+
+# A `daylight` card saved before #268: dates not set, but day 20, which the contract now refuses.
+STALE_DAYLIGHT: dict[str, Any] = {
+    "kind": "daylight",
+    "state": "filled",
+    "place": "Lisbon Secretplace",
+    "day": "2027-05-20",
+    "dates_set": False,
+    "sources": [{"status": "live", "source": "sunrise-sunset.org"}],
+}
+UNKNOWN_KIND: dict[str, Any] = {
+    "kind": "a_retired_kind",
+    "state": "filled",
+    "sources": [],
+}
+GOOD_NOT_KNOWN: dict[str, Any] = {
+    "kind": "not_known",
+    "state": "not_known",
+    "missing": "Local bus fares in Lisbon",
+    "sources": [],
+}
+
+
+async def _trip_with(session: AsyncSession, widgets: list[dict[str, Any]]) -> str:
+    trip_id = await create_trip(session)
+    await append_message(session, trip_id, "layover", "Here you go.", widgets)
+    await session.flush()
+    return trip_id
+
+
+async def test_a_stale_widget_becomes_unloadable_and_the_trip_loads(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await _trip_with(db_session, [GOOD_NOT_KNOWN, STALE_DAYLIGHT])
+    response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    widgets = response.json()["messages"][0]["widgets"]
+    assert [w["kind"] for w in widgets] == ["not_known", "unloadable"]
+    assert widgets[1] == {
+        "kind": "unloadable",
+        "state": "error",
+        "original_kind": "daylight",
+        "missing": None,
+        "sources": [
+            {
+                "status": "unavailable",
+                "source": "Layover",
+                "source_url": None,
+                "captured_at": None,
+                "data_date": None,
+                "date_kind": "released",
+            }
+        ],
+    }
+
+
+async def test_an_unknown_kind_becomes_unloadable(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await _trip_with(db_session, [UNKNOWN_KIND])
+    response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    [widget] = response.json()["messages"][0]["widgets"]
+    assert widget["kind"] == "unloadable"
+    assert widget["original_kind"] == "a_retired_kind"
+
+
+async def test_an_unloadable_widget_is_logged_without_trip_content(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await _trip_with(db_session, [STALE_DAYLIGHT])
+    with capture_logs() as logs:
+        response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    entries = [e for e in logs if e["event"] == "stored_widget_unloadable"]
+    assert len(entries) == 1
+    assert entries[0]["original_kind"] == "daylight"
+    assert entries[0]["error"] == "ValidationError"
+    assert trip_id not in repr(logs)
+    assert "Secretplace" not in repr(logs)
+    assert "2027-05-20" not in repr(logs)
+
+
+async def test_the_stored_widget_is_not_rewritten(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    trip_id = await _trip_with(db_session, [STALE_DAYLIGHT])
+    assert (await db_client.get(f"/v1/trips/{trip_id}")).status_code == 200
+    db_session.expire_all()
+    stored = await db_session.scalar(
+        select(TripMessage.widgets).where(TripMessage.trip_id == trip_id)
+    )
+    assert stored == [STALE_DAYLIGHT]

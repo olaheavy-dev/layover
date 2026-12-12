@@ -139,6 +139,39 @@ describe("/trip/{trip_id} for a working trip", () => {
     expect(screen.queryByText("Sample trip")).not.toBeInTheDocument();
   });
 
+  it("shows an unloadable widget from the API with the owner's line, and the rest of the reply", async () => {
+    // The shape `GET /v1/trips/{id}` returns for a stored card that no longer validates (#267).
+    const unloadable = {
+      kind: "unloadable",
+      state: "error",
+      original_kind: "daylight",
+      sources: [{ status: "unavailable", source: "Layover" }],
+    };
+    vi.mocked(getWorkingTrip).mockResolvedValue({
+      id: ID,
+      messages: [
+        {
+          seq: 1,
+          role: "layover",
+          text: "Here is Lisbon.",
+          widgets: [unloadable as never],
+          created_at: "2026-11-30T09:00:01Z",
+        },
+      ],
+      brief: null,
+      departure: null,
+    });
+    await open(ID);
+    const log = screen.getByRole("log", { name: "Conversation with Layover" });
+    expect(within(log).getByText("Here is Lisbon.")).toBeInTheDocument();
+    expect(within(log).getByRole("heading", { name: "Daylight" })).toBeInTheDocument();
+    expect(
+      within(log).getByText(
+        "Layover could not show this part of your trip. The rest is unchanged.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("names a trip with no brief yet 'A new trip'", async () => {
     vi.mocked(getWorkingTrip).mockResolvedValue({
       id: ID,
