@@ -58,6 +58,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if dropped:
         config.hook.pytest_deselected(items=dropped)
         items[:] = kept
+        reporter = config.pluginmanager.get_plugin("terminalreporter")
+        if reporter is not None:
+            reporter.write_line(
+                f"{len(dropped)} agents' tests left out of this recording run: "
+                "record them with make record-agents (RECORD_AGENTS=1)"
+            )
 
 
 @pytest.fixture

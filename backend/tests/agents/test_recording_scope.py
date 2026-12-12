@@ -37,10 +37,11 @@ def collect(*args: str, record_agents: bool = False, exit_code: int = 0) -> tupl
 
 def test_record_llm_deselects_the_agents_tests() -> None:
     ids, output = collect("tests/agents", "--record-mode=rewrite", exit_code=5)
-    assert [i for i in ids if i.startswith("tests/agents/test_brief.py")] == []
     # Deselected, not skipped: pytest's summary names them, and no test is left to run.
     assert "deselected" in output
     assert ids == []
+    # It says how to record them instead.
+    assert "make record-agents" in output
 
 
 def test_record_agents_still_collects_them() -> None:
