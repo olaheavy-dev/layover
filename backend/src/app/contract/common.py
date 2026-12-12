@@ -12,6 +12,10 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, model
 
 # "web_search" (decision 0017) is used only by `web_results`: shown as "From a web search, not
 # checked by Layover" with the retrieval date, never as Live or Cached.
+# What a label's `data_date` is: "released" is the publisher's own date (an exchange rate's day, a
+# release date); "downloaded" is the day Layover downloaded a data file (OurAirports, Wikidata).
+# The default keeps every saved trip reading as before (#263).
+DateKind = Literal["downloaded", "released"]
 SourceStatus = Literal["live", "cached", "fallback", "unavailable", "web_search"]
 WidgetState = Literal["loading", "filled", "empty", "error", "not_known"]
 
@@ -29,6 +33,7 @@ class SourceLabel(BaseModel):
     source_url: HttpUrl | None = None
     captured_at: AwareDatetime | None = None
     data_date: date | None = None
+    date_kind: DateKind = "released"
 
     @model_validator(mode="after")
     def _cached_needs_a_date(self) -> Self:

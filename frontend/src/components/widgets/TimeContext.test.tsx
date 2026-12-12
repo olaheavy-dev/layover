@@ -13,7 +13,12 @@ describe("TimeProvider", () => {
     render(
       <TimeProvider now={SAMPLE_TODAY}>
         <SourceLabel
-          label={{ status: "cached", source: "Travelpayouts", captured_at: "2026-11-15T09:00:00Z" }}
+          label={{
+            status: "cached",
+            source: "Travelpayouts",
+            date_kind: "released" as const,
+            captured_at: "2026-11-15T09:00:00Z",
+          }}
         />
       </TimeProvider>,
     );
@@ -25,9 +30,16 @@ describe("TimeProvider", () => {
     render(
       <TimeProvider now={SAMPLE_TODAY} asOf>
         <SourceLabel
-          label={{ status: "cached", source: "Travelpayouts", captured_at: "2026-11-15T09:00:00Z" }}
+          label={{
+            status: "cached",
+            source: "Travelpayouts",
+            date_kind: "released" as const,
+            captured_at: "2026-11-15T09:00:00Z",
+          }}
         />
-        <SourceLabel label={{ status: "live", source: "Frankfurter" }} />
+        <SourceLabel
+          label={{ status: "live", source: "Frankfurter", date_kind: "released" as const }}
+        />
       </TimeProvider>,
     );
     expect(screen.getByText("Cached, 3 days old, as of 18 Nov 2026")).toBeInTheDocument();
@@ -37,8 +49,12 @@ describe("TimeProvider", () => {
   it("leaves Fallback and Unavailable labels as they are on a shared trip", () => {
     render(
       <TimeProvider now={SAMPLE_TODAY} asOf>
-        <SourceLabel label={{ status: "unavailable", source: "Duffel" }} />
-        <SourceLabel label={{ status: "fallback", source: "Wikivoyage" }} />
+        <SourceLabel
+          label={{ status: "unavailable", source: "Duffel", date_kind: "released" as const }}
+        />
+        <SourceLabel
+          label={{ status: "fallback", source: "Wikivoyage", date_kind: "released" as const }}
+        />
       </TimeProvider>,
     );
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
