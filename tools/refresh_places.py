@@ -12,7 +12,7 @@ settlement (Q486972 and its subclasses) and island (Q23442) with a population (P
 or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality), and only when it has an
 English Wikipedia article (owner's choice, 6 Dec 2026, #210; countries and regions always stay). For the Crown
 Dependencies and Overseas Territories there is no population floor, but the article is still needed (#214). Each entry has
-Wikidata's English label as its name, the English aliases a UK traveller could type (Latin script, at most 60
+Wikidata's English label as its name (or its "mul" label when it has no English one: Angola, Q916; owner's choice, 11 Dec 2026, #270), the English aliases a UK traveller could type (Latin script, at most 60
 characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
 the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man
 (CROWN_DEPENDENCIES, owner's choice, 5 Dec 2026) and the 14 British Overseas Territories (OVERSEAS_TERRITORIES,
@@ -134,12 +134,18 @@ _POSITIONS_SELECT = (
     '(GROUP_CONCAT(DISTINCT CONCAT(STRAFTER(STR(?rank), "#"), " ", STR(?coord)); separator="|") AS ?positions)'
 )
 _TAIL = (
-    '  ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en")\n'
-    '  ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = "en")\n'
+    # An English label, else the "mul" (multiple languages) one: Wikidata is replacing English labels that equal the
+    # "mul" label with it (Angola, Q916; owner's choice, 11 Dec 2026, #270). parse_results picks the English one first.
+    '  OPTIONAL { ?item rdfs:label ?itemLabel . FILTER(LANG(?itemLabel) = "en") }\n'
+    '  OPTIONAL { ?item rdfs:label ?itemMul . FILTER(LANG(?itemMul) = "mul") }\n'
+    "  FILTER(BOUND(?itemLabel) || BOUND(?itemMul))\n"
+    '  OPTIONAL { ?country rdfs:label ?countryLabel . FILTER(LANG(?countryLabel) = "en") }\n'
+    '  OPTIONAL { ?country rdfs:label ?countryMul . FILTER(LANG(?countryMul) = "mul") }\n'
+    "  FILTER(BOUND(?countryLabel) || BOUND(?countryMul))\n"
     '  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n'
     "  OPTIONAL { ?item p:P625 ?statement . ?statement ps:P625 ?coord ; wikibase:rank ?rank }\n"
     "}\n"
-    "GROUP BY ?item ?itemLabel ?country ?countryLabel ?population"
+    "GROUP BY ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul ?population"
 )
 # Jersey, Guernsey and the Isle of Man: not sovereign states and not part of the United Kingdom, but common UK
 # holiday places. Wikidata gives them P17 = the United Kingdom. They are added to the country set (not listed by
@@ -185,7 +191,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
     population = "  OPTIONAL { ?item wdt:P1082 ?pop }\n" if territory else _POPULATION
     article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
-        "SELECT ?item ?itemLabel ?country ?countryLabel (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
+        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
         '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) '
         + _POSITIONS_SELECT
         + " WHERE {\n"
@@ -195,14 +201,14 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
         f"{camps}"
         "  ?item wikibase:sitelinks ?links .\n"
         f"  {_TERRITORY_COUNTRY if territory else _ITEM_COUNTRY} {_SOVEREIGN}"
-        + _TAIL.replace("?countryLabel ?population", "?countryLabel")
+        + _TAIL.replace("?countryMul ?population", "?countryMul")
     )
 
 
 def build_queries() -> dict[str, str]:
     """The four SPARQL queries, by name."""
     countries = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
+        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
         "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) " + _POSITIONS_SELECT + " WHERE {\n"
         f"  {_country_set('item')}"
         "  BIND(?item AS ?country)\n"
@@ -217,7 +223,7 @@ def build_queries() -> dict[str, str]:
         )
     )
     regions = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?country ?countryLabel (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
+        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
         + _POSITIONS_SELECT
         + " WHERE {\n"
         f"  {_SOVEREIGN}"
@@ -251,6 +257,14 @@ def build_territory_queries() -> dict[str, str]:
 
 def _qid(uri: str) -> str:
     return uri.rsplit("/", 1)[-1]
+
+
+def _label(b: dict[str, Any], var: str) -> str:
+    """The English label of ?item or ?country, else its "mul" label (#270), else "" (the item is then dropped)."""
+    for key in (f"{var}Label", f"{var}Mul"):
+        if key in b and b[key]["value"]:
+            return b[key]["value"]
+    return ""
 
 
 def _fold(text: str) -> str:
@@ -350,7 +364,7 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
     """Long country label to short name, only where Wikidata itself lists the short form as an alias."""
     short: dict[str, str] = {}
     for b in payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]:
-        label = b["itemLabel"]["value"]
+        label = _label(b, "item")
         aliases = b["aliases"]["value"].split("|") if "aliases" in b else []
         for prefix in _LONG_PREFIXES:
             if label.startswith(prefix) and label[len(prefix) :] in aliases:
@@ -369,13 +383,13 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
             item = _qid(b["item"]["value"])
-            name = b["itemLabel"]["value"]
+            name = _label(b, "item")
             country_id = _qid(b["country"]["value"])
-            country = b["countryLabel"]["value"]
+            country = _label(b, "country")
             if country_id == UK or item == UK:
                 continue
-            if re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
-                continue  # no English label: Wikidata returns the bare Q-number
+            if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
+                continue  # no English or mul label (Wikidata may return the bare Q-number)
             raw = b["aliases"]["value"] if "aliases" in b else ""
             if name in short and kind == "country":
                 raw += "|" + name  # the long name stays findable as an alias
@@ -416,7 +430,7 @@ def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
     elsewhere = {_qid(b["item"]["value"]) for b in rows if _qid(b["country"]["value"]) != UK} | set(NOT_UK)
     names: set[str] = set()
     for b in rows:
-        name = b["itemLabel"]["value"]
+        name = _label(b, "item")
         item = _qid(b["item"]["value"])
         if _qid(b["country"]["value"]) == UK and item != UK and item not in elsewhere and not re.fullmatch(r"Q\d+", name):
             names.add(name)

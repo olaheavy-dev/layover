@@ -55,7 +55,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 140 | #263 | Source labels say "data released" for a data file's download date | Build 3 | `noticed` in #239's pre-push review; the currency source already does it |
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 142 | #267 | "Middle of the month" in TimeDifference has no check; one bad stored widget fails the whole trip | Build 3 | `noticed` in #114's re-review; part 2 is a product choice for the owner or the step 3 plan |
-| 144 | #270 | Wikidata is replacing English labels with "mul" labels, so a full place-list refresh drops Angola | Build 3 | `noticed` in #240; needs the owner's decision under 0020 |
+| 144 | #270 | Wikidata is replacing English labels with "mul" labels, so a full place-list refresh drops Angola | Build 3 | `noticed` in #240; the owner chose "Accept 'mul' as a fallback" (11 Dec 2026) (code: this PR; refresh: next PR) |
 | 145 | #271 | A redaction timing test failed once on main's CI (84x at 16x the size) | Build 3 | `noticed` in #269's review; did not repeat on the next run; `template-candidate` |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 147 | #276 | Two small widget error-state gaps: hotel list link indent, web results error has no source label | Build 3 | `noticed` in #203's visual review; part 2 may be a copy and product choice |
