@@ -152,7 +152,13 @@ describe("TransportRoute", () => {
       <TransportRoute
         widget={{
           ...base,
-          sources: [{ status: "cached", source: "TfL Unified API (Journey Planner)" }],
+          sources: [
+            {
+              status: "cached",
+              source: "TfL Unified API (Journey Planner)",
+              date_kind: "released" as const,
+            },
+          ],
         }}
       />,
     );
@@ -187,8 +193,12 @@ describe("TransportRoute", () => {
         widget={{
           ...base,
           sources: [
-            { status: "live", source: "TfL Unified API (Journey Planner)" },
-            { status: "cached", source: "TfL stop data" },
+            {
+              status: "live",
+              source: "TfL Unified API (Journey Planner)",
+              date_kind: "released" as const,
+            },
+            { status: "cached", source: "TfL stop data", date_kind: "released" as const },
           ],
         }}
       />,

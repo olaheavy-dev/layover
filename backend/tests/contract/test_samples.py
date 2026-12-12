@@ -228,3 +228,30 @@ def test_money_pounds_only_sample_is_the_recorded_united_kingdom() -> None:
     assert money.to_currency == recorded.code  # type: ignore[union-attr]
     assert money.rate is None  # type: ignore[union-attr]
     assert money.conversion is None  # type: ignore[union-attr]
+
+
+def _all_labels() -> list[dict[str, Any]]:
+    """Every source label (a dict with `status` and `source`) in every sample file."""
+    found: list[dict[str, Any]] = []
+    for path in sorted(ROOT.rglob("*.json")):
+        for value in _walk(json.loads(path.read_text("utf-8"))):
+            if isinstance(value, dict) and "status" in value and "source" in value:
+                found.append(value)
+    return found
+
+
+def test_data_file_labels_say_downloaded() -> None:
+    """OurAirports and Wikidata files are downloaded by Layover, so their dates are download days.
+
+    Working: Layover downloads the OurAirports and Wikidata files (backend/src/app/data/*.json,
+    each "source.downloaded"), so a sample label for them with a `data_date` is "downloaded".
+    A rate from Frankfurter carries the publisher's own date, so it stays "released" (the default).
+    Source: decision 0011 rule 2 and issue #263.
+    """
+    labels = [lb for lb in _all_labels() if lb["source"] in {"OurAirports", "Wikidata"}]
+    dated = [lb for lb in labels if "data_date" in lb]
+    assert dated
+    assert all(lb.get("date_kind") == "downloaded" for lb in dated)
+    rates = [lb for lb in _all_labels() if lb["source"] == "Frankfurter" and "data_date" in lb]
+    assert rates
+    assert all(lb.get("date_kind", "released") == "released" for lb in rates)
