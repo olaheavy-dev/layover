@@ -26,7 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#270a** (`[144]`, fix/places-mul-label, in review when pushed): `tools/refresh_places.py` uses an item's English label, and otherwise its `mul` label (the owner chose "Accept 'mul' as a fallback" on 11 Dec 2026). Code only: `places.json` is unchanged. Checked on 12 Dec 2026 against the query service: Angola's query rows give 139 entries plus the country, as before. The full refresh that brings Angola back is #270b, its own PR next.
+- **#270b** (`[144]`, chore/places-refresh, in review when pushed): the full refresh of `places.json` on 12 Dec 2026, data only (the code was #270a, merged as #279). The query took 17 min 34 s. 37,415 entries (was 37,115): 321 added, 21 dropped, 23 renamed, no position lost, file 2.77 MB of the 3 MB limit; Angola keeps its 140 entries (`backend/tests/data/test_places.py::test_angola_is_back`). The drop and position guards did not stop the run. The report is [places-refresh-2026-12-12.md](places-refresh-2026-12-12.md). Two things to decide: Wikidata now lists Sfax under France as well as Tunisia, and the `mul` fallback refuses names with Ł, ð or œ (it lost Łowicz); both are suggested follow-up issues.
 - **The batch E plan** merged as #278 on 12 Dec 2026: the owner's 11 Dec decisions first (#263, #270 a and b, #276, #267), then #80 and #179, under the same run rules as rounds 3 to 6. Rounds 3 to 6 are all merged: #262, #264, #265, #268, #273, #274, #277, plus #272.
 - **#203** (widget errors no longer show a "Try again" that did nothing) merged as #277 on 12 Dec 2026. The real retry is #275.
 - **#269** (the widget gallery screenshots allow 4 pixels of difference) merged as #272 on 11 Dec 2026.
