@@ -260,10 +260,16 @@ def _qid(uri: str) -> str:
 
 
 def _label(b: dict[str, Any], var: str) -> str:
-    """The English label of ?item or ?country, else its "mul" label (#270), else "" (the item is then dropped)."""
-    for key in (f"{var}Label", f"{var}Mul"):
-        if key in b and b[key]["value"]:
-            return b[key]["value"]
+    """The English label of ?item or ?country, else its "mul" label (#270), else "" (the item is then dropped).
+
+    A "mul" label is used only in Latin script, the test aliases pass (`_useful_alias`): 0019 keeps names
+    a UK traveller could type."""
+    english = b.get(f"{var}Label", {}).get("value", "")
+    if english:
+        return english
+    mul = b.get(f"{var}Mul", {}).get("value", "")
+    if mul and all(c.isascii() for c in _fold(mul) if c.isalpha()):
+        return mul
     return ""
 
 
@@ -422,7 +428,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
 
 
 def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
-    """English labels and aliases of United Kingdom regions and settlements: never places, only names to ask about."""
+    """English (or Latin-script "mul") labels and aliases of United Kingdom regions and settlements: never places, only names to ask about."""
     rows = [b for q in ("regions", "settlements") for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]]
     # A place reached under another country too is not a UK name: for example Saint Helier, reached under the UK
     # (P17/P17) as well as under Jersey, is a Jersey place. The rule is by item: a UK place that Wikidata also
@@ -432,7 +438,7 @@ def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
     for b in rows:
         name = _label(b, "item")
         item = _qid(b["item"]["value"])
-        if _qid(b["country"]["value"]) == UK and item != UK and item not in elsewhere and not re.fullmatch(r"Q\d+", name):
+        if name and _qid(b["country"]["value"]) == UK and item != UK and item not in elsewhere and not re.fullmatch(r"Q\d+", name):
             names.add(name)
             # The alias filter is the one used for every other place, so "Londonderry" (Derry) is kept.
             raw = b["aliases"]["value"] if "aliases" in b else ""

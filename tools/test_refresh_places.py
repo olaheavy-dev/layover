@@ -154,6 +154,14 @@ class Parse(unittest.TestCase):
         found = r.parse_results(payloads(countries=[both]))
         self.assertEqual([(p["name"], p["country"]) for p in found], [("Portugal", "Portugal")])
 
+    def test_a_mul_label_not_in_latin_script_is_not_used(self) -> None:
+        """A "mul" name a UK traveller cannot type is not used (0019: names a UK traveller could type;
+        the same Latin-script test as for aliases). Pre-push review of #270a."""
+        self.assertEqual(r._label({"itemMul": {"value": "Ελλάδα"}}, "item"), "")
+        self.assertEqual(r._label({"itemMul": {"value": "Angola"}}, "item"), "Angola")
+        # An English label is used as it comes, as before.
+        self.assertEqual(r._label({"itemLabel": {"value": "Greece"}, "itemMul": {"value": "Ελλάδα"}}, "item"), "Greece")
+
     def test_an_item_with_neither_label_is_still_dropped(self) -> None:
         bare = b("Q9", "", "Q45", "Portugal", population="20000")
         del bare["itemLabel"]
@@ -165,6 +173,12 @@ class Parse(unittest.TestCase):
             with self.subTest(query=name):
                 self.assertIn('FILTER(LANG(?itemMul) = "mul")', query)
                 self.assertIn('FILTER(LANG(?countryMul) = "mul")', query)
+                # The fallback only works if each query keeps an item with either label, and groups by both.
+                self.assertIn("BOUND(?itemLabel) || BOUND(?itemMul)", query)
+                self.assertIn("BOUND(?countryLabel) || BOUND(?countryMul)", query)
+                group_by = query[query.index("GROUP BY"):]
+                for var in ("?itemMul", "?countryMul"):
+                    self.assertIn(var, group_by)
 
     def test_alias_equal_to_the_name_is_dropped(self) -> None:
         found = r.parse_results(payloads(countries=[b("Q45", "Portugal", "Q45", "Portugal", aliases="Portugal|Portuguese Republic")]))
