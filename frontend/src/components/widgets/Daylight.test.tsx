@@ -77,12 +77,12 @@ describe("Daylight", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Daylight");
   });
 
-  it("error: what could not be checked, no times, Try again", async () => {
+  it("error: what could not be checked, no times", async () => {
     const { container } = render(<Daylight widget={await sampleOf("daylight", "error")} />);
     expect(
       screen.getByText("Layover could not check sunrise and sunset just now. No times are shown."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\d{2}:\d{2}/);
   });

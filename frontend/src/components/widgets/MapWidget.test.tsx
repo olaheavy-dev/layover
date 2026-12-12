@@ -75,7 +75,7 @@ describe("MapWidget", () => {
     );
     expect(items).toHaveLength(2);
     expect(items[1]).toHaveTextContent("Sample Hotel Alfama");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
   });
 

@@ -117,12 +117,12 @@ describe("Money", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Money");
   });
 
-  it("error: what could not be checked, no rate, Try again", async () => {
+  it("error: what could not be checked, no rate", async () => {
     const { container } = render(<Money widget={await sampleOf("money", "error")} />);
     expect(
       screen.getByText("Layover could not check the exchange rate just now. No rate is shown."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/=/);
   });

@@ -79,7 +79,7 @@ describe("FareList", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`Loading ${TITLE}`);
   });
 
-  it("error: Unavailable, what failed, the search link, Try again, and no fare", async () => {
+  it("error: Unavailable, what failed, the search link, and no fare", async () => {
     const { container } = render(<FareList widget={await sampleOf("fare_list", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("FareList", () => {
       "href",
       "https://www.aviasales.com/",
     );
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(container.textContent).not.toMatch(/£/);
   });

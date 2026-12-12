@@ -113,14 +113,19 @@ describe("ComparisonTable", () => {
     expect(lisbonCard.queryByText(/no figure for this yet/)).toBeNull();
   });
 
-  it("error: the failed card says Unavailable with Try again and no figure; the others stay", async () => {
+  it("no Try again in a widget error", async () => {
+    render(<ComparisonTable widget={await sampleOf("comparison_table", "error")} />);
+    expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+  });
+
+  it("error: the failed card says Unavailable and no figure; the others stay", async () => {
     render(<ComparisonTable widget={await sampleOf("comparison_table", "error")} />);
     const valletta = within(card("Valletta"));
     expect(valletta.getByText("Unavailable")).toBeInTheDocument();
     expect(
       valletta.getByText(/Layover could not check fares, costs or weather for Valletta just now/),
     ).toBeInTheDocument();
-    expect(valletta.getByRole("button", { name: "Try again for Valletta" })).toBeInTheDocument();
+    expect(valletta.queryByRole("button", { name: /Try again/ })).toBeNull();
     expect(valletta.queryByText(/£/)).not.toBeInTheDocument();
     expect(within(card("Lisbon")).getByText("£192")).toBeInTheDocument();
     expect(within(card("Valencia")).getByText("£168")).toBeInTheDocument();

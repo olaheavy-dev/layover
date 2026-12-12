@@ -48,8 +48,8 @@ export function SharedTrip({ trip, asOf: given }: { trip: Trip; asOf?: Date | st
         (chip) => includeBudget || (chip.key !== "adults" && chip.key !== "budget"),
       )
     : [];
-  // A day that is empty or failed offers an action ("Look in a wider area", "Try again"), which a
-  // read-only copy cannot have, so the copy leaves it out.
+  // A day that is empty offers an action ("Look in a wider area"), which a read-only copy cannot
+  // have, so the copy leaves it out; a failed day is left out too, as it has nothing to show.
   const days = trip.days.filter((day) => day.state !== "empty" && day.state !== "error");
   const comparison = trip.comparison;
   const places = comparison?.cards?.map((card) => card.place) ?? [];

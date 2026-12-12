@@ -150,7 +150,7 @@ describe("BookingApproval", () => {
     );
   });
 
-  it("error: Unavailable, what failed, Try again and no price", async () => {
+  it("error: Unavailable, what failed and no price", async () => {
     const { container } = render(
       <BookingApproval widget={await sampleOf("booking_approval", "error")} />,
     );
@@ -158,8 +158,13 @@ describe("BookingApproval", () => {
     expect(
       screen.getByText("Layover could not reach the Duffel sandbox just now. Nothing was ordered."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(container.textContent).not.toMatch(/£/);
+  });
+
+  it("no Try again in a widget error", async () => {
+    render(<BookingApproval widget={await sampleOf("booking_approval", "error")} />);
+    expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 
   it("error: the alert wraps only the message, not the source label or button", async () => {

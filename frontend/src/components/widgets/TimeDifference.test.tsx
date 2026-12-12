@@ -79,7 +79,7 @@ describe("TimeDifference", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Time in Lisbon");
   });
 
-  it("error: Unavailable, what failed, Try again, and no difference", async () => {
+  it("error: Unavailable, what failed, and no difference", async () => {
     render(<TimeDifference widget={await sampleOf("time_difference", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe("TimeDifference", () => {
         "Layover could not read the time zone data just now. No time difference is shown.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByText(/ahead|behind|Same time/)).toBeNull();
   });
 

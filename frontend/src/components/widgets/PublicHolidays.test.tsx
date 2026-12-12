@@ -53,7 +53,7 @@ describe("PublicHolidays", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`Loading ${TITLE}`);
   });
 
-  it("error: Unavailable, what failed, that it does not mean none, Try again, no holidays", async () => {
+  it("error: Unavailable, what failed, that it does not mean none, no holidays", async () => {
     render(<PublicHolidays widget={await sampleOf("public_holidays", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe("PublicHolidays", () => {
         "Layover could not work out the public holidays for Portugal just now. No holidays are shown. That does not mean there are none.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.getByText("Portugal, May 2027")).toBeInTheDocument();
   });

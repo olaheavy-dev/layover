@@ -14,8 +14,13 @@ describe("ErrorNote", () => {
     expect(alert).toHaveTextContent("UnavailableLayover could not check this just now.");
     expect(within(alert).queryByRole("button")).toBeNull();
     expect(within(alert).queryByRole("link")).toBeNull();
-    // The link and the button are still on the page, outside the alert.
+    // The link is still on the page, outside the alert.
     expect(screen.getByRole("link", { name: "Search elsewhere" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("no Try again in a widget error", () => {
+    render(<ErrorNote message="Layover could not check this just now." />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

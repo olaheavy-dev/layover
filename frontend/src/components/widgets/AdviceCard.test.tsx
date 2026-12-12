@@ -52,7 +52,7 @@ describe("AdviceCard", () => {
     expect(container.textContent?.toLowerCase()).not.toMatch(/\bsafe/);
   });
 
-  it("error: the link still shows, no date, Try again", async () => {
+  it("error: the link still shows, no date", async () => {
     render(<AdviceCard widget={await sampleOf("advice_card", "error")} />);
     expect(
       screen.getByText("Layover could not read it just now. The FCDO page is still there."),
@@ -62,7 +62,7 @@ describe("AdviceCard", () => {
       "https://www.gov.uk/foreign-travel-advice/portugal",
     );
     expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
   });
 
