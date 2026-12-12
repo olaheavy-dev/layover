@@ -15,8 +15,9 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2]
 
 
-def collect(*args: str, record_agents: bool = False) -> tuple[list[str], str]:
-    """The test ids pytest collects for these arguments, and its whole output."""
+def collect(*args: str, record_agents: bool = False, exit_code: int = 0) -> tuple[list[str], str]:
+    """The test ids pytest collects for these arguments, and its whole output. Pytest must end
+    with `exit_code` (5 when every test is deselected), so a collection error never passes."""
     env = {k: v for k, v in os.environ.items() if k != "RECORD_AGENTS"}
     if record_agents:
         env["RECORD_AGENTS"] = "1"
@@ -28,12 +29,14 @@ def collect(*args: str, record_agents: bool = False) -> tuple[list[str], str]:
         text=True,
         check=False,
     )
+    output = run.stdout + run.stderr
+    assert run.returncode == exit_code, output
     ids = [line for line in run.stdout.splitlines() if "::" in line]
-    return ids, run.stdout + run.stderr
+    return ids, output
 
 
 def test_record_llm_deselects_the_agents_tests() -> None:
-    ids, output = collect("tests/agents", "--record-mode=rewrite")
+    ids, output = collect("tests/agents", "--record-mode=rewrite", exit_code=5)
     assert [i for i in ids if i.startswith("tests/agents/test_brief.py")] == []
     # Deselected, not skipped: pytest's summary names them, and no test is left to run.
     assert "deselected" in output
