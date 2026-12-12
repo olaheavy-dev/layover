@@ -26,6 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+- **The batch E plan** (branch `docs/batch-e-plan`, this PR): the owner's 11 Dec decisions first (#263, #270 a and b, #276, #267), then #80 and #179, under the same run rules as rounds 3 to 6. Rounds 3 to 6 are all merged: #262, #264, #265, #268, #273, #274, #277, plus #272.
 - **#203** (`[108]`, fix/widget-try-again, in review when pushed): the "Try again" button is removed from every widget error state (`ErrorNote`, the booking approval, the failed Compare card), because a resend replays the saved reply and so could not re-run anything. The owner chose "Remove now, plan retry (Recommended)" on 11 Dec 2026; the real retry is #275. The chat's own "Try again" for a failed run is unchanged.
 - **#269** (the widget gallery screenshots allow 4 pixels of difference) merged as #272 on 11 Dec 2026.
 - **#251** merged as #259 on 11 Dec 2026 (owner merge): `make check-fast` runs the tests, and the stop hook runs `make check-quick` from the repository root. The "Project reply" is on #251 and infra#206; the template upstream is #258.
