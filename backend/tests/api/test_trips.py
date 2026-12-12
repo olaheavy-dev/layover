@@ -83,6 +83,32 @@ async def test_an_unknown_kind_becomes_unloadable(
     assert widget["original_kind"] == "a_retired_kind"
 
 
+@pytest.mark.parametrize(
+    "stored",
+    [
+        "not a widget",
+        ["a", "list"],
+        {"kind": 7, "state": "filled", "sources": []},
+        {"state": "filled", "sources": []},
+        {"kind": "x" * 10_000, "state": "filled", "sources": []},
+        {"kind": "<b>Lisbon</b>\nnext line", "state": "filled", "sources": []},
+    ],
+)
+async def test_an_odd_stored_item_becomes_unloadable_with_kind_unknown(
+    db_client: httpx.AsyncClient, db_session: AsyncSession, stored: Any
+) -> None:
+    """Not a dict, no kind, a kind that is not text, or not a short snake_case name: the trip
+    still loads, and neither the API nor the log echoes the stored text."""
+    trip_id = await _trip_with(db_session, [stored])
+    with capture_logs() as logs:
+        response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    [widget] = response.json()["messages"][0]["widgets"]
+    assert (widget["kind"], widget["original_kind"]) == ("unloadable", "unknown")
+    [entry] = [e for e in logs if e["event"] == "stored_widget_unloadable"]
+    assert entry["original_kind"] == "unknown"
+
+
 async def test_an_unloadable_widget_is_logged_without_trip_content(
     db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:

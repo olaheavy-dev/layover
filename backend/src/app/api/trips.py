@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -42,7 +43,12 @@ class WorkingTrip(BaseModel):
     departure: Departure | None
 
 
-def _read_widget(stored: dict[str, Any]) -> Widget:
+# A stored kind as the API may echo and log it: a short snake_case name, as every kind is. Anything
+# else (not text, too long, odd characters) is logged and returned as "unknown".
+_KIND_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+
+
+def _read_widget(stored: Any) -> Widget:
     """One stored widget as today's contract reads it (the store has already upgraded old web
     results). One that no longer validates, saved under an older shape or of a kind that no longer
     exists, comes back as `unloadable`, so the rest of the trip still loads (#267). Nothing is
@@ -51,8 +57,8 @@ def _read_widget(stored: dict[str, Any]) -> Widget:
     try:
         return _WIDGET.validate_python(stored)
     except ValidationError as error:
-        kind = stored.get("kind")
-        original_kind = kind if isinstance(kind, str) else "unknown"
+        kind = stored.get("kind") if isinstance(stored, dict) else None
+        original_kind = kind if isinstance(kind, str) and _KIND_NAME.fullmatch(kind) else "unknown"
         log.warning(
             "stored_widget_unloadable", original_kind=original_kind, error=type(error).__name__
         )
