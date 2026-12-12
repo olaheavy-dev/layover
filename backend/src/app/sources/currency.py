@@ -52,5 +52,6 @@ def currency_for(country_qid: str) -> CountryCurrency | None:
             source=source["name"],
             source_url=source["page"],
             data_date=date.fromisoformat(source["downloaded"]),
+            date_kind="downloaded",
         ),
     )

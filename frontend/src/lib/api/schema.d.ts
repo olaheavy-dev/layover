@@ -948,6 +948,12 @@ export interface components {
             captured_at?: string | null;
             /** Data Date */
             data_date?: string | null;
+            /**
+             * Date Kind
+             * @default released
+             * @enum {string}
+             */
+            date_kind: "downloaded" | "released";
         };
         /** Stop */
         Stop: {

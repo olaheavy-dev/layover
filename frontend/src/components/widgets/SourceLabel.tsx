@@ -27,8 +27,13 @@ function cachedText(label: Label, now: Date): string {
     if (days === 0) return "Cached, less than a day old";
     return `Cached, ${days} ${days === 1 ? "day" : "days"} old`;
   }
-  const released = label.data_date ? shortDate(label.data_date.slice(0, 10)) : null;
-  if (released) return `Cached, data released ${released}`;
+  // A data file Layover downloaded says "downloaded"; a publisher's own date says "released".
+  const date = label.data_date ? shortDate(label.data_date.slice(0, 10)) : null;
+  if (date) {
+    return label.date_kind === "downloaded"
+      ? `Cached, downloaded ${date}`
+      : `Cached, data released ${date}`;
+  }
   return "Cached, age not known";
 }
 

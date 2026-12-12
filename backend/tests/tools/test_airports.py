@@ -11,7 +11,15 @@ from typing import Any
 
 import pytest
 
-from app.tools.airports import Choose, Found, NoMatch, NotUK, find_departure, group_value
+from app.tools.airports import (
+    Choose,
+    Found,
+    NoMatch,
+    NotUK,
+    find_departure,
+    group_value,
+    source_labels,
+)
 
 DATA_FILE = Path(__file__).parents[2] / "src" / "app" / "data" / "uk_airports.json"
 
@@ -137,3 +145,20 @@ def test_several_airports_with_no_group_are_a_plain_choice(data: dict[str, Any])
                 assert all(o.kind == "airport" for o in result.options)
                 return
     pytest.skip("the file has no word shared by two ungrouped airports")
+
+
+def test_airport_labels_say_downloaded(data: dict[str, Any]) -> None:
+    """The airport file's labels carry the day Layover downloaded each source, as "downloaded".
+
+    Working: `uk_airports.json` records `airports_source.downloaded` (OurAirports) and
+    `city_groups_source.downloaded` (Wikidata); both are download days, not a publisher's release
+    date, so each label's `date_kind` is "downloaded" and its `data_date` is that recorded day.
+    Source: backend/src/app/data/uk_airports.json (`airports_source`, `city_groups_source`), #263.
+    """
+    labels = source_labels(with_groups=True)
+    assert [label.source for label in labels] == ["OurAirports", "Wikidata"]
+    assert all(label.date_kind == "downloaded" for label in labels)
+    assert [str(label.data_date) for label in labels] == [
+        data["airports_source"]["downloaded"],
+        data["city_groups_source"]["downloaded"],
+    ]

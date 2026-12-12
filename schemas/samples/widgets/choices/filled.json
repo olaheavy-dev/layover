@@ -80,7 +80,8 @@
       "source": "OurAirports",
       "source_url": "https://ourairports.com/data/",
       "captured_at": "2026-11-15T09:00:00Z",
-      "data_date": "2026-11-15"
+      "data_date": "2026-11-15",
+      "date_kind": "downloaded"
     }
   ]
 }

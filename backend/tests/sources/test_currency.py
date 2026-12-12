@@ -39,6 +39,7 @@ def test_portugal_uses_the_euro() -> None:
     assert found.source.status == "cached"
     assert found.source.source == "Wikidata"
     assert found.source.data_date == DOWNLOADED
+    assert found.source.date_kind == "downloaded"  # the date is the file's download day (#263)
 
 
 def test_united_kingdom_uses_pounds() -> None:

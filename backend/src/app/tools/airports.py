@@ -152,6 +152,7 @@ def _label(source: dict[str, Any]) -> SourceLabel:
         source=source["name"],
         source_url=source["page"],
         data_date=source["downloaded"],
+        date_kind="downloaded",
     )
 
 
