@@ -164,10 +164,12 @@ describe("BookingApproval", () => {
 
   it("no Try again in a widget error", async () => {
     render(<BookingApproval widget={await sampleOf("booking_approval", "error")} />);
+    // The error state did render: "Unavailable" shows, and still there is no Try again.
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 
-  it("error: the alert wraps only the message, not the source label or button", async () => {
+  it("error: the alert wraps only the message, not the source label", async () => {
     const widget = await sampleOf("booking_approval", "error");
     render(<BookingApproval widget={widget} />);
     const alert = screen.getByRole("alert");

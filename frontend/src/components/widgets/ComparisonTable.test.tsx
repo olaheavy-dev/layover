@@ -115,6 +115,8 @@ describe("ComparisonTable", () => {
 
   it("no Try again in a widget error", async () => {
     render(<ComparisonTable widget={await sampleOf("comparison_table", "error")} />);
+    // The error state did render: "Unavailable" shows, and still there is no Try again.
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 

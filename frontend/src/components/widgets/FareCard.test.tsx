@@ -57,10 +57,12 @@ describe("FareCard", () => {
 
   it("no Try again in a widget error", async () => {
     render(<FareCard widget={await sampleOf("fare_card", "error")} />);
+    // The error state did render: "Unavailable" shows, and still there is no Try again.
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 
-  it("error: the alert wraps only the message, not the source label, link or button", async () => {
+  it("error: the alert wraps only the message, not the source label or link", async () => {
     const widget = await sampleOf("fare_card", "error");
     render(<FareCard widget={widget} />);
     const alert = screen.getByRole("alert");
