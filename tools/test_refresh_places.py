@@ -6,6 +6,7 @@ Run with: make check-design (it runs every tools/test_*.py).
 from __future__ import annotations
 
 import contextlib
+import importlib
 import http.client
 import io
 import json
@@ -163,6 +164,17 @@ class Parse(unittest.TestCase):
         self.assertEqual(r._fold("Łowicz"), "lowicz")
         # Greek is still not Latin.
         self.assertEqual(r._label({"itemMul": {"value": "Ελλάδα"}}, "item"), "")
+
+    def test_the_letter_table_matches_the_backends(self) -> None:
+        """The refresh folds the same letters as the backend's place matching (#280 review): a letter folded in
+        one and not the other would let the refresh drop an alias the backend then can't match."""
+        backend_src = Path(__file__).resolve().parent.parent / "backend" / "src"
+        sys.path.insert(0, str(backend_src))
+        try:
+            folding = importlib.import_module("app.tools.folding")
+        finally:
+            sys.path.remove(str(backend_src))
+        self.assertEqual(r._LATIN_WITHOUT_DECOMPOSITION, folding._FOLD)
 
     def test_a_mul_label_not_in_latin_script_is_not_used(self) -> None:
         """A "mul" name a UK traveller cannot type is not used (0019: names a UK traveller could type;

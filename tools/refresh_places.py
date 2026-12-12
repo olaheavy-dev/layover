@@ -274,11 +274,13 @@ def _label(b: dict[str, Any], var: str) -> str:
 
 
 # Latin letters that Unicode NFKD does not fold, mapped to their usual ASCII forms (#280): without this, a
-# Latin-script name such as Łowicz or Hafnarfjörður failed the Latin-script test.
+# Latin-script name such as Łowicz or Hafnarfjörður failed the Latin-script test. It must stay the same as
+# the backend's table (`_FOLD` in backend/src/app/tools/folding.py), which matches what travellers type:
+# otherwise the refresh could drop an alias as a duplicate that the backend would not match.
+# tools/test_refresh_places.py checks that the two tables are equal.
 _LATIN_WITHOUT_DECOMPOSITION = str.maketrans({
     "Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "Ð": "D", "ð": "d", "Ø": "O", "ø": "o",
     "Æ": "AE", "æ": "ae", "Œ": "OE", "œ": "oe", "ß": "ss", "Þ": "Th", "þ": "th", "ı": "i",
-    "Ħ": "H", "ħ": "h",
 })
 
 
@@ -308,8 +310,8 @@ GENERIC_ALIASES = frozenset(
 
 def _search_fold(text: str) -> str:
     """Close to `app.tools.folding.fold`, which this script can't import: no accents, lower case, and every run
-    of non-word characters is one space. It leaves out `fold`'s letter table (ø, đ, æ, œ, þ), its apostrophe table
-    and its removal of invisible characters. Those can only make this count fewer characters, so the refresh never
+    of non-word characters is one space. It uses the same letter table as `fold` (`_LATIN_WITHOUT_DECOMPOSITION`),
+    but leaves out its apostrophe table and its removal of invisible characters. Those can only make this count fewer characters, so the refresh never
     keeps an alias that the backend's committed-file test (which uses the real `fold`) rejects."""
     return " ".join(re.sub(r"[\W_]+", " ", _fold(text)).split())
 
