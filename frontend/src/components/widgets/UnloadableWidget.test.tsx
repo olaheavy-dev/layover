@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 
 import { sampleOf, sampleStates } from "./testing";
-import { UnloadableWidget } from "./UnloadableWidget";
+import { TITLES, UnloadableWidget } from "./UnloadableWidget";
+import { Widget } from "./Widget";
 
 // Source: schemas/samples/widgets/unloadable, and the owner's wording for #267 (decision of
 // 12 Dec 2026, "Show that widget's error").
@@ -33,4 +34,13 @@ describe("UnloadableWidget", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByText(/try again/i)).toBeNull();
   });
+
+  it.each(Object.entries(TITLES))(
+    "titles a %s card as that widget titles its own filled sample",
+    async (kind, title) => {
+      const widget = await sampleOf(kind as never, "filled");
+      render(<Widget widget={widget} />);
+      expect(screen.getAllByRole("heading")[0]?.textContent).toBe(title);
+    },
+  );
 });

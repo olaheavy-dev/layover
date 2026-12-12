@@ -10,8 +10,9 @@ const LINE = "Layover could not show this part of your trip. The rest is unchang
 
 // The titles the widgets with a fixed title use, so a card that cannot load keeps its place's name.
 // A kind whose title depends on its content (a place, a day) is not here: it takes the fallback,
-// as does a kind that no longer exists. The stored kind is never shown as it is.
-const TITLES: Record<string, string> = {
+// as does a kind that no longer exists. The stored kind is never shown as it is. A test checks each
+// title against the widget's own rendered title, so the two cannot drift apart.
+export const TITLES: Record<string, string> = {
   brief_summary: "Your brief",
   comparison_table: "Compare places",
   fare_card: "Flights",
