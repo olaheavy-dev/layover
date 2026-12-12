@@ -130,6 +130,56 @@ class Parse(unittest.TestCase):
         found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[b("Q9", "Q9", "Q45", "Portugal", population="20000")]))
         self.assertEqual([p["name"] for p in found], ["Portugal"])
 
+    def test_an_item_with_only_a_mul_label_is_kept_by_that_name(self) -> None:
+        # Recorded shape: Wikidata EntityData for Angola (Q916), read on 12 Dec 2026, has no "en" label and the "mul"
+        # label "Angola". The query returns the mul label as itemMul and countryMul when there is no English one.
+        angola = b("Q916", "", "Q916", "")
+        for key in ("itemLabel", "countryLabel"):
+            del angola[key]
+        angola["itemMul"] = {"type": "literal", "value": "Angola"}
+        angola["countryMul"] = {"type": "literal", "value": "Angola"}
+        luanda = b("Q3897", "Luanda", "Q916", "", population="2000000")
+        del luanda["countryLabel"]
+        luanda["countryMul"] = {"type": "literal", "value": "Angola"}
+        found = r.parse_results(payloads(countries=[angola], settlements=[luanda]))
+        self.assertEqual(
+            [(p["id"], p["name"], p["country"], p["kind"]) for p in found],
+            [("Q916", "Angola", "Angola", "country"), ("Q3897", "Luanda", "Angola", "place")],
+        )
+
+    def test_an_english_label_wins_over_mul(self) -> None:
+        both = b("Q45", "Portugal", "Q45", "Portugal")
+        both["itemMul"] = {"type": "literal", "value": "Portugal (mul)"}
+        both["countryMul"] = {"type": "literal", "value": "Portugal (mul)"}
+        found = r.parse_results(payloads(countries=[both]))
+        self.assertEqual([(p["name"], p["country"]) for p in found], [("Portugal", "Portugal")])
+
+    def test_a_mul_label_not_in_latin_script_is_not_used(self) -> None:
+        """A "mul" name a UK traveller cannot type is not used (0019: names a UK traveller could type;
+        the same Latin-script test as for aliases). Pre-push review of #270a."""
+        self.assertEqual(r._label({"itemMul": {"value": "Ελλάδα"}}, "item"), "")
+        self.assertEqual(r._label({"itemMul": {"value": "Angola"}}, "item"), "Angola")
+        # An English label is used as it comes, as before.
+        self.assertEqual(r._label({"itemLabel": {"value": "Greece"}, "itemMul": {"value": "Ελλάδα"}}, "item"), "Greece")
+
+    def test_an_item_with_neither_label_is_still_dropped(self) -> None:
+        bare = b("Q9", "", "Q45", "Portugal", population="20000")
+        del bare["itemLabel"]
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[bare]))
+        self.assertEqual([p["name"] for p in found], ["Portugal"])
+
+    def test_the_queries_ask_for_the_mul_label_as_a_fallback(self) -> None:
+        for name, query in {**r.build_queries(), **{"t-" + k: v for k, v in r.build_territory_queries().items()}}.items():
+            with self.subTest(query=name):
+                self.assertIn('FILTER(LANG(?itemMul) = "mul")', query)
+                self.assertIn('FILTER(LANG(?countryMul) = "mul")', query)
+                # The fallback only works if each query keeps an item with either label, and groups by both.
+                self.assertIn("BOUND(?itemLabel) || BOUND(?itemMul)", query)
+                self.assertIn("BOUND(?countryLabel) || BOUND(?countryMul)", query)
+                group_by = query[query.index("GROUP BY"):]
+                for var in ("?itemMul", "?countryMul"):
+                    self.assertIn(var, group_by)
+
     def test_alias_equal_to_the_name_is_dropped(self) -> None:
         found = r.parse_results(payloads(countries=[b("Q45", "Portugal", "Q45", "Portugal", aliases="Portugal|Portuguese Republic")]))
         self.assertEqual(found[0]["aliases"], ["Portuguese Republic"])

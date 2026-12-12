@@ -116,6 +116,13 @@ describe("SourceLabel", () => {
     expect(screen.getByText("Cached, data released 4 Nov 2026")).toBeInTheDocument();
   });
 
+  it("a saved label without date_kind still says released", () => {
+    // An older saved trip has no date_kind: it reads as before (#263).
+    const label = { status: "cached", source: "S", data_date: "2026-11-04" } as unknown as Label;
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByText("Cached, data released 4 Nov 2026")).toBeInTheDocument();
+  });
+
   it("never invents an age when a cached label has neither", () => {
     render(
       <SourceLabel
@@ -235,7 +242,7 @@ describe("SourceLabel", () => {
     const label: Label = {
       status: "cached",
       source: "Wikidata",
-      date_kind: "released" as const,
+      date_kind: "downloaded" as const,
       source_url: "https://www.wikidata.org/wiki/Property:P38",
       data_date: "2026-12-09",
     };
