@@ -6,6 +6,7 @@ Run with: make check-design (it runs every tools/test_*.py).
 from __future__ import annotations
 
 import contextlib
+import importlib
 import http.client
 import io
 import json
@@ -153,6 +154,27 @@ class Parse(unittest.TestCase):
         both["countryMul"] = {"type": "literal", "value": "Portugal (mul)"}
         found = r.parse_results(payloads(countries=[both]))
         self.assertEqual([(p["name"], p["country"]) for p in found], [("Portugal", "Portugal")])
+
+    def test_latin_letters_without_a_decomposition_count_as_latin(self) -> None:
+        """Ł, ð, œ, ø, æ, ß and þ are Latin letters that Unicode NFKD does not fold (#280): Łowicz (Q109992),
+        whose Wikidata "mul" label is "Łowicz" (read 12 Dec 2026 in #270b), must be kept."""
+        for name in ("Łowicz", "Hafnarfjörður", "Plœmeur", "Tromsø", "Ærø", "Großbeeren", "Þingvellir"):
+            with self.subTest(name=name):
+                self.assertEqual(r._label({"itemMul": {"value": name}}, "item"), name)
+        self.assertEqual(r._fold("Łowicz"), "lowicz")
+        # Greek is still not Latin.
+        self.assertEqual(r._label({"itemMul": {"value": "Ελλάδα"}}, "item"), "")
+
+    def test_the_letter_table_matches_the_backends(self) -> None:
+        """The refresh folds the same letters as the backend's place matching (#280 review): a letter folded in
+        one and not the other would let the refresh drop an alias the backend then can't match."""
+        backend_src = Path(__file__).resolve().parent.parent / "backend" / "src"
+        sys.path.insert(0, str(backend_src))
+        try:
+            folding = importlib.import_module("app.tools.folding")
+        finally:
+            sys.path.remove(str(backend_src))
+        self.assertEqual(r._LATIN_WITHOUT_DECOMPOSITION, folding._FOLD)
 
     def test_a_mul_label_not_in_latin_script_is_not_used(self) -> None:
         """A "mul" name a UK traveller cannot type is not used (0019: names a UK traveller could type;

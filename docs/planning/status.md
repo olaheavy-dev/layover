@@ -26,7 +26,8 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#263** (`[140]`, fix/downloaded-wording, in review when pushed): `SourceLabel` gains `date_kind` (`"downloaded"` or `"released"`, default `"released"`, so saved trips read as before). The currency file, OurAirports and Wikidata labels (code and samples) set `"downloaded"`, and the website reads them as "Cached, downloaded 9 Dec 2026". An exchange rate's date stays "data released". The owner chose "'Cached, downloaded 9 Dec 2026' (Recommended)" on 11 Dec 2026. The new wording goes to the copy review.
+- **Issue #280** (`[148]` the Latin-script check; branch `fix/latin-letters`, this PR, #283): `tools/refresh_places.py` folds Latin letters that Unicode NFKD does not (Ł, Đ, ð, Ø, æ, œ, ß, þ, ı: the same table as the backend's matching), so a `mul` name such as Łowicz passes. #270b reruns the refresh after it.
+- **#263** (source labels for downloaded files say "downloaded") merged as #282 on 12 Dec 2026.
 - **#270a** (`[144]`) merged as #279 on 12 Dec 2026: `tools/refresh_places.py` uses an item's English label, and otherwise its `mul` label (code only). The full refresh is #270b, the next PR.
 - **The batch E plan** merged as #278 on 12 Dec 2026: the owner's 11 Dec decisions first (#263, #270 a and b, #276, #267), then #80 and #179, under the same run rules as rounds 3 to 6. Rounds 3 to 6 are all merged: #262, #264, #265, #268, #273, #274, #277, plus #272.
 - **#203** (widget errors no longer show a "Try again" that did nothing) merged as #277 on 12 Dec 2026. The real retry is #275.
