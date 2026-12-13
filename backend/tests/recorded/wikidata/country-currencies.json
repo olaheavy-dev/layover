@@ -1,6 +1,6 @@
 {
   "provider": "wikidata",
-  "captured_at": "2026-12-09",
+  "captured_at": "2026-12-13",
   "source": "https://query-next.wikidata.org/sparql",
   "request": {
     "method": "POST",
@@ -189,34 +189,6 @@
           "code": {
             "type": "literal",
             "value": "CSK"
-          },
-          "label": {
-            "type": "literal",
-            "value": "Czechoslovak koruna",
-            "xml:lang": "en"
-          },
-          "end": {
-            "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
-            "type": "literal",
-            "value": "1993-02-07T00:00:00Z"
-          },
-          "rank": {
-            "type": "uri",
-            "value": "http://wikiba.se/ontology#NormalRank"
-          }
-        },
-        {
-          "country": {
-            "type": "uri",
-            "value": "http://www.wikidata.org/entity/Q213"
-          },
-          "currency": {
-            "type": "uri",
-            "value": "http://www.wikidata.org/entity/Q103219993"
-          },
-          "code": {
-            "type": "literal",
-            "value": "200"
           },
           "label": {
             "type": "literal",
@@ -871,6 +843,11 @@
           }
         }
       ]
+    },
+    "meta": {
+      "query-time-ms": 43,
+      "result-size-total": 31,
+      "warnings": []
     }
   }
 }
