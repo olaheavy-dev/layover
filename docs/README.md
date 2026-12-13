@@ -40,6 +40,7 @@ Planned folder, added when its stage starts: `docs/architecture/` for system dia
 | [Ordered backlog](planning/backlog.md) | Every open issue in order, by stage milestone, and the stage gate | Current |
 | [Status](planning/status.md) | Open pull requests, next steps, blockers and the owner's to-dos; overwritten every session | Current |
 | [Data sources](references/data-sources.md) | Each outside source's access, terms, limits and when it was checked | Current |
+| [Discovery sources](references/discovery-sources.md) | Candidate sources for events, dining, and UK rail, coach and flights, with their terms (#292) | Record, 13 Dec 2026 |
 | [Third-party documentation](references/third-party.md) | Official documentation links, and pinned versions once dependencies exist | Current |
 | [TripMate review, 19 Nov 2026](reviews/2026-11-19-tripmate-reference-review.md) | Lessons from a public tutorial travel planner | Record |
 

@@ -53,7 +53,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 145 | #271 | A redaction timing test failed once on main's CI (84x at 16x the size) | Build 3 | `noticed` in #269's review; did not repeat on the next run; `template-candidate` |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
-| 155 | #294 | Design update: navigation and journeys for Explore, UK trips, events, dining and Near me | Build 3 | the owner chose 'Update before the map (Recommended)', 13 Dec 2026; before #166, #93, #241, #242 |
+| 155 | #294 | Design update: navigation and journeys for Explore, UK trips, events, dining and Near me | Build 3 | the owner chose "Update before the map (Recommended)", 13 Dec 2026; before #166, #93, #241, #242 |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
 | 150 | #284 | An eval runner test errors when it runs on its own | Build 3 | `noticed` in #270b's pre-push review; also on `main` |
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
