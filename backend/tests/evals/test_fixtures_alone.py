@@ -8,6 +8,7 @@ database and no network: the test it runs is a sync test that only writes a file
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,8 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2]
 SYNC_TEST = "test_a_report_is_written_in_place_when_nothing_is_there_to_keep"
 RUNNER = "tests/evals/test_runner.py"
+# Exactly one test passed: "11 passed" must not count.
+ONE_PASSED = re.compile(r"(?<!\d)1 passed")
 
 
 def run_pytest(*args: str) -> subprocess.CompletedProcess[str]:
@@ -32,10 +35,10 @@ def run_pytest(*args: str) -> subprocess.CompletedProcess[str]:
 def test_a_sync_eval_test_passes_when_run_alone() -> None:
     done = run_pytest(f"{RUNNER}::{SYNC_TEST}")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "1 passed" in done.stdout
+    assert ONE_PASSED.search(done.stdout), done.stdout
 
 
 def test_a_sync_eval_test_passes_when_picked_with_k() -> None:
     done = run_pytest(RUNNER, "-k", "in_place")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "1 passed" in done.stdout
+    assert ONE_PASSED.search(done.stdout), done.stdout
