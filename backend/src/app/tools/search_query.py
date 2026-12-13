@@ -14,6 +14,8 @@ Rules, in order: the topic, then how many places were asked, then the match.
   Wales"). UK places are entries like any other (decision 0023, 13 Dec 2026), so a UK-only name is
   searched and a name in the UK and abroad asks which country. The departure is not checked: a
   departure city the traveller asks about is searched like any place (owner: "Allow it").
+- With no country, "UK", "U.K.", "United Kingdom", "Britain" and "Great Britain" mean the UK
+  country entry: "UK" is also an alias of India's Uttarakhand, which must not win.
 - Within one country, an entry's own name beats another entry's alias. Matches in different
   countries are never ranked.
 - A name that several entries share, in more than one country, also asks which country; the
@@ -56,6 +58,14 @@ _UK_NATION_NAMES = frozenset(
         "Wales",
         "Northern Ireland",
     )
+)
+
+
+# The UK as a place with no country given (decision 0023): "UK" is an alias of India's
+# Uttarakhand, not of the UK entry, so these names go to the country entry directly. England,
+# Scotland and Wales are regions and match as regions.
+_UK_COUNTRY_NAMES = frozenset(
+    fold(name) for name in ("United Kingdom", "UK", "U.K.", "Britain", "Great Britain")
 )
 
 
@@ -225,6 +235,10 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
             return NotSearchable(reason="which_country", name=named)
         return SearchQuery(place=matches[0], topic=topic)
 
+    if name in _UK_COUNTRY_NAMES:
+        uk = [p for p in all_places if p.kind == "country" and p.country == _UK_COUNTRY_KEY]
+        if len(uk) == 1:
+            return SearchQuery(place=uk[0], topic=topic)
     countries = [place for place in found if place.kind == "country"]
     if len(countries) == 1:
         return SearchQuery(place=countries[0], topic=topic)

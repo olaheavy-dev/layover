@@ -46,7 +46,15 @@ FIXTURE = (
     Place("Q9", "Manchester", "United States", "place"),
     # The United Kingdom as the refresh now lists it (decision 0023): a country entry and its
     # places.
-    Place("Q145", "United Kingdom", "United Kingdom", "country", ("UK", "Britain")),
+    Place(
+        "Q145",
+        "United Kingdom",
+        "United Kingdom",
+        "country",
+        ("Britain", "G B", "Great Britain", "U K", "the UK", "the United Kingdom"),
+    ),
+    # "UK" is an alias of India's Uttarakhand in the real file, and not of the UK entry.
+    Place("Q1499", "Uttarakhand", "India", "region", ("UK",)),
     Place("Q18125", "Manchester", "United Kingdom", "place"),
     Place("Q23436", "Edinburgh", "United Kingdom", "place"),
     Place("Q10690", "Cardiff", "United Kingdom", "place"),
@@ -491,3 +499,18 @@ def test_the_committed_positions_are_valid_and_the_matcher_ignores_them() -> Non
     assert with_position > 0.9 * len(entries)  # Wikidata has P625 for nearly every listed place
     assert len(search_query.places()) == len(entries)
     assert all(isinstance(p.aliases, tuple) for p in search_query.places())
+
+
+@pytest.mark.parametrize(
+    "name", ["UK", "U.K.", "United Kingdom", "Britain", "Great Britain", "uk", "the UK"]
+)
+def test_the_uk_given_as_the_place_finds_the_uk_country_entry(name: str) -> None:
+    # Real file: "UK" is an alias of India's Uttarakhand (Q1499) and not of the UK entry (Q145),
+    # so without a rule "What's on in the UK?" searched Uttarakhand, India.
+    result = build_query([PlaceAsk(name=name)], "food")
+    assert _place(result).id == "Q145"
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_uk_as_the_place_is_the_uk_not_uttarakhand_in_the_fixture() -> None:
+    assert _place(build_query([PlaceAsk(name="UK")], "food")).id == "Q145"
