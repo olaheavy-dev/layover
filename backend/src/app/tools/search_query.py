@@ -14,8 +14,9 @@ Rules, in order: the topic, then how many places were asked, then the match.
   Wales"). UK places are entries like any other (decision 0023, 13 Dec 2026), so a UK-only name is
   searched and a name in the UK and abroad asks which country. The departure is not checked: a
   departure city the traveller asks about is searched like any place (owner: "Allow it").
-- With no country, "UK", "U.K.", "United Kingdom", "Britain" and "Great Britain" mean the UK
-  country entry: "UK" is also an alias of India's Uttarakhand, which must not win.
+- With no country, or with the UK or a UK nation as the country, "UK", "U.K.", "United Kingdom",
+  "Britain" and "Great Britain" mean the UK country entry: "UK" is also an alias of India's
+  Uttarakhand, which must not win (an explicit India still finds it).
 - Within one country, an entry's own name beats another entry's alias. Matches in different
   countries are never ranked.
 - A name that several entries share, in more than one country, also asks which country; the
@@ -219,6 +220,10 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
             keys: tuple[str, ...] = (_UK_COUNTRY_KEY,)
         else:
             keys = _country_names(all_places).get(country, (country,))
+        if _UK_COUNTRY_KEY in keys and name in _UK_COUNTRY_NAMES:
+            uk = [p for p in all_places if p.kind == "country" and p.country == _UK_COUNTRY_KEY]
+            if len(uk) == 1:
+                return SearchQuery(place=uk[0], topic=topic)
         matches: list[Place] = []
         for key in keys:
             in_country = [place for place in found if fold(place.country) == fold(key)]

@@ -514,3 +514,17 @@ def test_the_uk_given_as_the_place_finds_the_uk_country_entry(name: str) -> None
 @pytest.mark.usefixtures("fixture_places")
 def test_uk_as_the_place_is_the_uk_not_uttarakhand_in_the_fixture() -> None:
     assert _place(build_query([PlaceAsk(name="UK")], "food")).id == "Q145"
+
+
+@pytest.mark.parametrize("country", ["United Kingdom", "UK", "England", "Scotland"])
+@pytest.mark.parametrize("name", ["UK", "U.K.", "Britain"])
+def test_the_uk_as_the_place_with_a_uk_country_finds_the_uk(name: str, country: str) -> None:
+    # Codex on #312: with a country given, the country branch ran first and found only
+    # Uttarakhand ("UK" is its alias), which is not in the UK, so nothing was searched.
+    result = build_query([PlaceAsk(name=name, country=country)], "food")
+    assert _place(result).id == "Q145"
+
+
+def test_uk_with_india_as_the_country_is_still_uttarakhand() -> None:
+    # Real file: an explicit India keeps Uttarakhand, whose alias "UK" really is.
+    assert _place(build_query([PlaceAsk(name="UK", country="India")], "food")).id == "Q1499"
