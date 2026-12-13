@@ -1,6 +1,6 @@
 # Design direction: Layover (Round-inspired visual elevation)
 
-Status: **Approved (Pages 1–2 locked in, 13 Dec 2026)**. This shared document accumulates every locked-in visual rule as each page is approved in the page-by-page design review.
+Status: **Approved (Pages 1–3 locked in, 13 Dec 2026)**. This shared document accumulates every locked-in visual rule as each page is approved in the page-by-page design review.
 
 > **Decision note:** Replacing the approved Harbour colour tokens (`docs/design/tokens.css`, `docs/design/brief.md`) with this full palette rethink is recorded in the decision register ([docs/decisions/README.md](../decisions/README.md#register), 13 Dec 2026, superseding the 19 Nov 2026 Harbour palette choice). Updating `tokens.css` and application code is tracked in [#297](https://github.com/olaheavy-dev/layover/issues/297).
 
@@ -71,6 +71,11 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
   - Desktop (`>= 1280 px`): 3-column composition — `416 px` left studio chat column (integrated header with `Plan | Explore` + `+`, collapsible AI tool-trace rows, source-labelled replies, 1-tap follow-up pills, sticky composer) + inset rounded OpenFreeMap Liberty map viewport + inset floating `416 px` (`26rem`) trip drawer (`×` hides details to show full map + floating `Open your trip` pill).
   - Mobile & tablet (`< 1280 px`): clean two-item top bar + `Chat | Trip` segmented switcher; Trip tab opens at **Half** height over the sunlit map with draggable **Peek** (`Lisbon, May · Open your trip ^` bar) and **Full** heights; map credit always sits unobstructed above the sheet edge.
   - Inside the trip panel/sheet: slim folded `Brief` and `Compare` strips, destination hero photo with credit, scannable one-figure **fact rows** with visible source/age labels, and a **Dining & events → Explore** bridge card. On UK trips (decision 0022), omit the FCDO foreign travel advice row and show UK regional bank holidays (#245).
+- **Shared trip dossier (locked in with Page 3 v1):**
+  - Frameless studio header with production S3 logo, `Shared trip · as of {date}` badge, quiet `How it works` pill (`?` on `390 px`), and one monochrome primary **`+ Plan your own trip`** CTA (no duplicate CTA).
+  - Editorial split hero masthead (`>= 640 px` side-by-side; stacked on `390 px`): destination hero photo with full frozen provenance + sunlit OpenFreeMap Liberty map showing hotel and Day 1 route with `Explore {Place} ↗` and unobstructed map attribution.
+  - Frozen notice + privacy-clean brief strip (strictly omitting budget, traveller count, and `"under/over budget"` lines unless `include_budget_and_travellers` is true).
+  - Sticky section-jump index (`{Place} · Stay · Days · Compare`) over a two-column desktop dossier (`>= 1024 px`; single column below) with every figure carrying `"as of {date}"` and mobile fact rows stacked vertically for readability.
 - **Icons & illustrations (locked in with Page 1):**
   - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `LocateFixed`, `CircleHelp`, `ArrowUp`).
   - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`).
@@ -95,7 +100,7 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
 | --- | --- | --- | --- | --- |
 | 1 | Welcome & new trip | `/` | **Approved (v2, 13 Dec 2026)** | [welcome/review.md](reviews/welcome/review.md) |
 | 2 | Working trip (chat + map-first panel & sheet) | `/trip/[tripId]` | **Approved (v1, 13 Dec 2026)** | [working-trip/review.md](reviews/working-trip/review.md) |
-| 3 | Shared trip (frozen read-only canvas) | `/s/[shareId]` | Pending | — |
+| 3 | Shared trip (frozen read-only canvas) | `/s/[shareId]` | **Approved (v1, 13 Dec 2026)** | [shared-trip/review.md](reviews/shared-trip/review.md) |
 | 4 | How Layover works | `/how-it-works` | Pending | — |
 | 5 | Recovery, edge & loading states | `404`, `error`, `global-error`, `LimitReached`, skeletons | Pending | — |
 | 6 | Explore a destination (events, dining, sights on the map) | `/explore` | Pending | — |
