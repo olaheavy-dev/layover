@@ -76,6 +76,8 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
   - Editorial split hero masthead (`>= 640 px` side-by-side; stacked on `390 px`): destination hero photo with full frozen provenance + sunlit OpenFreeMap Liberty map showing hotel and Day 1 route with `Explore {Place} ↗` and unobstructed map attribution.
   - Frozen notice + privacy-clean brief strip (strictly omitting budget, traveller count, and `"under/over budget"` lines unless `include_budget_and_travellers` is true).
   - Sticky section-jump index (`{Place} · Stay · Days · Compare`) over a two-column desktop dossier (`>= 1024 px`; single column below) with every figure carrying `"as of {date}"` and mobile fact rows stacked vertically for readability.
+- **Inline chat widgets (locked in with Chat Widgets v1):**
+  - Shared `16 px` rounded cards (`#FFFFFF` light / `#1A1A1E` dark), `1 px` hairline borders, uppercase kickers, `Source Serif 4` titles, monochrome pill primary CTAs (`Confirm brief`, `Approve`) + outline secondary pills (`Edit brief`, `Decline`, `+ Add to trip`), tactile `11 px` rounded `Choices` rows (`>= 44 px`), calm tinted notice pills (`Sandbox`, `Web search`, `Not known`), and flex-start aligned source footers.
 - **Icons & illustrations (locked in with Page 1):**
   - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `LocateFixed`, `CircleHelp`, `ArrowUp`).
   - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`).
@@ -101,6 +103,7 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
 | 1 | Welcome & new trip | `/` | **Approved (v2, 13 Dec 2026)** | [welcome/review.md](reviews/welcome/review.md) |
 | 2 | Working trip (chat + map-first panel & sheet) | `/trip/[tripId]` | **Approved (v1, 13 Dec 2026)** | [working-trip/review.md](reviews/working-trip/review.md) |
 | 3 | Shared trip (frozen read-only canvas) | `/s/[shareId]` | **Approved (v1, 13 Dec 2026)** | [shared-trip/review.md](reviews/shared-trip/review.md) |
+| 3b | Inline chat widgets (`Choices`, `BriefSummary`, `BookingApproval`, `WebResults`, side answers, `NotKnown`, `Unavailable`) | `/trip/[tripId]` chat stream | **Approved (v1, 13 Dec 2026)** | [chat-widgets/review.md](reviews/chat-widgets/review.md) |
 | 4 | How Layover works | `/how-it-works` | Pending | — |
 | 5 | Recovery, edge & loading states | `404`, `error`, `global-error`, `LimitReached`, skeletons | Pending | — |
 | 6 | Explore a destination (events, dining, sights on the map) | `/explore` | Pending | — |
