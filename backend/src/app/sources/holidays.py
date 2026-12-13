@@ -77,7 +77,7 @@ def national_holidays(
         )
     except Exception as error:
         # Logged by type only: the message could hold anything. "Unavailable", never "no holidays".
-        log.error("holidays_library_failed", error=type(error).__name__)
+        log.error("holidays_library_failed", country=code, error=type(error).__name__)
         return PublicHolidays(
             kind="public_holidays",
             state="error",

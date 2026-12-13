@@ -207,6 +207,8 @@ def test_library_failure_is_the_error_state(monkeypatch: pytest.MonkeyPatch) -> 
     assert result.sources[0].status == "unavailable"
     assert result.country == "PT"
     assert [entry.get("error") for entry in logs] == ["RuntimeError"]
+    # The country code helps debugging and is not personal data.
+    assert [entry.get("country") for entry in logs] == ["PT"]
     assert "secret detail" not in str(logs)
 
 
