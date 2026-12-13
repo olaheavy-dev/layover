@@ -132,11 +132,12 @@ def test_the_netherlands_uses_the_euro_through_the_capital_link() -> None:
 def test_denmark_uses_the_danish_krone() -> None:
     """Denmark (Q756617) gives DKK, "Danish krone": one currency in every part (rule 7, #249).
 
-    Working: Wikidata Q756617 has no whole-country statement. Its current statements are both
-    the Danish krone (Q25417, P498 "DKK"), with P518 Denmark (Q35) and Greenland (Q223).
-    Every part names DKK, so DKK.
-    Source: https://www.wikidata.org/wiki/Q756617 and https://www.wikidata.org/wiki/Q25417, read
-    13 Dec 2026.
+    Working: Wikidata Q756617 has no whole-country statement. Its current statements with an
+    ISO 4217 code are both the Danish krone (Q25417, P498 "DKK"), with P518 Denmark (Q35) and
+    Greenland (Q223). The third, the Faroese krona (Q191068, for the Faroe Islands), has no P498
+    code, so it is not read. Every coded part names DKK, so DKK.
+    Source: https://www.wikidata.org/wiki/Q756617, https://www.wikidata.org/wiki/Q25417 and
+    https://www.wikidata.org/wiki/Q191068, read 13 Dec 2026.
     """
     found = currency_for("Q756617")
     assert found is not None

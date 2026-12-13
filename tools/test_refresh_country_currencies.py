@@ -131,7 +131,7 @@ class Qualifiers(unittest.TestCase):
         statements (P498) with no end time: TRL (normal rank) and TRY (preferred rank). Wikidata's
         best-rank rule keeps the preferred one, as the earlier query did through the truthy property.
         The old lira's own item (Q14961002) ends 2008-12-31, and its code TRY is deprecated, so it is
-        dropped. One code is left, TRY. First found as a drift in the #249 data refresh: without this
+        dropped. One code is left, TRY. First found in the #249 data refresh (a change the new query made, not Wikidata drift): without this
         rule Turkey gained TRL.
         Source: https://www.wikidata.org/wiki/Q172872, property P498, read 13 Dec 2026.
         """
@@ -208,10 +208,13 @@ class PartRules(unittest.TestCase):
     def test_one_currency_in_every_part_is_kept(self) -> None:
         """Denmark (Q756617): DKK in both of its parts, so DKK (rule 7).
 
-        Working: recorded rows for Q756617: no whole-country statement. Two current statements, both
-        the Danish krone (Q25417, P498 DKK), with P518 Denmark (Q35) and Greenland (Q223). Every part
-        statement names the same single code, DKK, so DKK.
-        Source: https://www.wikidata.org/wiki/Q756617, property P38, read 13 Dec 2026.
+        Working: recorded rows for Q756617: no whole-country statement. Two current statements with an
+        ISO 4217 code, both the Danish krone (Q25417, P498 DKK), with P518 Denmark (Q35) and Greenland
+        (Q223). Wikidata's third current statement, the Faroese krona (Q191068, P518 Faroe Islands Q4628),
+        has no P498 code, so the query does not return it. Every coded part statement names the same
+        single code, DKK, so DKK.
+        Source: https://www.wikidata.org/wiki/Q756617, property P38, and
+        https://www.wikidata.org/wiki/Q191068 (no P498), read 13 Dec 2026.
         """
         self.assertEqual(codes(self.entries(), "Q756617"), ["DKK"])
 
@@ -254,6 +257,8 @@ class PartRules(unittest.TestCase):
         "same as" Q865 with Taipei (Q1867) as both capitals, but rule 7 has already given TWD, so rule 8 does
         not run for it. The refresh tool also records the real run's list in the data file
         (`source.capital_link`), which backend/tests/sources/test_currency.py checks the same way.
+        Source: the recording (captured 13 Dec 2026); https://www.wikidata.org/wiki/Q245107 (P460 Q865) and
+        https://www.wikidata.org/wiki/Q865 (P36 Q1867), read 13 Dec 2026.
         """
         _, by_capital_link = r.resolve(recorded_rows(), NAMES, TODAY)
         self.assertEqual(by_capital_link, ["Q29999"])

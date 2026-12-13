@@ -174,7 +174,7 @@ def _entry(row: Row) -> Row:
 
 
 def _whole_country(country_rows: list[Row], today: date) -> dict[str, Row]:
-    """Rules 1 to 6 and 5: the whole-country currencies by code."""
+    """Rules 1 to 6, then rule 5: the whole-country currencies by code."""
     found: dict[str, Row] = {}
     preferred: set[str] = set()
     for row in country_rows:
