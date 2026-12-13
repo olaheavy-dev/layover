@@ -78,6 +78,12 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
   - Sticky section-jump index (`{Place} · Stay · Days · Compare`) over a two-column desktop dossier (`>= 1024 px`; single column below) with every figure carrying `"as of {date}"` and mobile fact rows stacked vertically for readability.
 - **Inline chat widgets (locked in with Chat Widgets v1):**
   - Shared `16 px` rounded cards (`#FFFFFF` light / `#1A1A1E` dark), `1 px` hairline borders, uppercase kickers, `Source Serif 4` titles, monochrome pill primary CTAs (`Confirm brief`, `Approve`) + outline secondary pills (`Edit brief`, `Decline`, `+ Add to trip`), tactile `11 px` rounded `Choices` rows (`>= 44 px`), calm tinted notice pills (`Sandbox`, `Web search`, `Not known`), and flex-start aligned source footers.
+- **How Layover works consumer explainer (locked in with Page 4 v7):**
+  - Pure consumer product tone: zero GitHub links, zero engineering/agent jargon on-page, and no em-dashes (`—`) in traveller copy.
+  - Asymmetric Hero Split (headline + sunlit map with frosted floating fact ledger) + visual comparison showcase (Lisbon photo + floating 3-place comparison strip) above a tight closing band (6 promise pills + on-page expandable `See all 17 data sources & licences` `<details>` drawer + `Explore places` / `+ Start planning` CTAs + honest `"No evaluation results yet"` line).
+- **Recovery, edge & loading states (locked in with Page 5 v1):**
+  - Bespoke true-alpha transparent editorial illustrations (`lost-link.webp` for `404`, `paused-journey.webp` for `Error` / `GlobalError` / `LimitReached`) floated directly on surfaces with zero inner boxes and verified halo-free on both themes.
+  - `44 × 44 px` minimum pill CTAs across all recovery screens (fixing `ErrorMessage`'s `Try again` target), and unified exact-height zero-CLS shimmer skeletons that switch to static tones under `prefers-reduced-motion: reduce`.
 - **Icons & illustrations (locked in with Page 1):**
   - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `LocateFixed`, `CircleHelp`, `ArrowUp`).
   - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`).
@@ -104,6 +110,6 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
 | 2 | Working trip (chat + map-first panel & sheet) | `/trip/[tripId]` | **Approved (v1, 13 Dec 2026)** | [working-trip/review.md](reviews/working-trip/review.md) |
 | 3 | Shared trip (frozen read-only canvas) | `/s/[shareId]` | **Approved (v1, 13 Dec 2026)** | [shared-trip/review.md](reviews/shared-trip/review.md) |
 | 3b | Inline chat widgets (`Choices`, `BriefSummary`, `BookingApproval`, `WebResults`, side answers, `NotKnown`, `Unavailable`) | `/trip/[tripId]` chat stream | **Approved (v1, 13 Dec 2026)** | [chat-widgets/review.md](reviews/chat-widgets/review.md) |
-| 4 | How Layover works | `/how-it-works` | Pending | — |
-| 5 | Recovery, edge & loading states | `404`, `error`, `global-error`, `LimitReached`, skeletons | Pending | — |
+| 4 | How Layover works | `/how-it-works` | **Approved (v7, 13 Dec 2026)** | [how-it-works/review.md](reviews/how-it-works/review.md) |
+| 5 | Recovery, edge & loading states | `404`, `error`, `global-error`, `LimitReached`, skeletons | **Approved (v1, 13 Dec 2026)** | [recovery/review.md](reviews/recovery/review.md) |
 | 6 | Explore a destination (events, dining, sights on the map) | `/explore` | Pending | — |
