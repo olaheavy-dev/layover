@@ -875,6 +875,11 @@ export interface components {
              * @constant
              */
             national_only: true;
+            /**
+             * Has Regions
+             * @default false
+             */
+            has_regions: boolean;
         };
         /**
          * SampleWidget

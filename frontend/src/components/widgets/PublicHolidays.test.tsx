@@ -86,6 +86,28 @@ describe("PublicHolidays", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 
+  it("empty with subdivisions says regional holidays may apply", async () => {
+    const base = await sampleOf("public_holidays", "empty");
+    render(
+      <PublicHolidays
+        widget={{ ...base, country: "GB", year: 2027, month: 8, has_regions: true }}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "No national public holidays in August 2027. Regional holidays may still apply.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^No public holidays/)).toBeNull();
+  });
+
+  it("empty without subdivisions keeps the plain line", async () => {
+    const base = await sampleOf("public_holidays", "empty");
+    render(<PublicHolidays widget={{ ...base, has_regions: false }} />);
+    expect(screen.getByText("No public holidays in May 2027.")).toBeInTheDocument();
+    expect(screen.queryByText(/Regional holidays/)).toBeNull();
+  });
+
   it("filled with no holidays is Not known, never 'none'", async () => {
     const widget = { ...(await sampleOf("public_holidays", "filled")), holidays: [] };
     render(<PublicHolidays widget={widget} />);
