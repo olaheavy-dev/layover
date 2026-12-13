@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status (13 Dec 2026):** PR 2 is its own issue, #305 (`[157]`), and is built first, unattended in batch F; its section below stands alone as #305's plan. PR 1 and PR 3 (#297) wait for the redesign of the other pages to settle and are built only after the owner's go-ahead.
+> **Status (13 Dec 2026):** PR 2 is its own issue, #305 (`[157]`), merged as #312. PR 1 and PR 3 (#297) are now part of batch G, [2026-12-13-batch-g-redesign.md](2026-12-13-batch-g-redesign.md), which sets their order (PR 1 first and alone; PR 3 last), adds the feature-parity table every PR keeps, and re-checks them against Pages 2, 3 and 3b. The batch G changes are edited into Tasks 1.1, 1.3, 1.4, 1.5 and 1.6 below and marked "(batch G)". Questions 3 and 4 are settled by the later designs; 5 to 9 are still open.
 
 **Goal:** Build the approved Page 1 (Welcome v2) for #297 and #305 in three pull requests: the Studio & Map look with a live OpenFreeMap map, UK places on the web search's place list, and the on-tap "Near me" chip with a short `/privacy` page.
 
@@ -29,6 +29,7 @@
 - "Near me": location only on a tap; the nearest town worked out on the device; only the town name goes into the composer; the position is never sent, stored or logged. `Permissions-Policy: geolocation=(self)`.
 - New traveller-facing wording (the `/explore` and `/privacy` pages, every "Near me" message) goes to the owner's copy review; list it in the PR description. Never rewrite approved wording from the review.
 - No product figure typed by hand; the `/privacy` page claims only what the code does at merge time.
+- No existing test is deleted or weakened to fit the design (owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features"). A moved test keeps every assertion; the PR lists every test it changes and why; a feature is removed only after the owner's recorded answer. The batch G plan's "Feature parity" table lists the features each PR keeps (batch G).
 - British English. Conventional Commits. No `Co-Authored-By` or "generated with" lines.
 - Run `make check-fast` before every push; CI runs `make check`. Heavy jobs (`make check-fast` with browser tests, `make screenshots-frontend`, the place-list refresh) run one at a time across the two builds.
 
@@ -47,8 +48,8 @@
 | PR | Issue | Branch | When | Depends on | Heavy jobs |
 |---|---|---|---|---|---|
 | PR 2, UK places searchable | #305 (closes it) | `feat/uk-places-searchable` | first: batch F, now | nothing | the full place refresh (about 17 min; 16 min 44 s on 12 Dec 2026, `docs/planning/places-refresh-2026-12-12.md`), `make check-fast` (no browser tests: no `frontend/` change) |
-| PR 1, look and layout | #297 (refs it) | `feat/page1-look-and-layout` | waits for the redesign of the other pages to settle; built after the owner's go-ahead | nothing | `make check-fast` (browser tests), `make screenshots-frontend` (all 87 baselines) |
-| PR 3, "Near me" | #297 (closes it) | `feat/page1-near-me` | waits for the redesign of the other pages to settle; built after the owner's go-ahead | PR 1 and PR 2 merged | `make check-fast` (browser tests), `make screenshots-frontend` |
+| PR 1, look and layout | #297 (refs it) | `feat/page1-look-and-layout` | batch G, round 1, alone (batch G plan), after the owner's go-ahead | nothing | `make check-fast` (browser tests), `make screenshots-frontend` (all 87 baselines) |
+| PR 3, "Near me" | #297 (closes it) | `feat/page1-near-me` | batch G, round 8, last (its Tasks 3.1 and 3.2 may start in slot 2 in round 5) | PR 1 and PR 2 merged | `make check-fast` (browser tests), `make screenshots-frontend` |
 
 - PR 2 goes first, on its own, in batch F. Batch F may build it beside another ticket (decision 0021) when that ticket touches none of its files. If PR 1 is ever built while PR 2 is still open, the two can run at the same time: they share no file except the handover files (`docs/planning/status.md`, `docs/planning/backlog.md`, the register), whose conflicts are resolved when `main` is merged in.
 - Heavy jobs never overlap: while PR 2's refresh runs (about 17 minutes), no other build runs `make check-fast`, `make screenshots-frontend` or a Docker build (in batch F, the other ticket, such as #304, waits), and the other way round.
@@ -149,7 +150,7 @@
 
 ## PR 1: look and layout (#297)
 
-> **Waits** for the redesign of the other pages to settle; built after the owner's go-ahead. Questions 3 to 7 are asked before it starts.
+> **Batch G, round 1, alone** (the redesign of Pages 2, 3 and 3b is approved). Questions 5 to 7 are asked before it starts; 3 and 4 are settled by the later designs.
 
 **Data contract first:** PR 1 changes no API, JSON Schema or sample. Its contracts are the token names (Task 1.1) and the component interfaces below.
 
@@ -194,13 +195,14 @@
 
 **Interfaces:**
 - Produces: every existing token name, with the values in `design-direction.md` §2, plus these new tokens, used by later tasks:
-  - `--width-studio-column` (desktop column width; value per Question 3, default `34.5rem`, 552 px)
-  - `--border-radius-map` (map frame radius; default `18px`, Question 3)
+  - `--width-studio-column: 34.5rem` (552 px, the Page 1 review; Question 3 settled: page reviews win)
+  - `--border-radius-map: 18px` (Pages 1, 2 and 3 all use 18 px; Question 3 settled)
   - `--space-map-surround: 0.75rem` (12 px around the map)
   - `--duration-composer: 200ms`, `--easing-studio: cubic-bezier(0.2, 0.8, 0.2, 1)`
   - `--font-size-welcome` (default `2.625rem`, 42 px, desktop) and `--font-size-welcome-phone: 2rem` (32 px)
   - `--shadow-composer`, `--shadow-composer-focus`, `--shadow-map-card`
   - `--color-surface-frost` (the map card's frosted fill: `color-mix(in srgb, var(--color-bg-secondary) 88%, transparent)`, used with a backdrop blur, never under text without the solid fallback below)
+  - **(batch G)** the tokens Pages 2, 3 and 3b need, added now so no later PR edits `tokens.css`: `--border-radius-card: 1rem` (16 px, 3b), `--border-radius-choice: 0.6875rem` (11 px, 3b), `--width-chat-column: 26rem` (416 px, Page 2), `--width-trip-panel: 26rem` (Page 2), `--space-panel-inset: 0.875rem` (14 px, Page 2), `--width-dossier: 75rem` (1200 px, Page 3), `--space-dossier-gutter: 2rem` (32 px, Page 3), `--duration-sheet: 250ms` (`0ms` under reduced motion), and the Tailwind `@theme` breakpoint `--breakpoint-trip: 80rem` (1280 px). Each value's comment names its review.
 
 - [ ] **Step 1: Check the Harbour register line.** `docs/decisions/README.md` has the 2026-12-13 "Studio & Map visual direction" line, and the 2026-11-19 tokens line says "the Harbour palette is superseded by the 2026-12-13 Studio & Map palette rethink". Both exist on `main` (checked 13 Dec 2026). If either is missing, stop and report.
 
@@ -222,7 +224,7 @@
 
 - [ ] **Step 6: Pin the logo.** Write `Logo.test.tsx`, "keeps the approved suitcase and wordmark paths": render `<Logo />`, collect every `d` attribute in document order, join them with `\n`, and compare its SHA-256 (Web Crypto `crypto.subtle.digest`) with a constant computed from `main`'s `Logo.tsx` before this task. Run `pnpm --dir frontend test Logo`. Expected: PASS (nothing in the SVG changed).
 
-- [ ] **Step 7: Pre-flight.** Update `docs/design/brief.md` (the Harbour colour lines point to `design-direction.md`), and `information-architecture.md` "Welcome and new trip" item 3 (an illustration on the canvas becomes "the OpenFreeMap map with the summary card; no illustration", per the v2 review). Add one register line, agent's call: the tinted surfaces are rebased on the text colour, so text on them passes AA with the Studio & Map palette; default: neutral tints. Search the repository for "Harbour" and fix each statement that is now stale.
+- [ ] **Step 7: Pre-flight.** Update `docs/design/design-direction.md` §1 and §4 (map radius 18 px; the column width and heading size are set per page by each review; batch G). Update `docs/design/brief.md` (the Harbour colour lines point to `design-direction.md`), and `information-architecture.md` "Welcome and new trip" item 3 (an illustration on the canvas becomes "the OpenFreeMap map with the summary card; no illustration", per the v2 review). Add one register line, agent's call: the tinted surfaces are rebased on the text colour, so text on them passes AA with the Studio & Map palette; default: neutral tints. Search the repository for "Harbour" and fix each statement that is now stale.
 
 - [ ] **Step 8: Commit.** `git commit -m "feat: Studio & Map design tokens in both themes"`
 
@@ -245,13 +247,14 @@
 
 ### Task 1.3: The welcome map
 
-**Files:** `frontend/src/components/map/mapConfig.ts`, `WelcomeMap.tsx`, `WelcomeMap.test.tsx`, `MapCredit.tsx`, `TripMapCard.tsx`, `TripMapCard.test.tsx`, `frontend/e2e/map.live.spec.ts`.
+**Files:** `frontend/src/components/map/mapConfig.ts`, `BaseMap.tsx`, `BaseMap.test.tsx`, `mapStatus.ts`, `WelcomeMap.tsx`, `WelcomeMap.test.tsx`, `MapCredit.tsx`, `TripMapCard.tsx`, `TripMapCard.test.tsx`, `frontend/e2e/map.live.spec.ts`.
 
 **Interfaces:**
 - Consumes: `OPENFREEMAP_ORIGIN` (Task 1.2).
 - Produces:
   - `mapConfig.ts`: `LIBERTY_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"`; `HIDDEN_LIBERTY_LAYERS = ["poi_r1", "poi_r7", "poi_r20", "building-3d"] as const` (owner's 29 Nov 2026 choice, register; all four exist in the style fetched 13 Dec 2026); `WELCOME_BOUNDS: [[number, number], [number, number]] = [[-12, 34], [16, 59]]` (agent's call: the UK and Europe, as the 1440 render frames it); `MAP_LOAD_TIMEOUT_MS = 10_000` (batch C register line, 9 Dec 2026); `STATIC_MAP_CREDIT` (the TileJSON's own credit as plain text: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", with links to openfreemap.org, openmaptiles.org and openstreetmap.org/copyright, read 13 Dec 2026; see Question 7); `hideLayers(map: Pick<Map, "getLayer" | "setLayoutProperty">, ids: readonly string[]): void`.
-  - `<WelcomeMap variant="frame" | "preview" />`: `"use client"`; imports `maplibre-gl` inside `useEffect` only; states `loading | ready | failed`.
+  - **(batch G)** `<BaseMap options={Partial<MapOptions>} onReady?(map: Map): void className? />` and `mapStatus.ts` (`type MapStatus = "loading" | "ready" | "failed"`; the style error, missing WebGL, lost context and `MAP_LOAD_TIMEOUT_MS` rules): the map core that Page 2's `TripMap` (batch G, G2a) reuses unchanged. It sets the worker URL, loads `LIBERTY_STYLE_URL`, calls `hideLayers`, keeps MapLibre's attribution (`compact: false`) and shows `MapCredit` when not ready. The tests listed in Step 1 for the lifecycle move to `BaseMap.test.tsx`; `WelcomeMap.test.tsx` keeps the welcome-only ones (the options and the bounds).
+  - `<WelcomeMap variant="frame" | "preview" />`: `"use client"`; built on `BaseMap`; imports `maplibre-gl` inside `useEffect` only; states `loading | ready | failed`.
   - `<MapCredit />`: the static credit, shown when the map has failed or not yet loaded.
   - `<TripMapCard variant="frame" | "preview" />`: the summary card.
 
@@ -276,8 +279,8 @@
 **Files:** `SiteHeader.tsx`, `SiteHeader.test.tsx`, `frontend/src/app/explore/page.tsx`, `page.test.tsx`, `pages.spec.ts`.
 
 **Interfaces:**
-- Produces: `<SiteHeader current: "plan" | "explore" | null />`, a Server Component: the logo link (`aria-label="Layover, home"`), a `<nav aria-label="Main">` with two links (`Plan` → `/`, `Explore` → `/explore`; the current one has `aria-current="page"`), and the `How it works` link (`CircleHelp` icon; the text is visually hidden below 640 px, so the link is a 44 × 44 px circle with the accessible name "How it works").
-- The working trip, shared trip and How it works pages keep `TopBar` unchanged until Page 2 and Page 4.
+- Produces: `<SiteHeader current: "plan" | "explore" | null, nav?: boolean = true, end?: ReactNode />` **(batch G: `nav` and `end` let Page 2 put New trip at the end and Page 3 drop the switcher and add its own actions; `end` defaults to the How it works link)**, a Server Component: the logo link (`aria-label="Layover, home"`), a `<nav aria-label="Main">` with two links (`Plan` → `/`, `Explore` → `/explore`; the current one has `aria-current="page"`), and the `How it works` link (`CircleHelp` icon; the text is visually hidden below 640 px, so the link is a 44 × 44 px circle with the accessible name "How it works").
+- The working trip, shared trip and How it works pages keep `TopBar` unchanged until Page 2 (batch G, G2a), Page 3 (batch G) and Page 4. `TopBar.test.tsx` stays as long as any page uses `TopBar`.
 
 - [ ] **Step 1: Write the failing tests.** `SiteHeader.test.tsx`: "marks Plan as the current page on the welcome page"; "marks Explore on the Explore page"; "marks neither when current is null"; "names How it works even when its text is hidden". `explore/page.test.tsx`: "says Explore is coming soon and links back to planning" (one h1; a link to `/`). Add `/explore` to `PAGES` and `TITLES` (`"Explore · Layover"`) in `pages.spec.ts`.
 - [ ] **Step 2: Run them.** Expected: FAIL.
@@ -297,7 +300,7 @@
 - Produces:
   - `EXAMPLE_PROMPTS: readonly { text: string; icon: "sun" | "map-pin" | "shield-alert" | "plane" }[]`, in this order: "Somewhere warm in May, not sure where" (sun), "A weekend in Edinburgh, food and sights" (map-pin), "Do I need a visa for Turkey?" (shield-alert), "Cheapest flights from Bristol in March" (plane). `ChatColumn.tsx` imports it instead of its own list, so "Three days in Porto" goes everywhere.
   - `useConnectedChat(chat: ChatConnection)` returns `{ messages, status, failure, busy, send, retry, stop, answer, composerRef }`: the body of `ConnectedChat` moved as is (focus return, trip-created effect). `ConnectedChat` calls it; its behaviour does not change.
-  - `<Composer onSend(text: string): void, onStop?(): void, busy: boolean, inputRef?: RefObject<HTMLTextAreaElement | null>, footer?: ReactNode />`: a labelled `<textarea id="chat-message">` ("Message to Layover", visually hidden), placeholder "Describe a trip in the UK or abroad — month, budget, starting point…" (approved), `maxLength={MAX_MESSAGE_LENGTH}`, the round `ArrowUp` Send button (`aria-label="Send"`) or Stop while busy. `footer` is the slot PR 3 fills with the "Near me" chip.
+  - `<Composer onSend(text: string): void, onStop?(): void, busy: boolean, inputRef?: RefObject<HTMLTextAreaElement | null>, footer?: ReactNode, placeholder?: string />` (batch G: `placeholder` lets Page 2's follow-up composer reuse it; default the welcome placeholder below): a labelled `<textarea id="chat-message">` ("Message to Layover", visually hidden), placeholder "Describe a trip in the UK or abroad — month, budget, starting point…" (approved), `maxLength={MAX_MESSAGE_LENGTH}`, the round `ArrowUp` Send button (`aria-label="Send"`) or Stop while busy. `footer` is the slot PR 3 fills with the "Near me" chip.
 
 - [ ] **Step 1: Write the failing tests.** `examples.test.ts`, "lists the four approved prompts in order, with the UK example". `Composer.test.tsx`: "Enter sends the trimmed text and clears the box"; "Shift+Enter adds a new line"; "Enter while composing with an IME does not send" (`isComposing`); "does not send empty or space-only text"; "shows Stop while busy and Stop calls onStop"; "renders the footer slot".
 - [ ] **Step 2: Run them.** Expected: FAIL.
@@ -317,7 +320,7 @@ Layout (from the review and the renders):
 - **≥ 1280 px:** a grid of the studio column (`--width-studio-column`) and the map frame (`1fr`), on `--color-bg-primary`. The column holds `SiteHeader current="plan"`, then a vertically centred stack: h1 "Where to next?" (`--font-size-welcome`, display font), the subline "Describe a trip in the UK or abroad. Layover compares places, checks real facts and plans your days." (approved), the composer, the honesty caption "Every figure shows its source and age · No account needed" (approved, with the highlight dot as decoration), the label "Or try one of these" and the prompts as a 2 × 2 grid of `bg-bg-tertiary` pills with their icons. The map frame has `--space-map-surround` on top, right and bottom, `--border-radius-map`, and holds `WelcomeMap variant="frame"` and `TripMapCard variant="frame"`.
 - **768 px:** one centred column: the header (full lockup), the stack with the prompts as a 2 × 2 grid, then the preview card (`WelcomeMap variant="preview"` with `TripMapCard variant="preview"`).
 - **390 px:** the same, with the compact mark, the round `?` link, the prompts stacked, and `--font-size-welcome-phone`.
-- **After the first message** (Question 4, default below): the stack's heading stays as the h1 at the top of the column, the log follows it, the prompts follow the conversation as they do today, and the composer and caption dock at the bottom of the column. Below 1280 px the preview card is hidden once a message exists. The log keeps `role="log"`, `aria-live="polite"` and the name "Conversation with Layover".
+- **After the first message** (Question 4, settled by Page 2's chat column: bubbles, labelled replies, sticky composer): the stack's heading stays as the h1 at the top of the column, the log follows it, the prompts follow the conversation as they do today, and the composer and caption dock at the bottom of the column. Below 1280 px the preview card is hidden once a message exists. The log keeps `role="log"`, `aria-live="polite"` and the name "Conversation with Layover".
 
 - [ ] **Step 1: Write the failing tests.** `WelcomeStudio.test.tsx`: "has one h1, the composer, the caption and four prompts"; "a prompt sends its text"; "keeps the polite log". `welcome.spec.ts` (imports `./fixtures`), at viewports 390 × 844, 768 × 1024 and 1440 × 900:
   - "fits at {width} with a {gutter} px gutter" (`scrollWidth <= innerWidth`; the studio container's computed `padding-inline-start` is 16, 24 or 28 px);
@@ -345,7 +348,7 @@ Layout (from the review and the renders):
 
 ## PR 3: "Near me" and `/privacy` (#297)
 
-> **Waits** for the redesign of the other pages to settle, and for PR 1 and PR 2; built after the owner's go-ahead. Questions 8 and 9 are asked before it starts.
+> **Batch G, round 8** (after PR 1; PR 2 is merged). Questions 8 and 9 are asked before it starts. Re-checked against Pages 2, 3 and 3b: no later design changes the chip, the composer footer or the privacy claims; the OpenFreeMap claim now also covers the trip and shared-trip maps (batch G).
 
 **Data contract first (Task 3.1):** a new committed file, `frontend/src/lib/nearMe/towns.json`, made by `tools/build_near_me_towns.py` from `places.json`. Shape:
 
@@ -496,7 +499,9 @@ Every sentence on the page must match a row of this claims table; the implemente
 
 ## Questions for the owner
 
-**Answered by the owner, 13 Dec 2026 (prompt window, no reason given):** Question 1, "Allow it" (the departure guard stays dropped); Question 2, "Ask which country (Recommended)". Questions 3 to 9 are asked before PR 1 and PR 3 start, after the redesign of the other pages settles.
+**Answered by the owner, 13 Dec 2026 (prompt window, no reason given):** Question 1, "Allow it" (the departure guard stays dropped); Question 2, "Ask which country (Recommended)".
+
+**Re-checked against Pages 2, 3 and 3b (batch G plan, 13 Dec 2026):** Question 3 is settled (Pages 1, 2 and 3 all draw an 18 px map radius, so the page reviews win; the column width and heading size are page-specific); Question 4 is settled (Page 2's chat column is the pattern). Questions 5 to 9 are still open and are asked from the batch G plan, where Question 7 now covers every map's credit and caption.
 
 The first two were for PR 2 (#305, batch F); they are kept below as drafted, and the prompt window used shorter option labels ("Refuse it, narrowly" and "Allow it" for Question 1). Questions 3 to 9 are for PR 1 and PR 3, which wait for the redesign of the other pages.
 
@@ -512,11 +517,11 @@ The first two were for PR 2 (#305, batch F); they are kept below as drafted, and
 
 **PR 1 and PR 3: the page (wait for the redesign of the other pages)**
 
-3. **Which numbers win where the page review and the shared direction differ?** The v2 review says a 552 px column, an 18 px map radius and a 42 px heading; `design-direction.md` says 40% (440 to 560 px, so 560 px at 1440), 16 px and 40 px.
+3. **Settled by the later designs (batch G):** the page reviews win. **Which numbers win where the page review and the shared direction differ?** The v2 review says a 552 px column, an 18 px map radius and a 42 px heading; `design-direction.md` says 40% (440 to 560 px, so 560 px at 1440), 16 px and 40 px.
    - **Follow the Page 1 review, and update the direction (Recommended):** the renders were drawn with the review's numbers, so the build matches what you approved by eye. One small docs edit.
    - Follow the direction: the page is 8 px wider at 1440 and slightly smaller; the renders differ a little.
 
-4. **What does `/` look like after the first message?** A declined message stays on `/`, and the review only shows the empty page.
+4. **Settled by Page 2's chat column (batch G).** **What does `/` look like after the first message?** A declined message stays on `/`, and the review only shows the empty page.
    - **Heading at the top, the conversation below it, the composer docked at the bottom of the column (Recommended):** the same pattern as today's chat; no new design.
    - A design pass first: adds a review round before PR 1 can finish.
 
