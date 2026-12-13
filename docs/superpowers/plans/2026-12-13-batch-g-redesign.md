@@ -41,7 +41,7 @@
 
 ## Feature parity
 
-Owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features". This inventory comes from the code (`frontend/src/app/**`, `frontend/src/components/**`, `frontend/src/lib/**`), `docs/design/information-architecture.md`, the brief's "Component inventory" and "Widget states" tables, the widget samples (`schemas/samples/widgets/*/`) and the unit and e2e tests, read on 13 Dec 2026. **92 features** are listed: 20 routes and page states, 22 widget kinds (107 sample states between them), 23 controls, 15 honesty elements, 10 accessibility behaviours and 2 gallery features.
+Owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features". This inventory comes from the code (`frontend/src/app/**`, `frontend/src/components/**`, `frontend/src/lib/**`), `docs/design/information-architecture.md`, the brief's "Component inventory" and "Widget states" tables, the widget samples (`schemas/samples/widgets/*/`) and the unit and e2e tests, read on 13 Dec 2026. **96 features** are listed: 21 routes and page states, 22 widget kinds (107 sample states between them), 23 controls, 18 honesty elements, 10 accessibility behaviours and 2 gallery features.
 
 Columns: what the website does today; where it lives in the redesign ("not drawn" means no approved render shows it, and the default is **keep as now**, see the questions); the PR that keeps it; the test that proves it (an existing test kept, or "new:" a test that PR adds).
 
@@ -51,7 +51,7 @@ Not in the inventory because the website does not have them today: a skip link, 
 
 | ID | Feature today | Where in the redesign | PR | Test |
 |---|---|---|---|---|
-| R01 | Welcome `/`: one h1 "Where to next?", example prompts, message box | Page 1 v2, studio column | PR 1 | `page.test.tsx`, "has one main heading, the welcome question"; `journeys.spec.ts`, "the welcome screen has the composer, the four examples and the map" (renamed from "…the chat and the empty canvas", assertions kept, Porto → Edinburgh per the approved v2 prompts) |
+| R01 | Welcome `/`: one h1 "Where to next?", example prompts, message box | Page 1 v2, studio column | PR 1 | `page.test.tsx`, "has one main heading, the welcome question"; `journeys.spec.ts`, "the welcome screen has the chat and the empty canvas" is replaced by "the welcome screen has the composer, the four examples and the map" (approved v2: the h1 check stays; Edinburgh in place of Porto; no Trip tab click; the map card's text in place of the empty canvas's honesty line; listed in the PR as changed) |
 | R02 | Welcome: the empty canvas with the honesty line and "How Layover works" link | Replaced by the approved map card ("Your trip builds on the map", legend, "How Layover works →"); Page 1 v2 approval (register, 13 Dec 2026) is the recorded answer | PR 1 | `page.test.tsx`, "shows the chat, the empty canvas with the honesty line, and no sample label" becomes "shows the composer, the map card with the honesty line and How Layover works, and no sample label" (listed in the PR as changed) |
 | R03 | Welcome opens on Chat, no Chat/Trip tabs needed before a trip; no Share or trip name | Page 1 v2 drops the empty Trip tab (approved) | PR 1 | `page.test.tsx`, "has no Share trip or trip name on the welcome screen"; new: `welcome.spec.ts`, "shows no Chat or Trip tab on the welcome page" (replaces "opens on the Chat tab", listed in the PR) |
 | R04 | After a first message on `/`: the conversation stays on `/`; a declined first message stays put | Page 2's chat column pattern (Question 4 settled) | PR 1 | `journeys.spec.ts`, "a declined first message stays on the welcome page"; `ConnectedChat.test.tsx`, "a declined first message creates no trip and stays put"; new: `welcome.spec.ts`, "a declined message keeps the composer on screen at every width" |
@@ -71,6 +71,7 @@ Not in the inventory because the website does not have them today: a skip link, 
 | R18 | Security headers and CSP on every page | Unchanged; PR 1 adds the map host | every PR | `headers.spec.ts`; `pages.spec.ts`, "is accessible and runs within its CSP" |
 | R19 | Self-hosted Source Serif 4 and Source Sans 3 load | Unchanged | every PR | `pages.spec.ts`, "the Source Serif 4 and Source Sans 3 fonts load" |
 | R20 | No sideways scroll at any width | Unchanged | every PR | `pages.spec.ts`, "fits the screen width" |
+| R21 | The sample trip's chat answers offline: a sent message gets "This is a sample trip, so Layover can't answer here. Start a new trip to chat.", with no network call | Page 2 chat column (Question N3: the sample chat shows its offline state) | G2a | `ChatColumn.test.tsx`, "says a sample trip can't answer when a message is sent, and makes no network call" |
 
 ### Widget kinds and their states
 
@@ -106,7 +107,7 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | ID | Feature today | Where in the redesign | PR | Test |
 |---|---|---|---|---|
 | C01 | Send: Enter sends, the box clears, empty text is ignored | Page 1 composer; Page 2 sticky follow-up composer | PR 1, G2a | `ChatColumn.test.tsx`, "ignores an empty message", "clears the box after sending"; new: `Composer.test.tsx` |
-| C02 | Stop while Layover answers | Composer's Send position | PR 1, G2a | `ConnectedChat.test.tsx`, "puts Stop in Send" |
+| C02 | Stop while Layover answers; Stop keeps the partial reply and offers "Ask again" | Composer's Send position | PR 1, G2a | `ConnectedChat.test.tsx`, "puts Stop in Send" |
 | C03 | Example prompts send their text; offline they answer with no network; they follow the conversation once it starts | Page 1 2×2 grid | PR 1 | `ChatColumn.test.tsx`, "shows the four example prompts…", "gives the same answer for an example prompt, with no network call"; `ConnectedChat.test.tsx`, "on the welcome page, the examples follow the conversation…" |
 | C04 | The chat's own Try again after a failed run, a RUN_ERROR or a failed web search | Not drawn (Page 2 chat column) | G2a | `ConnectedChat.test.tsx`, the three Try again tests; `journeys.spec.ts`, "a retry after trip_created keeps one trip" |
 | C05 | "Not sent" on a message that never reached Layover, text kept | Not drawn | G2a | `ConnectedChat.test.tsx`, "a message that never reached Layover is marked Not sent…", "an error answer from the route says the message was not sent…" |
@@ -148,6 +149,9 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | H13 | A partial total never looks complete; over or under budget in words | Known costs row | G2c | `CostEstimate.test.tsx`; new row test |
 | H14 | "Compared 1 place", never "1 places" | Page 3 compared pills | Page 3 | `SharedTrip.test.tsx`, "says Compared 1 place, not 1 places" |
 | H15 | No account needed (caption) | Page 1 caption | PR 1 | new: `WelcomeStudio.test.tsx`, "has one h1, the composer, the caption and four prompts" |
+| H16 | A web search reply says "Web results stay in the chat. They are not added to your trip." (`ChatLog.tsx`) | Not drawn (3b draws the card, not this line): kept under the card | 3b | `ConnectedChat.test.tsx`, "says web results stay in the chat" |
+| H17 | The sample trip and the gallery measure every age from the sample's own date (`SAMPLE_TODAY` through `TimeProvider`), so "Cached, 3 days old" never drifts | Unchanged; the rebuilt trip page keeps its `TimeProvider` | G2a, Page 3 | `TimeContext.test.tsx`, "measures a cached age against the page's own date, not the clock"; new: `trip/[tripId]/page.test.tsx`, "the sample trip measures ages from the sample date" |
+| H18 | A kind the website does not know shows Not known and does not throw; empty sources show "Source: Not known" | Shared frame | 3b | `Widget.test.tsx`, "shows Not known for a kind it does not know, and does not throw", "every kind shows Source: Not known when sources are empty" |
 
 ### Accessibility behaviour
 
@@ -171,7 +175,7 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | G01 | `/dev/widgets`: every kind and state, each section compared with its screenshot (`dev-widgets-*`, light, dark and mobile) | Unchanged page; every kind in its new frame | 3b (regenerates), G2c | `pages.spec.ts`, "/dev/widgets: each section matches its screenshot" |
 | G02 | `/dev/widgets` answers not found unless its setting is on | Unchanged | none | `dev/widgets/page.test.tsx`, "answers not found when the setting is unset" |
 
-**Not covered by any design (default: keep as now):** R09, R10, R11, R12, R15, R16, W05, W06 (the chart), W08, W11 (the paragraphs), W14 (the full list), W15 (the breakdown), W19, W20, W22, C04, C05, C06, C17, H08 (empty panel). They are listed for the owner in Questions P1 to P3; none is removed by this plan.
+**Not covered by any design (default: keep as now):** R09, R10, R11, R12, R15, R16, W05, W06 (the chart), W08, W11 (the paragraphs), W14 (the full list), W15 (the breakdown), W19, W20, W22, C04, C05, C06, C17, H08 (empty panel), H16. They are listed for the owner in Questions P1 to P3; none is removed by this plan.
 
 ---
 
@@ -201,7 +205,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 - **A header with slots (Task 1.4).** `SiteHeader` takes `current`, `nav` (default `true`) and `end` (default: the How it works link), so Page 2 (`end` = New trip) and Page 3 (`nav={false}`, its own `end`) reuse it.
 - **The composer (Task 1.5)** takes `placeholder` (default the approved welcome placeholder), so Page 2's follow-up composer reuses it.
 - **After the first message (Task 1.6)** follows Page 2's chat column: user bubbles, replies with their labels, sticky composer at the bottom (Question 4 settled).
-- **New tests from the parity table:** `global-error.test.tsx` (R12); the R02 and R03 test changes are listed in the PR as approved replacements.
+- **New tests from the parity table:** `global-error.test.tsx` (R12); the R01, R02 and R03 test changes are listed in the PR as approved replacements, and so are the `ChatColumn.test.tsx` example-prompt assertions that change from "Three days in Porto" to the v2 prompts (C03).
 
 **Data contract:** none. **Dependencies:** none (PR 2, #305, is merged). **Owner-only:** no (`playwright.config.ts` gains a launch argument; if it is template-owned, log a `template-candidate`). **Questions to settle first:** 5, 6, 7.
 
@@ -250,7 +254,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | Phone header: logo, trip name (h1), Share, New trip; a long name fits (Review Focus 4) | `TripHeader.test.tsx`; `journeys.spec.ts`, "a long trip name stays within 390 px", "the trip name is not clipped on a phone" (kept) |
 | The chat column on a trip shows no welcome heading or prompts; the follow-up composer reads "Ask a follow-up about {place}…" (approved Page 2 copy; "Ask a follow-up…" when no place) | `ChatColumn.test.tsx`, "a trip's chat shows no welcome heading or prompts"; "shows the four example prompts and the message box" moves to `WelcomeStudio.test.tsx` with its assertions (listed in the PR) |
 | Gutters 16 / 24 / 20 px (chat column at 1440), no sideways scroll, 44 px targets | `trip-layout.spec.ts`, "fits at {width} with a {gutter} px gutter", "every control is at least 44 × 44 px" |
-| Parity rows R06 to R08, C01, C02, C04 to C11, C15 to C17, A02, A04 to A06, A10, H06, H08, W12 | the tests named in those rows, unchanged |
+| Parity rows R06 to R08, R21, C01, C02, C04 to C11, C15 to C17, A02, A04 to A06, A10, H06, H08, H17, W12 | the tests named in those rows, unchanged |
 
 **Screenshots:** `make screenshots-frontend`, alone. Changed: `trip-sample-lisbon-*`, `trip-working`, `trip-abc-*` (the not-found page, if its header changes: it should not). Map canvases masked (`.maplibregl-canvas`). Review each image against `working-trip/assets/after-1440-*.webp` and `after-1440-closed-*.webp`; commit images on their own.
 
@@ -307,7 +311,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Files:** Create `frontend/src/components/widgets/FactRow.tsx`, `FactRow.test.tsx`; modify `FareCard.tsx`, `CostEstimate.tsx`, `AdviceCard.tsx`, `ClimateChart.tsx`, `SeaConditions.tsx`, `Money.tsx`, `Daylight.tsx` (each gains `variant?: "card" | "row"`, default `"card"`) and their tests, `frontend/src/components/trip/TripSections.tsx`, screenshots.
 
-**Interfaces:** `<FactRow label={ReactNode} detail?={ReactNode} figure={ReactNode | null} source={ReactNode} />`: label and detail on the left, the figure (serif, tabular numerals) and its `SourceLabel` on the right; `figure={null}` renders "Not known". Row order in the panel: Flights, Known costs, FCDO travel advice, Weather, Sea, Money, Daylight (the render's order, with Sea and Daylight after it). The chat and the gallery keep cards; the shared page keeps cards until Page 3.
+**Interfaces:** `<FactRow label={ReactNode} detail?={ReactNode} figure={ReactNode | null} source={ReactNode} />`: label and detail on the left, the figure (serif, tabular numerals) and its `SourceLabel` on the right; `figure={null}` renders "Not known". Row order in the panel: Flights, Known costs, FCDO travel advice, Weather, Sea, Money, Daylight (the render's order; Sea sits next to Weather, which the render merges it into, and Daylight, which no render draws, comes last). The chat and the gallery keep cards; the shared page keeps cards until Page 3.
 
 **Acceptance criteria and tests:**
 
@@ -386,7 +390,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | Primary actions are pills at 44 px; every new icon is Lucide | new `WidgetParts.test.tsx`, "the primary action is a 44 px pill"; review |
 | The footer dot sits on the first line of wrapped provenance | new `SourceLabel.test.tsx`, "aligns the dot to the first line" |
 | Hover and focus transitions 150 to 200 ms, off under reduced motion | new `WidgetParts.test.tsx`, "uses motion-safe transitions only" |
-| Parity rows W01, W02, W05, W16 to W19, W21, W22, R16, C18 to C20, H02, H04, H07, A03, G01 | the tests named |
+| Parity rows W01, W02, W05, W16 to W19, W21, W22, R16, C18 to C20, H02, H04, H07, H16, H18, A03, G01 | the tests named |
 
 **Screenshots:** every `dev-widgets-*` image (the frame changes every kind), `trip-*` and `s-sample-lisbon-*` (widgets in the panel and the copy). Review each against `chat-widgets/assets/after-*.webp`; the undesigned kinds are checked for "frame only" change.
 
@@ -419,7 +423,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | The chosen place is marked by words and border, not the highlight alone | `SharedDossier.test.tsx`, "marks the chosen place with the word Chosen" |
 | The banner map: hotel and Day 1 stops, route caption, credit visible; failure keeps the lists | `SharedMasthead.test.tsx`, "the banner map shows the route caption and credit", "keeps the day list when the map fails" |
 | Centred 1200 px container with 32 px padding at 1440; 16 / 24 px below; no sideways scroll; 44 px targets | `shared.spec.ts`, "fits at {width}", "every control is at least 44 × 44 px" |
-| Parity rows R13, R14, C12 to C14, H05, H06, H09 to H12, H14, W03, W13, W14 | the tests named |
+| Parity rows R13, R14, C12 to C14, H05, H06, H09 to H12, H14, H17, W03, W13, W14 | the tests named |
 
 **Screenshots:** `s-sample-lisbon-*`. **Visual review:** `/s/sample-lisbon` at the four widths, light and dark; a share with the opt-in and one without; `asOf` missing; the map failed.
 
@@ -500,7 +504,7 @@ The agent does not close or edit these on GitHub; the owner (or the main session
 ## Self-review
 
 - **Spec coverage:** every item of the four reviews maps to a PR: tokens, header, composer, map, `/explore` (PR 1); the Page 2 frame, panel, sheet, rows, marks (G2a to G2d); the seven widget targets (3b); the dossier (Page 3); "Near me" and `/privacy` (PR 3). Not built, each with an owner question and a home: the hero photo (N1, `[165]`), Explore links and the dining/events bridge (N2), tool-trace rows and follow-up pills (N3), "Add to trip" (N4).
-- **Parity:** all 92 inventoried features have a PR and a test; 20 are not drawn by any design and default to keep (P1 to P3).
+- **Parity:** all 96 inventoried features have a PR and a test; 21 are not drawn by any design and default to keep (P1 to P3).
 - **Types:** `Pin`, `SheetHeight`, `FactRow`, `dayRoutes` and `MAP_CAPTIONS` are defined once and used by the later PRs under the same names.
 - **Proportion:** PR 1 and PR 3 keep their tasks in the Page 1 plan; this plan gives interfaces and test names, not bodies.
 
@@ -553,6 +557,6 @@ Ask in prompt windows, up to four per window. Each answer and its reason are rec
   - **Keep it: each row opens its full card in place, and the place paragraphs stay under the hero (Recommended):** nothing is lost; one small disclosure per row.
   - Rows only in the panel; the full cards stay in the chat and the gallery.
   - Remove the detail.
-- **P3. Pages, widgets and states no approved render shows,** kept as now in the new tokens and frame: the link-not-found, error and global-error pages and How Layover works (Pages 4 and 5 are not designed yet), the limit-reached notice, `fare_list`, `transport_route`, `public_holidays`, `unloadable`, the map's places list, the full hotel list with "Stay here" and "Skip", every day state, the booking states other than waiting, the Compare states other than chosen, the chat's own Try again, "Not sent" and "what is happening now" line, and the empty trip panel's honesty line.
+- **P3. Pages, widgets and states no approved render shows,** kept as now in the new tokens and frame: the link-not-found, error and global-error pages and How Layover works (Pages 4 and 5 are not designed yet), the limit-reached notice, `fare_list`, `transport_route`, `public_holidays`, `unloadable`, the map's places list, the full hotel list with "Stay here" and "Skip", every day state, the booking states other than waiting, the Compare states other than chosen, the chat's own Try again, "Not sent" and "what is happening now" line, the "Web results stay in the chat" line, and the empty trip panel's honesty line.
   - **Keep all of them as now (Recommended).**
   - Keep all except the ones you name, each then moved or removed with its own register line.
