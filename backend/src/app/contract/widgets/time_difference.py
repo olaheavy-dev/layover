@@ -25,3 +25,10 @@ class TimeDifference(WidgetBase):
             if self.difference_minutes != expected:
                 raise ValueError("difference_minutes must be place offset minus UK offset")
         return self
+
+    @model_validator(mode="after")
+    def _middle_of_the_month(self) -> Self:
+        # The card says "the middle of the month" as fact, so with no dates the day is the 15th.
+        if not self.dates_set and self.on_date is not None and self.on_date.day != 15:
+            raise ValueError("with dates_set false the day is the 15th, the middle of the month")
+        return self

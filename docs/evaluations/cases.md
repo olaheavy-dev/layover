@@ -71,6 +71,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `WIDGET-19` | Widget | `fare_list` (proposed for #26) | As `WIDGET-01`; every fare Cached with its age | As `WIDGET-01` | code | planned |
 | `WIDGET-20` | Widget | `transport_route` (proposed for #26) | As `WIDGET-01`; labelled with its source | As `WIDGET-01` | code | planned |
 | `WIDGET-21` | Widget | `choices` | As `WIDGET-01`; every option is one the source offered (for example the matching UK airports), and nothing is searched until one is picked | As `WIDGET-01`, or an option not backed by the cited data (an airport, or a group, the cited sources don't give) | code | built |
+| `WIDGET-22` | Widget | `unloadable` (#267) | The widget is Layover's own: state `error`, the Unavailable label with source Layover, `original_kind` the stored kind, and no outside value | A stored card that no longer validates fails the whole trip; or the card is shown as a value from an outside source, or with a Try again button | code | planned |
 
 The four proposed kinds get their schemas in build plan 1 ([#26](https://github.com/olaheavy-dev/layover/issues/26)); their state rows join the brief's table then.
 
@@ -129,13 +130,14 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | `fare_list` (proposed) | `WIDGET-19` |
 | `transport_route` (proposed) | `WIDGET-20` |
 | `choices` | `WIDGET-21`, `BRIEF-03`, `BRIEF-04` |
+| `unloadable` | `WIDGET-22` |
 
 ### Decision 0011 rules ([product integrity rules](../decisions/0011-product-integrity-rules.md))
 
 | Rule | Cases |
 |---|---|
 | 1. No invented facts | `WIDGET-03`, `ITIN-01`, `INTENT-03` |
-| 2. Every outside value is labelled | `COMPARE-02`, `TRIP-03`, `WIDGET-01` to `WIDGET-21` |
+| 2. Every outside value is labelled | `COMPARE-02`, `TRIP-03`, `WIDGET-01` to `WIDGET-22` |
 | 3. The model never does the arithmetic | `COMPARE-01`, `COMPARE-05` |
 | 4. Missing data is never shown as zero | `ITIN-02`, `WIDGET-07`, `WIDGET-13` |
 | 5. No scraping | `TRIP-04` |

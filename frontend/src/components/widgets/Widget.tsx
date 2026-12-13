@@ -23,6 +23,7 @@ import { PublicHolidays } from "./PublicHolidays";
 import { SeaConditions } from "./SeaConditions";
 import { TimeDifference } from "./TimeDifference";
 import { TransportRoute } from "./TransportRoute";
+import { UnloadableWidget } from "./UnloadableWidget";
 import { WebResults } from "./WebResults";
 
 type AnyWidget = SampleWidget["widget"];
@@ -56,6 +57,7 @@ const REGISTRY: Registry = {
   fare_list: FareList,
   transport_route: TransportRoute,
   choices: Choices,
+  unloadable: UnloadableWidget,
 };
 
 export function Widget({ widget }: { widget: AnyWidget }) {

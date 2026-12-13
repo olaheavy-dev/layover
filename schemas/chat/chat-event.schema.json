@@ -26,7 +26,8 @@
             "time_difference",
             "fare_list",
             "transport_route",
-            "choices"
+            "choices",
+            "unloadable"
           ],
           "title": "Activitytype",
           "type": "string"
@@ -54,6 +55,7 @@
               "sea_conditions": "#/$defs/SeaConditions",
               "time_difference": "#/$defs/TimeDifference",
               "transport_route": "#/$defs/TransportRoute",
+              "unloadable": "#/$defs/Unloadable",
               "web_results": "#/$defs/WebResults"
             },
             "propertyName": "kind"
@@ -121,6 +123,9 @@
             },
             {
               "$ref": "#/$defs/Choices"
+            },
+            {
+              "$ref": "#/$defs/Unloadable"
             }
           ],
           "title": "Content"
@@ -3412,6 +3417,58 @@
         "tripId"
       ],
       "title": "TripCreatedValue",
+      "type": "object"
+    },
+    "Unloadable": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "unloadable",
+          "title": "Kind",
+          "type": "string"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing"
+        },
+        "original_kind": {
+          "title": "Original Kind",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLabel"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "loading",
+            "filled",
+            "empty",
+            "error",
+            "not_known"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "sources",
+        "kind",
+        "original_kind"
+      ],
+      "title": "Unloadable",
       "type": "object"
     },
     "Weather": {

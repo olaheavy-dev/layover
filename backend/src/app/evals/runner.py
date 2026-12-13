@@ -2,7 +2,7 @@
 
 Prints one line per case (`PASS`, `SCHEMA PASS (full case needs step N)`, `FAIL`,
 `NOT RUN (needs step N)`, or `BUILT (run with --step 2)` for a case whose check exists) and a
-total; exits 1 on any `FAIL`. Without `--step`, only the schema part of WIDGET-01 to WIDGET-20
+total; exits 1 on any `FAIL`. Without `--step`, only the schema part of WIDGET-01 to WIDGET-22
 runs, and it reports `SCHEMA PASS`, never `PASS`: the case's other rules (labels, "Not known",
 never "safe") are not checked here. There are no model calls without `--step`.
 

@@ -1,4 +1,4 @@
-"""The 21 widget models, the `Widget` union and the states each kind must show."""
+"""The 22 widget models, the `Widget` union and the states each kind must show."""
 
 from typing import Annotated
 
@@ -24,6 +24,7 @@ from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.contract.widgets.time_difference import TimeDifference
 from app.contract.widgets.transport_route import TransportRoute
+from app.contract.widgets.unloadable import Unloadable
 from app.contract.widgets.web_results import WebResults
 
 Widget = Annotated[
@@ -47,7 +48,8 @@ Widget = Annotated[
     | TimeDifference
     | FareList
     | TransportRoute
-    | Choices,
+    | Choices
+    | Unloadable,
     Field(discriminator="kind"),
 ]
 
@@ -73,6 +75,7 @@ WIDGET_KINDS: tuple[str, ...] = (
     "fare_list",
     "transport_route",
     "choices",
+    "unloadable",
 )
 
 # For each kind, every state its samples must cover: `filled`, then the states the brief's
@@ -119,6 +122,8 @@ WIDGET_STATES: dict[str, tuple[str, ...]] = {
     "fare_list": ("filled", "loading", "empty", "error", "not_known", "one_place_not_known"),
     "transport_route": ("filled", "loading", "error", "not_known"),
     "choices": ("filled", "loading", "chosen"),
+    # Layover's own stand-in for a stored card that no longer loads: only the error state.
+    "unloadable": ("error",),
 }
 
 __all__ = [
@@ -144,6 +149,7 @@ __all__ = [
     "SeaConditions",
     "TimeDifference",
     "TransportRoute",
+    "Unloadable",
     "WebResults",
     "Widget",
 ]

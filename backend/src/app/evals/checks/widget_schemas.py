@@ -1,4 +1,4 @@
-"""The schema part of WIDGET-01 to WIDGET-20: the samples for a widget kind match the contract."""
+"""The schema part of WIDGET-01 to WIDGET-22: the samples for a widget kind match the contract."""
 
 import re
 from pathlib import Path

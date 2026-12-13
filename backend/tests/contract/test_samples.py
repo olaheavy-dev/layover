@@ -48,6 +48,7 @@ def _strings(path: Path) -> list[str]:
 
 def test_every_kind_has_every_state() -> None:
     root = ROOT / "widgets"
+    assert WIDGET_STATES["unloadable"] == ("error",)
     assert {p.name for p in root.iterdir() if p.is_dir()} == set(WIDGET_KINDS)
     for kind in WIDGET_KINDS:
         found = {p.stem for p in (root / kind).glob("*.json")}
