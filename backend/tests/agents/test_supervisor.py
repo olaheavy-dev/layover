@@ -31,9 +31,9 @@ from app.contract.common import SourceLabel
 from app.contract.intent import Intent, IntentResult
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
+from app.tools import search_query
 from app.tools.airports import Choose, Found, find_departure
 from app.tools.query_check import SearchRefused, bound_trip
-from app.tools import search_query
 from app.tools.search_query import Place, PlaceAsk, SearchQuery
 
 pytestmark = pytest.mark.anyio
@@ -274,9 +274,9 @@ async def test_search_never_receives_the_travellers_text() -> None:
 async def test_a_uk_place_is_searched_even_when_it_is_the_departure_city(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Decision 0023, owner: "Allow it" (13 Dec 2026). The departure guard stays dropped, so London is
-    searched like any place even though the trip leaves from London. The query is still one listed place
-    and one topic: nothing else about the traveller."""
+    """Decision 0023, owner: "Allow it" (13 Dec 2026). The departure guard stays dropped, so London
+    is searched like any place even though the trip leaves from London. The query is still one
+    listed place and one topic: nothing else about the traveller."""
     monkeypatch.setattr(
         search_query,
         "places",

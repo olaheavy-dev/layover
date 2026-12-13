@@ -40,8 +40,8 @@ from app.tools.search_topics import TOPICS
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "places.json"
 
-# The country key of the UK entries in the file, and what a traveller may call it, folded: a UK nation
-# given as the country means the United Kingdom (decision 0023).
+# The country key of the UK entries in the file, and what a traveller may call it, folded: a UK
+# nation given as the country means the United Kingdom (decision 0023).
 _UK_COUNTRY_KEY = "United Kingdom"
 _UK_NATION_NAMES = frozenset(
     fold(name)
@@ -203,8 +203,8 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
 
     if ask.country is not None and fold(ask.country):
         country = fold(ask.country)
-        # An asked country can match several ("Congo"): try each, never pick by file order. A UK nation
-        # means the United Kingdom.
+        # An asked country can match several ("Congo"): try each, never pick by file order. A UK
+        # nation means the United Kingdom.
         if country in _UK_NATION_NAMES:
             keys: tuple[str, ...] = (_UK_COUNTRY_KEY,)
         else:
