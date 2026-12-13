@@ -18,15 +18,17 @@ The repository held documents and their checks only until the design was approve
 
 The build order is approved ([01 §4](../product/01-research-and-direction.md#4-build-order), 20 Nov 2026). Each step is a milestone named "Build N: …" and ends with a gate. Issues for each step's own work are opened when its plan is written.
 
-Batch F comes first, in the order of its plan ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)): #305 `[157]` and #289 in round 1, #257 and #284 in round 2, #249 and #290 in round 3, #304 `[156]` and #271 in round 4. The rows for #304 and #305 are added by the change that opens them.
+Batch F comes first, in the order of its plan ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)): #305 `[157]` and #289 in round 1, #257 and #284 in round 2, #249 and #290 in round 3, #304 `[156]` and #271 in round 4.
 
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|
+| 157 | #305 | UK places become searchable (decision 0023, amending 0019 and 0020): the refresh rules, a full refresh with a drift report, and the backend's matching | Build 3 | Batch F, round 1, ahead of the page design; the owner chose "Same rule as abroad (Recommended)", 13 Dec 2026; plan: `docs/superpowers/plans/2026-12-13-page1-welcome-v2.md`, PR 2 (Page 1 in #296) |
 | 152 | #289 | Chat reads skip a bad saved card, and crash on a non-dict one | Build 3 | `noticed` in #267's review; batch F, round 1 |
 | 138 | #257 | Refresh the Wikidata currency recording: the live answer has changed | Build 3 | `noticed` in #252 (#34); a refresh PR of its own after #252 merges; batch F, round 2 |
 | 150 | #284 | An eval runner test errors when it runs on its own | Build 3 | `noticed` in #270b's pre-push review; also on `main`; batch F, round 2 |
 | 137 | #249 | Currency: countries whose only currency applies to their main territory (Netherlands, Denmark) show Not known | Build 3 | `noticed` in #252 (#34); a data-rule follow-up; batch F, round 3 |
 | 153 | #290 | Saved error cards use role="alert", so a screen reader may announce each one when a trip opens | Build 3 | `noticed` in #267's visual review; every error card, not new in #267; batch F, round 3 |
+| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
 | 145 | #271 | A redaction timing test failed once on main's CI (84x at 16x the size) | Build 3 | `noticed` in #269's review; did not repeat on the next run; `template-candidate`; batch F, round 4 |
 | 20 | #35 | Mood scenes for the welcome and How Layover works pages | Build 7 | Waits for the owner's images |
 | 24 | #41 | How Layover works board leaves out Nuitee Connect | Build 6 | `noticed` in the Design gate audit |
@@ -58,9 +60,6 @@ Batch F comes first, in the order of its plan ([2026-12-13-batch-f.md](../superp
 | 139 | #260 | `/dev/widgets` logs a React hydration error (#418, text mismatch) | Build 3 | `noticed` in #108's visual review; not yet checked on `main` |
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
-| 157 | #305 | UK places become searchable (decision 0023, amending 0019 and 0020): the refresh rules, a full refresh with a drift report, and the backend's matching | Build 3 | Batch F, built first, ahead of the page design; the owner chose "Same rule as abroad (Recommended)", 13 Dec 2026; plan: `docs/superpowers/plans/2026-12-13-page1-welcome-v2.md`, PR 2 (Page 1 in #296) |
-| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch F; sources in `docs/references/discovery-sources.md` (#292) |
-| 155 | #294 | Design update: navigation and journeys for Explore, UK trips, events, dining and Near me | Build 3 | the owner chose "Update before the map (Recommended)", 13 Dec 2026; before #166, #93, #241, #242 |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
 | 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
