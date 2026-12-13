@@ -1,7 +1,7 @@
 # Page 1 Design Review — Welcome & New Trip (`/`)
 
-- **Version:** v1 (Approved)
-- **Status:** **Approved by owner** (13 Dec 2026 — *"Approve Page 1 (Welcome v1) and Studio & Map direction"*)
+- **Version:** v2 (Approved — evolves v1 for Explore, Near me, and UK trips)
+- **Status:** **Approved by owner** (13 Dec 2026 — *"approved"*; v1 merged in #299)
 - **Route:** `/` (`frontend/src/app/page.tsx`)
 - **Shared direction:** [Design Direction](../../design-direction.md) ("Studio & Map", Round-inspired full palette rethink across both themes)
 
@@ -15,22 +15,27 @@ Live captures of `/` on `main` (`2c9d352`+) at `390`, `768`, and `1440 px` in li
 4. **Utilitarian wireframe styling:** Thin grey/blue borders, underlined default link text (`How it works`), and flat navy dark mode feel like a wireframe rather than an editorial travel product.
 5. **Interchangeable first screen:** Covering the logo makes it hard to tell Layover apart from a generic chatbot.
 
-## 2. Proposed direction (v1)
+## 2. Proposed direction (v2)
 
-Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), and guardrails from [Design Direction](../../design-direction.md):
+Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), and guardrails from [Design Direction](../../design-direction.md), and evolves approved v1 for the three new Page 1 requirements in [#296](https://github.com/olaheavy-dev/layover/issues/296) (with [#294](https://github.com/olaheavy-dev/layover/issues/294) folded in):
+
+- **What changed from v1 → v2:**
+  1. **Primary navigation (`Plan | Explore`):** Adds a calm 2-item segmented pill switcher (`Plan` active | `Explore` → `/explore`) in the top header across `390`, `768`, and `1440 px` (`>= 44 px` targets, zero overlapping bottom dock). On `390 px`, `How it works` compacts to a `44 × 44 px` circular `?` pill so the header stays balanced.
+  2. **On-tap `Near me` composer chip:** Adds a tactile `Near me` pill (`LocateFixed` icon, `>= 44 px` target) inside the composer's bottom bar with `"Nearest town only, on tap"` helper text on tablet/desktop (asks for location only on tap, resolves nearest town on-device, sends only the town name; requires allowing geolocation in `Permissions-Policy` in `frontend/next.config.ts` and a privacy notice line per #48). Moves the honesty caption (`Every figure shows its source and age · No account needed`) directly beneath the composer.
+  3. **UK-inclusive copy & prompt (decision 0022):** Updates the subline and placeholder to `"Describe a trip in the UK or abroad…"` (making no promise of UK trains or coaches), swaps `"Three days in Porto"` for `"A weekend in Edinburgh, food and sights"`, and updates the map card copy to mention UK and abroad trips plus events and Explore.
 
 - **Desktop (`>= 1280 px`, 40 / 60 Studio + Sunlit Map):**
-  - Left studio column (`552 px`, matte `#111113` dark / warm gallery paper `#F5F4F0` light) integrates the top bar seamlessly (exact S3 suitcase logo with sunlit ochre/gold sticker + pill `How it works` link).
-  - Vertically centered editorial focal stack: `Where to next?` (`Source Serif 4`, `42 px`), concise plain-English subline, elevated multi-line prompt composer with inline honesty cue (`Every figure shows its source and age`) and high-contrast monochrome circular `↑` Send CTA (`#141416` light / `#FFFFFF` dark), followed by the four real example prompts in a 2×2 tactile pill grid with intent icons.
+  - Left studio column (`552 px`, matte `#111113` dark / warm gallery paper `#F5F4F0` light) integrates the top bar seamlessly (exact S3 suitcase logo with sunlit ochre/gold sticker, `Plan | Explore` switcher, and `How it works` pill).
+  - Vertically centered editorial focal stack: `Where to next?` (`Source Serif 4`, `42 px`), UK + abroad subline, elevated multi-line prompt composer with `Near me` chip and monochrome circular `↑` Send CTA (`#141416` light / `#FFFFFF` dark), inline honesty caption underneath, and the four example prompts in a 2×2 tactile pill grid with Lucide icons.
   - Right inset sunlit **OpenFreeMap Liberty** map viewport (`18 px` rounded corners, `12 px` studio surround) showing the UK and Europe, with a frosted floating summary card at bottom-left (`Your trip builds on the map`, the `Live` / `Cached` / `Not known` dot legend, and `How Layover works →`) and a crisp attribution pill (`© OpenMapTiles · © OpenStreetMap contributors`) at bottom-right.
 - **Tablet (`768 px`) & Mobile (`390 px`, `< 1280 px`):**
-  - Clean frameless header (full lockup at `768 px`, compact suitcase mark at `390 px`, both `>= 44 × 44 px` tap targets) and `How it works` pill.
+  - Clean frameless header (full lockup at `768 px`, compact suitcase mark at `390 px`, `Plan | Explore` switcher centered, `How it works` pill/icon on right — all `>= 44 × 44 px`).
   - Drops the empty `Trip` tab on `/` (the `Chat | Trip` switcher + peek/half/full map sheet belongs on `/trip/[tripId]` once a trip exists).
-  - Centers the editorial prompt, multi-line composer, and 4 tactile quick-prompt pills (2×2 grid on tablet, single stack on phone), anchored by a compact rounded Liberty map preview card with a WCAG-safe dark bottom scrim so the map-first promise is immediately visible on smaller screens too.
+  - Centers the editorial prompt, multi-line composer with `Near me` chip, honesty caption, and 4 tactile quick-prompt pills (2×2 grid on tablet, single stack on phone), anchored by a compact rounded Liberty map preview card on a WCAG-safe dark bottom scrim.
 
-## 3. Matched Before vs. Proposed (v1) renders
+## 3. Matched Before vs. Proposed (v2) renders
 
-| Viewport & Theme | Before (live `main`) | Proposed (v1) |
+| Viewport & Theme | Before (live `main`) | Proposed (v2) |
 | --- | --- | --- |
 | **1440 px — Light** | ![Before 1440 Light](assets/before-1440-light.webp) | ![After 1440 Light](assets/after-1440-light.webp) |
 | **1440 px — Dark** | ![Before 1440 Dark](assets/before-1440-dark.webp) | ![After 1440 Dark](assets/after-1440-dark.webp) |

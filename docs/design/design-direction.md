@@ -1,6 +1,6 @@
 # Design direction: Layover (Round-inspired visual elevation)
 
-Status: **Approved (Page 1 locked in, 13 Dec 2026)**. This shared document accumulates every locked-in visual rule as each page is approved in the page-by-page design review.
+Status: **Approved (Page 1 v2 locked in, 13 Dec 2026)**. This shared document accumulates every locked-in visual rule as each page is approved in the page-by-page design review.
 
 > **Decision note:** Replacing the approved Harbour colour tokens (`docs/design/tokens.css`, `docs/design/brief.md`) with this full palette rethink is recorded in the decision register ([docs/decisions/README.md](../decisions/README.md#register), 13 Dec 2026, superseding the 19 Nov 2026 Harbour palette choice). Updating `tokens.css` and application code is tracked in [#297](https://github.com/olaheavy-dev/layover/issues/297).
 
@@ -63,8 +63,12 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
   - Welcome (`/`) focuses cleanly on the centered editorial prompt, multi-line composer, 4 quick-prompt pills, and a compact framed map preview/honesty strip at the bottom (no dead empty "Trip" tab before a trip exists).
   - Working trip (`/trip/[tripId]`) keeps the approved **Chat / Trip segmented switcher + peek/half/full map sheet** so mobile stays genuinely map-first.
 - **Interactive targets:** every button, pill, link, and input control is at least `44 × 44 px` (`--target-min: 2.75rem`).
+- **Primary navigation (locked in with Page 1 v2):**
+  - Clean 2-item segmented pill switcher (`Plan` | `Explore`) in the top header across `390`, `768`, and `1440 px` (`>= 44 px` targets, zero overlapping bottom dock). On `390 px`, `How it works` compacts to a `44 × 44 px` circular `?` pill.
+- **On-tap `Near me` (locked in with Page 1 v2):**
+  - Tactile `Near me` pill (`LocateFixed` icon, `>= 44 px` target) inside the composer footer; requests location only on tap, resolves nearest town on-device, and sends only the town name (requires updating `Permissions-Policy` in `frontend/next.config.ts` and a privacy notice line per #48).
 - **Icons & illustrations (locked in with Page 1):**
-  - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `CircleHelp`, `ArrowUp`).
+  - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `LocateFixed`, `CircleHelp`, `ArrowUp`).
   - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`).
 - **Motion (locked in with Page 1):**
   - Calm, CSS-only micro-motion (`150 ms`–`250 ms`, `cubic-bezier(0.2, 0.8, 0.2, 1)`): composer focus elevation (`200 ms`), prompt pill hover and circular send-button press (`scale(0.97)`, `150 ms`), and floating map card settle (`250 ms` fade + `6 px` rise).
@@ -85,8 +89,9 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
 
 | # | Page / Scope | Route | Status | Review doc |
 | --- | --- | --- | --- | --- |
-| 1 | Welcome & new trip | `/` | **Approved (v1, 13 Dec 2026)** | [welcome/review.md](reviews/welcome/review.md) |
+| 1 | Welcome & new trip | `/` | **Approved (v2, 13 Dec 2026)** | [welcome/review.md](reviews/welcome/review.md) |
 | 2 | Working trip (chat + map-first panel & sheet) | `/trip/[tripId]` | Pending | — |
 | 3 | Shared trip (frozen read-only canvas) | `/s/[shareId]` | Pending | — |
 | 4 | How Layover works | `/how-it-works` | Pending | — |
 | 5 | Recovery, edge & loading states | `404`, `error`, `global-error`, `LimitReached`, skeletons | Pending | — |
+| 6 | Explore a destination (events, dining, sights on the map) | `/explore` | Pending | — |
