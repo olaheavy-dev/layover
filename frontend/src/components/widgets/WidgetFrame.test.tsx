@@ -54,11 +54,6 @@ describe("WidgetFrame", () => {
   it("a live error is an alert", () => {
     renderLive(<WidgetFrame title="Money" state="error" sources={[]} />);
     expect(screen.getByRole("alert")).toHaveTextContent("This part of the trip couldn't load.");
-  });
-
-  it("shows an error as an alert", () => {
-    renderLive(<WidgetFrame title="Money" state="error" sources={[]} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("This part of the trip couldn't load.");
     expect(screen.queryByText(/Try again in a moment/)).toBeNull();
   });
 
