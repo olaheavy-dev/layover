@@ -931,14 +931,16 @@ def grows_linearly[T, R](make: Callable[[int], T], run: Callable[[T], R], size: 
     size // 16; return its result on the large input. Time is the thread's CPU time
     (`time.thread_time`), not the wall clock: on a busy or throttled machine the large input's
     one long run includes time spent waiting for a CPU (wall-clock ratios of 33 to 104 were seen,
-    #271), which the code under test did not use. Linear code takes about 16 times as long (15.7
-    to 18.8 times, measured on 13 Dec 2026 on a 2-vCPU sandbox at load average about 4, idle and
-    with two busy loops running); quadratic code far more (250 to 283 times for repeated
-    `list.insert(0, x)`, measured the same way). A ratio rather than a number of seconds, so a
-    slow machine doesn't fail it (#170). The small input is run once untimed (warm-up), then
-    timed five times with the fastest kept: a delay only ever adds time. On a busy machine the
-    load comes and goes between the two timings, so a ratio between 32 and 64 is measured again,
-    up to three times; one of 64 or more fails at once, as load alone never gets that far."""
+    #271), which the code under test did not use. So `run` must do all its work on the calling
+    thread, as the redactor does: work on another thread or process would not be counted. Linear
+    code takes about 16 times as long (15.7 to 18.8 times, measured on 13 Dec 2026 on a 2-vCPU
+    sandbox at load average about 4, idle and with two busy loops running); quadratic code far
+    more (250 to 283 times for repeated `list.insert(0, x)`, measured the same way). A ratio
+    rather than a number of seconds, so a slow machine doesn't fail it (#170). The small input is
+    run once untimed (warm-up), then timed five times with the fastest kept: a delay only ever
+    adds time. On a busy machine the load comes and goes between the two timings, so a ratio
+    between 32 and 64 is measured again, up to three times; one of 64 or more fails at once, as
+    load alone never gets that far."""
     small, large = make(size // 16), make(size)
     run(small)
     ratios: list[float] = []
@@ -960,7 +962,10 @@ def seconds[T](run: Callable[[T], object], value: T) -> float:
     return time.thread_time() - started
 
 
-def add_up(numbers: list[int]) -> int:
+def add_up(numbers: Iterable[int]) -> int:
+    # Over a `range`, not a list: a list of a million numbers doesn't fit in the CPU's cache and
+    # one of 65,536 does, so a list measured 21 to 31 times by CPU time on a busy machine, close
+    # to 32; a range keeps nearly all the work in the loop and measured about 20.
     total = 0
     for number in numbers:
         total += number
@@ -969,20 +974,20 @@ def add_up(numbers: list[int]) -> int:
 
 def test_grows_linearly_passes_linear_code() -> None:
     size = 1 << 20
-    assert grows_linearly(lambda n: list(range(n)), add_up, size) == sum(range(size))
+    assert grows_linearly(range, add_up, size) == sum(range(size))
 
 
 def test_grows_linearly_ignores_time_spent_waiting() -> None:
     # Waiting for a busy CPU is time the code under test did not use. A sleep only on the large
-    # input stands in for it: wall-clock timing counts it (0.2 s against about 0.05 s of work).
+    # input stands in for it: wall-clock timing counts it (0.2 s against about 0.06 s of work).
     size = 1 << 20
 
-    def run(numbers: list[int]) -> int:
+    def run(numbers: range) -> int:
         if len(numbers) == size:
             time.sleep(0.2)
         return add_up(numbers)
 
-    grows_linearly(lambda n: list(range(n)), run, size)
+    grows_linearly(range, run, size)
 
 
 def test_grows_linearly_still_fails_quadratic_code() -> None:
