@@ -57,10 +57,16 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture(scope="session", autouse=True)
-async def one_event_loop() -> None:
+async def one_event_loop(anyio_backend: str) -> None:
     """All evals share one event loop, as the app does. The provider integrations cache one HTTP
     client per process, and its connections belong to the loop that opened them; a fresh loop
-    per test would find them closed ("Event loop is closed")."""
+    per test would find them closed ("Event loop is closed").
+
+    It asks for `anyio_backend` because anyio's pytest plugin runs an async fixture only when the
+    test or the fixture requests that fixture; without it a sync test that runs first (alone, or
+    picked with `-k`) errors with "requested an async fixture". See AnyIO 4.15, "Testing with
+    AnyIO", on async fixtures and fixtures with higher scopes:
+    https://anyio.readthedocs.io/en/stable/testing.html"""
 
 
 @pytest.fixture
