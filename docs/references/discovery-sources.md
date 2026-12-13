@@ -98,5 +98,5 @@ From the owner's screenshots, 13 Dec 2026. These notes say only what the screens
 - **A whole-UK listings browse** (the wider version): Data Thistle, if its free quota is large enough (its API terms are read above). Skiddle's non-commercial and "not modify" terms make it a poor fit.
 
 **2. "Near me".** The site blocks the browser's location feature today (`Permissions-Policy: geolocation=()` in `frontend/next.config.ts`, a template default). The design from #292's comment: ask for location only when the traveller taps "Near me", and turn the coordinates into the nearest town on the device, so only the town name is sent. It needs a register line, a privacy notice line (#48) and a change to that header. Notes for the design:
-- The place list has no UK places today ([0022](../decisions/0022-trips-within-the-uk.md), item 2), so the nearest-town step needs them first for a traveller in the UK.
+- The place list has UK places since [0023](../decisions/0023-uk-places-searchable.md) (13 Dec 2026; #305), so the nearest-town step can use them for a traveller in the UK.
 - The sources above can search by town name (Ticketmaster's `city`, an Overpass area, the Food Standards Agency's place search), so no coordinates need to reach them.

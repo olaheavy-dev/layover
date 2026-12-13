@@ -391,6 +391,23 @@ class Parse(unittest.TestCase):
         self.assertIn(("Saint Helier", "Jersey"), found)
         self.assertNotIn(("Saint Helier", "United Kingdom"), found)
 
+    def test_a_place_wikidata_also_puts_in_another_country_is_not_listed_under_the_uk(self) -> None:
+        # Found in the 13 Dec 2026 refresh: Suakin (Sudan, Q571215) and the islands Ireland (Q22890) and Cyprus (Q644636)
+        # also come back under the UK (a P17 statement, or Akrotiri and Dhekelia). They stay in their own country only,
+        # as `uk_names` always left them out.
+        pl = payloads(
+            countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"), b("Q1049", "Sudan", "Q1049", "Sudan")],
+            settlements=[
+                b("Q571215", "Suakin", "Q1049", "Sudan", population="43337"),
+                b("Q571215", "Suakin", "Q145", "United Kingdom", population="43337"),
+                b("Q18125", "Manchester", "Q145", "United Kingdom", population="552000"),
+            ],
+        )
+        found = [(p["name"], p["country"]) for p in r.parse_results(pl)]
+        self.assertIn(("Suakin", "Sudan"), found)
+        self.assertNotIn(("Suakin", "United Kingdom"), found)
+        self.assertIn(("Manchester", "United Kingdom"), found)
+
     def test_a_uk_place_keeps_its_aliases_and_the_comma_rule_applies(self) -> None:
         pl = payloads(
             countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],

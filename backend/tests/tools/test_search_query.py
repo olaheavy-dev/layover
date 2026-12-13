@@ -334,12 +334,12 @@ def test_real_file_ids_and_lookup() -> None:
 
 
 def test_a_uk_alias_clash_asks_which_country() -> None:
-    # Real file: "Londonderry" is an alias of Derry (UK), and a Londonderry exists abroad, so it is
-    # not guessed. Before the fix, uk_names held only labels and this searched the United States.
+    # Real file: "Londonderry" is an alias of Derry (a UK entry) and a Londonderry exists abroad, so it
+    # is not guessed. Derry is now a UK entry in the file itself, not a name kept on the side.
     assert build_query([PlaceAsk(name="Londonderry")], "taxis") == NotSearchable(
         reason="which_country", name="Londonderry"
     )
-    assert "Derry" in search_query._uk_names().values()
+    assert any(p.name == "Derry" and p.country == "United Kingdom" for p in places())
 
 
 def test_a_shared_country_alias_is_never_picked_by_file_order() -> None:
@@ -364,20 +364,28 @@ def test_a_shared_country_alias_is_never_picked_by_file_order() -> None:
     )
 
 
-def test_no_uk_place_is_listed() -> None:
-    assert not any(p.country == "United Kingdom" for p in places())
-    for name in ("Edinburgh", "Manchester"):
-        assert build_query(
-            [PlaceAsk(name=name, country="United Kingdom")], "food"
-        ) == NotSearchable(reason="no_place")
-
-
-def test_uk_names_in_the_file_are_never_listed_as_uk_countries() -> None:
-    raw = json.loads(
-        (Path(search_query.__file__).parent.parent / "data" / "places.json").read_text("utf-8")
+def test_uk_and_abroad_same_name_asks_which_country() -> None:
+    # Real file, chosen from it: "Plymouth" is listed in the United Kingdom (Q43382), in Montserrat and in the
+    # United States. Decision 0023, owner: "Ask which country (Recommended)".
+    countries = {p.country for p in places() if p.name == "Plymouth"}
+    assert {"United Kingdom", "Montserrat", "United States"} <= countries
+    assert build_query([PlaceAsk(name="Plymouth")], "food") == NotSearchable(
+        reason="which_country", name="Plymouth"
     )
-    assert raw["uk_names"]
-    assert "United Kingdom" not in raw["places"]
+    assert _place(build_query([PlaceAsk(name="Plymouth", country="England")], "food")).id == "Q43382"
+    assert _place(build_query([PlaceAsk(name="Plymouth", country="Montserrat")], "food")).country == (
+        "Montserrat"
+    )
+
+
+def test_a_uk_nation_given_as_the_country_finds_the_real_uk_place() -> None:
+    for name, country, place_id in (
+        ("Cardiff", "Wales", "Q10690"),
+        ("Edinburgh", "Scotland", "Q23436"),
+        ("Belfast", "Northern Ireland", "Q10686"),
+        ("Manchester", "England", "Q18125"),
+    ):
+        assert _place(build_query([PlaceAsk(name=name, country=country)], "food")).id == place_id
 
 
 def test_name_beats_alias_only_within_one_country() -> None:
@@ -410,12 +418,14 @@ def test_asked_country_matches_the_countrys_aliases(country: str) -> None:
         assert _place(result).id == "Q48370"
 
 
-def test_uk_only_name_is_not_searched() -> None:
-    # Real file. "Edinburgh" is also an alias of Edinburgh of the Seven Seas (Tristan da Cunha), but
-    # the refresh drops an alias that is a UK place name (register, 6 Dec 2026), so it is UK-only.
-    # "Wolverhampton" is a second UK name with no place abroad.
-    assert build_query([PlaceAsk(name="Edinburgh")], "food") == NotSearchable(reason="no_place")
-    assert build_query([PlaceAsk(name="Wolverhampton")], "food") == NotSearchable(reason="no_place")
+def test_a_uk_only_name_is_searched_in_the_uk_real_file() -> None:
+    # Real file. "Edinburgh" is also an alias of Edinburgh of the Seven Seas (Tristan da Cunha), but the
+    # refresh drops an alias that is a UK entry's name (0020, now checked against the UK entries), so
+    # it is UK-only and is searched. "Wolverhampton" is a second UK-only name.
+    edinburgh = build_query([PlaceAsk(name="Edinburgh")], "food")
+    assert isinstance(edinburgh, SearchQuery)
+    assert edinburgh.text == "Edinburgh, United Kingdom local food specialities"
+    assert _place(build_query([PlaceAsk(name="Wolverhampton")], "food")).country == "United Kingdom"
     assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
         reason="which_country", name="Manchester"
     )

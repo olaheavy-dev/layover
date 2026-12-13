@@ -21,8 +21,8 @@ settlements and islands are listed, although Wikidata gives them P17 = the Unite
 name (P1813, for example "USA") is added to its aliases. Any alias that folds to fewer than 3 characters is dropped
 unless it is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226). The United Kingdom (Q145) follows the same rule as every other country (decision 0023, 13 Dec 2026): a
 country entry, its first-level regions (England, Scotland, Wales, Northern Ireland), and its cities, towns and islands
-of 15,000 people or more with an English Wikipedia article; an item Wikidata also reaches under a Crown Dependency or
-Overseas Territory is listed only under that territory. The tool never types a place: the list is only what Wikidata returns.
+of 15,000 people or more with an English Wikipedia article; an item Wikidata also reaches under another country (Saint Helier
+under Jersey, Suakin under Sudan) is listed only there. The tool never types a place: the list is only what Wikidata returns.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
 Wikidata data. Wikidata lists it at https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service. The old
@@ -397,13 +397,14 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
 def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     """Wikidata's JSON results into the place list: one entry per name and country, the United Kingdom included."""
     short = _short_country_names(payloads)
-    # An item reached under a Crown Dependency or Overseas Territory is listed only there: Wikidata also reaches
-    # Saint Helier (Jersey) through the United Kingdom (P17/P17), and it must not be listed twice.
-    in_territory = {
+    # An item Wikidata also reaches under another country is not listed under the United Kingdom: Saint Helier
+    # (Jersey) comes back through the UK too (P17/P17), and so do Suakin (Sudan) and the islands Ireland and Cyprus. It
+    # stays in its own country only, and must not be listed twice (decision 0023, the same rule `uk_names` had).
+    elsewhere = {
         _qid(b["item"]["value"])
         for q in ("regions", "settlements", "islands")
         for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]
-        if _qid(b["country"]["value"]) in NOT_UK
+        if _qid(b["country"]["value"]) != UK
     }
     best: dict[tuple[str, str], tuple[tuple[int, float, float], Row]] = {}
     for query_name, kind in _KINDS.items():
@@ -412,7 +413,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             name = _label(b, "item")
             country_id = _qid(b["country"]["value"])
             country = _label(b, "country")
-            if country_id == UK and (item in in_territory or item in NOT_UK):
+            if country_id == UK and (item in elsewhere or item in NOT_UK):
                 continue
             if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
                 continue  # no English or mul label (Wikidata may return the bare Q-number)
