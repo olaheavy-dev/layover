@@ -1,6 +1,6 @@
 """Tests for tools/refresh_country_currencies.py: the pure rules, on a recorded Wikidata answer, no network.
 
-The recording is backend/tests/recorded/wikidata/country-currencies.json (captured 9 Dec 2026 from
+The recording is backend/tests/recorded/wikidata/country-currencies.json (captured 13 Dec 2026 from
 https://query-next.wikidata.org/sparql for Q45, Q145, Q804, Q224, Q142, Q29999, Q213, Q37 and Q36).
 Wikidata data is CC0 (https://www.wikidata.org/wiki/Wikidata:Licensing, read 9 Dec 2026).
 
@@ -128,8 +128,10 @@ class Qualifiers(unittest.TestCase):
     def test_drops_codes_that_are_not_three_letters(self) -> None:
         """Czech Republic (Q213): code "203" (numeric) is dropped, leaving CZK (both preferred rank).
 
-        Working: recorded rows for Q213: 200 and CSK ended 1993-02-07; "203" and CZK current. "203"
-        does not match ^[A-Z]{3}$, so CZK alone.
+        Working: recorded rows for Q213 (read 13 Dec 2026): CSK ended 1993-02-07, so it is not
+        current; "203" and CZK are current. "203" does not match ^[A-Z]{3}$, so CZK alone. The
+        "200" row (Czechoslovak koruna, ended 1993-02-07) has left Wikidata's answer since the 9 Dec
+        2026 recording; "203" is the numeric code this test still needs.
         """
         self.assertEqual(codes(self.entries(), "Q213"), ["CZK"])
 
