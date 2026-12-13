@@ -30,7 +30,6 @@ import uuid
 from collections.abc import AsyncIterator, Sequence
 
 import structlog
-from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.baseline import Baseline, BaselineError
@@ -57,7 +56,6 @@ from app.contract.chat import (
 from app.contract.intent import Departure
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
-from app.contract.widgets.web_results import upgrade_stored_widget
 from app.trips.store import (
     StoredMessage,
     StoredTrip,
@@ -71,6 +69,7 @@ from app.trips.store import (
     reply_to,
     save_brief,
 )
+from app.trips.stored_widgets import read_stored_widget
 
 log = structlog.get_logger()
 
@@ -83,20 +82,14 @@ OVERTAKEN_TEXT = (
     "Send it again if you still need it."
 )
 BUDGET_TEXT = "Layover has used its model budget for this month. Try again next month."
-_WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
 _SENTENCE = re.compile(r"(?<=[.?!])\s+")
 
 
-def valid_widgets(stored: Sequence[dict[str, object]]) -> list[Widget]:
-    """The stored widgets today's contract still reads. One saved under an older shape is left out
-    (and logged by kind only), so it can't stop every later message to the trip."""
-    widgets: list[Widget] = []
-    for raw in stored:
-        try:
-            widgets.append(_WIDGET.validate_python(upgrade_stored_widget(raw)))
-        except ValidationError:
-            log.warning("stored_widget_skipped", kind=str(raw.get("kind", "")))
-    return widgets
+def read_widgets(stored: Sequence[object]) -> list[Widget]:
+    """Every stored widget, read as the trip route reads it: one that no longer loads (or is not a
+    card at all) comes back as `unloadable`, so a replayed reply matches a reload and one bad card
+    can't stop every later message to the trip (#289)."""
+    return [read_stored_widget(raw) for raw in stored]
 
 
 async def _is_latest(
@@ -111,7 +104,7 @@ def pending_choices(messages: Sequence[StoredMessage]) -> tuple[Departure, ...]:
     it holds a `choices` widget."""
     if not messages or messages[-1].role != "layover":
         return ()
-    for widget in valid_widgets(messages[-1].widgets):
+    for widget in read_widgets(messages[-1].widgets):
         if isinstance(widget, Choices) and widget.options:
             return tuple(o.departure for o in widget.options if o.departure is not None)
     return ()
@@ -181,7 +174,7 @@ async def run_chat(
                 return
             if saved is not None:
                 for event in reply_events(
-                    f"{run_id}-reply", saved.text, valid_widgets(saved.widgets)
+                    f"{run_id}-reply", saved.text, read_widgets(saved.widgets)
                 ):
                     yield event
                 yield RunFinished(thread_id=thread_id, run_id=run_id)

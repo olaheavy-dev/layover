@@ -30,7 +30,7 @@ from app.api.chat import Hold, _agent_stream
 from app.brief.budget import parse_budget
 from app.brief.state import BriefState, Extracted
 from app.chat.first_lock import FirstMessageLock, take_first_message_lock
-from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, valid_widgets
+from app.chat.run import ERROR_TEXT, OVERTAKEN_TEXT, pending_choices, read_widgets
 from app.chat.runs import RunInProgress, acquire_run
 from app.contract.chat import (
     ActivitySnapshot,
@@ -48,7 +48,7 @@ from app.tools.airports import Found, find_departure
 from app.tools.query_check import WebSearch
 from app.tools.search_query import PlaceAsk, SearchQuery
 from app.trips.models import Trip, TripMessage
-from app.trips.store import append_message, create_trip, save_brief
+from app.trips.store import StoredMessage, append_message, create_trip, save_brief
 
 pytestmark = pytest.mark.anyio
 
@@ -521,7 +521,7 @@ async def test_a_trip_saved_with_the_old_web_results_label_still_loads(
     widget = response.json()["messages"][1]["widgets"][0]
     assert widget["sources"][0]["status"] == "web_search"
     # The chat run reads the same stored widget too (a "Try again" resends it).
-    assert [w.kind for w in valid_widgets([old])] == ["web_results"]
+    assert [w.kind for w in read_widgets([old])] == ["web_results"]
 
 
 async def test_a_first_web_question_with_details_searches_only_the_built_query(
@@ -1067,3 +1067,81 @@ async def test_a_failed_run_with_any_other_error_logs_only_its_class_name(
     assert failed[0]["error"] == "RuntimeError"
     assert "reason" not in failed[0]
     assert "Lisbon" not in repr(logs)
+
+
+# A `daylight` card saved before #268: dates not set, but day 20, which the contract now refuses.
+STALE_CARD: dict[str, Any] = {
+    "kind": "daylight",
+    "state": "filled",
+    "place": "Lisbon",
+    "day": "2027-05-20",
+    "dates_set": False,
+    "sources": [{"status": "live", "source": "sunrise-sunset.org"}],
+}
+ODD_ITEMS: list[Any] = [None, "oops", 3, [], {"kind": 7}]
+
+
+def _layover_message(widgets: list[Any]) -> StoredMessage:
+    return StoredMessage(
+        seq=2,
+        role="layover",
+        text="",
+        widgets=widgets,
+        client_message_id=None,
+        created_at=datetime(2026, 12, 13, tzinfo=UTC),
+    )
+
+
+async def test_a_replayed_reply_shows_a_bad_card_as_unloadable(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """#289: "Try again" on a saved reply gives the same card a reload does, not a gap."""
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "Daylight?", [], UUID_5)
+    await append_message(
+        db_session, trip_id, "layover", "Here.", [STALE_CARD], reply_to_client_message_id=UUID_5
+    )
+    await db_session.commit()
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Daylight?", UUID_5))).text
+    )
+    assert events[-1].type == "RUN_FINISHED"
+    [card] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    assert card.activity_type == "unloadable"
+    assert getattr(card.content, "original_kind", None) == "daylight"
+
+
+async def test_odd_stored_items_never_fail_a_chat_turn(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    assert pending_choices([_layover_message(ODD_ITEMS)]) == ()
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "Daylight?", [], UUID_6)
+    await append_message(
+        db_session, trip_id, "layover", "Here.", ODD_ITEMS, reply_to_client_message_id=UUID_6
+    )
+    await db_session.commit()
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Daylight?", UUID_6))).text
+    )
+    assert events[-1].type == "RUN_FINISHED"
+    assert [e.activity_type for e in events if e.type == "ACTIVITY_SNAPSHOT"] == ["unloadable"] * 5
+
+
+def test_pending_choices_reads_choices_beside_a_bad_card() -> None:
+    man = find_departure("MAN")
+    lhr = find_departure("LHR")
+    assert isinstance(man, Found)
+    assert isinstance(lhr, Found)
+    choices: dict[str, Any] = {
+        "kind": "choices",
+        "state": "filled",
+        "question": "Which one?",
+        "options": [
+            {"label": "Manchester", "value": "MAN", "departure": man.departure.model_dump()},
+            {"label": "Heathrow", "value": "LHR", "departure": lhr.departure.model_dump()},
+        ],
+        "sources": [{"status": "live", "source": "Layover"}],
+    }
+    found = pending_choices([_layover_message([STALE_CARD, "oops", choices])])
+    assert found == (man.departure, lhr.departure)
