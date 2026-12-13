@@ -12,7 +12,6 @@ from typing import Any
 import httpx
 import pytest
 from alembic import command
-from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -22,6 +21,7 @@ from app.db import get_session
 from app.main import create_app
 from app.settings import Settings
 from tests import db
+from tests.app_start import app_started
 from tests.harness import Harness, load
 from tests.langsmith_guard import lock_langsmith_off
 from tests.models import AGENT_RECORDING_MODEL, CHAT_MODEL, EMBEDDING_MODEL
@@ -179,7 +179,7 @@ def app(settings: Settings) -> FastAPI:
 
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
@@ -225,7 +225,7 @@ async def db_client(
     app.state.settings = app.state.settings.model_copy(
         update={"database_url": SecretStr(database_url)}
     )
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         app.state.sessionmaker = app.state.budget_sessionmaker = async_sessionmaker(
             bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
         )

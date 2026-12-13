@@ -13,7 +13,6 @@ from typing import Any
 import httpx
 import pytest
 from agent_framework.observability import OBSERVABILITY_SETTINGS
-from asgi_lifespan import LifespanManager
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
@@ -31,6 +30,7 @@ from sqlalchemy.pool import NullPool
 from app.llm.maf import tracing
 from app.main import create_app, telemetry_config
 from app.settings import Settings
+from tests.app_start import app_started
 
 pytestmark = pytest.mark.anyio
 
@@ -221,7 +221,7 @@ async def test_one_chat_message_gives_one_trace(
     before = await _snapshot(database_url)
     assert UNRELATED_TRIP in before["trips"]
     try:
-        async with LifespanManager(app) as manager:
+        async with app_started(app) as manager:
             transport = httpx.ASGITransport(app=manager.app)
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
                 # The website's `traceparent` (W3C Trace Context: version, trace ID, parent span
@@ -308,7 +308,7 @@ async def test_no_exporter_but_local_otlp(
         assert OBSERVABILITY_SETTINGS._executed_setup is True
 
         app = create_app(local, telemetry=overrides)
-        async with LifespanManager(app):
+        async with app_started(app):
             pass
         # Nothing was added to the process-wide provider (or put in its place) by the gateway or the
         # app's start-up: it holds the same processors as before.

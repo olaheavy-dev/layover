@@ -4,11 +4,11 @@ from pathlib import Path
 
 import httpx
 import pytest
-from asgi_lifespan import LifespanManager
 
 from app.contract.widgets import WIDGET_KINDS
 from app.main import create_app
 from app.settings import Settings
+from tests.app_start import app_started
 
 pytestmark = pytest.mark.anyio
 
@@ -30,7 +30,7 @@ async def test_sample_widgets_cover_all_kinds(client: httpx.AsyncClient) -> None
 async def test_missing_samples_folder_answers_503(route: str, tmp_path: Path) -> None:
     """Expected failure before the fix: the trip route gave a bare 500, the widgets route 200 []."""
     app = create_app(Settings(_env_file=None, app_env="test", samples_dir=tmp_path))
-    async with LifespanManager(app):
+    async with app_started(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             response = await client.get(route)
@@ -48,7 +48,7 @@ async def test_routes_use_the_folder_from_the_apps_settings(tmp_path: Path) -> N
     shutil.copytree(DEFAULT_SAMPLES_DIR, tmp_path / "s")
     (tmp_path / "s" / "trip" / "sample-lisbon.json").unlink()
     app = create_app(Settings(_env_file=None, app_env="test", samples_dir=tmp_path / "s"))
-    async with LifespanManager(app):
+    async with app_started(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             assert (await client.get("/v1/sample/trip")).status_code == 503

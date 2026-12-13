@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pytest
 from agent_framework import ChatResponse, Content, Message
-from asgi_lifespan import LifespanManager
 from mcp.server.mcpserver import MCPServer
 from pydantic import SecretStr
 from sqlalchemy import func, select
@@ -54,6 +53,7 @@ from app.tools.search_query import NotSearchable, SearchQuery
 from app.tools.web_search import results_widget
 from app.trips.models import Trip
 from app.trips.store import load_trip
+from tests.app_start import app_started
 from tests.harness import Reply
 from tests.harness.maf import MafHarness
 
@@ -351,10 +351,10 @@ async def test_the_app_answers_with_the_baseline_when_the_setting_says_so(
         }
     )
     app = create_app(chosen)
-    async with LifespanManager(app):
+    async with app_started(app):
         assert isinstance(app.state.team, Baseline)
     other = create_app(settings.model_copy(update={"database_url": SecretStr(database_url)}))
-    async with LifespanManager(other):
+    async with app_started(other):
         assert isinstance(other.state.team, Team)
 
 
