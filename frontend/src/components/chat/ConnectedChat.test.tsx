@@ -362,4 +362,53 @@ describe("the connected chat", () => {
     const examples = screen.getByRole("group", { name: "Or try one of these" });
     expect(log().compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+  describe("error cards (#290)", () => {
+    const unloadable = {
+      kind: "unloadable",
+      state: "error",
+      original_kind: "daylight",
+      sources: [{ status: "unavailable", source: "Layover" }],
+    };
+
+    it("a trip opened with saved error cards has no alert", () => {
+      renderChat([], {
+        initialMessages: [
+          { id: "1", role: "traveller", text: "Show my trip" },
+          {
+            id: "2",
+            role: "layover",
+            parts: [0, 1, 2].map((n) => ({
+              type: "widget" as const,
+              id: `2-${n}`,
+              widget: unloadable as never,
+            })),
+          },
+        ],
+      });
+      // The three cards are on the page, and none is announced.
+      expect(
+        within(log()).getAllByText(
+          "Layover could not show this part of your trip. The rest is unchanged.",
+        ),
+      ).toHaveLength(3);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("an error card that arrives in the stream is an alert", async () => {
+      const run = [
+        { type: "RUN_STARTED", threadId: TRIP, runId: "run-1" },
+        {
+          type: "ACTIVITY_SNAPSHOT",
+          messageId: "run-1-w0",
+          activityType: "unloadable",
+          content: unloadable,
+        },
+        { type: "RUN_FINISHED", threadId: TRIP, runId: "run-1" },
+      ] as never;
+      renderChat([{ events: run }]);
+      await type("Show my trip");
+      const alert = await within(log()).findByRole("alert");
+      expect(alert).toHaveTextContent("Unavailable");
+    });
+  });
 });

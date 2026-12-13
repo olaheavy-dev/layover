@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { SeaConditions } from "./SeaConditions";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -57,7 +57,7 @@ describe("SeaConditions", () => {
   });
 
   it("error: what could not be checked, no figure", async () => {
-    const { container } = render(
+    const { container } = renderLive(
       <SeaConditions widget={await sampleOf("sea_conditions", "error")} />,
     );
     expect(

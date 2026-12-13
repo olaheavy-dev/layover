@@ -2,6 +2,7 @@
 
 import { RefreshCw, WifiOff } from "lucide-react";
 
+import { AnnounceErrors } from "@/components/widgets/announce";
 import { Widget } from "@/components/widgets/Widget";
 import { ActionButton } from "@/components/widgets/WidgetParts";
 import type { ChatFailure, ChatMessage, ChatStatus } from "@/lib/chat/client";
@@ -48,7 +49,9 @@ export function ChatLog({
           superseded: index < lastBrief,
         }}
       >
-        <LayoverMessage parts={message.parts} />
+        <AnnounceErrors live={message.live === true}>
+          <LayoverMessage parts={message.parts} />
+        </AnnounceErrors>
       </ChatActions>
     );
   });

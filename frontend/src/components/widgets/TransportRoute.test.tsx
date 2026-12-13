@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { TransportRoute } from "./TransportRoute";
-import { nth, sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -90,7 +90,7 @@ describe("TransportRoute", () => {
   });
 
   it("error: Unavailable, what failed, the TfL link, credits, and no route", async () => {
-    const { container } = render(
+    const { container } = renderLive(
       <TransportRoute widget={await sampleOf("transport_route", "error")} />,
     );
     const alert = screen.getByRole("alert");
