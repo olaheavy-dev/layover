@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import get_args
 
 import pytest
-from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from pydantic import ValidationError
 
@@ -30,6 +29,7 @@ from app.tools.search_query import (
     places,
 )
 from app.tools.search_topics import TOPICS, TopicId
+from tests.app_start import app_started
 
 FIXTURE = (
     Place("Q597", "Lisbon", "Portugal", "place"),
@@ -338,7 +338,7 @@ def test_the_file_is_read_once() -> None:
 async def test_the_place_list_is_loaded_at_start_up(app: FastAPI) -> None:
     for cached in (places, search_query._raw):
         cached.cache_clear()
-    async with LifespanManager(app):
+    async with app_started(app):
         assert places.cache_info().currsize == 1
 
 

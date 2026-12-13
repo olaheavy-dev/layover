@@ -182,11 +182,11 @@ async def test_logs_and_spans_use_the_route_template(
     database_url: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from asgi_lifespan import LifespanManager
     from pydantic import SecretStr
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.db import get_session
+    from tests.app_start import app_started
 
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
@@ -201,7 +201,7 @@ async def test_logs_and_spans_use_the_route_template(
         update={"database_url": SecretStr(database_url)}
     )
     trip_id = await create_trip(db_session)
-    async with LifespanManager(app):
+    async with app_started(app):
         # The budget's records go to the rolled-back test transaction too.
         app.state.sessionmaker = app.state.budget_sessionmaker = async_sessionmaker(
             bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False

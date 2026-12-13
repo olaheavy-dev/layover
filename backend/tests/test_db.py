@@ -11,7 +11,6 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
-from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -22,6 +21,7 @@ from app.db import SessionDep, create_engine, ping
 from app.main import create_app
 from app.settings import Settings
 from tests import BACKEND, db
+from tests.app_start import app_started
 
 pytestmark = pytest.mark.anyio
 
@@ -88,7 +88,7 @@ async def test_and_the_next_test_does_not_see_it(db_session: AsyncSession) -> No
 
 async def test_ready_checks_the_real_database(database_url: str) -> None:
     app = create_app(Settings.model_validate({"app_env": "test", "database_url": database_url}))
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             response = await client.get("/health/ready")
@@ -98,7 +98,7 @@ async def test_ready_checks_the_real_database(database_url: str) -> None:
 async def test_ready_fails_when_the_database_is_unreachable() -> None:
     url = "postgresql+psycopg://app:app@127.0.0.1:1/app?connect_timeout=1"
     app = create_app(Settings.model_validate({"app_env": "test", "database_url": url}))
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             response = await client.get("/health/ready")
