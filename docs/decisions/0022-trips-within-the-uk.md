@@ -1,6 +1,6 @@
 # 0022. Layover also plans trips within the UK
 
-Status: Accepted (13 Dec 2026). Amends point 3 of [0003](0003-purpose-and-traveller.md).
+Status: Accepted (13 Dec 2026). Amends point 3 of [0003](0003-purpose-and-traveller.md). Item 2 of "What a UK trip needs" (UK places on the place list) is done by [0023](0023-uk-places-searchable.md) (13 Dec 2026).
 
 ## Context
 
