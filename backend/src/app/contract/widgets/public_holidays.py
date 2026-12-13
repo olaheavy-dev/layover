@@ -23,3 +23,6 @@ class PublicHolidays(WidgetBase):
     holidays: list[Holiday] = Field(default_factory=list)
     # National holidays only: local or regional ones may be missing, and the card says so.
     national_only: Literal[True] = True
+    # The library lists subdivisions (for example the four nations of GB), so an empty month does
+    # not mean no holiday anywhere in the country: the card says regional ones may still apply.
+    has_regions: bool = False

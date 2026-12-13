@@ -33,7 +33,11 @@ export function PublicHolidays({ widget }: { widget: PublicHolidaysWidget }) {
     body = (
       <div className="flex flex-col gap-2">
         {head}
-        <p className="text-sm">No public holidays in {period}.</p>
+        <p className="text-sm">
+          {widget.has_regions
+            ? `No national public holidays in ${period}. Regional holidays may still apply.`
+            : `No public holidays in ${period}.`}
+        </p>
         <p className="text-text-secondary text-sm">{national}</p>
       </div>
     );
