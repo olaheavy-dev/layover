@@ -10,8 +10,10 @@ email or health detail.
 
 Rules, in order: the topic, then how many places were asked, then the match.
 - A country given is matched by name and country; a country's own name wins (Luxembourg).
-- A name that is also a UK place name (`uk_names` in the file) and has no country is not guessed:
-  the traveller is asked which country. UK places are never searchable.
+- A UK nation or "UK" given as the country means the country entry "United Kingdom" ("Cardiff,
+  Wales"). UK places are entries like any other (decision 0023, 13 Dec 2026), so a UK-only name is
+  searched and a name in the UK and abroad asks which country. The departure is not checked: a
+  departure city the traveller asks about is searched like any place (owner: "Allow it").
 - Within one country, an entry's own name beats another entry's alias. Matches in different
   countries are never ranked.
 - A name that several entries share, in more than one country, also asks which country; the
@@ -38,8 +40,10 @@ from app.tools.search_topics import TOPICS
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "places.json"
 
-# What a traveller may call the United Kingdom, folded. Layover never searches these.
-_UK_COUNTRY_NAMES = frozenset(
+# The country key of the UK entries in the file, and what a traveller may call it, folded: a UK nation
+# given as the country means the United Kingdom (decision 0023).
+_UK_COUNTRY_KEY = "United Kingdom"
+_UK_NATION_NAMES = frozenset(
     fold(name)
     for name in (
         "United Kingdom",
@@ -139,12 +143,6 @@ def places() -> tuple[Place, ...]:
 
 
 @cache
-def _uk_names() -> dict[str, str]:
-    """Folded UK place name -> the name as the file writes it."""
-    return {fold(name): name for name in _raw()["uk_names"]}
-
-
-@cache
 def _listed(all_places: tuple[Place, ...]) -> frozenset[Place]:
     return frozenset(all_places)
 
@@ -155,7 +153,6 @@ def warm() -> None:
     _listed(all_places)
     _index(all_places)
     _country_names(all_places)
-    _uk_names()
 
 
 @cache
@@ -206,10 +203,12 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
 
     if ask.country is not None and fold(ask.country):
         country = fold(ask.country)
-        if country in _UK_COUNTRY_NAMES:
-            return NotSearchable(reason="no_place")
-        # An asked country can match several ("Congo"): try each, never pick by file order.
-        keys = _country_names(all_places).get(country, (country,))
+        # An asked country can match several ("Congo"): try each, never pick by file order. A UK nation
+        # means the United Kingdom.
+        if country in _UK_NATION_NAMES:
+            keys: tuple[str, ...] = (_UK_COUNTRY_KEY,)
+        else:
+            keys = _country_names(all_places).get(country, (country,))
         matches: list[Place] = []
         for key in keys:
             in_country = [place for place in found if fold(place.country) == fold(key)]
@@ -231,10 +230,6 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
         return SearchQuery(place=countries[0], topic=topic)
     if not found:
         return NotSearchable(reason="no_place")
-    # Only a name that a non-UK entry also has can clash with a UK name.
-    uk_name = _uk_names().get(name)
-    if uk_name is not None:
-        return NotSearchable(reason="which_country", name=uk_name)
     by_country: dict[str, list[Place]] = {}
     for place in found:
         by_country.setdefault(place.country, []).append(place)

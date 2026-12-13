@@ -44,6 +44,12 @@ FIXTURE = (
     Place("Q32", "Luxembourg", "Luxembourg", "country"),
     Place("Q1842", "Luxembourg", "Belgium", "region"),
     Place("Q9", "Manchester", "United States", "place"),
+    # The United Kingdom as the refresh now lists it (decision 0023): a country entry and its places.
+    Place("Q145", "United Kingdom", "United Kingdom", "country", ("UK", "Britain")),
+    Place("Q18125", "Manchester", "United Kingdom", "place"),
+    Place("Q23436", "Edinburgh", "United Kingdom", "place"),
+    Place("Q10690", "Cardiff", "United Kingdom", "place"),
+    Place("Q25", "Wales", "United Kingdom", "region"),
     Place("Q10", "Lyon", "France", "place"),
     # As in the real file: "Bali" is an alias of Taiwan's Bali District, which comes first in file
     # order, and the own name of Indonesia's region.
@@ -52,17 +58,13 @@ FIXTURE = (
 )
 
 
-FIXTURE_UK_NAMES = {"manchester": "Manchester"}
-
-
 @pytest.fixture
 def fixture_places(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The fixture places and UK names (#211): a refresh of the real file cannot change these tests.
+    """The fixture places (#211): a refresh of the real file cannot change these tests.
 
     Tests without this fixture read the real file on purpose (the "real file" tests below).
     """
     monkeypatch.setattr(search_query, "places", lambda: FIXTURE)
-    monkeypatch.setattr(search_query, "_uk_names", lambda: FIXTURE_UK_NAMES)
 
 
 def _place(result: object) -> Place:
@@ -122,20 +124,19 @@ def test_shared_name_with_country_matches() -> None:
 
 
 @pytest.mark.usefixtures("fixture_places")
-def test_uk_name_clash_asks_which_country() -> None:
-    # Manchester is one non-UK entry in the fixture, but also a UK name: the country is unclear.
+def test_uk_and_us_manchester_asks_which_country() -> None:
+    # Decision 0023, owner: "Ask which country (Recommended)": Manchester is listed in the UK and in the US.
     assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
         reason="which_country", name="Manchester"
     )
 
 
 @pytest.mark.usefixtures("fixture_places")
-def test_the_fixture_tests_do_not_read_the_real_uk_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    # #211: even if the real file listed no UK names at all, the fixture's own answer holds.
-    monkeypatch.setattr(search_query, "_raw", lambda: {"uk_names": []})
-    assert build_query([PlaceAsk(name="Manchester")], "food") == NotSearchable(
-        reason="which_country", name="Manchester"
-    )
+def test_a_uk_only_name_is_searched_in_the_uk() -> None:
+    result = build_query([PlaceAsk(name="Edinburgh")], "food")
+    assert isinstance(result, SearchQuery)
+    assert result.place.id == "Q23436"
+    assert result.text == "Edinburgh, United Kingdom local food specialities"
 
 
 @pytest.mark.usefixtures("fixture_places")
@@ -147,12 +148,17 @@ def test_uk_name_with_foreign_country_matches() -> None:
 @pytest.mark.usefixtures("fixture_places")
 @pytest.mark.parametrize(
     "country",
-    ["United Kingdom", "UK", "England", "Scotland", "Wales", "Northern Ireland", "uk"],
+    ["United Kingdom", "UK", "England", "Scotland", "Wales", "Northern Ireland", "uk", "Great Britain"],
 )
-def test_uk_country_given_is_not_searched(country: str) -> None:
-    assert build_query([PlaceAsk(name="Manchester", country=country)], "food") == NotSearchable(
-        reason="no_place"
-    )
+def test_uk_nation_given_as_country_finds_the_uk_place(country: str) -> None:
+    # "Cardiff, Wales", "Edinburgh, Scotland": a traveller who names a UK nation means the United Kingdom.
+    for name, place_id in (("Cardiff", "Q10690"), ("Manchester", "Q18125")):
+        assert _place(build_query([PlaceAsk(name=name, country=country)], "food")).id == place_id
+
+
+@pytest.mark.usefixtures("fixture_places")
+def test_a_uk_nation_as_the_name_is_searched_as_a_region() -> None:
+    assert _place(build_query([PlaceAsk(name="Wales")], "food")).id == "Q25"
 
 
 @pytest.mark.usefixtures("fixture_places")
@@ -310,11 +316,10 @@ def test_the_file_is_read_once() -> None:
 
 @pytest.mark.anyio
 async def test_the_place_list_is_loaded_at_start_up(app: FastAPI) -> None:
-    for cached in (places, search_query._uk_names, search_query._raw):
+    for cached in (places, search_query._raw):
         cached.cache_clear()
     async with LifespanManager(app):
         assert places.cache_info().currsize == 1
-        assert search_query._uk_names.cache_info().currsize == 1
 
 
 def test_real_file_ids_and_lookup() -> None:
