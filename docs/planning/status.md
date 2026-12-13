@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 13 Dec 2026, end of session (22:20 UTC). **Batch F is finished apart from #304** (dining data, not started, first for the next session): eight PRs merged on 13 Dec 2026, #305 UK places searchable (#312, decision 0023), #289 chat reads (#310), #284 eval test alone (#315), #257 currency recording (#316), #290 saved error cards not alerts (#318), #311 a shared start-up limit for tests (#321, added to the batch by the owner), #249 currency rules 6 to 8 (#331) and #271 the timing test measures CPU time (#332). **The redesign:** the owner's design review is complete, with all six pages and 3b approved (#299, #301, #303, #314, #319, #323, #325, #327). The **batch G plan** (#328) builds the approved Pages 1, 2, 3 and 3b in eight PRs, one lane, with a feature-parity table of 96 existing features (21 not drawn by any design, default keep), and waits for the owner's answers to its **17 questions**. Pages 4, 5 and 6 are approved but not yet planned. No model spend on 13 Dec 2026. Measured: CI's full `make check` takes about 6 minutes; the sandbox's pre-push `make check-fast` took 5 to 25 minutes under load (load average 7 to 50), and most PRs needed one or two extra merges of `main` while the redesign session and batch F landed side by side, so a batch F ticket took about 1.7 to 3 hours from build to merge. #334 makes the fast check skip suites a change can't affect.
+Last updated: 13 Dec 2026, end of session (22:20 UTC). **Batch F is finished apart from #304** (dining data, not started; next session builds it after #334): eight PRs merged on 13 Dec 2026, #305 UK places searchable (#312, decision 0023), #289 chat reads (#310), #284 eval test alone (#315), #257 currency recording (#316), #290 saved error cards not alerts (#318), #311 a shared start-up limit for tests (#321, added to the batch by the owner), #249 currency rules 6 to 8 (#331) and #271 the timing test measures CPU time (#332). **The redesign:** the owner's design review is complete, with all six pages and 3b approved (#299, #301, #303, #314, #319, #323, #325, #327). The **batch G plan** (#328) builds the approved Pages 1, 2, 3 and 3b in eight PRs, one lane, with a feature-parity table of 96 existing features (21 not drawn by any design, default keep), and waits for the owner's answers to its **17 questions**. Pages 4, 5 and 6 are approved but not yet planned. No model spend on 13 Dec 2026. Measured: CI's full `make check` takes about 6 minutes; the sandbox's pre-push `make check-fast` took 5 to 25 minutes under load (load average 7 to 50), and most PRs needed one or two extra merges of `main` while the redesign session and batch F landed side by side, so a batch F ticket took about 1.7 to 3 hours from build to merge. #334 makes the fast check skip suites a change can't affect.
 
 ## Stage
 
@@ -180,7 +180,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start here (next session, after 13 Dec 2026):**
 1. **The owner answers batch G's 17 questions** ([2026-12-13-batch-g-redesign.md](../superpowers/plans/2026-12-13-batch-g-redesign.md), "Questions for the owner": Q3 to Q9, N1 to N5, S1, C1 and P1 to P3), in prompt windows of up to four, and the answers go in the register. Nothing in batch G builds before them.
-2. **#334 first:** `make check-fast` skips the suites a change can't affect (the owner chose "Yes, next session (Recommended)"). It saves minutes on every later push.
+2. **#334, the first build:** `make check-fast` skips the suites a change can't affect (the owner chose "Yes, next session (Recommended)"). It saves minutes on every later push.
 3. **#304, dining data** (the last batch F ticket): its plan is in [2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md); the owner's answers are recorded (a source contract for now; hygiene ratings only through OpenStreetMap's `fhrs:id` link; no Google ratings).
 4. **Batch G set-up, after the answers:** create `[164]` (3b chat widgets), `[165]` (place photo) and `[166]` ("Add to trip"), as the plan names; rewrite the bodies of #93, #166, #241 and #242 to their batch G scope; give #297, #302 and #313 the Build 3 milestone and backlog rows; then build in the plan's one-lane order, Page 1 PR 1 first and alone. Tick each item on the epic (#296) as it merges.
 5. **Plan Pages 4, 5 and 6** (approved designs: `docs/design/reviews/`), with the same feature-parity table (the owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features").
@@ -226,7 +226,7 @@ The owner agreed four ticket batches, with every plan written and every question
 
 ## Blockers
 
-None blocking. The sandbox's disk was 92 to 97% full at times on 12 and 13 Dec 2026: service request olaheavy-dev/infra#209, tracked in #333.
+None blocking. The sandbox's disk was 92 to 97% full at times on 12 and 13 Dec 2026: service request olaheavy-dev/infra#209, tracked in #333. Owner decisions still open, needed later:
 
 - How long a working trip link and a shared trip link last (before step 7).
 - The cost-cap figures, after step 4 measures a whole trip's cost.
