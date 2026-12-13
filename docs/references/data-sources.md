@@ -137,7 +137,7 @@ Researched on 19 Nov 2026 and kept for later; the owner chose not to integrate t
 | [OpenFlights data](https://openflights.org/data.php) | Stale: airports "as of January 2017", routes not updated since June 2014 |
 | [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | "Excessive use is not allowed" and access may be withdrawn at any time; not for production |
 | Amadeus Self-Service hotel APIs | Not checked: Amadeus's [statement](https://amadeus.com/en/industry-messaging/statement-regarding-amadeus-for-developers-portal) says only that its "Enterprise Portal and Enterprise APIs remain fully available" and doesn't mention Self-Service; its developer pages didn't load for automated reading on 21 Nov 2026 |
-| Transitland, Navitia, OpenRouteService, OpenTripMap, Rail Data Marketplace, IEC World Plugs | Their pages blocked automated reading or showed no terms on 19 Nov 2026; not checked |
+| Transitland, Navitia, OpenRouteService, OpenTripMap, Rail Data Marketplace, IEC World Plugs | Their pages blocked automated reading or showed no terms on 19 Nov 2026; not checked. The Rail Data Marketplace was still blocked on 13 Dec 2026 ([discovery sources](discovery-sources.md#uk-rail)) |
 
 ## Duffel coverage (for reference)
 
