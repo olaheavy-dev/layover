@@ -29,7 +29,7 @@ Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), and guardr
   - **Privacy invariant (`include_budget_and_travellers: false` by default):** Budget (`£800`), traveller count (`2 adults`), and every `"under/over your budget"` line are strictly omitted unless the sharer ticked the opt-in box. Home airport (`MAN`) and chosen hotel (`Sample Hotel Alfama`) stay visible on map and in text per the owner's 29 Nov 2026 decision.
 - **Two-Column Editorial Dossier Grid (`>= 1024 px`; single column on `< 1024 px`):**
   - **Left column — Key facts snapshot:** Clean fact rows (`Flights £96`, `Estimated known costs about £780`, `FCDO travel advice Updated 12 Nov 2026`, `Weather in May 22°C / 14°C`, `Money £1 = €1.15`), every single figure carrying its source, status dot, and `"as of 18 Nov 2026"` frozen date (stacked vertically on `390 px` mobile for crisp readability). On UK shared trips (decision 0022), omit the FCDO row and show UK regional bank holidays (#245).
-  - **Right column — Stay, Day 1 & Compared places:** `Sample Hotel Alfama, Alfama` (`Website Not known`), numbered Day 1 timeline (`Castelo de São Jorge`, `Miradouro de Santa Luzia` with `Opening times Not known`, `Walk through Alfama`), and compact 3-place comparison summary (`Lisbon · Chosen`, `Valencia`, `Valletta`). Zero chat, input, Edit, Choose, or Booking actions.
+  - **Right column — Stay, Day 1 & Compared places:** `Sample Hotel Alfama, Alfama` (`Website Not known`, with frozen source label `Live, as of 18 Nov 2026 · OpenStreetMap, through Overpass`), numbered Day 1 timeline (`Castelo de São Jorge` and `Miradouro de Santa Luzia` with `Live, as of 18 Nov 2026 · OpenStreetMap` and `Opening times Not known`; `A walk through Alfama` with `Cached, 4 days old, as of 18 Nov 2026 · Wikivoyage, Lisbon`), and compact 3-place comparison summary (`Lisbon · Chosen`, `Valencia`, `Valletta`). Zero chat, input, Edit, Choose, or Booking actions.
 
 ## 3. Matched Before vs. Proposed (v1) renders
 
@@ -53,5 +53,5 @@ Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), and guardr
 - **Implementation guardrails:**
   - Preserve the exact production S3 suitcase SVG in `frontend/src/components/layout/Logo.tsx` untouched.
   - Keep strict read-only semantics (no Edit, Choose, Add, Booking, or chat input) and strict `include_budget_and_travellers` privacy gating.
-  - Every displayed value carries its source, status label, and `"as of {date}"` (or omits the date cleanly when `asOf` is null — never inventing one).
+  - Every displayed value — across Key facts, Stay (`HotelList` sources), and each Day stop (`ItineraryDay` per-stop and card sources, distinguishing Live OpenStreetMap from Cached Wikivoyage) — carries its source, Live/Cached status label, cache age where applicable, and `"as of {date}"` (or omits the date cleanly when `asOf` is null — never inventing one).
   - Calm CSS hover/focus transitions (`150 ms`–`200 ms`), disabled under `prefers-reduced-motion: reduce`.
