@@ -113,6 +113,11 @@
       "default": null,
       "title": "Country"
     },
+    "has_regions": {
+      "default": false,
+      "title": "Has Regions",
+      "type": "boolean"
+    },
     "holidays": {
       "items": {
         "$ref": "#/$defs/Holiday"

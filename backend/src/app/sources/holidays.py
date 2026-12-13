@@ -2,7 +2,8 @@
 
 The library holds its rules in code, so a value is "cached" and dated by the library release
 (`data/holidays_release.json`). It covers national holidays only; local or regional ones may be
-missing, and the widget says so (`national_only`). An unsupported country is "not known", never
+missing, and the widget says so (`national_only`). A country with regions (`has_regions`) gets a
+regional line on an empty month. An unsupported country is "not known", never
 an empty list (decision 0011 rule 4).
 """
 
@@ -12,9 +13,12 @@ from datetime import date
 from pathlib import Path
 
 import holidays as holidays_lib
+import structlog
 
 from app.contract.common import SourceLabel
 from app.contract.widgets.public_holidays import Holiday, PublicHolidays
+
+log = structlog.get_logger()
 
 SOURCE = "holidays (Python library)"
 _ALPHA2 = re.compile(r"^[A-Z]{2}$")
@@ -24,6 +28,16 @@ _RELEASE = Path(__file__).resolve().parent.parent / "data" / "holidays_release.j
 def _release() -> dict[str, str]:
     data: dict[str, str] = json.loads(_RELEASE.read_text(encoding="utf-8"))
     return data
+
+
+def name_language(country: str) -> str:
+    """The language for holiday names: `en_GB` where the library has it, else `en_US`.
+
+    Owner's choice, 9 Dec 2026: "British where available (Recommended)". Names are quoted as the
+    library gives them, never translated. An unsupported country raises `NotImplementedError`.
+    """
+    supported = holidays_lib.country_holidays(country).supported_languages
+    return "en_GB" if "en_GB" in supported else "en_US"
 
 
 def national_holidays(
@@ -45,8 +59,9 @@ def national_holidays(
     where = place or code
     try:
         calendar = holidays_lib.country_holidays(
-            code, years=year, categories=("public",), language="en_US"
+            code, years=year, categories=("public",), language=name_language(code)
         )
+        has_regions = bool(calendar.subdivisions)
     except NotImplementedError:
         # The raw code is never shown as the place: "this place", as for a code that is not two
         # letters (#83).
@@ -58,6 +73,18 @@ def national_holidays(
             year=year,
             month=month,
             missing="No holiday list for this country",
+            sources=[SourceLabel(status="unavailable", source=SOURCE)],
+        )
+    except Exception as error:
+        # Logged by type only: the message could hold anything. "Unavailable", never "no holidays".
+        log.error("holidays_library_failed", error=type(error).__name__)
+        return PublicHolidays(
+            kind="public_holidays",
+            state="error",
+            place=where,
+            country=code,
+            year=year,
+            month=month,
             sources=[SourceLabel(status="unavailable", source=SOURCE)],
         )
     found = [
@@ -77,5 +104,6 @@ def national_holidays(
         year=year,
         month=month,
         holidays=found,
+        has_regions=has_regions,
         sources=[label],
     )
