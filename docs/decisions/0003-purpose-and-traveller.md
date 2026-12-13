@@ -1,6 +1,6 @@
 # 0003. Purpose, audience and the traveller
 
-Status: Accepted (19 Nov 2026)
+Status: Accepted (19 Nov 2026). Point 3 (the traveller) is amended by [0022](0022-trips-within-the-uk.md) (13 Dec 2026): trips within the UK as well as holidays abroad.
 
 ## Context
 
