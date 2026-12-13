@@ -63,8 +63,9 @@ def test_saint_helier_is_listed_only_under_jersey() -> None:
 
 def test_a_place_in_another_country_is_not_also_a_uk_place() -> None:
     """Suakin (Q571215) is in Sudan, and the islands Ireland (Q22890) and Cyprus (Q644636) are in
-    their own countries, although Wikidata also reaches each under the UK. Each is listed once,
-    not under the UK."""
+    their own countries, although Wikidata also reaches each under the UK. None is listed under the
+    UK: Suakin is listed under Sudan, and the two islands are not listed at all, because in their
+    own countries the country entry of the same name wins."""
     uk_ids = {row[0] for row in _places()["United Kingdom"]}
     assert not uk_ids & {"Q571215", "Q22890", "Q644636"}
     assert any(row[0] == "Q571215" for row in _places()["Sudan"])

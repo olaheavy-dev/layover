@@ -449,7 +449,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
     # A non-UK place's alias that is the name or alias of a UK region or place is dropped (agent's call, 0020, now
     # checked against the UK entries, 0023): "Edinburgh" must not reach Edinburgh of the Seven Seas. A place's own
     # name is never dropped, so real same-name places (Stanley) still clash, and a UK place's aliases are never
-    # touched. The UK country entry's own names ("UK", "Great Britain") are not part of the set.
+    # touched. The UK country entry's own names ("the UK", "Great Britain") are not part of the set.
     uk_folded = {
         _fold(n) for row in rows if row["country"] == UK_NAME and row["kind"] != "country" for n in [row["name"], *row["aliases"]]
     }
