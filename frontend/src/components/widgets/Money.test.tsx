@@ -40,11 +40,11 @@ describe("Money", () => {
 
   it("shows Portugal uses the euro with its source", async () => {
     // Source: schemas/samples/widgets/money/filled.json, from backend/src/app/data/country_currencies.json
-    // (Wikidata, CC0, downloaded 2026-12-09).
+    // (Wikidata, CC0, downloaded 2026-12-13).
     render(<Money widget={await sampleOf("money", "filled")} />);
     expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
     // The label says it is cached data from the file's download date, and names its source.
-    expect(screen.getByText("Cached, downloaded 9 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Cached, downloaded 13 Dec 2026")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Wikidata" });
     expect(link).toHaveAttribute("href", "https://www.wikidata.org/wiki/Property:P38");
   });
@@ -179,7 +179,7 @@ describe("Money", () => {
     // repeated on this card.
     expect(screen.queryByText(`${country} uses the ${currency}`)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
-    expect(screen.getByText("Cached, downloaded 9 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Cached, downloaded 13 Dec 2026")).toBeInTheDocument();
     expect(screen.queryByText("Not known")).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/=/);
   });
