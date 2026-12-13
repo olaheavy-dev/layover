@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { ClimateChart } from "./ClimateChart";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -150,7 +150,7 @@ describe("ClimateChart", () => {
   });
 
   it("error: says what could not be checked, shows no figure", async () => {
-    const { container } = render(
+    const { container } = renderLive(
       <ClimateChart widget={await sampleOf("climate_chart", "error")} />,
     );
     expect(

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { FareCard } from "./FareCard";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -64,7 +64,7 @@ describe("FareCard", () => {
 
   it("error: the alert wraps only the message, not the source label or link", async () => {
     const widget = await sampleOf("fare_card", "error");
-    render(<FareCard widget={widget} />);
+    renderLive(<FareCard widget={widget} />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/^UnavailableLayover could not check fares/);
     expect(within(alert).queryByRole("button")).toBeNull();
@@ -93,7 +93,7 @@ describe("FareCard", () => {
   });
 
   it("error body says Unavailable, as the board shows", async () => {
-    render(<FareCard widget={await sampleOf("fare_card", "error")} />);
+    renderLive(<FareCard widget={await sampleOf("fare_card", "error")} />);
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
   });
 

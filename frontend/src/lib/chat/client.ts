@@ -29,7 +29,9 @@ export type ChatPart =
 
 export type ChatMessage =
   | { id: string; role: "traveller"; text: string; unsent?: boolean }
-  | { id: string; role: "layover"; parts: ChatPart[] };
+  // `live` is set only on a reply that arrived in the chat stream. A saved reply has none, so its
+  // error cards are not announced when a trip opens (#290).
+  | { id: string; role: "layover"; parts: ChatPart[]; live?: true };
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
@@ -121,7 +123,7 @@ function withReply(state: ChatState, change: (parts: ChatPart[]) => ChatPart[]):
   }
   return {
     ...state,
-    messages: [...state.messages, { id: replyId, role: "layover", parts: change([]) }],
+    messages: [...state.messages, { id: replyId, role: "layover", parts: change([]), live: true }],
   };
 }
 

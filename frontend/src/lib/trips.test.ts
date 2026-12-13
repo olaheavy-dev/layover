@@ -75,6 +75,22 @@ describe("toChatMessages", () => {
   });
 });
 
+describe("saved messages", () => {
+  it("saved messages are not marked live", () => {
+    const widget = { kind: "not_known", state: "not_known", missing: "x", sources: [] };
+    const messages = toChatMessages([
+      {
+        seq: 1,
+        role: "layover",
+        text: "Here it is",
+        widgets: [widget as never],
+        created_at: "2026-11-30T09:00:00Z",
+      },
+    ]);
+    expect(messages.every((message) => !("live" in message))).toBe(true);
+  });
+});
+
 describe("tripNameOf", () => {
   const brief = (name: string) => ({ kind: "brief_summary", state: "filled", trip_name: name });
   const at = (seq: number, widgets: unknown[]) => ({

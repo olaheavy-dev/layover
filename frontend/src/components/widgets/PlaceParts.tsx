@@ -1,5 +1,6 @@
 import { CircleAlert } from "lucide-react";
 
+import { ErrorText } from "./announce";
 import type { WidgetState } from "./WidgetFrame";
 
 // The place widgets write their own error text (the board says what could not be checked), so the
@@ -14,13 +15,13 @@ export function frameState(state: WidgetState): WidgetState {
 export function ErrorNote({ message, children }: { message: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <div className="flex flex-col items-start gap-2" role="alert">
+      <ErrorText className="flex flex-col items-start gap-2">
         <p className="text-status-warning inline-flex items-center gap-1.5 text-sm font-medium">
           <CircleAlert className="size-4" aria-hidden="true" />
           <span>Unavailable</span>
         </p>
         <p className="text-sm">{message}</p>
-      </div>
+      </ErrorText>
       {children}
     </div>
   );

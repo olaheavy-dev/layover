@@ -1,4 +1,15 @@
+import { render } from "@testing-library/react";
+import type { ReactElement } from "react";
+
 import { getSampleWidgets, type SampleWidget } from "@/lib/samples";
+
+import { AnnounceErrors } from "./announce";
+
+// Renders a widget as a card that arrived in the live chat stream, where an error is an alert.
+// A plain `render` is a saved card, which has no alert role (#290).
+export function renderLive(ui: ReactElement) {
+  return render(<AnnounceErrors live>{ui}</AnnounceErrors>);
+}
 
 // Test helper: the sample file for one kind and state, as the shared sample files define it.
 export async function sampleOf<K extends SampleWidget["widget"]["kind"]>(
