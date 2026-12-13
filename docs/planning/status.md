@@ -172,7 +172,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 **Start here (13 Dec 2026):**
 1. **Wait for the owner's redesign** (#296). When the owner says it is ready, build the pages one by one, starting with #297 (the welcome page and the Studio & Map tokens). Its prerequisite, the owner's docs-and-assets branch `docs/design-review-welcome`, merged as #299 on 13 Dec 2026.
 2. **Before building each page,** check it against the epic's "New features and direction" section (navigation for Explore, "Near me", the dining and events cards, UK trips) and re-check the map tickets (#166, #93, #241, #242) against the new frame.
-3. **Open issues outside the redesign:** #290 (saved error cards and `role="alert"`), #284 (an eval test fails alone), #287 (disputed places), #281 (Sfax), #245 (regions), #275 (a real retry), #271 (a timing test fails under load).
+3. **Open issues outside the redesign:** #290 (saved error cards and `role="alert"`), #287 (disputed places), #281 (Sfax), #245 (regions), #275 (a real retry), #271 (a timing test fails under load).
 4. **#296 and #297** are the owner's issues and are not yet rows in `backlog.md` (they have no order number); add them when the redesign's order is set.
 
 **Step 3's own build** (the research agent, "Facts about one place") still needs its design session; the batches above prepare for it.
