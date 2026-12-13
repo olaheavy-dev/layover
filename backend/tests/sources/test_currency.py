@@ -60,8 +60,8 @@ def test_two_currencies_is_not_known() -> None:
     Working: Wikidata Q804 has two currency statements with no end time: Q210472 (PAB, "Panamanian
     balboa") and Q4917 (USD, "United States dollar"). Choosing one would be a guess, so the answer
     is None, shown as "Not known" (decision 0011 rules 1 and 4).
-    Source: https://www.wikidata.org/wiki/Q804, read 9 Dec 2026 (recorded answer, 4 rows for Q804's
-    current statements and none ended).
+    Source: https://www.wikidata.org/wiki/Q804, read 9 Dec 2026 (recorded answer, 2 rows for Q804's
+    current statements, PAB and USD, none ended).
     """
     assert currency_for("Q804") is None
 
@@ -113,13 +113,107 @@ def test_one_preferred_currency_is_chosen_by_wikidata() -> None:
     assert found.code == "EUR"
 
 
-def test_a_country_with_only_part_statements_is_not_known() -> None:
-    """The Netherlands (Q29999): every current currency statement names a part, so none shows.
+def test_the_netherlands_uses_the_euro_through_the_capital_link() -> None:
+    """The Netherlands (Q29999) gives EUR through rule 8, the guarded capital link (#249).
 
-    Working: Wikidata Q29999 has AWG, EUR, USD and XCG, each with P518; ANG and NLG are ended.
-    Source: https://www.wikidata.org/wiki/Q29999, read 9 Dec 2026 (recorded answer).
+    Working: Wikidata Q29999 has AWG, EUR, USD and XCG, each with P518, so no whole-country
+    statement. Its capital (P36) is Amsterdam (Q727). The EUR statement's part, European Netherlands
+    (Q2118709), is "said to be the same as" (P460) Q55 (the Netherlands), whose capital (P36)
+    is also Q727. No other part has such a link, so EUR. Changed from "Not known" on 13 Dec 2026
+    (owner: "Add a fragile extra rule").
+    Source: https://www.wikidata.org/wiki/Q29999, https://www.wikidata.org/wiki/Q2118709 and
+    https://www.wikidata.org/wiki/Q55, read 13 Dec 2026.
     """
-    assert currency_for("Q29999") is None
+    found = currency_for("Q29999")
+    assert found is not None
+    assert (found.code, found.name) == ("EUR", "euro")
+
+
+def test_denmark_uses_the_danish_krone() -> None:
+    """Denmark (Q756617) gives DKK, "Danish krone": one currency in every part (rule 7, #249).
+
+    Working: Wikidata Q756617 has no whole-country statement. Its current statements with an
+    ISO 4217 code are both the Danish krone (Q25417, P498 "DKK"), with P518 Denmark (Q35) and
+    Greenland (Q223). The third, the Faroese krona (Q191068, for the Faroe Islands), has no P498
+    code, so it is not read. Every coded part names DKK, so DKK.
+    Source: https://www.wikidata.org/wiki/Q756617, https://www.wikidata.org/wiki/Q25417 and
+    https://www.wikidata.org/wiki/Q191068, read 13 Dec 2026.
+    """
+    found = currency_for("Q756617")
+    assert found is not None
+    assert (found.code, found.name) == ("DKK", "Danish krone")
+
+
+def test_poland_uses_the_zloty() -> None:
+    """Poland (Q36) gives PLN, "złoty": the old code PLZ ended in 1997 (rule 6, #249).
+
+    Working: Wikidata Q36 has one currency, the złoty (Q123213). Its ISO 4217 code statements are
+    PLZ (end time 1 Jan 1997, so past) and PLN (no end time). PLN alone is current.
+    Source: https://www.wikidata.org/wiki/Q123213, property P498, read 13 Dec 2026.
+    """
+    found = currency_for("Q36")
+    assert found is not None
+    assert found.code == "PLN"
+    assert found.name == "złoty"
+
+
+def test_taiwan_uses_the_new_taiwan_dollar() -> None:
+    """Taiwan (Q865) gives TWD, "New Taiwan dollar": one statement, one part (rule 7, #249).
+
+    Working: Wikidata Q865 has one current statement, Q208526 (P498 "TWD"), with P518 Taiwan Area
+    (Q245107). One code in every part, so TWD.
+    Source: https://www.wikidata.org/wiki/Q865 and https://www.wikidata.org/wiki/Q208526, read
+    13 Dec 2026.
+    """
+    found = currency_for("Q865")
+    assert found is not None
+    assert (found.code, found.name) == ("TWD", "New Taiwan dollar")
+
+
+def test_a_country_with_part_codes_and_no_capital_link_is_not_known() -> None:
+    """Saint Helena, Ascension and Tristan da Cunha (Q192184) stays Not known.
+
+    Working: Wikidata Q192184 keeps GBP and SHP across its parts, so rule 7 gives none, and no
+    part is "said to be the same as" an item with its capital, so rule 8 gives none.
+    Source: https://www.wikidata.org/wiki/Q192184, read 13 Dec 2026.
+    """
+    assert currency_for("Q192184") is None
+
+
+def _file() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+    return data
+
+
+def test_only_the_expected_countries_gain_a_currency() -> None:
+    """The countries with no single currency are exactly the six in the #249 drift table.
+
+    Working: before #249, 10 of 214 countries were Not known: Lesotho (Q1013), Namibia (Q1030),
+    Poland (Q36), the British Indian Ocean Territory (Q43448), Panama (Q804), Zimbabwe (Q954), the
+    Netherlands (Q29999), Denmark (Q756617), Taiwan (Q865) and Saint Helena (Q192184). Rule 6 gives
+    Poland PLN, rule 7 gives Denmark and Taiwan one code, and rule 8 gives the Netherlands EUR: four
+    leave the list. Six remain: Lesotho (LSL, ZAR), Namibia (NAD, ZAR), the British Indian Ocean
+    Territory (GBP, USD), Panama (PAB, USD), Zimbabwe (nine current currencies) and Saint Helena
+    (none).
+    A country added to or removed from this list by Wikidata's own edits fails here, and the PR's
+    drift table explains it.
+    Source: the #249 drift table, each row checked on Wikidata and read on 13 Dec 2026.
+    """
+    not_single = sorted(c["wikidata"] for c in _file()["countries"] if len(c["currencies"]) != 1)
+    assert not_single == ["Q1013", "Q1030", "Q192184", "Q43448", "Q804", "Q954"]
+
+
+def test_rule_8_changes_exactly_the_netherlands() -> None:
+    """The countries the refresh filled through the capital link are the Netherlands alone.
+
+    Working: rule 8 is the fragile rule (owner, 13 Dec 2026), so the data file lists the
+    countries it filled (`source.capital_link`). Of the 214 countries, only the Netherlands (Q29999)
+    has no answer after rule 7 and a part (Q2118709) "said to be the same as" Q55 with the same
+    capital (Q727, Amsterdam). Another country in this list means a Wikidata edit, or a bug, has
+    changed rule 8's answer: check it on Wikidata before changing this test.
+    Source: https://www.wikidata.org/wiki/Q29999, read 13 Dec 2026.
+    """
+    assert _file()["source"]["capital_link"] == ["Q29999"]
 
 
 def test_every_country_in_the_place_list_is_in_the_file() -> None:
@@ -132,7 +226,20 @@ def test_every_country_in_the_place_list_is_in_the_file() -> None:
 
 # The countries the recording holds: those this file and tools/test_refresh_country_currencies.py
 # check, each test's docstring saying which rule its country shows.
-RECORDED_COUNTRIES = ["Q142", "Q145", "Q213", "Q224", "Q29999", "Q36", "Q37", "Q45", "Q804"]
+RECORDED_COUNTRIES = [
+    "Q142",
+    "Q145",
+    "Q213",
+    "Q224",
+    "Q29999",
+    "Q36",
+    "Q37",
+    "Q43",
+    "Q45",
+    "Q756617",
+    "Q804",
+    "Q865",
+]
 RECORDING_PATH = RECORDED_DIR / "wikidata" / "country-currencies.json"
 
 
