@@ -214,7 +214,7 @@ def test_holiday_name_language_pt() -> None:
     """
     result = national_holidays("PT", 2027, 5)
 
-    assert [h.name for h in result.holidays][0] == "Labor Day"
+    assert next(h.name for h in result.holidays) == "Labor Day"
 
 
 def test_holiday_name_language_gb() -> None:
