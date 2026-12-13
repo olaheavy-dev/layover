@@ -4,7 +4,7 @@ import path from "node:path";
 import { render, screen, within } from "@testing-library/react";
 
 import { Money } from "./Money";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -118,7 +118,7 @@ describe("Money", () => {
   });
 
   it("error: what could not be checked, no rate", async () => {
-    const { container } = render(<Money widget={await sampleOf("money", "error")} />);
+    const { container } = renderLive(<Money widget={await sampleOf("money", "error")} />);
     expect(
       screen.getByText("Layover could not check the exchange rate just now. No rate is shown."),
     ).toBeInTheDocument();

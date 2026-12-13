@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { AdviceCard } from "./AdviceCard";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -53,7 +53,7 @@ describe("AdviceCard", () => {
   });
 
   it("error: the link still shows, no date", async () => {
-    render(<AdviceCard widget={await sampleOf("advice_card", "error")} />);
+    renderLive(<AdviceCard widget={await sampleOf("advice_card", "error")} />);
     expect(
       screen.getByText("Layover could not read it just now. The FCDO page is still there."),
     ).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { MapWidget } from "./MapWidget";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -64,7 +64,7 @@ describe("MapWidget", () => {
   });
 
   it("error: the map could not load, so the places show as a list and nothing is missing", async () => {
-    render(<MapWidget widget={await sampleOf("map", "error")} />);
+    renderLive(<MapWidget widget={await sampleOf("map", "error")} />);
     expect(
       screen.getByText(
         "The map could not load. The places are listed here instead, so nothing is missing.",

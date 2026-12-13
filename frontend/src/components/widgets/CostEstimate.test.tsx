@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { CostEstimate } from "./CostEstimate";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -151,7 +151,7 @@ describe("CostEstimate", () => {
   });
 
   it("error: an alert, both sources Unavailable and no figure", async () => {
-    const { container } = render(
+    const { container } = renderLive(
       <CostEstimate widget={await sampleOf("cost_estimate", "error")} />,
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();

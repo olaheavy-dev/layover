@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { Daylight } from "./Daylight";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -78,7 +78,7 @@ describe("Daylight", () => {
   });
 
   it("error: what could not be checked, no times", async () => {
-    const { container } = render(<Daylight widget={await sampleOf("daylight", "error")} />);
+    const { container } = renderLive(<Daylight widget={await sampleOf("daylight", "error")} />);
     expect(
       screen.getByText("Layover could not check sunrise and sunset just now. No times are shown."),
     ).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { PlaceIntro } from "./PlaceIntro";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -75,7 +75,9 @@ describe("PlaceIntro", () => {
   });
 
   it("error: what could not be read, no introduction", async () => {
-    const { container } = render(<PlaceIntro widget={await sampleOf("place_intro", "error")} />);
+    const { container } = renderLive(
+      <PlaceIntro widget={await sampleOf("place_intro", "error")} />,
+    );
     expect(
       screen.getByText(
         "Layover could not read the Wikivoyage guide just now. No introduction is shown.",
