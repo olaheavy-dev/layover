@@ -14,10 +14,17 @@ LLM_DAILY_BUDGET_USD (`budget=` on `make record-agents`, $0.50 by default), stop
 its next test. The test that crosses the cap still finishes, so a run can go past it by up to one
 test's calls. The month's real spend is Anthropic's console's to show;
 count a recording run's cost from its cassettes' usage and say it in the PR.
+
+Which make target records which cassettes: `make record-llm` records the template's own cassettes
+(tests/cassettes/) and `make record-agents` records these. Pytest calls this folder's collection
+hook for every test of the run, so `pytest_collection_modifyitems` below drops the agents' tests
+from a recording run unless RECORD_AGENTS=1 (which `make record-agents` sets). They are deselected,
+so pytest's summary counts them, and replay (`make check`) still collects and runs them.
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from datetime import date
 from pathlib import Path
@@ -37,6 +44,26 @@ from app.tools.search_query import SearchQuery
 CASSETTES = Path(__file__).parent / "cassettes"
 # A fixed UTC day for the budget rows, so the month check never meets real spend.
 DAY = date(2026, 1, 8)
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """A recording run (`make record-llm`) leaves out the agents' tests: they record with the
+    Anthropic models and `make record-agents`, and the template's run would spend on them too."""
+    recording = config.getoption("--record-mode") not in (None, "none")
+    if not recording or os.environ.get("RECORD_AGENTS") == "1":
+        return
+    here = Path(__file__).parent
+    kept = [item for item in items if here not in item.path.parents]
+    dropped = [item for item in items if here in item.path.parents]
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+        items[:] = kept
+        reporter = config.pluginmanager.get_plugin("terminalreporter")
+        if reporter is not None:
+            reporter.write_line(
+                f"{len(dropped)} agents' tests left out of this recording run: "
+                "record them with make record-agents (RECORD_AGENTS=1)"
+            )
 
 
 @pytest.fixture
