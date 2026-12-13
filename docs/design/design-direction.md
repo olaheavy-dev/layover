@@ -1,0 +1,92 @@
+# Design direction: Layover (Round-inspired visual elevation)
+
+Status: **Approved (Page 1 locked in, 13 Dec 2026)**. This shared document accumulates every locked-in visual rule as each page is approved in the page-by-page design review.
+
+> **Decision note:** Replacing the approved Harbour colour tokens (`docs/design/tokens.css`, `docs/design/brief.md`) with this full palette rethink is recorded in the decision register ([docs/decisions/README.md](../decisions/README.md#register), 13 Dec 2026, superseding the 19 Nov 2026 Harbour palette choice). Updating `tokens.css` and application code is tracked in [#297](https://github.com/olaheavy-dev/layover/issues/297).
+
+## 1. Visual philosophy
+
+**Editorial studio framing a sunlit map.**
+
+Inspired by [Round](https://roundplaces.com/) while keeping Layover's stricter product integrity rules (decision 0011: visible source and age labels, no discount badges or crossed-out prices, honest `Not known` states, WCAG 2.2 AA across both themes, and full mobile map access):
+
+- **Calm, matte utility chrome** holds the conversation and trip controls, letting **OpenFreeMap Liberty** (bright, sunlit daylight cartography in both themes) and **real place photography** carry the warmth and colour.
+- **High-contrast monochrome primary actions:** crisp obsidian ink (`#141416`) pills in light mode and crisp studio white (`#FFFFFF`) pills in dark mode — unmistakable primary hierarchy without noisy multi-colour buttons.
+- **Warm sunlit ochre/gold marker (`--color-highlight`):** reserved for small visual markers (the suitcase sun sticker, active map pin ring, current-section indicator) — never for text and never as the sole cue.
+- **Tactile framed viewport:** on desktop (`>= 1280 px`), the map sits inside an inset rounded frame (`16 px` radius, `12 px` outer studio margin) beside the chat column, with the floating trip panel (`26rem` wide) inset cleanly inside the map's left edge.
+
+## 2. Colour tokens ("Studio & Map")
+
+Every text and status token is verified at `>= 4.5:1` on all three surface backgrounds (`primary`, `secondary`, `tertiary`), and every control border, focus ring, and chart mark at `>= 3.0:1` (WCAG 2.2 AA, matching `tools/check_contrast.py`).
+
+| Token | Light ("Warm Gallery Paper") | Dark ("Matte Studio") | Role |
+| --- | --- | --- | --- |
+| `--color-bg-primary` | `#F5F4F0` | `#111113` | Studio frame, page canvas, map surround |
+| `--color-bg-secondary` | `#FFFFFF` | `#1A1A1E` | Composer card, floating trip drawer, elevated cards |
+| `--color-bg-tertiary` | `#ECEAE4` | `#25252B` | Tactile prompt pills, chips, subtle inset fills |
+| `--color-bg-inverse` | `#141416` | `#F5F5F7` | Inverse surfaces and tooltips |
+| `--color-text-primary` | `#141416` | `#F5F5F7` | Headings, primary copy, figures |
+| `--color-text-secondary` | `#57565C` | `#A1A1AA` | Supporting copy, metadata, `Cached` / `Not known` labels |
+| `--color-text-disabled` | `#8E8D94` | `#63636B` | Disabled controls only |
+| `--color-text-inverse` | `#FFFFFF` | `#111113` | Text on inverse surfaces |
+| `--color-text-link` | `#164E8A` | `#7CC0FF` | Inline links and source links |
+| `--color-border-primary` | `#E4E2DC` | `#2C2C33` | Hairline dividers and card rims |
+| `--color-border-control` | `#76757C` | `#7D7D87` | Input and secondary control borders (`>= 3:1`) |
+| `--color-border-focus` | `#141416` | `#F5F5F7` | Keyboard focus ring (`>= 3:1`) |
+| `--color-accent-primary` | `#141416` | `#FFFFFF` | Primary CTA pills (Send, Choose, Approve) |
+| `--color-accent-primary-hover` | `#2A2A2F` | `#E4E4E7` | Primary CTA hover |
+| `--color-accent-primary-active` | `#3A3A40` | `#D4D4D8` | Primary CTA pressed |
+| `--color-text-on-accent` | `#FFFFFF` | `#111113` | Text/icon inside primary CTA |
+| `--color-highlight` | `#D97706` | `#EAB308` | Small markers only (sun sticker, active pin ring) |
+| `--color-status-warning` | `#9A4310` | `#F5A665` | `Fallback`, `Unavailable`, widget errors |
+| `--color-status-live` | `#141416` | `#F5F5F7` | `Live` source label (with filled dot) |
+| `--color-status-cached` | `#57565C` | `#A1A1AA` | `Cached` source label (with half-filled dot) |
+| `--color-status-not-known` | `#57565C` | `#A1A1AA` | `Not known` italic label (with empty dot) |
+| `--color-status-info` | `#164E8A` | `#7CC0FF` | Informational accents |
+| `--color-chart-1` | `#141416` | `#F5F5F7` | Climate chart primary series (line) |
+| `--color-chart-2` | `#3B82C4` | `#7CC0FF` | Climate chart secondary series (bars) |
+| `--logo-ink` | `#141416` | `#F5F5F7` | Suitcase character body and "Layover" wordmark |
+| `--logo-sun` | `#D97706` | `#EAB308` | Suitcase sun sticker |
+
+## 3. Typography
+
+Self-hosted variable WOFF2 files (zero external font requests; committed in `frontend/src/fonts/`):
+
+- **Display & editorial headlines:** `Source Serif 4` (`--font-family-display`), weight `500`–`600`, tight tracking (`-0.02em`), line-height `1.12`. Used for the welcome prompt headline (`40 px` desktop / `32 px` mobile), page titles, place names, and key editorial figures.
+- **UI, prose & tabular figures:** `Source Sans 3` (`--font-family-body`), weights `400`, `500`, `600`, with `font-variant-numeric: tabular-nums` on every price, date, and count.
+
+## 4. Layout, gutters, and targets
+
+- **Desktop split (`>= 1280 px`, reference `1440 px`):** Left studio chat column (`40%`, `min 440 px`, `max 560 px`) + right inset rounded map viewport (`16 px` border-radius, `12 px` padding on top/right/bottom inside the `bg-primary` studio shell). No heavy full-bleed hairline box separating top bar from workspace — the top bar blends seamlessly into the studio frame.
+- **Tablet (`768 px`) & Mobile (`390 px`) (`< 1280 px`):**
+  - Clean `16 px` horizontal outer gutters on `390 px` and `24 px` on `768 px` (always using `padding-inline`, never overriding with `padding: top 0 bottom`).
+  - Welcome (`/`) focuses cleanly on the centered editorial prompt, multi-line composer, 4 quick-prompt pills, and a compact framed map preview/honesty strip at the bottom (no dead empty "Trip" tab before a trip exists).
+  - Working trip (`/trip/[tripId]`) keeps the approved **Chat / Trip segmented switcher + peek/half/full map sheet** so mobile stays genuinely map-first.
+- **Interactive targets:** every button, pill, link, and input control is at least `44 × 44 px` (`--target-min: 2.75rem`).
+- **Icons & illustrations (locked in with Page 1):**
+  - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `CircleHelp`, `ArrowUp`).
+  - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`).
+- **Motion (locked in with Page 1):**
+  - Calm, CSS-only micro-motion (`150 ms`–`250 ms`, `cubic-bezier(0.2, 0.8, 0.2, 1)`): composer focus elevation (`200 ms`), prompt pill hover and circular send-button press (`scale(0.97)`, `150 ms`), and floating map card settle (`250 ms` fade + `6 px` rise).
+  - Strictly disabled under `prefers-reduced-motion: reduce`.
+
+## 5. Brand mark guardrail
+
+- **Preserve the production S3 suitcase character SVG untouched** (`frontend/src/components/layout/Logo.tsx`).
+- The redesign updates only its CSS variables (`--logo-ink` and `--logo-sun`) so the friendly tilted suitcase and hand-drawn "Layover" wordmark sit crisply on both Warm Gallery Paper and Matte Studio surfaces.
+
+## 6. Product integrity invariants (non-negotiable)
+
+- Every outside figure shows its visible source and age (`Live`, `Cached, X days old`, `Fallback`, `Unavailable`, or `Not known`).
+- Never show crossed-out prices, `"% off"` discount badges, countdown timers, or `0` for missing data.
+- Map images and live tiles always carry the `© OpenMapTiles © OpenStreetMap contributors` credit, never obscured by panels or sheets.
+
+## 7. Page review log
+
+| # | Page / Scope | Route | Status | Review doc |
+| --- | --- | --- | --- | --- |
+| 1 | Welcome & new trip | `/` | **Approved (v1, 13 Dec 2026)** | [welcome/review.md](reviews/welcome/review.md) |
+| 2 | Working trip (chat + map-first panel & sheet) | `/trip/[tripId]` | Pending | — |
+| 3 | Shared trip (frozen read-only canvas) | `/s/[shareId]` | Pending | — |
+| 4 | How Layover works | `/how-it-works` | Pending | — |
+| 5 | Recovery, edge & loading states | `404`, `error`, `global-error`, `LimitReached`, skeletons | Pending | — |
