@@ -2,7 +2,7 @@
 
 Status: **Approved (Page 1 locked in, 13 Dec 2026)**. This shared document accumulates every locked-in visual rule as each page is approved in the page-by-page design review.
 
-> **Decision note:** Replacing the approved Harbour colour tokens (`docs/design/tokens.css`, `docs/design/brief.md`) with this full palette rethink is a change to an accepted design decision (owner's choice, 13 Dec 2026: *"Full palette rethink inspired by Round across both themes"*). Once Page 1 and this direction are approved, the decision register and `tokens.css` will be updated in a dedicated implementation ticket.
+> **Decision note:** Replacing the approved Harbour colour tokens (`docs/design/tokens.css`, `docs/design/brief.md`) with this full palette rethink is recorded in the decision register ([docs/decisions/README.md](../decisions/README.md#register), 13 Dec 2026, superseding the 19 Nov 2026 Harbour palette choice). Updating `tokens.css` and application code is tracked in [#297](https://github.com/olaheavy-dev/layover/issues/297).
 
 ## 1. Visual philosophy
 
