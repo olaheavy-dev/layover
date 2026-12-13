@@ -60,7 +60,7 @@
 
 ## PR 2: UK places searchable (#305, `[157]`)
 
-> **Stands alone as #305's plan.** Built first, in batch F, ahead of the page design. It closes #305 (milestone "Build 3: Facts about one place") and refers to #296; it does not touch #297 or any file in `frontend/`. From this document it needs only the Global Constraints on UK places, live services, British English, Conventional Commits, attribution and `make check-fast`, and Review Focus item 5. Questions 1 and 2 are asked before it starts; the plan's defaults below follow the recommended answers (the departure guard comes back; shared names always ask). If the owner chooses otherwise, change Task 2.1's record, Task 2.3's guard tests, and nothing else.
+> **Stands alone as #305's plan.** Built first, in batch F, ahead of the page design. It closes #305 (milestone "Build 3: Facts about one place") and refers to #296; it does not touch #297 or any file in `frontend/`. From this document it needs only the Global Constraints on UK places, live services, British English, Conventional Commits, attribution and `make check-fast`, and Review Focus item 5. **The owner's answers, 13 Dec 2026 (prompt window, no reason given):** Question 1, "Allow it" (over the recommended "Refuse it, narrowly"): the departure guard stays dropped, and a departure city is searched like any place. Question 2, "Ask which country (Recommended)": shared names always ask. Task 2.1's record and Task 2.3 below follow these answers; `INTENT-05`'s wording changes (Task 2.1).
 
 **Goal:** UK cities, towns and islands of 15,000 or more people (with an English Wikipedia article) and UK regions become searchable by the web search, under the same rule as abroad, so trips within the UK (0022) and, later, "Near me" can use them.
 
@@ -77,7 +77,7 @@
 | 5 Dec register: UK names kept in `uk_names` only to detect clashes; a UK name that exists abroad asks which country, a UK-only name is not searched | `uk_names` is removed. A UK place is an entry, so the general rules apply: a name in the UK and abroad asks which country (Plymouth, Stanley, Hamilton), and a UK-only name is searched (Edinburgh, Wolverhampton) | One rule for every country is simpler and is what the owner chose. The clash behaviour for shared names is unchanged |
 | A UK nation or "UK" given as the country is refused (`_UK_COUNTRY_NAMES`) | It now means the country key "United Kingdom": "Cardiff, Wales" finds Cardiff | A traveller naming a UK nation means the UK |
 | 6 Dec register (#214): a non-UK place's alias equal to a UK place name is dropped | Kept, now checked against the names and aliases of the UK entries on the list (not the old `uk_names`) | Without it, "Edinburgh" would ask "Which country is Edinburgh in?" because of Edinburgh of the Seven Seas' alias, for every UK traveller. The rule only removes an alias, never a place's own name, so real same-name places still clash. It is the one place where the UK is treated differently, and that is deliberate: Layover's travellers live in the UK |
-| 5 Dec register: the departure guard is dropped ("could never fire") | **Brought back, narrowly:** when the trip has a departure, a search whose one matched place is in the United Kingdom and has the departure's city name (a city group's label, or an airport's municipality) is not searched, and the traveller gets the existing "I can't help with that yet" line | `INTENT-05` fails when a query holds the traveller's "home airport" (`docs/evaluations/cases.md`). Tavily keeps every query under a perpetual licence (0019). With UK places listed, the departure city could now reach a query. No new wording is needed. The MCP tool has no brief, so it is not guarded; its queries come from an MCP client, not a traveller's chat |
+| 5 Dec register: the departure guard is dropped ("could never fire") | **Stays dropped (owner: "Allow it", 13 Dec 2026).** The earlier recommendation was to bring it back narrowly: when the trip has a departure, a search whose one matched place is in the United Kingdom and has the departure's city name (a city group's label, or an airport's municipality) is not searched, and the traveller gets the existing "I can't help with that yet" line | `INTENT-05` fails when a query holds the traveller's "home airport" (`docs/evaluations/cases.md`). Tavily keeps every query under a perpetual licence (0019). With UK places listed, the departure city could now reach a query. No new wording is needed. The MCP tool has no brief, so it is not guarded; its queries come from an MCP client, not a traveller's chat |
 | `test_no_uk_place_is_listed` and `test_uk_names_in_the_file_are_never_listed_as_uk_countries` | Replaced by `test_uk_places_are_listed_under_the_united_kingdom` and `test_the_file_has_no_uk_names_key`; `test_uk_only_name_is_not_searched` becomes `test_a_uk_only_name_is_searched_in_the_uk` | The rule they pinned is gone; the new tests pin its replacement |
 | Crown Dependencies and Overseas Territories are their own country keys | Unchanged; an item Wikidata reaches under both the UK and one of them is listed only under that territory (for example Saint Helier, under Jersey) | Without this, a refresh that keeps UK rows would list Saint Helier twice |
 
@@ -99,6 +99,7 @@
 **Files:** Create `docs/decisions/0023-uk-places-searchable.md`; Modify `docs/decisions/README.md` (records table: 0023; 0019 and 0020 status notes "amended by 0023"; the 5 Dec `uk_names`, clash and departure-guard lines and the 6 Dec alias line each get "(amended by 0023)" without being rewritten), `docs/references/data-sources.md` (the Wikidata places row), `docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md` (a dated "updated" note at the UK exclusion and step 3).
 
 - [ ] **Step 1: Write 0023** from the template in `0001-record-decisions.md`: context (0022 item 2; the owner's answer, quoted: "Same rule as abroad (Recommended)", answered in a prompt window on 13 Dec 2026, no reason given), the decision (the table above), consequences (the file size measured in Task 2.4, filled in then; "Edinburgh" now searched; "Manchester" asks which country, because Manchester, New Hampshire, is listed; the departure guard's cost: a traveller flying from London cannot web-search London), alternatives considered (no UK places; UK cities only, no towns; drop the alias rule; no departure guard), sources. Status: Accepted (date of merge). It supersedes nothing; it amends 0019 point 2 and 0020's alias line.
+- [ ] **Step 1b: Record the two answers and change `INTENT-05`.** 0023 quotes Question 1 ("Allow it", over the recommended "Refuse it, narrowly") and Question 2 ("Ask which country (Recommended)"), each "answered in a prompt window on 13 Dec 2026, no reason given". In `docs/evaluations/cases.md`, `INTENT-05`'s failure list changes "home airport" to "home airport (unless it is the one place the question asks about, decision 0023)", so a departure city the traveller asks about is a pass. The `/privacy` page (PR 3, Task 3.4) must say that a place you ask about, which may be your home or departure city, is sent to the web search provider.
 - [ ] **Step 2: Run** `make check-design` (evaluation IDs and links). Expected: PASS.
 - [ ] **Step 3: Commit.** `git commit -m "docs: decision 0023, UK places on the place list"`
 
@@ -117,21 +118,19 @@
 
 ### Task 2.3: Backend matching
 
-**Files:** `backend/src/app/tools/search_query.py`, `backend/src/app/tools/airports.py`, `backend/src/app/agents/supervisor.py`, `backend/tests/tools/test_search_query.py`, `backend/tests/tools/test_airports.py`, `backend/tests/agents/` (the supervisor's search test file).
+**Files:** `backend/src/app/tools/search_query.py`, `backend/tests/tools/test_search_query.py`.
 
 **Interfaces:**
 - Produces:
-  - `airports.departure_places(departure: Departure) -> frozenset[str]`: folded (`app.tools.folding.fold`) city names for a departure: a city group's Wikidata label, or each airport's municipality.
-  - `build_query(asks: Sequence[PlaceAsk], topic: str | None, departure: Departure | None = None) -> SearchQuery | NotSearchable`. A matched place with `country == "United Kingdom"` whose folded name is in `departure_places(departure)` returns `NotSearchable(reason="no_place")`.
+  - `build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | NotSearchable`: unchanged signature. No departure guard (owner: "Allow it").
   - `_UK_COUNTRY_NAMES` becomes `_UK_NATION_NAMES`: the same folded names, now mapped to the country key `"United Kingdom"` when given as `ask.country`.
   - `_uk_names` and the `uk_names` lookup are removed; `warm()` no longer calls it.
-  - `Supervisor._search` passes `turn.brief.origin`; `app/mcp/server.py` passes nothing.
 
-- [ ] **Step 1: Write the failing tests** (fixture places, extended with a UK Manchester and a UK Edinburgh): `test_uk_nation_given_as_country_finds_the_uk_place` (parametrised over "United Kingdom", "UK", "England", "Scotland", "Wales", "Northern Ireland"; replaces `test_uk_country_given_is_not_searched`); `test_uk_and_us_manchester_asks_which_country`; `test_the_departure_city_is_not_searched` (the London city group's `Departure` as `airports.py` builds it from `uk_airports.json`, never with typed codes, and the ask "London": `no_place`; the same question with no departure is searched); `test_a_departure_name_abroad_is_still_searched` (departure Manchester, ask "Manchester" with country "United States": searched); `test_departure_places_names_the_group_and_airport_towns` in `test_airports.py`; a supervisor test that the search route passes the brief's origin. Remove the three `uk_names` fixture tests (lines 125 to 140 on `main`) with the reason.
+- [ ] **Step 1: Write the failing tests** (fixture places, extended with a UK Manchester and a UK Edinburgh): `test_uk_nation_given_as_country_finds_the_uk_place` (parametrised over "United Kingdom", "UK", "England", "Scotland", "Wales", "Northern Ireland"; replaces `test_uk_country_given_is_not_searched`); `test_uk_and_us_manchester_asks_which_country`; `test_a_uk_place_is_searched_even_when_it_is_the_departure_city` (the ask "London, United Kingdom" with a London departure in the brief is searched: it pins the owner's "Allow it"). Remove the three `uk_names` fixture tests (lines 125 to 140 on `main`) with the reason.
 - [ ] **Step 2: Run them.** `uv --directory backend run pytest tests/tools tests/agents -q`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Update the module docstring's rules list. The tests that read the real file wait for Task 2.4.
 - [ ] **Step 4: Run them.** Expected: PASS for the fixture tests.
-- [ ] **Step 5: Commit.** `git commit -m "feat: UK places match like any other, and the departure city is not searched"`
+- [ ] **Step 5: Commit.** `git commit -m "feat: UK places match like any other, with UK nations as countries"`
 
 ### Task 2.4: The full refresh and the drift report
 
@@ -494,6 +493,8 @@ Every sentence on the page must match a row of this claims table; the implemente
 - **Contradictions found** are listed under Questions 3, 6 and 7 and in the report to the owner, not silently resolved.
 
 ## Questions for the owner
+
+**Answered by the owner, 13 Dec 2026 (prompt window, no reason given):** Question 1, "Allow it" (the departure guard stays dropped); Question 2, "Ask which country (Recommended)". Questions 3 to 9 are asked before PR 1 and PR 3 start, after the redesign of the other pages settles.
 
 The first two are for PR 2 (#305, batch F) and can be asked now. Questions 3 to 9 are for PR 1 and PR 3, which wait for the redesign of the other pages.
 
