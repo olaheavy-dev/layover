@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { PublicHolidays } from "./PublicHolidays";
-import { nth, sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -54,7 +54,7 @@ describe("PublicHolidays", () => {
   });
 
   it("error: Unavailable, what failed, that it does not mean none, no holidays", async () => {
-    render(<PublicHolidays widget={await sampleOf("public_holidays", "error")} />);
+    renderLive(<PublicHolidays widget={await sampleOf("public_holidays", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
     expect(

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { TimeDifference } from "./TimeDifference";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -80,7 +80,7 @@ describe("TimeDifference", () => {
   });
 
   it("error: Unavailable, what failed, and no difference", async () => {
-    render(<TimeDifference widget={await sampleOf("time_difference", "error")} />);
+    renderLive(<TimeDifference widget={await sampleOf("time_difference", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
     expect(

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
-import { nth, sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 import { WebResults } from "./WebResults";
 
 beforeAll(() => {
@@ -101,7 +101,7 @@ describe("WebResults", () => {
   });
 
   it("error: Unavailable, the chat line, no results", async () => {
-    render(<WebResults widget={await sampleOf("web_results", "error")} />);
+    renderLive(<WebResults widget={await sampleOf("web_results", "error")} />);
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
     expect(
