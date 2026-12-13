@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 11 Dec 2026, mid-session: Dependabot #254, #255 and #256 merged; #252 merged (#34); #251 is in review (owner merge). The rest of this header is from 9 Dec 2026 and is overwritten at the end of the session. 9 Dec 2026, end of session (the owner's usage limit was close): **the batch builds have started.** Round 1 merged: #235 in #248 (the evaluation runner checks each trial trip against the month, and names the error kind) and #89 in #250 (widget consistency: one link check, one Not known value, a source line on every widget). Round 2 is half done: #34 (a place's currency from a Wikidata data file) is in review as #252, with one Codex P1 left to fix; #108 (widget polish) has not started. The batch plans, their 14-round order and the owner's 19 answers merged in #246 (`docs/superpowers/plans/2026-12-09-batch-*.md`). Earlier on 9 Dec 2026: build step 2 finished (gate #232, merged in #237). The month's model spend is $12.9081 by the gateway's count; nothing was spent on 9 Dec.
+Last updated: 13 Dec 2026, end of session. **Waiting on the owner's redesign** (epic #296; page 1, the welcome page, is #297): the owner asked on 13 Dec to hold build and design work until the redesign is ready, then build the pages one by one. Batch E is finished: #263 (#282), #270 (#279 and #286, the place-list refresh; Gilo follows Wikidata, owner's choice), #280 (#283), #276 (#285), #179 (#288), #267 (#291) and #80 (#295) are merged. New direction, 13 Dec 2026: trips within the UK ([0022](../decisions/0022-trips-within-the-uk.md), #293); the source research for events, dining and UK rail, coach and flights ([discovery sources](../references/discovery-sources.md), #298); and the owner's decisions to add dining and events, and to put Explore and "Near me" in the redesign (register). #294 is folded into #296, whose body now lists these. No model spend on 12 or 13 Dec apart from the $0.002 re-recording for #263.
 
 ## Stage
 
@@ -165,11 +165,11 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
-**Start here (the batch, 14 rounds, plans in `docs/superpowers/plans/2026-12-09-batch-*.md`; at most two tickets at once, heavy checks and merges one at a time, decision 0021):**
-1. #252 merged on 11 Dec 2026 (round 2's first half). Its follow-ups: #257 (refresh the Wikidata recording in a PR of its own) and #249. #251 (`make check-fast` runs the tests) waits for the owner's merge; its template upstream is #258 (batch D).
-2. Round 2 is done (#108 merged as #261). Rounds 3 to 6 run unattended on the owner's go-ahead of 11 Dec 2026 (register). Round 3: #182 (merged as #262) with #239 (merged as #264). Round 4: #114 (merged as #268) with #236 (merged as #265; the Haiku INTENT-09 fix and its approved rerun, about $3.30 (actual $2.9688), after #235: now merged). Then rounds 5 to 14 as the plans say.
-3. #247 (screenshot widths 768 and 1024, owner: "Add 768 + 1024, browser 1440 (Recommended)") runs alone after round 7 and before #93. Until then, every website ticket also gets a live browser check at 768, 1024 and 1440 px by the visual reviewer.
-4. Lessons from round 1, for every builder brief: each worktree runs its own `pnpm install --frozen-lockfile` (a `node_modules` link to the main checkout breaks the website build); run `make check-fast` from the worktree root (the stop hook now runs from any subfolder: #171, fixed with #251); clean up worktrees from `/workspace`, not from inside them; a UI ticket gets the `visual-reviewer` after its task review and before `make check`.
+**Start here (13 Dec 2026):**
+1. **Wait for the owner's redesign** (#296). When the owner says it is ready, build the pages one by one, starting with #297 (the welcome page and the Studio & Map tokens). Its prerequisite is the owner's docs-and-assets branch `docs/design-review-welcome`, merged to `main` first.
+2. **Before building each page,** check it against the epic's "New features and direction" section (navigation for Explore, "Near me", the dining and events cards, UK trips) and re-check the map tickets (#166, #93, #241, #242) against the new frame.
+3. **Open issues outside the redesign:** #289 (chat reads skip a bad saved card), #290 (saved error cards and `role="alert"`), #284 (an eval test fails alone), #287 (disputed places), #281 (Sfax), #245 (regions), #275 (a real retry), #271 (a timing test fails under load).
+4. **#296 and #297** are the owner's issues and are not yet rows in `backlog.md` (they have no order number); add them when the redesign's order is set.
 
 **Step 3's own build** (the research agent, "Facts about one place") still needs its design session; the batches above prepare for it.
 
@@ -221,6 +221,13 @@ None. The Wikidata place download is no longer blocked: the refusals that stoppe
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
 ## Owner to-dos
+
+- **The redesign (#296):** say when it is ready. Page 6 (Explore) and the "New features and direction" section were added to the epic on 13 Dec 2026.
+- **Rail sources for UK trips (free, not urgent):** register on the Rail Data Marketplace and the Rail Delivery Group's DTD portal, and say what their sign-up terms allow for journey times and fares. Without a rail source, UK trips show places, weather, events and dining, but not trains.
+- **One Travelpayouts test call on UK routes** (for example Heathrow to Edinburgh), once the token exists, to see whether cached fares cover flights within the UK.
+- **Copy review of #80's new line:** "No national public holidays in {Month} {year}. Regional holidays may still apply." It shows for most countries, not only the UK.
+- **The server's disk is 92 to 97% full** (shared with other sessions). If it fills, builds fail: worth an infra request.
+- **Process issue to review:** agent-workflows#108 (a research subagent disguised requests to get past bot protection; research briefs now forbid it).
 
 - **Copy review from #250 (#89, merged):** the over-budget line now differs between widgets, each as its own board says. The cost estimate keeps "…on the known costs alone. The costs that are not known would add to it.", and the compare card ends at "alone." Decide whether they should match. "Source: Not known" now shows on every filled widget with no source label; it used to show on 5.
 - **olaheavy-dev/infra#203:** list the three house templates in the sandbox notes (PRs only), per your answer "Yes, PRs only (Recommended)". It is needed before batch D's template PRs.
