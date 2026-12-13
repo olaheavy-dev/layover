@@ -31,9 +31,10 @@ from app.contract.common import SourceLabel
 from app.contract.intent import Intent, IntentResult
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
-from app.tools.airports import Choose, find_departure
+from app.tools import search_query
+from app.tools.airports import Choose, Found, find_departure
 from app.tools.query_check import SearchRefused, bound_trip
-from app.tools.search_query import PlaceAsk, SearchQuery
+from app.tools.search_query import Place, PlaceAsk, SearchQuery
 
 pytestmark = pytest.mark.anyio
 
@@ -227,13 +228,14 @@ async def search_run(
     trip_id: str | None = "trip-1",
     places: tuple[PlaceAsk, ...] = LISBON,
     topic: str | None = "public_transport",
+    brief: BriefState | None = None,
 ) -> tuple[Reply, list[str]]:
     """Runs the search step with the places and topic the (scripted) classifier reads."""
     script = Script(sure("unsupported_travel"), places=places, topic=topic)
     supervisor = Supervisor(replace(script.team(), search=searches))
     steps: list[str] = []
     reply: Reply | None = None
-    async for event in supervisor.run(Turn(text, [], BriefState(), trip_id=trip_id)):
+    async for event in supervisor.run(Turn(text, [], brief or BriefState(), trip_id=trip_id)):
         if event.kind == "started":
             steps.append(event.step_id)
         elif event.kind == "output":
@@ -267,6 +269,36 @@ async def test_search_never_receives_the_travellers_text() -> None:
     assert isinstance(query, SearchQuery)
     assert query.text == "Porto, Portugal taxis and ride apps"
     assert "Sarah" not in query.text
+
+
+async def test_a_uk_place_is_searched_even_when_it_is_the_departure_city(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Decision 0023, owner: "Allow it" (13 Dec 2026). The departure guard stays dropped, so London
+    is searched like any place even though the trip leaves from London. The query is still one
+    listed place and one topic: nothing else about the traveller."""
+    monkeypatch.setattr(
+        search_query,
+        "places",
+        lambda: (
+            Place("Q145", "United Kingdom", "United Kingdom", "country"),
+            Place("Q84", "London", "United Kingdom", "place"),
+        ),
+    )
+    heathrow = find_departure("Heathrow")
+    assert isinstance(heathrow, Found)  # the trip leaves from London Heathrow
+    departing = BriefState(origin=heathrow.departure)
+    searches = Searches(web("filled"))
+    reply, steps = await search_run(
+        searches,
+        "Is the Tube cheaper than a taxi in London?",
+        places=(PlaceAsk(name="London", country="United Kingdom"),),
+        topic="taxis",
+        brief=departing,
+    )
+    assert steps == ["classify", "search"]
+    assert [q.text for q in searches.queries] == ["London, United Kingdom taxis and ride apps"]
+    assert reply.text == WEB_TEXT
 
 
 async def test_which_country_reply() -> None:
