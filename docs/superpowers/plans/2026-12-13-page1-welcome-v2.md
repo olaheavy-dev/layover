@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status (13 Dec 2026):** PR 2 is its own issue, #305 (`[157]`), merged as #312. PR 1 and PR 3 (#297) are now part of batch G, [2026-12-13-batch-g-redesign.md](2026-12-13-batch-g-redesign.md), which sets their order (PR 1 first and alone; PR 3 last), adds the feature-parity table every PR keeps, and re-checks them against Pages 2, 3 and 3b. The batch G changes are edited into Tasks 1.1, 1.3, 1.4, 1.5 and 1.6 below and marked "(batch G)". Questions 3 and 4 are settled by the later designs; 5 to 9 are still open.
+> **Status (13 Dec 2026):** PR 2 is its own issue, #305 (`[157]`), merged as #312. PR 1 and PR 3 (#297) are now part of batch G, [2026-12-13-batch-g-redesign.md](2026-12-13-batch-g-redesign.md), which sets their order (PR 1 first and alone; PR 3 last), adds the feature-parity table every PR keeps, and re-checks them against Pages 2, 3 and 3b. The batch G changes are edited into Tasks 1.1, 1.3, 1.4, 1.5 and 1.6 below and marked "(batch G)". Questions 3 to 9 are still open; the later designs add evidence to 3 and 4 (below).
 
 **Goal:** Build the approved Page 1 (Welcome v2) for #297 and #305 in three pull requests: the Studio & Map look with a live OpenFreeMap map, UK places on the web search's place list, and the on-tap "Near me" chip with a short `/privacy` page.
 
@@ -150,7 +150,7 @@
 
 ## PR 1: look and layout (#297)
 
-> **Batch G, round 1, alone** (the redesign of Pages 2, 3 and 3b is approved). Questions 5 to 7 are asked before it starts; 3 and 4 are settled by the later designs.
+> **Batch G, round 1, alone** (the redesign of Pages 2, 3 and 3b is approved). Questions 3 to 7 are asked before it starts.
 
 **Data contract first:** PR 1 changes no API, JSON Schema or sample. Its contracts are the token names (Task 1.1) and the component interfaces below.
 
@@ -195,8 +195,8 @@
 
 **Interfaces:**
 - Produces: every existing token name, with the values in `design-direction.md` §2, plus these new tokens, used by later tasks:
-  - `--width-studio-column: 34.5rem` (552 px, the Page 1 review; Question 3 settled: page reviews win)
-  - `--border-radius-map: 18px` (Pages 1, 2 and 3 all use 18 px; Question 3 settled)
+  - `--width-studio-column` (per the owner's answer to Question 3; recommended `34.5rem`, 552 px, the Page 1 review)
+  - `--border-radius-map` (per the owner's answer to Question 3; recommended `18px`, which Pages 1, 2 and 3 all draw)
   - `--space-map-surround: 0.75rem` (12 px around the map)
   - `--duration-composer: 200ms`, `--easing-studio: cubic-bezier(0.2, 0.8, 0.2, 1)`
   - `--font-size-welcome` (default `2.625rem`, 42 px, desktop) and `--font-size-welcome-phone: 2rem` (32 px)
@@ -224,7 +224,7 @@
 
 - [ ] **Step 6: Pin the logo.** Write `Logo.test.tsx`, "keeps the approved suitcase and wordmark paths": render `<Logo />`, collect every `d` attribute in document order, join them with `\n`, and compare its SHA-256 (Web Crypto `crypto.subtle.digest`) with a constant computed from `main`'s `Logo.tsx` before this task. Run `pnpm --dir frontend test Logo`. Expected: PASS (nothing in the SVG changed).
 
-- [ ] **Step 7: Pre-flight.** Update `docs/design/design-direction.md` §1 and §4 (map radius 18 px; the column width and heading size are set per page by each review; batch G). Update `docs/design/brief.md` (the Harbour colour lines point to `design-direction.md`), and `information-architecture.md` "Welcome and new trip" item 3 (an illustration on the canvas becomes "the OpenFreeMap map with the summary card; no illustration", per the v2 review). Add one register line, agent's call: the tinted surfaces are rebased on the text colour, so text on them passes AA with the Studio & Map palette; default: neutral tints. Search the repository for "Harbour" and fix each statement that is now stale.
+- [ ] **Step 7: Pre-flight.** If the owner's answer to Question 3 is "follow the page reviews", update `docs/design/design-direction.md` §1 and §4 (map radius 18 px; the column width and heading size set per page by each review; batch G). Update `docs/design/brief.md` (the Harbour colour lines point to `design-direction.md`), and `information-architecture.md` "Welcome and new trip" item 3 (an illustration on the canvas becomes "the OpenFreeMap map with the summary card; no illustration", per the v2 review). Add one register line, agent's call: the tinted surfaces are rebased on the text colour, so text on them passes AA with the Studio & Map palette; default: neutral tints. Search the repository for "Harbour" and fix each statement that is now stale.
 
 - [ ] **Step 8: Commit.** `git commit -m "feat: Studio & Map design tokens in both themes"`
 
@@ -320,7 +320,7 @@ Layout (from the review and the renders):
 - **≥ 1280 px:** a grid of the studio column (`--width-studio-column`) and the map frame (`1fr`), on `--color-bg-primary`. The column holds `SiteHeader current="plan"`, then a vertically centred stack: h1 "Where to next?" (`--font-size-welcome`, display font), the subline "Describe a trip in the UK or abroad. Layover compares places, checks real facts and plans your days." (approved), the composer, the honesty caption "Every figure shows its source and age · No account needed" (approved, with the highlight dot as decoration), the label "Or try one of these" and the prompts as a 2 × 2 grid of `bg-bg-tertiary` pills with their icons. The map frame has `--space-map-surround` on top, right and bottom, `--border-radius-map`, and holds `WelcomeMap variant="frame"` and `TripMapCard variant="frame"`.
 - **768 px:** one centred column: the header (full lockup), the stack with the prompts as a 2 × 2 grid, then the preview card (`WelcomeMap variant="preview"` with `TripMapCard variant="preview"`).
 - **390 px:** the same, with the compact mark, the round `?` link, the prompts stacked, and `--font-size-welcome-phone`.
-- **After the first message** (Question 4, settled by Page 2's chat column: bubbles, labelled replies, sticky composer): the stack's heading stays as the h1 at the top of the column, the log follows it, the prompts follow the conversation as they do today, and the composer and caption dock at the bottom of the column. Below 1280 px the preview card is hidden once a message exists. The log keeps `role="log"`, `aria-live="polite"` and the name "Conversation with Layover".
+- **After the first message** (per the owner's answer to Question 4; the recommended option, described here, is the chat column pattern Page 2 draws on a trip page: bubbles, labelled replies, sticky composer): the stack's heading stays as the h1 at the top of the column, the log follows it, the prompts follow the conversation as they do today, and the composer and caption dock at the bottom of the column. Below 1280 px the preview card is hidden once a message exists. The log keeps `role="log"`, `aria-live="polite"` and the name "Conversation with Layover".
 
 - [ ] **Step 1: Write the failing tests.** `WelcomeStudio.test.tsx`: "has one h1, the composer, the caption and four prompts"; "a prompt sends its text"; "keeps the polite log". `welcome.spec.ts` (imports `./fixtures`), at viewports 390 × 844, 768 × 1024 and 1440 × 900:
   - "fits at {width} with a {gutter} px gutter" (`scrollWidth <= innerWidth`; the studio container's computed `padding-inline-start` is 16, 24 or 28 px);
@@ -501,7 +501,7 @@ Every sentence on the page must match a row of this claims table; the implemente
 
 **Answered by the owner, 13 Dec 2026 (prompt window, no reason given):** Question 1, "Allow it" (the departure guard stays dropped); Question 2, "Ask which country (Recommended)".
 
-**Re-checked against Pages 2, 3 and 3b (batch G plan, 13 Dec 2026):** Question 3 is settled (Pages 1, 2 and 3 all draw an 18 px map radius, so the page reviews win; the column width and heading size are page-specific); Question 4 is settled (Page 2's chat column is the pattern). Questions 5 to 9 are still open and are asked from the batch G plan, where Question 7 now covers every map's credit and caption.
+**Re-checked against Pages 2, 3 and 3b (batch G plan, 13 Dec 2026):** Questions 3 to 9 are still open and are asked from the batch G plan. New evidence: for Question 3, Pages 2 and 3 also draw an 18 px map radius; for Question 4, Page 2 draws its chat column only on a trip page, so no design shows a declined message on `/`. Question 7 now covers every map's credit and caption.
 
 The first two were for PR 2 (#305, batch F); they are kept below as drafted, and the prompt window used shorter option labels ("Refuse it, narrowly" and "Allow it" for Question 1). Questions 3 to 9 are for PR 1 and PR 3, which wait for the redesign of the other pages.
 
@@ -517,12 +517,12 @@ The first two were for PR 2 (#305, batch F); they are kept below as drafted, and
 
 **PR 1 and PR 3: the page (wait for the redesign of the other pages)**
 
-3. **Settled by the later designs (batch G):** the page reviews win. **Which numbers win where the page review and the shared direction differ?** The v2 review says a 552 px column, an 18 px map radius and a 42 px heading; `design-direction.md` says 40% (440 to 560 px, so 560 px at 1440), 16 px and 40 px.
+3. **Which numbers win where the page review and the shared direction differ?** The v2 review says a 552 px column, an 18 px map radius and a 42 px heading; `design-direction.md` says 40% (440 to 560 px, so 560 px at 1440), 16 px and 40 px. New evidence (batch G): Pages 2 and 3 also draw an 18 px map radius.
    - **Follow the Page 1 review, and update the direction (Recommended):** the renders were drawn with the review's numbers, so the build matches what you approved by eye. One small docs edit.
    - Follow the direction: the page is 8 px wider at 1440 and slightly smaller; the renders differ a little.
 
-4. **Settled by Page 2's chat column (batch G).** **What does `/` look like after the first message?** A declined message stays on `/`, and the review only shows the empty page.
-   - **Heading at the top, the conversation below it, the composer docked at the bottom of the column (Recommended):** the same pattern as today's chat; no new design.
+4. **What does `/` look like after the first message?** A declined message stays on `/`, and the review only shows the empty page. New evidence (batch G): Page 2 draws a chat column (bubbles, labelled replies, sticky composer), but only on a trip page.
+   - **Heading at the top, the conversation below it, the composer docked at the bottom of the column, as Page 2's chat column draws it (Recommended):** the pattern exists in an approved design; no new design round.
    - A design pass first: adds a review round before PR 1 can finish.
 
 5. **Should the welcome map move?**

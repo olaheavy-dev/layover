@@ -54,7 +54,7 @@ Not in the inventory because the website does not have them today: a skip link, 
 | R01 | Welcome `/`: one h1 "Where to next?", example prompts, message box | Page 1 v2, studio column | PR 1 | `page.test.tsx`, "has one main heading, the welcome question"; `journeys.spec.ts`, "the welcome screen has the chat and the empty canvas" is replaced by "the welcome screen has the composer, the four examples and the map" (approved v2: the h1 check stays; Edinburgh in place of Porto; no Trip tab click; the map card's text in place of the empty canvas's honesty line; listed in the PR as changed) |
 | R02 | Welcome: the empty canvas with the honesty line and "How Layover works" link | Replaced by the approved map card ("Your trip builds on the map", legend, "How Layover works →"); Page 1 v2 approval (register, 13 Dec 2026) is the recorded answer | PR 1 | `page.test.tsx`, "shows the chat, the empty canvas with the honesty line, and no sample label" becomes "shows the composer, the map card with the honesty line and How Layover works, and no sample label" (listed in the PR as changed) |
 | R03 | Welcome opens on Chat, no Chat/Trip tabs needed before a trip; no Share or trip name | Page 1 v2 drops the empty Trip tab (approved) | PR 1 | `page.test.tsx`, "has no Share trip or trip name on the welcome screen"; new: `welcome.spec.ts`, "shows no Chat or Trip tab on the welcome page" (replaces "opens on the Chat tab", listed in the PR) |
-| R04 | After a first message on `/`: the conversation stays on `/`; a declined first message stays put | Page 2's chat column pattern (Question 4 settled) | PR 1 | `journeys.spec.ts`, "a declined first message stays on the welcome page"; `ConnectedChat.test.tsx`, "a declined first message creates no trip and stays put"; new: `welcome.spec.ts`, "a declined message keeps the composer on screen at every width" |
+| R04 | After a first message on `/`: the conversation stays on `/`; a declined first message stays put | Per the owner's answer to Question 4 (recommended: the chat column pattern Page 2 draws, which is drawn only on a trip page) | PR 1 | `journeys.spec.ts`, "a declined first message stays on the welcome page"; `ConnectedChat.test.tsx`, "a declined first message creates no trip and stays put"; new: `welcome.spec.ts`, "a declined message keeps the composer on screen at every width" |
 | R05 | A first message that makes a trip opens `/trip/{id}` | Page 1 → Page 2 | PR 1 | `journeys.spec.ts`, "a trip request opens its own trip page, with the conversation"; `ConnectedChat.test.tsx`, "tells the page about a new trip once its first run has finished" |
 | R06 | Sample trip `/trip/sample-lisbon`, labelled sample, one h1, opens on Trip tab on a phone | Page 2 | G2a | `trip/[tripId]/page.test.tsx`, "shows the sample trip with the Sample trip label and one h1", "opens on the Trip tab, because there is a trip to show"; `journeys.spec.ts`, "/trip/sample-lisbon opens the Trip tab on a phone" |
 | R07 | Working trip: saved messages and brief, chat connected | Page 2 chat column and panel | G2a, G2b | `page.test.tsx`, "shows the saved messages and the brief, with the chat connected, and one h1"; `pages.spec.ts`, "/trip/{id}, a working trip, is accessible…" |
@@ -64,7 +64,7 @@ Not in the inventory because the website does not have them today: a skip link, 
 | R11 | API failure → error page with Try again | Not redesigned yet (Page 5); tokens only | PR 1 | `error-message.test.tsx` (all four); `page.test.tsx`, "fails when the API cannot give the sample trip…" (trip and shared) |
 | R12 | Global error page | Not redesigned yet (Page 5); tokens only | PR 1 | none today; new: `global-error.test.tsx`, "shows the page and Try again" |
 | R13 | Shared trip `/s/sample-lisbon`: read-only copy, as-of header, one h1 | Page 3 | Page 3 | `s/[shareId]/page.test.tsx`, "shows the sample trip with the Sample trip label, the as-of header and one h1"; `journeys.spec.ts`, "/s/sample-lisbon is a read-only copy with the as-of header" |
-| R14 | Shared trip shows its sections but not Booking, and no Compare choice | Page 3 sticky index (`{Place} · Stay · Days · Compare`) | Page 3 | `s/[shareId]/page.test.tsx`, "shows the sections but not Booking, and no Compare choice" |
+| R14 | Shared trip shows its sections but not Booking, and no Compare choice; the Compare section says "Compared 3 places: you chose Lisbon" | Page 3 sticky index, per the owner's answer to Question S1; the shipped Compare sentence stays (the render's "Lisbon was chosen" is copy Question C1) | Page 3 | `s/[shareId]/page.test.tsx`, "shows the sections but not Booking, and no Compare choice" |
 | R15 | How Layover works page (six parts, no results invented, Plan a trip) | Not redesigned yet (Page 4); tokens only | PR 1 | `how-it-works/page.test.tsx` (all six); `journeys.spec.ts`, "/how-it-works shows its six parts…" |
 | R16 | Limit reached notice (component, shown in the gallery) | Not drawn (Page 5) | 3b (frame) | `LimitReached.test.tsx` (both) |
 | R17 | Page titles "{name} · Layover" | Unchanged | every PR | `pages.spec.ts`, "is titled"; trip and shared "titles the page from the trip name, with Layover last" |
@@ -99,7 +99,7 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | W18 | `not_known`: says what is missing, why, and what instead | 3b `NotKnownWidget` | 3b | `NotKnownWidget.test.tsx`, `NotKnown.test.tsx`; `ConnectedChat.test.tsx`, "a not_known reply shows the not-known widget, never a zero" |
 | W19 | `unloadable`: Unavailable, Layover's stand-in | Not drawn | 3b (frame) | `UnloadableWidget.test.tsx` |
 | W20 | `public_holidays`: loading, filled, empty, error, not_known; `has_regions` note | Not drawn (Page 2 text mentions UK regional holidays, #245) | G2b (kept in place section) | `PublicHolidays.test.tsx` |
-| W21 | `time_difference`: loading, filled, error, not_known, same_time, hours_ahead | 3b side-answer card | 3b | `TimeDifference.test.tsx` |
+| W21 | `time_difference`: loading, filled, error, not_known, same_time, hours_ahead | 3b side-answer card; trip panel place section (kept as a card) | 3b, G2b | `TimeDifference.test.tsx`; `sections.test.ts`, "time_difference keeps its card in the place section" |
 | W22 | `transport_route`: loading, filled, error, not_known | Not drawn | 3b (frame) | `TransportRoute.test.tsx` |
 
 ### Controls
@@ -118,7 +118,7 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | C10 | Share trip (not on a shared trip, not before a trip) | Page 2 desktop map controls; Page 2 phone header | G2a | `TopBar.test.tsx`, "has no Share trip on a shared trip", "…when there is no trip yet" (kept); new: `TripHeader.test.tsx`, `MapControls.test.tsx` |
 | C11 | New trip | Page 2 chat column header `+`; phone header `+` | G2a | new: `TripHeader.test.tsx`, "shows New trip" |
 | C12 | Plan your own trip (shared), Plan a trip (How it works, not found) | Page 3 header primary pill (one only); How it works and not found unchanged | Page 3 | `s/[shareId]/page.test.tsx`, "links to Plan your own trip"; new: `SharedHeader.test.tsx`, "shows one Plan your own trip" |
-| C13 | Section index: only sections with content, in journey order, anchors, `aria-current` bold and underlined, place falls back to a plain label | Page 2 panel index; Page 3 sticky index | G2b, Page 3 | `SectionIndex.test.tsx` (all five) |
+| C13 | Section index: only sections with content, in journey order (brief, compare, place, stay, days, booking; the shared trip: brief, compare, place, stay, days), anchors, `aria-current` bold and underlined, place falls back to a plain label | Page 2 panel index (journey order, unchanged); Page 3 sticky index: the render lists place, stay, days, compare, with no Brief entry and Compare last, a change to this row that waits for the owner's answer to Question S1 | G2b, Page 3 | `SectionIndex.test.tsx` (all five, kept); if S1 is answered "follow Page 3": new `SectionIndex.test.tsx`, "a shared trip lists place, stay, days, compare" (through a new `order?: "journey" \| "shared"` prop, default `"journey"`) |
 | C14 | Index click scrolls inside the canvas, keeps the top bar on screen; keyboard moves focus to the section heading; marks the section in view on scroll | Page 2 panel; Page 3 page | G2b, Page 3 | `Canvas.test.tsx` (all seven, moved with `Canvas` into `TripPanel`); `journeys.spec.ts`, the four index tests |
 | C15 | Chat and Trip tabs: tab pattern, arrow keys, only the selected tab in the tab order, badge read with the tab name | Page 2 segmented switcher with "{n} ready" | G2a | `PhoneTabs.test.tsx` (all six); `page.test.tsx`, "switches between the Trip and Chat tabs on a phone" |
 | C16 | Trip links open on the Trip tab; the welcome page has no trip tab | Page 2 phone (Trip tab, sheet at Half) | G2a | `page.test.tsx`, "opens on the Trip tab…" |
@@ -200,14 +200,14 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 
 Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-look-and-layout-297). This plan changed them as follows (already edited into that plan):
 
-- **Shared tokens for the whole batch (Task 1.1).** Besides the Page 1 tokens, PR 1 adds the tokens Pages 2, 3 and 3b need, so no later PR edits `tokens.css` (and so later PRs can never conflict there): `--border-radius-map: 18px` (all three page reviews use 18 px; Question 3 settled), `--border-radius-card: 1rem` (16 px, 3b), `--border-radius-choice: 0.6875rem` (11 px, 3b), `--width-chat-column: 26rem` (416 px, Page 2), `--width-trip-panel: 26rem` (Page 2), `--space-panel-inset: 0.875rem` (14 px, Page 2), `--width-dossier: 75rem` (1200 px, Page 3), `--space-dossier-gutter: 2rem` (32 px, Page 3), `--duration-sheet: 250ms` (0 ms under reduced motion), and `--breakpoint-trip: 80rem` (1280 px, Tailwind `@theme` custom breakpoint `trip`). Every value is from a review; each is cited in the token's comment.
+- **Shared tokens for the whole batch (Task 1.1).** Besides the Page 1 tokens, PR 1 adds the tokens Pages 2, 3 and 3b need, so no later PR edits `tokens.css` (and so later PRs can never conflict there): `--border-radius-map` (per the owner's answer to Question 3; recommended `18px`, the radius all three page reviews draw), `--border-radius-card: 1rem` (16 px, 3b), `--border-radius-choice: 0.6875rem` (11 px, 3b), `--width-chat-column: 26rem` (416 px, Page 2), `--width-trip-panel: 26rem` (Page 2), `--space-panel-inset: 0.875rem` (14 px, Page 2), `--width-dossier: 75rem` (1200 px, Page 3), `--space-dossier-gutter: 2rem` (32 px, Page 3), `--duration-sheet: 250ms` (0 ms under reduced motion), and `--breakpoint-trip: 80rem` (1280 px, Tailwind `@theme` custom breakpoint `trip`). Every value is from a review; each is cited in the token's comment.
 - **A reusable map core (Task 1.3).** `WelcomeMap` is built on `BaseMap` (`frontend/src/components/map/BaseMap.tsx`) and `mapStatus.ts`, which hold the Liberty style, the worker URL, the four hidden layers, the 10 s timeout, the `loading | ready | failed` states and the static `MapCredit`. G2a's `TripMap` reuses them unchanged.
 - **A header with slots (Task 1.4).** `SiteHeader` takes `current`, `nav` (default `true`) and `end` (default: the How it works link), so Page 2 (`end` = New trip) and Page 3 (`nav={false}`, its own `end`) reuse it.
 - **The composer (Task 1.5)** takes `placeholder` (default the approved welcome placeholder), so Page 2's follow-up composer reuses it.
-- **After the first message (Task 1.6)** follows Page 2's chat column: user bubbles, replies with their labels, sticky composer at the bottom (Question 4 settled).
+- **After the first message (Task 1.6)** is built per the owner's answer to Question 4 (recommended: the chat column pattern Page 2 draws on a trip page: user bubbles, replies with their labels, sticky composer at the bottom).
 - **New tests from the parity table:** `global-error.test.tsx` (R12); the R01, R02 and R03 test changes are listed in the PR as approved replacements, and so are the `ChatColumn.test.tsx` example-prompt assertions that change from "Three days in Porto" to the v2 prompts (C03).
 
-**Data contract:** none. **Dependencies:** none (PR 2, #305, is merged). **Owner-only:** no (`playwright.config.ts` gains a launch argument; if it is template-owned, log a `template-candidate`). **Questions to settle first:** 5, 6, 7.
+**Data contract:** none. **Dependencies:** none (PR 2, #305, is merged). **Owner-only:** no (`playwright.config.ts` gains a launch argument; if it is template-owned, log a `template-candidate`). **Questions to settle first:** 3, 4, 5, 6, 7.
 
 **Visual review:** `/` at 390, 768, 1024 and 1440 px, light and dark: the empty page, after a declined message, the map failed (style aborted), reduced motion; `/explore` at the four widths; every other page checked for colour change only (no layout change).
 
@@ -311,7 +311,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Files:** Create `frontend/src/components/widgets/FactRow.tsx`, `FactRow.test.tsx`; modify `FareCard.tsx`, `CostEstimate.tsx`, `AdviceCard.tsx`, `ClimateChart.tsx`, `SeaConditions.tsx`, `Money.tsx`, `Daylight.tsx` (each gains `variant?: "card" | "row"`, default `"card"`) and their tests, `frontend/src/components/trip/TripSections.tsx`, screenshots.
 
-**Interfaces:** `<FactRow label={ReactNode} detail?={ReactNode} figure={ReactNode | null} source={ReactNode} />`: label and detail on the left, the figure (serif, tabular numerals) and its `SourceLabel` on the right; `figure={null}` renders "Not known". Row order in the panel: Flights, Known costs, FCDO travel advice, Weather, Sea, Money, Daylight (the render's order; Sea sits next to Weather, which the render merges it into, and Daylight, which no render draws, comes last). The chat and the gallery keep cards; the shared page keeps cards until Page 3.
+**Interfaces:** `<FactRow label={ReactNode} detail?={ReactNode} figure={ReactNode | null} source={ReactNode} />`: label and detail on the left, the figure (serif, tabular numerals) and its `SourceLabel` on the right; `figure={null}` renders "Not known". Row labels are the widgets' current headings: "Flights", "Cost estimate", "Travel advice", "Weather in {place}", "Money", "Sea temperature", "Daylight"; the render's labels ("Flights (MAN → LIS)", "Known costs", "FCDO travel advice", "Weather in May") are copy Question C1, and change only on the owner's answer. Row order is today's `PLACE_ORDER` and the information architecture's key-facts order: Flights, Cost estimate, Travel advice, Weather, Money, Sea temperature, Daylight. The render draws sea inside the weather row; it stays its own row (agent's call 4). `information-architecture.md` is not changed by G2c. The chat and the gallery keep cards; the shared page keeps cards until Page 3.
 
 **Acceptance criteria and tests:**
 
@@ -329,7 +329,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Screenshots:** `trip-*` only (`dev-widgets-*` must not change: the gallery keeps cards). **Visual review:** the panel's rows at 1440 and in the sheet at 390 and 768, each state from the gallery samples loaded into the panel by a test trip, light and dark.
 
-**Dependencies:** G2b merged. **Owner-only:** no. **Questions first:** P2.
+**Dependencies:** G2b merged. **Owner-only:** no. **Questions first:** P2, C1.
 
 ---
 
@@ -408,7 +408,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Files:** Create `frontend/src/components/trip/SharedHeader.tsx` (+ test), `SharedMasthead.tsx` (+ test), `SharedDossier.tsx` (+ test), `frontend/e2e/shared.spec.ts`; modify `SharedTrip.tsx` (+ test), `frontend/src/app/s/[shareId]/page.tsx` (+ test), `TripMap.tsx` (a `variant="banner"`: non-interactive, fitted to the hotel and Day 1 stops), screenshots `s-sample-lisbon-*`.
 
-**Interfaces:** `<SharedHeader asOf={string | null} sample={boolean} />` (`SiteHeader nav={false}`; badge "Shared trip · as of {date}" or "Shared trip"; How it works; one "+ Plan your own trip" primary pill); `<SharedMasthead trip asOf />` (`PlaceHero` with "as of" provenance, and `TripMap variant="banner"` with the route caption and, per Question N2, the "Explore {place}" pill); `<SharedDossier trip asOf />` (index order: place, stay, days, compare; from 1024 px two columns: key facts rows on the left; stay, days and compared places on the right; one column below; rows stacked below 640 px). Approved copy: the frozen notice "Frozen on {date}. Fares and advice can change after that date — check each source before you plan around it." (no date: the existing undated sentence stays).
+**Interfaces:** `<SharedHeader asOf={string | null} sample={boolean} />` (`SiteHeader nav={false}`; badge "Shared trip · as of {date}" or "Shared trip"; How it works; one "+ Plan your own trip" primary pill); `<SharedMasthead trip asOf />` (`PlaceHero` with "as of" provenance, and `TripMap variant="banner"` with the route caption and, per Question N2, the "Explore {place}" pill); `<SharedDossier trip asOf />` (index order per the owner's answer to Question S1, recommended place, stay, days, compare with the brief kept as chips in the frozen strip; from 1024 px two columns: key facts rows on the left; stay, days and compared places on the right; one column below; rows stacked below 640 px). Copy: the shipped sentences stay ("Shared trip, as of {date}"; "This is a copy of a trip, frozen on {date}. Fares and advice can change after that date, so check each source before you plan around it."; "Compared N places: you chose {place}"). The render's wording ("Shared trip · as of {date}", "Frozen on {date}. Fares and advice can change after that date — check each source before you plan around it.", "Lisbon was chosen") is copy Question C1.
 
 **Acceptance criteria and tests:**
 
@@ -427,7 +427,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Screenshots:** `s-sample-lisbon-*`. **Visual review:** `/s/sample-lisbon` at the four widths, light and dark; a share with the opt-in and one without; `asOf` missing; the map failed.
 
-**Dependencies:** 3b merged (card frame), and so G2b (`PlaceHero`, index), G2c (`FactRow`) and G2d (`dayRoutes`). **Owner-only:** no. **Questions first:** N1, N2.
+**Dependencies:** 3b merged (card frame), and so G2b (`PlaceHero`, index), G2c (`FactRow`) and G2d (`dayRoutes`). **Owner-only:** no. **Questions first:** N1, N2, S1, C1.
 
 ---
 
@@ -494,7 +494,7 @@ The agent does not close or edit these on GitHub; the owner (or the main session
 4. **Sea temperature stays its own row**, not merged into the weather row as the render draws it: each value keeps its own source label, and a merged label would be wrong if Open-Meteo and Open-Meteo Marine ever differ in status.
 5. **Rows rearrange, never reword** (register, 29 Nov 2026): where a render's words differ from a widget's copy, the widget's copy stays.
 6. **The sample label keeps its shipped words, "Sample trip"**; the renders' "Sample data, not real" is the boards' label. A change is a copy-review item, not part of this batch.
-7. **The shared index order is place, stay, days, compare** (the Page 3 render), and the shared banner map is non-interactive (batch C's call).
+7. **The shared banner map is non-interactive** (batch C's call). The shared index order is not an agent's call: it is Question S1.
 8. **The `map` sample's centre** becomes the Wikidata position already in the sample; the hotel's sample point is checked on the live map (G2a).
 9. **The highlight is never the only cue** (contrast risk above).
 10. **#247 stays out of batch G.**
@@ -514,12 +514,16 @@ The agent does not close or edit these on GitHub; the owner (or the main session
 
 Ask in prompt windows, up to four per window. Each answer and its reason are recorded in the register.
 
-### Settled by the later designs (no question needed)
+### From the Page 1 plan, with new evidence from the later designs
 
-- **Page 1 Question 3 (which numbers win):** settled. Pages 1, 2 and 3 all use an 18 px map radius, so the reviews win over the direction's 16 px; the column width (552 px on Page 1, 416 px on Page 2) and the heading size are page-specific and follow each review. PR 1 updates `design-direction.md` §1 and §4 to match.
-- **Page 1 Question 4 (after the first message):** settled. Page 2's chat column (bubbles, labelled replies, sticky composer) is the pattern.
+- **3. Which numbers win where the page reviews and the shared direction differ?** The direction says a 16 px map radius, a 40% column (440 to 560 px) and a 40 px heading; the Page 1 review says 552 px, 18 px and 42 px, and Pages 2 and 3 also draw an 18 px map radius (Page 2's column is 416 px).
+  - **Follow the page reviews, and update the direction (Recommended):** all three approved pages draw 18 px, so the build matches what you approved by eye; the column width and heading size follow each page's review. One small docs edit in PR 1.
+  - Follow the direction: 16 px corners, a 560 px column at 1440 px and a 40 px heading; the pages differ a little from the renders.
+- **4. What does `/` look like after the first message?** A declined message stays on `/`, and the Page 1 review shows only the empty page. Page 2 draws a chat column with bubbles, labelled replies and a sticky composer, but only on a trip page, so no approved design shows a declined message on `/`.
+  - **Heading at the top, the conversation below it, the composer docked at the bottom of the column, as Page 2's chat column draws it (Recommended):** the pattern already exists in an approved design; no new design round.
+  - A design pass for `/` after a message first: adds a review round before PR 1 can finish.
 
-### Still open from the Page 1 plan
+### Also still open from the Page 1 plan
 
 - **5. Should the welcome map move?** Fixed, not draggable **(Recommended)**: it shows no trip, and a draggable map takes focus and phone scrolling for nothing; Page 2 brings the moving map. Or: draggable and zoomable on desktop only.
 - **6. The welcome map card promises things not built yet** ("check real fares, weather, events and FCDO advice… or switch to Explore"). Trim to what works today and add each part back as it ships **(Recommended)**: decision 0011 rule 1 asks that nothing shown is invented. Or: keep the approved words.
@@ -546,6 +550,16 @@ Ask in prompt windows, up to four per window. Each answer and its reason are rec
 - **N5. How it works on the phone trip header.** Page 2's phone header draws only the trip name, Share and New trip.
   - **Keep a 44 px `?` How it works button in the phone trip header (Recommended):** every page keeps How it works one tap away, as today; three small buttons still fit at 390 px.
   - Follow the render: How it works only from the desktop map controls and other pages.
+
+- **S1. The shared trip's section index** (a change to parity row C13). Today the shared index lists Brief, Compare, the place, Stay and Days. The Page 3 render lists the place, Stay, Days and Compare: no Brief entry (the brief's chips move into the frozen-notice strip at the top, so nothing is lost) and Compare last.
+  - **Follow Page 3: the brief as chips in the frozen strip, the index place, Stay, Days, Compare (Recommended):** it is what you approved; the brief's content stays on the page; costs one `order` prop on the index and one test.
+  - Keep today's index with a Brief entry and Compare second: the dossier keeps a Brief section as well as the strip, unlike the render.
+- **C1. Copy where the renders' words differ from the shipped words** (the default keeps the shipped words; any change goes through your copy review):
+  - fact row labels: "Cost estimate" (render "Known costs"), "Travel advice" ("FCDO travel advice"), "Weather in Lisbon" ("Weather in May"), "Flights" ("Flights (MAN → LIS)");
+  - the shared trip: "Shared trip, as of {date}" ("Shared trip · as of {date}"); "This is a copy of a trip, frozen on {date}. Fares and advice can change after that date, so check each source before you plan around it." ("Frozen on {date}. Fares and advice can change after that date — check each source before you plan around it."); "Compared 3 places: you chose Lisbon" ("Lisbon was chosen");
+  - the sample label: "Sample trip" ("Sample data, not real").
+  - **Keep the shipped words for now, and send the render's words to your copy review as one list (Recommended):** no approved wording is rewritten without you; the screens match the renders except for these phrases.
+  - Use the render's words now: closer to the renders; each change edits tested copy.
 
 ### Features no design draws (parity; the default is keep)
 
