@@ -19,8 +19,10 @@ the Netherlands" becomes its short name when Wikidata lists that as an alias. Je
 owner's choice, 6 Dec 2026) are added to the country set, so they are country entries and their own regions,
 settlements and islands are listed, although Wikidata gives them P17 = the United Kingdom. A country's English short
 name (P1813, for example "USA") is added to its aliases. Any alias that folds to fewer than 3 characters is dropped
-unless it is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226). Nothing else in the United Kingdom (Q145) is kept, regions
-included. The tool never types a place: the list is only what Wikidata returns.
+unless it is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226). The United Kingdom (Q145) follows the same rule as every other country (decision 0023, 13 Dec 2026): a
+country entry, its first-level regions (England, Scotland, Wales, Northern Ireland), and its cities, towns and islands
+of 15,000 people or more with an English Wikipedia article; an item Wikidata also reaches under a Crown Dependency or
+Overseas Territory is listed only under that territory. The tool never types a place: the list is only what Wikidata returns.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
 Wikidata data. Wikidata lists it at https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service. The old
@@ -97,6 +99,7 @@ DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
 TIMEOUT_SECONDS = 120
 MIN_POPULATION = 15000
 UK = "Q145"
+UK_NAME = "United Kingdom"  # the country key of the UK entries in places.json (decision 0023)
 COUNTRY_GROUP = 3
 MAX_ALIAS_LENGTH = 60
 FIELDS = ["id", "name", "kind", "aliases", "position"]
@@ -392,11 +395,16 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
 
 
 def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
-    """Wikidata's JSON results into the place list: no UK places, one entry per name and country."""
+    """Wikidata's JSON results into the place list: one entry per name and country, the United Kingdom included."""
     short = _short_country_names(payloads)
-    # A non-UK place's alias that is a UK place name is dropped (agent's call): "Edinburgh" must not reach Edinburgh
-    # of the Seven Seas. A place's own name is never dropped, so real same-name places (Stanley) still clash.
-    uk_folded = {_fold(n) for n in uk_names(payloads)}
+    # An item reached under a Crown Dependency or Overseas Territory is listed only there: Wikidata also reaches
+    # Saint Helier (Jersey) through the United Kingdom (P17/P17), and it must not be listed twice.
+    in_territory = {
+        _qid(b["item"]["value"])
+        for q in ("regions", "settlements", "islands")
+        for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]
+        if _qid(b["country"]["value"]) in NOT_UK
+    }
     best: dict[tuple[str, str], tuple[tuple[int, float, float], Row]] = {}
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
@@ -404,7 +412,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             name = _label(b, "item")
             country_id = _qid(b["country"]["value"])
             country = _label(b, "country")
-            if country_id == UK or item == UK:
+            if country_id == UK and (item in in_territory or item in NOT_UK):
                 continue
             if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
                 continue  # no English or mul label (Wikidata may return the bare Q-number)
@@ -414,7 +422,7 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
                 name = short[name]
             country = short.get(country, country)
             aliases = _clean_aliases(name, raw)
-            aliases = [a for a in aliases if _fold(a) not in GENERIC_ALIASES and (kind == "country" or _fold(a) not in uk_folded)]
+            aliases = [a for a in aliases if _fold(a) not in GENERIC_ALIASES]
             if kind == "country" and "shortNames" in b:
                 # English short names (P1813: "USA", "UAE") are added after the alias filter.
                 known = {_fold(name)} | {_fold(a) for a in aliases}
@@ -436,26 +444,18 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             rank = (1 if kind == "country" else 0, links, population)
             if key not in best or rank > best[key][0]:
                 best[key] = (rank, row)
-    return sorted((row for _, row in best.values()), key=lambda p: (p["name"], p["country"]))
-
-
-def uk_names(payloads: dict[str, dict[str, Any]]) -> list[str]:
-    """English (or Latin-script "mul") labels and aliases of United Kingdom regions and settlements: never places, only names to ask about."""
-    rows = [b for q in ("regions", "settlements") for b in payloads.get(q, {"results": {"bindings": []}})["results"]["bindings"]]
-    # A place reached under another country too is not a UK name: for example Saint Helier, reached under the UK
-    # (P17/P17) as well as under Jersey, is a Jersey place. The rule is by item: a UK place that Wikidata also
-    # links to a country abroad would be left out of uk_names too (rare; it then is not asked about).
-    elsewhere = {_qid(b["item"]["value"]) for b in rows if _qid(b["country"]["value"]) != UK} | set(NOT_UK)
-    names: set[str] = set()
-    for b in rows:
-        name = _label(b, "item")
-        item = _qid(b["item"]["value"])
-        if name and _qid(b["country"]["value"]) == UK and item != UK and item not in elsewhere and not re.fullmatch(r"Q\d+", name):
-            names.add(name)
-            # The alias filter is the one used for every other place, so "Londonderry" (Derry) is kept.
-            raw = b["aliases"]["value"] if "aliases" in b else ""
-            names.update(_clean_aliases(name, raw))
-    return sorted(names)
+    rows = [row for _, row in best.values()]
+    # A non-UK place's alias that is the name or alias of a UK region or place is dropped (agent's call, 0020, now
+    # checked against the UK entries, 0023): "Edinburgh" must not reach Edinburgh of the Seven Seas. A place's own
+    # name is never dropped, so real same-name places (Stanley) still clash, and a UK place's aliases are never
+    # touched. The UK country entry's own names ("UK", "Great Britain") are not part of the set.
+    uk_folded = {
+        _fold(n) for row in rows if row["country"] == UK_NAME and row["kind"] != "country" for n in [row["name"], *row["aliases"]]
+    }
+    for row in rows:
+        if row["kind"] != "country" and row["country"] != UK_NAME:
+            row["aliases"] = [a for a in row["aliases"] if _fold(a) not in uk_folded]
+    return sorted(rows, key=lambda p: (p["name"], p["country"]))
 
 
 POSITION_CHUNK = 200  # IDs per query: a GET URL carries them all, and 500 gave HTTP 414 (URI too long)
@@ -611,10 +611,9 @@ def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:
         for start in range(0, len(dependencies), COUNTRY_GROUP):
             bindings += _run_for_countries(territory[name], dependencies[start : start + COUNTRY_GROUP])
         print(f"  {name}: {len(bindings)} rows after the territories", file=sys.stderr)
-        if name == "settlements":
-            # The United Kingdom has no entries in the list, but its names are kept (uk_names).
-            bindings += _run_for_countries(queries[name], [UK])
-            print(f"  {name}: {len(bindings)} rows after the United Kingdom", file=sys.stderr)
+        # The United Kingdom follows the same rule as every other country (0023), on its own: it is not in `countries`.
+        bindings += _run_for_countries(queries[name], [UK])
+        print(f"  {name}: {len(bindings)} rows after the United Kingdom", file=sys.stderr)
         results[name] = {"results": {"bindings": bindings}}
     return results
 
@@ -639,8 +638,7 @@ def render(document: Row) -> str:
         f"    {json.dumps(country, ensure_ascii=False)}: [\n" + ",\n".join(groups[country]) + "\n    ]" for country in sorted(groups)
     )
     head = json.dumps(document["source"], indent=2, ensure_ascii=False).replace("\n", "\n  ")
-    uk = json.dumps(document.get("uk_names", []), ensure_ascii=False, separators=(",", ":"))
-    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "uk_names": {uk},\n  "places": {{\n{body}\n  }}\n}}\n'
+    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
 def reapply_alias_rules(document: Row) -> tuple[Row, dict[str, int]]:
@@ -669,7 +667,7 @@ def load_document(path: Path) -> Row:
         for country, rows in raw["places"].items()
         for row in rows
     ]
-    return {"source": raw["source"], "uk_names": raw.get("uk_names", []), "places": places}
+    return {"source": raw["source"], "places": places}
 
 
 MAX_TOTAL_DROP = 0.10  # the agent's call (default): refuse a refresh that loses more than 10% of the entries
@@ -803,7 +801,6 @@ def main(
     try:
         results = fetch(queries)
         places = parse_results(results)
-        uk = uk_names(results)
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1
@@ -823,7 +820,6 @@ def main(
                 + [f"# {name} (territories)\n{text}" for name, text in build_territory_queries().items()]
             ),
         },
-        "uk_names": uk,
         "places": places,
     }
     compare = args.compare_with or DEFAULT_COMPARE

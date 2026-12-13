@@ -88,15 +88,34 @@ class Parse(unittest.TestCase):
             ],
         )
 
-    def test_uk_places_are_dropped(self) -> None:
+    def test_uk_places_follow_the_same_rule_as_abroad(self) -> None:
+        # Decision 0023: the United Kingdom is a country entry; its regions and settlements are listed under it.
         found = r.parse_results(
             payloads(
                 countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
                 regions=[b("Q21", "England", "Q145", "United Kingdom")],
-                settlements=[b("Q84", "London", "Q145", "United Kingdom", population="8799800")],
+                settlements=[
+                    b("Q84", "London", "Q145", "United Kingdom", population="8799800"),
+                    b("Q9", "Q9", "Q145", "United Kingdom", population="20000"),  # no label: dropped as abroad
+                    b("Q7", "Smallville", "Q145", "United Kingdom", population="20000", article=False),  # no article: dropped
+                ],
             )
         )
-        self.assertEqual([p["name"] for p in found], ["Portugal"])
+        self.assertEqual(
+            [(p["name"], p["country"], p["kind"]) for p in found if p["country"] == "United Kingdom"],
+            [("England", "United Kingdom", "region"), ("London", "United Kingdom", "place"), ("United Kingdom", "United Kingdom", "country")],
+        )
+
+    def test_uk_regions_are_kept(self) -> None:
+        regions = [b(q, n, "Q145", "United Kingdom") for q, n in (("Q21", "England"), ("Q22", "Scotland"), ("Q25", "Wales"), ("Q26", "Northern Ireland"))]
+        found = r.parse_results(payloads(countries=[b("Q145", "United Kingdom", "Q145", "United Kingdom")], regions=regions))
+        self.assertEqual(sorted(p["name"] for p in found if p["kind"] == "region"), ["England", "Northern Ireland", "Scotland", "Wales"])
+
+    def test_uk_islands_are_kept(self) -> None:
+        found = r.parse_results(
+            payloads(countries=[b("Q145", "United Kingdom", "Q145", "United Kingdom")], islands=[b("Q1", "Isle of Wight", "Q145", "United Kingdom", population="140000")])
+        )
+        self.assertIn(("Isle of Wight", "United Kingdom", "place"), [(p["name"], p["country"], p["kind"]) for p in found])
 
     def test_duplicate_name_in_one_country_keeps_most_populous(self) -> None:
         found = r.parse_results(
@@ -326,7 +345,7 @@ class Parse(unittest.TestCase):
             self.assertIn("wikibase:sitelinks", text)
             self.assertIn("PREFIX wikibase:", text)
 
-    def test_a_crown_dependency_is_a_country_entry_and_not_a_uk_name(self) -> None:
+    def test_a_crown_dependency_is_a_country_entry_and_its_place_is_not_listed_under_the_uk(self) -> None:
         # Jersey (Q785) has P17 = the United Kingdom (Q145) in Wikidata, but it is not part of the UK.
         # The country query returns it as its own country; St Helier (Q147738) comes back once under
         # Jersey (the Jersey group) and once under the UK (the UK group, which reaches it through P17/P17).
@@ -341,7 +360,8 @@ class Parse(unittest.TestCase):
         found = r.parse_results(pl)
         self.assertIn(("Jersey", "Jersey", "country"), [(p["name"], p["country"], p["kind"]) for p in found])
         self.assertIn(("Saint Helier", "Jersey", "place"), [(p["name"], p["country"], p["kind"]) for p in found])
-        self.assertEqual(r.uk_names(pl), ["Manchester"])
+        self.assertNotIn(("Saint Helier", "United Kingdom", "place"), [(p["name"], p["country"], p["kind"]) for p in found])
+        self.assertIn(("Manchester", "United Kingdom", "place"), [(p["name"], p["country"], p["kind"]) for p in found])
 
     def test_the_country_queries_include_the_three_crown_dependencies(self) -> None:
         queries = r.build_queries()
@@ -358,29 +378,26 @@ class Parse(unittest.TestCase):
     def test_the_country_query_asks_for_english_short_names(self) -> None:
         self.assertIn("wdt:P1813", r.build_queries()["countries"])
 
-    def test_uk_names_hold_uk_settlement_and_region_labels_and_no_places_entry(self) -> None:
+    def test_a_place_under_a_territory_is_not_listed_under_the_uk(self) -> None:
+        # Q147738 comes back under Jersey and, through P17/P17, under the UK: only Jersey lists it.
         pl = payloads(
-            countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
-            regions=[b("Q21", "England", "Q145", "United Kingdom")],
+            countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"), b("Q785", "Jersey", "Q785", "Jersey")],
             settlements=[
-                b("Q18125", "Manchester", "Q145", "United Kingdom", population="552000"),
-                b("Q18125", "Manchester", "Q145", "United Kingdom", population="560000"),
-                b("Q597", "Lisbon", "Q45", "Portugal", population="545796"),
-                b("Q9", "Q9", "Q145", "United Kingdom", population="20000"),
+                b("Q147738", "Saint Helier", "Q785", "Jersey", population="35822"),
+                b("Q147738", "Saint Helier", "Q145", "United Kingdom", population="35822"),
             ],
         )
-        self.assertEqual(r.uk_names(pl), ["England", "Manchester"])
-        self.assertEqual([p["name"] for p in r.parse_results(pl)], ["Lisbon", "Portugal"])
+        found = [(p["name"], p["country"]) for p in r.parse_results(pl)]
+        self.assertIn(("Saint Helier", "Jersey"), found)
+        self.assertNotIn(("Saint Helier", "United Kingdom"), found)
 
-    def test_uk_names_keep_the_uk_aliases_but_not_those_of_places_abroad(self) -> None:
+    def test_a_uk_place_keeps_its_aliases_and_the_comma_rule_applies(self) -> None:
         pl = payloads(
             countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")],
-            settlements=[
-                b("Q171", "Derry", "Q145", "United Kingdom", aliases="Londonderry|Derry, Northern Ireland|Derry", population="85000"),
-                b("Q597", "Lisbon", "Q45", "Portugal", aliases="Lisboa", population="545796"),
-            ],
+            settlements=[b("Q171", "Derry", "Q145", "United Kingdom", aliases="Londonderry|Derry, Northern Ireland|Derry", population="85000")],
         )
-        self.assertEqual(r.uk_names(pl), ["Derry", "Londonderry"])
+        found = {p["name"]: p for p in r.parse_results(pl)}
+        self.assertEqual(found["Derry"]["aliases"], ["Londonderry"])
 
     def test_an_alias_with_a_comma_is_dropped(self) -> None:
         # "Amsterdam, Netherlands" is a place with its country, not another name for it.
@@ -391,7 +408,6 @@ class Parse(unittest.TestCase):
         text = r.render(
             {
                 "source": {"name": "Wikidata"},
-                "uk_names": ["Manchester"],
                 "places": [
                     {"id": "Q244", "name": "Faro District", "aliases": ["Algarve"], "country": "Portugal", "kind": "region"},
                     {"id": "Q597", "name": "Lisbon", "aliases": [], "country": "Portugal", "kind": "place"},
@@ -408,7 +424,24 @@ class Parse(unittest.TestCase):
                 "Spain": [["Q29", "Spain", "country"]],
             },
         )
-        self.assertEqual(doc["uk_names"], ["Manchester"])
+
+
+    def test_render_writes_no_uk_names(self) -> None:
+        # An old document that still carries uk_names (decision 0023 removed it) is written without it.
+        text = r.render({"source": {"name": "Wikidata"}, "uk_names": ["Manchester"], "places": []})
+        self.assertNotIn("uk_names", json.loads(text))
+        self.assertNotIn("uk_names", text)
+
+    def test_load_document_ignores_an_old_uk_names_key(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "places.json"
+            old.write_text(
+                json.dumps({"source": {"name": "Wikidata"}, "fields": r.FIELDS, "uk_names": ["Leeds"], "places": {"Portugal": [["Q597", "Lisbon", "place"]]}}),
+                encoding="utf-8",
+            )
+            document = r.load_document(old)
+        self.assertNotIn("uk_names", document)
+        self.assertEqual([p["name"] for p in document["places"]], ["Lisbon"])
 
 
 class Positions(unittest.TestCase):
@@ -516,7 +549,7 @@ class PositionFile(unittest.TestCase):
     ]
 
     def doc(self) -> dict:
-        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": self.PLACES}
+        return {"source": {"name": "Wikidata"}, "places": self.PLACES}
 
     def test_the_position_is_the_fifth_field_and_aliases_hold_its_place_when_empty(self) -> None:
         written = json.loads(r.render(self.doc()))
@@ -578,7 +611,7 @@ class PositionsOnly(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "places.json"
-            out.write_text(r.render({"source": {"name": "Wikidata", "downloaded": "2026-12-06"}, "uk_names": ["Leeds"], "places": [p if keep else {k: v for k, v in p.items() if k != "position"} for p in self.PLACES]}), encoding="utf-8")
+            out.write_text(r.render({"source": {"name": "Wikidata", "downloaded": "2026-12-06"}, "places": [p if keep else {k: v for k, v in p.items() if k != "position"} for p in self.PLACES]}), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 code = r.main(["--output", str(out), "--positions-only", *extra], fetch_positions=fake)
             return code, json.loads(out.read_text(encoding="utf-8")), {"asked": asked}
@@ -598,7 +631,7 @@ class PositionsOnly(unittest.TestCase):
             },
         )
         self.assertEqual(doc["fields"], ["id", "name", "kind", "aliases", "position"])
-        self.assertEqual(doc["uk_names"], ["Leeds"])
+        self.assertNotIn("uk_names", doc)
         self.assertEqual(sorted(i for ids in seen["asked"] for i in ids), ["Q1", "Q244", "Q29", "Q597"])
 
     def test_the_source_records_the_positions_query_and_date(self) -> None:
@@ -643,7 +676,7 @@ class PositionLossGuard(unittest.TestCase):
             {"id": f"Q{10**6 + i}", "name": f"Hamlet {i}", "aliases": [], "country": "Portugal", "kind": "place"}
             for i in range(without)
         ]
-        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": places}
+        return {"source": {"name": "Wikidata"}, "places": places}
 
     def positions_only(self, count: int, lost: int, *extra: str) -> tuple[int, str, str, str]:
         """A file of `count` positions; the service answers for all but the first `lost` IDs."""
@@ -812,7 +845,7 @@ class AliasRules(unittest.TestCase):
         found = {p["name"]: p for p in r.parse_results(payloads(**rows))}
         return found[name]["aliases"]
 
-    def test_an_alias_equal_to_a_uk_name_is_dropped_and_the_label_kept(self) -> None:
+    def test_an_alias_equal_to_a_uk_entry_name_is_dropped_abroad(self) -> None:
         uk = [b("Q23436", "Edinburgh", "Q145", "United Kingdom", population="500000")]
         got = self.aliases("Edinburgh of the Seven Seas", "Cayman Islands", uk, "Edinburgh|Tristan Settlement")
         self.assertNotIn("Edinburgh", got)
@@ -821,6 +854,20 @@ class AliasRules(unittest.TestCase):
     def test_the_uk_name_check_ignores_accents_and_case(self) -> None:
         uk = [b("Q1", "Cardiff", "Q145", "United Kingdom", population="400000")]
         self.assertEqual(self.aliases("Odd Place", "Cayman Islands", uk, "cardiff|Fine Name"), ["Fine Name"])
+
+    def test_an_alias_equal_to_a_uk_entry_alias_is_dropped_abroad(self) -> None:
+        # Londonderry is an alias of the UK's Derry; a place abroad does not keep it as an alias.
+        uk = [b("Q171", "Derry", "Q145", "United Kingdom", aliases="Londonderry", population="85000")]
+        self.assertEqual(self.aliases("Odd Place", "Cayman Islands", uk, "Londonderry|Fine Name"), ["Fine Name"])
+
+    def test_a_uk_places_alias_equal_to_another_uk_name_is_kept(self) -> None:
+        # The rule only protects UK names from places abroad: it never strips a UK place's own aliases.
+        uk = [
+            b("Q1", "Cardiff", "Q145", "United Kingdom", population="400000"),
+            b("Q2", "Odd Town", "Q145", "United Kingdom", aliases="Cardiff", population="40000"),
+        ]
+        found = {p["name"]: p for p in r.parse_results(payloads(countries=[PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom")], settlements=uk))}
+        self.assertEqual(found["Odd Town"]["aliases"], ["Cardiff"])
 
     def test_a_place_whose_own_name_is_a_uk_name_keeps_it(self) -> None:
         # Stanley (Falkland Islands) and Stanley (UK) still clash: the name is the place's own.
@@ -888,7 +935,7 @@ class Queries(unittest.TestCase):
 
 
 class UkFetch(unittest.TestCase):
-    def test_the_settlements_query_is_also_run_for_the_united_kingdom(self) -> None:
+    def test_the_settlements_and_islands_queries_are_run_for_the_united_kingdom(self) -> None:
         asked: list[str] = []
 
         def fake(query: str) -> dict:
@@ -900,8 +947,23 @@ class UkFetch(unittest.TestCase):
         with mock.patch.object(r, "_fetch_one", side_effect=fake), mock.patch.object(r.time, "sleep"):
             r.fetch(r.build_queries())
         uk_asks = [q for q in asked if "VALUES ?country { wd:Q145 }" in q]
-        self.assertEqual(len(uk_asks), 1)
-        self.assertIn("wd:Q486972", uk_asks[0])
+        self.assertEqual(len(uk_asks), 2)
+        self.assertTrue(any("wd:Q486972" in q for q in uk_asks))
+
+    def test_uk_islands_are_fetched(self) -> None:
+        # Decision 0023: the United Kingdom's islands (Isle of Wight, Anglesey) are asked for like any country's.
+        asked: list[str] = []
+
+        def fake(query: str) -> dict:
+            if "} ?item wdt:P17" not in query:
+                return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
+            asked.append(query)
+            return payload()
+
+        with mock.patch.object(r, "_fetch_one", side_effect=fake), mock.patch.object(r.time, "sleep"):
+            r.fetch(r.build_queries())
+        uk_asks = [q for q in asked if "VALUES ?country { wd:Q145 }" in q]
+        self.assertTrue(any("wd:Q23442" in q for q in uk_asks), "no island query for the United Kingdom")
 
 
 class Main(unittest.TestCase):
@@ -928,7 +990,7 @@ class Main(unittest.TestCase):
             for text in r.build_queries().values():
                 self.assertIn(text, source["query"])
             self.assertEqual(doc["places"]["Portugal"][0][1], "Portugal")
-            self.assertEqual(doc["uk_names"], [])
+            self.assertNotIn("uk_names", doc)
 
 
 class DropGuard(unittest.TestCase):
@@ -942,7 +1004,7 @@ class DropGuard(unittest.TestCase):
             for c, n in per_country.items()
             for i in range(n)
         ]
-        return {"source": {"name": "Wikidata"}, "uk_names": [], "places": places}
+        return {"source": {"name": "Wikidata"}, "places": places}
 
     @staticmethod
     def fetched(per_country: dict[str, int]):
@@ -1268,10 +1330,10 @@ class OverseasTerritories(unittest.TestCase):
             for qid in OVERSEAS:
                 self.assertIn("wd:" + qid, queries[name], name)
 
-    def test_a_territory_is_a_country_entry_with_its_places_and_not_a_uk_name(self) -> None:
+    def test_a_territory_is_a_country_entry_with_its_places_and_not_listed_under_the_uk(self) -> None:
         # Wikidata gives the Cayman Islands (Q5785) and Gibraltar (Q1410) P17 = the United Kingdom.
         # George Town (Q172996) comes back under the Cayman Islands and, through P17/P17, under the UK.
-        # Gibraltar itself is also a UK settlement row: it must not become a UK name.
+        # Gibraltar itself is also a UK settlement row: it must not be listed under the UK.
         pl = payloads(
             countries=[PORTUGAL, b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands"), b("Q1410", "Gibraltar", "Q1410", "Gibraltar")],
             settlements=[
@@ -1285,7 +1347,9 @@ class OverseasTerritories(unittest.TestCase):
         self.assertIn(("Cayman Islands", "Cayman Islands", "country"), found)
         self.assertIn(("Gibraltar", "Gibraltar", "country"), found)
         self.assertIn(("George Town", "Cayman Islands", "place"), found)
-        self.assertEqual(r.uk_names(pl), ["Manchester"])
+        self.assertNotIn(("George Town", "United Kingdom", "place"), found)
+        self.assertNotIn(("Gibraltar", "United Kingdom", "place"), found)
+        self.assertIn(("Manchester", "United Kingdom", "place"), found)
 
 
 class ShortCountryAliases(unittest.TestCase):
@@ -1335,7 +1399,6 @@ class ShortAliasRule(unittest.TestCase):
     def test_reapply_to_a_committed_document_removes_only_short_aliases(self) -> None:
         document = {
             "source": {"name": "Wikidata"},
-            "uk_names": ["Leeds"],
             "places": [
                 {"id": "Q1", "name": "Ab", "country": "X", "kind": "place", "aliases": ["Am", "Abc", "ZZ", "é"]},
                 {"id": "Q2", "name": "Cd", "country": "X", "kind": "region", "aliases": ["cx"]},
@@ -1345,7 +1408,6 @@ class ShortAliasRule(unittest.TestCase):
         self.assertEqual(removed, {"place": 2, "region": 1})
         self.assertEqual([p["aliases"] for p in out["places"]], [["Abc", "ZZ"], []])
         self.assertEqual(out["source"], document["source"])
-        self.assertEqual(out["uk_names"], ["Leeds"])
         again, none = r.reapply_alias_rules(out)
         self.assertEqual(none, {})
         self.assertEqual(again, out)
