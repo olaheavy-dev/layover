@@ -11,7 +11,6 @@ from typing import Any
 
 import httpx
 import pytest
-from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -24,6 +23,7 @@ from app.tools.search_query import PlaceAsk, SearchQuery, build_query
 from app.tools.search_topics import TOPICS
 from app.trips.store import append_message, create_trip
 from mcp import Client
+from tests.app_start import app_started
 
 pytestmark = pytest.mark.anyio
 
@@ -228,7 +228,7 @@ MCP_HEADERS = {
 
 
 async def test_the_server_is_served_over_http_at_mcp(app: FastAPI) -> None:
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
             response = await http.post(
@@ -261,7 +261,7 @@ async def test_an_http_client_can_never_search(app: FastAPI) -> None:
     """Over HTTP there is no bound trip, so web_search is refused and Tavily is never called, even
     when the client names a trip."""
     raw = Raw()
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         app.state.web_search = WebSearch(app.state.sessionmaker, raw)
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
@@ -297,7 +297,7 @@ async def test_dns_rebinding_protection_is_on(
 ) -> None:
     """The SDK's default: only local host names and origins (the streamable HTTP server is for
     local and test runs)."""
-    async with LifespanManager(app) as manager:
+    async with app_started(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as http:
             response = await http.post(
