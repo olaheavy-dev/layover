@@ -8,7 +8,9 @@ import json
 from datetime import date
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
+import holidays as holidays_lib
 import pytest
 from structlog.testing import capture_logs
 
@@ -115,6 +117,10 @@ def test_supported_month_without_holidays_is_empty() -> None:
     assert result.state == "empty"
     assert result.holidays == []
     assert result.sources[0].status == "cached"
+    # The library lists Portugal's districts as subdivisions (Quick Start, "Portugal PT
+    # Districts: 01 (Aveiro) ...", https://holidays.readthedocs.io/en/latest/, read on
+    # 13 Dec 2026), so the empty month adds that regional holidays may still apply (#80).
+    assert result.has_regions is True
 
 
 def test_release_record_matches_installed() -> None:
@@ -129,9 +135,9 @@ def test_release_record_matches_installed() -> None:
 def test_gb_national_may_2027() -> None:
     """GB in May 2027 has 3 May and 31 May, the days all four nations share.
 
-    Working: GOV.UK lists, for both `england-and-wales` and `scotland`, an early May bank holiday
-    on 2027-05-03 and a spring bank holiday on 2027-05-31, and nothing else in May. So the
-    national list for May 2027 is those two dates.
+    Working: GOV.UK lists, for each of `england-and-wales`, `scotland` and `northern-ireland`, an
+    early May bank holiday on 2027-05-03 and a spring bank holiday on 2027-05-31, and nothing else
+    in May. So the national list for May 2027 is those two dates.
     Source: https://www.gov.uk/bank-holidays.json, read on 13 Dec 2026.
     """
     result = national_holidays("GB", 2027, 5)
@@ -217,7 +223,7 @@ def test_holiday_name_language_pt() -> None:
     assert next(h.name for h in result.holidays) == "Labor Day"
 
 
-def test_holiday_name_language_gb() -> None:
+def test_holiday_name_language_gb(monkeypatch: pytest.MonkeyPatch) -> None:
     """GB has en_GB, so the adapter asks for it; its names are quoted as the library gives them.
 
     Working: the library's United Kingdom languages are en_GB (default), en_US, th and ur_PK, so
@@ -230,5 +236,19 @@ def test_holiday_name_language_gb() -> None:
     assert name_language("GB") == "en_GB"
     assert name_language("PT") == "en_US"
     assert name_language("FR") == "en_US"
+
+    # The names cannot show the choice, so check the language the adapter asks the library for.
+    real = holidays_lib.country_holidays
+    asked: list[Any] = []
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        if "years" in kwargs:
+            asked.append(kwargs.get("language"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("app.sources.holidays.holidays_lib.country_holidays", spy)
     result = national_holidays("GB", 2027, 5)
+    assert asked == ["en_GB"]
     assert [h.name for h in result.holidays] == ["May Day", "Spring Bank Holiday"]
+    national_holidays("PT", 2027, 5)
+    assert asked == ["en_GB", "en_US"]
