@@ -65,3 +65,4 @@ Lost: 0. Gained on an entry that stays: 0. Changed: 0. The 1,019 new UK entries 
 - "NI" is an alias of a UK entry (Northern Ireland, by Wikidata), so Lower Saxony no longer keeps it; the entry itself is unchanged.
 - `source.query` is unchanged (the query templates did not change); only `source.downloaded` moved to 13 Dec 2026. The tool now asks for the UK's settlements and its islands, like any other country, with a `VALUES ?country { wd:Q145 }` line added when the query is sent.
 - `tools/refresh_country_currencies.py` still adds the UK by hand; it is now redundant (noticed, not changed).
+- Found in review: Kowloon Walled City (Q1022918, position 22.3323, 114.1903, in Hong Kong) is listed under the United Kingdom, because Wikidata reaches it under the UK. It is the only UK entry whose position is outside the British Isles. Leaving it out needs a query rule and a new run (noticed, not changed).
