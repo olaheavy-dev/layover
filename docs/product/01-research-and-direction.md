@@ -4,7 +4,7 @@ Status: draft, 19 Nov 2026; the build order (§4) was approved at the Design gat
 
 ## 1. What Layover is
 
-An AI travel planner for a **UK-based traveller planning a holiday abroad**, built as a portfolio project for AI and agent engineering jobs, using real travel APIs, and built like a real product ([0003](../decisions/0003-purpose-and-traveller.md)).
+An AI travel planner for a **UK-based traveller planning a holiday abroad or a trip within the UK** ([0022](../decisions/0022-trips-within-the-uk.md), 13 Dec 2026), built as a portfolio project for AI and agent engineering jobs, using real travel APIs, and built like a real product ([0003](../decisions/0003-purpose-and-traveller.md)).
 
 ## 2. What it should show a recruiter
 

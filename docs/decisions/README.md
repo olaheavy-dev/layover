@@ -8,7 +8,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | --- | --- | --- |
 | [0001](0001-record-decisions.md) | Record decisions in this folder | Accepted |
 | [0002](0002-start-from-house-template.md) | Start from the house template layers | Accepted |
-| [0003](0003-purpose-and-traveller.md) | Purpose, audience and the traveller | Accepted |
+| [0003](0003-purpose-and-traveller.md) | Purpose, audience and the traveller | Accepted; point 3 amended by [0022](0022-trips-within-the-uk.md) |
 | [0004](0004-flight-data-sources.md) | Flight data: cached real fares to browse, a sandbox to book | Accepted |
 | [0005](0005-python-and-langgraph.md) | Python backend with LangGraph | Superseded in part by 0013 (the framework) |
 | [0006](0006-nextjs-frontend.md) | Next.js frontend | Accepted |
@@ -27,6 +27,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0019](0019-web-search-place-and-topic.md) | Web search queries are built from a checked place and a fixed topic | Accepted, point 2 amended by [0020](0020-place-list-rules.md); supersedes the web-search privacy check of PR D |
 | [0020](0020-place-list-rules.md) | Which places the web search's place list keeps | Accepted; amends point 2 of 0019 |
 | [0021](0021-batches-two-in-parallel.md) | Unattended ticket batches may build two tickets at once | Accepted; supersedes in part 0015 |
+| [0022](0022-trips-within-the-uk.md) | Layover also plans trips within the UK | Accepted; amends point 3 of 0003 |
 
 ## Register
 
@@ -244,3 +245,4 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | 2026-12-11 | The next unattended run builds the owner's 11 Dec decisions first: #263, #270 (the code, then the full refresh in its own PR), #276 and #267, then #80 and #179, under the same run rules as rounds 3 to 6. #276: a failed web search's card says "Unavailable" and names Tavily web search, like other widget errors. #267: a stored card that no longer loads says "Layover could not show this part of your trip. The rest is unchanged." Plan: `docs/superpowers/plans/2026-12-12-batch-e-owner-decisions.md`. Default: as chosen | Owner chose "Tonight's decisions first", "Add 'Unavailable' + source (Recommended)", "…could not show this part of your trip. The rest is unchanged." (Recommended) and "Own PR after the fix (Recommended)" in prompt windows on 11 Dec 2026; no reason given beyond the choices. |
 | 2026-12-12 | The two baseline cassettes `test_baseline_web_question_shows_results` and `test_baseline_sends_only_list_built_queries` are re-recorded on Haiku (`claude-haiku-5-5`) for #263, because the web search label in their recorded request now carries the new `date_kind` field and the cassettes match on the request body. The owner chose "Re-record on Haiku (Recommended)". Answered in a prompt window on 12 Dec 2026; no reason given. Real spend: about $0.002 at the `app/llm/prices.py` Haiku price ($0.10 in, $0.50 out per million), worked from the cassettes' 18,597 input and 573 output tokens (the tool itself printed no dollar figure). The $0.10 cap was the agent's run limit (the budget guard was set to 0.10), not the owner's. Default: re-record, not hand-edit a recording. |
 | 2026-12-12 | The place-list refresh (#286) keeps Gilo (Q1524664) under Israel, as Wikidata's country statement now says, instead of Palestine. Layover copies Wikidata's statement and edits no entry by hand; the general rule for places with disputed status is #287. The owner chose "Accept Wikidata (Recommended)". Answered in a prompt window on 12 Dec 2026; no reason given. Default: copy the cited source. |
+| 2026-12-13 | The owner's five discovery modules idea (Events, Dining, Experience, an AI Experience Planner and a Personal Radar) gets a source research first (#292): sources for trip-date events and dining, with their coverage, free tiers and terms. The AI Planner and Experience Explorer mostly overlap build steps 3 and 5, and Personal Radar (an always-on product with personal data) is parked until after Build 8. The owner chose "Research sources now" over the recommended "Park it, review later". Answered in a prompt window on 13 Dec 2026; no reason given. Default: research, no build change. |
