@@ -167,27 +167,28 @@ def test_a_header_value_that_is_only_a_credential_is_caught() -> None:
     assert find_secrets({"note": "Basic dXNlcjpwYXNzd29yZA=="}) != []
 
 
-def cpu_seconds(run: Callable[[], object]) -> float:
-    """The CPU time this thread spends in `run`. Time spent waiting for a busy CPU is not counted
-    (as in `grows_linearly`, #271), so load on the machine can't fail a timing test (#330). It
+def cpu_seconds[T](run: Callable[[], T]) -> tuple[T, float]:
+    """The result of `run` and the CPU time this thread spent in it. Waiting is not counted (as
+    in `grows_linearly`, #271), so a busy machine's queueing doesn't add to the time (#330). It
     counts only work on the calling thread, which is all `find_secrets` does."""
     start = time.thread_time()
-    run()
-    return time.thread_time() - start
+    result = run()
+    return result, time.thread_time() - start
 
 
 def test_a_long_value_with_no_at_sign_is_checked_quickly() -> None:
-    result: list[list[str]] = []
+    found, seconds = cpu_seconds(lambda: find_secrets({"body": "a" * 40_000}))
     # Same 0.5 s bound as before: the bounded pattern takes milliseconds; the old one took about
     # 2 seconds at 40,000 characters (#83).
-    assert cpu_seconds(lambda: result.append(find_secrets({"body": "a" * 40_000}))) < 0.5
-    assert result == [[]]
+    assert found == []
+    assert seconds < 0.5
 
 
 def test_the_secret_scan_timing_ignores_waiting() -> None:
     # A sleep stands in for waiting on a busy CPU: it adds wall-clock time but no work, so the
     # CPU-time measure stays near zero. Wall-clock timing would read 0.6 s and fail the 0.5 s bound.
-    assert cpu_seconds(lambda: time.sleep(0.6)) < 0.5
+    _, seconds = cpu_seconds(lambda: time.sleep(0.6))
+    assert seconds < 0.5
 
 
 def test_a_tavily_key_is_caught_anywhere_in_a_value() -> None:

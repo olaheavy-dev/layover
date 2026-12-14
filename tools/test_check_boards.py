@@ -719,8 +719,10 @@ class Boards(unittest.TestCase):
                            ("open quotes", '<p title="' + "'" * 20000), ("open braces", "<style>" + "{" * 20000 + "</style>"),
                            ("unclosed script", "<script>" + "'" * 20000)):
             with self.subTest(name=name):
-                # CPU time of this thread, not the wall clock: waiting for a busy CPU is not work (#330, as
-                # #271 did). The checks run on the calling thread. The 3 s limit is unchanged.
+                # CPU time of this thread, not the wall clock: waiting for a busy CPU is not counted
+                # (#330, as #271 did). The checks parse on the calling thread. Work in subprocesses
+                # (such as a `git` listing) is not counted either: that is waiting, not parsing.
+                # The 3 s limit is unchanged.
                 start = time.thread_time()
                 self.page(GOOD_PAGE.replace("</body>", junk + "</body>"))
                 self.assertLess(time.thread_time() - start, 3.0)

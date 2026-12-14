@@ -1230,9 +1230,9 @@ def test_a_terminate_signal_while_the_loop_waits_still_cleans_up(
                 make_driver=Waits,
             )
         )
-    # Wall clock is right: the test checks how long a wait lasts. Limit kept at 2 s. Measured 14
-    # Dec 2026 on macOS (no cgroup, so no `nr_throttled`), 3 runs with three busy loops: 0.08 to
-    # 0.10 s each time, against the wait it must cut short.
+    # Wall clock is right: the test checks how long a wait lasts. Limit kept at 2 s. Measured
+    # 18-core Mac, 36 busy loops, 14 Dec 2026 (not measured on the 2-vCPU sandbox; macOS has no
+    # `nr_throttled`), 3 runs: 0.08 s each time, against the 5 s asyncio.sleep it must cut short.
     assert time.monotonic() - started < 2
     assert stopped == ["container stopped"]
     assert len(reports) == 1
