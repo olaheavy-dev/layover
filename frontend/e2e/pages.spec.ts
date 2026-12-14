@@ -61,7 +61,11 @@ for (const path of PAGES) {
     // the repository's 1 MB file limit, so it is shot one section at a time (below).
     if (path === "/dev/widgets") return;
     // Compared only in Playwright's Linux image (see playwright.config.ts).
-    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, { fullPage: true });
+    // The map's drawing differs between runs (tiles load at their own pace), so its canvas is masked.
+    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
+      fullPage: true,
+      mask: [page.locator(".maplibregl-canvas")],
+    });
   });
 }
 

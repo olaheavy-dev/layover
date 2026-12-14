@@ -136,14 +136,23 @@ test("/how-it-works shows its six parts and says there are no results yet", asyn
   await expect(page.getByText("No evaluation results yet")).toBeVisible();
 });
 
-test("the welcome screen has the chat and the empty canvas", async ({ page, isMobile }) => {
+// Replaces "the welcome screen has the chat and the empty canvas": the v2 welcome page has the
+// composer, the four prompts (Edinburgh in place of Porto) and a map with its card, and no Trip tab.
+test("the welcome screen has the composer, the four examples and the map", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Where to next?");
-  await expect(page.getByRole("button", { name: "Three days in Porto" })).toBeVisible();
-  if (isMobile) await page.getByRole("tab", { name: "Trip" }).click();
-  await expect(
-    page.getByText("Every figure shows where it came from and how old it is."),
-  ).toBeVisible();
+  await expect(page.getByLabel("Message to Layover")).toBeVisible();
+  for (const text of [
+    "Somewhere warm in May, not sure where",
+    "A weekend in Edinburgh, food and sights",
+    "Do I need a visa for Turkey?",
+    "Cheapest flights from Bristol in March",
+  ]) {
+    await expect(page.getByRole("button", { name: text })).toBeVisible();
+  }
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByText("Your trip builds on the map")).toBeVisible();
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
 });
 
 test.describe("the chat", () => {
