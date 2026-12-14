@@ -91,6 +91,35 @@ test.describe("the sample trip", () => {
     });
   }
 
+  test("the phone sheet at 390 px keeps the map credit visible", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto("/trip/sample-lisbon");
+    const credit = page.locator(".maplibregl-ctrl-attrib").first();
+    await expect(credit).toBeVisible();
+    const sheet = page.locator("[data-sheet]").first();
+    const more = page.getByRole("button", { name: "Show more" });
+    const less = page.getByRole("button", { name: "Show less" });
+    // Peek, half and full each leave the credit just above the sheet's top edge, never under it.
+    for (const [action, height] of [
+      [less, "peek"],
+      [more, "half"],
+      [more, "full"],
+    ] as const) {
+      await action.click();
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // The sheet and the credit finish moving together (250 ms).
+      await expect
+        .poll(async () => {
+          const sheetBox = await page.locator("[data-panel-body]").boundingBox();
+          const creditBox = await credit.boundingBox();
+          return creditBox && sheetBox ? creditBox.y + creditBox.height <= sheetBox.y + 1 : false;
+        })
+        .toBe(true);
+      await expect(credit).toBeInViewport();
+    }
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+  });
+
   test("the trip name is not clipped on a phone", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the clipping shows on a phone");
     await page.goto("/trip/sample-lisbon");

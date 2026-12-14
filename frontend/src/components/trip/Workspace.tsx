@@ -7,9 +7,18 @@ import { ChatActions } from "@/components/chat/actions";
 import { Canvas } from "@/components/layout/Canvas";
 import { ChatColumn, type BriefWidget } from "@/components/layout/ChatColumn";
 import { PhoneTabs, type PhoneView } from "@/components/layout/PhoneTabs";
+import type { SectionId } from "@/components/layout/SectionIndex";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { TripStrip } from "@/components/layout/TripStrip";
+import {
+  followTarget,
+  paddingFor,
+  SectionReportContext,
+  stepFollow,
+  type FollowEvent,
+} from "@/components/map/follow";
 import { MapControls } from "@/components/map/MapControls";
+import type { Pin } from "@/components/map/pins";
 import { TripMap } from "@/components/map/TripMap";
 import { useIsWide } from "@/components/map/useIsWide";
 import { Widget } from "@/components/widgets/Widget";
@@ -20,14 +29,17 @@ import type { Trip } from "@/lib/samples";
 import { Section, SECTION_TITLES } from "./sections";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
+import { PeekBar, type SheetHeight } from "./TripSheet";
 
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
 // inset frame with the trip panel floating over its left. Below 1280 px: a two-item header, the
-// Chat | Trip switcher, and on the Trip tab the map above the panel's content (a fixed area; the
-// draggable sheet is G2b). One tree serves every width, so the map is never rebuilt on a resize, and
+// Chat | Trip switcher, and on the Trip tab the map behind the trip sheet (peek, half or full; drag
+// or buttons). One tree serves every width, so the map is never rebuilt on a resize, and
 // CSS alone switches the two headers (`trip:` is the 1280 px breakpoint), so no width flashes the
-// other's header, and the one h1 is the same element at every width. The map's camera keeps clear of the floating panel by the panel's measured
-// width, so larger default text, which makes the 26rem panel wider, still keeps pins clear.
+// other's header, and the one h1 is the same element at every width. The map's camera keeps clear of
+// the floating panel by the panel's measured width, so larger default text, which makes the 26rem
+// panel wider, still keeps pins clear; on a phone it keeps clear of the sheet by the sheet's
+// measured height. It follows the section the traveller reads in the panel (`follow.ts`).
 //
 // The page gives the trip's name, its map data and the panel's content (`canvas`, made on the
 // server). `chat` connects the chat to the backend; without it (the sample trip) the chat is
@@ -67,26 +79,60 @@ export function Workspace({
   const [brief, setBrief] = useState<BriefWidget | null>(initialBrief ?? null);
   const frame = useRef<HTMLDivElement>(null);
   const [clearance, setClearance] = useState(0);
+  const [sheetHeight, setSheetHeight] = useState<SheetHeight>("half");
+  const [sheetPx, setSheetPx] = useState(0);
+  // The pins the camera frames for the section the traveller reads; null until they read one.
+  const [frameTarget, setFrameTarget] = useState<Pin[] | null>(null);
+  const paused = useRef(false);
 
-  // How far the camera keeps clear on the left: the panel's right edge plus its inset (the same as
-  // its left inset), measured, because the panel is 26rem wide and rem follows the reader's text size.
+  const report = useCallback(
+    (section: SectionId, event: FollowEvent) => {
+      const step = stepFollow(paused.current, event);
+      paused.current = step.paused;
+      if (step.follow) setFrameTarget(followTarget(section, mapTrip));
+    },
+    [mapTrip],
+  );
+  const onPan = useCallback(() => {
+    paused.current = stepFollow(paused.current, "pan").paused;
+  }, []);
+
+  // How far the camera keeps clear: on a wide screen the panel's right edge plus its inset (the
+  // same as its left inset), measured, because the panel is 26rem wide and rem follows the reader's
+  // text size; on a phone the sheet's height, measured once its 250 ms move has finished.
   useEffect(() => {
     const frameElement = frame.current;
     const panel = frameElement?.querySelector("[data-panel-body]");
     if (!frameElement || !panel) return;
     const measure = () => {
-      if (!wide || !panelOpen) return setClearance(0);
-      const box = panel.getBoundingClientRect();
-      const outer = frameElement.getBoundingClientRect();
-      setClearance(Math.round(box.right - outer.left + (box.left - outer.left)));
+      if (wide) {
+        setSheetPx(0);
+        if (!panelOpen) return setClearance(0);
+        const box = panel.getBoundingClientRect();
+        const outer = frameElement.getBoundingClientRect();
+        return setClearance(Math.round(box.right - outer.left + (box.left - outer.left)));
+      }
+      setClearance(0);
+      setSheetPx(Math.round(panel.getBoundingClientRect().height));
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The sheet grows over 250 ms: the camera is moved once, after it has settled, not every frame.
+    const later = () => {
+      if (wide) return measure();
+      clearTimeout(timer);
+      timer = setTimeout(measure, 300);
+    };
+    later();
+    if (typeof ResizeObserver === "undefined") return () => clearTimeout(timer);
+    const observer = new ResizeObserver(later);
     observer.observe(panel);
     observer.observe(frameElement);
-    return () => observer.disconnect();
-  }, [wide, panelOpen]);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [wide, panelOpen, sheetHeight]);
 
   return (
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
@@ -137,22 +183,38 @@ export function Workspace({
           <div
             ref={frame}
             data-map-frame
+            data-sheet-frame
+            data-sheet={sheetHeight}
             className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             {/* The panel comes first in the page's order, so the keyboard reaches it before the
-                map's controls; on a phone the map is drawn above it (`-order-1`). */}
-            <TripPanel
-              title={name}
-              open={panelOpen}
-              onClose={() => setPanelOpen(false)}
-              onOpen={() => setPanelOpen(true)}
-            >
-              {canvas ?? <BriefPanel brief={brief} />}
-            </TripPanel>
-            <div className="trip:absolute trip:inset-0 trip:basis-auto relative -order-1 shrink-0 basis-[round(down,42%,1px)]">
+                map's controls; it is drawn over the map (the sheet on a phone, the floating panel
+                from 1280 px). */}
+            <SectionReportContext.Provider value={report}>
+              <TripPanel
+                title={name}
+                open={panelOpen}
+                onClose={() => setPanelOpen(false)}
+                onOpen={() => setPanelOpen(true)}
+                sheetHeight={sheetHeight}
+                onSheetHeight={setSheetHeight}
+                peek={
+                  <PeekBar
+                    name={name}
+                    factsReady={readyCount > 0 ? readyCount : undefined}
+                    onOpen={() => setSheetHeight("half")}
+                  />
+                }
+              >
+                {canvas ?? <BriefPanel brief={brief} />}
+              </TripPanel>
+            </SectionReportContext.Provider>
+            <div className="absolute inset-0">
               <TripMap
                 trip={mapTrip}
-                padding={clearance > 0 ? { left: clearance } : {}}
+                padding={wide ? paddingFor("panel", clearance) : paddingFor("sheet", sheetPx)}
+                frame={frameTarget}
+                onPan={onPan}
                 className="size-full"
               />
               <MapControls sample={sample} actions={wide} />

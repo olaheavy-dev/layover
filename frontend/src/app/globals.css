@@ -108,6 +108,32 @@
   bottom: auto;
 }
 
+/*
+ * The trip page's phone sheet (G2b): its three heights, as variables on the map frame. These must
+ * match `snapHeight` in TripSheet.tsx: peek is 6.5rem, half is 58% of the frame, and full leaves
+ * 5rem of map above the sheet (`--sheet-strip`), room for the credit and the map's top controls.
+ * Below 1280px the map's credit sits just above the sheet's top edge and moves with it, so the
+ * sheet never covers it (OpenFreeMap's terms: the credit stays visible).
+ */
+[data-sheet-frame] {
+  --sheet-strip: 5rem;
+}
+[data-sheet-frame][data-sheet="peek"] {
+  --sheet-h: 6.5rem;
+}
+[data-sheet-frame][data-sheet="half"] {
+  --sheet-h: 58%;
+}
+[data-sheet-frame][data-sheet="full"] {
+  --sheet-h: calc(100% - var(--sheet-strip));
+}
+@media not all and (min-width: 1280px) {
+  [data-sheet-frame] .maplibregl-ctrl-bottom-right {
+    bottom: var(--sheet-h);
+    transition: bottom var(--duration-sheet) var(--easing-studio);
+  }
+}
+
 /* The welcome map card settles in: a 250ms fade with a 6px rise. Used only through `motion-ok:`. */
 @keyframes card-settle {
   from {

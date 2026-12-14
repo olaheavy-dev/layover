@@ -40,6 +40,35 @@ test.describe("the trip layout", () => {
     await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
   });
 
+  test("reduced motion snaps the sheet", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(TRIP);
+    const sheet = page.locator("[data-panel-body]");
+    // The sheet's duration token is 0ms under reduced motion, so its height does not animate.
+    await expect(sheet).toHaveCSS("transition-duration", "0s");
+    await page.getByRole("button", { name: "Show less" }).click();
+    await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", "peek");
+    // 6.5 rem at 16 px is 104 px, at once.
+    expect(Math.round((await sheet.boundingBox())?.height ?? 0)).toBe(104);
+  });
+
+  test("the sheet's heights change by buttons, and focus stays on a button that is still there", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    const frame = page.locator("[data-sheet-frame]");
+    await expect(frame).toHaveAttribute("data-sheet", "half");
+    await page.getByRole("button", { name: "Show less" }).click();
+    await expect(frame).toHaveAttribute("data-sheet", "peek");
+    await expect(page.getByText("8 facts ready · Tap to view details")).toBeVisible();
+    await page.getByRole("button", { name: "Open your trip" }).last().click();
+    await expect(frame).toHaveAttribute("data-sheet", "half");
+    await expect(page.getByRole("button", { name: "Show less" })).toBeFocused();
+  });
+
   test("the map falls back when the style is refused", async ({ page }) => {
     // Registered after the fixture's route, so it answers first.
     await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
