@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -18,7 +19,13 @@ from app.contract.widgets._parts import GeoPoint
 from app.settings import Settings
 from app.sources import osm_dining
 from app.sources.errors import SourceFailed
-from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
+from tests.recorded_check import (
+    RECORDED_DIR,
+    SECRET_VALUE,
+    Recording,
+    find_secrets,
+    load_recording,
+)
 
 # A point near the centre of each city, chosen for the recordings (rounded to 4 places).
 YORK = GeoPoint(lat=53.9591, lon=-1.0815)
@@ -97,6 +104,21 @@ def test_the_query_asks_for_named_places_to_eat_within_800_metres() -> None:
     assert query.endswith("out center tags;")
 
 
+def clean_website(value: str) -> str | None:
+    """A website kept as scheme://host/path only: no query, fragment or user info.
+
+    The recording guard (`find_secrets`) refuses anything that looks like a secret or an email
+    address, and a public `website` tag can hold an "@" (a social-media handle) or a query string
+    with a token-like name. The guard is not weakened: the value is cut down to what the adapter
+    needs (a link to the venue's site), and dropped (None) if it still looks like a secret.
+    """
+    parts = urlsplit(value.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname or "@" in parts.netloc:
+        return None
+    cleaned = f"{parts.scheme}://{parts.netloc}{parts.path}"
+    return None if SECRET_VALUE.search(cleaned) else cleaned
+
+
 def slim_elements(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Only what the adapter reads. Phone, email, address and operator tags are never kept."""
     kept = []
@@ -104,7 +126,12 @@ def slim_elements(payload: dict[str, Any]) -> list[dict[str, Any]]:
         slim: dict[str, Any] = {k: element[k] for k in ("type", "id", "lat", "lon") if k in element}
         if "center" in element:
             slim["center"] = {"lat": element["center"]["lat"], "lon": element["center"]["lon"]}
-        slim["tags"] = {k: v for k, v in element.get("tags", {}).items() if k in KEPT_TAGS}
+        tags = {k: v for k, v in element.get("tags", {}).items() if k in KEPT_TAGS}
+        if "website" in tags and (site := clean_website(tags["website"])) is not None:
+            tags["website"] = site
+        else:
+            tags.pop("website", None)
+        slim["tags"] = tags
         kept.append(slim)
     return kept
 
@@ -296,11 +323,65 @@ async def test_the_request_sends_a_user_agent_once() -> None:
     assert "@" not in osm_dining.USER_AGENT
 
 
-@pytest.mark.live
-def test_live_overpass_rewrites_the_recording() -> None:
-    """Calls the real Overpass server twice (York, then Lisbon) and rewrites both recordings.
+@pytest.mark.anyio
+async def test_reads_venues_from_the_recorded_answer() -> None:
+    """The recorded York answer (Overpass.ch, captured 14 Dec 2026), read through the adapter.
 
-    Run by hand, once: `uv run pytest tests/sources -m live -k overpass`.
+    Working (quoted from tests/recorded/overpass/dining-york.json): the answer holds 342 named
+    places, 309 of them with an `fhrs:id` tag. Node 376042718 is tagged `name=Byron`,
+    `amenity=restaurant`, `cuisine=burger`, `diet:vegan=yes`, `diet:vegetarian=yes`,
+    `fhrs:id=245553`, `opening_hours=Su-Th 11:30-21:30; Fr,Sa 11:30-22:00` and
+    `check_date:opening_hours=2026-10-31`, at lat 53.9581365 (53.95814 to 5 places). With that one
+    element sent alone, the adapter gives one venue with exactly those values and a missing
+    `website` as None. With the whole answer, it keeps the 20 nearest of the 342.
+    Source: https://wiki.openstreetmap.org/wiki/Key:fhrs:id; the recording, read 14 Dec 2026.
     """
-    _live("dining-york", YORK)
-    _live("dining-lisbon", LISBON)
+    recording = load_recording("overpass", "dining-york")
+    elements = recording.response["elements"]
+    assert len(elements) == 342
+    assert sum(1 for e in elements if "fhrs:id" in e["tags"]) == 309
+    byron = next(e for e in elements if e["id"] == 376042718)
+    (found,) = await venues([byron])
+    assert found.osm_id == "node/376042718"
+    assert (found.name, found.venue_type, found.cuisine) == ("Byron", "restaurant", ["burger"])
+    assert found.diet == {"vegetarian": "yes", "vegan": "yes"}
+    assert found.fhrs_id == 245553
+    assert found.opening_hours == "Su-Th 11:30-21:30; Fr,Sa 11:30-22:00"
+    assert found.opening_hours_checked == date(2026, 10, 31)
+    assert found.position.lat == 53.95814
+    assert found.website is None
+    nearest = await venues(elements)
+    assert len(nearest) == 20
+    assert all(v.fhrs_id is None or v.fhrs_id > 0 for v in nearest)
+
+
+def test_a_website_is_cut_down_before_it_is_recorded() -> None:
+    """Working: made-up values of the shapes the guard refuses. A query string goes; a handle
+    with "@" in the path is kept only if the cleaned link no longer looks like an email or a key
+    (the guard's email pattern needs a dot after the "@", so "/@name" is fine); user info in the
+    host and a non-web scheme give None. A plain link is unchanged. The York recording was written
+    before this rule and keeps harmless query strings (such as "?hl=en"); it passes the guard as
+    it is.
+    Source: tests/recorded_check.py SECRET_VALUE (the guard, not weakened).
+    """
+    assert clean_website("https://example.com/menu?token=abc&x=1#top") == "https://example.com/menu"
+    assert clean_website("https://example.com/path") == "https://example.com/path"
+    assert clean_website("https://user@example.com/x") is None
+    assert clean_website("mailto:someone@example.com") is None
+    assert clean_website("https://example.com/contact@example.org") is None
+    assert clean_website("not a url") is None
+    assert find_secrets(load_recording("overpass", "dining-york").model_dump(mode="json")) == []
+
+
+@pytest.mark.live
+@pytest.mark.parametrize(
+    ("name", "position"), [("dining-york", YORK), ("dining-lisbon", LISBON)], ids=["york", "lisbon"]
+)
+def test_live_overpass_rewrites_the_recording(name: str, position: GeoPoint) -> None:
+    """Calls the real Overpass server for one city and rewrites its recording.
+
+    Run by hand, once per city, with OVERPASS_CH_KEY exported (or without it, to use the
+    adapter's own host): `uv run pytest tests/sources -m live -k "overpass and lisbon"`
+    (or `york`). `-k overpass` alone runs both.
+    """
+    _live(name, position)
