@@ -163,6 +163,33 @@ test.describe("the trip layout", () => {
     }
   });
 
+  // Dragging the handle past full never lifts the sheet over the caption: mid-drag, before release,
+  // the caption and the credit stay whole inside the map's frame and above the sheet's top edge.
+  test("a drag past full keeps the caption whole while the handle is held", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    await expect(page.locator("[data-map-caption]")).toBeVisible();
+    const handle = await page.locator("[data-sheet-handle]").boundingBox();
+    expect(handle).not.toBeNull();
+    const x = handle!.x + handle!.width / 2;
+    await page.mouse.move(x, handle!.y + handle!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 0, { steps: 12 });
+    const whole = await page.evaluate(() => {
+      const frame = document.querySelector("[data-sheet-frame]")!.getBoundingClientRect();
+      const sheet = document.querySelector("[data-panel-body]")!.getBoundingClientRect();
+      return ["[data-map-caption]", ".maplibregl-ctrl-attrib"].map((selector) => {
+        const box = document.querySelector(selector)!.getBoundingClientRect();
+        return box.top >= frame.top - 0.5 && box.bottom <= sheet.top + 0.5;
+      });
+    });
+    await page.mouse.up();
+    expect(whole).toEqual([true, true]);
+  });
+
   // The camera keeps the chosen place's pin, the plane and the compared pins clear of the caption
   // and the credit, after picking the place and then Days in the index.
   for (const { width, height } of [

@@ -33,6 +33,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 189 | #362 | `make record-overpass` runs every Overpass live test (`-k overpass`): P6a's recordings must match it | Build 3 | `noticed` while building #304 |
 | 190 | #365 | Small tap targets inside the trip panel's widgets: source links, Stay, brief chips (left by G2b; G2c made the source links inside rows 44 px, so what is left is the Stay control, the brief chips and the source links inside cards) | Build 3 | `noticed` in the G2a visual review (#93) |
 | 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
+| 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 open (refs it), PR 3 closes it |
 | 174 | #302 | Page 2 redesign: the working trip (closed by G2d (PR open); scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
 | 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1 |
