@@ -80,12 +80,12 @@ def distance_metres(a: GeoPoint, b: GeoPoint) -> float:
     return 2 * _EARTH_RADIUS_METRES * math.asin(math.sqrt(h))
 
 
-def _text(tags: dict[str, Any], key: str) -> str | None:
+def text_tag(tags: dict[str, Any], key: str) -> str | None:
     value = tags.get(key)
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
-def _position(element: dict[str, Any]) -> GeoPoint | None:
+def element_position(element: dict[str, Any]) -> GeoPoint | None:
     """A node has `lat` and `lon`; a way or relation has `center`. No position gives None."""
     source = element if "lat" in element else element.get("center")
     if not isinstance(source, dict):
@@ -100,28 +100,28 @@ def _venue(element: Any) -> OsmVenue | None:
     if not isinstance(element, dict) or not isinstance(element.get("tags"), dict):
         return None
     tags: dict[str, Any] = element["tags"]
-    name, kind, position = _text(tags, "name"), tags.get("amenity"), _position(element)
+    name, kind, position = text_tag(tags, "name"), tags.get("amenity"), element_position(element)
     if name is None or kind not in _VENUE_TYPES or position is None:
         return None
-    cuisine_raw = _text(tags, "cuisine")
+    cuisine_raw = text_tag(tags, "cuisine")
     cuisine = [c.strip() for c in cuisine_raw.split(";") if c.strip()] if cuisine_raw else None
     diet = {
         tag: tags[f"diet:{tag}"] for tag in _DIET_TAGS if tags.get(f"diet:{tag}") in _DIET_VALUES
     }
     checked: date | None = None
-    if raw_checked := _text(tags, "check_date:opening_hours"):
+    if raw_checked := text_tag(tags, "check_date:opening_hours"):
         try:
             checked = date.fromisoformat(raw_checked)
         except ValueError:
             checked = None
     website: HttpUrl | None = None
-    if raw_site := _text(tags, "website"):
+    if raw_site := text_tag(tags, "website"):
         try:
             website = _URL.validate_python(raw_site)
         except ValidationError:
             website = None
     fhrs_id: int | None = None
-    if raw_fhrs := _text(tags, "fhrs:id"):
+    if raw_fhrs := text_tag(tags, "fhrs:id"):
         fhrs_id = int(raw_fhrs) if raw_fhrs.isdigit() else None
     return OsmVenue(
         osm_id=f"{element.get('type')}/{element.get('id')}",
@@ -130,7 +130,7 @@ def _venue(element: Any) -> OsmVenue | None:
         position=position,
         cuisine=cuisine or None,
         diet=diet,
-        opening_hours=_text(tags, "opening_hours"),
+        opening_hours=text_tag(tags, "opening_hours"),
         opening_hours_checked=checked,
         website=website,
         fhrs_id=fhrs_id,
