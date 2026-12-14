@@ -310,17 +310,18 @@ class Countries(unittest.TestCase):
 
 
 class Writing(unittest.TestCase):
-    def run_main(self, rows: list[dict], places: dict) -> tuple[int, Path]:
+    def run_main(self, rows: list[dict], places: dict) -> tuple[int, Path, str]:
         directory = Path(tempfile.mkdtemp())
         (directory / "places.json").write_text(json.dumps(places), encoding="utf-8")
         output = directory / "out.json"
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
             status = r.main(
                 ["--output", str(output), "--places", str(directory / "places.json")],
                 fetch=lambda query: rows,
                 today=TODAY,
             )
-        return status, output
+        return status, output, errors.getvalue()
 
     def test_writes_source_and_date(self) -> None:
         places = {
@@ -329,7 +330,7 @@ class Writing(unittest.TestCase):
                 "United Kingdom": [["Q145", "United Kingdom", "country"]],
             }
         }
-        status, output = self.run_main(recorded_rows(), places)
+        status, output, errors = self.run_main(recorded_rows(), places)
         self.assertEqual(status, 0)
         document = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(document["source"]["name"], "Wikidata")
@@ -345,15 +346,27 @@ class Writing(unittest.TestCase):
         Source: plan H2 (14 Dec 2026), answers table.
         """
         places = {"places": {"Portugal": [["Q45", "Portugal", "country"]]}}
-        status, output = self.run_main(recorded_rows(), places)
+        status, output, errors = self.run_main(recorded_rows(), places)
         self.assertEqual(status, 1)
         self.assertFalse(output.exists())
+        self.assertIn("United Kingdom (Q145)", errors)
+        self.assertIn("nothing was written", errors)
 
     def test_refuses_when_most_countries_have_no_currency(self) -> None:
-        places = {"places": {"Portugal": [["Q45", "Portugal", "country"]]}}
-        status, output = self.run_main([], places)
+        """Working: 2 countries (Portugal Q45, the UK Q145); the recorded rows are empty, so 0 of 2 have a
+        currency; 0 < 0.8 x 2 = 1.6, so the run is refused and no file is written.
+        Source: MIN_SHARE_WITH_CURRENCY = 0.8 in tools/refresh_country_currencies.py.
+        """
+        places = {
+            "places": {
+                "Portugal": [["Q45", "Portugal", "country"]],
+                "United Kingdom": [["Q145", "United Kingdom", "country"]],
+            }
+        }
+        status, output, errors = self.run_main([], places)
         self.assertEqual(status, 1)
         self.assertFalse(output.exists())
+        self.assertIn("Only 0 of 2 countries", errors)
 
 
 if __name__ == "__main__":

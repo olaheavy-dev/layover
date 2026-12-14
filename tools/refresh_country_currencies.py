@@ -7,7 +7,7 @@ Run from the repository root:
 Standard library only. Needs the network, so it is never part of `make check`.
 
 Countries: every `country` entry in backend/src/app/data/places.json (the fixed place list, itself made from
-Wikidata by tools/refresh_places.py), by Wikidata ID, the United Kingdom (Q145) like any other. If the list has no Q145 country entry, the tool stops and
+Wikidata by tools/refresh_places.py), by Wikidata ID, including the United Kingdom (Q145), like any other country. If the list has no Q145 country entry, the tool stops and
 writes nothing: GBP is the traveller's home currency, so such a list is broken. The tool never types a country or a currency.
 
 Currencies: one SPARQL query on Wikidata's own query service (QLever, the same CC0 data as
