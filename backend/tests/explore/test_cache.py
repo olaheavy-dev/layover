@@ -217,14 +217,15 @@ class SlowFetch(Fetches):
     """A fetch that takes 150 ms, so other requests arrive while it is in flight. `started` is set
     when the first call begins."""
 
-    def __init__(self, result: DiningResult) -> None:
+    def __init__(self, result: DiningResult, delay: float = 0.15) -> None:
         super().__init__(result)
         self.started = asyncio.Event()
+        self.delay = delay
 
     async def __call__(self) -> DiningResult:
         self.calls += 1
         self.started.set()
-        await asyncio.sleep(0.15)
+        await asyncio.sleep(self.delay)
         return self.result
 
 
@@ -287,9 +288,10 @@ async def test_a_burst_behind_a_failed_fetch_shares_the_failure_without_spending
 async def test_different_keys_still_run_together(
     cache_for: Callable[..., SourceCache], db_session: AsyncSession
 ) -> None:
+    # The second takes longer, so the two never touch the test's single connection together.
     fetches = {
         "dining:York:Q1": SlowFetch(empty_dining()),
-        "dining:Lisbon:Q2": SlowFetch(empty_dining()),
+        "dining:Lisbon:Q2": SlowFetch(empty_dining(), delay=0.5),
     }
     await burst(cache_for, list(fetches), fetches)
     assert [f.calls for f in fetches.values()] == [1, 1]
