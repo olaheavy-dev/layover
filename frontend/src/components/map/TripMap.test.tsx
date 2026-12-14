@@ -285,4 +285,15 @@ describe("TripMap", () => {
     rerender(<TripMap trip={lisbon} padding={{}} frame={{ pins, seq: 2 }} />);
     await waitFor(() => expect(map.fits.length).toBe(fits + 1));
   });
+
+  it("marks the failure message and the fallback credit, so a phone's sheet can clear them", async () => {
+    render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    // While loading, the static credit is in a marked overlay.
+    expect(document.querySelector("[data-map-fallback]")).not.toBeNull();
+    act(() => map.emit("error", { error: new Error("style blocked") }));
+    const message = await screen.findByText("The map could not load.");
+    expect(message).toHaveAttribute("data-map-failure");
+    expect(document.querySelector("[data-map-fallback] a")).not.toBeNull();
+  });
 });

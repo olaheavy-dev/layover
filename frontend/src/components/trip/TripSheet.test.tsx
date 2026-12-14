@@ -147,4 +147,13 @@ describe("the sheet's heights in globals.css", () => {
       /data-sheet="full"\]\s*\{\s*--sheet-h: calc\(100% - var\(--sheet-strip\)\);/,
     );
   });
+
+  it("lifts the fallback credit and the failure message above the sheet, as the live credit is", () => {
+    expect(css).toMatch(
+      /\[data-sheet-frame\] \[data-map-fallback\]\s*\{\s*bottom: var\(--sheet-h\);/,
+    );
+    expect(css).toMatch(
+      /\[data-sheet-frame\] \[data-map-failure\]\s*\{\s*bottom: calc\(var\(--sheet-h\) \+ 4rem\);/,
+    );
+  });
 });

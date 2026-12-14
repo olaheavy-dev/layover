@@ -81,6 +81,38 @@ test.describe("the trip layout", () => {
     await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
   });
 
+  test("the fallback credit and failure message stay above the phone sheet", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
+    await page.goto(TRIP);
+    const message = page.getByText("The map could not load.");
+    await expect(message).toBeVisible();
+    for (const height of ["half", "peek"]) {
+      if (height === "peek") await page.getByRole("button", { name: "Show less" }).click();
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // Both finish moving with the sheet (250 ms); then the topmost element at their centres
+      // is theirs, never the sheet's.
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const covered = (element: Element | null) => {
+              if (!element) return true;
+              const box = element.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              return !hit || hit.closest("[data-panel-body]") !== null || !element.contains(hit);
+            };
+            const failure = document.querySelector("[data-map-failure]");
+            const credit = document.querySelector("[data-map-fallback] a");
+            return { failure: covered(failure), credit: covered(credit) };
+          }),
+        )
+        .toEqual({ failure: false, credit: false });
+    }
+  });
+
   test("the map draws with the pins of the sample trip", async ({ page, isMobile }) => {
     test.skip(isMobile, "checked at desktop width; the phone map is checked by the layout tests");
     await page.setViewportSize({ width: 1440, height: 900 });

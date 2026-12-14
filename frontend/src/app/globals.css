@@ -132,6 +132,16 @@
     bottom: var(--sheet-h);
     transition: bottom var(--duration-sheet) var(--easing-studio);
   }
+  /* The static credit and the "could not load" message, drawn when MapLibre is not (BaseMap): the
+     same clearance, so the sheet never covers them. The message sits 4rem above the credit. */
+  [data-sheet-frame] [data-map-fallback] {
+    bottom: var(--sheet-h);
+    transition: bottom var(--duration-sheet) var(--easing-studio);
+  }
+  [data-sheet-frame] [data-map-failure] {
+    bottom: calc(var(--sheet-h) + 4rem);
+    transition: bottom var(--duration-sheet) var(--easing-studio);
+  }
 }
 
 /* The welcome map card settles in: a 250ms fade with a 6px rise. Used only through `motion-ok:`. */
