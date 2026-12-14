@@ -1,0 +1,27 @@
+{
+  "place": "Lisbon",
+  "state": "filled",
+  "venues": [
+    {
+      "osm_id": "node/4",
+      "name": "Sample Tasca",
+      "venue_type": "restaurant",
+      "position": { "lat": 38.7139, "lon": -9.1394 },
+      "cuisine": ["portuguese"],
+      "diet": {},
+      "opening_hours": null,
+      "opening_hours_checked": null,
+      "website": null,
+      "hygiene_status": "not_in_scheme",
+      "hygiene": null
+    }
+  ],
+  "sources": [
+    {
+      "status": "live",
+      "source": "OpenStreetMap",
+      "source_url": "https://www.openstreetmap.org/copyright",
+      "captured_at": "2026-12-13T09:00:00Z"
+    }
+  ]
+}

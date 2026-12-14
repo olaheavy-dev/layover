@@ -1,0 +1,81 @@
+{
+  "place": "York",
+  "state": "filled",
+  "venues": [
+    {
+      "osm_id": "node/1",
+      "name": "Sample Kitchen",
+      "venue_type": "restaurant",
+      "position": { "lat": 53.9591, "lon": -1.0815 },
+      "cuisine": ["italian", "pizza"],
+      "diet": { "vegetarian": "yes", "vegan": "limited" },
+      "opening_hours": "Mo-Su 12:00-22:00",
+      "opening_hours_checked": "2026-06-01",
+      "website": "https://example.com/sample-kitchen",
+      "hygiene_status": "rated",
+      "hygiene": {
+        "fhrs_id": 100001,
+        "scheme": "FHRS",
+        "value": "5",
+        "rating_date": "2026-03-04",
+        "source": {
+          "status": "live",
+          "source": "Food Standards Agency",
+          "source_url": "https://ratings.food.gov.uk/",
+          "captured_at": "2026-12-13T09:00:00Z"
+        }
+      }
+    },
+    {
+      "osm_id": "way/2",
+      "name": "Sample Tea Room",
+      "venue_type": "cafe",
+      "position": { "lat": 53.9602, "lon": -1.0791 },
+      "cuisine": null,
+      "diet": {},
+      "opening_hours": null,
+      "opening_hours_checked": null,
+      "website": null,
+      "hygiene_status": "not_known",
+      "hygiene": null
+    },
+    {
+      "osm_id": "node/3",
+      "name": "Sample Arms",
+      "venue_type": "pub",
+      "position": { "lat": 53.9577, "lon": -1.0842 },
+      "cuisine": ["british"],
+      "diet": {},
+      "opening_hours": null,
+      "opening_hours_checked": null,
+      "website": null,
+      "hygiene_status": "rated",
+      "hygiene": {
+        "fhrs_id": 100003,
+        "scheme": "FHRS",
+        "value": "0",
+        "rating_date": null,
+        "source": {
+          "status": "live",
+          "source": "Food Standards Agency",
+          "source_url": "https://ratings.food.gov.uk/",
+          "captured_at": "2026-12-13T09:00:00Z"
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "status": "live",
+      "source": "OpenStreetMap",
+      "source_url": "https://www.openstreetmap.org/copyright",
+      "captured_at": "2026-12-13T09:00:00Z"
+    },
+    {
+      "status": "live",
+      "source": "Food Standards Agency",
+      "source_url": "https://ratings.food.gov.uk/",
+      "captured_at": "2026-12-13T09:00:00Z"
+    }
+  ]
+}

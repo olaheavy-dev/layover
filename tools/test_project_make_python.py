@@ -4,6 +4,7 @@ python3 (#173). Run with: make check-design."""
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -63,6 +64,17 @@ class ProjectMakePython(unittest.TestCase):
         pinned = (ROOT / ".python-version").read_text("utf-8").strip()
         running = f"{sys.version_info.major}.{sys.version_info.minor}"
         self.assertEqual(running, pinned, "run with make check-design")
+
+    def test_record_overpass_exists_and_holds_no_key(self) -> None:
+        # The owner runs `make record-overpass` (#304); the recipe reads one line of the git-ignored
+        # settings file at run time, so a dry run prints the command and never a key.
+        self.assertIn("recordings.mk", {path.name for path in PROJECT_MAKE_FILES})
+        dry = subprocess.run(
+            ["make", "-n", "record-overpass"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout
+        self.assertIn("OVERPASS_CH_KEY", dry)
+        self.assertIn("-k overpass", dry)
+        self.assertNotIn("ovp_", dry)
 
 
 if __name__ == "__main__":

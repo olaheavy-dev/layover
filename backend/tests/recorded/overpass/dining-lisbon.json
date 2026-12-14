@@ -1,0 +1,8210 @@
+{
+ "provider": "overpass",
+ "captured_at": "2026-12-14",
+ "source": "https://api.overpass.ch/v1/interpreter",
+ "request": {
+  "method": "POST",
+  "url": "https://api.overpass.ch/v1/interpreter",
+  "query": "[out:json][timeout:25];\nnwr[\"amenity\"~\"^(restaurant|cafe|pub)$\"][\"name\"](around:800,38.7139,-9.1394);\nout center tags;",
+  "user_agent": "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
+ },
+ "response": {
+  "elements": [
+   {
+    "type": "node",
+    "id": 301267561,
+    "lat": 38.7116756,
+    "lon": -9.1405786,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Leitaria Académica"
+    }
+   },
+   {
+    "type": "node",
+    "id": 376811896,
+    "lat": 38.7166133,
+    "lon": -9.141757,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "american",
+     "diet:vegetarian": "yes",
+     "name": "Hard Rock Cafe",
+     "opening_hours": "Mo-Su 11:30-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 402605346,
+    "lat": 38.7181699,
+    "lon": -9.1455694,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Notalho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 419313423,
+    "lat": 38.714165,
+    "lon": -9.1441224,
+    "tags": {
+     "amenity": "pub",
+     "name": "Instituto do Vinho do Porto"
+    }
+   },
+   {
+    "type": "node",
+    "id": 474976351,
+    "lat": 38.7109037,
+    "lon": -9.1383316,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "steak_house;burger",
+     "name": "Brown's Bistro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 489668425,
+    "lat": 38.7098191,
+    "lon": -9.1418387,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café Lisboa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 489736331,
+    "lat": 38.7107186,
+    "lon": -9.1418086,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegetarian": "yes",
+     "name": "Pastelaria Bénard",
+     "opening_hours": "Mo-Sa 08:00-23:00",
+     "website": "https://www.benard.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 489736332,
+    "lat": 38.7106819,
+    "lon": -9.1420119,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "portuguese;coffee_shop",
+     "diet:vegetarian": "yes",
+     "name": "A Brasileira",
+     "opening_hours": "Mo-Su 08:00-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 489793044,
+    "lat": 38.7119452,
+    "lon": -9.1417003,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Aqui há Peixe",
+     "opening_hours": "Tu-Sa 12:00-22:30",
+     "website": "https://aquihapeixe.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 490185689,
+    "lat": 38.7129747,
+    "lon": -9.1416319,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega da Condessa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 490185698,
+    "lat": 38.7118663,
+    "lon": -9.1420764,
+    "tags": {
+     "amenity": "pub",
+     "name": "Carioca da Trindade"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491102939,
+    "lat": 38.7121651,
+    "lon": -9.1434568,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Lisboà Noite",
+     "website": "https://www.lisboanoite.com/en/homepage/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491102945,
+    "lat": 38.7122671,
+    "lon": -9.1433503,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante 560"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491133053,
+    "lat": 38.7123643,
+    "lon": -9.1433546,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Osignal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491133061,
+    "lat": 38.7130399,
+    "lon": -9.1435865,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Mojito company - Tosca Cubana"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491133062,
+    "lat": 38.7130853,
+    "lon": -9.1437763,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café Luso",
+     "website": "https://www.cafeluso.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491133064,
+    "lat": 38.7128224,
+    "lon": -9.1437112,
+    "tags": {
+     "amenity": "pub",
+     "name": "Bar Arché Cohiba",
+     "website": "https://www.achecohiba.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491204130,
+    "lat": 38.7137566,
+    "lon": -9.1444802,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Indiano"
+    }
+   },
+   {
+    "type": "node",
+    "id": 491204143,
+    "lat": 38.7138511,
+    "lon": -9.1445337,
+    "tags": {
+     "amenity": "pub",
+     "name": "Dos Capotes Brancos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 569495728,
+    "lat": 38.7174766,
+    "lon": -9.1444252,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Restaurante As Velhas",
+     "website": "https://www.asvelhaslisboa.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1131783095,
+    "lat": 38.7156957,
+    "lon": -9.1410127,
+    "tags": {
+     "amenity": "cafe",
+     "name": "A Padaria Portuguesa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1194934441,
+    "lat": 38.7146586,
+    "lon": -9.1448577,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "100 Maneiras",
+     "website": "https://www.restaurante100maneiras.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1194935014,
+    "lat": 38.7147816,
+    "lon": -9.1449251,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega do Teixeira"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1194938018,
+    "lat": 38.7109783,
+    "lon": -9.1448924,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "1º de Maio"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1312317217,
+    "lat": 38.7111788,
+    "lon": -9.1437928,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Calcuta",
+     "website": "http://www.restaurantcalcuta.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1353611423,
+    "lat": 38.712187,
+    "lon": -9.1349528,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Chão do Loureiro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1599340097,
+    "lat": 38.7156913,
+    "lon": -9.1454595,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "argentinian",
+     "name": "La Paparrucha",
+     "website": "https://www.lapaparrucha.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1683095127,
+    "lat": 38.7116274,
+    "lon": -9.1403926,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "O Sacramento",
+     "website": "https://www.sacramentodochiado.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1720612783,
+    "lat": 38.7110225,
+    "lon": -9.146056,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Insolente"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1801637596,
+    "lat": 38.7130981,
+    "lon": -9.1338751,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café do Castelo",
+     "website": "https://www.castelodesaojorge.pt/index.php"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1801653100,
+    "lat": 38.7134995,
+    "lon": -9.1340171,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Lovely Castello"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1801869568,
+    "lat": 38.7155485,
+    "lon": -9.1446181,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Quiosque Miradouro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1801876321,
+    "lat": 38.7140059,
+    "lon": -9.140936,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "cozinha da Estaçāo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1802158713,
+    "lat": 38.710205,
+    "lon": -9.1453687,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "diet:vegan": "yes",
+     "name": "Sanskar Nepal",
+     "opening_hours": "Mo-Sa 11:45-15:00, 18:30-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1802158801,
+    "lat": 38.7116311,
+    "lon": -9.144132,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "portuguese",
+     "name": "A Tasca do Chico",
+     "opening_hours": "Su-Th 19:00-02:00; Fr-Sa 19:00-04:00",
+     "website": "https://www.tascadochico.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1802158802,
+    "lat": 38.7107892,
+    "lon": -9.1449525,
+    "tags": {
+     "amenity": "pub",
+     "name": "Tendinha da Atalaia",
+     "website": "https://www.facebook.com/pages/Tendinha-da-Atalaia/257484574617"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1802158803,
+    "lat": 38.7106718,
+    "lon": -9.1410704,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Vitaminas Garrett",
+     "website": "https://www.vitaminas.com.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1802199766,
+    "lat": 38.7132775,
+    "lon": -9.1331054,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Merceraria Castello",
+     "website": "http://www.mercariacastello.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1846900654,
+    "lat": 38.7145606,
+    "lon": -9.140885,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Starbucks",
+     "opening_hours": "Mo-Su 07:00-00:00",
+     "website": "https://www.starbucks.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1918951159,
+    "lat": 38.7153015,
+    "lon": -9.1397756,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Gambrinus"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1918975684,
+    "lat": 38.7177436,
+    "lon": -9.141728,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Solar dos Presuntos",
+     "opening_hours": "Mo-Su 12:00-15:30, 19:00-23:00",
+     "website": "https://www.solardospresuntos.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1929175965,
+    "lat": 38.712031,
+    "lon": -9.1345862,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-09-29",
+     "cuisine": "portuguese",
+     "name": "São Jorge",
+     "opening_hours": "Mo-Su 12:00-23:00",
+     "website": "https://grupochamp.pt/sao-jorge/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1929176002,
+    "lat": 38.7114797,
+    "lon": -9.1338737,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Chapitô à Mesa",
+     "opening_hours": "Mo-Fr 12:00-00:00; Sa-Su 19:30-00:00",
+     "website": "http://www.facebook.com/chapitoamesa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1948762109,
+    "lat": 38.7159853,
+    "lon": -9.1477194,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "diet:vegetarian": "no",
+     "name": "Tascardoso",
+     "opening_hours": "Mo-Sa 12:00-15:00, 19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1952693681,
+    "lat": 38.7159634,
+    "lon": -9.1474955,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Cevicheria",
+     "opening_hours": "Mo-Su 12:30-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1952693734,
+    "lat": 38.7154936,
+    "lon": -9.1477839,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Alto do Século"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2003731538,
+    "lat": 38.7075357,
+    "lon": -9.1352072,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Terra Nova by Populi",
+     "opening_hours": "09:30-02:00",
+     "website": "https://populi.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2003731539,
+    "lat": 38.707536,
+    "lon": -9.1377089,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Squisito"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2003731541,
+    "lat": 38.7081204,
+    "lon": -9.1354935,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Ministerium Cantina",
+     "website": "http://www.ministerium.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2003731545,
+    "lat": 38.7079633,
+    "lon": -9.1354229,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "ice_cream;italian",
+     "name": "Nosolo Italia",
+     "website": "https://nosoloitalia.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2218255392,
+    "lat": 38.7141363,
+    "lon": -9.1405141,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Leão d'Ouro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2261569818,
+    "lat": 38.7106759,
+    "lon": -9.1454042,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Manolo Bakes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2261569819,
+    "lat": 38.7096448,
+    "lon": -9.1421414,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Café no Chiado",
+     "website": "https://www.cafenochiado.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2295966865,
+    "lat": 38.7099386,
+    "lon": -9.1414711,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fine_dining",
+     "diet:vegetarian": "yes",
+     "name": "Encanto",
+     "opening_hours": "Tu-Sa 19:00-22:30",
+     "website": "https://www.encantojoseavillez.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2305795082,
+    "lat": 38.7086891,
+    "lon": -9.1358477,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "regional;local;seafood;portuguese",
+     "name": "Martinho da Arcada",
+     "opening_hours": "Mo-Sa 07:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2329873203,
+    "lat": 38.7104844,
+    "lon": -9.1400929,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Mezzogiorno"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2330953719,
+    "lat": 38.7181814,
+    "lon": -9.1441807,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Maritaca - Food and Fun"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2357964138,
+    "lat": 38.7110687,
+    "lon": -9.1434052,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Stasha",
+     "opening_hours": "Mo-Th 12:00-15:00,18:00-23:00; Fr 12:00-15:00,18:00-23:30; Sa 18:00-23:30; Su off",
+     "website": "http://www.restaurantebarstasha.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2372779129,
+    "lat": 38.7119999,
+    "lon": -9.1397576,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa Portuguesa do Pastel de Bacalhau"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2452739430,
+    "lat": 38.7110588,
+    "lon": -9.1390688,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;portuguese;european;mediterranean",
+     "name": "O Chiado",
+     "opening_hours": "Mo-Sa 18:30-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2493312080,
+    "lat": 38.7153142,
+    "lon": -9.1403107,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "O Marques"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2503325885,
+    "lat": 38.7083819,
+    "lon": -9.1356141,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Museu da Cerveja",
+     "opening_hours": "Mo-Su 10:00-00:00",
+     "website": "https://www.museudacerveja.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2503339361,
+    "lat": 38.7106073,
+    "lon": -9.1442434,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "SeaMe Peixaria Moderna",
+     "website": "https://www.peixariamoderna.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2503417884,
+    "lat": 38.7076525,
+    "lon": -9.135254,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Can the Can Lisboa",
+     "opening_hours": "PH,Mo-Su 09:00-02:00",
+     "website": "https://www.canthecan.net/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2503425772,
+    "lat": 38.7084875,
+    "lon": -9.1357429,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Ginginha do Carmo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2503432815,
+    "lat": 38.7201981,
+    "lon": -9.1357063,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Cervejaria Ramiro",
+     "opening_hours": "Tu-Su 12:00-00:30",
+     "website": "https://www.cervejariaramiro.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2504503347,
+    "lat": 38.7139694,
+    "lon": -9.1445632,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Estalagem dos Capotes Brancos",
+     "website": "http://capotesbrancos.com/index.html"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2504505218,
+    "lat": 38.7135209,
+    "lon": -9.144005,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Mamma Rosa",
+     "website": "https://www.facebook.com/MammaRosaUser"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2504815433,
+    "lat": 38.7098069,
+    "lon": -9.141048,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "austrian",
+     "name": "Kaffeehaus",
+     "opening_hours": "Mo 12:00-16:00; Tu-Fr 12:00-24:00; Sa 11:00-24:00; Su,PH 11:00-20:00",
+     "website": "https://www.kaffeehaus-lisboa.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2505381524,
+    "lat": 38.712255,
+    "lon": -9.1350179,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Zambeze"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2505763125,
+    "lat": 38.7192158,
+    "lon": -9.1431964,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Himalaia",
+     "opening_hours": "Tu-Su 11:45-15:00,18:30-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2507421219,
+    "lat": 38.7168966,
+    "lon": -9.1410172,
+    "tags": {
+     "amenity": "pub",
+     "name": "Cervejaria Solmar (Fechada)"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2518995669,
+    "lat": 38.7126444,
+    "lon": -9.1330171,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Tertúlia Maravilha"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2520234538,
+    "lat": 38.7148598,
+    "lon": -9.1320751,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café Taborda",
+     "website": "http://cafe-taborda.planetaclix.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2559906632,
+    "lat": 38.7125201,
+    "lon": -9.1409942,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Faca & Garfo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2573434387,
+    "lat": 38.7123755,
+    "lon": -9.1452366,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Casanostra"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2594418387,
+    "lat": 38.7090511,
+    "lon": -9.1460744,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Lisboa Marítimo Clube"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2600900285,
+    "lat": 38.7126948,
+    "lon": -9.1388347,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Licorista O Bacalhoeiro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2618802784,
+    "lat": 38.7117003,
+    "lon": -9.1434257,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "A Severa",
+     "website": "https://www.asevera.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2620368934,
+    "lat": 38.7117403,
+    "lon": -9.1385979,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Leitaria A Camponeza",
+     "opening_hours": "Mo-Su 19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2620372118,
+    "lat": 38.7143297,
+    "lon": -9.1401791,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast;donut;tea;cake;coffee_shop;chicken;fish",
+     "name": "Café Gelo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2620375203,
+    "lat": 38.711339,
+    "lon": -9.1450312,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega das Mercês",
+     "opening_hours": "Mo-Sa 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2672768927,
+    "lat": 38.7102868,
+    "lon": -9.1320476,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "Bacalhau",
+     "name": "Restaurante Rio Coura",
+     "opening_hours": "Mo-Su 12:30-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2829349366,
+    "lat": 38.7154374,
+    "lon": -9.1398633,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Locanda Italiana"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2884148401,
+    "lat": 38.7129911,
+    "lon": -9.1437983,
+    "tags": {
+     "amenity": "pub",
+     "name": "The Corner Irish Pub Lisbon",
+     "website": "https://www.pubthecorner.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2889407417,
+    "lat": 38.7100212,
+    "lon": -9.1467084,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "traditional;local;portuguese",
+     "name": "agua pela barba",
+     "opening_hours": "Tu-Fr 19:00-00:00; Sa-Su 13:00-16:00, 19:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2889413561,
+    "lat": 38.7117931,
+    "lon": -9.1410239,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "continental;portuguese;indian;italian",
+     "name": "Restaurante Internacional",
+     "website": "https://www.restauranteindianpalace.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2893279136,
+    "lat": 38.7137476,
+    "lon": -9.1368092,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "regional",
+     "name": "Pioneiro, Loja Gourmet",
+     "website": "http://www.pioneiro.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2931441122,
+    "lat": 38.7129641,
+    "lon": -9.1429835,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Largo Restaurante"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2931441123,
+    "lat": 38.7149282,
+    "lon": -9.1446302,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "The Decadente"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2931441128,
+    "lat": 38.7131733,
+    "lon": -9.1424544,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "The Coffee"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2933990242,
+    "lat": 38.7123714,
+    "lon": -9.1388481,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega da Mó"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2933990259,
+    "lat": 38.7122757,
+    "lon": -9.1389839,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Elevador"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2933990261,
+    "lat": 38.712588,
+    "lon": -9.138927,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tipico"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2933990264,
+    "lat": 38.7124706,
+    "lon": -9.1391783,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Discoteca Amália"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661466,
+    "lat": 38.7128881,
+    "lon": -9.1381723,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cesteiro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661483,
+    "lat": 38.7125439,
+    "lon": -9.1383181,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "latin_american",
+     "name": "El Chido"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661484,
+    "lat": 38.7128311,
+    "lon": -9.1381501,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Desi Massala"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661486,
+    "lat": 38.712706,
+    "lon": -9.1381013,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Popular"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661487,
+    "lat": 38.7128265,
+    "lon": -9.1384285,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cozinha d'Avó Celeste",
+     "website": "https://cozinhadavoceleste.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661488,
+    "lat": 38.7127704,
+    "lon": -9.1381264,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Unidos do Minho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949661490,
+    "lat": 38.7130572,
+    "lon": -9.1382383,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sandwich",
+     "name": "Dama e Vagabundo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949753498,
+    "lat": 38.7126046,
+    "lon": -9.1385344,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa Brasileira"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949753507,
+    "lat": 38.7128327,
+    "lon": -9.1389029,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;seafood",
+     "name": "Merendinha do Arco",
+     "opening_hours": "Mo-Fr 12:00-19:30",
+     "website": "https://merendinhadoarco.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949753509,
+    "lat": 38.7129326,
+    "lon": -9.1389182,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegetarian": "no",
+     "name": "Tendinha"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2949753511,
+    "lat": 38.7126675,
+    "lon": -9.138559,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "sandwich;portuguese;dessert",
+     "name": "Fábrica da Nata",
+     "opening_hours": "08:00-23:00",
+     "website": "https://fabricadanata.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2967893488,
+    "lat": 38.7184376,
+    "lon": -9.132756,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Via Graça"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3003613052,
+    "lat": 38.7104357,
+    "lon": -9.1374224,
+    "tags": {
+     "amenity": "cafe",
+     "name": "São Nicolau"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3101149571,
+    "lat": 38.7158624,
+    "lon": -9.1342745,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "only",
+     "name": "The Food Temple",
+     "opening_hours": "We-Su 19:30-24:00",
+     "website": "https://www.thefoodtemple.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3101149572,
+    "lat": 38.7152701,
+    "lon": -9.1381667,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "nepali",
+     "diet:vegetarian": "yes",
+     "name": "Everest Montanha"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3121123399,
+    "lat": 38.7113903,
+    "lon": -9.1402431,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "only",
+     "name": "Jardim das Cerejas",
+     "opening_hours": "Mo-Sa 12:00-15:30,19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3152226861,
+    "lat": 38.7124616,
+    "lon": -9.1435463,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Floresta da Cidade",
+     "website": "https://www.florestadacidade.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3153401681,
+    "lat": 38.7114285,
+    "lon": -9.1349458,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Santa Rita"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3175728524,
+    "lat": 38.7191693,
+    "lon": -9.1429807,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Tasquinha do Poeta"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3187833711,
+    "lat": 38.7095505,
+    "lon": -9.1362822,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Da Prata 52",
+     "opening_hours": "Mo-Tu 10:00-23:30;We 17:00-23:30;Th-Sa 10:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3316942771,
+    "lat": 38.7109965,
+    "lon": -9.143276,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Restaurante Casa Cabaças",
+     "opening_hours": "Tu-Fr 12:00-15:00,19:00-00:00; Sa-Su 19:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3340694631,
+    "lat": 38.7077902,
+    "lon": -9.1411124,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Cantina das Freiras",
+     "opening_hours": "Mo-Fr 12:00-15:00",
+     "website": "http://juntanacionalacisjf.blogspot.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3343661831,
+    "lat": 38.7138114,
+    "lon": -9.135718,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "O Trigueirinho",
+     "opening_hours": "Mo-Fr 12:00-15:00, 20:00-22:30; Sa 12:00-15:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3392888770,
+    "lat": 38.7125161,
+    "lon": -9.144945,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Simplesmente Pizza Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3392888771,
+    "lat": 38.7124563,
+    "lon": -9.1450394,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "thai",
+     "name": "Sukhothai",
+     "opening_hours": "Mo-Su 12:00-15:00,19:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3395021968,
+    "lat": 38.7141981,
+    "lon": -9.1378872,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;regional;breakfast;local",
+     "name": "Casa das Bifanas",
+     "opening_hours": "Mo-Sa 06:30-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3403816734,
+    "lat": 38.7120911,
+    "lon": -9.1329417,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Claras em Castelo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3403816735,
+    "lat": 38.7158426,
+    "lon": -9.1385372,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Restaurant Cerqueira",
+     "opening_hours": "Mo-Sa 12:00-16:00,19:00-00:00",
+     "website": "https://m.facebook.com/RestauranteCerqueira/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3435703642,
+    "lat": 38.7124453,
+    "lon": -9.1424116,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Cervejaria Trindade",
+     "website": "https://www.cervejariatrindade.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3438143473,
+    "lat": 38.7118684,
+    "lon": -9.1421998,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Teatro Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3438187768,
+    "lat": 38.711883,
+    "lon": -9.1420012,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Chiado Terasse"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3575235998,
+    "lat": 38.7080233,
+    "lon": -9.1421545,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "deGroote"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3678182403,
+    "lat": 38.7143755,
+    "lon": -9.1375147,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Pastelaria D. João I",
+     "website": "https://www.zomato.com/pt/grande-lisboa/d-joao-i-rossio-lisboa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3820973356,
+    "lat": 38.7121534,
+    "lon": -9.1344807,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Malagueta Bar and Food",
+     "opening_hours": "12:00-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3887733379,
+    "lat": 38.7160436,
+    "lon": -9.1340212,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "name": "Chinês Clandestino",
+     "opening_hours": "Mo-Su 11:30-15:30,19:30-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3887733380,
+    "lat": 38.7167879,
+    "lon": -9.134791,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "name": "Mi Dai",
+     "opening_hours": "10:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3915250746,
+    "lat": 38.7168133,
+    "lon": -9.1346698,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "name": "Da Wan Mian",
+     "opening_hours": "Mo-Su 10:00-14:00, 18:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3999451161,
+    "lat": 38.7176089,
+    "lon": -9.1462335,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Bengal Tandoori",
+     "opening_hours": "12:00-15:00, 18:30-24:00",
+     "website": "https://bengal.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4001266908,
+    "lat": 38.7169652,
+    "lon": -9.1434144,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;international",
+     "name": "Tabik Restaurant",
+     "opening_hours": "Mo-Su 10:30-00:00",
+     "website": "https://www.tabikrestaurant.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4105507696,
+    "lat": 38.717062,
+    "lon": -9.1446518,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Quermesse",
+     "website": "https://quermesse-restaurante.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4107200289,
+    "lat": 38.7112347,
+    "lon": -9.141862,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger",
+     "name": "Honorato"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4109582591,
+    "lat": 38.7123925,
+    "lon": -9.1434937,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Sinal Vermelho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4109583008,
+    "lat": 38.710227,
+    "lon": -9.1431745,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak_house",
+     "name": "La Brasserie de L'Entrecote",
+     "opening_hours": "Mo-Th 12:30-15:00,19:30-23:30; Fr-Su 12:30-16:00,19:30-00:00",
+     "website": "https://www.brasserieentrecote.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4112016989,
+    "lat": 38.7157745,
+    "lon": -9.14105,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Fábrica da Nata",
+     "opening_hours": "Mo-Su 08:00-23:00",
+     "website": "https://www.fabricadanata.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4114466689,
+    "lat": 38.7111529,
+    "lon": -9.1373239,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cais das Colunas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4138904395,
+    "lat": 38.7139341,
+    "lon": -9.1356444,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Corvo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4139039489,
+    "lat": 38.7143474,
+    "lon": -9.1310619,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast;portuguese",
+     "name": "O‘Prego",
+     "opening_hours": "Mo-Su 09:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4157496321,
+    "lat": 38.7149182,
+    "lon": -9.1385527,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;mediterranean;grill",
+     "name": "O Tábuas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4170393210,
+    "lat": 38.7115664,
+    "lon": -9.1434578,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegetarian": "no",
+     "name": "Farta Brutos",
+     "opening_hours": "Mo-Sa 17:00-22:30; Su off",
+     "website": "https://facebook.com/farta.brutos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4213522792,
+    "lat": 38.7101395,
+    "lon": -9.1435869,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegetarian": "yes",
+     "name": "Taberna Da Rua das Flores",
+     "opening_hours": "Mo-Fr 12:00-23:30; Sa 18:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4215000033,
+    "lat": 38.7158975,
+    "lon": -9.140564,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Bonjardim",
+     "opening_hours": "Mo-Su 12:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4224367192,
+    "lat": 38.709452,
+    "lon": -9.1374952,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese;japanese;sushi",
+     "name": "Kiku",
+     "opening_hours": "11:30-23:00",
+     "website": "https://m.facebook.com/pages/Kiku-Restaurante-Japon%C3%AAs/1494449607522897"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4225591293,
+    "lat": 38.7111182,
+    "lon": -9.1356368,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Fabrica Lisboa",
+     "opening_hours": "Tu-Fr 08:00-20:00; Sa-Su 09:00-19:00",
+     "website": "https://www.fabricalisboa.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4225619538,
+    "lat": 38.7157562,
+    "lon": -9.1345335,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Jasmin da Mouraria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4225619539,
+    "lat": 38.7141448,
+    "lon": -9.130652,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Marcelino"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4225717491,
+    "lat": 38.7091343,
+    "lon": -9.1333735,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Taberna Moderna"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4226508184,
+    "lat": 38.7081485,
+    "lon": -9.1394632,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "sandwich",
+     "name": "Banana café",
+     "opening_hours": "Mo-Th 09:00-20:00; Fr 09:00-00:00; Sa-Su 10:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4227113889,
+    "lat": 38.7149595,
+    "lon": -9.1315787,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;curry;asian;nepalese",
+     "diet:vegan": "yes",
+     "name": "Restaurante yak and yeti",
+     "opening_hours": "Tu-Su 11:00-23:00",
+     "website": "https://yakandyeti.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4228235490,
+    "lat": 38.7121359,
+    "lon": -9.1452847,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Rosa & Cocktail Bar",
+     "opening_hours": "Mo-Su 10:00-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4229092151,
+    "lat": 38.7087094,
+    "lon": -9.1420574,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cantinho do Avillez"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4231507539,
+    "lat": 38.7131412,
+    "lon": -9.142505,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "burger;sandwich;tapas",
+     "name": "Duque Brewpub",
+     "opening_hours": "Mo-We 16:00-00:00; Th 16:00-01:00; Fr-Sa 16:00-02:00; Su 16:00-00:00",
+     "website": "https://www.duquebrewpub.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4231508456,
+    "lat": 38.7124465,
+    "lon": -9.1445404,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Volta dos Sabores"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4242679987,
+    "lat": 38.7139658,
+    "lon": -9.1358923,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taste of Punjab"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4256789936,
+    "lat": 38.7102377,
+    "lon": -9.1439729,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "only",
+     "name": "Ao 26",
+     "opening_hours": "12:30-18:00, 19:00-23:00",
+     "website": "https://reservation.umai.io/en/widget/26-vegan-food-project"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4261894689,
+    "lat": 38.7109019,
+    "lon": -9.1430134,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Trevo",
+     "opening_hours": "Mo-Sa 07:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4285908290,
+    "lat": 38.7144255,
+    "lon": -9.1443126,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Las Dos Manos",
+     "website": "https://www.lasdosmanos.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4285908291,
+    "lat": 38.7103844,
+    "lon": -9.1464465,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Toma Lá Dá Cá"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4301738645,
+    "lat": 38.7196901,
+    "lon": -9.1432416,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Esquina da Fé"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4308194956,
+    "lat": 38.7108186,
+    "lon": -9.1373718,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "A Arte da Comida"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4308208833,
+    "lat": 38.7121157,
+    "lon": -9.1430773,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "brazilian;italian",
+     "name": "Só Picanha",
+     "opening_hours": "Tu-Th 12:00-15:30, 19:00-23:00; Fr-Sa 12:00-15:30, 19:00-24:00; Su 12:00-15:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4315340791,
+    "lat": 38.7088008,
+    "lon": -9.1344344,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Brunch Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4333679593,
+    "lat": 38.7136718,
+    "lon": -9.1303455,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "diet:vegetarian": "yes",
+     "name": "Quesa Café",
+     "opening_hours": "Tu-Su 10:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4333711836,
+    "lat": 38.7134539,
+    "lon": -9.1416345,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Café Buenos Aires",
+     "website": "https://www.cafebuenosaires.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4333716242,
+    "lat": 38.712999,
+    "lon": -9.1411983,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Café Buenos Aires na Fábrica",
+     "website": "https://www.cafebuenosaires.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4343567989,
+    "lat": 38.7112523,
+    "lon": -9.1445528,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Lisbon Winery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4343587291,
+    "lat": 38.7099628,
+    "lon": -9.136664,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Minhota da Prata",
+     "opening_hours": "Mo-Fr 08:00-21:00",
+     "website": "https://about.me/aMinhotaDaPrata"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4347909391,
+    "lat": 38.7095974,
+    "lon": -9.1430492,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger;deli;sushi",
+     "name": "Palácio Chiado",
+     "opening_hours": "Mo-Su 12:00-02:00",
+     "website": "https://www.palaciochiado.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4355929807,
+    "lat": 38.7088014,
+    "lon": -9.1343501,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Café do Rio"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4355939827,
+    "lat": 38.71437,
+    "lon": -9.1302997,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Augusto Lisboa",
+     "opening_hours": "08:30-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4355939829,
+    "lat": 38.7153898,
+    "lon": -9.1379849,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Solar 31",
+     "opening_hours": "Mo 11:00-23:00; Tu-Sa 11:30-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4357093289,
+    "lat": 38.7120284,
+    "lon": -9.138718,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-09-03",
+     "cuisine": "portuguese;seafood",
+     "name": "Uma Marisqueira",
+     "opening_hours": "Mo-Su 10:00-22:30",
+     "website": "https://umarella.org"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4361873191,
+    "lat": 38.7182701,
+    "lon": -9.1448075,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna Ibérica"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4364693793,
+    "lat": 38.7120186,
+    "lon": -9.1316056,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Contador-Mor"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4366968289,
+    "lat": 38.7107995,
+    "lon": -9.1436588,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "donut;french",
+     "name": "Boulangerie Marie Blachère Camões",
+     "opening_hours": "Mo-Su 08:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4366979989,
+    "lat": 38.7114612,
+    "lon": -9.1436597,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cantinho do bem estar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4366986090,
+    "lat": 38.7133943,
+    "lon": -9.1325126,
+    "tags": {
+     "amenity": "cafe",
+     "name": "28 Café"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4370153804,
+    "lat": 38.7113766,
+    "lon": -9.1445179,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Fidalgo",
+     "opening_hours": "Mo-Sa",
+     "website": "http://www.restaurantefidalgo.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4383338489,
+    "lat": 38.7175691,
+    "lon": -9.1416012,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Fabrica Coffee Roasters",
+     "opening_hours": "Mo-Su 09:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4388378889,
+    "lat": 38.7109919,
+    "lon": -9.1446738,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger",
+     "diet:vegetarian": "yes",
+     "name": "A Cultura do Hamburguer",
+     "opening_hours": "Mo-Fr 12:00-00:00; Sa-Su 12:30-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4403278492,
+    "lat": 38.7198327,
+    "lon": -9.1437504,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Sr. Lisboa",
+     "opening_hours": "24/7"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4405483793,
+    "lat": 38.7102893,
+    "lon": -9.1320782,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Rio Coura"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4406108589,
+    "lat": 38.7100764,
+    "lon": -9.1331854,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;portuguese;local",
+     "name": "A Tasca da Sé",
+     "opening_hours": "Mo-Sa 12:00-12:00, 22:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4417950892,
+    "lat": 38.7094907,
+    "lon": -9.1379868,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "My Story Ouro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4417975391,
+    "lat": 38.7129938,
+    "lon": -9.1437386,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Marisqueria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4418011889,
+    "lat": 38.7121027,
+    "lon": -9.1449095,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Bunny OitoNove",
+     "opening_hours": "20:00-02:00; Fr,Sa 20:00-03:00",
+     "website": "https://lisbunny.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4419064452,
+    "lat": 38.7099463,
+    "lon": -9.1342384,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Casa de Pasto Estrela da Sé"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4425409092,
+    "lat": 38.7094899,
+    "lon": -9.1330093,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante da Sé"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4431757989,
+    "lat": 38.7125496,
+    "lon": -9.1425013,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Faz Gustos",
+     "opening_hours": "Mo-Fr 10:00-15:00, 19:00-23:30; Sa-Su 19:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4433136691,
+    "lat": 38.7131355,
+    "lon": -9.1380797,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-09-27",
+     "diet:vegetarian": "yes",
+     "name": "Confeitaria Nacional",
+     "opening_hours": "Mo-Su 08:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4436691189,
+    "lat": 38.7139365,
+    "lon": -9.1350907,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Solar de São Cristóvão"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4449268954,
+    "lat": 38.713443,
+    "lon": -9.1303678,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Zip-Zip"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4465184803,
+    "lat": 38.7157089,
+    "lon": -9.1400973,
+    "tags": {
+     "amenity": "pub",
+     "name": "Ginjinha Popular"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4474286989,
+    "lat": 38.7095881,
+    "lon": -9.1344241,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "India Gate"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4475873196,
+    "lat": 38.7176078,
+    "lon": -9.1349371,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "vietnamese",
+     "name": "Pho Pu",
+     "opening_hours": "Mo-Sa 11:00-16:00, 18:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4475929290,
+    "lat": 38.7131676,
+    "lon": -9.1398061,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "portuguese",
+     "name": "Café Nicola"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4492931790,
+    "lat": 38.7094001,
+    "lon": -9.1436397,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Fábrica Coffee Roasters"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4513797992,
+    "lat": 38.709996,
+    "lon": -9.1469389,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "jewish;falafel",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "only",
+     "name": "Ink Café",
+     "opening_hours": "Mo-Sa 10:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4519137389,
+    "lat": 38.7160756,
+    "lon": -9.1384188,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Terra Gerais Bistro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4524682909,
+    "lat": 38.7130117,
+    "lon": -9.1373529,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;italian",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Gandhi Palace",
+     "opening_hours": "Mo-Su 11:30-16:00, 18:00-00:00",
+     "website": "http://www.restaurantegandhipalace.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4535807990,
+    "lat": 38.7122525,
+    "lon": -9.1423436,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Bairro do Avillez",
+     "opening_hours": "Mo-Su 12:00-00:00",
+     "website": "https://www.bairrodoavillez.pt;https://www.bairrodoavillez.pt/pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4542062489,
+    "lat": 38.7173703,
+    "lon": -9.1437765,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegetarian": "no",
+     "name": "Leitaria Baiana Pastelaria",
+     "opening_hours": "Mo-Su 07:00-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4548000783,
+    "lat": 38.7118879,
+    "lon": -9.1415542,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Mesa Com Pao"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4548008137,
+    "lat": 38.7136829,
+    "lon": -9.1440332,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "11 Tapas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4569899996,
+    "lat": 38.7091456,
+    "lon": -9.1434666,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "cake",
+     "name": "Landeau Chocolate",
+     "opening_hours": "Mo-Su 12:00-19:00",
+     "website": "https://www.landeau.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4569935591,
+    "lat": 38.7109542,
+    "lon": -9.1355269,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Paleio"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4569935790,
+    "lat": 38.7148899,
+    "lon": -9.1326017,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café da Garagem"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4619338889,
+    "lat": 38.7109928,
+    "lon": -9.1463827,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Príncipe do Calhariz"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4619338890,
+    "lat": 38.7106055,
+    "lon": -9.1448368,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa da Índia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4622793195,
+    "lat": 38.7087957,
+    "lon": -9.1345505,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Central"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4622793197,
+    "lat": 38.7087913,
+    "lon": -9.133737,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Steakhouse & Tapas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4624384487,
+    "lat": 38.7126215,
+    "lon": -9.1375025,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "name": "Gyoza Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4624423531,
+    "lat": 38.7146287,
+    "lon": -9.1401069,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café Garrett"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4692271440,
+    "lat": 38.7109582,
+    "lon": -9.1476896,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Emaixada Portuguesa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4692271450,
+    "lat": 38.711406,
+    "lon": -9.1457939,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Mani Restaurante"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4692271820,
+    "lat": 38.7108719,
+    "lon": -9.1466464,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Art Italiana"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4692272348,
+    "lat": 38.7114096,
+    "lon": -9.1457157,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Zé Varunca",
+     "opening_hours": "Mo-Sa 12:00-15:00,19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4692791805,
+    "lat": 38.7130251,
+    "lon": -9.1454684,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "151 da Rosa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4696453449,
+    "lat": 38.7180597,
+    "lon": -9.1458067,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger;international",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Green Burger"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4696453456,
+    "lat": 38.7172407,
+    "lon": -9.1453327,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tasca do Marinheiro",
+     "opening_hours": "Mo-Su 12:00-18:00+"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4696453457,
+    "lat": 38.717827,
+    "lon": -9.1458304,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Brooklyn",
+     "opening_hours": "Mo-Sa 09:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4696453463,
+    "lat": 38.7173308,
+    "lon": -9.1450867,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cascais Remo",
+     "opening_hours": "Mo-Sa 19:00-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4702114047,
+    "lat": 38.7150952,
+    "lon": -9.1475431,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Cusca"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4705401291,
+    "lat": 38.7116693,
+    "lon": -9.1444504,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Faia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4707746191,
+    "lat": 38.7101684,
+    "lon": -9.1371197,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Restaurante Costa Vicentina",
+     "opening_hours": "Mo-Su 11:45-23:45"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4707749091,
+    "lat": 38.7098839,
+    "lon": -9.1368681,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Moma"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4709371889,
+    "lat": 38.7096183,
+    "lon": -9.1386691,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Bella Ciao",
+     "opening_hours": "Mo-Su 16:00-19:00",
+     "website": "http://cantinabellaciao.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4712351890,
+    "lat": 38.7161038,
+    "lon": -9.1349389,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Zé da Mouraria",
+     "opening_hours": "Mo-Sa 12:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4712396343,
+    "lat": 38.7167688,
+    "lon": -9.1411558,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "O Sitar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4714038491,
+    "lat": 38.7126296,
+    "lon": -9.1449586,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza;burger;kebab",
+     "name": "Hunger Station",
+     "website": "https://hungerstation.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4726231996,
+    "lat": 38.7087992,
+    "lon": -9.1338894,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Alfândega"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4734986021,
+    "lat": 38.7098524,
+    "lon": -9.1414153,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Largo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4740331024,
+    "lat": 38.7128344,
+    "lon": -9.1463891,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Turma Académica de Lisboa",
+     "opening_hours": "Tu 09:00-17:00; We-Th 13:00-03:00; Fr-Sa 13:00-04:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4749899631,
+    "lat": 38.7100484,
+    "lon": -9.1369115,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "barbecue;regional",
+     "name": "Moma Grill"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4751680426,
+    "lat": 38.7185561,
+    "lon": -9.144811,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Matiz"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4755465621,
+    "lat": 38.7130726,
+    "lon": -9.1426498,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Babette"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4755469321,
+    "lat": 38.7091478,
+    "lon": -9.134668,
+    "tags": {
+     "amenity": "pub",
+     "name": "Tábuas Porto Wine Tavern"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4756986022,
+    "lat": 38.7106633,
+    "lon": -9.1313076,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "petit Café"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4768318522,
+    "lat": 38.7106981,
+    "lon": -9.1457899,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa Liège"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4768546121,
+    "lat": 38.7104885,
+    "lon": -9.1465039,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Adamastor"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4781638130,
+    "lat": 38.7162996,
+    "lon": -9.1429622,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Taste Me Café"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4781638144,
+    "lat": 38.7172391,
+    "lon": -9.1439093,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Sancho",
+     "opening_hours": "Mo-Fr 12:00-15:30,19:00-00:00;Sa 12:00-15:00;PH off",
+     "website": "https://www.restaurantesancho.com.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4788815424,
+    "lat": 38.7117998,
+    "lon": -9.1444837,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Versiculo d'O Faia",
+     "opening_hours": "Mo-Sa 19:30-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4803716022,
+    "lat": 38.7126416,
+    "lon": -9.1364086,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Floresta das Escadinhas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4803797021,
+    "lat": 38.7118189,
+    "lon": -9.1386441,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "O Arco",
+     "opening_hours": "Mo-Su 12:00-15:00,19:00-23:00; We off"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4803931021,
+    "lat": 38.7133972,
+    "lon": -9.1406623,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Ginginha do Carmo",
+     "opening_hours": "Su-We 13:30-00:00; Th-Sa 13:30-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4808145123,
+    "lat": 38.7141386,
+    "lon": -9.1361732,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "Restaurante Zé Dos Cornos",
+     "opening_hours": "Mo-We 11:45-16:00; Th, Fr 11:45-16:00, 19:00-22:00; Sa 11:45-16:30",
+     "website": "https://m.facebook.com/ZeCornos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4811886423,
+    "lat": 38.71089,
+    "lon": -9.1431095,
+    "tags": {
+     "amenity": "cafe",
+     "name": "A Padaria Portuguesa",
+     "website": "https://www.apadariaportuguesa.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4813698527,
+    "lat": 38.7127808,
+    "lon": -9.1386033,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Cozinha d`Avó Celeste"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4838564323,
+    "lat": 38.7115389,
+    "lon": -9.1405829,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Topo Chiado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4839752032,
+    "lat": 38.7121376,
+    "lon": -9.1381385,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Concha D' Ouro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4841373022,
+    "lat": 38.7108029,
+    "lon": -9.1399431,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Casinha Boutique Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4841373322,
+    "lat": 38.7113131,
+    "lon": -9.1315867,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café Audrey"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4843378453,
+    "lat": 38.7197683,
+    "lon": -9.1433328,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Maharaja",
+     "opening_hours": "Tu-Su"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4854554522,
+    "lat": 38.7113121,
+    "lon": -9.1459825,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "diet:vegetarian": "yes",
+     "name": "Adega do Tagarro",
+     "opening_hours": "Mo-Sa 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4856061122,
+    "lat": 38.7115824,
+    "lon": -9.1411936,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "diet:vegetarian": "yes",
+     "name": "Vertigo Café"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4856643172,
+    "lat": 38.7074269,
+    "lon": -9.1408261,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Glaciar Ártico",
+     "opening_hours": "Mo-Su 07:30-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4860884380,
+    "lat": 38.7118582,
+    "lon": -9.1436903,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "sandwich;breakfast;savory_pancakes;crepe;tea;cake;coffee_shop;pancake",
+     "name": "Pop Cereal Café",
+     "opening_hours": "Mo-Su 09:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4872600421,
+    "lat": 38.7082942,
+    "lon": -9.1399946,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "international",
+     "name": "Tágide Wine & Tapas Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4896071825,
+    "lat": 38.7103735,
+    "lon": -9.1417412,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "The B Temple"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4906121621,
+    "lat": 38.7102256,
+    "lon": -9.1404058,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Wine District"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4917642622,
+    "lat": 38.712076,
+    "lon": -9.1397722,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Brown's Brasserie"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4929203225,
+    "lat": 38.7121978,
+    "lon": -9.143783,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Grapes & bites wine house",
+     "opening_hours": "Mo-Su 14:00-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4934316323,
+    "lat": 38.7175867,
+    "lon": -9.1334313,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cozinha popular da mouraria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4944871222,
+    "lat": 38.7119108,
+    "lon": -9.1439167,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Restaurante El Gordo Ii"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4953687726,
+    "lat": 38.713273,
+    "lon": -9.1422689,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Oficina do Duque",
+     "opening_hours": "Mo-Th, Su 17:30-22:30; Fr, Sa 17:30-23:00",
+     "website": "https://www.facebook.com/oficinadoduque"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4964044922,
+    "lat": 38.7082256,
+    "lon": -9.137773,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "RIB - Beef & Wine Lisboa",
+     "website": "https://www.pousadas.pt/pt/hotel/pousada-lisboa/restaurantes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4973636923,
+    "lat": 38.7130144,
+    "lon": -9.1356076,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "ice_cream;coffee_shop",
+     "name": "Gelato Davvero"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4973652022,
+    "lat": 38.7132573,
+    "lon": -9.1356609,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Tasco do Mitra",
+     "opening_hours": "We-Su 12:00-15:00, 19:00-00:00",
+     "website": "http://tascodomitra.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4974769022,
+    "lat": 38.7104692,
+    "lon": -9.1352193,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast;coffee_shop;local;portuguese",
+     "name": "Há Café No Alfarrabista"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4976869121,
+    "lat": 38.7143401,
+    "lon": -9.1310235,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O prego"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4977337121,
+    "lat": 38.7134236,
+    "lon": -9.1357482,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Tasca Baldracca",
+     "website": "https://www.instagram.com/tascabaldracca/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4978783823,
+    "lat": 38.7129586,
+    "lon": -9.1443934,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna Saudade"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5010112722,
+    "lat": 38.7129983,
+    "lon": -9.138095,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Moderna"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5016500721,
+    "lat": 38.714569,
+    "lon": -9.131609,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Costa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5016929026,
+    "lat": 38.7132588,
+    "lon": -9.1397497,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian;italian_pizza;portuguese",
+     "name": "Fiorella"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5018251321,
+    "lat": 38.7112745,
+    "lon": -9.1355087,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Da Madalena"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5018721322,
+    "lat": 38.7139219,
+    "lon": -9.1404288,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Buffet Leão"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5020902421,
+    "lat": 38.7126383,
+    "lon": -9.1380749,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mediterranean",
+     "name": "Restaurante Elevador",
+     "opening_hours": "Mo-Su 12:00-23:00",
+     "website": "https://restauranteelevador.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5068291723,
+    "lat": 38.7159537,
+    "lon": -9.1340191,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "regional;fish;barbecue",
+     "name": "Café Parreirinha"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5076050622,
+    "lat": 38.711485,
+    "lon": -9.1441326,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "D'esquina"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5081504622,
+    "lat": 38.7199177,
+    "lon": -9.1421249,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;mediterranean;portuguese",
+     "name": "A Venda Lusitana",
+     "opening_hours": "Mo-Sa 18:00-23:00",
+     "website": "http://www.avendalusitana.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5081510221,
+    "lat": 38.7134794,
+    "lon": -9.1303704,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood;mediterranean",
+     "name": "O Vinhaca"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5090471913,
+    "lat": 38.7135149,
+    "lon": -9.1429485,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante - Cafetaria do Museu de São Roque"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5094014922,
+    "lat": 38.7094042,
+    "lon": -9.1332224,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Taberna do Vilarinho",
+     "website": "https://www.facebook.com/tabernavilarinho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5102030321,
+    "lat": 38.7114477,
+    "lon": -9.1329462,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Pastelaria Santo António"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5103723580,
+    "lat": 38.7160138,
+    "lon": -9.1459699,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Lost In",
+     "opening_hours": "Mo 16:00-24:00; Tu-Sa 12:30-24:00; Su off",
+     "website": "https://lostinrestaurante.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5103723581,
+    "lat": 38.7078299,
+    "lon": -9.1435481,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "spanish",
+     "name": "Meson Andaluz",
+     "opening_hours": "Mo-Sa 10:00-24:00; Su 17:00-24:00",
+     "website": "https://www.mesonandaluzlisboa.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5111005221,
+    "lat": 38.7154585,
+    "lon": -9.1407397,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Cervejaria Pinoquio"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5134093023,
+    "lat": 38.7092642,
+    "lon": -9.134334,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Maria Catita"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5134110621,
+    "lat": 38.711672,
+    "lon": -9.1416083,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "royal café"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5144945621,
+    "lat": 38.7102326,
+    "lon": -9.1370105,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Cadete"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5174915822,
+    "lat": 38.7123554,
+    "lon": -9.1410343,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Grelha do Carmo",
+     "opening_hours": "Mo-Su 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5175436621,
+    "lat": 38.7093526,
+    "lon": -9.1463233,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Estrela da Bica",
+     "website": "https://www.facebook.com/estreladabica"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5177517721,
+    "lat": 38.7080569,
+    "lon": -9.1410782,
+    "tags": {
+     "amenity": "cafe",
+     "name": "companhia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5185699924,
+    "lat": 38.713588,
+    "lon": -9.1400012,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Peixaria do Rossio",
+     "opening_hours": "Mo-Su 12:00-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5209282722,
+    "lat": 38.7114805,
+    "lon": -9.1447864,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Mascote da Atalaia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5218043470,
+    "lat": 38.7141533,
+    "lon": -9.1356989,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Aziz"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5225264121,
+    "lat": 38.7119507,
+    "lon": -9.1378159,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;italian",
+     "name": "El Carpaccio"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5239967424,
+    "lat": 38.712677,
+    "lon": -9.136347,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Floresta das Escadinhas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5261688486,
+    "lat": 38.7104092,
+    "lon": -9.144443,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "only",
+     "name": "A Colmeia",
+     "opening_hours": "Mo-Fr 12:00-15:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5269634622,
+    "lat": 38.7183961,
+    "lon": -9.1365941,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Local Restaurant"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5368567121,
+    "lat": 38.7124342,
+    "lon": -9.1426321,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-07-11",
+     "name": "Ofício",
+     "opening_hours": "Tu-Sa 17:00-24:00",
+     "website": "http://www.oficiolisboa.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5417595984,
+    "lat": 38.7167928,
+    "lon": -9.1440017,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Lusitânia Tony"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5417595985,
+    "lat": 38.7167174,
+    "lon": -9.1441657,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;italian",
+     "name": "Tamarind"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5438138421,
+    "lat": 38.7097954,
+    "lon": -9.1360848,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;seafood",
+     "name": "Restaurante Ruca"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5455052956,
+    "lat": 38.7191207,
+    "lon": -9.1358216,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese",
+     "name": "Restaurante Japonês Dao"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5476080665,
+    "lat": 38.708794,
+    "lon": -9.1430807,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Quorum",
+     "opening_hours": "Mo-Sa 18:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5478789421,
+    "lat": 38.7105583,
+    "lon": -9.1362249,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop;pancake;breakfast;brunch",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Nicolau Cafe",
+     "opening_hours": "08:30-22:30",
+     "website": "https://www.ilovenicolau.com/en/our-locations/nicolau/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5518778089,
+    "lat": 38.7118211,
+    "lon": -9.1441609,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Já Disse (fado)"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5518834766,
+    "lat": 38.7157467,
+    "lon": -9.1458267,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Pão à Mesa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5544480221,
+    "lat": 38.7119284,
+    "lon": -9.1419904,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tapas da Trinade"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5552228422,
+    "lat": 38.7115544,
+    "lon": -9.1415731,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "name": "Boa-Bao",
+     "website": "https://boabao.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5552228423,
+    "lat": 38.7121146,
+    "lon": -9.1412704,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;italian",
+     "name": "Maria Do Carmo",
+     "opening_hours": "12:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5580520521,
+    "lat": 38.7100036,
+    "lon": -9.1465771,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Aqua Barba"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5593193022,
+    "lat": 38.7094171,
+    "lon": -9.1349795,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Nova Pombalina",
+     "opening_hours": "Mo-Sa 07:00-19:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5642571822,
+    "lat": 38.7105787,
+    "lon": -9.1328892,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Associação do Fado Casto"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5713653454,
+    "lat": 38.7105184,
+    "lon": -9.1465541,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Pharmacia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5736722422,
+    "lat": 38.7092056,
+    "lon": -9.1436744,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Das Flores"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5752562850,
+    "lat": 38.7114085,
+    "lon": -9.1458266,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Vai Lá Vai",
+     "opening_hours": "Tu-Fr 12:30-14:30,18:00-00:00; Sa-Su 18:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5778824354,
+    "lat": 38.7190308,
+    "lon": -9.1368924,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast;portuguese",
+     "name": "Copélia",
+     "opening_hours": "Mo-Su 06:30-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5799900653,
+    "lat": 38.7119947,
+    "lon": -9.1350166,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Palo Darium"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5818882854,
+    "lat": 38.7103389,
+    "lon": -9.1361759,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Nectar winebar",
+     "opening_hours": "Mo-Sa 13:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5825298953,
+    "lat": 38.7162368,
+    "lon": -9.1315096,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Esplanada Igreja da Graca",
+     "opening_hours": "Mo-Su,PH 10:30-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5825381353,
+    "lat": 38.7132573,
+    "lon": -9.1305958,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Camelo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5842551590,
+    "lat": 38.7082385,
+    "lon": -9.1420889,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian;mediterranean",
+     "name": "Pizzaria Lisboa",
+     "opening_hours": "Mo-Fr 12:30-15:00,19:00-24:00; Sa 12:30-24:00; Su 12:30-23:00; PH 12:30-24:00",
+     "website": "https://www.pizzarialisboa.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5858653085,
+    "lat": 38.7103107,
+    "lon": -9.1344212,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Bohemia Lx",
+     "opening_hours": "Th-Tu 16:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5859395587,
+    "lat": 38.7168745,
+    "lon": -9.1351413,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Pangzi Mianguan 胖子面馆"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5878384888,
+    "lat": 38.713313,
+    "lon": -9.1409677,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "El-Rei dom Frango",
+     "opening_hours": "Mo-Sa 12:00-23:30; Su 19:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5888070585,
+    "lat": 38.7146592,
+    "lon": -9.1357559,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tentacoes de Goa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5915824587,
+    "lat": 38.713144,
+    "lon": -9.1370008,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Sense of coffe and wine"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5927348486,
+    "lat": 38.7120252,
+    "lon": -9.1411684,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Mar Ao Carmo",
+     "opening_hours": "Mo-Su 12:00-23:00",
+     "website": "https://marisqueiramaraocarmo.eatbu.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5927395085,
+    "lat": 38.7128272,
+    "lon": -9.1410204,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Fernandinho",
+     "opening_hours": "24/7"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5929732586,
+    "lat": 38.7138557,
+    "lon": -9.1448918,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Leve Leve Tapas Bar",
+     "opening_hours": "Su, Tu-Th 18:00-23:15; Fr-Sa 18:00-01:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5929732688,
+    "lat": 38.7107164,
+    "lon": -9.1447622,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Chiado Caffe",
+     "opening_hours": "Mo-Sa 07:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5950807385,
+    "lat": 38.715072,
+    "lon": -9.1374977,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Padaria do Bairro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5951393386,
+    "lat": 38.7155517,
+    "lon": -9.1405492,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Solar do Bacalahau"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5952403085,
+    "lat": 38.7072494,
+    "lon": -9.1417258,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Porter"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5962643887,
+    "lat": 38.7200518,
+    "lon": -9.1425135,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa da Comarca de Arganil"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5962738485,
+    "lat": 38.7189864,
+    "lon": -9.1456222,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Teatro Maria Victoria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5979425797,
+    "lat": 38.7191383,
+    "lon": -9.1427022,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Zenith Brunch & Cocktails",
+     "opening_hours": "Mo-Fr 08:00-17:00; Sa,Su 08:00-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5979908085,
+    "lat": 38.7083024,
+    "lon": -9.1395708,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Delfina"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5979949485,
+    "lat": 38.7130075,
+    "lon": -9.1441607,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "ALFAIA",
+     "opening_hours": "Mo-Su 13:00-01:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5987234782,
+    "lat": 38.7202405,
+    "lon": -9.1421244,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Los 3 Amigos - Cantina Mexicana y Cocktail Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5991632985,
+    "lat": 38.7114928,
+    "lon": -9.1438206,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Primavera do Jeronimo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664704,
+    "lat": 38.7108405,
+    "lon": -9.1380254,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegetarian": "no",
+     "name": "Pau de Canela"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664705,
+    "lat": 38.7108886,
+    "lon": -9.1376225,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Grilled and Company",
+     "opening_hours": "07:00-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664708,
+    "lat": 38.7107864,
+    "lon": -9.1375777,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "bakery;french",
+     "name": "Paul",
+     "opening_hours": "09:00-22:00",
+     "website": "https://paul.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664709,
+    "lat": 38.7107196,
+    "lon": -9.1372059,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Tripeiro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664712,
+    "lat": 38.7103218,
+    "lon": -9.1370109,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "tapas",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Tapas 'n' Friends",
+     "website": "https://fullest.pt/en/espacos/tapas-n-friends-se/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664713,
+    "lat": 38.7101341,
+    "lon": -9.1369365,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Heaven's Door"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6008664716,
+    "lat": 38.7095718,
+    "lon": -9.1360591,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Bella Ciao"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6014022385,
+    "lat": 38.7111337,
+    "lon": -9.1436476,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "blend"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6016539683,
+    "lat": 38.7174213,
+    "lon": -9.1465317,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "brunch",
+     "name": "Instant Crunch",
+     "opening_hours": "Mo-Su 09:00-18:00",
+     "website": "https://instant-crunch.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6016540186,
+    "lat": 38.7142707,
+    "lon": -9.1456614,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Panificação Reunida de São Roque"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6016540188,
+    "lat": 38.7141715,
+    "lon": -9.145866,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Forcado",
+     "opening_hours": "Mo-Su,PH 19:30-01:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6016540195,
+    "lat": 38.7093478,
+    "lon": -9.1464642,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Santa Bica"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6016540203,
+    "lat": 38.7075583,
+    "lon": -9.143267,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "diet:gluten_free": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Mano a mano - ristorante pizzerie",
+     "website": "https://www.gruposushicafe.pt/manoamano"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6016540206,
+    "lat": 38.707755,
+    "lon": -9.1432536,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "AGORA Restaurant and Brunch",
+     "opening_hours": "Su-Tu 10:00-18:00; We-Th 10:00-01:00; Fr-Sa 10:00-02:00",
+     "website": "https://www.agorarestaurante.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6022965173,
+    "lat": 38.7196949,
+    "lon": -9.1353662,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "name": "Semana 8"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6022984353,
+    "lat": 38.7127878,
+    "lon": -9.1370918,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-07-19",
+     "cuisine": "coffee_shop",
+     "name": "Copenhagen Coffee Lab",
+     "opening_hours": "Mo-Su 07:30-18:00",
+     "website": "https://copenhagencoffeelab.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6023025828,
+    "lat": 38.7114503,
+    "lon": -9.1308001,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Varandas de Alfama"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6024594986,
+    "lat": 38.7125419,
+    "lon": -9.1323241,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Caminho da Ronda"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6024796643,
+    "lat": 38.7121428,
+    "lon": -9.1324226,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Conqvistador"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6024796646,
+    "lat": 38.7124362,
+    "lon": -9.1316008,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Grenache",
+     "opening_hours": "Th-Mo 19:00-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6024796652,
+    "lat": 38.7120647,
+    "lon": -9.1311253,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Miss Can"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6032718312,
+    "lat": 38.7118255,
+    "lon": -9.1449578,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "A Nossa Casa",
+     "opening_hours": "Su, Tu-Fr 19:00-00:00; Sa 16:00-00:00",
+     "website": "https://miguelalvescal.wixsite.com/a-nossa-casa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6052593886,
+    "lat": 38.70899,
+    "lon": -9.1394527,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegetarian": "yes",
+     "name": "Dear Breakfast",
+     "opening_hours": "09:00-17:00",
+     "website": "https://www.dearbreakfast.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6064780105,
+    "lat": 38.7156883,
+    "lon": -9.1466399,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;spanish;tapas",
+     "name": "Tapisco",
+     "opening_hours": "Mo-Su 12:00-00:00",
+     "website": "https://tapisco.pt/lisboa.html"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6068003986,
+    "lat": 38.7141691,
+    "lon": -9.1355896,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "african",
+     "name": "Cantinho do Aziz"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6068437686,
+    "lat": 38.7113974,
+    "lon": -9.1454128,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "italian;piadina",
+     "name": "TascaMastai",
+     "opening_hours": "Tu-Su 13:00-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6076381436,
+    "lat": 38.7095751,
+    "lon": -9.1402026,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Rocco",
+     "opening_hours": "Su-Sa 08:00-01:00",
+     "website": "https://www.rocco.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6076381469,
+    "lat": 38.7087251,
+    "lon": -9.1397882,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "international",
+     "name": "Epur",
+     "opening_hours": "Tu-Sa 12:30-15:00,19:30-23:00",
+     "website": "https://epur.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6080541907,
+    "lat": 38.7088344,
+    "lon": -9.1394154,
+    "tags": {
+     "amenity": "pub",
+     "name": "Trobadores",
+     "opening_hours": "Mo-Su 15:00-02:00",
+     "website": "https://www.facebook.com/pg/TrobadoresBar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6124516487,
+    "lat": 38.7103173,
+    "lon": -9.139685,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-07-27",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "only",
+     "name": "Organi Chiado",
+     "opening_hours": "Mo-Su 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6140316787,
+    "lat": 38.7157883,
+    "lon": -9.1384742,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;local",
+     "name": "Restaurante Mili",
+     "website": "https://m.facebook.com/Restaurante-Mili-488431214683576/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6140381686,
+    "lat": 38.7106146,
+    "lon": -9.1344905,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Velha Gaiteira"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6140407191,
+    "lat": 38.7158952,
+    "lon": -9.1384176,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "A Tigelinha"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6140419988,
+    "lat": 38.711229,
+    "lon": -9.1449519,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "Alto do Bairro",
+     "website": "https://m.facebook.com/Altodobairro/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6140847785,
+    "lat": 38.7193959,
+    "lon": -9.1431963,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "Cantinho de São Jose"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6140885386,
+    "lat": 38.7156477,
+    "lon": -9.1382368,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "Verde Minho",
+     "website": "http://www.restauranteverdeminho.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6141130387,
+    "lat": 38.7154966,
+    "lon": -9.1401543,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "A Provinciana",
+     "opening_hours": "Mo-Sa 12:00-15:30, 19:00-22:00",
+     "website": "https://m.facebook.com/RestauranteAProvinciana"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6141167085,
+    "lat": 38.711522,
+    "lon": -9.1453821,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "Tasca Mastai",
+     "website": "https://m.facebook.com/tascadomastai"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6141181386,
+    "lat": 38.7146795,
+    "lon": -9.1459968,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "rosa da rua",
+     "website": "https://www.rosadarua.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6142236686,
+    "lat": 38.7127075,
+    "lon": -9.1329643,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "NATA Lisboa",
+     "website": "https://www.natalisboa.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6168187986,
+    "lat": 38.7158246,
+    "lon": -9.1384704,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Mili",
+     "opening_hours": "Th-Tu 13:45-16:00, 18:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6171680985,
+    "lat": 38.7108787,
+    "lon": -9.1355549,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Velho Mecado",
+     "opening_hours": "Tu-Su 19:00-23:00; Mo 00:00-24:00",
+     "website": "https://m.facebook.com/RestauranteVelhoMacedo/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6181435885,
+    "lat": 38.7120898,
+    "lon": -9.142862,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fine_dining;portuguese",
+     "name": "Bistro 100 maneiras"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6181435886,
+    "lat": 38.7120499,
+    "lon": -9.1430561,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Flor do Mundo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6203457785,
+    "lat": 38.715339,
+    "lon": -9.1452055,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Veggie wave"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6208397286,
+    "lat": 38.7111432,
+    "lon": -9.1391074,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "O Conde"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6214406210,
+    "lat": 38.7094102,
+    "lon": -9.1340528,
+    "tags": {
+     "amenity": "pub",
+     "name": "Outro Lado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6214406211,
+    "lat": 38.7103374,
+    "lon": -9.139597,
+    "tags": {
+     "amenity": "pub",
+     "name": "Delirium Café Lisboa",
+     "opening_hours": "Mo-Th 12:00-01:00; Fr-Sa 12:00-02:00; Su 16:00-01:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6250230889,
+    "lat": 38.7145701,
+    "lon": -9.1359799,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Taste of Pakistan",
+     "opening_hours": "Mo-Su 11:00-16:00, 18:30-00:00",
+     "website": "http://tasteofpakistan.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6254440487,
+    "lat": 38.7091114,
+    "lon": -9.1340001,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Basilio"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6268265385,
+    "lat": 38.7102196,
+    "lon": -9.141111,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fine_dining",
+     "name": "Alma (closed)",
+     "website": "https://www.almalisboa.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6280392687,
+    "lat": 38.7155132,
+    "lon": -9.1383632,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "O Chefe e o Mar",
+     "opening_hours": "Mo-Su 13:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6299817885,
+    "lat": 38.7103786,
+    "lon": -9.1368005,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "la vita e bella"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6326669586,
+    "lat": 38.7160078,
+    "lon": -9.1469734,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Faz Frio",
+     "website": "https://www.fazfrio.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6332962004,
+    "lat": 38.7110442,
+    "lon": -9.1437951,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "DesNorte",
+     "opening_hours": "Mo-Su 19:30-24:00",
+     "website": "http://www.desnorte.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6370895561,
+    "lat": 38.7103366,
+    "lon": -9.1392995,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "bubble_tea",
+     "name": "Gong Cha"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6371985720,
+    "lat": 38.7182642,
+    "lon": -9.1359825,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "regional",
+     "name": "Pastelaria Continental",
+     "opening_hours": "Mo-Fr 07:00-20:00; Sa 07:00-19:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6371987778,
+    "lat": 38.716588,
+    "lon": -9.1345089,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Doce Mila"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6371987779,
+    "lat": 38.7166643,
+    "lon": -9.1346009,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Beco do Forno",
+     "opening_hours": "Mo-Fr 11:00-21:00; Sa 11:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6395253485,
+    "lat": 38.7122509,
+    "lon": -9.1437552,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega Machado",
+     "opening_hours": "Mo-Su 19:30-02:00",
+     "website": "https://www.adegamachado.pt/en/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6434331785,
+    "lat": 38.7120961,
+    "lon": -9.1454077,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "brazilian",
+     "name": "Acarajé do Carol"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6473263393,
+    "lat": 38.7182243,
+    "lon": -9.1422961,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegetarian": "only",
+     "name": "Arco-Íris - Vegeteriano & Macrobiótico"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6486446095,
+    "lat": 38.7122827,
+    "lon": -9.1425835,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Rei Da China"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6516059887,
+    "lat": 38.7102879,
+    "lon": -9.1437601,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Grano Pasta Fresca",
+     "website": "https://www.granopastafresca.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6557940687,
+    "lat": 38.7182828,
+    "lon": -9.1359357,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Pastelaria Continental"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6632030604,
+    "lat": 38.7091182,
+    "lon": -9.1340997,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "The Folks"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6632030866,
+    "lat": 38.7133456,
+    "lon": -9.1303553,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café Do Eléctrico"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6643999253,
+    "lat": 38.7125822,
+    "lon": -9.1308387,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Esplanada do Cantinho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6704284723,
+    "lat": 38.711912,
+    "lon": -9.1386733,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Natraj"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6721056287,
+    "lat": 38.7107455,
+    "lon": -9.1449434,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "go natural"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6724912486,
+    "lat": 38.711239,
+    "lon": -9.1371336,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Caneca de Prata"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6724917085,
+    "lat": 38.7110865,
+    "lon": -9.1371222,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Aldea"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6854344588,
+    "lat": 38.7162421,
+    "lon": -9.1403043,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cozinha Tradicional Portuguesa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6855340785,
+    "lat": 38.7095542,
+    "lon": -9.1359968,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Juicy"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6857491486,
+    "lat": 38.7113691,
+    "lon": -9.1378526,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mediterranean;portuguese",
+     "name": "Pastelaria Ferrary"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6875250185,
+    "lat": 38.710605,
+    "lon": -9.1364871,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mediterranean;portuguese",
+     "name": "Em Alta Na Baixa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6888374386,
+    "lat": 38.7077781,
+    "lon": -9.1413226,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Sabores do Chiado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6933998488,
+    "lat": 38.7161925,
+    "lon": -9.1405216,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional;chicken;portuguese",
+     "name": "Churrasco"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6960282085,
+    "lat": 38.7189404,
+    "lon": -9.1427975,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "É um Restaurante, do Crescer",
+     "opening_hours": "Tu-Sa 20:00-23:00",
+     "website": "https://www.eumrestaurante.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6992472185,
+    "lat": 38.7076987,
+    "lon": -9.1440016,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Copenhagen coffee lab & bakery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7001783387,
+    "lat": 38.7107485,
+    "lon": -9.1442268,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "diet:vegetarian": "yes",
+     "name": "Pizzeria Jamie Oliver",
+     "website": "https://pt.jamieoliverspizzeria.com/en/lisboa/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7006350086,
+    "lat": 38.7114498,
+    "lon": -9.1418644,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Visconti"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7081342087,
+    "lat": 38.7129957,
+    "lon": -9.1370033,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Frutaria",
+     "opening_hours": "Mo-Su 09:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7090383895,
+    "lat": 38.7156678,
+    "lon": -9.1398731,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Milano"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7139204871,
+    "lat": 38.7097664,
+    "lon": -9.1362855,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Cervejaria Paço Real"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7214017513,
+    "lat": 38.7183122,
+    "lon": -9.1350728,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Bangladesh Restaurant"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7266183885,
+    "lat": 38.7142276,
+    "lon": -9.1371211,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "name": "manjerica",
+     "opening_hours": "Mo-Th 09:00-19:00; Fr,Su 09:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7276392486,
+    "lat": 38.7171515,
+    "lon": -9.133473,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna do Calhau",
+     "opening_hours": "Mo-Su 12:30-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7279533386,
+    "lat": 38.7134438,
+    "lon": -9.1417073,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Solar do Duque",
+     "opening_hours": "24/7"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7280556910,
+    "lat": 38.7073291,
+    "lon": -9.1427266,
+    "tags": {
+     "amenity": "pub",
+     "name": "Bacchanal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7280570508,
+    "lat": 38.7102155,
+    "lon": -9.1402008,
+    "tags": {
+     "amenity": "pub",
+     "name": "Wine Not"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7280578876,
+    "lat": 38.7107057,
+    "lon": -9.1464228,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Camponesa",
+     "website": "https://www.facebook.com/RestauranteACamponesadeSantaCatarina/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7280588394,
+    "lat": 38.7084486,
+    "lon": -9.1399558,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tagide"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7280589694,
+    "lat": 38.7101753,
+    "lon": -9.1460816,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Os Bons Malandros"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283430642,
+    "lat": 38.7129402,
+    "lon": -9.1430496,
+    "tags": {
+     "amenity": "pub",
+     "name": "Chiado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283432808,
+    "lat": 38.7133302,
+    "lon": -9.1303571,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Café do Elétrico"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283440854,
+    "lat": 38.7115885,
+    "lon": -9.1437578,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Limoncello"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283441391,
+    "lat": 38.7125733,
+    "lon": -9.1414885,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Mensagem Restaurante & Bar - Lisboa Hotel Pessoa",
+     "opening_hours": "Mo-Su 07:30-10:30,12:00-00:00",
+     "website": "https://www.artsoulgroup.com/lisboapessoahotel/restaurante-mensagem/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283444427,
+    "lat": 38.7128538,
+    "lon": -9.1419356,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Carmo Pizza & Pasta"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283444679,
+    "lat": 38.7140163,
+    "lon": -9.1307578,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Cantinho dos Seis"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283450648,
+    "lat": 38.7130528,
+    "lon": -9.1426725,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Solar dos Galegos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283452122,
+    "lat": 38.7119674,
+    "lon": -9.13098,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Comidas de Santiago"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283452806,
+    "lat": 38.7134337,
+    "lon": -9.1418867,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Solar do Duque"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283455124,
+    "lat": 38.7128309,
+    "lon": -9.141904,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Fish House Portuguese Food"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283455902,
+    "lat": 38.7134198,
+    "lon": -9.1419837,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Sólido"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7283457085,
+    "lat": 38.7115284,
+    "lon": -9.1435657,
+    "tags": {
+     "amenity": "pub",
+     "name": "Kamasutra"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7285983547,
+    "lat": 38.7098262,
+    "lon": -9.1349369,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7398154156,
+    "lat": 38.7156517,
+    "lon": -9.1355782,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "cafe;sandwich;regional;international",
+     "name": "BANDIDA DA PRAÇA",
+     "opening_hours": "Mo-Su 09:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7431760416,
+    "lat": 38.710596,
+    "lon": -9.1465285,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega Dantas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7659416317,
+    "lat": 38.7158978,
+    "lon": -9.1307122,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Puro Sangue"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7745647885,
+    "lat": 38.7192346,
+    "lon": -9.1440133,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fine_dining",
+     "name": "JNcQUOI"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7797997586,
+    "lat": 38.7127743,
+    "lon": -9.1375456,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Panda Cantina",
+     "opening_hours": "Mo-Su 12:00-15:30, 18:30-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7900269786,
+    "lat": 38.710999,
+    "lon": -9.1390556,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "asian",
+     "name": "Mommy Cake"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7902441386,
+    "lat": 38.7139748,
+    "lon": -9.1440197,
+    "tags": {
+     "amenity": "cafe",
+     "name": "M'arreco"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7939767485,
+    "lat": 38.7132883,
+    "lon": -9.135765,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tasquinha Canto do Fado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8151114430,
+    "lat": 38.7160436,
+    "lon": -9.1398529,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Casa do Alentejo",
+     "opening_hours": "Mo-Sa 12:00-16:00,19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8224977217,
+    "lat": 38.7127154,
+    "lon": -9.1354167,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Velho Eurico",
+     "opening_hours": "Mo-Fr 12:30-15:00,19:30-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8289383518,
+    "lat": 38.7116867,
+    "lon": -9.1306692,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Farol de Santa Luzia",
+     "website": "http://farolsantaluzia.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382131042,
+    "lat": 38.7107679,
+    "lon": -9.1393524,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Starbucks",
+     "opening_hours": "Mo-Su 10:00-22:00",
+     "website": "https://www.starbucks.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382413910,
+    "lat": 38.7108056,
+    "lon": -9.1391327,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sushi",
+     "name": "Noori"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382447616,
+    "lat": 38.7110034,
+    "lon": -9.1393663,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Delta Cafés"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459618,
+    "lat": 38.7108135,
+    "lon": -9.1393242,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Loja das Sopas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459619,
+    "lat": 38.7107998,
+    "lon": -9.1394369,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Companhia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459620,
+    "lat": 38.710869,
+    "lon": -9.139456,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "poke",
+     "name": "We Pokē"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459621,
+    "lat": 38.7109083,
+    "lon": -9.1394656,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Vitaminas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459622,
+    "lat": 38.7109028,
+    "lon": -9.1394955,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Joshua’s Shoarma"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459623,
+    "lat": 38.7111947,
+    "lon": -9.1395165,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Capri"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459624,
+    "lat": 38.7113267,
+    "lon": -9.1395142,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Portugália"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459625,
+    "lat": 38.71138,
+    "lon": -9.1394452,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "brazilian;steak_house",
+     "name": "Sabor Gaucho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459627,
+    "lat": 38.7111775,
+    "lon": -9.1393231,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak_house",
+     "name": "Sr. Frango Da Guia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382459628,
+    "lat": 38.711261,
+    "lon": -9.1393534,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Bifanas Vendas Novas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382739551,
+    "lat": 38.7119402,
+    "lon": -9.136791,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local",
+     "name": "Fado & Wine",
+     "website": "https://m.facebook.com/Fado-Wine-1853154474917128/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382739576,
+    "lat": 38.7115137,
+    "lon": -9.1385534,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Loja das Conservas Restaurante"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382743132,
+    "lat": 38.7116024,
+    "lon": -9.1385971,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Dr. Wine"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8382793538,
+    "lat": 38.7120571,
+    "lon": -9.1368237,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna do Lis"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8414007183,
+    "lat": 38.710822,
+    "lon": -9.138273,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "noodle;ramen",
+     "name": "Nono HK"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8414007194,
+    "lat": 38.7108714,
+    "lon": -9.1384286,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna 90"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8414013057,
+    "lat": 38.7112918,
+    "lon": -9.1368762,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Green Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8433020918,
+    "lat": 38.7077638,
+    "lon": -9.1437968,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak_house",
+     "name": "Vincente"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8863491417,
+    "lat": 38.712328,
+    "lon": -9.1423765,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Mini Bar",
+     "website": "https://www.minibar.pt/en/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8951322082,
+    "lat": 38.7090957,
+    "lon": -9.1337461,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Italian Republic"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8951322083,
+    "lat": 38.7092564,
+    "lon": -9.1342672,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fish;portuguese;seafood",
+     "name": "Baixamar",
+     "website": "https://baixamar.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9035699617,
+    "lat": 38.7114722,
+    "lon": -9.1386558,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cataplana LX"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9043426999,
+    "lat": 38.7157733,
+    "lon": -9.1398655,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Taberna"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9212332717,
+    "lat": 38.7124763,
+    "lon": -9.1376169,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Beher"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9214173818,
+    "lat": 38.7094268,
+    "lon": -9.1330696,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Tu e Eu restaurante"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9215095117,
+    "lat": 38.7121735,
+    "lon": -9.1449849,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Cultura Do Hamburger"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9413046417,
+    "lat": 38.7105102,
+    "lon": -9.1464779,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Adamastor"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9413732317,
+    "lat": 38.7129613,
+    "lon": -9.1416072,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Fado Do Carmo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9415406617,
+    "lat": 38.7106636,
+    "lon": -9.1424526,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Horacio Esteves E Justo LDA"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9443176000,
+    "lat": 38.7157511,
+    "lon": -9.1309036,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A Taberna do Mar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9577248010,
+    "lat": 38.7093023,
+    "lon": -9.1345808,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegan": "yes",
+     "name": "Portela"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9586077276,
+    "lat": 38.7144638,
+    "lon": -9.1311806,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Altar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9586091920,
+    "lat": 38.7100201,
+    "lon": -9.134425,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "regional",
+     "name": "Cantinho da sé",
+     "opening_hours": "07:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9586107144,
+    "lat": 38.7148317,
+    "lon": -9.1314762,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Ourives Petisqueira",
+     "opening_hours": "Mo-Sa 18:30-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9586124404,
+    "lat": 38.7091046,
+    "lon": -9.1338995,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "SÁLA de João Sá",
+     "website": "https://restaurantesala.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9622859817,
+    "lat": 38.7089358,
+    "lon": -9.1363022,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast",
+     "name": "Cotidiano",
+     "opening_hours": "Mo-Su 09:00-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9689411023,
+    "lat": 38.7108328,
+    "lon": -9.1434866,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak_house",
+     "name": "O Boteco"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9690127886,
+    "lat": 38.7133511,
+    "lon": -9.1441795,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Valdo Gatti",
+     "website": "https://valdogatti.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9743740217,
+    "lat": 38.7134557,
+    "lon": -9.1416745,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cafe Buenos Aires"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9841398157,
+    "lat": 38.7097517,
+    "lon": -9.1363437,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Queijadas Finas de Sintra"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9927858220,
+    "lat": 38.710567,
+    "lon": -9.1458568,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Petiscaria do Elevador"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10009627750,
+    "lat": 38.712335,
+    "lon": -9.1437785,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Esperança"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10009627751,
+    "lat": 38.7124681,
+    "lon": -9.1433916,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Cantinho da Gávea"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10009627756,
+    "lat": 38.7118948,
+    "lon": -9.1380459,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Al Dante"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10009627759,
+    "lat": 38.7092258,
+    "lon": -9.1341701,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sushi",
+     "name": "Bacalhoeiro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10009627760,
+    "lat": 38.7092111,
+    "lon": -9.134014,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "A Gaiola"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10033229179,
+    "lat": 38.7176589,
+    "lon": -9.1418832,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Leitaria da Anunciada",
+     "opening_hours": "Mo-Su 10:00-22:00",
+     "website": "https://leitariadaanunciada.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10065921517,
+    "lat": 38.7105632,
+    "lon": -9.1350244,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Prado",
+     "website": "https://pradorestaurante.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10130469288,
+    "lat": 38.7127039,
+    "lon": -9.1409842,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Duque"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10130721867,
+    "lat": 38.7129444,
+    "lon": -9.1306924,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Seher Palace"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10137473396,
+    "lat": 38.7193665,
+    "lon": -9.1441605,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Delta The Coffee House Experience",
+     "opening_hours": "Mo-Sa 08:00-22:30; Su 09:00-19:00",
+     "website": "https://deltacoffeehouse.com/avenidadaliberdade/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10158209816,
+    "lat": 38.7070687,
+    "lon": -9.1375529,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Baía do Peixe",
+     "opening_hours": "08:00-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10188104717,
+    "lat": 38.7132516,
+    "lon": -9.1376231,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Figus"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10219860422,
+    "lat": 38.7160867,
+    "lon": -9.132997,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Grill Indiano e Portugues"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10233999457,
+    "lat": 38.7200355,
+    "lon": -9.1350287,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "diet:vegetarian": "yes",
+     "name": "Spicy",
+     "opening_hours": "Mo-Su 10:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10234003247,
+    "lat": 38.7102746,
+    "lon": -9.1378581,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sushi;japanese",
+     "diet:vegetarian": "yes",
+     "name": "Tanuki Sushi Augusta",
+     "opening_hours": "Mo-Su 12:00-00:00",
+     "website": "https://tanukisushi.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10234008251,
+    "lat": 38.7187804,
+    "lon": -9.1350633,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;pakistani",
+     "diet:halal": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Tasty Hut Halal food",
+     "opening_hours": "Mo-Sa 08:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10248845739,
+    "lat": 38.7121059,
+    "lon": -9.1364112,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Oven",
+     "opening_hours": "Mo-Su 12:00-15:00,19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10253819111,
+    "lat": 38.7119206,
+    "lon": -9.1454632,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mexican",
+     "name": "3 Amigos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314946509,
+    "lat": 38.7116159,
+    "lon": -9.1353785,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Madame Bacchus"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947014,
+    "lat": 38.7113011,
+    "lon": -9.1369773,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Mil Sabores",
+     "opening_hours": "Mo-Su 07:30-19:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947015,
+    "lat": 38.7097899,
+    "lon": -9.1405819,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Popular do Capelo",
+     "opening_hours": "Mo-Su 07:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947016,
+    "lat": 38.7136143,
+    "lon": -9.1437909,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Papo Cheio",
+     "opening_hours": "Mo-Su 09:00-15:00, 19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947025,
+    "lat": 38.7202677,
+    "lon": -9.1421185,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "3 amigos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947111,
+    "lat": 38.7074046,
+    "lon": -9.1410113,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;fish",
+     "diet:vegetarian": "yes",
+     "name": "Loja das Conservas",
+     "opening_hours": "Mo-Su 10:00-20:00",
+     "website": "https://lojadasconservas.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947115,
+    "lat": 38.7133696,
+    "lon": -9.144115,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian_pizza",
+     "name": "Valdo Gatti"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947214,
+    "lat": 38.7198629,
+    "lon": -9.1351395,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Ghoroa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10314947215,
+    "lat": 38.7194074,
+    "lon": -9.1432005,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Cantinho de São José"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10589770061,
+    "lat": 38.713375,
+    "lon": -9.1407383,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Adriano",
+     "opening_hours": "Mo-Sa 08:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10589902514,
+    "lat": 38.7098753,
+    "lon": -9.1462185,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "ceviche",
+     "name": "Choclo Ceviche"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10589902515,
+    "lat": 38.7097818,
+    "lon": -9.1461436,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Estação Bica Pizza Pub",
+     "website": "https://estacaobica.negocio.site/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10654567676,
+    "lat": 38.7082007,
+    "lon": -9.1420942,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Português, Chiado",
+     "website": "https://www.facebook.com/LisboaoPortugues/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10700219746,
+    "lat": 38.7081316,
+    "lon": -9.1434411,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese;ramen",
+     "name": "Ajitama",
+     "opening_hours": "Mo-Su 12:00-00:00",
+     "website": "https://www.ajitama.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10815445027,
+    "lat": 38.7120568,
+    "lon": -9.1377277,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Sebastião",
+     "website": "https://www.hoteldabaixa.com/sebastiao-restaurante-bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11011364955,
+    "lat": 38.7129495,
+    "lon": -9.1384766,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fish",
+     "name": "Bastardo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11013405505,
+    "lat": 38.7158266,
+    "lon": -9.1474098,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mexican",
+     "name": "To Santo Lisboa",
+     "website": "https://elsanto.me/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11022909304,
+    "lat": 38.7156263,
+    "lon": -9.1476571,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Malice",
+     "opening_hours": "Mo-Tu,Th-Su 12:00-24:00; We off"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11038263305,
+    "lat": 38.7094756,
+    "lon": -9.1384642,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "name": "Crossroad 10",
+     "opening_hours": "Mo-Fr 12:00-21:30; Sa 12:30-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11043029404,
+    "lat": 38.7096823,
+    "lon": -9.1344338,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "lebanese",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Citron",
+     "opening_hours": "Tu-Sa 12:00-22:30; Su 12:00-16:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11044014680,
+    "lat": 38.7188686,
+    "lon": -9.1369619,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "São Lázaro",
+     "opening_hours": "09:00-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11044014681,
+    "lat": 38.7189219,
+    "lon": -9.1368296,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza;kebab",
+     "diet:vegetarian": "yes",
+     "name": "Jahan Kebab-Pizza"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11044014685,
+    "lat": 38.7192395,
+    "lon": -9.1373158,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Joca"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11050670580,
+    "lat": 38.7165535,
+    "lon": -9.1372807,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop;portuguese",
+     "name": "Mira Castelo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11050670581,
+    "lat": 38.7159704,
+    "lon": -9.1375832,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;nepalese",
+     "diet:vegetarian": "yes",
+     "name": "Catmandoo",
+     "website": "https://catmandoo-restaurant-beer-bar.business.site/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11050670582,
+    "lat": 38.7157532,
+    "lon": -9.1372787,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian;nepalese",
+     "diet:vegetarian": "yes",
+     "name": "Diyalo",
+     "website": "https://www.facebook.com/pg/restaurantediyalo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11050670584,
+    "lat": 38.7155418,
+    "lon": -9.1381112,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "nepalese",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Sherpa Momo",
+     "opening_hours": "12:00-22:00",
+     "website": "https://www.facebook.com/sherpamomo/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11050670585,
+    "lat": 38.7156552,
+    "lon": -9.1381123,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Floresta de Santana"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11050670586,
+    "lat": 38.7155473,
+    "lon": -9.1384625,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "diet:vegetarian": "yes",
+     "name": "Mãe's Kitchen",
+     "opening_hours": "Mo,We-Su 11:00-23:00",
+     "website": "https://www.facebook.com/m-m-bar-and-resturant-201722090332866/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11052610597,
+    "lat": 38.716677,
+    "lon": -9.1440957,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Piazza Sicilia",
+     "opening_hours": "Tu-Su",
+     "website": "https://www.piazzasicilia.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11121859037,
+    "lat": 38.7102622,
+    "lon": -9.1445061,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Solar do Loreto"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11121868258,
+    "lat": 38.7086841,
+    "lon": -9.143803,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Salada de Frutas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11214427232,
+    "lat": 38.71292,
+    "lon": -9.142438,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa dos Pecados",
+     "opening_hours": "Th-Tu 18:00-02:00",
+     "website": "https://www.casadospecados.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11238014837,
+    "lat": 38.7124046,
+    "lon": -9.1414799,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Plant Base",
+     "opening_hours": "Mo-Su 12:30-23:30",
+     "website": "https://plantbase.eatbu.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11238510638,
+    "lat": 38.707433,
+    "lon": -9.142337,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "only",
+     "name": "Kong - Food Made With Compassion",
+     "opening_hours": "Mo-Sa 12:00-23:00",
+     "website": "https://www.kongvegan.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11288404421,
+    "lat": 38.710505,
+    "lon": -9.1343089,
+    "tags": {
+     "amenity": "cafe",
+     "name": "The Folks"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11329687685,
+    "lat": 38.7126544,
+    "lon": -9.1374864,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Espresso Lab"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11360832169,
+    "lat": 38.7133905,
+    "lon": -9.1355867,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "oriental",
+     "name": "Lama Lo",
+     "opening_hours": "Mo-Su 12:00-21:00",
+     "website": "https://lamalo.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11363922469,
+    "lat": 38.7131226,
+    "lon": -9.1451161,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "kebab",
+     "name": "LKS Lisboa Kebab Station",
+     "website": "https://lisbonkebabstation.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11378280270,
+    "lat": 38.7127473,
+    "lon": -9.1433475,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mexican",
+     "name": "Paco Bigotes",
+     "opening_hours": "Mo-Su 12:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11380104969,
+    "lat": 38.7102281,
+    "lon": -9.1400846,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tapas n' Friends"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11436028055,
+    "lat": 38.7116424,
+    "lon": -9.1454966,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "brunch",
+     "name": "Tanoa Café",
+     "opening_hours": "We-Sa 08:00-16:00; Su 08:00-14:00",
+     "website": "https://www.tanoaflavor.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11476909869,
+    "lat": 38.7121534,
+    "lon": -9.1377654,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "local;portuguese;pizza",
+     "name": "Pizzaria Tapas la Casa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11581990548,
+    "lat": 38.709925,
+    "lon": -9.1362061,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Boa Bon",
+     "opening_hours": "Mo-Th 12:00-22:00; Fr-Su 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11600885513,
+    "lat": 38.7119804,
+    "lon": -9.1446269,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Sabor do Bacalhau"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11611845869,
+    "lat": 38.7105577,
+    "lon": -9.1381663,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;seafood",
+     "name": "O Castiço",
+     "opening_hours": "Mo-Su 11:30-22:30",
+     "website": "https://o-castico-restaurant.business.site"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11616234969,
+    "lat": 38.7112447,
+    "lon": -9.1391381,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "brazilian",
+     "name": "Brazilian Concept"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11679140853,
+    "lat": 38.7164345,
+    "lon": -9.1408031,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sandwich",
+     "name": "100 Montaditos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11808325969,
+    "lat": 38.7131917,
+    "lon": -9.1357574,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop;empanada;cocktails",
+     "name": "Union",
+     "opening_hours": "Mo-Su 10:00-23:00",
+     "website": "https://linktr.ee/unionportugal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11835008139,
+    "lat": 38.7120263,
+    "lon": -9.1414971,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian;japanese",
+     "name": "Nood Chiado",
+     "opening_hours": "Mo-Su 12:00-23:00",
+     "website": "https://www.nood.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11848069627,
+    "lat": 38.7134464,
+    "lon": -9.1364539,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Solar da Madalena"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11848069628,
+    "lat": 38.713354,
+    "lon": -9.136574,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Sabores com Prazer"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11848069629,
+    "lat": 38.7133119,
+    "lon": -9.136553,
+    "tags": {
+     "amenity": "pub",
+     "name": "Baleal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11848069630,
+    "lat": 38.7132361,
+    "lon": -9.1365126,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese",
+     "name": "seisan"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11862144999,
+    "lat": 38.7183369,
+    "lon": -9.136759,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Luz do Dia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11866440781,
+    "lat": 38.7101104,
+    "lon": -9.1416294,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "name": "The Green Affair - Chiado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11866440783,
+    "lat": 38.7100607,
+    "lon": -9.1414882,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;traditional",
+     "name": "Belcanto",
+     "opening_hours": "Tu-Sa 12:30-15:00, 19:00-22:00",
+     "website": "https://www.belcanto.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11872136312,
+    "lat": 38.7113407,
+    "lon": -9.1402104,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "SO Coffee Roasters",
+     "website": "https://www.soroasters.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11872205116,
+    "lat": 38.7101849,
+    "lon": -9.1403667,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "organic",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Honest Greens",
+     "website": "https://honestgreens.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11875033989,
+    "lat": 38.7129469,
+    "lon": -9.1367424,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Alho Lisboa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11875033996,
+    "lat": 38.7132371,
+    "lon": -9.1368553,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "in.vulgar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11875094457,
+    "lat": 38.7133396,
+    "lon": -9.137303,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "La Squadra"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11875209588,
+    "lat": 38.7121587,
+    "lon": -9.1366166,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "churrasqueira"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11879406769,
+    "lat": 38.7086751,
+    "lon": -9.1374355,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Fabrica"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11879410169,
+    "lat": 38.7113696,
+    "lon": -9.1365815,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "The Coffee"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11884789653,
+    "lat": 38.7156998,
+    "lon": -9.1404113,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian;pizza;pasta",
+     "diet:vegetarian": "yes",
+     "name": "il Mulino",
+     "opening_hours": "12:00-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11884789654,
+    "lat": 38.7098418,
+    "lon": -9.135961,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Adega Popular 33"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11892421090,
+    "lat": 38.7120445,
+    "lon": -9.1378892,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Cozinha Portuguesa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11892421091,
+    "lat": 38.7119665,
+    "lon": -9.1376925,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Oakberry"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11894244544,
+    "lat": 38.7107993,
+    "lon": -9.1353821,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Copenhagen Coffee Lab"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11894606493,
+    "lat": 38.7102893,
+    "lon": -9.1371887,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Campesina"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11894606494,
+    "lat": 38.7100715,
+    "lon": -9.1369823,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Obrigado Lisboa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11895371698,
+    "lat": 38.7074464,
+    "lon": -9.1431625,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Espada",
+     "website": "https://www.espada.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11895371703,
+    "lat": 38.7078822,
+    "lon": -9.1437073,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Agora"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11910077363,
+    "lat": 38.7112457,
+    "lon": -9.1444382,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Caracol"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12000539069,
+    "lat": 38.7132168,
+    "lon": -9.1368414,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Buga Ramen Rossio",
+     "website": "https://bugaramenlisboa.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12014583421,
+    "lat": 38.71146,
+    "lon": -9.1414997,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Caffé di Marzano Vermuteira",
+     "opening_hours": "Mo-Th,Su 09:00-22:30; Fr-Sa 09:00-23:00",
+     "website": "https://caffedimarzano.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12023188388,
+    "lat": 38.7130115,
+    "lon": -9.1401701,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Rooftop The Art Inn Lisbon",
+     "opening_hours": "18:00-23:00",
+     "website": "https://www.theartinn.com/en/roof-terrace-bar-lisbon"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12029003787,
+    "lat": 38.710166,
+    "lon": -9.1373803,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "portuguese",
+     "name": "Casa Pereira da Conceição",
+     "opening_hours": "Mo-Su 10:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12040754076,
+    "lat": 38.7130783,
+    "lon": -9.1357503,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "tapas",
+     "name": "Catedrais",
+     "opening_hours": "Mo-Su 12:00-01:00",
+     "website": "https://catedraistapasbar.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12055376184,
+    "lat": 38.7113524,
+    "lon": -9.1430555,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tavares",
+     "website": "https://restaurantetavares.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12056197469,
+    "lat": 38.7162087,
+    "lon": -9.134551,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Maria da Mouraria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12076007296,
+    "lat": 38.7105876,
+    "lon": -9.131664,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Brunch & Lunch"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12138604800,
+    "lat": 38.7096841,
+    "lon": -9.1356401,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Hygge House (Baixa)",
+     "opening_hours": "Mo-Su 07:30-17:00",
+     "website": "https://hyggekaffe.pt/en/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12138609103,
+    "lat": 38.7102268,
+    "lon": -9.1359025,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Cópio Pizzeria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12158470701,
+    "lat": 38.7150621,
+    "lon": -9.1395668,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O Ato"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12175404401,
+    "lat": 38.7148387,
+    "lon": -9.1449493,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "the decadente",
+     "website": "https://thedecadente.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12188612279,
+    "lat": 38.7100535,
+    "lon": -9.1389032,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-07-17",
+     "cuisine": "japanese",
+     "name": "Koppu",
+     "opening_hours": "Mo-Su 00:30-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12191298517,
+    "lat": 38.70965,
+    "lon": -9.1423394,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Bao House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12192716379,
+    "lat": 38.7098908,
+    "lon": -9.1388066,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tapas Besos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12230308901,
+    "lat": 38.7095493,
+    "lon": -9.1326234,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian_pizza",
+     "name": "Pizzaiollo",
+     "opening_hours": "Mo-Su 12:00-00:00",
+     "website": "https://fullest.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12244964800,
+    "lat": 38.7138324,
+    "lon": -9.1446754,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante bar tipico o ominhoto"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12250382016,
+    "lat": 38.7094256,
+    "lon": -9.1424361,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Fauna & Flora"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12258412928,
+    "lat": 38.7109061,
+    "lon": -9.1469654,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Breakfast Lovers"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12258423413,
+    "lat": 38.7117417,
+    "lon": -9.1455116,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Última Trinka"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12258431263,
+    "lat": 38.715546,
+    "lon": -9.1462643,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Leonetta"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12258436583,
+    "lat": 38.7156654,
+    "lon": -9.1463739,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2024-10-17",
+     "cuisine": "mexican",
+     "name": "Coyo Taco"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12294353101,
+    "lat": 38.7152411,
+    "lon": -9.1397465,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop;portuguese",
+     "name": "Ponto de Encontro"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12318822381,
+    "lat": 38.7126336,
+    "lon": -9.1430499,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Pizza Hut"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12318822388,
+    "lat": 38.7121483,
+    "lon": -9.1429333,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Carnal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12320495059,
+    "lat": 38.7078609,
+    "lon": -9.1434586,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood",
+     "name": "Peixola"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12320495068,
+    "lat": 38.7094084,
+    "lon": -9.1432598,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese",
+     "name": "Ponja Nikki",
+     "website": "https://montebelohotels.com/montebelo-vista-alegre-lisboa-chiado-hotel/en/hotel/restaurant"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12320495071,
+    "lat": 38.7111383,
+    "lon": -9.1430366,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "bifanas",
+     "name": "Vendas Novas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12347017801,
+    "lat": 38.7163186,
+    "lon": -9.1333807,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Kossie's Cafe",
+     "opening_hours": "Mo-Su 08:30-16:00",
+     "website": "https://www.kossies.cafe/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390460789,
+    "lat": 38.7109521,
+    "lon": -9.1430584,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "o Trevo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390460790,
+    "lat": 38.7111289,
+    "lon": -9.1430424,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Bifanas de vendas novas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390460792,
+    "lat": 38.7115647,
+    "lon": -9.1430391,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "alperce"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390460794,
+    "lat": 38.7117358,
+    "lon": -9.1430495,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "A gruta de Camões"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390484301,
+    "lat": 38.7121235,
+    "lon": -9.1431202,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "traste"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390484302,
+    "lat": 38.7122234,
+    "lon": -9.1431608,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "pizza misura"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390484308,
+    "lat": 38.7114272,
+    "lon": -9.1427914,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Fado in Chiado"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12390484312,
+    "lat": 38.7122432,
+    "lon": -9.1429393,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Arcádia"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12394702618,
+    "lat": 38.7191599,
+    "lon": -9.1431475,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Arco Íris"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12433581904,
+    "lat": 38.7121975,
+    "lon": -9.138797,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "portuguese",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Nat'elier - Pastel de Nata",
+     "opening_hours": "Mo-Su 09:00-22:00",
+     "website": "https://www.natelier.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12453545401,
+    "lat": 38.7142713,
+    "lon": -9.1365041,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Piri-piri"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12480046872,
+    "lat": 38.7111071,
+    "lon": -9.1383647,
+    "tags": {
+     "amenity": "cafe",
+     "name": "The Folks",
+     "opening_hours": "Mo-Th 08:00-17:00; Fr-Su 08:00-19:00",
+     "website": "https://thefolks.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12488750655,
+    "lat": 38.713589,
+    "lon": -9.1437762,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna Minhota"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12524293780,
+    "lat": 38.7129078,
+    "lon": -9.1372957,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese;regional",
+     "name": "Dois Arcos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12589836801,
+    "lat": 38.715245,
+    "lon": -9.1460585,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast",
+     "name": "Kossie's Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12616387401,
+    "lat": 38.7182949,
+    "lon": -9.1423585,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Jesus é Gôes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12633193402,
+    "lat": 38.7191798,
+    "lon": -9.133323,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "A Comida da Paulinha",
+     "opening_hours": "Mo-Fr 12:00-22:00; Sa 19:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12704682010,
+    "lat": 38.7157758,
+    "lon": -9.134555,
+    "tags": {
+     "amenity": "pub",
+     "name": "Wine bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12757285401,
+    "lat": 38.7113894,
+    "lon": -9.1376078,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Kebab & Grill"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12797720901,
+    "lat": 38.7107543,
+    "lon": -9.1390164,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Restaurante Baixa Chiado",
+     "opening_hours": "Mo-Fr 07:00-20:00; Sa 07:00-19:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12828343701,
+    "lat": 38.7150284,
+    "lon": -9.1316675,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "28 Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12873422766,
+    "lat": 38.7150109,
+    "lon": -9.1401396,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "ramen;japanese",
+     "name": "Ramen Chef Rossio",
+     "opening_hours": "Mo-Su 12:00-23:30",
+     "website": "https://ramenchef.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12978848292,
+    "lat": 38.713036,
+    "lon": -9.1396636,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Los Chanetes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12996232997,
+    "lat": 38.7127631,
+    "lon": -9.1384038,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Godfather"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13000219102,
+    "lat": 38.7128017,
+    "lon": -9.1379679,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "O rei de bacalhau"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13004244539,
+    "lat": 38.7114855,
+    "lon": -9.1375048,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Swaagat"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13004244540,
+    "lat": 38.7113386,
+    "lon": -9.1374474,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Near Me Vela Branca"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13004244550,
+    "lat": 38.7117416,
+    "lon": -9.1375535,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Vincenzo's"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13004827105,
+    "lat": 38.7106312,
+    "lon": -9.1371715,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "O Portas",
+     "opening_hours": "Mo-Sa 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13014477320,
+    "lat": 38.7102117,
+    "lon": -9.1319215,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "cinque"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13017038919,
+    "lat": 38.7135848,
+    "lon": -9.1305633,
+    "tags": {
+     "amenity": "cafe",
+     "name": "The Folks"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13018805611,
+    "lat": 38.7094623,
+    "lon": -9.1326266,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "breakfast",
+     "name": "Breakfast Lovers Alfama",
+     "opening_hours": "Mo-Su 08:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13021802058,
+    "lat": 38.7144344,
+    "lon": -9.1385757,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Capítulo Restaurant & Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13066457686,
+    "lat": 38.7157465,
+    "lon": -9.1309358,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "fish",
+     "name": "Garum Fish & Wine Bar",
+     "opening_hours": "Tu-Sa 19:00-23:00",
+     "website": "https://www.instagram.com/garumlisboa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13085200901,
+    "lat": 38.7106867,
+    "lon": -9.1311574,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Taberna do Castelo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13096995601,
+    "lat": 38.7167301,
+    "lon": -9.1460275,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Pastaria - Principe Real",
+     "website": "https://www.pastaria-restaurants.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13131066118,
+    "lat": 38.715237,
+    "lon": -9.1358488,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "nepalese;korean",
+     "name": "Pasa Table BBQ",
+     "opening_hours": "Mo-Su 13:00-24:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13184668744,
+    "lat": 38.7210069,
+    "lon": -9.1382475,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Josefino Pizza"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13298640903,
+    "lat": 38.7149746,
+    "lon": -9.140101,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "korean;barbecue",
+     "name": "Han Table Barbecue - Rossio",
+     "opening_hours": "Mo-Su 12:00-15:00, 19:00-23:00",
+     "website": "https://www.station8.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13304368346,
+    "lat": 38.7095354,
+    "lon": -9.13607,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "noodle;chinese",
+     "diet:vegetarian": "yes",
+     "name": "Yuki Ramen",
+     "opening_hours": "Mo-Su 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13323733069,
+    "lat": 38.7170536,
+    "lon": -9.1334909,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "breakfast",
+     "name": "Breakfast Lovers Graça"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13343189801,
+    "lat": 38.7114233,
+    "lon": -9.1437752,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Antonia Petiscos Portuguese",
+     "opening_hours": "Mo-Su 12:00-00:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13411133501,
+    "lat": 38.7118815,
+    "lon": -9.1445959,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Bites Tapas and Wine"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13439821065,
+    "lat": 38.7103728,
+    "lon": -9.1431296,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Pastelaria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13439821070,
+    "lat": 38.7092661,
+    "lon": -9.1434971,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegetarian": "yes",
+     "name": "Das Flores",
+     "opening_hours": "Mo-Fr 08:00-15:30; Sa 12:00-15:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13533913523,
+    "lat": 38.7162068,
+    "lon": -9.1402628,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Arte de Brunch"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13674514505,
+    "lat": 38.7106316,
+    "lon": -9.1389604,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-07-17",
+     "cuisine": "pizza",
+     "diet:vegetarian": "only",
+     "name": "Sabores do Metro",
+     "opening_hours": "Mo-Th 08:00-21:30; Fr-Su 08:00-23:50"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13689129601,
+    "lat": 38.7142791,
+    "lon": -9.1460328,
+    "tags": {
+     "amenity": "pub",
+     "name": "XXL Lisbon Club"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13689250901,
+    "lat": 38.7121532,
+    "lon": -9.1445163,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Manny's place"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13694181601,
+    "lat": 38.7130855,
+    "lon": -9.1454806,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Rua da Rosa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13701110538,
+    "lat": 38.7098053,
+    "lon": -9.1354932,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "ramen",
+     "name": "Shifu",
+     "opening_hours": "12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13707763658,
+    "lat": 38.7092534,
+    "lon": -9.1324197,
+    "tags": {
+     "amenity": "cafe",
+     "name": "A Bica Dos Bicos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13791559701,
+    "lat": 38.7119227,
+    "lon": -9.1363556,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Taberna da Baixa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13825593802,
+    "lat": 38.7113835,
+    "lon": -9.1444345,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Tasca do Manel"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13870443156,
+    "lat": 38.7109727,
+    "lon": -9.1433994,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tasca Lisboeta",
+     "opening_hours": "Th-Mo 12:00-15:00,18:00-22:00; Tu,We off"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13911854889,
+    "lat": 38.7101941,
+    "lon": -9.1340017,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Pão Santo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13931681699,
+    "lat": 38.7074846,
+    "lon": -9.141193,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Clube do Bacalhau"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13952452401,
+    "lat": 38.7144268,
+    "lon": -9.1453702,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante O Avião",
+     "opening_hours": "Mo-Su 09:00-23:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13953447074,
+    "lat": 38.7136791,
+    "lon": -9.1400768,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegetarian": "yes",
+     "name": "Painel da Baixa",
+     "opening_hours": "Mo-Su 07:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13969185402,
+    "lat": 38.7145716,
+    "lon": -9.1458225,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Cantinho da Rosa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13971053001,
+    "lat": 38.7121254,
+    "lon": -9.1445283,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "A Baiura"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14028900357,
+    "lat": 38.7150491,
+    "lon": -9.1401726,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "bubble_tea;tea;juice",
+     "name": "BobaFu",
+     "opening_hours": "Mo-Su 12:00-22:00",
+     "website": "https://www.station8.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14046388401,
+    "lat": 38.7095152,
+    "lon": -9.1344191,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Com certeza!",
+     "opening_hours": "Tu-Sa 12:30-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14047305402,
+    "lat": 38.7138453,
+    "lon": -9.1354026,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-07-25",
+     "cuisine": "oriental;thai",
+     "name": "Silom 34",
+     "opening_hours": "Tu-Su 11:00-15:00, 18:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14143368301,
+    "lat": 38.709212,
+    "lon": -9.1340124,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-09-03",
+     "cuisine": "portuguese",
+     "name": "A Gaúcha",
+     "opening_hours": "Th-Su 12:00-11:00; Mo-We 12:00-22:30",
+     "website": "https://agaucha.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14144299403,
+    "lat": 38.7116849,
+    "lon": -9.1367051,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-09-03",
+     "cuisine": "breakfast;coffee_shop",
+     "name": "Inception Specialty Coffee & Specialty Brunch",
+     "opening_hours": "We-Su 09:00-19:00; Mo-Tu 09:00-18:00",
+     "website": "https://inceptionworld.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14144743501,
+    "lat": 38.7094046,
+    "lon": -9.1461462,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-09-03",
+     "cuisine": "breakfast;coffee_shop",
+     "name": "Flat Cafè",
+     "opening_hours": "Mo, We-Fr 09:00-17:30; Tu 09:00-17:00; Sa-Su 09:00-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14191623954,
+    "lat": 38.7113669,
+    "lon": -9.1313618,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Manny's Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14242968301,
+    "lat": 38.7102926,
+    "lon": -9.1347379,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "honest greens"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14287338675,
+    "lat": 38.7079682,
+    "lon": -9.1437204,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Daily Dose"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14297300738,
+    "lat": 38.7115359,
+    "lon": -9.1354787,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "tapas;regional",
+     "diet:vegetarian": "yes",
+     "name": "Tapas n’ Friends",
+     "website": "https://www.fullest.pt/espacos/tapas-n-friends-largo-do-caldas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14313578045,
+    "lat": 38.713206,
+    "lon": -9.1442125,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Tapa Bucho",
+     "opening_hours": "Mo-Sa 19:00-00:00",
+     "website": "https://www.facebook.com/Tapabucho"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14324232748,
+    "lat": 38.7194516,
+    "lon": -9.137693,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza;pasta;burger;italian;noodle;wings;fries;sandwich;chicken;breakfast;fish_and_chips;dessert;portuguese;massas",
+     "name": "La Fuoco Italiano Pizza & Pasta"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14324291198,
+    "lat": 38.7157349,
+    "lon": -9.1325241,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza;pasta;burger;massa;chicken;italian;noodle;breakfast;dessert;portuguese;sandwich;fries;wings;salad;fish;drinks",
+     "name": "La Fuoco Italiano 2"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14334616553,
+    "lat": 38.7107312,
+    "lon": -9.1353313,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Pizzeria Roma Bella"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14355526815,
+    "lat": 38.7175563,
+    "lon": -9.1367114,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Hachiko Ramen by Honda"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14365792402,
+    "lat": 38.7087788,
+    "lon": -9.1374936,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Luzzi Restaurantes & Terrace",
+     "opening_hours": "Tu-Sa 17:00-00:00; Su 12:30-18:00",
+     "website": "http://luzzlisbon.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14366783201,
+    "lat": 38.719949,
+    "lon": -9.1354001,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "KungFu Niuniu",
+     "opening_hours": "Mo-Su 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14443494751,
+    "lat": 38.7120297,
+    "lon": -9.14729,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Brasuca"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96306192,
+    "center": {
+     "lat": 38.7112855,
+     "lon": -9.1344893
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Flor de São Mamede"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96321701,
+    "center": {
+     "lat": 38.7103903,
+     "lon": -9.1401359
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Fabulas",
+     "website": "http://www.fabulas.pt/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494510,
+    "center": {
+     "lat": 38.714984,
+     "lon": -9.1447832
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Insólito restaurante e bar"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96595182,
+    "center": {
+     "lat": 38.7094493,
+     "lon": -9.1321941
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Restaurante Caso Sério"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97475336,
+    "center": {
+     "lat": 38.7122032,
+     "lon": -9.1385949
+    },
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Starbucks",
+     "opening_hours": "Mo-Su 08:00-20:00",
+     "website": "https://www.starbucks.pt/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98618222,
+    "center": {
+     "lat": 38.7106249,
+     "lon": -9.1314434
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "name": "Pizzaria Maledetta"
+    }
+   },
+   {
+    "type": "way",
+    "id": 238477666,
+    "center": {
+     "lat": 38.7178567,
+     "lon": -9.1321283
+    },
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Quiosque do Jardim da Cerca da Graça"
+    }
+   },
+   {
+    "type": "way",
+    "id": 244814725,
+    "center": {
+     "lat": 38.7136492,
+     "lon": -9.1305456
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "name": "Frei Papinhas"
+    }
+   },
+   {
+    "type": "way",
+    "id": 327874288,
+    "center": {
+     "lat": 38.7146297,
+     "lon": -9.1314274
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "name": "Restaurante Santo André"
+    }
+   },
+   {
+    "type": "way",
+    "id": 483468703,
+    "center": {
+     "lat": 38.7156613,
+     "lon": -9.137122
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Restaurante Aagan",
+     "website": "https://aagan.pt/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 565877633,
+    "center": {
+     "lat": 38.7162371,
+     "lon": -9.147881
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Quiosque Príncipe Real",
+     "opening_hours": "07:00-21:00"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585946062,
+    "center": {
+     "lat": 38.7178484,
+     "lon": -9.1449588
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Quiosque Alegria"
+    }
+   },
+   {
+    "type": "way",
+    "id": 681518140,
+    "center": {
+     "lat": 38.7132052,
+     "lon": -9.1432145
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Carioca"
+    }
+   },
+   {
+    "type": "way",
+    "id": 717797505,
+    "center": {
+     "lat": 38.7105165,
+     "lon": -9.143651
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Quiosque Lisboa"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1185406284,
+    "center": {
+     "lat": 38.7125333,
+     "lon": -9.1391349
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Casa Chineza"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1415310185,
+    "center": {
+     "lat": 38.7096648,
+     "lon": -9.1336716
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Quiosque Lisboa"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1419068534,
+    "center": {
+     "lat": 38.7170158,
+     "lon": -9.1424014
+    },
+    "tags": {
+     "amenity": "cafe",
+     "name": "Banana Café N.º 5"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1419068535,
+    "center": {
+     "lat": 38.7167188,
+     "lon": -9.142957
+    },
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "thai",
+     "diet:vegetarian": "yes",
+     "name": "Quiosque Bambu"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1419068550,
+    "center": {
+     "lat": 38.7183591,
+     "lon": -9.1435729
+    },
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegan": "no",
+     "diet:vegetarian": "yes",
+     "name": "O Melhor Bolo de Chocolate do Mundo",
+     "opening_hours": "Mo-Su 10:00-02:00"
+    }
+   }
+  ]
+ }
+}
