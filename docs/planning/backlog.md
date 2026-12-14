@@ -18,22 +18,33 @@ The repository held documents and their checks only until the design was approve
 
 The build order is approved ([01 §4](../product/01-research-and-direction.md#4-build-order), 20 Nov 2026). Each step is a milestone named "Build N: …" and ends with a gate. Issues for each step's own work are opened when its plan is written.
 
-Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is merged apart from #304 `[156]`; #334 `[169]` is built (PR open), then #304. Batch G (the redesign, [2026-12-13-batch-g-redesign.md](../superpowers/plans/2026-12-13-batch-g-redesign.md)) follows once the owner answers its questions.
+**Batch H** ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md), agreed 14 Dec 2026) builds everything below that names it: #334 and #304, the noticed issues, batch G's nine PRs and Pages 4 to 6, in two lanes. Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is merged apart from #304 `[156]`. Batch G's questions were answered on 14 Dec 2026 ([2026-12-13-batch-g-redesign.md](../superpowers/plans/2026-12-13-batch-g-redesign.md)).
 
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|
-| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | PR open (batch H, slot 2); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
+| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | PR open (#348); batch H, slot 2 first ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
 | 179 | #345 | A fresh worktree has no dependencies: `make check-fast` fails until `make install` runs | Build 3 | `noticed` while building #334 |
 | 180 | #346 | A symlinked `backend/.venv` shows as untracked | Build 3 | `noticed` while building #334 |
 | 181 | #347 | `test_exit_codes` prints stray `x` lines in the tools test output | Build 3 | `noticed` while building #334 |
-| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
-| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | `noticed` in #305's build |
-| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | `noticed` in #305's review |
-| 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | `noticed` in #305's review; fix at the next place refresh |
-| 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | `noticed` in #290's review; needs a screen reader check |
-| 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | `noticed` in #311's review |
-| 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | `noticed` in #271's review |
-| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | `noticed` in #271's review |
+| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1 |
+| 174 | #302 | Page 2 redesign: the working trip (closed by G2d; scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
+| 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1 |
+| 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026 |
+| 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1 |
+| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
+| 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; P5a waits for the owner to name the illustrations' tool and terms |
+| 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6c waits for the owner's Ticketmaster key after P6b |
+| 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |
+| 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | Batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |
+| 170 | #336 | Before going public: every promise on the welcome card and every Explore link works | Build 7 | The owner's batch G answers to Q6 and N2, 14 Dec 2026 |
+| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
+| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | Batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
+| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | Batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
+| 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | Batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
+| 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); the owner checks with VoiceOver before merge; was: `noticed` in #290's review; needs a screen reader check |
+| 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | Batch H: rides in #309's PR; was: `noticed` in #311's review |
+| 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | Batch H, slot 2 (noticed plan, H5; every template test, owner 14 Dec 2026); was: `noticed` in #271's review |
+| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | Batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
 | 20 | #35 | Mood scenes for the welcome and How Layover works pages | Build 7 | Waits for the owner's images |
 | 24 | #41 | How Layover works board leaves out Nuitee Connect | Build 6 | `noticed` in the Design gate audit |
 | 34 | #56 | Remove the minimatch override once typescript-eslint uses minimatch 11 | Build 3 | `noticed` in PR A's final review |
@@ -66,11 +77,11 @@ Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
-| 92 | #166 | Build the map-first trip layout in the website (1280 px panel, sheet, fact rows) | Build 3 | `noticed` in #165's review; found by the step 2 gate's review (no milestone before); with #93; PR C (#156, merged in #187) kept the old layout for it |
-| 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register) |
+| 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a and G2b |
+| 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register); batch H, slot 1: batch G's G2a |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
-| 131 | #241 | Map marks: the flight arc and plane, Compare arcs, numbered day routes, "Not on the map" lines | Build 3 | Batch C, ticket C3; after #166 |
-| 132 | #242 | Fact rows: restyle five fact widgets as rows in the trip panel | Build 3 | Batch C, ticket C4; split out of #166 (owner, 9 Dec 2026) |
+| 131 | #241 | Map marks: the flight arc and plane, Compare arcs, numbered day routes, "Not on the map" lines | Build 3 | Batch H, slot 1: batch G's G2d |
+| 132 | #242 | Fact rows: restyle the fact widgets as rows in the trip panel | Build 3 | Batch H, slot 1: batch G's G2c |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
