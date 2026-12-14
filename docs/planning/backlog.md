@@ -18,7 +18,7 @@ The repository held documents and their checks only until the design was approve
 
 The build order is approved ([01 §4](../product/01-research-and-direction.md#4-build-order), 20 Nov 2026). Each step is a milestone named "Build N: …" and ends with a gate. Issues for each step's own work are opened when its plan is written.
 
-Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is merged apart from #304 `[156]`; #334 `[169]` comes first next session, then #304. Batch G (the redesign, [2026-12-13-batch-g-redesign.md](../superpowers/plans/2026-12-13-batch-g-redesign.md)) follows once the owner answers its questions.
+Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is merged apart from #304 `[156]`; #334 `[169]` comes first next session, then #304. Batch G (the redesign, [2026-12-13-batch-g-redesign.md](../superpowers/plans/2026-12-13-batch-g-redesign.md)) follows; the owner answered its questions on 14 Dec 2026 and Page 1 PR 1 (#297, refs it) is open for review.
 
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|

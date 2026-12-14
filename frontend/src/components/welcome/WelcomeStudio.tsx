@@ -159,8 +159,11 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
               busy={chat.busy}
               inputRef={chat.composerRef}
             />
-            <p className="text-text-secondary flex items-center justify-center gap-2 text-center text-sm">
-              <span aria-hidden="true" className="bg-highlight size-2 shrink-0 rounded-full" />
+            <p className="text-text-secondary text-center text-sm">
+              <span
+                aria-hidden="true"
+                className="bg-highlight mr-2 inline-block size-2 rounded-full align-middle"
+              />
               Every figure shows its source and age · No account needed
             </p>
           </div>

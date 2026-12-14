@@ -82,6 +82,9 @@ export function BaseMap({
           container: element,
         });
         if (label) map.getCanvas().setAttribute("aria-label", label);
+        // A fixed map that only decorates is hidden from assistive technology, but only its
+        // drawing: MapLibre's credit sits beside it in the same box, and its links must stay readable.
+        if (decorative) map.getCanvasContainer().setAttribute("aria-hidden", "true");
         const loaded = map;
         loaded.on("load", () => {
           hideLayers(loaded, HIDDEN_LIBERTY_LAYERS);
@@ -102,12 +105,12 @@ export function BaseMap({
       stop?.();
       map?.remove();
     };
-  }, [label]);
+  }, [label, decorative]);
 
   return (
     <div className={`relative ${className}`} data-credit-at={creditAt}>
       {/* Only the drawing is hidden when the map is decorative; the credit and the failure message stay readable. */}
-      <div aria-hidden={decorative ? "true" : undefined} className="absolute inset-0">
+      <div className="absolute inset-0">
         {/* MapLibre sets this element to position: relative, so it fills its own wrapper by size. */}
         <div ref={container} className="size-full" />
       </div>

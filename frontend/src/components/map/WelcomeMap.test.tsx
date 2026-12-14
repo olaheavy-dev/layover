@@ -38,6 +38,9 @@ class FakeMap {
   getCanvas() {
     return this.canvas;
   }
+  getCanvasContainer() {
+    return this.options.container as HTMLElement;
+  }
   getLayer(id: string) {
     return this.layers.has(id) ? { id } : undefined;
   }
