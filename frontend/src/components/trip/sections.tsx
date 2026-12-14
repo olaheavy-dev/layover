@@ -1,9 +1,11 @@
 import type { SectionId } from "@/components/layout/SectionIndex";
 import type { Trip } from "@/lib/samples";
 
-// The place's facts, in the order of the information architecture ("Working trip", item 3): cost
-// and fares first because the brief has a budget, then FCDO advice because it can stop a trip.
-const PLACE_ORDER = [
+// The place's fact cards, in the order of the information architecture ("Working trip", item 3):
+// cost and fares first because the brief has a budget, then FCDO advice because it can stop a trip.
+// The intro is the hero above them and the map's places are a list below them, so neither is a card
+// here (Page 2 review; owner's answer to N1, P2).
+export const PLACE_ORDER = [
   "fare_card",
   "cost_estimate",
   "advice_card",
@@ -11,19 +13,53 @@ const PLACE_ORDER = [
   "money",
   "sea_conditions",
   "daylight",
-  "place_intro",
-  "map",
   "public_holidays",
   "time_difference",
 ];
 
-export function placeWidgetsInOrder(trip: Trip): Trip["place_widgets"] {
+// The shared trip still draws the intro and the map as cards, where they have always been, until
+// its own redesign (Page 3).
+const SHARED_ORDER = [
+  ...PLACE_ORDER.slice(0, PLACE_ORDER.indexOf("public_holidays")),
+  "place_intro",
+  "map",
+  ...PLACE_ORDER.slice(PLACE_ORDER.indexOf("public_holidays")),
+];
+
+function sortedBy(order: string[], widgets: Trip["place_widgets"]): Trip["place_widgets"] {
   const rank = (kind: string) => {
-    const at = PLACE_ORDER.indexOf(kind);
-    return at === -1 ? PLACE_ORDER.length : at;
+    const at = order.indexOf(kind);
+    return at === -1 ? order.length : at;
   };
   // Sorting keeps the sample's own order for kinds with the same rank.
-  return [...trip.place_widgets].sort((a, b) => rank(a.kind) - rank(b.kind));
+  return [...widgets].sort((a, b) => rank(a.kind) - rank(b.kind));
+}
+
+export function placeWidgetsInOrder(trip: Trip): Trip["place_widgets"] {
+  return sortedBy(SHARED_ORDER, trip.place_widgets);
+}
+
+type PlaceWidget = Trip["place_widgets"][number];
+
+/**
+ * What the trip panel's place section is made of: the intro (the hero), the fact cards in order,
+ * and the map widget (shown as its places list). `null` when the trip has none.
+ */
+export function placeParts(trip: Pick<Trip, "place_widgets">): {
+  intro: Extract<PlaceWidget, { kind: "place_intro" }> | null;
+  cards: PlaceWidget[];
+  map: Extract<PlaceWidget, { kind: "map" }> | null;
+} {
+  const intro = trip.place_widgets.find((widget) => widget.kind === "place_intro");
+  const map = trip.place_widgets.find((widget) => widget.kind === "map");
+  const cards = trip.place_widgets.filter(
+    (widget) => widget.kind !== "place_intro" && widget.kind !== "map",
+  );
+  return {
+    intro: intro?.kind === "place_intro" ? intro : null,
+    cards: sortedBy(PLACE_ORDER, cards),
+    map: map?.kind === "map" ? map : null,
+  };
 }
 
 // A shared trip shows the stay only once the traveller has decided: chosen a hotel or skipped it.
