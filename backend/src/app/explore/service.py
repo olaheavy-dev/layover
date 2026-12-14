@@ -1,7 +1,8 @@
 """Explore: what is in one place for one date range (issue #326, P6a).
 
 Dining and sights each go through the cache (`app.explore.cache`) and the Overpass calls run one
-after the other, never together (the Overpass row's terms in docs/references/data-sources.md). A
+after the other, and one at a time per server process across requests (the Overpass row in
+docs/references/data-sources.md). A
 source that fails, or is over the day's cap, leaves the others as they are: its section is the
 error state with an Unavailable label, never an empty list (decision 0011, rule 4). A place with
 no map position makes no outside call at all. Events are not offered yet (P6c).
@@ -79,7 +80,8 @@ async def explore(
     async def fetch_sights() -> SightsResult:
         return await sights.sights_for(place.name, position, place.qid, place.name, client=client)
 
-    # One at a time: the Overpass terms ask for no parallel calls.
+    # In series here, and one at a time per server process across requests (the slot in
+    # osm_dining.overpass_slot): Private.coffee asks for no more than ten at a time.
     dining_result = await cache.through(
         OVERPASS, f"dining:{place.slug}", DiningResult, fetch_dining, capped=True
     )

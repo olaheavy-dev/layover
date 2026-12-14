@@ -27,6 +27,7 @@ from app.sources.osm_dining import (
     USER_AGENT,
     distance_metres,
     element_position,
+    overpass_slot,
     text_tag,
 )
 
@@ -122,12 +123,13 @@ async def sights_near(position: GeoPoint, *, client: httpx.AsyncClient) -> list[
     retry) or an answer it cannot read.
     """
     try:
-        answer = await client.post(
-            OVERPASS_URL,
-            data={"data": build_query(position)},
-            headers={"User-Agent": USER_AGENT},
-            timeout=TIMEOUT_SECONDS,
-        )
+        async with overpass_slot():
+            answer = await client.post(
+                OVERPASS_URL,
+                data={"data": build_query(position)},
+                headers={"User-Agent": USER_AGENT},
+                timeout=TIMEOUT_SECONDS,
+            )
         if answer.status_code != 200:
             raise SourceFailed(f"http {answer.status_code}")
         return _read(answer.json(), position)

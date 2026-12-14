@@ -70,8 +70,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # (app/tools/search_query.py).
     search_query.warm()
     explore_places.warm()
-    # One client for Explore's outside sources (Overpass, Wikivoyage): they are asked one at a time,
-    # with a User-Agent that names the project. Looked up per request, so tests can swap it.
+    # One client for Explore's outside sources (Overpass, Wikivoyage). Overpass calls go one at a
+    # time per server process (a slot in app/sources/osm_dining.py), each with a User-Agent that
+    # names the project. Looked up per request, so tests can swap it.
     app.state.explore_client = httpx.AsyncClient()
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,

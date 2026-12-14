@@ -12,7 +12,9 @@ failure, because a chat turn cannot wait.
 
 from __future__ import annotations
 
+import asyncio
 import math
+import weakref
 from datetime import date
 from typing import Any, Literal, get_args
 
@@ -36,6 +38,22 @@ USER_AGENT = "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
 TIMEOUT_SECONDS = 25
 RADIUS_METRES = 800
 MAX_VENUES = 20
+
+
+# Private.coffee asks for no more than ten calls at a time; Layover makes one at a time per
+# server process (one slot per event loop, which in production is one). Several server processes
+# each have their own slot, so the figure across a deployment is one per process.
+_SLOTS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def overpass_slot() -> asyncio.Semaphore:
+    """The one slot every Overpass call in this process waits for (dining and sights alike)."""
+    loop = asyncio.get_running_loop()
+    if loop not in _SLOTS:
+        _SLOTS[loop] = asyncio.Semaphore(1)
+    return _SLOTS[loop]
 
 
 def build_query(position: GeoPoint) -> str:
@@ -156,12 +174,13 @@ async def venues_near(position: GeoPoint, *, client: httpx.AsyncClient) -> list[
     retry) or an answer it cannot read.
     """
     try:
-        answer = await client.post(
-            OVERPASS_URL,
-            data={"data": build_query(position)},
-            headers={"User-Agent": USER_AGENT},
-            timeout=TIMEOUT_SECONDS,
-        )
+        async with overpass_slot():
+            answer = await client.post(
+                OVERPASS_URL,
+                data={"data": build_query(position)},
+                headers={"User-Agent": USER_AGENT},
+                timeout=TIMEOUT_SECONDS,
+            )
         if answer.status_code != 200:
             raise SourceFailed(f"http {answer.status_code}")
         return _read(answer.json(), position)

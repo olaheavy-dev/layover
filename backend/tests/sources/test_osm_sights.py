@@ -178,6 +178,36 @@ async def test_the_request_is_one_post_with_a_user_agent() -> None:
     assert str(seen[0].url) == osm_dining.OVERPASS_URL
 
 
+@pytest.mark.anyio
+async def test_overpass_calls_never_overlap_in_one_process() -> None:
+    """Two requests at once (dining and sights, or two visitors) make their Overpass calls one at
+    a time: the host asks for no parallel calls. Working: each fake answer waits 20 ms and records
+    how many calls are in flight; with the process-wide slot the most ever in flight is 1, and
+    all four calls still finish (nothing is dropped)."""
+    import asyncio
+
+    in_flight = 0
+    most = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, most
+        in_flight += 1
+        most = max(most, in_flight)
+        await asyncio.sleep(0.02)
+        in_flight -= 1
+        return httpx.Response(200, json={"elements": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        done = await asyncio.gather(
+            osm_sights.sights_near(YORK, client=client),
+            osm_dining.venues_near(YORK, client=client),
+            osm_sights.sights_near(LISBON, client=client),
+            osm_dining.venues_near(LISBON, client=client),
+        )
+    assert done == [[], [], [], []]
+    assert most == 1
+
+
 @needs_recordings
 def test_the_recordings_have_their_date_and_source() -> None:
     for name, _ in RECORDINGS:
