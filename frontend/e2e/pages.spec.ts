@@ -40,6 +40,28 @@ function screenshotName(path: string) {
   return path === "/" ? "home" : path.slice(1).replaceAll("/", "-");
 }
 
+// The marks the map draws from the contract's own positions (G2d): MapLibre's layers are read back
+// from the map (`data-mark-layers`), the markers are in the page, and all are hidden from assistive
+// technology (the panel gives the same facts as text, and its own axe check is the test above).
+test("the sample trip draws its arc and day routes", async ({ page }) => {
+  await page.goto("/trip/sample-lisbon");
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
+  await expect(page.locator("[data-mark-layers]")).toHaveAttribute(
+    "data-mark-layers",
+    /layover-arcs-solid layover-arcs-faint layover-arcs-dashed layover-routes-line/,
+  );
+  // Source: schemas/samples/trip/sample-lisbon.json: Valencia and Valletta are the compared places
+  // that are not chosen, and Days 1 and 2 have two positioned stops each.
+  await expect(page.locator("[data-mark='plane']")).toHaveCount(1);
+  await expect(page.locator("[data-mark='compare']")).toHaveCount(2);
+  await expect(page.locator("[data-mark='stop']")).toHaveCount(4);
+  await expect(page.locator("[data-map-caption]")).toHaveText(
+    "Arc is a symbol, not the flight path · Order of stops, not a walking route",
+  );
+  const shown = await page.locator("[data-mark]:not([aria-hidden='true'])").count();
+  expect(shown).toBe(0);
+});
+
 for (const path of PAGES) {
   test(`${path} is accessible and runs within its CSP`, async ({ page }) => {
     // The gallery renders every widget state, so axe takes close to the 30 s limit even alone

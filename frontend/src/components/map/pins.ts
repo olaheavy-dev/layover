@@ -1,8 +1,16 @@
 import type { Trip } from "@/lib/samples";
 
+// The parts of a trip the map reads. The comparison, the chosen place and the days are optional,
+// so a page that has only the map widget (a working trip so far) still gives a map.
+export type MapTrip = Pick<Trip, "place_widgets"> &
+  Partial<Pick<Trip, "comparison" | "chosen_place" | "days">>;
+
+// `centre`, `hotel` and `stop` are the pins of the `map` widget. `airport`, `compare` and `day` are
+// the ends of the flight arcs, the compared places and the days' stops: they are never drawn as
+// these pins (the marks draw them), but the camera frames them so the marks are in view.
 export type Pin = {
   id: string;
-  kind: "centre" | "hotel" | "stop";
+  kind: "centre" | "hotel" | "stop" | "airport" | "compare" | "day";
   name: string;
   lat: number;
   lon: number;

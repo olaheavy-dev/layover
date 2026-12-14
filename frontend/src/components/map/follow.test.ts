@@ -44,6 +44,64 @@ describe("followTarget", () => {
   });
 });
 
+describe("followTarget with marks", () => {
+  const route = (to: [number, number]) => ({
+    origin: { iata: "MAN", name: "Manchester Airport", position: { lat: 53.3494, lon: -2.2795 } },
+    destination: { iata: "LIS", name: "Lisbon Airport", position: { lat: to[0], lon: to[1] } },
+  });
+  const withMarks = {
+    ...trip,
+    chosen_place: "Lisbon",
+    comparison: {
+      cards: [
+        {
+          place: "Lisbon",
+          position: { lat: 38.708, lon: -9.139 },
+          route: route([38.7813, -9.1359]),
+        },
+        {
+          place: "Valencia",
+          position: { lat: 39.47, lon: -0.376 },
+          route: route([39.4893, -0.4816]),
+        },
+      ],
+    },
+    days: [
+      {
+        day_number: 1,
+        stops: [
+          { name: "Castelo", position: { lat: 38.71389, lon: -9.13333 } },
+          { name: "Walk", kind: "walk" },
+        ],
+      },
+    ],
+  } as unknown as Parameters<typeof followTarget>[1];
+
+  it("the place frames the place and the ends of its own arc, so the arc is in view", () => {
+    expect(names(followTarget("place", withMarks))).toEqual([
+      "Lisbon centre",
+      "From Lisbon",
+      "To Lisbon",
+    ]);
+  });
+
+  it("compare frames the compared places and every arc", () => {
+    const framed = names(followTarget("compare", withMarks));
+    expect(framed).toContain("Lisbon");
+    expect(framed).toContain("Valencia");
+    expect(framed).toContain("To Valencia");
+  });
+
+  it("days frames the days' pinned stops, and falls back to every pin with none", () => {
+    expect(names(followTarget("days", withMarks))).toEqual(["Castelo"]);
+    expect(names(followTarget("days", trip))).toEqual([
+      "Lisbon centre",
+      "Sample Hotel Alfama",
+      "Time Out Market",
+    ]);
+  });
+});
+
 describe("shouldFollow and stepFollow", () => {
   it("follows a scroll and a selection, and ignores new content", () => {
     expect(shouldFollow("scroll")).toBe(true);

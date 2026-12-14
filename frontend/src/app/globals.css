@@ -102,6 +102,21 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/*
+ * The captions that keep the marks honest ("Arc is a symbol, not the flight path", "Order of stops,
+ * not a walking route"), a MapLibre control in the bottom right. MapLibre puts a bottom control
+ * above the ones already there, so it sits just over the credit and follows it above the sheet.
+ */
+.maplibregl-map .maplibregl-ctrl[data-map-caption] {
+  margin: 0 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-full);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-xs);
+}
 /* A map with a card over its bottom edge (the phone preview) puts the credit at the top. */
 [data-credit-at="top"] .maplibregl-ctrl-bottom-right {
   top: 0;

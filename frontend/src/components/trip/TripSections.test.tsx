@@ -165,4 +165,53 @@ describe("TripSections, cards that stay cards", () => {
     expect(facts.querySelector("[data-fact-row]")).not.toBeNull();
     expect(within(facts).queryByRole("heading", { name: /time/i })).not.toBeInTheDocument();
   });
+
+  // Source: schemas/samples/trip/sample-lisbon.json: the Manchester to Lisbon route, the two
+  // comparison arcs and Day 1's stops (a walk with no single position).
+  it("the arc and routes are in the panel as text", async () => {
+    await renderSample();
+    const arcs = screen.getByRole("list", { name: "Flights on the map" });
+    expect(
+      within(arcs)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Lisbon (chosen): Manchester Airport (MAN) to Lisbon Humberto Delgado Airport (LIS)",
+      expect.stringMatching(/^Valencia: Manchester Airport \(MAN\) to /),
+      expect.stringMatching(/^Valletta: Manchester Airport \(MAN\) to /),
+    ]);
+    // The caption says the arc is a symbol, and the airports keep their source label.
+    expect(screen.getAllByText("Arc is a symbol, not the flight path.").length).toBeGreaterThan(0);
+    const place = document.getElementById("place")!;
+    expect(within(place).getAllByText(/OurAirports/).length).toBeGreaterThan(0);
+
+    const routes = screen.getByRole("list", { name: "Day routes on the map" });
+    const lines = within(routes)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(lines).toContain("Day 1: stops 1 and 2 are joined by a line.");
+    expect(lines).toContain(
+      "Day 1: A walk through Alfama. Not on the map: this stop has no single position",
+    );
+    expect(lines).toContain("Day 2: stops 1 and 2 are joined by a line.");
+    expect(screen.getByText("Order of stops, not a walking route.")).toBeInTheDocument();
+  });
+
+  it("a trip with no arcs and no positioned stops adds no map text", async () => {
+    const trip = await getSampleTrip();
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections
+          trip={{
+            ...trip,
+            comparison: null,
+            place_widgets: trip.place_widgets.filter((widget) => widget.kind !== "fare_card"),
+            days: [],
+          }}
+        />
+      </TimeProvider>,
+    );
+    expect(screen.queryByRole("list", { name: "Flights on the map" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Day routes on the map" })).not.toBeInTheDocument();
+  });
 });

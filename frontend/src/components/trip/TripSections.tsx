@@ -5,6 +5,10 @@ import { SourceLabel } from "@/components/widgets/SourceLabel";
 import { ROW_KINDS, Widget } from "@/components/widgets/Widget";
 import type { Trip } from "@/lib/samples";
 
+import { arcsOf } from "@/components/map/marks/arcs";
+import { MAP_CAPTIONS } from "@/components/map/marks/captions";
+import { dayRoutes } from "@/components/map/marks/routes";
+
 import { ExploreBridge } from "./ExploreBridge";
 import { FoldedStrip } from "./FoldedStrip";
 import { PlaceHero } from "./PlaceHero";
@@ -22,6 +26,62 @@ function compareSummary(table: NonNullable<Trip["comparison"]>): string {
   return table.chosen_place
     ? `Compared ${plural(count, "place")}: you chose ${table.chosen_place}`
     : `Compared ${plural(count, "place")}`;
+}
+
+const listed = new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" });
+
+// The flight arcs the map draws, in words: the map never holds anything the panel does not. The
+// airports come from the flight card (or the comparison), so they carry its source labels.
+function ArcsText({ trip }: { trip: Trip }) {
+  const arcs = arcsOf(trip);
+  if (arcs.length === 0) return null;
+  const fare = trip.place_widgets.find((widget) => widget.kind === "fare_card");
+  const sources =
+    fare && fare.kind === "fare_card" ? fare.sources : (trip.comparison?.sources ?? []);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-display text-lg font-semibold">Flights on the map</h3>
+      <ul aria-label="Flights on the map" className="flex flex-col gap-1 text-sm">
+        {arcs.map((arc) => (
+          <li key={arc.id}>
+            {arc.place}
+            {arc.style === "solid" ? " (chosen)" : ""}: {arc.description}
+          </li>
+        ))}
+      </ul>
+      <p className="text-text-secondary text-xs">{MAP_CAPTIONS.arc}.</p>
+      <div className="text-text-secondary flex flex-col gap-1 text-xs">
+        {sources.map((label, index) => (
+          <SourceLabel key={index} label={label} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// The day routes the map draws, in words, and the stops it leaves out. The stops' own positions
+// carry the stops' source labels in the day cards above.
+function RoutesText({ days }: { days: Trip["days"] }) {
+  const lines = dayRoutes(days).flatMap((route) => [
+    ...(route.line
+      ? [
+          `Day ${route.day}: stops ${listed.format(route.stops.map((stop) => String(stop.number)))} are joined by a line.`,
+        ]
+      : []),
+    ...route.notOnMap.map((line) => `Day ${route.day}: ${line}`),
+  ]);
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-display text-lg font-semibold">Day routes on the map</h3>
+      <ul aria-label="Day routes on the map" className="flex flex-col gap-1 text-sm">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="text-text-secondary text-xs">{MAP_CAPTIONS.route}.</p>
+    </div>
+  );
 }
 
 // The working trip's panel sections, in journey order. Each section appears only when it has
@@ -85,6 +145,7 @@ export function TripSections({ trip }: { trip: Trip }) {
             // Loading, error or not known: the card says so, as it always did.
             <Widget widget={parts.map} />
           ) : null}
+          <ArcsText trip={trip} />
           <ExploreBridge place={trip.chosen_place} />
         </section>
       ) : null}
@@ -99,6 +160,7 @@ export function TripSections({ trip }: { trip: Trip }) {
             {trip.days.map((day) => (
               <Widget key={day.day_number} widget={day} />
             ))}
+            <RoutesText days={trip.days} />
           </div>
         </Section>
       ) : null}

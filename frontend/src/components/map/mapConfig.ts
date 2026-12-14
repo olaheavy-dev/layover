@@ -16,6 +16,11 @@ export const WELCOME_BOUNDS: [[number, number], [number, number]] = [
   [16, 59],
 ];
 
+// The ink of the lines the map draws (arcs and day routes). The map is Liberty in both themes, so
+// the ink does not change with the theme: it is the light theme's `--color-accent-primary`
+// (tokens.css), which is 4.8:1 or more on Liberty's land and water.
+export const MARK_INK = "#141416";
+
 // A map that has not loaded after this long counts as failed (batch C register line, 9 Dec 2026).
 export const MAP_LOAD_TIMEOUT_MS = 10_000;
 

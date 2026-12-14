@@ -122,6 +122,41 @@ test.describe("the trip layout", () => {
     await expect(page.locator("[data-pin][aria-hidden='true']")).toHaveCount(2);
   });
 
+  // The captions beside the credit follow it above the sheet, at every height (OpenFreeMap's terms,
+  // owner's answer to Question 7).
+  test("the map caption and credit are visible above the sheet", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    await expect(page.locator("[data-map-caption]")).toBeVisible();
+    await expect(page.locator(".maplibregl-ctrl-attrib a").first()).toBeVisible();
+    for (const height of ["half", "peek", "full"]) {
+      if (height === "peek") await page.getByRole("button", { name: "Show less" }).click();
+      if (height === "full") {
+        await page.getByRole("button", { name: "Show more" }).click();
+        await page.getByRole("button", { name: "Show more" }).click();
+      }
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // The sheet finishes moving in 250 ms; then the topmost element at the middle of the caption
+      // and of the credit's first link is theirs, never the sheet's.
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const covered = (element: Element | null) => {
+              if (!element) return true;
+              const box = element.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              return !hit || hit.closest("[data-panel-body]") !== null || !element.contains(hit);
+            };
+            return {
+              caption: covered(document.querySelector("[data-map-caption]")),
+              credit: covered(document.querySelector(".maplibregl-ctrl-attrib a")),
+            };
+          }),
+        )
+        .toEqual({ caption: false, credit: false });
+    }
+  });
+
   for (const { width, height, gutter } of [
     { width: 1440, height: 900, gutter: 20 },
     { width: 768, height: 1024, gutter: 24 },
