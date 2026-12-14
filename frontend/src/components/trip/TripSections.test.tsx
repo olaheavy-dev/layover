@@ -51,12 +51,12 @@ describe("TripSections", () => {
     expect(place.contains(list)).toBe(true);
   });
 
-  it("has no About card: the intro is the hero", async () => {
+  it("has no About card, but keeps the Wikivoyage paragraphs under the hero", async () => {
     await renderSample();
     expect(screen.queryByRole("heading", { name: "About Lisbon" })).not.toBeInTheDocument();
     expect(
-      screen.queryByText("Lisbon is the capital of Portugal, on the river Tagus."),
-    ).not.toBeInTheDocument();
+      screen.getByText("Lisbon is the capital of Portugal, on the river Tagus."),
+    ).toBeInTheDocument();
   });
 
   it("ends the place section with the Dining & events link to Explore", async () => {

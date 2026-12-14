@@ -53,7 +53,7 @@ export function TripSections({ trip }: { trip: Trip }) {
           aria-labelledby="place-title"
           className="flex scroll-mt-16 flex-col gap-4"
         >
-          <PlaceHero intro={parts.intro} place={trip.chosen_place} />
+          <PlaceHero intro={parts.intro} place={trip.chosen_place} sample={trip.is_sample} />
           <div className="flex flex-col gap-4">
             {parts.cards.map((widget, index) => (
               <Widget key={`${widget.kind}-${index}`} widget={widget} />

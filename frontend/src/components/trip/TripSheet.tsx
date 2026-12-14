@@ -145,7 +145,7 @@ export function TripSheet({
       {...rest}
       ref={root}
       data-sheet={height}
-      className={`bg-bg-secondary trip:h-auto trip:max-h-none absolute inset-x-0 bottom-0 z-10 flex h-(--sheet-h) max-h-[calc(100%-var(--sheet-strip))] min-h-0 flex-col overflow-hidden rounded-t-3xl shadow-(--shadow-lg) duration-(--duration-sheet) ease-(--easing-studio) motion-ok:transition-[height] ${className}`}
+      className={`bg-bg-secondary trip:h-auto trip:max-h-none motion-ok:transition-[height] absolute inset-x-0 bottom-0 z-10 flex h-(--sheet-h) max-h-[calc(100%-var(--sheet-strip))] min-h-0 flex-col overflow-hidden rounded-t-3xl shadow-(--shadow-lg) duration-(--duration-sheet) ease-(--easing-studio) ${className}`}
     >
       <div className="trip:hidden flex shrink-0 items-center justify-between pr-2 pl-4">
         {/* The grabber: a drag target only. Keyboards and switches use the two buttons. */}

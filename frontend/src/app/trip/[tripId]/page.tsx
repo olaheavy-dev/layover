@@ -44,7 +44,7 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
   const name = tripNameOf(trip);
   // A working trip: the chat, connected, with the messages so far, and the brief over the map. A
   // trip with only a brief has no places, so the map shows the Europe view and the panel shows
-  // only Brief. The rest of the trip joins the panel as the chat builds it (#166).
+  // only Brief. The rest of the trip joining the panel as the chat builds it is #369.
   return (
     <Workspace
       name={name}
