@@ -80,17 +80,57 @@ WIKITEXT = """
 @pytest.mark.anyio
 async def test_reads_see_listings_by_wikidata_id() -> None:
     """Working: of the five templates in WIKITEXT, the `{{do}}` is not a "See" listing, and the
-    one with no `wikidata` cannot be joined, so two have text (Q1000001 and Q1000004); Q1000002
-    has an empty `content`, which is None, never "". Wiki markup is cleaned: `[[hill|hilltop]]`
-    reads "hilltop", the bold marks and the `<ref>` go, and the nested `{{convert}}` goes."""
+    one with no `wikidata` cannot be joined, so three listings are read; Q1000001 has text and
+    Q1000002 has an empty `content`, which is None, never "". Wiki markup is cleaned:
+    `[[hill|hilltop]]` reads "hilltop" and the bold marks and the `<ref>` go. Q1000004's text has
+    an inline `{{convert}}` template Layover does not understand, so its text is None: a hole
+    in a sentence is worse than no text."""
     found = await guide(page(WIKITEXT))
     assert found is not None
     assert set(found.listings) == {"Q1000001", "Q1000002", "Q1000004"}
     assert found.listings["Q1000001"].content == "A hilltop fortress with views."
     assert found.listings["Q1000001"].name == "Castle"
     assert found.listings["Q1000002"].content is None
-    assert found.listings["Q1000004"].content == "Uses a template."
+    assert found.listings["Q1000004"].content is None  # an unknown template: no broken text
     assert str(found.url) == "https://en.wikivoyage.org/wiki/Lisbon"
+
+
+@pytest.mark.anyio
+async def test_a_marker_template_reads_as_its_name_and_other_templates_drop_the_text() -> None:
+    """Working: `{{marker|type=see|name=Roman column|lat=1|long=2}}` is the place name written
+    in the sentence, "Roman column"; a `{{convert|10|m}}` in the same text is not understood, so
+    the whole text is None."""
+    text = (
+        "{{see | name=A | wikidata=Q1 | content=Pass the {{marker|type=see|name=Roman column"
+        "|lat=53.9|long=-1.08}} on the left.}}"
+        "{{see | name=B | wikidata=Q2 | content=It is {{convert|10|m}} high.}}"
+    )
+    found = await guide(page(text))
+    assert found is not None
+    assert found.listings["Q1"].content == "Pass the Roman column on the left."
+    assert found.listings["Q2"].content is None
+
+
+@pytest.mark.anyio
+async def test_the_york_recording_reads_its_inline_markers_as_names() -> None:
+    """York Minster's text in tests/recorded/wikivoyage/york.json (14 Dec 2026) holds three
+    `{{marker|type=see|name=...}}` templates: "statue of Constantine the Great", "Roman column"
+    and "Dean's Park". Working: each becomes its name, so the sentence reads "On the south side
+    of the Minster outside, don't miss the statue of Constantine the Great, who was in 306 AD
+    proclaimed emperor of Rome in York." The Snickelways text holds `{{ISBN|...}}`, which is not
+    understood, so it gives no text (None), not "(  )"."""
+    found = await guide(load_recording("wikivoyage", "york").response, "York", "Q42462")
+    assert found is not None
+    minster = found.listings["Q252575"].content
+    assert minster is not None
+    assert (
+        "don't miss the statue of Constantine the Great, who was in 306 AD proclaimed emperor "
+        "of Rome in York." in minster
+    )
+    assert "a Roman column which was unearthed" in minster
+    assert "relax in the Dean's Park \u2013 a simple expanse" in minster
+    assert "{{" not in minster
+    assert found.listings["Q7547729"].content is None
 
 
 @pytest.mark.anyio

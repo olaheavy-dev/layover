@@ -141,15 +141,30 @@ def template_params(template: str) -> dict[str, str]:
     return params
 
 
+_MARKER = re.compile(r"\{\{\s*marker\s*\|[^{}]*\}\}", re.IGNORECASE)
+
+
+def _markers_as_names(text: str) -> str:
+    """`{{marker|type=see|name=X|lat=..|long=..}}` is the place X written in the sentence."""
+
+    def name_of(match: re.Match[str]) -> str:
+        name = template_params(match.group(0)).get("name", "")
+        return name if name and "{{" not in name else match.group(0)
+
+    return _MARKER.sub(name_of, text)
+
+
 def _plain(text: str) -> str | None:
-    """Wiki markup as plain text. None when nothing is left."""
+    """Wiki markup as plain text. None when nothing is left, or when a template that Layover does
+    not understand sits in the text."""
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     text = re.sub(r"<ref[^>]*?/>", "", text)
     text = re.sub(r"<ref[^>]*>.*?</ref>", "", text, flags=re.DOTALL)
-    previous = None
-    while previous != text:  # nested templates: remove the innermost first
-        previous = text
-        text = re.sub(r"\{\{[^{}]*\}\}", "", text)
+    text = _markers_as_names(text)
+    if "{{" in text:
+        # An inline template Layover does not understand would leave a hole in the sentence
+        # ("don't miss the , who was..."): no text at all is better than broken text.
+        return None
     text = re.sub(r"\[\[(?:[^\[\]|]*\|)?([^\[\]]*)\]\]", r"\1", text)
     text = re.sub(r"\[(?:https?:)?//\S+\s+([^\]]*)\]", r"\1", text)
     text = re.sub(r"\[(?:https?:)?//\S+\]", "", text)
