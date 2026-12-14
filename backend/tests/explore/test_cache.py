@@ -11,7 +11,7 @@ data-sources.md, checked 14 Dec 2026). A test names the figures it uses, so a ch
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -61,10 +61,22 @@ def cache_for(db_session: AsyncSession, clock: Clock) -> Callable[..., SourceCac
         bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
     )
 
-    def make(**options: int) -> SourceCache:
-        return SourceCache(sessionmaker, clock=clock, **options)
+    def make(daily_cap: int = DAILY_CAP) -> SourceCache:
+        return SourceCache(sessionmaker, clock=clock, daily_cap=daily_cap)
 
     return make
+
+
+async def whole(
+    cache: SourceCache,
+    key: str,
+    fetch: Callable[[], Awaitable[DiningResult]],
+    source: str = "overpass",
+) -> DiningResult:
+    """An answer that must come (an uncapped source, or the cap not reached)."""
+    result = await cache.through(source, key, DiningResult, fetch, capped=source == "overpass")
+    assert result is not None
+    return result
 
 
 class Fetches:
@@ -85,9 +97,9 @@ async def test_a_repeat_is_cached_with_its_age(
     one (one fetch in all), its label is Cached, and its `captured_at` is still 09:00, so the
     page can say "3 hours old"."""
     cache, fetch = cache_for(), Fetches(empty_dining())
-    first = await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
+    first = await whole(cache, "dining:york", fetch)
     clock.now = T0 + timedelta(hours=3, minutes=10)
-    again = await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
+    again = await whole(cache, "dining:york", fetch)
     assert fetch.calls == 1
     assert first.sources[0].status == "live"
     assert again.sources[0].status == "cached"
@@ -102,12 +114,12 @@ async def test_a_stale_entry_is_refetched(
     it is fetched again (2 fetches in all) and the new answer is live."""
     assert timedelta(hours=24) == TTL
     cache, fetch = cache_for(), Fetches(empty_dining())
-    await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
+    await whole(cache, "dining:york", fetch)
     clock.now = T0 + timedelta(hours=23, minutes=59)
-    await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
+    await whole(cache, "dining:york", fetch)
     assert fetch.calls == 1
     clock.now = T0 + timedelta(hours=24, minutes=1)
-    fresh = await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
+    fresh = await whole(cache, "dining:york", fetch)
     assert fetch.calls == 2
     assert fresh.sources[0].status == "live"
 
@@ -116,9 +128,9 @@ async def test_different_places_and_sources_have_their_own_entries(
     cache_for: Callable[..., SourceCache],
 ) -> None:
     cache, fetch = cache_for(), Fetches(empty_dining())
-    await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
-    await cache.through("overpass", "dining:lisbon", DiningResult, fetch, capped=True)
-    await cache.through("wikivoyage", "dining:york", DiningResult, fetch, capped=False)
+    await whole(cache, "dining:york", fetch)
+    await whole(cache, "dining:lisbon", fetch)
+    await whole(cache, "dining:york", fetch, "wikivoyage")
     assert fetch.calls == 3
 
 
@@ -127,7 +139,7 @@ async def test_a_failed_answer_is_not_kept(cache_for: Callable[..., SourceCache]
     outage."""
     cache, fetch = cache_for(), Fetches(failed_dining())
     for _ in range(2):
-        result = await cache.through("overpass", "dining:york", DiningResult, fetch, capped=True)
+        result = await whole(cache, "dining:york", fetch)
         assert result.state == "error"
     assert fetch.calls == 2
 

@@ -19,7 +19,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -76,8 +75,8 @@ class SourceCache:
     async def _reserve(self, source: str) -> bool:
         """Count one uncached call today. False when today's cap is used up."""
         today = self._clock().date()
-        statement = insert(SourceCallDay).values(source=source, day=today, calls=1)
-        statement = statement.on_conflict_do_update(
+        count = insert(SourceCallDay).values(source=source, day=today, calls=1)
+        statement = count.on_conflict_do_update(
             index_elements=["source", "day"],
             set_={"calls": SourceCallDay.calls + 1},
             where=SourceCallDay.calls < self._cap,

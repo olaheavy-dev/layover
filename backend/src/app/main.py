@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -21,6 +22,7 @@ from app import api, db, health
 from app.agents.baseline import Baseline
 from app.agents.models import AgentModels
 from app.agents.supervisor import Team
+from app.explore import places as explore_places
 from app.limits import BodyLimit, SecurityHeaders
 from app.llm.core.errors import install_failure_handlers
 from app.llm.maf.gateway import Gateway
@@ -67,6 +69,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # here, once, so the first web question does not block the event loop while it loads
     # (app/tools/search_query.py).
     search_query.warm()
+    explore_places.warm()
+    # One client for Explore's outside sources (Overpass, Wikivoyage): they are asked one at a time,
+    # with a User-Agent that names the project. Looked up per request, so tests can swap it.
+    app.state.explore_client = httpx.AsyncClient()
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,
     # the team always has one (the recorded one).
@@ -91,6 +97,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         if uninstrument:
             uninstrument()
+        await app.state.explore_client.aclose()
         await app.state.gateway.aclose()
         await app.state.agent_models.aclose()
         await budget_engine.dispose()
