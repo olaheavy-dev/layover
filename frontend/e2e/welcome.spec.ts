@@ -127,6 +127,23 @@ test.describe("the welcome page", () => {
     expect(corners).toEqual([true, true, true, true]);
   });
 
+  test("a map that fails to load shows its message on top of the fallback", async ({ page }) => {
+    // Registered after the fixture's own route, so it answers first: the style cannot be fetched.
+    await page.route("https://tiles.openfreemap.org/styles/liberty", (route) => route.abort());
+    await page.goto("/");
+    const message = page.getByText("The map could not load.");
+    await expect(message).toBeVisible();
+    await message.scrollIntoViewIfNeeded();
+    const onTop = await message.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return top !== null && element.contains(top);
+    });
+    expect(onTop).toBe(true);
+    // The credit is still readable too.
+    await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+  });
+
   test("reduced motion turns off every transition and the card's rise", async ({
     page,
     isMobile,

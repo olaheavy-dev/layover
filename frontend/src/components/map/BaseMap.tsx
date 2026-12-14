@@ -119,7 +119,7 @@ export function BaseMap({
         role="status"
         className={
           status === "failed"
-            ? `text-text-secondary bg-bg-tertiary absolute right-3 text-sm ${
+            ? `text-text-secondary bg-bg-tertiary absolute right-3 z-10 text-sm ${
                 creditAt === "top" ? "top-16" : "bottom-16"
               }`
             : "sr-only"
