@@ -22,6 +22,30 @@ describe("FactRow", () => {
     expect(screen.getByText("Live Frankfurter")).toBeInTheDocument();
   });
 
+  it("the figure and source column is pushed to the right edge, even when it wraps", () => {
+    inList(<FactRow label="Flights" figure="£96" source={<span>Cached</span>} />);
+    const column = screen.getByText("£96").parentElement!;
+    expect(column.className).toContain("ml-auto");
+  });
+
+  it("hides the card's own title when the card opens, keeping it for screen readers", () => {
+    inList(
+      <FactRow
+        label="Flights"
+        figure="£96"
+        source={<span>Cached</span>}
+        more={
+          <section data-widget>
+            <h3 data-widget-title>Flights</h3>
+          </section>
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show details/ }));
+    const title = document.querySelector("[data-widget-title]")!;
+    expect(title.closest("[data-fact-row] div[id]")!.className).toContain("sr-only");
+  });
+
   it("a missing figure shows Not known", () => {
     const { container } = inList(
       <FactRow label="Sea temperature" figure={null} source={<span>Unavailable</span>} />,

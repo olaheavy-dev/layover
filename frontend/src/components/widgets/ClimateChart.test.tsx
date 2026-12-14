@@ -214,8 +214,10 @@ describe("ClimateChart as a fact row", () => {
 
   it("the not_known row says Not known and why", async () => {
     renderRow(<ClimateChart variant="row" widget={await sampleOf("climate_chart", "not_known")} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(
       screen.getByText(/rainy days: no source Layover uses has them for this place and period/),
     ).toBeInTheDocument();
+    expect(screen.getByText("The temperatures still show.")).toBeInTheDocument();
   });
 });

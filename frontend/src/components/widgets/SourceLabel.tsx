@@ -56,7 +56,7 @@ export function SourceLabel({
 }: {
   label: Label;
   now?: Date;
-  // The source link gets a 44 px target without taking more room (a row in the trip panel, #365).
+  // The source link gets a 44 px target, with real room: no negative margin, so no two targets overlap (a row in the trip panel, #365).
   touch?: boolean;
 }) {
   // The `now` prop wins, then the page's TimeProvider, then the clock.
@@ -110,7 +110,7 @@ export function SourceLabel({
           rel="noopener noreferrer"
           className={
             touch
-              ? "text-text-link -my-3.5 inline-flex min-h-11 items-center underline"
+              ? "text-text-link inline-flex min-h-11 items-center underline"
               : "text-text-link underline"
           }
         >

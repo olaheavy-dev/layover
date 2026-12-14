@@ -282,13 +282,13 @@ describe("SourceLabel touch", () => {
     date_kind: "released" as const,
   };
 
-  it("a touch label's link is a 44 px target that takes no extra room", () => {
+  it("a touch label's link is a 44 px target with real room, never a negative margin", () => {
     render(<SourceLabel label={label} now={NOW} touch />);
     const classes = screen.getByRole("link", { name: "Frankfurter" }).className;
-    // min-h-11 is 2.75rem = 44 px; the negative margin (-my-3.5 = 0.875rem each side) gives back
-    // 2 x 14 = 28 px, so a 16 px text line is still 16 px of layout (44 - 28 = 16).
+    // min-h-11 is 2.75rem = 44 px. No negative margin: a box that overlapped its neighbour's
+    // would fail axe's target-size rule.
     expect(classes).toContain("min-h-11");
-    expect(classes).toContain("-my-3.5");
+    expect(classes).not.toMatch(/-m[yt b]?-/);
   });
 
   it("the default link is unchanged", () => {

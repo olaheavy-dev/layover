@@ -47,6 +47,12 @@ describe("AdviceCard", () => {
     expect(screen.getByRole("link", { name: /Read the FCDO advice/ })).toBeInTheDocument();
   });
 
+  it("keeps Layover's copy beside the source label in the closed row", async () => {
+    renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "filled")} />);
+    expect(screen.getByText("Layover’s copy")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hide details/ })).not.toBeInTheDocument();
+  });
+
   it("never calls the destination safe", async () => {
     const { container } = render(<AdviceCard widget={await sampleOf("advice_card", "filled")} />);
     expect(container.textContent?.toLowerCase()).not.toMatch(/\bsafe/);
@@ -159,6 +165,7 @@ describe("AdviceCard as a fact row", () => {
   it("opens the full card in place", async () => {
     renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "filled")} />);
     fireEvent.click(screen.getByRole("button", { name: "Show details Travel advice" }));
-    expect(screen.getByText("Layover’s copy")).toBeInTheDocument();
+    const card = document.querySelector<HTMLElement>("[data-widget]")!;
+    expect(within(card).getByText("Layover’s copy")).toBeInTheDocument();
   });
 });

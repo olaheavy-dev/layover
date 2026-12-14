@@ -2,7 +2,7 @@ import type { components } from "@/lib/api/schema";
 
 import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
 import { joinNames, monthName, plural } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
 
@@ -256,6 +256,14 @@ function ClimateRow({ widget }: { widget: Climate }) {
   const highlightName = highlight ? monthName(highlight.month) : null;
   const sentence = highlight && highlightName ? summary(highlight, highlightName) : null;
   const high = highlight?.high_c != null ? `${highlight.high_c}°C` : null;
+  const hasRain = months.some((m) => m.rainy_days != null);
+  const hasTemps = months.some((m) => m.high_c != null || m.low_c != null);
+  const stillShows =
+    hasTemps && !hasRain
+      ? "The temperatures still show."
+      : !hasTemps && hasRain
+        ? "The rain still shows."
+        : null;
   const missing =
     months.length === 0
       ? (widget.missing ?? "typical weather for this place and period")
@@ -271,7 +279,15 @@ function ClimateRow({ widget }: { widget: Climate }) {
           {periodRange && months.length > 0 ? (
             <span className="text-xs">Averages for {periodRange}</span>
           ) : null}
-          {missing ? <span>{missing}</span> : null}
+          {missing ? (
+            <>
+              {months.length > 0 ? <NotKnownValue /> : null}
+              <span>{missing}</span>
+            </>
+          ) : null}
+          {months.length > 0 && widget.state === "not_known" && widget.missing && stillShows ? (
+            <span>{stillShows}</span>
+          ) : null}
         </span>
       }
       figure={months.length > 0 ? high : null}

@@ -215,3 +215,81 @@ test.describe("the trip layout", () => {
     expect(await visible()).toBe(1);
   });
 });
+
+// The trip panel's fact rows: no two controls' boxes overlap (axe's target-size rule), a source
+// label's box never covers the figure above it, and the figure sits at the row's right edge.
+for (const { width, height } of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`the fact rows' targets do not overlap and pass axe at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(TRIP);
+    await page.waitForLoadState("networkidle");
+    const facts = page.getByRole("list", { name: "Key facts" });
+    await facts.scrollIntoViewIfNeeded();
+    await expect(facts).toBeVisible();
+    // Axe measures what is on screen, so each row is scrolled to the middle of the panel or sheet
+    // and checked on its own: a row half under the sheet's edge is not a fault of the row.
+    const rows = page.locator("[data-fact-row]");
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(0);
+    for (let index = 0; index < count; index++) {
+      const row = rows.nth(index);
+      await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      const { violations } = await new AxeBuilder({ page })
+        .withRules(["target-size"])
+        .include(`[data-fact-row]:nth-of-type(${index + 1})`)
+        .analyze();
+      expect(
+        violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((n) => n.html.slice(0, 80)) })),
+      ).toEqual([]);
+    }
+
+    const result = await page.evaluate(() => {
+      const list = document.querySelector('[aria-label="Key facts"]')!;
+      const boxes = [...list.querySelectorAll("a, button")].map((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          name: element.textContent?.trim().slice(0, 30) ?? "",
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          bottom: box.bottom,
+        };
+      });
+      const overlaps: string[] = [];
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i]!;
+          const b = boxes[j]!;
+          const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (across > 0.5 && down > 0.5) overlaps.push(`${a.name} / ${b.name}`);
+        }
+      }
+      // No target's box covers a row's figure (a negative margin would pull it up over it).
+      for (const row of list.querySelectorAll("[data-fact-row]")) {
+        const figure = row.querySelector(".font-display.text-xl")?.getBoundingClientRect();
+        if (!figure) continue;
+        for (const target of row.querySelectorAll("a, button")) {
+          const box = target.getBoundingClientRect();
+          const across = Math.min(box.right, figure.right) - Math.max(box.left, figure.left);
+          const down = Math.min(box.bottom, figure.bottom) - Math.max(box.top, figure.top);
+          if (across > 0.5 && down > 0.5) overlaps.push(`${target.textContent?.trim()} / figure`);
+        }
+      }
+      // Each row's figure column ends at the row's right edge.
+      const gaps = [...list.querySelectorAll("[data-fact-row]")].map((row) => {
+        const figure = row.querySelector(".font-display.text-xl");
+        const column = figure?.parentElement;
+        return column
+          ? row.getBoundingClientRect().right - column.getBoundingClientRect().right
+          : 0;
+      });
+      return { overlaps, gaps };
+    });
+    expect(result.overlaps).toEqual([]);
+    for (const gap of result.gaps) expect(gap).toBeLessThanOrEqual(2);
+  });
+}

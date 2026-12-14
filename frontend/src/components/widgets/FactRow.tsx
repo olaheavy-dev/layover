@@ -5,6 +5,8 @@ import { useId, useState } from "react";
 
 import type { components } from "@/lib/api/schema";
 
+import { HIDE_WIDGET_TITLE } from "@/components/trip/FoldedStrip";
+
 import { NotKnownValue } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 
@@ -80,7 +82,7 @@ export function FactRow({
           </h3>
           {detail ? <div className="text-text-secondary text-sm">{detail}</div> : null}
         </div>
-        <div className="flex max-w-full flex-col items-end gap-0.5 text-right">
+        <div className="ml-auto flex max-w-full flex-col items-end gap-0.5 text-right">
           <div className="font-display text-xl font-semibold tabular-nums">
             {figure ?? <NotKnownValue />}
           </div>
@@ -105,7 +107,9 @@ export function FactRow({
               aria-hidden="true"
             />
           </button>
-          <div id={moreId}>{open ? more : null}</div>
+          <div id={moreId} className={HIDE_WIDGET_TITLE}>
+            {open ? more : null}
+          </div>
         </>
       ) : null}
     </li>

@@ -92,7 +92,16 @@ function AdviceRow({ widget }: { widget: Advice }) {
       {text}
     </ActionLink>
   );
-  const source = <RowSources labels={widget.sources} />;
+  // As in the card's footer: "Layover’s copy" tells the reader the date above is the FCDO's, and
+  // the age below is the age of Layover's copy of it.
+  const source = (
+    <>
+      <RowSources labels={widget.sources} />
+      {widget.state === "filled" ? (
+        <span className="text-text-secondary text-xs">Layover’s copy</span>
+      ) : null}
+    </>
+  );
   const more = <AdviceCard widget={widget} />;
   if (widget.state === "loading") {
     return (

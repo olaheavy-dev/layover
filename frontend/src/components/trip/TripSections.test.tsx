@@ -148,3 +148,21 @@ describe("TripSections", () => {
     expect(screen.queryByRole("list", { name: "Key facts" })).not.toBeInTheDocument();
   });
 });
+
+describe("TripSections, cards that stay cards", () => {
+  it("time_difference stays a card after the rows", async () => {
+    const trip = await getSampleTrip();
+    const widget = await sampleOf("time_difference", "filled");
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={{ ...trip, place_widgets: [...trip.place_widgets, widget] }} />
+      </TimeProvider>,
+    );
+    const place = document.getElementById("place")!;
+    const facts = within(place).getByRole("list", { name: "Key facts" });
+    const card = [...place.querySelectorAll("[data-widget]")].find((el) => !facts.contains(el));
+    expect(card).toBeDefined();
+    expect(facts.querySelector("[data-fact-row]")).not.toBeNull();
+    expect(within(facts).queryByRole("heading", { name: /time/i })).not.toBeInTheDocument();
+  });
+});
