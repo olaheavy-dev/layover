@@ -1,7 +1,8 @@
 import type { components } from "@/lib/api/schema";
 
+import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
 import { currencySymbol, formatMoney, shortDate } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
@@ -13,7 +14,8 @@ type MoneyWidget = components["schemas"]["Money"];
 
 // The exchange rate with its date, and a conversion only when the contract carries one. The
 // frontend does no conversion: every figure is the contract's (decision 0011 rule 3).
-export function Money({ widget }: { widget: MoneyWidget }) {
+// The figures the card and the row both show, as the contract gives them.
+function figuresOf(widget: MoneyWidget) {
   // A place that uses pounds has no rate: none is ever built, whatever a stored trip carries.
   const poundsOnly = widget.to_currency === "GBP";
   const rate =
@@ -24,6 +26,18 @@ export function Money({ widget }: { widget: MoneyWidget }) {
   const amount = !poundsOnly && widget.conversion ? formatMoney(widget.conversion.amount) : null;
   const converted =
     !poundsOnly && widget.conversion ? formatMoney(widget.conversion.converted) : null;
+  return { poundsOnly, rate, date, amount, converted };
+}
+
+export function Money({
+  widget,
+  variant = "card",
+}: {
+  widget: MoneyWidget;
+  variant?: "card" | "row";
+}) {
+  if (variant === "row") return <MoneyRow widget={widget} />;
+  const { poundsOnly, rate, date, amount, converted } = figuresOf(widget);
   // "Portugal uses the euro", only with the country, the name and its source label together.
   const currencyLine =
     widget.country && widget.currency_name && widget.currency_source ? (
@@ -96,5 +110,92 @@ export function Money({ widget }: { widget: MoneyWidget }) {
     >
       {body}
     </WidgetFrame>
+  );
+}
+
+// The same exchange rate as one row: the rate as the figure, the dated publisher and the amount
+// the contract converted under it, and the full card behind "Show details". Nothing is converted
+// here (decision 0011 rule 3).
+function MoneyRow({ widget }: { widget: MoneyWidget }) {
+  const { poundsOnly, rate, date, amount, converted } = figuresOf(widget);
+  const source = <RowSources labels={widget.sources} />;
+  const more = <Money widget={widget} />;
+  const currencyLine =
+    widget.country && widget.currency_name && widget.currency_source ? (
+      <span className="flex flex-col gap-0.5">
+        <span>
+          {widget.country} uses the {widget.currency_name}
+        </span>
+        <SourceLabel label={widget.currency_source} touch />
+      </span>
+    ) : null;
+  if (widget.state === "loading") {
+    return <FactRow label="Money" figure={<LoadingFigure name="Money" />} source={null} />;
+  }
+  if (widget.state === "error") {
+    return (
+      <FactRow
+        label="Money"
+        detail="Layover could not check the exchange rate just now. No rate is shown."
+        figure={<UnavailableFigure />}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  if (widget.state === "filled" && poundsOnly) {
+    return (
+      <FactRow
+        label="Money"
+        detail={POUNDS_LINE}
+        figure={<span className="font-sans text-sm font-medium">No rate needed</span>}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  if (widget.state === "filled" && rate) {
+    return (
+      <FactRow
+        label="Money"
+        detail={
+          <span className="flex flex-col gap-0.5">
+            {amount && converted ? (
+              <>
+                <span>
+                  {amount} is about {converted}
+                </span>
+                <span>Worked out by Layover&apos;s code, not by the model.</span>
+              </>
+            ) : widget.conversion ? (
+              <NotKnownValue label="The converted amount" />
+            ) : null}
+            {date ? (
+              <span>
+                {widget.rate_publisher ? `${widget.rate_publisher} rate` : "Rate"} for {date}
+              </span>
+            ) : null}
+            {currencyLine}
+          </span>
+        }
+        figure={rate}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  return (
+    <FactRow
+      label="Money"
+      detail={
+        <span className="flex flex-col gap-0.5">
+          <span>{widget.missing ?? "the exchange rate"}</span>
+          {currencyLine}
+        </span>
+      }
+      figure={null}
+      source={source}
+      more={more}
+    />
   );
 }

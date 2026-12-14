@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { SeaConditions } from "./SeaConditions";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -66,5 +66,44 @@ describe("SeaConditions", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/°C/);
+  });
+});
+
+// Source: schemas/samples/widgets/sea_conditions (Lisbon, May, 17°C, live Open-Meteo Marine).
+describe("SeaConditions as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    renderRow(<SeaConditions variant="row" widget={await sampleOf("sea_conditions", "filled")} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Sea temperature" })).toBeInTheDocument();
+    expect(screen.getByText("17°C")).toBeInTheDocument();
+    expect(screen.getByText("the sea off Lisbon in May")).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("Open-Meteo Marine")).toBeInTheDocument();
+  });
+
+  it("a filled row with no temperature says Not known, never 0°C", async () => {
+    const widget = { ...(await sampleOf("sea_conditions", "filled")), sea_temp_c: null };
+    const { container } = renderRow(<SeaConditions variant="row" widget={widget} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/0°C/);
+  });
+
+  it("the error row says Unavailable", async () => {
+    renderRow(<SeaConditions variant="row" widget={await sampleOf("sea_conditions", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/°C/)).not.toBeInTheDocument();
+  });
+
+  it("the not_known row says Not known", async () => {
+    renderRow(
+      <SeaConditions variant="row" widget={await sampleOf("sea_conditions", "not_known")} />,
+    );
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.getByText("sea temperature for this coast")).toBeInTheDocument();
+  });
+
+  it("opens the full card in place", async () => {
+    renderRow(<SeaConditions variant="row" widget={await sampleOf("sea_conditions", "filled")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show details Sea temperature" }));
+    expect(document.querySelector("[data-widget]")).not.toBeNull();
   });
 });

@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ClimateChart } from "./ClimateChart";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -168,5 +168,54 @@ describe("ClimateChart", () => {
     render(<ClimateChart widget={widget} />);
     expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});
+
+// Source: schemas/samples/widgets/climate_chart (Lisbon, April to June, highlight May: high 22°C).
+describe("ClimateChart as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    renderRow(<ClimateChart variant="row" widget={await sampleOf("climate_chart", "filled")} />);
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Weather in April, May and June" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("22°C")).toBeInTheDocument();
+    expect(
+      screen.getByText("May: highs of 22°C, lows of 14°C and 5 rainy days, typically."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Averages for 1991–2020")).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("Open-Meteo")).toBeInTheDocument();
+  });
+
+  it("opens the full card in place, with the chart and its table", async () => {
+    renderRow(<ClimateChart variant="row" widget={await sampleOf("climate_chart", "filled")} />);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Show details Weather in/ }));
+    expect(screen.getByRole("img")).toBeInTheDocument();
+    expect(screen.getByText("Show as table")).toBeInTheDocument();
+  });
+
+  it("a month with no high shows Not known for the figure, never 0°C", async () => {
+    const base = await sampleOf("climate_chart", "filled");
+    const widget = {
+      ...base,
+      months: base.months?.map((m) => (m.month === 5 ? { ...m, high_c: null } : m)),
+    };
+    const { container } = renderRow(<ClimateChart variant="row" widget={widget} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/(?<![\d.])0°C/);
+  });
+
+  it("the error row says Unavailable", async () => {
+    renderRow(<ClimateChart variant="row" widget={await sampleOf("climate_chart", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/°C/)).not.toBeInTheDocument();
+  });
+
+  it("the not_known row says Not known and why", async () => {
+    renderRow(<ClimateChart variant="row" widget={await sampleOf("climate_chart", "not_known")} />);
+    expect(
+      screen.getByText(/rainy days: no source Layover uses has them for this place and period/),
+    ).toBeInTheDocument();
   });
 });
