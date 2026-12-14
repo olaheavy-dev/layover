@@ -23,7 +23,7 @@ The limit is 3 MiB (3,145,728 bytes), checked by `backend/tests/data/test_places
 
 ## Dropped: 11
 
-Nine are caused by the new rule. Wikidata reached each through a country that has ended, and each is still listed under its real country, except where noted:
+Ten are caused by the new rule (the Netherlands line names two). Wikidata reached each through a country that has ended, and each is still listed under its real country, except where noted:
 
 - Frankfurt (Q1794) under France; still under Germany.
 - Tripoli (Q3579) under Italy; still under Libya.
