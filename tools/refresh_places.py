@@ -22,7 +22,11 @@ name (P1813, for example "USA") is added to its aliases. Any alias that folds to
 unless it is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226). The United Kingdom (Q145) follows the same rule as every other country (decision 0023, 13 Dec 2026): a
 country entry, its first-level regions (England, Scotland, Wales, Northern Ireland), and its cities, towns and islands
 of 15,000 people or more with an English Wikipedia article; an item Wikidata also reaches under another country (Saint Helier
-under Jersey, Suakin under Sudan) is listed only there. The tool never types a place: the list is only what Wikidata returns.
+under Jersey, Suakin under Sudan) is listed only there. The tool never types a place or a position: the list is only
+what Wikidata returns. The one hand-kept input is the recorded alias list, tools/data/place-aliases.json (#308, owner's
+choice, 14 Dec 2026): each row names a Wikidata ID that is already in the list and an alias to add to it or take off it,
+with its reason, issue and date. It never adds an entry, a name or a position, and a row for an ID not in the list stops
+the tool. It is applied after Wikidata's aliases and before the generic-word, short-alias and UK rules.
 
 Service: query-next.wikidata.org is Wikidata's own query service built on QLever, with the same CC0
 Wikidata data. Wikidata lists it at https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service. The old
@@ -94,6 +98,8 @@ SPARQL_URL = "https://query-next.wikidata.org/sparql"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "app" / "data" / "places.json"
 # The list the drop guard compares a refresh with, unless --compare-with says another.
 DEFAULT_COMPARE = DEFAULT_OUTPUT
+# The recorded alias list (#308): aliases to add to or take off places already in the list, each with its reason.
+ALIASES_PATH = Path(__file__).resolve().parent / "data" / "place-aliases.json"
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
 TIMEOUT_SECONDS = 120
@@ -400,8 +406,10 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
     return short
 
 
-def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
-    """Wikidata's JSON results into the place list: one entry per name and country, the United Kingdom included."""
+def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = None) -> list[Row]:
+    """Wikidata's JSON results into the place list: one entry per name and country, the United Kingdom included.
+
+    `recorded` is the recorded alias list (`load_extra_aliases`); without it no alias is added or removed by hand."""
     short = _short_country_names(payloads)
     # An item Wikidata also reaches under another country is not listed under the United Kingdom: Saint Helier
     # (Jersey) comes back through the UK too (P17/P17), and so do Suakin (Sudan) and the islands Ireland and Cyprus. It
@@ -451,18 +459,66 @@ def parse_results(payloads: dict[str, dict[str, Any]]) -> list[Row]:
             rank = (1 if kind == "country" else 0, links, population)
             if key not in best or rank > best[key][0]:
                 best[key] = (rank, row)
-    rows = [row for _, row in best.values()]
-    # A non-UK place's alias that is the name or alias of a UK region or place is dropped (agent's call, 0020, now
-    # checked against the UK entries, 0023): "Edinburgh" must not reach Edinburgh of the Seven Seas. A place's own
-    # name is never dropped, so real same-name places (Stanley) still clash, and a UK place's aliases are never
-    # touched. The UK country entry's own names ("the UK", "Great Britain") are not part of the set.
+    rows = apply_alias_rules([row for _, row in best.values()], recorded)
+    return sorted(rows, key=lambda p: (p["name"], p["country"]))
+
+
+def load_extra_aliases(path: Path = ALIASES_PATH) -> Row:
+    """The recorded alias list (#308) as written in `tools/data/place-aliases.json`."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def apply_extra_aliases(rows: list[Row], extra: Row) -> list[Row]:
+    """The places with the recorded aliases added and removed; only the `aliases` of a listed place change.
+
+    A row never adds an entry, a name, a country, a kind or a position, and an alias equal to the entry's own name is not
+    added. A row for an ID that is not in `rows` stops the tool (SystemExit): a wrong ID must be fixed, not skipped."""
+    by_id: dict[str, list[Row]] = {}
+    for row in rows:
+        by_id.setdefault(row["id"], []).append(row)
+    out = [{**row, "aliases": list(row["aliases"])} for row in rows]
+    copies: dict[str, list[Row]] = {}
+    for row in out:
+        copies.setdefault(row["id"], []).append(row)
+    for kind in ("add", "remove"):
+        for entry in extra.get(kind, []):
+            places = copies.get(entry["wikidata"])
+            if not places:
+                raise SystemExit(f"place-aliases.json: {entry['wikidata']} ({entry['alias']!r}) is not in the place list, so nothing was written.")
+            for place in places:
+                if kind == "add":
+                    if _fold(entry["alias"]) != _fold(place["name"]) and _fold(entry["alias"]) not in {_fold(a) for a in place["aliases"]}:
+                        place["aliases"] = sorted({*place["aliases"], entry["alias"]})
+                else:
+                    place["aliases"] = [a for a in place["aliases"] if _fold(a) != _fold(entry["alias"])]
+    return out
+
+
+def apply_alias_rules(rows: list[Row], extra: Row | None = None) -> list[Row]:
+    """The alias rules that come after Wikidata's aliases, in order (a new list; the rows are not changed).
+
+    1. The recorded alias list, when given. 2. The generic-word and short-alias rules, for the aliases it added.
+    3. The UK rule (agent's call, 0020, now checked against the UK entries, 0023): a non-UK place's alias that is the
+    name or alias of a UK region or place is dropped, so "Edinburgh" must not reach Edinburgh of the Seven Seas. A
+    place's own name is never dropped, so real same-name places (Stanley) still clash, and a UK place's aliases are
+    never touched. The UK country entry's own names ("the UK", "Great Britain") are not part of the set."""
+    if extra:
+        added = {(e["wikidata"], _fold(e["alias"])) for e in extra.get("add", [])}
+        rows = apply_extra_aliases(rows, extra)
+        for row in rows:
+            row["aliases"] = [
+                a for a in row["aliases"]
+                if (row["id"], _fold(a)) not in added or (_fold(a) not in GENERIC_ALIASES and _long_enough(a))
+            ]
     uk_folded = {
         _fold(n) for row in rows if row["country"] == UK_NAME and row["kind"] != "country" for n in [row["name"], *row["aliases"]]
     }
-    for row in rows:
-        if row["kind"] != "country" and row["country"] != UK_NAME:
-            row["aliases"] = [a for a in row["aliases"] if _fold(a) not in uk_folded]
-    return sorted(rows, key=lambda p: (p["name"], p["country"]))
+    return [
+        {**row, "aliases": [a for a in row["aliases"] if _fold(a) not in uk_folded]}
+        if row["kind"] != "country" and row["country"] != UK_NAME
+        else row
+        for row in rows
+    ]
 
 
 POSITION_CHUNK = 200  # IDs per query: a GET URL carries them all, and 500 gave HTTP 414 (URI too long)
@@ -648,18 +704,19 @@ def render(document: Row) -> str:
     return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
-def reapply_alias_rules(document: Row) -> tuple[Row, dict[str, int]]:
+def reapply_alias_rules(document: Row, extra: Row | None = None) -> tuple[Row, dict[str, int]]:
     """The committed list with the alias rules applied again, and how many aliases were removed per kind.
 
     Used after a rule changes, to bring the committed file in line without downloading from Wikidata. Only
-    aliases are removed; the source block, the order and everything else stay as they were."""
+    aliases change (the short-alias rule, the recorded alias list and the UK rule); the source block, the order and
+    everything else stay as they were. Aliases the recorded list adds are not counted as removed."""
+    short_kept = [{**p, "aliases": [a for a in p["aliases"] if _long_enough(a)]} for p in document["places"]]
+    places = apply_alias_rules(short_kept, extra)
     removed: dict[str, int] = {}
-    places = []
-    for p in document["places"]:
-        kept = [a for a in p["aliases"] if _long_enough(a)]
-        if len(kept) != len(p["aliases"]):
-            removed[p["kind"]] = removed.get(p["kind"], 0) + len(p["aliases"]) - len(kept)
-        places.append({**p, "aliases": kept})
+    for before, after in zip(document["places"], places):
+        gone = len(set(before["aliases"]) - set(after["aliases"]))
+        if gone:
+            removed[before["kind"]] = removed.get(before["kind"], 0) + gone
     return {**document, "places": places}, removed
 
 
@@ -770,12 +827,13 @@ def main(
     parser.add_argument(
         "--reapply-alias-rules",
         action="store_true",
-        help="apply the alias rules to the file given by --output again, with no download, and say what was removed",
+        help="apply the alias rules and the recorded alias list to the file given by --output again, with no download, and say what was removed",
     )
+    parser.add_argument("--aliases", type=Path, default=ALIASES_PATH, help="the recorded alias list (default: tools/data/place-aliases.json)")
     args = parser.parse_args(argv)
 
     if args.reapply_alias_rules:
-        document, removed = reapply_alias_rules(load_document(args.output))
+        document, removed = reapply_alias_rules(load_document(args.output), load_extra_aliases(args.aliases))
         _write_whole(args.output, render(document))
         print(f"Rewrote {args.output}: removed {sum(removed.values())} aliases ({json.dumps(removed, sort_keys=True)}).")
         return 0
@@ -807,7 +865,7 @@ def main(
     queries = build_queries()
     try:
         results = fetch(queries)
-        places = parse_results(results)
+        places = parse_results(results, load_extra_aliases(args.aliases))
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1
