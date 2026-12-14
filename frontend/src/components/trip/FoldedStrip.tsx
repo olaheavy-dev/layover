@@ -54,7 +54,7 @@ export function FoldedStrip({
         >
           {open ? "Hide" : action}
           <ChevronDown
-            className={`size-4 motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
+            className={`size-4 motion-ok:transition-transform ${open ? "rotate-180" : ""}`}
           />
         </span>
       </div>

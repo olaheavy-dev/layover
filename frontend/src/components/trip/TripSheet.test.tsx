@@ -91,7 +91,7 @@ describe("TripSheet", () => {
   it("uses the sheet duration token", () => {
     render(<Harness />);
     expect(sheet().className).toContain("duration-(--duration-sheet)");
-    expect(sheet().className).toContain("motion-safe:transition-[height]");
+    expect(sheet().className).toContain("motion-ok:transition-[height]");
   });
 
   it("has a drag handle that is not a button for keyboards, which use the buttons", () => {
