@@ -37,7 +37,9 @@ export function TripMap({
   padding: Padding;
   // The pins to frame, chosen by the traveller's reading (`followTarget`). Without it the camera
   // frames every pin. Once given, new places in `trip` do not move the camera.
-  frame?: Pin[] | null;
+  // `seq` counts the traveller's requests: a new number refits the camera, even to the same pins,
+  // and lifts the pause a pan by hand started.
+  frame?: { pins: Pin[]; seq: number } | null;
   // Called when the traveller drags the map by hand.
   onPan?: () => void;
   className?: string;
@@ -45,7 +47,11 @@ export function TripMap({
   const pins = useMemo(() => pinsOf(trip), [trip]);
   const allBounds = useMemo(() => boundsOf(pins), [pins]);
   // What the camera frames: the followed pins when there are some, otherwise every pin.
-  const framed = useMemo(() => (frame && frame.length > 0 ? boundsOf(frame) : null), [frame]);
+  const framed = useMemo(
+    () => (frame && frame.pins.length > 0 ? boundsOf(frame.pins) : null),
+    [frame],
+  );
+  const seq = frame?.seq ?? 0;
   const bounds = framed ?? allBounds;
   const boundsKey = JSON.stringify(bounds);
   const [status, setStatus] = useState<MapStatus>("loading");
@@ -76,17 +82,29 @@ export function TripMap({
     };
   }, [ready, pins]);
 
-  // The camera follows the panel: a new padding or new places frame the pins again.
+  // The camera follows the panel: a new padding or new places frame the pins again, and so does
+  // each new request from the traveller (`seq`). After a pan by hand the view is the traveller's:
+  // a new padding is applied without moving it, until the next request.
   const padKey = JSON.stringify(padding);
+  const panned = useRef(false);
+  const lastSeq = useRef(seq);
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
+    if (lastSeq.current !== seq) {
+      lastSeq.current = seq;
+      panned.current = false;
+    }
+    if (panned.current) {
+      map.setPadding({ top: 0, right: 0, bottom: 0, left: 0, ...latest.current.padding });
+      return;
+    }
     cameraTo(
       map,
       { bounds: latest.current.bounds ?? WELCOME_BOUNDS },
       { padding: latest.current.padding },
     );
-  }, [ready, padKey, boundsKey]);
+  }, [ready, padKey, boundsKey, seq]);
 
   return (
     <div className={`relative ${className}`}>
@@ -108,7 +126,10 @@ export function TripMap({
         onReady={(map) => {
           mapRef.current = map;
           // `dragstart` is fired only by the traveller's own drag, never by the camera's moves.
-          map.on("dragstart", () => latest.current.onPan?.());
+          map.on("dragstart", () => {
+            panned.current = true;
+            latest.current.onPan?.();
+          });
           setReady(true);
         }}
         onStatus={(next) => {

@@ -27,6 +27,7 @@ import { tripPath } from "@/lib/links";
 import type { Trip } from "@/lib/samples";
 
 import { Section, SECTION_TITLES } from "./sections";
+import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
 import { PeekBar, type SheetHeight } from "./TripSheet";
@@ -82,14 +83,20 @@ export function Workspace({
   const [sheetHeight, setSheetHeight] = useState<SheetHeight>("half");
   const [sheetPx, setSheetPx] = useState(0);
   // The pins the camera frames for the section the traveller reads; null until they read one.
-  const [frameTarget, setFrameTarget] = useState<Pin[] | null>(null);
+  const [frameTarget, setFrameTarget] = useState<{ pins: Pin[]; seq: number } | null>(null);
   const paused = useRef(false);
 
   const report = useCallback(
     (section: SectionId, event: FollowEvent) => {
       const step = stepFollow(paused.current, event);
       paused.current = step.paused;
-      if (step.follow) setFrameTarget(followTarget(section, mapTrip));
+      // A numbered request, so a pick that frames the same pins as before still moves the map.
+      if (step.follow) {
+        setFrameTarget((last) => ({
+          pins: followTarget(section, mapTrip),
+          seq: (last?.seq ?? 0) + 1,
+        }));
+      }
     },
     [mapTrip],
   );
@@ -237,7 +244,9 @@ function BriefPanel({ brief }: { brief: BriefWidget | null }) {
         <ChatActions
           value={{ send: () => {}, locked: true, answer: null, focusComposer: () => {} }}
         >
-          <Widget widget={brief} />
+          <div className={HIDE_WIDGET_TITLE}>
+            <Widget widget={brief} />
+          </div>
         </ChatActions>
       </Section>
     </Canvas>

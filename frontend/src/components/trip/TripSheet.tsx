@@ -10,7 +10,7 @@ const HEIGHTS: SheetHeight[] = ["peek", "half", "full"];
 
 // The three heights, as the CSS in globals.css draws them: peek is 6.5 rem, half is 58% of the map
 // frame, and full leaves 5 rem of map above the sheet, so the credit and the map's top controls
-// stay on screen (`--sheet-strip`). The numbers here must match that CSS: a test pins the pair.
+// stay on screen (`--sheet-strip`). The numbers here must match that CSS; `TripSheet.test.tsx` reads globals.css and checks the pair.
 const PEEK_REM = 6.5;
 const HALF_SHARE = 0.58;
 const STRIP_REM = 5;
@@ -88,8 +88,15 @@ export function TripSheet({
   const wide = useIsWide();
   const root = useRef<HTMLDivElement>(null);
   const lessButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const pressed = useRef<"more" | "less" | null>(null);
   const refocus = useRef(false);
 
+  function step(direction: "more" | "less") {
+    pressed.current = direction;
+    const next = HEIGHTS[index + (direction === "more" ? 1 : -1)];
+    if (next) change(next);
+  }
   function change(next: SheetHeight) {
     setOwn(next);
     onHeightChange?.(next);
@@ -103,6 +110,11 @@ export function TripSheet({
       refocus.current = false;
       lessButton.current?.focus();
     }
+    // A button that has just reached its end is disabled and would drop focus: hand it to the
+    // other one.
+    if (pressed.current === "less" && height === "peek") moreButton.current?.focus();
+    if (pressed.current === "more" && height === "full") lessButton.current?.focus();
+    pressed.current = null;
   }, [height]);
 
   // Dragging the handle: the sheet follows the finger with no animation, then snaps to the nearest
@@ -165,16 +177,17 @@ export function TripSheet({
           type="button"
           aria-label="Show less"
           disabled={index === 0}
-          onClick={() => change(HEIGHTS[Math.max(index - 1, 0)] as SheetHeight)}
+          onClick={() => step("less")}
           className="text-text-primary hover:bg-bg-tertiary inline-flex size-11 items-center justify-center rounded-full disabled:opacity-40"
         >
           <ChevronDown className="size-5" aria-hidden="true" />
         </button>
         <button
+          ref={moreButton}
           type="button"
           aria-label="Show more"
           disabled={index === HEIGHTS.length - 1}
-          onClick={() => change(HEIGHTS[Math.min(index + 1, HEIGHTS.length - 1)] as SheetHeight)}
+          onClick={() => step("more")}
           className="text-text-primary hover:bg-bg-tertiary inline-flex size-11 items-center justify-center rounded-full disabled:opacity-40"
         >
           <ChevronUp className="size-5" aria-hidden="true" />

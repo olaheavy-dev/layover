@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 
@@ -41,6 +42,20 @@ describe("TripSheet", () => {
     expect(less).toBeDisabled();
     fireEvent.click(more);
     expect(sheet()).toHaveAttribute("data-sheet", "half");
+  });
+
+  it("focus stays on a sheet button at peek and at full", () => {
+    render(<Harness factsReady={8} />);
+    const more = screen.getByRole("button", { name: "Show more" });
+    const less = screen.getByRole("button", { name: "Show less" });
+    more.focus();
+    fireEvent.click(more); // half to full: Show more is now disabled
+    expect(more).toBeDisabled();
+    expect(less).toHaveFocus();
+    fireEvent.click(less);
+    fireEvent.click(less); // half to peek: Show less is now disabled
+    expect(less).toBeDisabled();
+    expect(more).toHaveFocus();
   });
 
   it("the buttons are 44 px targets", () => {
@@ -118,5 +133,18 @@ describe("snapHeight", () => {
     [720, "full"],
   ] as const)("a drag released at %i px snaps to %s", (px, expected) => {
     expect(snapHeight(px, frame, rem)).toBe(expected);
+  });
+});
+
+describe("the sheet's heights in globals.css", () => {
+  // The drag snaps to heights worked out in TripSheet.tsx; the page draws them from globals.css.
+  const css = readFileSync(`${process.cwd()}/src/app/globals.css`, "utf8");
+  it("match snapHeight: peek 6.5 rem, half 58%, full leaves a 5 rem strip", () => {
+    expect(css).toMatch(/data-sheet="peek"\]\s*\{\s*--sheet-h: 6\.5rem;/);
+    expect(css).toMatch(/data-sheet="half"\]\s*\{\s*--sheet-h: 58%;/);
+    expect(css).toMatch(/--sheet-strip: 5rem;/);
+    expect(css).toMatch(
+      /data-sheet="full"\]\s*\{\s*--sheet-h: calc\(100% - var\(--sheet-strip\)\);/,
+    );
   });
 });

@@ -76,10 +76,13 @@ export function WidgetFrame({
   const noSource = state === "filled" && sources.length === 0 && !skipSourceCheck;
   return (
     <section
+      data-widget
       className="bg-bg-secondary border-border-primary flex flex-col gap-3 rounded-md border p-4"
       aria-busy={state === "loading"}
     >
-      <h3 className="font-display text-lg font-semibold">{title}</h3>
+      <h3 data-widget-title className="font-display text-lg font-semibold">
+        {title}
+      </h3>
       {notice}
       {body}
       {sources.length > 0 || footerNote || noSource ? (

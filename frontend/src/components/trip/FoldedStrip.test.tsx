@@ -29,16 +29,17 @@ describe("FoldedStrip", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("is named by its label alone and described by its summary", () => {
+  it("is named by its label and its visible action word, and described by its summary", () => {
     render(
       <FoldedStrip id="compare" label="Compare" summary="Compared 3 places" action="Show">
         <p>w</p>
       </FoldedStrip>,
     );
-    expect(screen.getByRole("heading", { name: "Compare" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Compare" })).toHaveAccessibleDescription(
-      "Compared 3 places",
-    );
+    expect(screen.getByRole("heading", { name: /^Compare/ })).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Compare, Show" });
+    expect(button).toHaveAccessibleDescription("Compared 3 places");
+    fireEvent.click(button);
+    expect(screen.getByRole("button", { name: "Compare, Hide" })).toBeInTheDocument();
   });
 
   it("is the section's heading, so the index can focus it", () => {
@@ -75,5 +76,19 @@ describe("FoldedStrip", () => {
     expect(screen.queryByRole("button", { name: /^Choose/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Compare/ }));
     expect(screen.getAllByRole("button", { name: /^Choose/ }).length).toBeGreaterThan(0);
+  });
+
+  it("hides the widget's own title once the strip's heading names the section", async () => {
+    const table = await sampleOf("comparison_table", "filled");
+    render(
+      <FoldedStrip id="compare" label="Compare" summary="x" action="Show">
+        <ComparisonTable widget={table} />
+      </FoldedStrip>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Compare/ }));
+    const title = document.querySelector("[data-widget-title]")!;
+    // Still in the page for screen readers, but visually hidden by the strip's wrapper.
+    expect(title).toBeInTheDocument();
+    expect(title.closest("[hidden], .\\[\\&_\\[data-widget-title\\]\\]\\:sr-only")).not.toBeNull();
   });
 });

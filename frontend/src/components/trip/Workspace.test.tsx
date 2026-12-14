@@ -15,14 +15,14 @@ vi.mock("@/components/map/TripMap", () => ({
     onPan,
   }: {
     padding: { left?: number; bottom?: number };
-    frame?: { name: string }[] | null;
+    frame?: { pins: { name: string }[] } | null;
     onPan?: () => void;
   }) => (
     <div
       data-testid="trip-map"
       data-padding-left={padding.left ?? 0}
       data-padding-bottom={padding.bottom ?? 0}
-      data-frame={(frame ?? []).map((pin) => pin.name).join("|")}
+      data-frame={(frame?.pins ?? []).map((pin) => pin.name).join("|")}
     >
       <button type="button" onClick={onPan}>
         pan the map
