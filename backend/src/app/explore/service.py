@@ -82,6 +82,9 @@ async def explore(
             unavailable_reason=NO_POSITION_REASON,
         )
     position = place.position
+    # The cache key is the country and the QID, not the slug: a slug can change when the place
+    # list is refreshed, a QID within its country does not.
+    ident = f"{place.country}:{place.qid}"
 
     async def fetch_dining() -> DiningResult:
         return await dining.dining_for(place.name, position, entry.country_qid or "", client=client)
@@ -92,10 +95,10 @@ async def explore(
     # In series here, and one at a time per server process across requests (the slot in
     # osm_dining.overpass_slot): Private.coffee asks for no more than ten at a time.
     dining_result = await cache.through(
-        OVERPASS, f"dining:{place.slug}", DiningResult, fetch_dining, capped=True
+        OVERPASS, f"dining:{ident}", DiningResult, fetch_dining, capped=True
     )
     sights_result = await cache.through(
-        OVERPASS, f"sights:{place.slug}", SightsResult, fetch_sights, capped=True
+        OVERPASS, f"sights:{ident}", SightsResult, fetch_sights, capped=True
     )
     return ExploreResult(
         place=place,

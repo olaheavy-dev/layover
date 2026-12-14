@@ -272,6 +272,20 @@ async def test_a_repeat_visit_is_cached_with_its_age(
     )
 
 
+async def test_cache_keys_hold_the_country_and_qid_not_the_slug(
+    db_client: httpx.AsyncClient, outside: Outside, db_session: Any
+) -> None:
+    """A slug can change when the place list is refreshed; the QID in its country does not.
+    Lisbon is Q597 in Portugal (places.json)."""
+    from sqlalchemy import select
+
+    from app.explore.models import SourceCacheRow
+
+    await get(db_client)
+    keys = set((await db_session.scalars(select(SourceCacheRow.key))).all())
+    assert keys == {"dining:Portugal:Q597", "sights:Portugal:Q597"}
+
+
 async def test_over_the_daily_cap_the_sections_are_unavailable(
     db_client: httpx.AsyncClient, outside: Outside, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -134,6 +134,26 @@ async def test_different_places_and_sources_have_their_own_entries(
     assert fetch.calls == 3
 
 
+async def test_a_stored_answer_that_no_longer_validates_is_a_miss(
+    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+) -> None:
+    """A row written by an older version of the contract (here: a made-up payload) is fetched
+    again and replaced, never a 500."""
+    from app.explore.models import SourceCacheRow
+
+    db_session.add(
+        SourceCacheRow(source="overpass", key="dining:york", payload={"old": 1}, fetched_at=T0)
+    )
+    await db_session.flush()
+    cache, fetch = cache_for(), Fetches(empty_dining())
+    result = await whole(cache, "dining:york", fetch)
+    assert fetch.calls == 1
+    assert result.state == "empty"
+    again = await whole(cache, "dining:york", fetch)  # the replacement is read
+    assert fetch.calls == 1
+    assert again.sources[0].status == "cached"
+
+
 async def test_a_failed_answer_is_not_kept(cache_for: Callable[..., SourceCache]) -> None:
     """An error is never stored, so the next visit asks again instead of showing a 24-hour
     outage."""

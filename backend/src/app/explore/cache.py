@@ -18,7 +18,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -121,7 +121,10 @@ class SourceCache:
         """
         stored = await self._stored(source, key)
         if stored is not None:
-            return model.model_validate(as_cached(stored))
+            try:
+                return model.model_validate(as_cached(stored))
+            except ValidationError:
+                pass  # written under an older contract: a miss, fetched again and replaced
         if capped and not await self._reserve(source):
             return None
         result = await fetch()

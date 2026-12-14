@@ -101,6 +101,17 @@ async def test_a_listing_with_no_text_gives_no_summary() -> None:
     ) as c:
         result = await run(c)
     assert result.sights[0].summary is None
+    assert [s.source for s in result.sources] == ["OpenStreetMap"]  # nothing joined: no label
+
+
+@pytest.mark.anyio
+async def test_the_label_is_added_only_when_a_summary_joined() -> None:
+    """The guide matches the place but none of its listings has the sight's Wikidata ID: SEE
+    lists Q1000001 and Q1000009, and the sight is tagged Q7."""
+    async with router({"elements": [element(1, "The Museum", "Q7")]}, guide_payload(SEE)) as c:
+        result = await run(c)
+    assert result.sights[0].summary is None
+    assert [s.source for s in result.sources] == ["OpenStreetMap"]
 
 
 @pytest.mark.anyio

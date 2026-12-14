@@ -91,4 +91,8 @@ async def sights_for(
     joined = [
         _sight(s, guide.listings.get(s.wikidata) if s.wikidata else None, wikivoyage) for s in found
     ]
+    if not any(s.summary for s in joined):
+        # The guide was read but nothing joined (Lisbon's has no listing): nothing was used, so
+        # no Wikivoyage label.
+        return SightsResult(place=place, state="filled", sights=plain, sources=[osm])
     return SightsResult(place=place, state="filled", sights=joined, sources=[osm, wikivoyage])
