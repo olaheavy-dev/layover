@@ -807,6 +807,15 @@ class EnglishWikipediaArticle(unittest.TestCase):
             self.assertIn("wd:Q486972" if name == "settlements" else "wd:Q23442", text)
             self.assertRegex(text, r"\n  \?article schema:about \?item \. \?article schema:isPartOf <https://en\.wikipedia\.org/> \.\n")
 
+    def test_the_country_path_skips_a_dissolved_middle_country(self) -> None:
+        # Kowloon Walled City (Q1022918) has P17 = British Hong Kong (Q1054923), whose P17 is the United Kingdom, and
+        # British Hong Kong has a dissolution date (P576): Wikidata, read 14 Dec 2026. The second hop must skip it.
+        mid = "?item wdt:P17 ?mid . ?mid wdt:P17 ?country . FILTER NOT EXISTS { ?mid wdt:P576 [] }"
+        for queries in (r.build_queries(), r.build_territory_queries()):
+            for name in ("settlements", "islands"):
+                self.assertIn(mid, queries[name])
+                self.assertNotIn("wdt:P17/wdt:P17?", queries[name])
+
     def test_a_territory_query_also_finds_places_that_wikidata_puts_in_the_territory_by_location(self) -> None:
         # Providenciales (Q1616654) has P17 = the United Kingdom, but P131 (located in) = Turks and Caicos Islands (Q18221).
         for text in r.build_territory_queries().values():
@@ -930,8 +939,8 @@ class Queries(unittest.TestCase):
     def test_places_in_a_countrys_parts_and_wikipedia_names_are_asked_for(self) -> None:
         queries = r.build_queries()
         # Amsterdam (Q727) is in Netherlands (Q55), which is in the sovereign Kingdom of the Netherlands.
-        self.assertIn("?item wdt:P17/wdt:P17? ?country", queries["settlements"])
-        self.assertIn("?item wdt:P17/wdt:P17? ?country", queries["islands"])
+        self.assertIn("?item wdt:P17 ?mid . ?mid wdt:P17 ?country", queries["settlements"])
+        self.assertIn("?item wdt:P17 ?mid . ?mid wdt:P17 ?country", queries["islands"])
         # The Dutch provinces are regions of Q55, a country (Q6256) whose P17 is the kingdom.
         self.assertIn("wd:Q6256", queries["regions"])
         # "China" is the English Wikipedia title of Q148, whose label is "People's Republic of China".
@@ -956,7 +965,7 @@ class UkFetch(unittest.TestCase):
         asked: list[str] = []
 
         def fake(query: str) -> dict:
-            if "} ?item wdt:P17" not in query:
+            if "VALUES ?country" not in query:
                 return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
             asked.append(query)
             return payload()
@@ -972,7 +981,7 @@ class UkFetch(unittest.TestCase):
         asked: list[str] = []
 
         def fake(query: str) -> dict:
-            if "} ?item wdt:P17" not in query:
+            if "VALUES ?country" not in query:
                 return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
             asked.append(query)
             return payload()
@@ -1167,7 +1176,7 @@ class TimeOuts(unittest.TestCase):
             return payload(b(f"I{ids[0]}", "Town " + ids[0], ids[0], "Country " + ids[0], population="20000"))
 
         with mock.patch.object(r, "_fetch_one", side_effect=fake):
-            rows = r._run_for_countries("?item wdt:P17/wdt:P17? ?country .", ["Q1", "Q2", "Q3"])
+            rows = r._run_for_countries(r._ITEM_COUNTRY, ["Q1", "Q2", "Q3"])
         self.assertEqual(len(rows), 3)
         self.assertEqual(asked[0], ["Q1", "Q2", "Q3"])
         self.assertIn(["Q1"], asked)
@@ -1175,7 +1184,7 @@ class TimeOuts(unittest.TestCase):
 
     def test_a_single_country_that_keeps_timing_out_fails_the_run_and_writes_nothing(self) -> None:
         def fake(query: str) -> dict:
-            if "} ?item wdt:P17" in query:
+            if "VALUES ?country { wd:Q45 }" in query:
                 raise r.QueryTimeout("too slow")
             return payload(b("Q45", "Portugal", "Q45", "Portugal"))
 
@@ -1234,7 +1243,7 @@ class TimeOuts(unittest.TestCase):
 
     def test_a_band_that_times_out_three_times_fails_the_run_naming_country_and_band(self) -> None:
         def fake(query: str) -> dict:
-            if "} ?item wdt:P17" not in query:
+            if "VALUES ?country" not in query:
                 return payload(b("Q183", "Germany", "Q183", "Germany"))
             if "?pop >= 30000 && ?pop < 100000" in query or "FILTER(?pop >= 15000)" in query:
                 raise r.QueryTimeout("too slow")
