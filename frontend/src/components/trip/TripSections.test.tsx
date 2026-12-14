@@ -189,12 +189,54 @@ describe("TripSections, cards that stay cards", () => {
     const lines = within(routes)
       .getAllByRole("listitem")
       .map((item) => item.textContent);
-    expect(lines).toContain("Day 1: stops 1 and 2 are joined by a line.");
+    expect(lines).toContain("Day 1: stops 1 and 2 are joined by a line on the map.");
     expect(lines).toContain(
       "Day 1: A walk through Alfama. Not on the map: this stop has no single position",
     );
-    expect(lines).toContain("Day 2: stops 1 and 2 are joined by a line.");
+    // The map draws Day 1 only (two days would share numbers), so Day 2 says it is not drawn.
+    expect(lines).toContain(
+      "Day 2: stops 1 and 2 are in this order. This day is not drawn on the map.",
+    );
     expect(screen.getByText("Order of stops, not a walking route.")).toBeInTheDocument();
+  });
+
+  // Fix 1: the labels come from the widgets the arcs came from, not from the whole section.
+  it("the flights block labels the arcs' airports from the comparison when the flight card failed", async () => {
+    const trip = await getSampleTrip();
+    const failed = trip.place_widgets.map((widget) =>
+      widget.kind === "fare_card"
+        ? { ...widget, state: "error" as const, route: null, fare: null, sources: [] }
+        : widget,
+    );
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={{ ...trip, place_widgets: failed }} />
+      </TimeProvider>,
+    );
+    const block = document.querySelector<HTMLElement>("[data-arcs-text]")!;
+    // The arcs came from the comparison cards: its OurAirports label, once; no price source.
+    expect(within(block).getAllByText(/OurAirports/)).toHaveLength(1);
+    expect(within(block).queryByText(/Travelpayouts/)).not.toBeInTheDocument();
+    expect(within(block).queryByText("Source: Not known")).not.toBeInTheDocument();
+  });
+
+  it("the flights block says Source: Not known when the widget has no airport source", async () => {
+    const trip = await getSampleTrip();
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections
+          trip={{
+            ...trip,
+            comparison: trip.comparison ? { ...trip.comparison, sources: [] } : null,
+            place_widgets: trip.place_widgets.map((widget) =>
+              widget.kind === "fare_card" ? { ...widget, sources: [] } : widget,
+            ),
+          }}
+        />
+      </TimeProvider>,
+    );
+    const block = document.querySelector<HTMLElement>("[data-arcs-text]")!;
+    expect(within(block).getByText("Source: Not known")).toBeInTheDocument();
   });
 
   it("a trip with no arcs and no positioned stops adds no map text", async () => {

@@ -1,13 +1,13 @@
 import { chipsOf } from "@/components/widgets/briefChips";
 import { plural } from "@/components/widgets/format";
 import { placesOf, PlaceList } from "@/components/widgets/MapWidget";
-import { SourceLabel } from "@/components/widgets/SourceLabel";
+import { SourceLabel, SourceNotKnown } from "@/components/widgets/SourceLabel";
 import { ROW_KINDS, Widget } from "@/components/widgets/Widget";
 import type { Trip } from "@/lib/samples";
 
 import { arcsOf } from "@/components/map/marks/arcs";
 import { MAP_CAPTIONS } from "@/components/map/marks/captions";
-import { dayRoutes } from "@/components/map/marks/routes";
+import { dayRoutes, shownRoute } from "@/components/map/marks/routes";
 
 import { ExploreBridge } from "./ExploreBridge";
 import { FoldedStrip } from "./FoldedStrip";
@@ -30,16 +30,34 @@ function compareSummary(table: NonNullable<Trip["comparison"]>): string {
 
 const listed = new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" });
 
-// The flight arcs the map draws, in words: the map never holds anything the panel does not. The
-// airports come from the flight card (or the comparison), so they carry its source labels.
+// The source of an airport's position (OurAirports): the one label the arc itself rests on. A
+// flight card's price source says nothing about where an airport is, so it is not shown here.
+const AIRPORT_SOURCE = /OurAirports/;
+
+// The labels for the arcs, from the widgets the arcs actually came from: the comparison for an arc
+// drawn from a card, the flight card for one drawn from its route. Each label once.
+function arcSources(trip: Trip, arcs: ReturnType<typeof arcsOf>) {
+  const fare = trip.place_widgets.find((widget) => widget.kind === "fare_card");
+  const labels = [
+    ...(arcs.some((arc) => arc.via === "comparison") ? (trip.comparison?.sources ?? []) : []),
+    ...(arcs.some((arc) => arc.via === "fare") && fare?.kind === "fare_card" ? fare.sources : []),
+  ].filter((label) => AIRPORT_SOURCE.test(label.source));
+  const seen = new Set<string>();
+  return labels.filter((label) => {
+    const key = JSON.stringify(label);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// The flight arcs the map draws, in words: the map never holds anything the panel does not.
 function ArcsText({ trip }: { trip: Trip }) {
   const arcs = arcsOf(trip);
   if (arcs.length === 0) return null;
-  const fare = trip.place_widgets.find((widget) => widget.kind === "fare_card");
-  const sources =
-    fare && fare.kind === "fare_card" ? fare.sources : (trip.comparison?.sources ?? []);
+  const sources = arcSources(trip, arcs);
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-arcs-text>
       <h3 className="font-display text-lg font-semibold">Flights on the map</h3>
       <ul aria-label="Flights on the map" className="flex flex-col gap-1 text-sm">
         {arcs.map((arc) => (
@@ -51,24 +69,39 @@ function ArcsText({ trip }: { trip: Trip }) {
       </ul>
       <p className="text-text-secondary text-xs">{MAP_CAPTIONS.arc}.</p>
       <div className="text-text-secondary flex flex-col gap-1 text-xs">
-        {sources.map((label, index) => (
-          <SourceLabel key={index} label={label} />
-        ))}
+        {sources.length > 0 ? (
+          sources.map((label, index) => <SourceLabel key={index} label={label} />)
+        ) : (
+          <SourceNotKnown />
+        )}
       </div>
     </div>
   );
 }
 
-// The day routes the map draws, in words, and the stops it leaves out. The stops' own positions
-// carry the stops' source labels in the day cards above.
+// The day routes in words, and the stops the map leaves out. The map draws one day (the first with
+// a pinned stop: two days would share numbers), so the other days say they are not drawn. The
+// stops' own source labels are in the day cards above.
 function RoutesText({ days }: { days: Trip["days"] }) {
-  const lines = dayRoutes(days).flatMap((route) => [
+  const routes = dayRoutes(days);
+  const shown = shownRoute(routes);
+  const lines = routes.flatMap((route) => [
     ...(route.line
       ? [
-          `Day ${route.day}: stops ${listed.format(route.stops.map((stop) => String(stop.number)))} are joined by a line.`,
+          {
+            key: `${route.day}-line`,
+            text: `Day ${route.day}: stops ${listed.format(route.stops.map((stop) => String(stop.number)))} ${
+              route === shown
+                ? "are joined by a line on the map."
+                : "are in this order. This day is not drawn on the map."
+            }`,
+          },
         ]
       : []),
-    ...route.notOnMap.map((line) => `Day ${route.day}: ${line}`),
+    ...route.notOnMap.map((line, index) => ({
+      key: `${route.day}-not-${index}`,
+      text: `Day ${route.day}: ${line}`,
+    })),
   ]);
   if (lines.length === 0) return null;
   return (
@@ -76,7 +109,7 @@ function RoutesText({ days }: { days: Trip["days"] }) {
       <h3 className="font-display text-lg font-semibold">Day routes on the map</h3>
       <ul aria-label="Day routes on the map" className="flex flex-col gap-1 text-sm">
         {lines.map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line.key}>{line.text}</li>
         ))}
       </ul>
       <p className="text-text-secondary text-xs">{MAP_CAPTIONS.route}.</p>

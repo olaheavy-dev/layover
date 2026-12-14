@@ -77,12 +77,14 @@ describe("followTarget with marks", () => {
     ],
   } as unknown as Parameters<typeof followTarget>[1];
 
-  it("the place frames the place and the ends of its own arc, so the arc is in view", () => {
-    expect(names(followTarget("place", withMarks))).toEqual([
-      "Lisbon centre",
-      "From Lisbon",
-      "To Lisbon",
-    ]);
+  it("the place frames the place, its arc and the faint arcs and compared places, so every mark is in view", () => {
+    const framed = names(followTarget("place", withMarks));
+    expect(framed.slice(0, 3)).toEqual(["Lisbon centre", "From Lisbon", "To Lisbon"]);
+    // The faint arc's airport and the compared place beside it are framed too (Lisbon, the
+    // chosen place, already has the centre pin).
+    expect(framed).toContain("To Valencia");
+    expect(framed).toContain("Valencia");
+    expect(framed).not.toContain("Lisbon");
   });
 
   it("compare frames the compared places and every arc", () => {
@@ -92,8 +94,13 @@ describe("followTarget with marks", () => {
     expect(framed).toContain("To Valencia");
   });
 
-  it("days frames the days' pinned stops, and falls back to every pin with none", () => {
-    expect(names(followTarget("days", withMarks))).toEqual(["Castelo"]);
+  it("days frames the shown day's pinned stops and the place pins, and falls back to every pin with none", () => {
+    expect(names(followTarget("days", withMarks))).toEqual([
+      "Castelo",
+      "Lisbon centre",
+      "Sample Hotel Alfama",
+      "Time Out Market",
+    ]);
     expect(names(followTarget("days", trip))).toEqual([
       "Lisbon centre",
       "Sample Hotel Alfama",

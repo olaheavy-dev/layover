@@ -18,12 +18,19 @@ export type Arc = {
   from: GeoPoint;
   to: GeoPoint;
   style: ArcStyle;
+  // Which widget the route came from, so the panel can show that widget's own source labels.
+  via: "comparison" | "fare";
 };
 
 const usable = (point: GeoPoint | null | undefined): point is GeoPoint =>
   !!point && Number.isFinite(point.lat) && Number.isFinite(point.lon);
 
-function arcFor(place: string, route: FlightRoute | null | undefined, style: ArcStyle): Arc | null {
+function arcFor(
+  place: string,
+  route: FlightRoute | null | undefined,
+  style: ArcStyle,
+  via: Arc["via"],
+): Arc | null {
   // A route is both airports or nothing; one with a missing position is never drawn at 0, 0
   // (decision 0011, rule 4).
   if (!route || !usable(route.origin.position) || !usable(route.destination.position)) return null;
@@ -34,6 +41,7 @@ function arcFor(place: string, route: FlightRoute | null | undefined, style: Arc
     from: { lat: route.origin.position.lat, lon: route.origin.position.lon },
     to: { lat: route.destination.position.lat, lon: route.destination.position.lon },
     style,
+    via,
   };
 }
 
@@ -47,7 +55,7 @@ export function arcsOf(trip: MapTrip): Arc[] {
   const arcs: Arc[] = [];
   for (const card of trip.comparison?.cards ?? []) {
     const style: ArcStyle = chosen === null ? "dashed" : card.place === chosen ? "solid" : "faint";
-    const arc = arcFor(card.place, card.route, style);
+    const arc = arcFor(card.place, card.route, style, "comparison");
     if (arc) arcs.push(arc);
   }
   // The chosen place's flight card is the arc of the flight shown in the panel. A trip with no
@@ -55,7 +63,8 @@ export function arcsOf(trip: MapTrip): Arc[] {
   const fare = trip.place_widgets.find((widget) => widget.kind === "fare_card");
   if (fare && fare.kind === "fare_card" && (chosen !== null || arcs.length === 0)) {
     const place = chosen ?? fare.destination;
-    const arc = arcFor(place, fare.route, "solid");
+    // Before a place is chosen nothing is preferred: the arc is dashed, like the comparison's.
+    const arc = arcFor(place, fare.route, chosen === null ? "dashed" : "solid", "fare");
     if (arc) {
       const at = arcs.findIndex((existing) => existing.id === arc.id);
       if (at >= 0) arcs[at] = arc;

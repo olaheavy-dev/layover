@@ -51,10 +51,10 @@ test("the sample trip draws its arc and day routes", async ({ page }) => {
     /layover-arcs-solid layover-arcs-faint layover-arcs-dashed layover-routes-line/,
   );
   // Source: schemas/samples/trip/sample-lisbon.json: Valencia and Valletta are the compared places
-  // that are not chosen, and Days 1 and 2 have two positioned stops each.
+  // that are not chosen, and the map draws one day (Day 1, two positioned stops: the walk has none).
   await expect(page.locator("[data-mark='plane']")).toHaveCount(1);
   await expect(page.locator("[data-mark='compare']")).toHaveCount(2);
-  await expect(page.locator("[data-mark='stop']")).toHaveCount(4);
+  await expect(page.locator("[data-mark='stop']")).toHaveCount(2);
   await expect(page.locator("[data-map-caption]")).toHaveText(
     "Arc is a symbol, not the flight path · Order of stops, not a walking route",
   );

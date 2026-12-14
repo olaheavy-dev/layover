@@ -142,6 +142,11 @@
 [data-sheet-frame][data-sheet="full"] {
   --sheet-h: calc(100% - var(--sheet-strip));
 }
+/* The strip is at least 5rem, and taller when the caption and the credit need more (the page
+   measures them into `--map-overlay-h`), so at full height both stay whole above the sheet. */
+[data-sheet-frame][data-sheet="full"] {
+  --sheet-h: calc(100% - max(var(--sheet-strip), var(--map-overlay-h, 0px) + 1rem));
+}
 @media not all and (min-width: 1280px) {
   /* While the handle is dragged the credit keeps pace with the finger: no animation. */
   [data-sheet-frame][data-sheet-dragging] .maplibregl-ctrl-bottom-right,

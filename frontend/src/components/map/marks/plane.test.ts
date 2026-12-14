@@ -8,6 +8,7 @@ const arc: Arc = {
   place: "Lisbon",
   description: "",
   style: "solid",
+  via: "fare",
   from: { lat: 0, lon: 0 },
   to: { lat: 0, lon: 10 },
 };

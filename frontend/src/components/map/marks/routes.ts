@@ -62,3 +62,12 @@ export function dayStopPins(routes: DayRoute[]): Pin[] {
     })),
   );
 }
+
+/**
+ * The one day the map draws: the first day with a pinned stop. Two days drawn together would show
+ * the same numbers twice (1, 2, 1, 2) with nothing to tell them apart, so the map shows one day and
+ * the panel keeps every day as text (agent's call, register 14 Dec 2026).
+ */
+export function shownRoute(routes: DayRoute[]): DayRoute | null {
+  return routes.find((route) => route.stops.length > 0) ?? null;
+}

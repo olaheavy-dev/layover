@@ -11,12 +11,13 @@ import { comparePinsOf } from "./marks/compare";
 import {
   comparePinElement,
   planeElement,
+  PLANE_LIFT_PX,
   PLANE_NOSE_DEGREES,
   stopPinElement,
 } from "./marks/elements";
 import { planeFrames, shouldFly, type Frame } from "./marks/plane";
-import { dayRoutes } from "./marks/routes";
-import { MARK_INK, WELCOME_BOUNDS } from "./mapConfig";
+import { dayRoutes, shownRoute } from "./marks/routes";
+import { FAINT_ARC_OPACITY, MARK_INK, MARK_PAPER, WELCOME_BOUNDS } from "./mapConfig";
 import type { MapStatus } from "./mapStatus";
 import { boundsWithMarks, pinsOf, type MapTrip, type Pin } from "./pins";
 
@@ -37,8 +38,10 @@ function pinElement(pin: Pin): HTMLElement {
   const element = document.createElement("div");
   element.setAttribute("aria-hidden", "true");
   element.dataset.pin = pin.kind;
-  element.className =
-    "bg-accent-primary border-bg-secondary size-4 rounded-full border-2 shadow-(--shadow-md)";
+  element.className = "size-4 rounded-full border-2 shadow-(--shadow-md)";
+  // The map is Liberty in both themes, so the pin's ink does not follow the theme (mapConfig.ts).
+  element.style.background = MARK_INK;
+  element.style.borderColor = MARK_PAPER;
   return element;
 }
 
@@ -47,6 +50,7 @@ export function TripMap({
   padding,
   frame,
   onPan,
+  onOverlayHeight,
   className = "",
 }: {
   trip: MapTrip;
@@ -58,11 +62,19 @@ export function TripMap({
   frame?: { pins: Pin[]; seq: number } | null;
   // Called when the traveller drags the map by hand.
   onPan?: () => void;
+  // Called with the height of the controls in the bottom right (the caption and the credit), so the
+  // page can keep room for them above the phone sheet. The camera keeps clear of them too.
+  onOverlayHeight?: (height: number) => void;
   className?: string;
 }) {
   const pins = useMemo(() => pinsOf(trip), [trip]);
   const arcs = useMemo(() => arcsOf(trip), [trip]);
-  const routes = useMemo(() => dayRoutes(trip.days ?? []), [trip]);
+  // The map draws one day's route (the first with a pinned stop), so no two days share numbers on
+  // it; the panel lists every day as text.
+  const routes = useMemo(() => {
+    const shown = shownRoute(dayRoutes(trip.days ?? []));
+    return shown ? [shown] : [];
+  }, [trip]);
   const comparePins = useMemo(
     () =>
       comparePinsOf(
@@ -88,10 +100,34 @@ export function TripMap({
   const mapRef = useRef<Map | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const latest = useRef({ bounds, padding, onPan });
+  // The height of the caption and the credit in the bottom right. The camera keeps clear of them
+  // as well as of the panel or the sheet, so a pin or the plane is never under them.
+  const [overlay, setOverlay] = useState(0);
+  const framing = useMemo(
+    () => (overlay > 0 ? { ...padding, bottom: (padding.bottom ?? 0) + overlay } : padding),
+    [padding, overlay],
+  );
+  const latest = useRef({ bounds, padding: framing, onPan });
   useEffect(() => {
-    latest.current = { bounds, padding, onPan };
+    latest.current = { bounds, padding: framing, onPan };
   });
+  const overlayCallback = useRef(onOverlayHeight);
+  useEffect(() => {
+    overlayCallback.current = onOverlayHeight;
+  });
+  useEffect(() => {
+    const controls = rootRef.current?.querySelector<HTMLElement>(".maplibregl-ctrl-bottom-right");
+    if (!ready || !controls) return;
+    const measure = () => {
+      setOverlay(controls.offsetHeight);
+      overlayCallback.current?.(controls.offsetHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(controls);
+    return () => observer.disconnect();
+  }, [ready]);
 
   // The pins, drawn once the map has loaded and redrawn when the places change.
   useEffect(() => {
@@ -133,7 +169,7 @@ export function TripMap({
   // The camera follows the panel: a new padding or new places frame the pins again, and so does
   // each new request from the traveller (`seq`). After a pan by hand the view is the traveller's:
   // a new padding is applied without moving it, until the next request.
-  const padKey = JSON.stringify(padding);
+  const padKey = JSON.stringify(framing);
   const panned = useRef(false);
   const lastSeq = useRef(seq);
   useEffect(() => {
@@ -249,6 +285,7 @@ function drawMarks(
   const layers: string[] = [];
   const sources: string[] = [];
   let frameRequest = 0;
+  let stopWaiting = () => {};
   let caption: CaptionControl | null = null;
 
   const addLine = (
@@ -293,7 +330,7 @@ function drawMarks(
       "layover-arcs",
       arcFeatures,
       "layover-arcs-faint",
-      { "line-width": 2, "line-opacity": 0.3 },
+      { "line-width": 2, "line-opacity": FAINT_ARC_OPACITY },
       "faint",
     );
     addLine(
@@ -338,25 +375,43 @@ function drawMarks(
     // `planeFrames` always gives at least the end frame.
     const first = frames[0] as Frame;
     const last = frames[frames.length - 1] as Frame;
-    const plane = new MapMarker({ element: planeElement(), rotationAlignment: "map" });
+    // Lifted above the point it flies to, so the chosen place's pin stays visible under it.
+    const plane = new MapMarker({
+      element: planeElement(),
+      rotationAlignment: "map",
+      offset: [0, -PLANE_LIFT_PX],
+    });
     const place = (frame: Frame) =>
       plane
         .setLngLat([frame.position.lon, frame.position.lat])
         .setRotation(frame.bearing - PLANE_NOSE_DEGREES);
-    place(last).addTo(map);
     markers.push(plane);
-    if (!reduce && shouldFly(flown, chosen.id)) {
-      const started = performance.now();
+    // Each arc's plane flies the first time it is drawn on this map and never again (`shouldFly`
+    // records that it has); a redraw puts it at the end.
+    const flies = shouldFly(flown, chosen.id) && !reduce;
+    if (flies) {
+      place(first).addTo(map);
+      const started = { at: 0 };
       const step = (now: number) => {
-        const elapsed = now - started;
+        const elapsed = now - started.at;
         const frame = frames.findLast((candidate) => candidate.atMs <= elapsed) ?? first;
         place(frame);
         if (frame !== last) frameRequest = requestAnimationFrame(step);
       };
-      place(first);
-      frameRequest = requestAnimationFrame(step);
+      // The flight starts when the camera has stopped, so the plane is not carried off by the map
+      // moving under it.
+      const start = () => {
+        started.at = performance.now();
+        frameRequest = requestAnimationFrame(step);
+      };
+      if (map.isMoving()) {
+        stopWaiting = () => map.off("moveend", start);
+        map.once("moveend", start);
+      } else {
+        start();
+      }
     } else {
-      shouldFly(flown, chosen.id);
+      place(last).addTo(map);
     }
   }
 
@@ -370,6 +425,7 @@ function drawMarks(
   root.dataset.markLayers = layers.filter((id) => map.getLayer(id)).join(" ");
 
   return () => {
+    stopWaiting();
     cancelAnimationFrame(frameRequest);
     for (const marker of markers) marker.remove();
     delete root.dataset.markLayers;

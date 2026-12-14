@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "@/lib/api/schema";
 
-import { dayRoutes, dayStopPins } from "./routes";
+import { dayRoutes, dayStopPins, shownRoute } from "./routes";
 
 type Day = components["schemas"]["ItineraryDay"];
 
@@ -89,5 +89,16 @@ describe("dayStopPins", () => {
       ["day", "A"],
       ["day", "B"],
     ]);
+  });
+});
+
+describe("shownRoute", () => {
+  it("shows the first day that has a pinned stop, so no two days share numbers on the map", () => {
+    const routes = dayRoutes([day(1, []), day(2, [at("B", 2, 2)]), day(3, [at("C", 3, 3)])]);
+    expect(shownRoute(routes)?.day).toBe(2);
+  });
+
+  it("shows no day when no stop has a position", () => {
+    expect(shownRoute(dayRoutes([day(1, []), day(2, [{ name: "X" }])]))).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import type { SectionId } from "@/components/layout/SectionIndex";
 import type { Padding } from "./camera";
 import { arcEndPins, arcsOf } from "./marks/arcs";
 import { comparePinsOf } from "./marks/compare";
-import { dayRoutes, dayStopPins } from "./marks/routes";
+import { dayRoutes, dayStopPins, shownRoute } from "./marks/routes";
 import { pinsOf, type MapTrip, type Pin } from "./pins";
 
 export type FollowEvent = "scroll" | "select" | "content" | "pan";
@@ -24,8 +24,10 @@ export function followTarget(section: SectionId | null, trip: MapTrip): Pin[] {
   const own = (() => {
     switch (section) {
       case "place":
+        // The place, its arc, and the faint arcs and compared places beside it, so every mark that
+        // is drawn is inside the framed area and none falls under the caption or the credit.
         return centre.length > 0
-          ? [...centre, ...arcEndPins(arcs.filter((arc) => arc.style === "solid"))]
+          ? [...centre, ...arcEndPins(arcs), ...comparePinsOf(trip, true)]
           : [];
       case "stay":
         return pins.filter((pin) => pin.kind === "hotel");
@@ -34,8 +36,12 @@ export function followTarget(section: SectionId | null, trip: MapTrip): Pin[] {
         const compared = comparePinsOf(trip, false);
         return compared.length > 0 ? [...compared, ...arcEndPins(arcs)] : [];
       }
-      case "days":
-        return dayStopPins(dayRoutes(trip.days ?? []));
+      case "days": {
+        // The stops of the one day the map draws, with the place and hotel pins beside them, so
+        // none of those falls under the caption or the credit.
+        const shown = shownRoute(dayRoutes(trip.days ?? []));
+        return shown ? [...dayStopPins([shown]), ...pins] : [];
+      }
       default:
         return [];
     }

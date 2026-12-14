@@ -123,7 +123,9 @@ test.describe("the trip layout", () => {
   });
 
   // The captions beside the credit follow it above the sheet, at every height (OpenFreeMap's terms,
-  // owner's answer to Question 7).
+  // owner's answer to Question 7). Both must sit whole inside the strip of map above the sheet: the
+  // caption's two lines at 390 px need more than the strip's 5 rem, so the strip grows to fit
+  // (`--map-overlay-h`), and neither is cut off by the header or the sheet.
   test("the map caption and credit are visible above the sheet", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the sheet is for phones and tablets");
     await page.goto(TRIP);
@@ -136,26 +138,90 @@ test.describe("the trip layout", () => {
         await page.getByRole("button", { name: "Show more" }).click();
       }
       await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
-      // The sheet finishes moving in 250 ms; then the topmost element at the middle of the caption
-      // and of the credit's first link is theirs, never the sheet's.
+      // The sheet finishes moving in 250 ms. Then the caption and the credit's pill are each
+      // wholly inside the map's frame and wholly above the sheet's top edge, and the topmost
+      // element at the middle of each is theirs, never the sheet's.
       await expect
         .poll(async () =>
           page.evaluate(() => {
-            const covered = (element: Element | null) => {
-              if (!element) return true;
+            const frame = document.querySelector("[data-sheet-frame]")!.getBoundingClientRect();
+            const sheet = document.querySelector("[data-panel-body]")!.getBoundingClientRect();
+            const check = (element: Element | null) => {
+              if (!element) return false;
               const box = element.getBoundingClientRect();
+              const inside = box.top >= frame.top - 0.5 && box.bottom <= sheet.top + 0.5;
               const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-              return !hit || hit.closest("[data-panel-body]") !== null || !element.contains(hit);
+              return inside && !!hit && element.contains(hit);
             };
             return {
-              caption: covered(document.querySelector("[data-map-caption]")),
-              credit: covered(document.querySelector(".maplibregl-ctrl-attrib a")),
+              caption: check(document.querySelector("[data-map-caption]")),
+              credit: check(document.querySelector(".maplibregl-ctrl-attrib")),
             };
           }),
         )
-        .toEqual({ caption: false, credit: false });
+        .toEqual({ caption: true, credit: true });
     }
   });
+
+  // The camera keeps the chosen place's pin, the plane and the compared pins clear of the caption
+  // and the credit, after picking the place and then Days in the index.
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`the marks stay clear of the caption and credit at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      // Reduced motion: the plane rests at the end and the camera jumps, so the marks hold still.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(TRIP);
+      await expect(page.locator("[data-map-caption]")).toBeVisible();
+      for (const section of ["Lisbon", "Days"]) {
+        await page
+          .getByRole("navigation", { name: /sections/i })
+          .getByRole("link", { name: section })
+          .click();
+        // The camera glides; wait until the marks stop moving.
+        let last = "";
+        await expect
+          .poll(
+            async () => {
+              const now = await page.evaluate(() =>
+                [...document.querySelectorAll("[data-pin], [data-mark]")]
+                  .map((element) => {
+                    const box = element.getBoundingClientRect();
+                    return `${Math.round(box.x)},${Math.round(box.y)}`;
+                  })
+                  .join(" "),
+              );
+              const settled = now === last;
+              last = now;
+              return settled;
+            },
+            { intervals: [400] },
+          )
+          .toBe(true);
+        const overlaps = await page.evaluate(() => {
+          const covers = [
+            document.querySelector("[data-map-caption]"),
+            document.querySelector(".maplibregl-ctrl-attrib"),
+          ].map((element) => element!.getBoundingClientRect());
+          const hit = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          return [...document.querySelectorAll("[data-pin], [data-mark]")]
+            .filter((element) => {
+              const box = element.getBoundingClientRect();
+              return covers.some((cover) => hit(box, cover));
+            })
+            .map(
+              (element) =>
+                (element as HTMLElement).dataset.pin ?? (element as HTMLElement).dataset.mark,
+            );
+        });
+        expect(overlaps, `${section} at ${width}`).toEqual([]);
+      }
+    });
+  }
 
   for (const { width, height, gutter } of [
     { width: 1440, height: 900, gutter: 20 },

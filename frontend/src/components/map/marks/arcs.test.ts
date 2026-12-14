@@ -93,6 +93,28 @@ describe("arcsOf", () => {
     expect(arcs.map((arc) => arc.id)).toEqual(["arc-Lisbon"]);
   });
 
+  it("before a pick, a flight card's arc is dashed too, so no plane flies on it", () => {
+    const arcs = arcsOf(trip({ fareRoute: MAN_LIS }));
+    expect(arcs.map((arc) => [arc.via, arc.style])).toEqual([["fare", "dashed"]]);
+  });
+
+  it("says which widget each arc came from", () => {
+    const arcs = arcsOf(
+      trip({
+        chosen: "Lisbon",
+        cards: [
+          { place: "Lisbon", route: null },
+          { place: "Valencia", route: MAN_VLC },
+        ],
+        fareRoute: MAN_LIS,
+      }),
+    );
+    expect(arcs.map((arc) => [arc.place, arc.via])).toEqual([
+      ["Valencia", "comparison"],
+      ["Lisbon", "fare"],
+    ]);
+  });
+
   it("an airport with no usable position gives no arc, never 0, 0", () => {
     const broken = route([Number.NaN, 0], [38.78, -9.13]);
     expect(arcsOf(trip({ cards: [{ place: "Lisbon", route: broken }] }))).toEqual([]);
@@ -116,6 +138,7 @@ describe("arcPoints", () => {
       place: "B",
       description: "",
       style: "solid",
+      via: "fare",
       from: { lat: 0, lon: 0 },
       to: { lat: 0, lon: 10 },
     };
@@ -133,6 +156,7 @@ describe("arcPoints", () => {
       place: "B",
       description: "",
       style: "solid",
+      via: "fare",
       from: { lat: 0, lon: 10 },
       to: { lat: 0, lon: 0 },
     };
