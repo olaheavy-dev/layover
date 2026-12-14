@@ -1,0 +1,4 @@
+/* Added to every page screenshot: hides only the map's drawing, which differs between runs. */
+.maplibregl-canvas {
+  visibility: hidden !important;
+}

@@ -13,7 +13,7 @@ Inspired by [Round](https://roundplaces.com/) while keeping Layover's stricter p
 - **Calm, matte utility chrome** holds the conversation and trip controls, letting **OpenFreeMap Liberty** (bright, sunlit daylight cartography in both themes) and **real place photography** carry the warmth and colour.
 - **High-contrast monochrome primary actions:** crisp obsidian ink (`#141416`) pills in light mode and crisp studio white (`#FFFFFF`) pills in dark mode — unmistakable primary hierarchy without noisy multi-colour buttons.
 - **Warm sunlit ochre/gold marker (`--color-highlight`):** reserved for small visual markers (the suitcase sun sticker, active map pin ring, current-section indicator) — never for text and never as the sole cue.
-- **Tactile framed viewport:** on desktop (`>= 1280 px`), the map sits inside an inset rounded frame (`16 px` radius, `12 px` outer studio margin) beside the chat column, with the floating trip panel (`26rem` wide) inset cleanly inside the map's left edge.
+- **Tactile framed viewport:** on desktop (`>= 1280 px`), the map sits inside an inset rounded frame (`18 px` radius, `12 px` outer studio margin) beside the chat column, with the floating trip panel (`26rem` wide) inset cleanly inside the map's left edge.
 
 ## 2. Colour tokens ("Studio & Map")
 
@@ -52,12 +52,12 @@ Every text and status token is verified at `>= 4.5:1` on all three surface backg
 
 Self-hosted variable WOFF2 files (zero external font requests; committed in `frontend/src/fonts/`):
 
-- **Display & editorial headlines:** `Source Serif 4` (`--font-family-display`), weight `500`–`600`, tight tracking (`-0.02em`), line-height `1.12`. Used for the welcome prompt headline (`40 px` desktop / `32 px` mobile), page titles, place names, and key editorial figures.
+- **Display & editorial headlines:** `Source Serif 4` (`--font-family-display`), weight `500`–`600`, tight tracking (`-0.02em`), line-height `1.12`. Used for the welcome prompt headline (`42 px` desktop / `32 px` mobile), page titles, place names, and key editorial figures.
 - **UI, prose & tabular figures:** `Source Sans 3` (`--font-family-body`), weights `400`, `500`, `600`, with `font-variant-numeric: tabular-nums` on every price, date, and count.
 
 ## 4. Layout, gutters, and targets
 
-- **Desktop split (`>= 1280 px`, reference `1440 px`):** Left studio chat column (`40%`, `min 440 px`, `max 560 px`) + right inset rounded map viewport (`16 px` border-radius, `12 px` padding on top/right/bottom inside the `bg-primary` studio shell). No heavy full-bleed hairline box separating top bar from workspace — the top bar blends seamlessly into the studio frame.
+- **Desktop split (`>= 1280 px`, reference `1440 px`):** Left studio chat column (`552 px` on `/`; each page's review sets its own width, for example `416 px` on the working trip) + right inset rounded map viewport (`18 px` border-radius, `12 px` padding on top/right/bottom inside the `bg-primary` studio shell). No heavy full-bleed hairline box separating top bar from workspace — the top bar blends seamlessly into the studio frame.
 - **Tablet (`768 px`) & Mobile (`390 px`) (`< 1280 px`):**
   - Clean `16 px` horizontal outer gutters on `390 px` and `24 px` on `768 px` (always using `padding-inline`, never overriding with `padding: top 0 bottom`).
   - Welcome (`/`) focuses cleanly on the centered editorial prompt, multi-line composer, 4 quick-prompt pills, and a compact framed map preview/honesty strip at the bottom (no dead empty "Trip" tab before a trip exists).

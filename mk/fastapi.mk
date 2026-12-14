@@ -35,8 +35,11 @@ check-fast-fastapi: ## Backend: lint, format and types (the quick checks)
 	$(BACKEND) ruff format --check
 	$(BACKEND) mypy src tests migrations
 
-test-fast-fastapi: ## Backend: the tests, as in make check (they need Docker)
-	env -u LLM_EVAL $(BACKEND) pytest
+# Layover: the backend tests are skipped only when tools/changed_suites.py exits 10 (nothing they read changed,
+# #334); any other exit, a crash included, runs them. FAST_ALL=1 forces them. CI's make check always runs them.
+test-fast-fastapi: ## Backend: the tests, as in make check (they need Docker); skipped when nothing they read changed
+	@rc=0; $(TOOLS_PYTHON) tools/changed_suites.py backend || rc=$$?; \
+	if [ "$$rc" -ne 10 ]; then env -u LLM_EVAL $(BACKEND) pytest; fi
 
 lock: ## Update backend/uv.lock after changing backend/pyproject.toml
 	uv --directory backend lock

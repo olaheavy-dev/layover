@@ -34,3 +34,20 @@ describe("playwright config: reusing a running server (#97)", () => {
     expect(await reuseSettings({ CI: "", PW_REUSE_SERVER: value })).toEqual([false, false]);
   });
 });
+
+describe("playwright config: the map's tests", () => {
+  async function config(env: { PW_LIVE?: string }) {
+    vi.stubEnv("PW_LIVE", env.PW_LIVE);
+    vi.resetModules();
+    return (await import("./playwright.config")).default;
+  }
+
+  it("leaves out the tests tagged @live unless PW_LIVE=1", async () => {
+    expect((await config({})).grepInvert).toEqual(/@live/);
+    expect((await config({ PW_LIVE: "1" })).grepInvert).toBeUndefined();
+  });
+
+  it("starts Chromium with software WebGL, so the map draws without a graphics card", async () => {
+    expect((await config({})).use?.launchOptions?.args).toContain("--enable-unsafe-swiftshader");
+  });
+});

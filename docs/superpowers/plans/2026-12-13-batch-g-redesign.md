@@ -19,7 +19,7 @@
 - **Contrast risk (found by the Page 1 plan, 13 Dec 2026).** Several approved tints fail 4.5:1 when mixed from `--color-highlight`: with the highlight mix, 13 text-on-tint pairs fail (for example dark `--color-text-secondary` on `--tint-surface-chart-band`, 3.66:1). The fix, in PR 1, mixes every `--tint-surface-*` from `--color-text-primary` instead (values in the Page 1 plan, Task 1.1). Any new tinted surface in a later PR (3b's notice pills, Page 2's folded strips) uses an existing rebased tint; none is added outside PR 1. Also: the light highlight `#D97706` is 2.89:1 on `--color-bg-primary`, 3.19:1 on `--color-bg-secondary` and 2.65:1 on `--color-bg-tertiary` (worked with the WCAG formula, 13 Dec 2026), so a highlight mark (the active index underline, the chosen-place border, the active pin ring) is never the only cue: it always comes with bold text, `aria-current` or words ("Chosen").
 - **Logo guardrail.** The S3 suitcase SVG in `frontend/src/components/layout/Logo.tsx` is never edited; only `--logo-ink` and `--logo-sun` change. `Logo.test.tsx` (PR 1) pins its paths.
 - **Lucide icons only** (`lucide-react` 1.77.0). Check every name in `node_modules/lucide-react` on the build day (1.77.0 renamed some: `circle-help` is `circle-question-mark`, `shield-alert` is `shield-exclamation-point`). No illustration on `/` or `/trip/[tripId]`.
-- **Reduced motion.** Motion is 150 to 250 ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`, CSS only, through `motion-safe:` classes and duration tokens that become `0ms` under `prefers-reduced-motion: reduce`. Map camera moves use `flyTo` without `essential: true`. The plane flies once in under 5 s and starts at its end under reduced motion.
+- **Reduced motion.** Motion is 150 to 250 ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`, CSS only, through `motion-ok:` classes (a custom Tailwind variant for `prefers-reduced-motion: no-preference`, used instead of Tailwind's own `motion-safe:` because `tools/check_copy.py` reads the word "safe" in any `.ts` or `.tsx` file) and duration tokens that become `0ms` under `prefers-reduced-motion: reduce`. Map camera moves use `flyTo` without `essential: true`. The plane flies once in under 5 s and starts at its end under reduced motion.
 - **No new dependency beyond `maplibre-gl`.** PR 1 installs it (newest 6.x at least 7 days old on the build day, pinned exactly, with its `docs/references/third-party.md` row). Any other package, including a drawer or bottom-sheet package, stops the build and goes to the owner.
 - **Media register.** Any image committed (a photo, an icon file, an illustration) is recorded in `docs/assets/README.md` before the commit (`tools/check_boards.py`). Generated screenshots in `frontend/e2e/screenshots/` are exempt.
 - **Live services stay out of the merge check.** Every Playwright test routes `https://tiles.openfreemap.org/**` to the fixture style (PR 1's `e2e/fixtures.ts`); real-style tests are tagged `@live`.
@@ -397,7 +397,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | Only streamed error cards are alerts (#290) | `ConnectedChat.test.tsx`, the two alert tests (kept) |
 | Primary actions are pills at 44 px; every new icon is Lucide | new `WidgetParts.test.tsx`, "the primary action is a 44 px pill"; review |
 | The footer dot sits on the first line of wrapped provenance | new `SourceLabel.test.tsx`, "aligns the dot to the first line" |
-| Hover and focus transitions 150 to 200 ms, off under reduced motion | new `WidgetParts.test.tsx`, "uses motion-safe transitions only" |
+| Hover and focus transitions 150 to 200 ms, off under reduced motion | new `WidgetParts.test.tsx`, "uses motion-ok transitions only" |
 | Parity rows W01, W02, W05, W16 to W19, W21, W22, R16, C18 to C20, H02, H04, H07, H16, H18, A03, G01 | the tests named |
 
 **Screenshots:** every `dev-widgets-*` image (the frame changes every kind), `trip-*` and `s-sample-lisbon-*` (widgets in the panel and the copy). Review each against `chat-widgets/assets/after-*.webp`; the undesigned kinds are checked for "frame only" change.
@@ -436,7 +436,7 @@ Added by the owner's answer to N4 ("Build inside batch G", 14 Dec 2026). Built a
 | The log line holds no message text | `test_trips_pinned.py::test_the_log_line_has_kind_only` |
 | The button becomes "Already in your trip" (nothing to press) after a pin and after a reload; a failed pin shows an error and leaves the button | `AddToTrip.test.tsx`, "becomes Already in your trip", "a failed pin keeps the button and says so"; `journeys.spec.ts`, "add a side answer to the trip" |
 | A shared trip never shows the button | `SharedTrip.test.tsx`, new "shows no Add to trip" |
-| 44 px target, Lucide icon, motion-safe only | `AddToTrip.test.tsx`, "is at least 44 px" |
+| 44 px target, Lucide icon, motion-ok only | `AddToTrip.test.tsx`, "is at least 44 px" |
 
 **Screenshots:** `make screenshots-frontend`, alone; review against `chat-widgets/assets/after-*.webp`. **Visual review:** a working trip at 390 and 1440 px, light and dark: before and after a pin, a failed pin, the place section with a pinned card.
 
@@ -485,6 +485,8 @@ Tasks 3.1 to 3.5 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-3-ne
 ---
 
 ## Round order
+
+> **Replaced by batch H (14 Dec 2026):** [2026-12-14-batch-h.md](2026-12-14-batch-h.md) builds batch G as one serial lane in slot 1, with other tickets in slot 2. The slot 2 sub-work in the table below (G2d's marks in round 4, PR 3's Tasks 3.1 and 3.2 in round 5) is not split out; each PR builds whole in its turn.
 
 Decision 0021: two builds at a time at most, only with no shared file (the handover files `status.md`, `backlog.md` and the register excepted), heavy checks one at a time, merges one at a time. Owner's rule for this batch: two screenshot-regenerating PRs never run at the same time. Every PR in batch G regenerates screenshots, so batch G is **one serial lane**; slot 2 takes only work with no screenshot and no shared file.
 

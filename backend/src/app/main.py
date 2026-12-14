@@ -63,8 +63,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if scripted
         else WebSearch.with_tavily(app.state.sessionmaker, settings.tavily_api_key)
     )
-    # The place list (about 2 MB) is read and indexed here, once, so the first web question does
-    # not block the event loop while it loads (app/tools/search_query.py).
+    # The place list (its size limit is checked in tests/data/test_places.py) is read and indexed
+    # here, once, so the first web question does not block the event loop while it loads
+    # (app/tools/search_query.py).
     search_query.warm()
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,

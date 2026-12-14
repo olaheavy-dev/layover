@@ -127,11 +127,17 @@ _PREFIXES = (
     "PREFIX wikibase: <http://wikiba.se/ontology#>\n"
 )
 # An item's country, or the country that country belongs to: Amsterdam is in Netherlands (Q55), which is
-# in the sovereign Kingdom of the Netherlands (Q29999).
-_ITEM_COUNTRY = "?item wdt:P17/wdt:P17? ?country ."
+# in the sovereign Kingdom of the Netherlands (Q29999). The second hop skips a middle country that has ended
+# (a dissolution date, P576): Kowloon Walled City (Q1022918) is in British Hong Kong (Q1054923), which ended and
+# whose country is the United Kingdom, so the walled city is not a UK place (#309).
+_P17_COUNTRY = (
+    "{ ?item wdt:P17 ?country } UNION "
+    "{ ?item wdt:P17 ?mid . ?mid wdt:P17 ?country . FILTER NOT EXISTS { ?mid wdt:P576 [] } }"
+)
+_ITEM_COUNTRY = "{ " + _P17_COUNTRY + " } ."
 # For a territory: Wikidata also puts some of its places in it only by location (P131), with P17 = the United Kingdom
 # (Providenciales: P131 = Turks and Caicos Islands).
-_TERRITORY_COUNTRY = "{ ?item wdt:P17/wdt:P17? ?country } UNION { ?item wdt:P131+ ?country } ."
+_TERRITORY_COUNTRY = "{ " + _P17_COUNTRY + " } UNION { ?item wdt:P131+ ?country } ."
 # P625 coordinate location, with each statement's rank (#240): the rank decides which value is kept.
 _POSITIONS_SELECT = (
     '(GROUP_CONCAT(DISTINCT CONCAT(STRAFTER(STR(?rank), "#"), " ", STR(?coord)); separator="|") AS ?positions)'

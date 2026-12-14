@@ -216,6 +216,9 @@ async def test_shutdown_is_bounded_when_the_endpoint_hangs(settings: Settings) -
         pass
     started = time.monotonic()
     configured.shutdown(timeout_seconds=0.5)
+    # Wall clock is right: the test checks how long a wait lasts. Limit kept at 2 s. Measured
+    # 18-core Mac, 36 busy loops, 14 Dec 2026 (not measured on the 2-vCPU sandbox; macOS has no
+    # `nr_throttled`), 3 runs: 0.51 s each time, against the 30 s hang it must beat.
     assert time.monotonic() - started < 2
 
 
