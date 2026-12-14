@@ -23,6 +23,9 @@ Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|
 | 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | PR open (batch H, slot 2); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
+| 179 | #345 | A fresh worktree has no dependencies: `make check-fast` fails until `make install` runs | Build 3 | `noticed` while building #334 |
+| 180 | #346 | A symlinked `backend/.venv` shows as untracked | Build 3 | `noticed` while building #334 |
+| 181 | #347 | `test_exit_codes` prints stray `x` lines in the tools test output | Build 3 | `noticed` while building #334 |
 | 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
 | 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | `noticed` in #305's build |
 | 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | `noticed` in #305's review |
