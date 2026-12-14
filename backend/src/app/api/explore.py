@@ -42,7 +42,9 @@ def search_places(q: Annotated[str, Query(max_length=100)] = "") -> list[Explore
     responses={
         404: {"description": "No such place."},
         409: {"model": PlaceChoices, "description": "The name is shared: choose a country."},
-        422: {"description": "The dates are backwards or more than 31 days apart."},
+        422: {
+            "description": "The dates are backwards, more than 31 days apart, or outside yesterday to 366 days ahead."
+        },
     },
 )
 async def explore_place(
@@ -63,8 +65,8 @@ async def explore_place(
         raise Problem(404, detail="Layover does not know that place.")
     try:
         start, end = service.date_range(date_from, date_to)
-    except ValueError as error:
-        raise Problem(422, detail=str(error)) from error
+    except (ValueError, OverflowError) as error:
+        raise Problem(422, detail=str(error) or service.WINDOW_MESSAGE) from error
     client: httpx.AsyncClient = request.app.state.explore_client
     cache = service.new_cache(request.app.state.sessionmaker)
     return await service.explore(entry, start, end, client=client, cache=cache)

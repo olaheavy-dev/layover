@@ -132,6 +132,38 @@ async def test_a_reversed_or_long_range_is_422(
     assert outside.calls.count("overpass:dining") == 1  # only the allowed range made calls
 
 
+async def test_dates_outside_the_window_are_422_not_500(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    """Working: today is 14 Dec 2026. The window runs from yesterday, 13 Dec 2026, to today + 366
+    days: 14 Dec 2026 + 365 days is 14 Dec 2027, so +366 is 15 Dec 2027. Anything outside is 422
+    (a date near the year 9999 once made `from + 30 days` overflow into a 500)."""
+    for bad in (
+        {"from": "9999-12-31"},
+        {"from": "9999-12-31", "to": "9999-12-31"},
+        {"from": "0001-01-01"},
+        {"to": "9999-12-31"},
+        {"from": "2026-12-12"},  # two days ago
+        {"from": "2026-12-13", "to": "2027-12-16"},  # one day past the window
+        {"from": "2027-12-16"},
+    ):
+        response = await get(db_client, **bad)
+        assert response.status_code == 422, bad
+        assert response.headers["content-type"].startswith("application/problem+json"), bad
+    ok = await get(db_client, **{"from": "2026-12-13", "to": "2026-12-14"})
+    assert ok.status_code == 200
+    edge = await get(db_client, **{"from": "2027-12-15", "to": "2027-12-15"})
+    assert edge.status_code == 200
+
+
+async def test_a_default_end_is_held_inside_the_window(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    """From the last allowed day, "30 days on" would pass the window, so the end stops at it."""
+    body = (await get(db_client, **{"from": "2027-12-15"})).json()
+    assert (body["date_from"], body["date_to"]) == ("2027-12-15", "2027-12-15")
+
+
 async def test_no_dates_means_the_next_30_days(
     db_client: httpx.AsyncClient, outside: Outside
 ) -> None:

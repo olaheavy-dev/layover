@@ -12,7 +12,10 @@ the Overpass.ch key. Until that has been run, the tests that read the recordings
 from __future__ import annotations
 
 import json
+import os
+import sys
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -33,10 +36,17 @@ from tests.sources.test_osm_dining import (
 
 KEPT_TAGS = ("name", "tourism", "historic", "opening_hours", "website", "wikidata")
 RECORDINGS = (("sights-york", YORK), ("sights-lisbon", LISBON))
-needs_recordings = pytest.mark.skipif(
-    not all((RECORDED_DIR / "overpass" / f"{name}.json").is_file() for name, _ in RECORDINGS),
-    reason="waiting for the owner to run `make record-overpass` (#326)",
-)
+NEEDS_RECORDINGS = "waiting for the owner to run `make record-overpass` (#326)"
+
+
+def need_recordings() -> None:
+    """Skip while the owner has not recorded the sights yet. In CI (the `CI` variable is set) a
+    missing recording is a failure: the merge check must never pass without reading them."""
+    if all((RECORDED_DIR / "overpass" / f"{name}.json").is_file() for name, _ in RECORDINGS):
+        return
+    if os.environ.get("CI"):
+        pytest.fail(NEEDS_RECORDINGS)
+    pytest.skip(NEEDS_RECORDINGS)
 
 
 def node(osm_id: int, lat: float, lon: float, **tags: str) -> dict[str, Any]:
@@ -204,12 +214,12 @@ async def test_overpass_calls_never_overlap_in_one_process() -> None:
             osm_sights.sights_near(LISBON, client=client),
             osm_dining.venues_near(LISBON, client=client),
         )
-    assert done == [[], [], [], []]
+    assert [list(each) for each in done] == [[], [], [], []]
     assert most == 1
 
 
-@needs_recordings
 def test_the_recordings_have_their_date_and_source() -> None:
+    need_recordings()
     for name, _ in RECORDINGS:
         recording = load_recording("overpass", name)
         assert recording.captured_at <= date.today()
@@ -218,9 +228,9 @@ def test_the_recordings_have_their_date_and_source() -> None:
         assert recording.response["elements"]
 
 
-@needs_recordings
 def test_the_recording_is_what_the_live_test_asks_for() -> None:
     """The recorded request is the one the live test sends, so running it refreshes the file."""
+    need_recordings()
     for name, position in RECORDINGS:
         recording = load_recording("overpass", name)
         request = dict(recording.request)
@@ -235,7 +245,6 @@ def test_the_recording_is_what_the_live_test_asks_for() -> None:
             assert set(element["tags"]) <= set(KEPT_TAGS)
 
 
-@needs_recordings
 @pytest.mark.anyio
 async def test_reads_sights_from_the_recording() -> None:
     """The recorded York and Lisbon answers, read through the adapter.
@@ -245,6 +254,7 @@ async def test_reads_sights_from_the_recording() -> None:
     The count of elements in each recording is read from the file, not typed here.
     Source: the recordings in tests/recorded/overpass/, captured with the owner's key.
     """
+    need_recordings()
     for name, centre in RECORDINGS:
         elements = load_recording("overpass", name).response["elements"]
         found = await sights(elements, centre)
@@ -320,3 +330,16 @@ def test_live_overpass_rewrites_the_sights_recording(name: str, position: GeoPoi
     york"`.
     """
     _live(name, position)
+
+
+def test_missing_recordings_fail_in_ci_and_skip_otherwise(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Working: with no recordings, `CI` set fails with the waiting message and `CI` unset skips."""
+    monkeypatch.setattr(sys.modules[__name__], "RECORDED_DIR", tmp_path)
+    monkeypatch.setenv("CI", "true")
+    with pytest.raises(pytest.fail.Exception, match="make record-overpass"):
+        need_recordings()
+    monkeypatch.delenv("CI")
+    with pytest.raises(pytest.skip.Exception, match="make record-overpass"):
+        need_recordings()

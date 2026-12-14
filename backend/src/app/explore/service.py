@@ -23,6 +23,8 @@ from app.explore.places import Entry
 from app.sources import dining, sights
 
 DEFAULT_DAYS = 30  # no dates given: today to today + 30 days (owner, Q5, 14 Dec 2026)
+WINDOW_DAYS = 366  # dates may be at most this far ahead of today
+WINDOW_MESSAGE = "Choose dates from yesterday to a year ahead."
 MAX_DAYS = 31  # the longest range allowed, `to` minus `from`
 OVERPASS = "overpass"
 
@@ -33,9 +35,16 @@ def today() -> date:
 
 def date_range(date_from: date | None, date_to: date | None) -> tuple[date, date]:
     """The range to use. With no `from` it starts today; with no `to` it ends 30 days after
-    `from`. Raises ValueError (with a traveller-safe message) when it is backwards or too long."""
+    `from` (never past the window). Raises ValueError (with a traveller-safe message) when a date
+    is outside the window (yesterday to today + 366 days), or the range is backwards or too long.
+    "Today" is the UTC date, so for a few hours each night it differs from a UK clock."""
+    first = today() - timedelta(days=1)
+    last = today() + timedelta(days=WINDOW_DAYS)
+    for given in (date_from, date_to):
+        if given is not None and not first <= given <= last:
+            raise ValueError(WINDOW_MESSAGE)
     start = date_from or today()
-    end = date_to or start + timedelta(days=DEFAULT_DAYS)
+    end = date_to or min(start + timedelta(days=DEFAULT_DAYS), last)
     if end < start:
         raise ValueError("The end date is before the start date.")
     if (end - start).days > MAX_DAYS:
