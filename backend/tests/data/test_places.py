@@ -80,6 +80,8 @@ def test_a_place_reached_only_through_a_dissolved_country_is_not_listed() -> Non
     14 Dec 2026).
     The same holds for each pair below: the first country is the dissolved path, the second the
     real one. Frankfurt (Q1794) was listed under France, Tripoli (Q3579) under Italy, and so on.
+    Source for each pair: docs/planning/places-refresh-2026-12-14.md (the entries dropped by the
+    refresh of 14 Dec 2026, with the country each is still listed under).
     Kowloon Walled City and Greater Kushtia District (Q124726895) have no other country in the list
     after the refresh of 14 Dec 2026, so they are absent altogether.
     """

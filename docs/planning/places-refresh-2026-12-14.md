@@ -35,13 +35,17 @@ Nine are caused by the new rule. Wikidata reached each through a country that ha
 - Kowloon Walled City (Q1022918) under the United Kingdom (its path is British Hong Kong, Q1054923, which has a dissolution date). It has no other country in the list, so it is gone.
 - Greater Kushtia District (Q124726895) under Pakistan. It is not listed under another country now.
 
-One is not caused by the rule: Sicily (Q1460, Italy) is gone and "Sicily" (Q4951156, Italy, with the alias "Island of Sicily") is new. This looks like a Wikidata change since 13 Dec (a merge or a changed ID); it was not traced further.
+One is not caused by the rule: Sicily (Q1460, Italy). Read on 14 Dec 2026 in Wikidata's history for Q1460: no ID changed and nothing was merged. A batch edit (QuickStatements #299992) on 11 Dec added "instance of" a type the settlement query accepts (P31 = Q530253) and "part of" (P361 = Q38) to Q1460, which brought the region into the 12 Dec list ([places-refresh-2026-12-12.md](places-refresh-2026-12-12.md)). Batch #300492 removed both on 14 Dec at 03:43 UTC, so Q1460 is gone from the list and the island, Sicily (Q4951156, with the alias "Island of Sicily"), is back.
 
 Eight of the eleven had a position.
 
 ## Added: 15
 
 Q107619479 Uttara West Thana, Q107619583 Uttara East Thana, Q123539728 Mugda Thana and Q130581248 Bhashantek Thana (Bangladesh); Tarvita and Poroma (Bolivia); South Nicosia-Idalion (Cyprus); Bewar, Mainpuri (India); Sicily (Italy, above); Ķengarags and Teika (Latvia); Gombe (Nigeria); New Karachi Town (Pakistan); Centrum (Poland); Mkonze (Tanzania). None is caused by the rule: they are Wikidata edits since 13 Dec 2026, not traced further.
+
+## Changed kind: 1
+
+Jinja District (Q983748, Uganda) changed from a region to a place (a Wikidata edit since 13 Dec 2026, not traced further). With the 11 dropped and 15 added, this gives the counts above: regions -1, places +5.
 
 ## Renamed: 8
 

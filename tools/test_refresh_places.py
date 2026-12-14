@@ -965,7 +965,7 @@ class UkFetch(unittest.TestCase):
         asked: list[str] = []
 
         def fake(query: str) -> dict:
-            if "} { { ?item wdt:P17" not in query:
+            if "VALUES ?country" not in query:
                 return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
             asked.append(query)
             return payload()
@@ -981,7 +981,7 @@ class UkFetch(unittest.TestCase):
         asked: list[str] = []
 
         def fake(query: str) -> dict:
-            if "} { { ?item wdt:P17" not in query:
+            if "VALUES ?country" not in query:
                 return payload(PORTUGAL, b("Q145", "United Kingdom", "Q145", "United Kingdom"))
             asked.append(query)
             return payload()
@@ -1184,7 +1184,7 @@ class TimeOuts(unittest.TestCase):
 
     def test_a_single_country_that_keeps_timing_out_fails_the_run_and_writes_nothing(self) -> None:
         def fake(query: str) -> dict:
-            if "} { { ?item wdt:P17" in query:
+            if "VALUES ?country { wd:Q45 }" in query:
                 raise r.QueryTimeout("too slow")
             return payload(b("Q45", "Portugal", "Q45", "Portugal"))
 
@@ -1243,7 +1243,7 @@ class TimeOuts(unittest.TestCase):
 
     def test_a_band_that_times_out_three_times_fails_the_run_naming_country_and_band(self) -> None:
         def fake(query: str) -> dict:
-            if "} { { ?item wdt:P17" not in query:
+            if "VALUES ?country" not in query:
                 return payload(b("Q183", "Germany", "Q183", "Germany"))
             if "?pop >= 30000 && ?pop < 100000" in query or "FILTER(?pop >= 15000)" in query:
                 raise r.QueryTimeout("too slow")
