@@ -5,9 +5,9 @@ https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL). Tags:
 https://wiki.openstreetmap.org/wiki/Key:amenity, `cuisine`, `diet:*`, `opening_hours`,
 `check_date:opening_hours` and `fhrs:id`. The data is ODbL, credited to OpenStreetMap.
 
-Limits (docs/references/data-sources.md): no key, a User-Agent, one query per place, no parallel
-calls, and no retry after HTTP 429 or 406: that is a failure, because a chat turn cannot wait the
-30 seconds the wiki asks for.
+Terms and limits (docs/references/data-sources.md): no key, a User-Agent with the project name and
+contact, one query per place, no parallel calls, and no retry after HTTP 429 or 406: that is a
+failure, because a chat turn cannot wait.
 """
 
 from __future__ import annotations
@@ -26,8 +26,12 @@ from app.sources.errors import SourceFailed
 
 log = structlog.get_logger()
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-USER_AGENT = "layover-data/1.0"
+# Private.coffee's public instance (owner, 14 Dec 2026: "Use a mirror server"), because
+# overpass-api.de was at capacity and its FOSSGIS policy is for the OSM community only. Terms:
+# https://overpass.private.coffee/ (read 14 Dec 2026): commercial use allowed, no rate limits, a
+# meaningful User-Agent with the project name and a contact, and notice before large operations.
+OVERPASS_URL = "https://overpass.private.coffee/api/interpreter"
+USER_AGENT = "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
 TIMEOUT_SECONDS = 25
 RADIUS_METRES = 800
 MAX_VENUES = 20

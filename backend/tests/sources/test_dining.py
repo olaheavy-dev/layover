@@ -43,7 +43,7 @@ def world(
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        if request.url.host == "overpass-api.de":
+        if request.url.host == "overpass.private.coffee":
             return httpx.Response(overpass_status, json={"elements": elements or []})
         return httpx.Response(fsa_status, json={"establishments": rows or []})
 
@@ -73,7 +73,7 @@ async def test_uk_venues_are_rated_only_through_their_fhrs_link() -> None:
     assert by_id["node/2"].hygiene_status == "not_known"
     assert by_id["node/3"].hygiene_status == "not_known"
     assert by_id["node/2"].hygiene is None
-    assert [r.url.host for r in seen] == ["overpass-api.de", "api.ratings.food.gov.uk"]
+    assert [r.url.host for r in seen] == ["overpass.private.coffee", "api.ratings.food.gov.uk"]
 
 
 @pytest.mark.anyio
@@ -85,7 +85,7 @@ async def test_venues_abroad_are_outside_the_scheme_and_the_fsa_is_not_called() 
         result = await dining.dining_for("Lisbon", YORK, PORTUGAL, client=client)
     assert [v.hygiene_status for v in result.venues] == ["not_in_scheme"]
     assert result.venues[0].hygiene is None
-    assert [r.url.host for r in seen] == ["overpass-api.de"]
+    assert [r.url.host for r in seen] == ["overpass.private.coffee"]
     assert [s.source for s in result.sources] == ["OpenStreetMap"]
 
 
@@ -97,7 +97,7 @@ async def test_overpass_failing_is_an_error() -> None:
             result = await dining.dining_for("York", YORK, UK, client=client)
         assert (result.state, result.venues) == ("error", [])
         assert [(s.source, s.status) for s in result.sources] == [("OpenStreetMap", "unavailable")]
-        assert [r.url.host for r in seen] == ["overpass-api.de"]  # the FSA is not called
+        assert [r.url.host for r in seen] == ["overpass.private.coffee"]  # the FSA is not called
 
 
 @pytest.mark.anyio

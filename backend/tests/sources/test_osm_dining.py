@@ -269,8 +269,12 @@ async def test_the_request_sends_a_user_agent_once() -> None:
         with pytest.raises(SourceFailed):
             await osm_dining.venues_near(YORK, client=client)
     assert len(seen) == 1  # no retry after 429
-    assert seen[0].headers["user-agent"] == "layover-data/1.0"
+    assert seen[0].headers["user-agent"] == osm_dining.USER_AGENT
     assert seen[0].method == "POST"
+    # The host's terms ask for the project name and a contact: the repository URL, no email.
+    assert "layover" in osm_dining.USER_AGENT
+    assert "https://github.com/olaheavy-dev/layover" in osm_dining.USER_AGENT
+    assert "@" not in osm_dining.USER_AGENT
 
 
 @pytest.mark.live
