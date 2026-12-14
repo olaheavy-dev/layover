@@ -11,6 +11,7 @@ data-sources.md, checked 14 Dec 2026). A test names the figures it uses, so a ch
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
@@ -210,3 +211,104 @@ async def test_a_failed_fetch_still_counts_against_the_cap(
     fetch = Fetches(failed_dining())
     assert await cache.through("overpass", "a", DiningResult, fetch, capped=True) is not None
     assert await cache.through("overpass", "b", DiningResult, fetch, capped=True) is None
+
+
+class SlowFetch(Fetches):
+    """A fetch that takes 150 ms, so other requests arrive while it is in flight. `started` is set
+    when the first call begins."""
+
+    def __init__(self, result: DiningResult) -> None:
+        super().__init__(result)
+        self.started = asyncio.Event()
+
+    async def __call__(self) -> DiningResult:
+        self.calls += 1
+        self.started.set()
+        await asyncio.sleep(0.15)
+        return self.result
+
+
+async def burst(
+    cache_for: Callable[..., SourceCache], keys: list[str], fetches: dict[str, SlowFetch]
+) -> list[DiningResult | None]:
+    """One request per key in `keys`, each with its own SourceCache (as each request builds one).
+    The first starts alone, so the rest arrive while it is in flight."""
+
+    async def one(key: str) -> DiningResult | None:
+        return await cache_for().through("overpass", key, DiningResult, fetches[key], capped=True)
+
+    first = asyncio.ensure_future(one(keys[0]))
+    await asyncio.wait_for(fetches[keys[0]].started.wait(), timeout=5)
+    rest = []
+    for key in keys[1:]:  # one at a time, as a single test connection takes one query at a time
+        rest.append(asyncio.ensure_future(one(key)))
+        await asyncio.sleep(0.01)
+    return [await first, *[await r for r in rest]]
+
+
+async def calls_today(db_session: AsyncSession) -> int:
+    from sqlalchemy import func, select
+
+    from app.explore.models import SourceCallDay
+
+    total = await db_session.scalar(select(func.coalesce(func.sum(SourceCallDay.calls), 0)))
+    return int(total or 0)
+
+
+async def test_a_burst_for_one_place_makes_one_call_and_spends_one_unit(
+    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+) -> None:
+    """Working: 6 requests for the same uncached place arrive while it is in flight. The first
+    fetches (1 source call, 1 unit of the day's allowance); the other 5 wait for it and share its
+    answer, so the source is called 1 time and the allowance is 1, not 6."""
+    fetch = SlowFetch(empty_dining())
+    results = await burst(cache_for, ["dining:York:Q1"] * 6, {"dining:York:Q1": fetch})
+    assert fetch.calls == 1
+    assert await calls_today(db_session) == 1
+    assert all(r is not None and r.state == "empty" for r in results)
+
+
+async def test_a_burst_behind_a_failed_fetch_shares_the_failure_without_spending_more(
+    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+) -> None:
+    """Chosen: waiters behind a failed fetch get the same Unavailable answer and do not retry,
+    so a burst on a failing server spends 1 unit, not one each. The error is not stored, so the
+    next visit after the burst asks again."""
+    fetch = SlowFetch(failed_dining())
+    results = await burst(cache_for, ["dining:York:Q1"] * 4, {"dining:York:Q1": fetch})
+    assert fetch.calls == 1
+    assert await calls_today(db_session) == 1
+    assert all(r is not None and r.state == "error" for r in results)
+    later = await whole(cache_for(), "dining:York:Q1", fetch)
+    assert fetch.calls == 2
+    assert later.state == "error"
+
+
+async def test_different_keys_still_run_together(
+    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+) -> None:
+    fetches = {
+        "dining:York:Q1": SlowFetch(empty_dining()),
+        "dining:Lisbon:Q2": SlowFetch(empty_dining()),
+    }
+    await burst(cache_for, list(fetches), fetches)
+    assert [f.calls for f in fetches.values()] == [1, 1]
+    assert await calls_today(db_session) == 2
+
+
+async def test_the_registry_leaves_nothing_behind(
+    cache_for: Callable[..., SourceCache],
+) -> None:
+    """After a burst, a failed fetch and a fetch that raises, no key is left in flight."""
+    from app.explore import cache as cache_module
+
+    ok, bad = SlowFetch(empty_dining()), SlowFetch(failed_dining())
+    await burst(cache_for, ["dining:York:Q1"] * 3, {"dining:York:Q1": ok})
+    await burst(cache_for, ["dining:Bad:Q3"] * 3, {"dining:Bad:Q3": bad})
+
+    async def explodes() -> DiningResult:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        await cache_for().through("overpass", "dining:Boom:Q4", DiningResult, explodes, capped=True)
+    assert cache_module.in_flight() == 0

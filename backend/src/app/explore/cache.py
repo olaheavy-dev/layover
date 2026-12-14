@@ -14,6 +14,7 @@ caller shows the section as Unavailable, never as an empty list.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -26,6 +27,16 @@ from app.explore.models import SourceCacheRow, SourceCallDay
 
 TTL = timedelta(hours=24)
 DAILY_CAP = 200  # uncached Overpass calls a day (UTC), dining and sights together
+
+
+# The fetches in flight in this process, by (source, cache key), shared by every request's own
+# SourceCache. Entries are removed when the fetch ends, so nothing builds up.
+_IN_FLIGHT: dict[tuple[str, str], asyncio.Future[Any]] = {}
+
+
+def in_flight() -> int:
+    """How many fetches are running now (for tests)."""
+    return len(_IN_FLIGHT)
 
 
 def _now() -> datetime:
@@ -119,15 +130,43 @@ class SourceCache:
         `capped` counts the fetch against the day's cap; at the cap it returns None without
         calling `fetch`. No database session is held while `fetch` waits on the outside server.
         """
+        hit = await self._fresh(source, key, model)
+        if hit is not None:
+            return hit
+        slot = (source, key)
+        waiting = _IN_FLIGHT.get(slot)
+        if waiting is not None:
+            # Another request is already fetching this place: share its answer, whether it
+            # worked or failed (no retry, so a burst spends one unit of the allowance).
+            return await waiting  # type: ignore[no-any-return]
+        pending: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+        _IN_FLIGHT[slot] = pending
+        try:
+            # A request that finished between our first look and now has stored its answer.
+            hit = await self._fresh(source, key, model)
+            if hit is not None:
+                answer: T | None = hit
+            elif capped and not await self._reserve(source):
+                answer = None
+            else:
+                answer = await fetch()
+                if answer is not None and cacheable(answer):
+                    await self._keep(source, key, answer)
+            pending.set_result(answer)
+            return answer
+        except BaseException as error:
+            pending.set_exception(error)
+            pending.exception()  # read it, so a burst with no waiter logs no warning
+            raise
+        finally:
+            del _IN_FLIGHT[slot]
+
+    async def _fresh[T: BaseModel](self, source: str, key: str, model: type[T]) -> T | None:
+        """The stored answer when fresh and still valid (labelled Cached), else None."""
         stored = await self._stored(source, key)
-        if stored is not None:
-            try:
-                return model.model_validate(as_cached(stored))
-            except ValidationError:
-                pass  # written under an older contract: a miss, fetched again and replaced
-        if capped and not await self._reserve(source):
+        if stored is None:
             return None
-        result = await fetch()
-        if cacheable(result):
-            await self._keep(source, key, result)
-        return result
+        try:
+            return model.model_validate(as_cached(stored))
+        except ValidationError:
+            return None  # written under an older contract: a miss, fetched again and replaced
