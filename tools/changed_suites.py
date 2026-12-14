@@ -92,7 +92,7 @@ def decide(root: Path, env: Mapping[str, str], suite: str) -> tuple[bool, str]:
         return False, f"{suite} tests skipped: FAST_E2E=0"
     paths = changed_paths(root)
     if paths is None:
-        return running("no origin/main")
+        return running("could not compare with origin/main")
     for path in paths:
         if suite in suites_for(path):
             return running(f"{path} changed")

@@ -209,7 +209,7 @@ class ChangedSuites(unittest.TestCase):
 
     def test_run_message_names_the_reason(self) -> None:
         self.git("update-ref", "-d", "refs/remotes/origin/main")
-        self.assertEqual(cs.decide(self.repo, {}, "website"), (True, "website tests: running (no origin/main)"))
+        self.assertEqual(cs.decide(self.repo, {}, "website"), (True, "website tests: running (could not compare with origin/main)"))
         self.assertEqual(cs.decide(self.repo, {"FAST_ALL": "1"}, "website"),
                          (True, "website tests: running (FAST_ALL=1)"))
 
@@ -234,6 +234,7 @@ class ChangedSuites(unittest.TestCase):
         with mock.patch.object(cs, "decide", return_value=(False, "x")):
             self.assertEqual(cs.main(["backend"]), cs.SKIP)
         self.assertNotIn(cs.SKIP, (0, 1, 2))
+        self.assertEqual(cs.SKIP, 10)  # mk/fastapi.mk and mk/nextjs.mk test -ne 10
 
     def test_unknown_suite_exits_2(self) -> None:
         self.assertEqual(cs.main(["nonsense"]), 2)
