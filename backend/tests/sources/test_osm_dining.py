@@ -355,6 +355,23 @@ async def test_reads_venues_from_the_recorded_answer() -> None:
     assert all(v.fhrs_id is None or v.fhrs_id > 0 for v in nearest)
 
 
+@pytest.mark.anyio
+async def test_reads_the_recorded_lisbon_answer() -> None:
+    """The recorded Lisbon answer (Overpass.ch, captured 14 Dec 2026).
+
+    Working (counted in tests/recorded/overpass/dining-lisbon.json): 731 named places, none with
+    an `fhrs:id` tag (the scheme covers the UK only), so every venue read from it has `fhrs_id`
+    None. The adapter keeps the 20 nearest.
+    Source: the recording, read 14 Dec 2026.
+    """
+    elements = load_recording("overpass", "dining-lisbon").response["elements"]
+    assert len(elements) == 731
+    assert not any("fhrs:id" in e["tags"] for e in elements)
+    nearest = await venues(elements, LISBON)
+    assert len(nearest) == 20
+    assert all(v.fhrs_id is None for v in nearest)
+
+
 def test_a_website_is_cut_down_before_it_is_recorded() -> None:
     """Working: made-up values of the shapes the guard refuses. A query string goes; a handle
     with "@" in the path is kept only if the cleaned link no longer looks like an email or a key
