@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter
 
+from app.contract.dining import DiningResult
 from app.contract.samples import (
     SamplesUnavailable,
     load_sample_trip,
@@ -256,3 +257,12 @@ def test_data_file_labels_say_downloaded() -> None:
     rates = [lb for lb in _all_labels() if lb["source"] == "Frankfurter" and "data_date" in lb]
     assert rates
     assert all(lb.get("date_kind", "released") == "released" for lb in rates)
+
+
+def test_dining_samples_validate() -> None:
+    """Every file in `schemas/samples/sources/dining/` is a valid `DiningResult` (#304)."""
+    files = sorted((ROOT / "sources" / "dining").glob("*.json"))
+    assert {p.stem for p in files} == {"filled", "filled_abroad", "empty", "error"}
+    for path in files:
+        result = DiningResult.model_validate_json(path.read_bytes())
+        assert result.state == ("filled" if path.stem.startswith("filled") else path.stem), path

@@ -1,0 +1,8 @@
+{
+  "place": "York",
+  "state": "error",
+  "venues": [],
+  "sources": [
+    { "status": "unavailable", "source": "OpenStreetMap" }
+  ]
+}
