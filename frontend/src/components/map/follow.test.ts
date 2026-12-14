@@ -1,0 +1,78 @@
+import type { Trip } from "@/lib/samples";
+
+import { followTarget, paddingFor, shouldFollow, stepFollow } from "./follow";
+
+type Place = { name: string; lat: number; lon: number; url: null };
+const place = (name: string, lat: number, lon: number): Place => ({ name, lat, lon, url: null });
+// Source: schemas/samples/widgets/map/filled.json (Lisbon centre, Sample Hotel Alfama) and a stop.
+const trip = {
+  place_widgets: [
+    {
+      kind: "map",
+      state: "filled",
+      sources: [],
+      centre: place("Lisbon centre", 38.708, -9.139),
+      hotel: place("Sample Hotel Alfama", 38.71177, -9.12838),
+      stops: [place("Time Out Market", 38.7068, -9.1456)],
+    },
+  ],
+} as unknown as Pick<Trip, "place_widgets">;
+const names = (pins: { name: string }[]) => pins.map((pin) => pin.name);
+
+describe("followTarget", () => {
+  it("follows the marked section: the place frames the place, the stay frames the hotel", () => {
+    expect(names(followTarget("place", trip))).toEqual(["Lisbon centre"]);
+    expect(names(followTarget("stay", trip))).toEqual(["Sample Hotel Alfama"]);
+  });
+
+  it("the sections without a spot of their own, and no section, frame every pin", () => {
+    for (const section of ["brief", "compare", "days", "booking", null] as const) {
+      expect(names(followTarget(section, trip))).toEqual([
+        "Lisbon centre",
+        "Sample Hotel Alfama",
+        "Time Out Market",
+      ]);
+    }
+  });
+
+  it("a section whose pin is missing falls back to every pin, and no pins gives none", () => {
+    const noHotel = {
+      place_widgets: [{ kind: "map", state: "filled", sources: [], centre: place("A", 1, 2) }],
+    } as unknown as Pick<Trip, "place_widgets">;
+    expect(names(followTarget("stay", noHotel))).toEqual(["A"]);
+    expect(followTarget("place", { place_widgets: [] })).toEqual([]);
+  });
+});
+
+describe("shouldFollow and stepFollow", () => {
+  it("follows a scroll and a selection, and ignores new content", () => {
+    expect(shouldFollow("scroll")).toBe(true);
+    expect(shouldFollow("select")).toBe(true);
+    expect(shouldFollow("content")).toBe(false);
+    expect(shouldFollow("pan")).toBe(false);
+  });
+
+  it("ignores new content, paused or not", () => {
+    expect(stepFollow(false, "content")).toEqual({ paused: false, follow: false });
+    expect(stepFollow(true, "content")).toEqual({ paused: true, follow: false });
+  });
+
+  it("a pan by hand pauses until the next selection", () => {
+    let state = stepFollow(false, "pan");
+    expect(state).toEqual({ paused: true, follow: false });
+    state = stepFollow(state.paused, "scroll");
+    expect(state).toEqual({ paused: true, follow: false });
+    state = stepFollow(state.paused, "select");
+    expect(state).toEqual({ paused: false, follow: true });
+    expect(stepFollow(false, "scroll")).toEqual({ paused: false, follow: true });
+  });
+});
+
+describe("paddingFor", () => {
+  it("equals the panel width on wide screens and the sheet height on phones", () => {
+    expect(paddingFor("panel", 442)).toEqual({ left: 442 });
+    expect(paddingFor("sheet", 380)).toEqual({ bottom: 380 });
+    expect(paddingFor("panel", 0)).toEqual({});
+    expect(paddingFor("sheet", 0)).toEqual({});
+  });
+});

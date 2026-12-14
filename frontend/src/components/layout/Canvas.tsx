@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+
+import { SectionReportContext } from "@/components/map/follow";
 
 import { ORDER, SectionIndex, type SectionId } from "./SectionIndex";
 
@@ -51,6 +53,7 @@ export function Canvas({
   const [atEnd, setAtEnd] = useState(false);
   const [pinned, setPinned] = useState<SectionId | null>(null);
   const pinnedTop = useRef(0);
+  const report = useContext(SectionReportContext);
   // The sections as the index lists them, in journey order.
   const shown = ORDER.filter((id) => sections.includes(id));
   const key = shown.join(",");
@@ -116,6 +119,13 @@ export function Canvas({
     return () => root.removeEventListener("scroll", onScroll);
   }, [key]);
 
+  // The map follows the section the traveller scrolls to; a click is reported as a choice, below.
+  useEffect(() => {
+    if (seen && pinned === null) report?.(seen, "scroll");
+    // Only a new section seen is a scroll: a click's pin being released is not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seen]);
+
   function onIndexClick(event: React.MouseEvent<HTMLElement>) {
     // Let the browser handle a modified or non-primary click (new tab, new window, download).
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -134,6 +144,7 @@ export function Canvas({
     root.scrollTo({ top });
     pinnedTop.current = root.scrollTop;
     setPinned(id);
+    report?.(id, "select");
     // The anchor jump would have moved focus to the section; do it here without scrolling again.
     root.querySelector<HTMLElement>(`#${id}-title`)?.focus({ preventScroll: true });
     history.replaceState(null, "", `#${id}`);

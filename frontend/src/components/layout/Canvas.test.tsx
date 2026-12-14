@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
+import { SectionReportContext } from "@/components/map/follow";
 import { Section } from "@/components/trip/sections";
 
 import { Canvas, readingBand, SECTION_SCROLL_MARGIN_PX } from "./Canvas";
@@ -168,5 +169,50 @@ describe("Canvas index links", () => {
   it("leaves a middle-button click to the browser", () => {
     const link = setup();
     expect(fireEvent.click(link, { button: 1 })).toBe(true);
+  });
+});
+
+describe("Canvas and the map", () => {
+  it("tells the map which section is in view, and which one the traveller picked", () => {
+    type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
+    let notify: Callback = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: Callback) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    HTMLElement.prototype.scrollTo = vi.fn();
+    const report = vi.fn();
+    try {
+      render(
+        <SectionReportContext.Provider value={report}>
+          <Canvas sections={["brief", "place", "stay"]}>
+            <section id="brief">Brief content</section>
+            <section id="place">Place content</section>
+            <section id="stay">Stay content</section>
+          </Canvas>
+        </SectionReportContext.Provider>,
+      );
+      act(() => notify([{ target: document.getElementById("place")!, isIntersecting: true }]));
+      expect(report).toHaveBeenLastCalledWith("place", "scroll");
+      fireEvent.click(screen.getByRole("link", { name: "Stay" }));
+      expect(report).toHaveBeenLastCalledWith("stay", "select");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("works with no map listening", () => {
+    render(
+      <Canvas sections={["brief"]}>
+        <section id="brief">Brief content</section>
+      </Canvas>,
+    );
+    expect(screen.getByRole("link", { name: "Brief" })).toBeInTheDocument();
   });
 });

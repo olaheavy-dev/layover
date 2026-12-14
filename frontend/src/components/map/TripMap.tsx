@@ -29,20 +29,31 @@ function pinElement(pin: Pin): HTMLElement {
 export function TripMap({
   trip,
   padding,
+  frame,
+  onPan,
   className = "",
 }: {
   trip: Pick<Trip, "place_widgets">;
   padding: Padding;
+  // The pins to frame, chosen by the traveller's reading (`followTarget`). Without it the camera
+  // frames every pin. Once given, new places in `trip` do not move the camera.
+  frame?: Pin[] | null;
+  // Called when the traveller drags the map by hand.
+  onPan?: () => void;
   className?: string;
 }) {
   const pins = useMemo(() => pinsOf(trip), [trip]);
-  const bounds = useMemo(() => boundsOf(pins), [pins]);
+  const allBounds = useMemo(() => boundsOf(pins), [pins]);
+  // What the camera frames: the followed pins when there are some, otherwise every pin.
+  const framed = useMemo(() => (frame && frame.length > 0 ? boundsOf(frame) : null), [frame]);
+  const bounds = framed ?? allBounds;
+  const boundsKey = JSON.stringify(bounds);
   const [status, setStatus] = useState<MapStatus>("loading");
   const mapRef = useRef<Map | null>(null);
   const [ready, setReady] = useState(false);
-  const latest = useRef({ bounds, padding });
+  const latest = useRef({ bounds, padding, onPan });
   useEffect(() => {
-    latest.current = { bounds, padding };
+    latest.current = { bounds, padding, onPan };
   });
 
   // The pins, drawn once the map has loaded and redrawn when the places change.
@@ -75,7 +86,7 @@ export function TripMap({
       { bounds: latest.current.bounds ?? WELCOME_BOUNDS },
       { padding: latest.current.padding },
     );
-  }, [ready, padKey, bounds]);
+  }, [ready, padKey, boundsKey]);
 
   return (
     <div className={`relative ${className}`}>
@@ -96,6 +107,8 @@ export function TripMap({
         }}
         onReady={(map) => {
           mapRef.current = map;
+          // `dragstart` is fired only by the traveller's own drag, never by the camera's moves.
+          map.on("dragstart", () => latest.current.onPan?.());
           setReady(true);
         }}
         onStatus={(next) => {

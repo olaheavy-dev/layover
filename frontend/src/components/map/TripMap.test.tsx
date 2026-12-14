@@ -201,4 +201,57 @@ describe("TripMap", () => {
     act(() => map.emit("load"));
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
+
+  it("frames the followed pins instead of all of them", async () => {
+    const pins = [
+      {
+        id: "hotel",
+        kind: "hotel" as const,
+        name: "Sample Hotel Alfama",
+        lat: 38.71177,
+        lon: -9.12838,
+      },
+    ];
+    const { rerender } = render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(FakeMarker.instances).toHaveLength(2));
+    rerender(<TripMap trip={lisbon} padding={{ bottom: 380 }} frame={pins} />);
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    const [bounds, options] = map.fits.at(-1)! as [unknown, { padding: unknown }];
+    expect(bounds).toEqual([
+      [-9.12838, 38.71177],
+      [-9.12838, 38.71177],
+    ]);
+    expect(options.padding).toMatchObject({ bottom: 380, left: 0 });
+  });
+
+  it("new content never moves the camera once a target is followed", async () => {
+    const pins = [
+      { id: "centre", kind: "centre" as const, name: "Lisbon centre", lat: 38.708, lon: -9.139 },
+    ];
+    const { rerender } = render(<TripMap trip={lisbon} padding={{}} frame={pins} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    const before = map.fits.length;
+    const more = withMap({
+      centre: place("Lisbon centre", 38.708, -9.139),
+      hotel: place("Sample Hotel Alfama", 38.71177, -9.12838),
+      stops: [place("Time Out Market", 38.7068, -9.1456)],
+    }) as never;
+    rerender(<TripMap trip={more} padding={{}} frame={pins} />);
+    await waitFor(() => expect(FakeMarker.instances.length).toBeGreaterThan(2));
+    expect(map.fits).toHaveLength(before);
+  });
+
+  it("reports a drag by hand as a pan, so following can pause", async () => {
+    const onPan = vi.fn();
+    render(<TripMap trip={lisbon} padding={{}} onPan={onPan} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    expect(onPan).not.toHaveBeenCalled();
+    act(() => map.emit("dragstart"));
+    expect(onPan).toHaveBeenCalledTimes(1);
+  });
 });
