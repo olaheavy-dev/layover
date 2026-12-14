@@ -20,13 +20,13 @@ NOW = datetime(2026, 12, 13, 9, 0, tzinfo=UTC)
 OSM = SourceLabel(
     status="live",
     source="OpenStreetMap",
-    source_url="https://www.openstreetmap.org/copyright",  # type: ignore[arg-type]
+    source_url="https://www.openstreetmap.org/copyright",
     captured_at=NOW,
 )
 FSA = SourceLabel(
     status="live",
     source="Food Standards Agency",
-    source_url="https://ratings.food.gov.uk/",  # type: ignore[arg-type]
+    source_url="https://ratings.food.gov.uk/",
     captured_at=NOW,
 )
 
@@ -86,7 +86,7 @@ def test_a_rating_label_is_live_or_cached() -> None:
     assert rating(label=cached).source.status == "cached"
     for status in ("fallback", "unavailable"):
         with pytest.raises(ValidationError):
-            rating(label=SourceLabel(status=status, source="Food Standards Agency"))  # type: ignore[arg-type]
+            rating(label=SourceLabel(status=status, source="Food Standards Agency"))
 
 
 def test_an_untagged_cuisine_is_none_not_empty() -> None:
