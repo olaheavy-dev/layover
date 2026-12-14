@@ -117,6 +117,59 @@ describe("TripSheet", () => {
   });
 });
 
+describe("dragging the handle", () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+    delete (HTMLElement.prototype as { offsetHeight?: unknown }).offsetHeight;
+    delete (HTMLElement.prototype as { clientHeight?: unknown }).clientHeight;
+  });
+  const pointer = (type: string, clientY: number) =>
+    new MouseEvent(type, { clientY, bubbles: true });
+
+  it("moves the frame's clearance with the sheet, with no snap animation, and lets go on release", () => {
+    // jsdom does no layout: an 800 px frame and a sheet that starts at half (464 px).
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+      configurable: true,
+      get() {
+        return this.parentElement;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get() {
+        return 800;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get() {
+        return 464;
+      },
+    });
+    render(
+      <div data-sheet-frame data-sheet="half">
+        <Harness factsReady={8} />
+      </div>,
+    );
+    const frame = document.querySelector<HTMLElement>("[data-sheet-frame]")!;
+    const inner = () => frame.querySelector<HTMLElement>("[data-sheet]")!;
+    const handle = document.querySelector("[data-sheet-handle]")!;
+    fireEvent(handle, pointer("pointerdown", 600));
+    expect(frame).toHaveAttribute("data-sheet-dragging");
+    // Up 100 px: the sheet is 564 px, and the map's credit must rise with it.
+    fireEvent(handle, pointer("pointermove", 500));
+    expect(inner()).toHaveStyle({ height: "564px" });
+    expect(frame.style.getPropertyValue("--sheet-h")).toBe("564px");
+    fireEvent(handle, pointer("pointermove", 450));
+    expect(frame.style.getPropertyValue("--sheet-h")).toBe("614px");
+    fireEvent(handle, pointer("pointerup", 450));
+    // Released: the frame's own heights are in charge again, and the drag is over.
+    expect(frame.style.getPropertyValue("--sheet-h")).toBe("");
+    expect(frame).not.toHaveAttribute("data-sheet-dragging");
+    expect(inner().getAttribute("style") ?? "").not.toContain("height");
+  });
+});
+
 describe("snapHeight", () => {
   // Working: with a 800 px frame and 16 px text, peek is 6.5 rem = 104 px, half is 58% of 800 =
   // 464 px, full is 800 - 5 rem (80 px) = 720 px. The nearest of the three wins.

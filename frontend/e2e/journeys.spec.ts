@@ -120,6 +120,35 @@ test.describe("the sample trip", () => {
     await expect(sheet).toHaveAttribute("data-sheet", "full");
   });
 
+  test("dragging the phone sheet keeps the map credit above it, mid-drag", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto("/trip/sample-lisbon");
+    const credit = page.locator(".maplibregl-ctrl-attrib").first();
+    await expect(credit).toBeVisible();
+    const handle = await page.locator("[data-sheet-handle]").boundingBox();
+    if (!handle) throw new Error("no handle");
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // Up in steps, never releasing: at each one the credit is the topmost thing at its centre.
+    for (const up of [40, 80, 120, 160]) {
+      await page.mouse.move(x, y - up);
+      const covered = await page.evaluate(() => {
+        const element = document.querySelector(".maplibregl-ctrl-attrib");
+        if (!element) return true;
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !hit || !element.contains(hit) || hit.closest("[data-panel-body]") !== null;
+      });
+      expect(covered, `covered after dragging up ${up} px`).toBe(false);
+    }
+    await page.mouse.up();
+  });
+
   test("the trip name is not clipped on a phone", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the clipping shows on a phone");
     await page.goto("/trip/sample-lisbon");

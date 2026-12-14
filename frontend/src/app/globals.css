@@ -128,6 +128,12 @@
   --sheet-h: calc(100% - var(--sheet-strip));
 }
 @media not all and (min-width: 1280px) {
+  /* While the handle is dragged the credit keeps pace with the finger: no animation. */
+  [data-sheet-frame][data-sheet-dragging] .maplibregl-ctrl-bottom-right,
+  [data-sheet-frame][data-sheet-dragging] [data-map-fallback],
+  [data-sheet-frame][data-sheet-dragging] [data-map-failure] {
+    transition: none;
+  }
   [data-sheet-frame] .maplibregl-ctrl-bottom-right {
     bottom: var(--sheet-h);
     transition: bottom var(--duration-sheet) var(--easing-studio);

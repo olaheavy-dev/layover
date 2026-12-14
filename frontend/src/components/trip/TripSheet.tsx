@@ -127,6 +127,9 @@ export function TripSheet({
     drag.current = { startY: event.clientY, startHeight: element.offsetHeight, frame };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     element.style.transition = "none";
+    // The map's credit is positioned from the frame's `--sheet-h`: during a drag the frame
+    // follows the sheet at once (no animation), so the sheet never covers the credit.
+    element.closest<HTMLElement>("[data-sheet-frame]")?.setAttribute("data-sheet-dragging", "");
   }
   function dragged(event: React.PointerEvent<HTMLDivElement>): number | null {
     const state = drag.current;
@@ -138,7 +141,11 @@ export function TripSheet({
   }
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
     const next = dragged(event);
-    if (next !== null && root.current) root.current.style.height = `${next}px`;
+    if (next === null || !root.current) return;
+    root.current.style.height = `${next}px`;
+    root.current
+      .closest<HTMLElement>("[data-sheet-frame]")
+      ?.style.setProperty("--sheet-h", `${next}px`);
   }
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
     const next = dragged(event);
@@ -148,6 +155,9 @@ export function TripSheet({
     if (!element || next === null || !state) return;
     element.style.transition = "";
     element.style.height = "";
+    const frame = element.closest<HTMLElement>("[data-sheet-frame]");
+    frame?.style.removeProperty("--sheet-h");
+    frame?.removeAttribute("data-sheet-dragging");
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     change(snapHeight(next, state.frame, rem));
   }
