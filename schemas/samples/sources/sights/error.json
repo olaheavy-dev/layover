@@ -1,0 +1,11 @@
+{
+  "place": "Lisbon",
+  "state": "error",
+  "sights": [],
+  "sources": [
+    {
+      "status": "unavailable",
+      "source": "OpenStreetMap"
+    }
+  ]
+}
