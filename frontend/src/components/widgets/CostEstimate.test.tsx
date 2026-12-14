@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CostEstimate } from "./CostEstimate";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -170,5 +170,83 @@ describe("CostEstimate", () => {
     expect(within(block).getByText("Not known")).toBeInTheDocument();
     expect(block).not.toHaveTextContent(/£/);
     expect(container.textContent).not.toMatch(/£0\b/);
+  });
+});
+
+// Source: schemas/samples/widgets/cost_estimate (filled: shown total 78000 pence, gap 2000, budget
+// 80000; partial: shown total 59000; over_budget: shown total 90000, gap 10000).
+// Working: 78000 / 100 = £780; 80000 / 100 = £800; 2000 / 100 = £20; 59000 / 100 = £590;
+// 90000 / 100 = £900; 10000 / 100 = £100.
+describe("CostEstimate as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    const { container } = renderRow(
+      <CostEstimate variant="row" widget={await sampleOf("cost_estimate", "filled")} />,
+    );
+    expect(screen.getByRole("heading", { level: 3, name: "Cost estimate" })).toBeInTheDocument();
+    expect(screen.getByText("about £780")).toBeInTheDocument();
+    expect(
+      screen.getByText("About £20 under your £800 budget on the known costs."),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/^Cached, \d+ days? old$/).length).toBeGreaterThan(0);
+    // The exact total is never shown.
+    expect(container.textContent).not.toContain("782");
+  });
+
+  it("the row says partial and the budget gap in words", async () => {
+    renderRow(<CostEstimate variant="row" widget={await sampleOf("cost_estimate", "partial")} />);
+    expect(screen.getByText("about £590")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "so far, partial: flights could not be checked, and local transport and activities are not known",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This total is not complete, so Layover is not comparing it with your £800 budget.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+  });
+
+  it("an over-budget row says over, in words", async () => {
+    renderRow(
+      <CostEstimate variant="row" widget={await sampleOf("cost_estimate", "over_budget")} />,
+    );
+    expect(screen.getByText("about £900")).toBeInTheDocument();
+    expect(
+      screen.getByText("About £100 over your £800 budget on the known costs alone."),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the full card in place, with the breakdown", async () => {
+    renderRow(<CostEstimate variant="row" widget={await sampleOf("cost_estimate", "filled")} />);
+    expect(
+      screen.queryByRole("list", { name: "Breakdown of the known costs" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show details Cost estimate" }));
+    expect(screen.getByRole("list", { name: "Breakdown of the known costs" })).toBeInTheDocument();
+  });
+
+  it("the error row says Unavailable and no figure", async () => {
+    renderRow(<CostEstimate variant="row" widget={await sampleOf("cost_estimate", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/£/)).not.toBeInTheDocument();
+  });
+
+  it("the not_known row says Not known, never a zero total", async () => {
+    const base = structuredClone(await sampleOf("cost_estimate", "not_known"));
+    const widget = {
+      ...base,
+      total: null,
+      flights: null,
+      stay: null,
+      meals: null,
+      local_transport: null,
+      activities: null,
+      budget: null,
+    };
+    const { container } = renderRow(<CostEstimate variant="row" widget={widget} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/£0/);
   });
 });

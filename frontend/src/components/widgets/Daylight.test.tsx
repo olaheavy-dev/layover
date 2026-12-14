@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { Daylight } from "./Daylight";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -92,5 +92,47 @@ describe("Daylight", () => {
     render(<Daylight widget={widget} />);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(/^Times from /)).toBeInTheDocument();
+  });
+});
+
+describe("Daylight as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    renderRow(<Daylight variant="row" widget={await sampleOf("daylight", "filled")} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Daylight" })).toBeInTheDocument();
+    expect(screen.getByText("14 h 20 min")).toBeInTheDocument();
+    expect(screen.getByText(/Sunrise 06:20/)).toBeInTheDocument();
+    expect(screen.getByText(/Sunset 20:40/)).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("sunrise-sunset.org")).toBeInTheDocument();
+  });
+
+  it("a missing time says Not known, never a clock time", async () => {
+    const widget = {
+      ...(await sampleOf("daylight", "filled")),
+      sunset: null,
+      day_length_minutes: null,
+    };
+    renderRow(<Daylight variant="row" widget={widget} />);
+    expect(screen.getByText("Sunset: Not known")).toBeInTheDocument();
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+  });
+
+  it("the error row says Unavailable", async () => {
+    renderRow(<Daylight variant="row" widget={await sampleOf("daylight", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+  });
+
+  it("the not_known row says Not known", async () => {
+    renderRow(<Daylight variant="row" widget={await sampleOf("daylight", "not_known")} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(
+      screen.getByText("sunrise and sunset times for this place and date"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the full card in place, with the credit link", async () => {
+    renderRow(<Daylight variant="row" widget={await sampleOf("daylight", "filled")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show details Daylight" }));
+    expect(screen.getByRole("link", { name: /Times from sunrise-sunset.org/ })).toBeVisible();
   });
 });

@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { AdviceCard } from "./AdviceCard";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -45,6 +45,12 @@ describe("AdviceCard", () => {
     expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
     expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Read the FCDO advice/ })).toBeInTheDocument();
+  });
+
+  it("keeps Layover's copy beside the source label in the closed row", async () => {
+    renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "filled")} />);
+    expect(screen.getByText("Layover’s copy")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hide details/ })).not.toBeInTheDocument();
   });
 
   it("never calls the destination safe", async () => {
@@ -104,5 +110,62 @@ describe("AdviceCard", () => {
       expect(container.querySelector("footer")).not.toHaveTextContent("Layover’s copy");
       unmount();
     }
+  });
+});
+
+// Source: schemas/samples/widgets/advice_card (Portugal, FCDO page updated 12 Nov 2026).
+describe("AdviceCard as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "filled")} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Travel advice" })).toBeInTheDocument();
+    expect(screen.getByText("FCDO travel advice: Portugal")).toBeInTheDocument();
+    expect(screen.getByText("Updated 12 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "FCDO, gov.uk" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Read the FCDO advice for Portugal/ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice/portugal",
+    );
+  });
+
+  it("never calls the destination safe", async () => {
+    const { container } = renderRow(
+      <AdviceCard variant="row" widget={await sampleOf("advice_card", "filled")} />,
+    );
+    expect(container.textContent?.toLowerCase()).not.toMatch(/\bsafe/);
+  });
+
+  it("a row with no update date says the date is not known, never an invented one", async () => {
+    const widget = { ...(await sampleOf("advice_card", "filled")), updated_on: null };
+    renderRow(<AdviceCard variant="row" widget={widget} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
+  });
+
+  it("the error row says Unavailable and keeps the GOV.UK link", async () => {
+    renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /Read the FCDO advice for Portugal/ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice/portugal",
+    );
+  });
+
+  it("the not_known row says Not known and keeps the FCDO index link", async () => {
+    renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "not_known")} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(
+      screen.getByText("Layover has no FCDO travel advice page for this place"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /FCDO travel advice index/ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice",
+    );
+  });
+
+  it("opens the full card in place", async () => {
+    renderRow(<AdviceCard variant="row" widget={await sampleOf("advice_card", "filled")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show details Travel advice" }));
+    const card = document.querySelector<HTMLElement>("[data-widget]")!;
+    expect(within(card).getByText("Layover’s copy")).toBeInTheDocument();
   });
 });

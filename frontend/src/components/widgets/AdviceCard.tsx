@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
+import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
 import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
@@ -18,7 +19,14 @@ const ICON = <ArrowUpRight className="size-4" aria-hidden="true" />;
 
 // Entry advice always links to the FCDO page and shows its update date (decision 0011
 // rule 6). The link stays in every state. The widget never judges a destination itself.
-export function AdviceCard({ widget }: { widget: Advice }) {
+export function AdviceCard({
+  widget,
+  variant = "card",
+}: {
+  widget: Advice;
+  variant?: "card" | "row";
+}) {
+  if (variant === "row") return <AdviceRow widget={widget} />;
   const link = (text: string) => (
     <ActionLink href={httpUrl(widget.fcdo_url) ?? FCDO_INDEX_URL} icon={ICON} paragraph>
       {text}
@@ -72,5 +80,83 @@ export function AdviceCard({ widget }: { widget: Advice }) {
     >
       {body}
     </WidgetFrame>
+  );
+}
+
+// The same advice as one row: the FCDO's title and update date, the link that is always there
+// (decision 0011 rule 6) and the full card behind "Show details". The row never judges a place.
+function AdviceRow({ widget }: { widget: Advice }) {
+  const href = httpUrl(widget.fcdo_url) ?? FCDO_INDEX_URL;
+  const link = (text: string) => (
+    <ActionLink href={href} icon={ICON} paragraph>
+      {text}
+    </ActionLink>
+  );
+  // As in the card's footer: "Layover’s copy" tells the reader the date above is the FCDO's, and
+  // the age below is the age of Layover's copy of it.
+  const source = (
+    <>
+      <RowSources labels={widget.sources} />
+      {widget.state === "filled" ? (
+        <span className="text-text-secondary text-xs">Layover’s copy</span>
+      ) : null}
+    </>
+  );
+  const more = <AdviceCard widget={widget} />;
+  if (widget.state === "loading") {
+    return (
+      <FactRow
+        label="Travel advice"
+        figure={<LoadingFigure name="Travel advice" />}
+        source={null}
+      />
+    );
+  }
+  if (widget.state === "error") {
+    return (
+      <FactRow
+        label="Travel advice"
+        detail="Layover could not read it just now. The FCDO page is still there."
+        figure={<UnavailableFigure />}
+        source={source}
+        extra={link(`Read the FCDO advice for ${widget.place}`)}
+        more={more}
+      />
+    );
+  }
+  if (widget.state === "not_known" || widget.state === "empty") {
+    return (
+      <FactRow
+        label="Travel advice"
+        detail={widget.missing ?? `FCDO travel advice for ${widget.place}`}
+        figure={null}
+        source={source}
+        extra={link("Find a country on the FCDO travel advice index")}
+        more={more}
+      />
+    );
+  }
+  const updated = widget.updated_on ? shortDate(widget.updated_on) : null;
+  return (
+    <FactRow
+      label="Travel advice"
+      detail={
+        <>
+          {widget.title ? <strong className="text-text-primary">{widget.title}</strong> : null}
+          {updated ? null : (
+            <span className="block">the date the FCDO last updated this advice</span>
+          )}
+        </>
+      }
+      figure={updated ? `Updated ${updated}` : null}
+      source={source}
+      extra={
+        <>
+          {widget.layover_copy ? <p className="text-sm">{widget.layover_copy}</p> : null}
+          {link(`Read the FCDO advice for ${widget.place}`)}
+        </>
+      }
+      more={more}
+    />
   );
 }

@@ -30,7 +30,23 @@ type AnyWidget = SampleWidget["widget"];
 type Kind = AnyWidget["kind"];
 
 // Each component takes the widget of its own kind, as the generated contract types it.
-type Registry = { [K in Kind]?: ComponentType<{ widget: Extract<AnyWidget, { kind: K }> }> };
+type Registry = {
+  [K in Kind]?: ComponentType<{ widget: Extract<AnyWidget, { kind: K }>; variant?: Variant }>;
+};
+
+// A widget is a card, or (for the one-figure facts in the trip panel) one row of facts.
+export type Variant = "card" | "row";
+
+// The kinds that have a row. Any other kind is always a card, whatever variant is asked for.
+export const ROW_KINDS: ReadonlySet<string> = new Set([
+  "fare_card",
+  "cost_estimate",
+  "advice_card",
+  "climate_chart",
+  "money",
+  "sea_conditions",
+  "daylight",
+]);
 
 // Widget components by `kind`. Each widget task adds its own entry here. A kind with no entry
 // shows Not known. The fields of a widget are not checked here: they are trusted as the contract
@@ -60,12 +76,13 @@ const REGISTRY: Registry = {
   unloadable: UnloadableWidget,
 };
 
-export function Widget({ widget }: { widget: AnyWidget }) {
+export function Widget({ widget, variant = "card" }: { widget: AnyWidget; variant?: Variant }) {
   // The registry is keyed by kind, so one lookup cannot be narrowed to one component type: the
   // cast says that the entry for `widget.kind` takes this widget.
-  const Component = REGISTRY[widget.kind] as ComponentType<{ widget: AnyWidget }> | undefined;
+  const Component = REGISTRY[widget.kind] as
+    ComponentType<{ widget: AnyWidget; variant?: Variant }> | undefined;
   if (!Component) {
     return <NotKnown missing="This part of the trip can't be shown" />;
   }
-  return <Component widget={widget} />;
+  return <Component widget={widget} variant={ROW_KINDS.has(widget.kind) ? variant : "card"} />;
 }

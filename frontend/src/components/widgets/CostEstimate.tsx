@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
+import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
 import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { listingSource, pageEdited, unavailableLabel, type CostLine, type Part } from "./costLines";
 import { NotKnown } from "./NotKnown";
@@ -219,7 +220,14 @@ function Verdict({ cost }: { cost: Cost }) {
   return null;
 }
 
-export function CostEstimate({ widget }: { widget: Cost }) {
+export function CostEstimate({
+  widget,
+  variant = "card",
+}: {
+  widget: Cost;
+  variant?: "card" | "row";
+}) {
+  if (variant === "row") return <CostRow widget={widget} />;
   const hasBody =
     widget.state === "filled" ||
     (widget.state === "not_known" && PARTS.some((part) => widget[part] != null));
@@ -249,5 +257,59 @@ export function CostEstimate({ widget }: { widget: Cost }) {
         </ul>
       </div>
     </WidgetFrame>
+  );
+}
+
+// The same estimate as one row: the shown total (never the exact one), what is left out of it in
+// words, and the budget sentence under the row. The breakdown and its listing counts are in the
+// full card behind "Show details".
+function CostRow({ widget }: { widget: Cost }) {
+  const hasBody =
+    widget.state === "filled" ||
+    (widget.state === "not_known" && PARTS.some((part) => widget[part] != null));
+  const total = widget.total?.amount ? shownMoney(widget.total.amount) : null;
+  const source = <RowSources labels={widget.sources} />;
+  const more = <CostEstimate widget={widget} />;
+  if (widget.state === "loading") {
+    return (
+      <FactRow
+        label="Cost estimate"
+        figure={<LoadingFigure name="Cost estimate" />}
+        source={null}
+      />
+    );
+  }
+  if (widget.state === "error") {
+    return (
+      <FactRow
+        label="Cost estimate"
+        detail="This part of the trip couldn't load."
+        figure={<UnavailableFigure />}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  if (!hasBody) {
+    return (
+      <FactRow
+        label="Cost estimate"
+        detail={
+          widget.state === "not_known" ? (widget.missing ?? "The total") : "Nothing to show yet"
+        }
+        figure={null}
+        source={source}
+      />
+    );
+  }
+  return (
+    <FactRow
+      label="Cost estimate"
+      detail={total ? (widget.is_partial ? gapsText(widget) : "estimate") : "The total"}
+      figure={total}
+      source={source}
+      extra={<Verdict cost={widget} />}
+      more={more}
+    />
   );
 }

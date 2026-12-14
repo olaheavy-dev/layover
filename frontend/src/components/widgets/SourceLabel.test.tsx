@@ -273,3 +273,26 @@ describe("SourceLabel", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
+
+describe("SourceLabel touch", () => {
+  const label: Label = {
+    status: "live",
+    source: "Frankfurter",
+    source_url: "https://www.frankfurter.app/",
+    date_kind: "released" as const,
+  };
+
+  it("a touch label's link is a 44 px target with real room, never a negative margin", () => {
+    render(<SourceLabel label={label} now={NOW} touch />);
+    const classes = screen.getByRole("link", { name: "Frankfurter" }).className;
+    // min-h-11 is 2.75rem = 44 px. No negative margin: a box that overlapped its neighbour's
+    // would fail axe's target-size rule.
+    expect(classes).toContain("min-h-11");
+    expect(classes).not.toMatch(/-m[yt b]?-/);
+  });
+
+  it("the default link is unchanged", () => {
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByRole("link", { name: "Frankfurter" }).className).not.toContain("min-h-11");
+  });
+});

@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { FareCard } from "./FareCard";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -112,5 +112,67 @@ describe("FareCard", () => {
     expect(screen.queryByText("Travelpayouts")).toBeNull();
     const footer = within(container.querySelector("footer") as HTMLElement);
     expect(footer.getAllByText("Source: Not known")).toHaveLength(1);
+  });
+});
+
+// Source: schemas/samples/widgets/fare_card (Manchester to Lisbon, 9600 pence, cached 15 Nov 2026).
+// Working: 9600 minor units / 100 = £96 return, per person; 3 days old on 18 Nov 2026.
+describe("FareCard as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "filled")} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Flights" })).toBeInTheDocument();
+    expect(screen.getByText("£96")).toBeInTheDocument();
+    expect(screen.getByText("return, per person, from Manchester (MAN)")).toBeInTheDocument();
+    expect(screen.getByText("Cached, 3 days old")).toBeInTheDocument();
+    expect(screen.getAllByText("Travelpayouts").length).toBeGreaterThan(0);
+  });
+
+  it("an older fare row shows its own age", async () => {
+    // Working: captured 12 Nov 2026, now 18 Nov 2026 09:00 = 6 days; 12100 / 100 = £121.
+    renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "older_fare")} />);
+    expect(screen.getByText("£121")).toBeInTheDocument();
+    expect(screen.getByText("Cached, 6 days old")).toBeInTheDocument();
+  });
+
+  it("opens the full card in place, with the Aviasales link", async () => {
+    renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "filled")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show details Flights" }));
+    expect(screen.getByText("A cached fare can have changed since.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Check the live price on Aviasales/ })).toHaveAttribute(
+      "href",
+      "https://www.aviasales.com/",
+    );
+  });
+
+  it("the error row says Unavailable and keeps its link", async () => {
+    renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /Search flights on Aviasales/ })).toHaveAttribute(
+      "href",
+      "https://www.aviasales.com/",
+    );
+    expect(screen.queryByText(/£/)).not.toBeInTheDocument();
+  });
+
+  it("the not_known row says Not known and keeps its link", async () => {
+    renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "not_known")} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(
+      screen.getByText("there is no cached fare for Manchester (MAN) to Lisbon in May 2027"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Check the live price on Aviasales/ })).toBeVisible();
+  });
+
+  it("the loading row is busy and shows no figure", async () => {
+    renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "loading")} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Flights");
+    expect(screen.queryByText(/£/)).not.toBeInTheDocument();
+  });
+
+  it("the default is still the card", async () => {
+    render(<FareCard widget={await sampleOf("fare_card", "filled")} />);
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Flights" }).closest("[data-widget]"),
+    ).not.toBeNull();
   });
 });

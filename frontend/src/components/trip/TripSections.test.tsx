@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
+import { sampleOf } from "@/components/widgets/testing";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { getSampleTrip, SAMPLE_TODAY } from "@/lib/samples";
 
@@ -73,5 +74,95 @@ describe("TripSections", () => {
     expect(document.getElementById("days")).not.toBeNull();
     expect(document.getElementById("booking")).not.toBeNull();
     expect(screen.queryByRole("button", { name: /^Stay/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the place's facts as rows in the information architecture's order", async () => {
+    await renderSample();
+    const place = document.getElementById("place")!;
+    const facts = within(place).getByRole("list", { name: "Key facts" });
+    const names = within(facts)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    // Source: schemas/samples/trip (Lisbon); order from PLACE_ORDER and the information
+    // architecture: flights, cost, advice, weather, money, sea, daylight.
+    expect(names).toEqual([
+      "Flights",
+      "Cost estimate",
+      "Travel advice",
+      "Weather in April, May and June",
+      "Money",
+      "Sea temperature",
+      "Daylight",
+    ]);
+    // Each row is closed: its full card is not drawn until "Show details" opens it.
+    expect(facts.querySelector("[data-widget]")).toBeNull();
+    fireEvent.click(within(facts).getByRole("button", { name: "Show details Flights" }));
+    expect(facts.querySelector("[data-widget]")).not.toBeNull();
+  });
+
+  it("keeps public holidays as a card after the rows", async () => {
+    const trip = await getSampleTrip();
+    const holidays = await sampleOf("public_holidays", "filled");
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={{ ...trip, place_widgets: [...trip.place_widgets, holidays] }} />
+      </TimeProvider>,
+    );
+    const place = document.getElementById("place")!;
+    const facts = within(place).getByRole("list", { name: "Key facts" });
+    // The card is outside the rows' list and after it; the rows draw no card until opened.
+    const card = place.querySelector("[data-widget]")!;
+    expect(facts.contains(card)).toBe(false);
+    expect(facts.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a trip without advice shows no FCDO row", async () => {
+    const trip = await getSampleTrip();
+    const ukTrip = {
+      ...trip,
+      place_widgets: trip.place_widgets.filter((widget) => widget.kind !== "advice_card"),
+    };
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={ukTrip} />
+      </TimeProvider>,
+    );
+    expect(screen.queryByRole("heading", { name: "Travel advice" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/FCDO/)).not.toBeInTheDocument();
+    // No empty row is left behind: every row has a figure or says Not known.
+    const rows = document.querySelectorAll("[data-fact-row]");
+    expect(rows.length).toBe(6);
+  });
+
+  it("a place with no row-kind facts draws no empty Key facts list", async () => {
+    const trip = await getSampleTrip();
+    const bare = {
+      ...trip,
+      place_widgets: trip.place_widgets.filter((widget) => widget.kind === "place_intro"),
+    };
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={bare} />
+      </TimeProvider>,
+    );
+    expect(screen.queryByRole("list", { name: "Key facts" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TripSections, cards that stay cards", () => {
+  it("time_difference stays a card after the rows", async () => {
+    const trip = await getSampleTrip();
+    const widget = await sampleOf("time_difference", "filled");
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={{ ...trip, place_widgets: [...trip.place_widgets, widget] }} />
+      </TimeProvider>,
+    );
+    const place = document.getElementById("place")!;
+    const facts = within(place).getByRole("list", { name: "Key facts" });
+    const card = [...place.querySelectorAll("[data-widget]")].find((el) => !facts.contains(el));
+    expect(card).toBeDefined();
+    expect(facts.querySelector("[data-fact-row]")).not.toBeNull();
+    expect(within(facts).queryByRole("heading", { name: /time/i })).not.toBeInTheDocument();
   });
 });
