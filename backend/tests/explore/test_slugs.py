@@ -50,7 +50,9 @@ def test_lohne_and_loehne_get_their_wikidata_ids() -> None:
 def test_a_slug_is_lower_case_ascii() -> None:
     for entry in places.all_places():
         slug = entry.place.slug
-        assert slug.isascii() and slug == slug.lower() and slug, entry.place.qid
+        assert slug, entry.place.qid
+        assert slug.isascii(), entry.place.qid
+        assert slug == slug.lower(), entry.place.qid
 
 
 def test_stem_folds_accents_and_punctuation() -> None:

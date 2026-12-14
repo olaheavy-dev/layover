@@ -197,7 +197,7 @@ def _read(payload: Any, title: str, qid: str) -> Guide | None:
     page_title = entry["title"]
     return Guide(
         title=page_title,
-        url=f"{PAGE_URL}{quote(page_title.replace(' ', '_'), safe='_(),')}",  # type: ignore[arg-type]
+        url=f"{PAGE_URL}{quote(page_title.replace(' ', '_'), safe='_(),')}",
         listings=_listings(wikitext),
     )
 

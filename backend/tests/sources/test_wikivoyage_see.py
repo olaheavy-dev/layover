@@ -148,7 +148,8 @@ async def test_a_refusal_timeout_or_unreadable_answer_is_a_failure() -> None:
             with pytest.raises(SourceFailed):
                 await wikivoyage_see.guide_for("Lisbon", "Q597", client=client)
     # The API's own errors come back as a 200 with an "error" member (for example ratelimited).
-    for payload in ({"error": {"code": "ratelimited"}}, {"query": {}}, [], {"query": {"pages": 1}}):
+    payloads: list[Any] = [{"error": {"code": "ratelimited"}}, {"query": {}}, [], {"query": {"pages": 1}}]
+    for payload in payloads:
         async with client_for(payload) as client:
             with pytest.raises(SourceFailed):
                 await wikivoyage_see.guide_for("Lisbon", "Q597", client=client)
@@ -197,9 +198,11 @@ async def test_reads_the_recorded_guides() -> None:
     assert found is not None
     assert found.listings["Q252575"].name == "York Minster"
     for wikidata, listing in found.listings.items():
-        assert wikidata.startswith("Q") and listing.name
+        assert wikidata.startswith("Q")
+        assert listing.name
         assert listing.content is None or listing.content.strip() == listing.content
-        assert "{{" not in (listing.content or "") and "[[" not in (listing.content or "")
+        assert "{{" not in (listing.content or "")
+        assert "[[" not in (listing.content or "")
     assert await guide(recording.response, "York", "Q1") is None
 
 
@@ -223,7 +226,8 @@ def _live(name: str, title: str) -> dict[str, Any]:
     )
     answer.raise_for_status()
     pages = answer.json()["query"]["pages"]
-    assert len(pages) == 1 and "revisions" in pages[0]
+    assert len(pages) == 1
+    assert "revisions" in pages[0]
     slim_page: dict[str, Any] = {
         "title": pages[0]["title"],
         "pageprops": {"wikibase_item": pages[0]["pageprops"]["wikibase_item"]},
@@ -231,7 +235,9 @@ def _live(name: str, title: str) -> dict[str, Any]:
             {
                 "slots": {
                     "main": {
-                        "content": slim_wikitext(pages[0]["revisions"][0]["slots"]["main"]["content"])
+                        "content": slim_wikitext(
+                            pages[0]["revisions"][0]["slots"]["main"]["content"]
+                        )
                     }
                 }
             }
