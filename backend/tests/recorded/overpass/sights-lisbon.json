@@ -1,0 +1,3017 @@
+{
+ "provider": "overpass",
+ "captured_at": "2026-12-14",
+ "source": "https://api.overpass.ch/v1/interpreter",
+ "request": {
+  "method": "POST",
+  "url": "https://api.overpass.ch/v1/interpreter",
+  "query": "[out:json][timeout:25];\n(\nnwr[\"tourism\"~\"^(attraction|museum|gallery|viewpoint)$\"][\"name\"](around:1500,38.7139,-9.1394);\nnwr[\"historic\"~\"^(castle|monument)$\"][\"name\"](around:1500,38.7139,-9.1394);\n);\nout center tags;",
+  "user_agent": "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
+ },
+ "response": {
+  "elements": [
+   {
+    "type": "node",
+    "id": 419313189,
+    "lat": 38.7154576,
+    "lon": -9.1440371,
+    "tags": {
+     "name": "Miradouro de São Pedro de Alcântara",
+     "tourism": "viewpoint",
+     "wikidata": "Q6672039"
+    }
+   },
+   {
+    "type": "node",
+    "id": 970768059,
+    "lat": 38.7145962,
+    "lon": -9.1342613,
+    "tags": {
+     "name": "Torre de São Lourenço",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1120633222,
+    "lat": 38.7080357,
+    "lon": -9.139196,
+    "tags": {
+     "historic": "pillory",
+     "name": "Pelourinho de Lisboa",
+     "tourism": "attraction",
+     "wikidata": "Q10348128"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1623055925,
+    "lat": 38.7131073,
+    "lon": -9.1497546,
+    "tags": {
+     "name": "Museu Geológico",
+     "opening_hours": "Mo-Sa 10:00-18:00; PH off",
+     "tourism": "museum",
+     "wikidata": "Q10333493"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1801653047,
+    "lat": 38.7121155,
+    "lon": -9.133735,
+    "tags": {
+     "name": "Miradouro do Castelo de São Jorge",
+     "tourism": "viewpoint",
+     "website": "https://www.playocean.net/portugal/lisboa/miradouros/miradouro-do-castelo-de-sao-jorge"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1802199762,
+    "lat": 38.7134343,
+    "lon": -9.1352649,
+    "tags": {
+     "name": "Casa da Achada",
+     "opening_hours": "Mo,Fr 15:00-20:00; Sa-Su 11:00-18:00",
+     "tourism": "museum",
+     "website": "http://www.centromariodionisio.org"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2503411074,
+    "lat": 38.7077328,
+    "lon": -9.1352861,
+    "tags": {
+     "name": "Lisboa Story Center",
+     "tourism": "museum",
+     "website": "https://lisboastorycentre.pt/en/content/reduced-mobility",
+     "wikidata": "Q1827867"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2505381525,
+    "lat": 38.7120969,
+    "lon": -9.1352429,
+    "tags": {
+     "name": "Miradouro do Mercado do Chão do Loureiro",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3037180563,
+    "lat": 38.7089731,
+    "lon": -9.149822,
+    "tags": {
+     "name": "Verso Branco",
+     "opening_hours": "Tu-Sa 11:30-20:00",
+     "tourism": "gallery",
+     "website": "https://www.versobranco.pt/",
+     "wikidata": "Q101063104"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4361897289,
+    "lat": 38.7099747,
+    "lon": -9.1370415,
+    "tags": {
+     "historic": "archaeological_site",
+     "name": "Núcleo Arqueológico da Rua dos Correeiros",
+     "opening_hours": "Mo-Sa 10:00-12:00,14:00-17:00; PH off",
+     "tourism": "museum",
+     "website": "http://www.cm-lisboa.pt/equipamentos/equipamento/info/nucleo-arqueologico-da-rua-dos-correeiros-bcp"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4411481569,
+    "lat": 38.710297,
+    "lon": -9.129522,
+    "tags": {
+     "name": "Geomonumento da Rua da Judiaria",
+     "opening_hours": "24/7",
+     "tourism": "attraction",
+     "website": "https://informacoeseservicos.lisboa.pt/contactos/diretorio-da-cidade/geomonumento-da-rua-da-judiaria"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4419041593,
+    "lat": 38.7101798,
+    "lon": -9.1325527,
+    "tags": {
+     "name": "Museu do Aljube - Resistência e Liberdade",
+     "opening_hours": "Tu-Su 10:00-19:00; Jan 01,May 01,Dec 25 off",
+     "tourism": "museum",
+     "wikidata": "Q17389986"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4419064452,
+    "lat": 38.7099463,
+    "lon": -9.1342384,
+    "tags": {
+     "name": "Casa de Pasto Estrela da Sé",
+     "tourism": "attraction",
+     "wikidata": "Q126902010"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4574536622,
+    "lat": 38.7114023,
+    "lon": -9.1357672,
+    "tags": {
+     "name": "Galeria Santa Maria Maior",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4771391278,
+    "lat": 38.7187379,
+    "lon": -9.1414103,
+    "tags": {
+     "name": "Miradouro do Torel",
+     "tourism": "viewpoint",
+     "wikidata": "Q10306349"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4771408880,
+    "lat": 38.712165,
+    "lon": -9.1397278,
+    "tags": {
+     "name": "Miradouro do Carmo",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4771414433,
+    "lat": 38.7088933,
+    "lon": -9.1398053,
+    "tags": {
+     "name": "Miradouro da Academia das Belas Artes",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4785254923,
+    "lat": 38.7141997,
+    "lon": -9.1378357,
+    "tags": {
+     "name": "Hospital de Bonecas",
+     "tourism": "museum",
+     "website": "http://hospitaldebonecas.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4804718021,
+    "lat": 38.7086234,
+    "lon": -9.1387855,
+    "tags": {
+     "name": "Museu do Dinheiro",
+     "opening_hours": "We-Sa 10:00-18:00; Jan 01,May 01,Dec 24-25 off",
+     "tourism": "museum",
+     "wikidata": "Q107368231"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4822780021,
+    "lat": 38.7131925,
+    "lon": -9.1447229,
+    "tags": {
+     "name": "Museu Maçónico Português",
+     "opening_hours": "Mo-Fr 14:30-17:30",
+     "tourism": "museum",
+     "wikidata": "Q10333537"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4853563821,
+    "lat": 38.7166264,
+    "lon": -9.1407551,
+    "tags": {
+     "name": "Museu da Sociedade de Geografia de Lisboa",
+     "tourism": "museum",
+     "website": "https://www.socgeografialisboa.pt",
+     "wikidata": "Q10333716"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4864514661,
+    "lat": 38.7103382,
+    "lon": -9.1504609,
+    "tags": {
+     "name": "atelier Re.al",
+     "tourism": "gallery",
+     "website": "https://re-al.org/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5068486965,
+    "lat": 38.712006,
+    "lon": -9.1405862,
+    "tags": {
+     "name": "Museu Arqueológico do Carmo",
+     "opening_hours": "Oct-May: Tu-Su 10:00-18:00; Jun-Sep: Tu-Su 10:00-19:00; Jan 01,May 01,Dec 25 off",
+     "tourism": "museum",
+     "website": "https://www.museuarqueologicodocarmo.pt/",
+     "wikidata": "Q1146790"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5068486966,
+    "lat": 38.7155622,
+    "lon": -9.142174,
+    "tags": {
+     "name": "Museu Nacional do Desporto",
+     "opening_hours": "Tu-Su 10:00-17:00; Jan 01,May 01,Dec 24-25 off",
+     "tourism": "museum",
+     "wikidata": "Q17167656"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5068486973,
+    "lat": 38.7148171,
+    "lon": -9.1278805,
+    "tags": {
+     "name": "Museu de São Vicente de Fora",
+     "opening_hours": "Tu-Su 10:00-18:00",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5073093222,
+    "lat": 38.7122726,
+    "lon": -9.1407119,
+    "tags": {
+     "name": "Museu da Guarda Nacional Republicana",
+     "opening_hours": "Mo-Sa 10:00-18:00",
+     "tourism": "museum",
+     "wikidata": "Q96583150"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5089643622,
+    "lat": 38.7100683,
+    "lon": -9.1472474,
+    "tags": {
+     "name": "Museu da Farmácia Lisboa",
+     "opening_hours": "Mo-Fr 10:00-19:00; Sa 14:00-19:00",
+     "tourism": "museum",
+     "wikidata": "Q9299839"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5089643625,
+    "lat": 38.713179,
+    "lon": -9.1495621,
+    "tags": {
+     "name": "Museu Maynense",
+     "opening_hours": "Mo,We 10:00-18:00; PH off",
+     "tourism": "museum",
+     "website": "https://www.acad-ciencias.pt/museu/apresentacao-museu/",
+     "wikidata": "Q10333535"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5089643629,
+    "lat": 38.7078251,
+    "lon": -9.1503654,
+    "tags": {
+     "name": "Museu das Comunicações",
+     "opening_hours": "Tu-Fr 10:00-18:00; Sa 14:00-18:00; PH off",
+     "tourism": "museum",
+     "wikidata": "Q6940621"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5090471903,
+    "lat": 38.7067592,
+    "lon": -9.1373654,
+    "tags": {
+     "name": "Museu de Lisboa - Torreão Poente",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5090471910,
+    "lat": 38.7216803,
+    "lon": -9.149145,
+    "tags": {
+     "name": "Museu Medeiros e Almeida",
+     "opening_hours": "Mo-Fr 13:00-17:30; Sa 10:00-17:30; Jan 01,May 01,Dec 24-25 off; easter off",
+     "tourism": "museum",
+     "wikidata": "Q10333395"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5090471916,
+    "lat": 38.7127206,
+    "lon": -9.1473634,
+    "tags": {
+     "name": "Museu da Liga dos Combatentes (Núcleo da Sede Social)",
+     "opening_hours": "Mo-Su 10:00-18:00",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5446794765,
+    "lat": 38.7123462,
+    "lon": -9.1303665,
+    "tags": {
+     "name": "Miradouro das Portas do Sol",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5446794769,
+    "lat": 38.712991,
+    "lon": -9.13421,
+    "tags": {
+     "name": "Miradouro do Castelo de São Jorge",
+     "tourism": "viewpoint",
+     "website": "https://www.castelodesaojorge.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5446794770,
+    "lat": 38.7117382,
+    "lon": -9.1301295,
+    "tags": {
+     "name": "Miradouro de Santa Luzia",
+     "tourism": "viewpoint",
+     "website": "https://www.visitlisboa.com/pt-pt/locais/miradouro-de-santa-luzia",
+     "wikidata": "Q6837314"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5446794771,
+    "lat": 38.7120039,
+    "lon": -9.1278742,
+    "tags": {
+     "name": "Miradouro de Santo Estêvão",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5470684964,
+    "lat": 38.7166789,
+    "lon": -9.1489086,
+    "tags": {
+     "name": "Figueira-da-Austrália",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5470684967,
+    "lat": 38.7167451,
+    "lon": -9.1489728,
+    "tags": {
+     "name": "Figueira-da-Austrália",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5470684968,
+    "lat": 38.7096708,
+    "lon": -9.143356,
+    "tags": {
+     "name": "Tamareira-do-Senegal",
+     "tourism": "attraction",
+     "wikidata": "Q98443791"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5470684983,
+    "lat": 38.7135465,
+    "lon": -9.1534415,
+    "tags": {
+     "name": "Tipuana",
+     "tourism": "attraction",
+     "wikidata": "Q732394"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5470684996,
+    "lat": 38.7246347,
+    "lon": -9.1342652,
+    "tags": {
+     "name": "Bela-sombra",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5508844245,
+    "lat": 38.7159027,
+    "lon": -9.1235971,
+    "tags": {
+     "name": "Miradouro do Jardim Botto Machado",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5604097814,
+    "lat": 38.7087262,
+    "lon": -9.1480792,
+    "tags": {
+     "historic": "fountain",
+     "name": "Bica dos Olhos",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6580282086,
+    "lat": 38.7136482,
+    "lon": -9.1320309,
+    "tags": {
+     "name": "Torre da Igreja",
+     "opening_hours": "Mo-Su 09:00-19:00; Nov-Mar Mo-Su 09:00-18:00",
+     "tourism": "attraction",
+     "website": "https://igrejadocastelo.pt/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6581447185,
+    "lat": 38.7100633,
+    "lon": -9.1339301,
+    "tags": {
+     "name": "Flowerwall",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8233947261,
+    "lat": 38.7127353,
+    "lon": -9.1355442,
+    "tags": {
+     "historic": "tomb",
+     "name": "Capela dos Mirandas",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8809108805,
+    "lat": 38.7067091,
+    "lon": -9.1337386,
+    "tags": {
+     "name": "Centro Tejo",
+     "opening_hours": "Mo-Su 10:00-13:00,14:00-19:00",
+     "tourism": "museum",
+     "website": "https://www.visitlisboa.com/pt-pt/locais/ask-me-lisboa-centro-tejo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8809917449,
+    "lat": 38.7073187,
+    "lon": -9.1351701,
+    "tags": {
+     "name": "Centro Interpretativo da História do Bacalhau",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9467182967,
+    "lat": 38.7120822,
+    "lon": -9.1249719,
+    "tags": {
+     "name": "Museu do Lactário",
+     "tourism": "museum",
+     "website": "https://museudolactario.fasl.org.pt/museu/",
+     "wikidata": "Q135260588"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9689364253,
+    "lat": 38.7108247,
+    "lon": -9.1516099,
+    "tags": {
+     "name": "NowHere",
+     "tourism": "gallery",
+     "website": "https://nowhere-lisboa.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9737954996,
+    "lat": 38.720784,
+    "lon": -9.1541552,
+    "tags": {
+     "name": "Galeria 36",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10137428117,
+    "lat": 38.7184505,
+    "lon": -9.1554711,
+    "tags": {
+     "name": "Street art - Draw & Ergo Bandits",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10969665305,
+    "lat": 38.7157155,
+    "lon": -9.1544991,
+    "tags": {
+     "name": "Sokyo Lisbon",
+     "tourism": "gallery",
+     "website": "https://sokyolisbon.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10971497106,
+    "lat": 38.7226921,
+    "lon": -9.1365234,
+    "tags": {
+     "name": "Galeria Foco",
+     "tourism": "gallery",
+     "website": "https://galeriafoco.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11047643391,
+    "lat": 38.709654,
+    "lon": -9.1411048,
+    "tags": {
+     "name": "Museu Nacional de Arte Contemporânea (MNAC)",
+     "opening_hours": "Tu-Su 10:00-18:00",
+     "tourism": "museum",
+     "website": "https://museuartecontemporanea.gov.pt/en/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11256938140,
+    "lat": 38.7253883,
+    "lon": -9.1482477,
+    "tags": {
+     "name": "WC/BD",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11265825736,
+    "lat": 38.7094502,
+    "lon": -9.1477237,
+    "tags": {
+     "name": "Miradouro de Santa Catarina",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11576971746,
+    "lat": 38.716523,
+    "lon": -9.131543,
+    "tags": {
+     "name": "Miradouro Sophia de Mello Breyner Andresen",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11875228222,
+    "lat": 38.7218662,
+    "lon": -9.1307992,
+    "tags": {
+     "name": "DUPLEX AIR",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11894244546,
+    "lat": 38.7108539,
+    "lon": -9.1348774,
+    "tags": {
+     "name": "Ange Monooyeur Gallery",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11894470346,
+    "lat": 38.7146764,
+    "lon": -9.1555307,
+    "tags": {
+     "name": "Associação de Gravura Água Forte",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12034930436,
+    "lat": 38.713011,
+    "lon": -9.1535106,
+    "tags": {
+     "name": "Arquivo Histórico Parlamentar",
+     "tourism": "museum",
+     "website": "https://www.parlamento.pt/Parlamento/Paginas/AHP.aspx"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12323438485,
+    "lat": 38.7087667,
+    "lon": -9.1483912,
+    "tags": {
+     "name": "Galerias Municipais - Galeria da Boavista",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12626764827,
+    "lat": 38.7122913,
+    "lon": -9.1357868,
+    "tags": {
+     "name": "Portal dos Antigos Paços de São Cristóvão",
+     "tourism": "attraction",
+     "wikidata": "Q66814239"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12840276580,
+    "lat": 38.7121295,
+    "lon": -9.1393217,
+    "tags": {
+     "name": "Miradouro do Elevador de Santa Justa",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12926040967,
+    "lat": 38.7090789,
+    "lon": -9.1327094,
+    "tags": {
+     "name": "Museu de Lisboa - Casa dos Bicos",
+     "opening_hours": "Tu-Su 10:00-18:00; Jan 01 off; May 01 off; Dec 25 off",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12990758888,
+    "lat": 38.7171812,
+    "lon": -9.1464232,
+    "tags": {
+     "name": "Made In Situ",
+     "tourism": "gallery",
+     "website": "https://madeinsitu.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12990758930,
+    "lat": 38.7172358,
+    "lon": -9.1465111,
+    "tags": {
+     "name": "África Remota",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13022670726,
+    "lat": 38.7220715,
+    "lon": -9.1425766,
+    "tags": {
+     "historic": "sundial",
+     "name": "Relógio de Sol de 1586",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13096661171,
+    "lat": 38.7131753,
+    "lon": -9.14376,
+    "tags": {
+     "name": "Casa Ásia – Coleção Francisco Capelo",
+     "opening_hours": "Tu-Su 10:00-18:00; Jan 01 off; easter off; May 01 off; Dec 25 off",
+     "tourism": "museum",
+     "wikidata": "Q132182031"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13174527080,
+    "lat": 38.7134426,
+    "lon": -9.1431141,
+    "tags": {
+     "name": "Museu de São Roque",
+     "opening_hours": "Oct-Mar Mo 14:00-18:00; Oct-Mar Tu-Su 10:00-18:00; Apr-Sep Mo 14:00-19:00; Apr-Sep Tu-Su 10:00-19:00; Apr-Sep Th 10:00-20:00; Jan 01,May 01,Dec 25 off; easter off",
+     "tourism": "museum",
+     "website": "https://museusaoroque.scml.pt/",
+     "wikidata": "Q10333867"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13357457101,
+    "lat": 38.7227784,
+    "lon": -9.1300751,
+    "tags": {
+     "name": "Curva atelier",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13814557114,
+    "lat": 38.7084138,
+    "lon": -9.1367257,
+    "tags": {
+     "name": "Miradouro do Arco da Rua Augusta",
+     "opening_hours": "Mo-Su 10:00-19:00",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13975233499,
+    "lat": 38.712546,
+    "lon": -9.145846,
+    "tags": {
+     "name": "Oficina Marques",
+     "opening_hours": "We-Fr 10:30-18:30; Sa 13:00-19:30",
+     "tourism": "gallery",
+     "website": "https://www.oficinamarques.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13975246842,
+    "lat": 38.7133633,
+    "lon": -9.1445989,
+    "tags": {
+     "name": "Museu Maçónico Português",
+     "opening_hours": "Mo-Fr 14:00-17:00",
+     "tourism": "museum",
+     "website": "https://gremiolusitano.pt/museu-maconico-portugues/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14243536001,
+    "lat": 38.7190781,
+    "lon": -9.1329112,
+    "tags": {
+     "name": "Miradouro da Senhora do Monte",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14272312070,
+    "lat": 38.7120729,
+    "lon": -9.1304407,
+    "tags": {
+     "name": "Museu de Artes Decorativas Portuguesas",
+     "opening_hours": "We-Mo 10:00-17:00",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14276904256,
+    "lat": 38.7152057,
+    "lon": -9.1540773,
+    "tags": {
+     "name": "Tomás Branquinho da Fonseca",
+     "opening_hours": "Mo-Sa 10:00-19:00; Su,PH off",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14365700610,
+    "lat": 38.7132315,
+    "lon": -9.1435325,
+    "tags": {
+     "name": "Casa Ásia - Coleção Francisco Capelo",
+     "opening_hours": "Tu-Su 10:00-18:00",
+     "tourism": "museum",
+     "website": "http://casaasia-cfc.scml.pt"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14365700611,
+    "lat": 38.7235773,
+    "lon": -9.1502489,
+    "tags": {
+     "name": "3D Fun Art Museum Lisbka",
+     "opening_hours": "Mo-Su 10:00-19:00",
+     "tourism": "museum",
+     "website": "http://3dfunartlisboa.com"
+    }
+   },
+   {
+    "type": "way",
+    "id": 9253917,
+    "center": {
+     "lat": 38.714978,
+     "lon": -9.1246825
+    },
+    "tags": {
+     "historic": "monument",
+     "name": "Panteão Nacional",
+     "opening_hours": "Tu-Su 10:00-18:00",
+     "tourism": "attraction",
+     "website": "https://www.panteaonacional.gov.pt/",
+     "wikidata": "Q1601019"
+    }
+   },
+   {
+    "type": "way",
+    "id": 41683195,
+    "center": {
+     "lat": 38.7084385,
+     "lon": -9.1368174
+    },
+    "tags": {
+     "historic": "monument",
+     "name": "Arco do Triunfo da Rua Augusta",
+     "tourism": "attraction",
+     "wikidata": "Q637590"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96188746,
+    "center": {
+     "lat": 38.7157899,
+     "lon": -9.142561
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Foz",
+     "tourism": "museum",
+     "wikidata": "Q66814282"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96192097,
+    "center": {
+     "lat": 38.7173987,
+     "lon": -9.1423644
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Nunes Correia",
+     "wikidata": "Q135529162"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96299647,
+    "center": {
+     "lat": 38.715933,
+     "lon": -9.1398588
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Casa do Alentejo",
+     "wikidata": "Q10343917"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96301719,
+    "center": {
+     "lat": 38.7121864,
+     "lon": -9.1402612
+    },
+    "tags": {
+     "historic": "monastery",
+     "name": "Igreja do Convento de Santa Maria do Carmo",
+     "tourism": "attraction",
+     "wikidata": "Q96576011"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96306232,
+    "center": {
+     "lat": 38.7117349,
+     "lon": -9.1354041
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Caldas"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96319671,
+    "center": {
+     "lat": 38.7078609,
+     "lon": -9.1401025
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Bessone"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96319696,
+    "center": {
+     "lat": 38.7099745,
+     "lon": -9.1336632
+    },
+    "tags": {
+     "name": "Igreja de Santo António de Lisboa",
+     "opening_hours": "Mo-Su 08:00-17:00",
+     "tourism": "attraction",
+     "wikidata": "Q2976487"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96319775,
+    "center": {
+     "lat": 38.7083049,
+     "lon": -9.1403461
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Iglésias",
+     "wikidata": "Q136376432"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96321716,
+    "center": {
+     "lat": 38.7088705,
+     "lon": -9.1411074
+    },
+    "tags": {
+     "name": "Museu Nacional de Arte Contemporânea - Museu do Chiado",
+     "opening_hours": "Tu-Su 10:00-18:00; Jan 01,May 01,Jun 13,Dec 25 off; easter off",
+     "tourism": "museum",
+     "wikidata": "Q2745620"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96322156,
+    "center": {
+     "lat": 38.710172,
+     "lon": -9.1428638
+    },
+    "tags": {
+     "name": "Igreja de Nossa Senhora da Encarnação",
+     "tourism": "attraction",
+     "wikidata": "Q73760850"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96322171,
+    "center": {
+     "lat": 38.7102017,
+     "lon": -9.1338989
+    },
+    "tags": {
+     "name": "Museu de Lisboa - Santo António",
+     "opening_hours": "Tu-Su 10:00-18:00; Jan 01 off; May 01 off; Dec 25 off",
+     "tourism": "museum",
+     "wikidata": "Q10333388"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96322612,
+    "center": {
+     "lat": 38.7102023,
+     "lon": -9.1422139
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Loreto",
+     "wikidata": "Q2048478"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96322622,
+    "center": {
+     "lat": 38.7096799,
+     "lon": -9.1429129
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Quintela",
+     "wikidata": "Q43209845"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96359440,
+    "center": {
+     "lat": 38.711444,
+     "lon": -9.1483169
+    },
+    "tags": {
+     "name": "Igreja de Santa Catarina",
+     "tourism": "attraction",
+     "wikidata": "Q1657860"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96359446,
+    "center": {
+     "lat": 38.7108623,
+     "lon": -9.1427593
+    },
+    "tags": {
+     "name": "Igreja do Loreto",
+     "opening_hours": "Mo-Fr 10:00-20:00; Sa-Su 10:00-21:00",
+     "tourism": "attraction",
+     "website": "https://www.igrejadoloreto.pt",
+     "wikidata": "Q1657876"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494508,
+    "center": {
+     "lat": 38.7156339,
+     "lon": -9.1492288
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete do Barão de Santos"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494525,
+    "center": {
+     "lat": 38.7157672,
+     "lon": -9.1494251
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete dos Viscondes de Penalva"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494528,
+    "center": {
+     "lat": 38.715842,
+     "lon": -9.148003
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Alenquer",
+     "wikidata": "Q73766779"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494535,
+    "center": {
+     "lat": 38.7169163,
+     "lon": -9.1483841
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Ribeiro da Cunha",
+     "wikidata": "Q74473872"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494536,
+    "center": {
+     "lat": 38.7156375,
+     "lon": -9.1481958
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Faria",
+     "wikidata": "Q73761843"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494542,
+    "center": {
+     "lat": 38.7145796,
+     "lon": -9.1445605
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Supremo Tribunal Administrativo",
+     "wikidata": "Q90420115"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494577,
+    "center": {
+     "lat": 38.7151116,
+     "lon": -9.1468218
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Braamcamp Freire"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96494629,
+    "center": {
+     "lat": 38.7154818,
+     "lon": -9.148944
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete António Ferreira de Carvalho"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96497160,
+    "center": {
+     "lat": 38.7130549,
+     "lon": -9.1242905
+    },
+    "tags": {
+     "name": "Museu Militar de Lisboa",
+     "opening_hours": "Tu-Su 10:00-17:00; easter off; Jan 01,May 01,Dec 25 off",
+     "tourism": "museum",
+     "website": "http://www.exercito.pt/pt/quem-somos/organizacao/ceme/vceme/dhcm/lisboa",
+     "wikidata": "Q10333544"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96527793,
+    "center": {
+     "lat": 38.7131654,
+     "lon": -9.1437468
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio de São Roque",
+     "wikidata": "Q135932915"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96592793,
+    "center": {
+     "lat": 38.7100076,
+     "lon": -9.1455089
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Viana"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96592802,
+    "center": {
+     "lat": 38.7100436,
+     "lon": -9.1446618
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Manteigueiro",
+     "wikidata": "Q2048503"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96592849,
+    "center": {
+     "lat": 38.710568,
+     "lon": -9.1454336
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio das Chagas",
+     "wikidata": "Q66814301"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96595204,
+    "center": {
+     "lat": 38.709339,
+     "lon": -9.1305343
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Áurea Museum",
+     "tourism": "hotel"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96637918,
+    "center": {
+     "lat": 38.7213098,
+     "lon": -9.140768
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Embaixada da República Federal da Alemanha",
+     "website": "https://lissabon.diplo.de/",
+     "wikidata": "Q1403220"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96638893,
+    "center": {
+     "lat": 38.7248541,
+     "lon": -9.148858
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Instituto Camões-Casa da Lusofonia",
+     "wikidata": "Q2046757"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96715412,
+    "center": {
+     "lat": 38.7193041,
+     "lon": -9.1534292
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Palmela",
+     "wikidata": "Q7126269"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96758903,
+    "center": {
+     "lat": 38.7118789,
+     "lon": -9.1303102
+    },
+    "tags": {
+     "name": "Igreja de São Brás e de Santa Luzia",
+     "tourism": "attraction",
+     "wikidata": "Q5994160"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96766868,
+    "center": {
+     "lat": 38.718027,
+     "lon": -9.1417935
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Lavra",
+     "wikidata": "Q135726307"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96766885,
+    "center": {
+     "lat": 38.7184245,
+     "lon": -9.1420986
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio das Pedrosas",
+     "wikidata": "Q135726306"
+    }
+   },
+   {
+    "type": "way",
+    "id": 96851680,
+    "center": {
+     "lat": 38.7215546,
+     "lon": -9.147526
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Massimo Dutti",
+     "wikidata": "Q66814243"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97032418,
+    "center": {
+     "lat": 38.7100245,
+     "lon": -9.1400371
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Loures",
+     "wikidata": "Q74473861"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97038706,
+    "center": {
+     "lat": 38.7200192,
+     "lon": -9.1520302
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Falcarreira"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97482260,
+    "center": {
+     "lat": 38.717205,
+     "lon": -9.1490811
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Anjos"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97684310,
+    "center": {
+     "lat": 38.7200389,
+     "lon": -9.1475824
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Alves Machado",
+     "wikidata": "Q74473855"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97708551,
+    "center": {
+     "lat": 38.7255214,
+     "lon": -9.1420993
+    },
+    "tags": {
+     "name": "Museu Miguel Bombarda",
+     "opening_hours": "We 11:30-13:00; Sa 14:00-18:00",
+     "tourism": "museum",
+     "website": "https://aparteoutsider.org/",
+     "wikidata": "Q9871495"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97735452,
+    "center": {
+     "lat": 38.7222547,
+     "lon": -9.14111
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Centeno",
+     "wikidata": "Q73766683"
+    }
+   },
+   {
+    "type": "way",
+    "id": 97761845,
+    "center": {
+     "lat": 38.7210698,
+     "lon": -9.1494671
+    },
+    "tags": {
+     "name": "Sociedade Nacional de Belas Artes",
+     "tourism": "museum",
+     "wikidata": "Q74473674"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98045005,
+    "center": {
+     "lat": 38.7159896,
+     "lon": -9.1376143
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Edifício na Rua do Arco da Graça, esquina com a Calçada Nova do Colégio",
+     "wikidata": "Q66814328"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98125368,
+    "center": {
+     "lat": 38.7220583,
+     "lon": -9.1387179
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Mitelo",
+     "wikidata": "Q123035843"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98307886,
+    "center": {
+     "lat": 38.7148533,
+     "lon": -9.1347453
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio da Rosa",
+     "wikidata": "Q10344003"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98389345,
+    "center": {
+     "lat": 38.7181709,
+     "lon": -9.1390637
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio da Calçada de Santana",
+     "wikidata": "Q10344030"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98544532,
+    "center": {
+     "lat": 38.719876,
+     "lon": -9.1444766
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Casa Lambertini",
+     "wikidata": "Q133467843"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98550235,
+    "center": {
+     "lat": 38.7120254,
+     "lon": -9.1305352
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Azurara",
+     "wikidata": "Q66814317"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98582940,
+    "center": {
+     "lat": 38.7150829,
+     "lon": -9.128481
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Teles de Menezes"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98618192,
+    "center": {
+     "lat": 38.7105346,
+     "lon": -9.1308448
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Centro de Estudos Judiciários",
+     "wikidata": "Q54086647"
+    }
+   },
+   {
+    "type": "way",
+    "id": 98618250,
+    "center": {
+     "lat": 38.7098229,
+     "lon": -9.129551
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete do Chafariz d'El Rei",
+     "wikidata": "Q53881282"
+    }
+   },
+   {
+    "type": "way",
+    "id": 99714017,
+    "center": {
+     "lat": 38.7161864,
+     "lon": -9.1249859
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Sinel de Cordes",
+     "wikidata": "Q10343973"
+    }
+   },
+   {
+    "type": "way",
+    "id": 100609490,
+    "center": {
+     "lat": 38.7180729,
+     "lon": -9.1523992
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Ceia",
+     "wikidata": "Q66814306"
+    }
+   },
+   {
+    "type": "way",
+    "id": 100681352,
+    "center": {
+     "lat": 38.7227144,
+     "lon": -9.1470149
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Conceição e Silva",
+     "wikidata": "Q54820857"
+    }
+   },
+   {
+    "type": "way",
+    "id": 115238860,
+    "center": {
+     "lat": 38.7128401,
+     "lon": -9.1553442
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete de São Bento",
+     "wikidata": "Q52242934"
+    }
+   },
+   {
+    "type": "way",
+    "id": 115238861,
+    "center": {
+     "lat": 38.7121169,
+     "lon": -9.1393753
+    },
+    "tags": {
+     "historic": "building",
+     "name": "Elevador de Santa Justa",
+     "tourism": "attraction",
+     "wikidata": "Q168001"
+    }
+   },
+   {
+    "type": "way",
+    "id": 150216146,
+    "center": {
+     "lat": 38.7176887,
+     "lon": -9.1520668
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Imprensa Nacional - Casa da Moeda",
+     "website": "https://www.incm.pt",
+     "wikidata": "Q592584"
+    }
+   },
+   {
+    "type": "way",
+    "id": 160122854,
+    "center": {
+     "lat": 38.7161756,
+     "lon": -9.1487206
+    },
+    "tags": {
+     "historic": "yes",
+     "name": "Reservatório da Patriarcal",
+     "tourism": "museum",
+     "website": "https://www.visitlisboa.com/pt-pt/locais/museu-da-agua-reservatorio-da-patriarcal",
+     "wikidata": "Q2145587"
+    }
+   },
+   {
+    "type": "way",
+    "id": 168984058,
+    "center": {
+     "lat": 38.7131071,
+     "lon": -9.1339868
+    },
+    "tags": {
+     "historic": "archaeological_site",
+     "name": "Núcleo Museológico do Castelo de São Jorge",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "way",
+    "id": 176226817,
+    "center": {
+     "lat": 38.7169126,
+     "lon": -9.1409218
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Ateneu Comercial de Lisboa"
+    }
+   },
+   {
+    "type": "way",
+    "id": 178227720,
+    "center": {
+     "lat": 38.7154002,
+     "lon": -9.1546042
+    },
+    "tags": {
+     "name": "Casa-Museu Amália Rodrigues",
+     "opening_hours": "Tu-Su 10:00-13:00,14:00-18:00",
+     "tourism": "museum",
+     "wikidata": "Q106592864"
+    }
+   },
+   {
+    "type": "way",
+    "id": 189781497,
+    "center": {
+     "lat": 38.706613,
+     "lon": -9.1361658
+    },
+    "tags": {
+     "name": "Cais das Colunas",
+     "tourism": "attraction",
+     "wikidata": "Q18467136"
+    }
+   },
+   {
+    "type": "way",
+    "id": 200699369,
+    "center": {
+     "lat": 38.7140142,
+     "lon": -9.147805
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Tribunal Constitucional",
+     "website": "http://www.tribunalconstitucional.pt"
+    }
+   },
+   {
+    "type": "way",
+    "id": 224414632,
+    "center": {
+     "lat": 38.7126176,
+     "lon": -9.1478441
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Viscondes de Lançada",
+     "wikidata": "Q66814365"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242346624,
+    "center": {
+     "lat": 38.7139052,
+     "lon": -9.1458083
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Marqueses de Minas",
+     "wikidata": "Q73766726"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242346630,
+    "center": {
+     "lat": 38.7136239,
+     "lon": -9.1457263
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Hospital Saint Louis",
+     "website": "https://www.hslouis.pt/",
+     "wikidata": "Q17390180"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242346632,
+    "center": {
+     "lat": 38.7149166,
+     "lon": -9.1464809
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Paiva de Andrade"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242662953,
+    "center": {
+     "lat": 38.7133736,
+     "lon": -9.1438029
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Condes de Tomar",
+     "wikidata": "Q126704727"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242662982,
+    "center": {
+     "lat": 38.7131062,
+     "lon": -9.1448511
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Grémio Lusitano"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242731077,
+    "center": {
+     "lat": 38.7101459,
+     "lon": -9.147317
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Associação Nacional das Farmácias",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242774586,
+    "center": {
+     "lat": 38.7129088,
+     "lon": -9.1477823
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Pombal",
+     "wikidata": "Q66814344"
+    }
+   },
+   {
+    "type": "way",
+    "id": 242774631,
+    "center": {
+     "lat": 38.713669,
+     "lon": -9.1473889
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Bichinho de Conta"
+    }
+   },
+   {
+    "type": "way",
+    "id": 244170295,
+    "center": {
+     "lat": 38.7195703,
+     "lon": -9.1401133
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Silva Amado"
+    }
+   },
+   {
+    "type": "way",
+    "id": 244174599,
+    "center": {
+     "lat": 38.7194683,
+     "lon": -9.1411273
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Andrade Bastos"
+    }
+   },
+   {
+    "type": "way",
+    "id": 244176244,
+    "center": {
+     "lat": 38.7198047,
+     "lon": -9.1410842
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Virtvs"
+    }
+   },
+   {
+    "type": "way",
+    "id": 244890459,
+    "center": {
+     "lat": 38.7132139,
+     "lon": -9.1271978
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio de Santa Helena"
+    }
+   },
+   {
+    "type": "way",
+    "id": 244890487,
+    "center": {
+     "lat": 38.7131148,
+     "lon": -9.1260758
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Dona Rosa"
+    }
+   },
+   {
+    "type": "way",
+    "id": 245064063,
+    "center": {
+     "lat": 38.7147023,
+     "lon": -9.1310938
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Condes de Figueira",
+     "wikidata": "Q54153246"
+    }
+   },
+   {
+    "type": "way",
+    "id": 245171732,
+    "center": {
+     "lat": 38.7156138,
+     "lon": -9.1310179
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Senhores da Trofa",
+     "wikidata": "Q54153213"
+    }
+   },
+   {
+    "type": "way",
+    "id": 246016282,
+    "center": {
+     "lat": 38.7124549,
+     "lon": -9.1344903
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Vila-Flor",
+     "wikidata": "Q28678581"
+    }
+   },
+   {
+    "type": "way",
+    "id": 271704595,
+    "center": {
+     "lat": 38.7123684,
+     "lon": -9.1526241
+    },
+    "tags": {
+     "name": "Casa do Parlamento – Centro Interpretativo",
+     "opening_hours": "Mo-Sa 10:00-18:00",
+     "tourism": "museum",
+     "wikidata": "Q126717588"
+    }
+   },
+   {
+    "type": "way",
+    "id": 272456332,
+    "center": {
+     "lat": 38.70963,
+     "lon": -9.1470343
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Verride Palácio de Santa Catarina",
+     "website": "https://verridesc.pt/",
+     "wikidata": "Q7922575"
+    }
+   },
+   {
+    "type": "way",
+    "id": 272545751,
+    "center": {
+     "lat": 38.7111285,
+     "lon": -9.1497656
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete do Marquês Fontes Pereira de Melo"
+    }
+   },
+   {
+    "type": "way",
+    "id": 272545758,
+    "center": {
+     "lat": 38.7112843,
+     "lon": -9.1504492
+    },
+    "tags": {
+     "name": "Atelier-Museu Júlio Pomar",
+     "opening_hours": "Tu-Su 10:00-13:00,14:00-18:00; Jan 01,May 01,Dec 24-25 off",
+     "tourism": "museum",
+     "website": "https://www.ateliermuseujuliopomar.pt/",
+     "wikidata": "Q16495045"
+    }
+   },
+   {
+    "type": "way",
+    "id": 272937510,
+    "center": {
+     "lat": 38.7091636,
+     "lon": -9.1555983
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Machadinho",
+     "wikidata": "Q124705609"
+    }
+   },
+   {
+    "type": "way",
+    "id": 273009610,
+    "center": {
+     "lat": 38.7107924,
+     "lon": -9.1492865
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Condes de Mesquitela",
+     "wikidata": "Q66814343"
+    }
+   },
+   {
+    "type": "way",
+    "id": 273009625,
+    "center": {
+     "lat": 38.7091987,
+     "lon": -9.1508318
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Alarcão",
+     "wikidata": "Q137886791"
+    }
+   },
+   {
+    "type": "way",
+    "id": 273009636,
+    "center": {
+     "lat": 38.7088503,
+     "lon": -9.1515119
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Conde-Barão de Alvito"
+    }
+   },
+   {
+    "type": "way",
+    "id": 444445751,
+    "center": {
+     "lat": 38.7199194,
+     "lon": -9.1357527
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Intendente",
+     "opening_hours": "24/7",
+     "tourism": "attraction",
+     "wikidata": "Q66814286"
+    }
+   },
+   {
+    "type": "way",
+    "id": 454490420,
+    "center": {
+     "lat": 38.7209285,
+     "lon": -9.1300114
+    },
+    "tags": {
+     "name": "Arte Graça",
+     "opening_hours": "16:00-20:00",
+     "tourism": "gallery",
+     "wikidata": "Q101072323"
+    }
+   },
+   {
+    "type": "way",
+    "id": 469378483,
+    "center": {
+     "lat": 38.709717,
+     "lon": -9.129475
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz d'El Rei",
+     "opening_hours": "24/7",
+     "tourism": "attraction",
+     "wikidata": "Q5394084"
+    }
+   },
+   {
+    "type": "way",
+    "id": 475487272,
+    "center": {
+     "lat": 38.7101033,
+     "lon": -9.1485727
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Edifício Mendia"
+    }
+   },
+   {
+    "type": "way",
+    "id": 475523819,
+    "center": {
+     "lat": 38.7098112,
+     "lon": -9.1522341
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio da Flor da Murta",
+     "wikidata": "Q10343989"
+    }
+   },
+   {
+    "type": "way",
+    "id": 476159373,
+    "center": {
+     "lat": 38.7127589,
+     "lon": -9.1514125
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Alcáçovas",
+     "wikidata": "Q90334772"
+    }
+   },
+   {
+    "type": "way",
+    "id": 476772485,
+    "center": {
+     "lat": 38.7169778,
+     "lon": -9.1470396
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz da Mãe d'Água",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 477697602,
+    "center": {
+     "lat": 38.7122856,
+     "lon": -9.1509676
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Mendia",
+     "wikidata": "Q126701828"
+    }
+   },
+   {
+    "type": "way",
+    "id": 526129020,
+    "center": {
+     "lat": 38.7191545,
+     "lon": -9.1327698
+    },
+    "tags": {
+     "name": "Miradouro Nossa Senhora do Monte",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "way",
+    "id": 565894105,
+    "center": {
+     "lat": 38.7119522,
+     "lon": -9.1300487
+    },
+    "tags": {
+     "name": "Miradouro das Portas do Sol",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "way",
+    "id": 573667052,
+    "center": {
+     "lat": 38.7181248,
+     "lon": -9.1313612
+    },
+    "tags": {
+     "name": "Miradouro dos Barros",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585939130,
+    "center": {
+     "lat": 38.7089145,
+     "lon": -9.1535398
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz da Esperança",
+     "tourism": "attraction",
+     "wikidata": "Q16934804"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585939895,
+    "center": {
+     "lat": 38.7077389,
+     "lon": -9.1447812
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz de São Paulo",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585944652,
+    "center": {
+     "lat": 38.7152464,
+     "lon": -9.1443949
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz de São Pedro de Alcântara",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585948203,
+    "center": {
+     "lat": 38.7156227,
+     "lon": -9.1515999
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz da Praça das Flores",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585949891,
+    "center": {
+     "lat": 38.7171034,
+     "lon": -9.1543364
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz da Rua do Arco a São Mamede",
+     "tourism": "attraction",
+     "wikidata": "Q115667446"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585950347,
+    "center": {
+     "lat": 38.7199351,
+     "lon": -9.1540671
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Largo do Rato",
+     "tourism": "attraction",
+     "wikidata": "Q104033172"
+    }
+   },
+   {
+    "type": "way",
+    "id": 585959159,
+    "center": {
+     "lat": 38.7213846,
+     "lon": -9.1388399
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Largo do Mastro",
+     "tourism": "attraction",
+     "wikidata": "Q123034213"
+    }
+   },
+   {
+    "type": "way",
+    "id": 587244712,
+    "center": {
+     "lat": 38.7110004,
+     "lon": -9.1295724
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz das Escadinhas de São Miguel",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 587638846,
+    "center": {
+     "lat": 38.7112311,
+     "lon": -9.1341066
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Caldas",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 587657828,
+    "center": {
+     "lat": 38.7117798,
+     "lon": -9.1303456
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Jardim Júlio de Castilho",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 587662709,
+    "center": {
+     "lat": 38.7114838,
+     "lon": -9.1304489
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Miradouro de Santa Luzia",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 663319284,
+    "center": {
+     "lat": 38.7119243,
+     "lon": -9.1408356
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Chafariz do Largo do Carmo",
+     "tourism": "attraction",
+     "wikidata": "Q1058764"
+    }
+   },
+   {
+    "type": "way",
+    "id": 663323529,
+    "center": {
+     "lat": 38.7132079,
+     "lon": -9.147246
+    },
+    "tags": {
+     "historic": "yes",
+     "name": "Chafariz da Rua de O Século",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 663347630,
+    "center": {
+     "lat": 38.7157562,
+     "lon": -9.1416978
+    },
+    "tags": {
+     "historic": "monument",
+     "name": "Aos Restauradores de 1640",
+     "wikidata": "Q16990265"
+    }
+   },
+   {
+    "type": "way",
+    "id": 663347632,
+    "center": {
+     "lat": 38.7195041,
+     "lon": -9.1452644
+    },
+    "tags": {
+     "historic": "monument",
+     "name": "Monumento aos Mortos da Grande Guerra",
+     "website": "http://www.cm-lisboa.pt/equipamentos/equipamento/info/monumento-aos-mortos-da-grande-guerra",
+     "wikidata": "Q10332162"
+    }
+   },
+   {
+    "type": "way",
+    "id": 670914966,
+    "center": {
+     "lat": 38.7206442,
+     "lon": -9.1349291
+    },
+    "tags": {
+     "historic": "fountain",
+     "name": "Taça-bebedoura",
+     "tourism": "attraction",
+     "website": "https://asfontesdaminhavida.blogs.sapo.pt/taca-bebedouro-largo-do-intendente-335954"
+    }
+   },
+   {
+    "type": "way",
+    "id": 677181958,
+    "center": {
+     "lat": 38.7076117,
+     "lon": -9.1365457
+    },
+    "tags": {
+     "name": "Praça do Comércio",
+     "tourism": "attraction",
+     "wikidata": "Q999002"
+    }
+   },
+   {
+    "type": "way",
+    "id": 690768766,
+    "center": {
+     "lat": 38.7184199,
+     "lon": -9.1362722
+    },
+    "tags": {
+     "name": "Carpintarias de São Lázaro",
+     "tourism": "gallery",
+     "wikidata": "Q101072427"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1101604733,
+    "center": {
+     "lat": 38.7110374,
+     "lon": -9.1277093
+    },
+    "tags": {
+     "name": "Museu do Fado",
+     "opening_hours": "Tu-Su 10:00-18:00; Jan 01,May 01,Dec 25 off",
+     "tourism": "museum",
+     "website": "https://www.museudofado.pt/",
+     "wikidata": "Q1954395"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1224950624,
+    "center": {
+     "lat": 38.7216219,
+     "lon": -9.1407044
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Patriarcado",
+     "wikidata": "Q73762067"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1317749306,
+    "center": {
+     "lat": 38.7137701,
+     "lon": -9.1393407
+    },
+    "tags": {
+     "name": "Praça Dom Pedro IV",
+     "tourism": "attraction",
+     "wikidata": "Q1549270"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1378960265,
+    "center": {
+     "lat": 38.7182422,
+     "lon": -9.1409949
+    },
+    "tags": {
+     "historic": "railway",
+     "name": "Elevador do Lavra",
+     "tourism": "attraction",
+     "wikidata": "Q99642"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1378960266,
+    "center": {
+     "lat": 38.7182345,
+     "lon": -9.1409811
+    },
+    "tags": {
+     "historic": "railway",
+     "name": "Elevador do Lavra",
+     "tourism": "attraction",
+     "wikidata": "Q99642"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1378977865,
+    "center": {
+     "lat": 38.7097785,
+     "lon": -9.1462442
+    },
+    "tags": {
+     "historic": "railway",
+     "name": "Elevador da Bica",
+     "tourism": "attraction",
+     "wikidata": "Q99630"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1378977866,
+    "center": {
+     "lat": 38.7097753,
+     "lon": -9.1462323
+    },
+    "tags": {
+     "historic": "railway",
+     "name": "Elevador da Bica",
+     "tourism": "attraction",
+     "wikidata": "Q99630"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1378985154,
+    "center": {
+     "lat": 38.7086839,
+     "lon": -9.1467294
+    },
+    "tags": {
+     "historic": "railway",
+     "name": "Elevador da Bica",
+     "tourism": "attraction",
+     "wikidata": "Q99630"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1378985155,
+    "center": {
+     "lat": 38.708687,
+     "lon": -9.1467394
+    },
+    "tags": {
+     "historic": "railway",
+     "name": "Elevador da Bica",
+     "tourism": "attraction",
+     "wikidata": "Q99630"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1382432568,
+    "center": {
+     "lat": 38.713928,
+     "lon": -9.1334948
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Castelo de São Jorge",
+     "opening_hours": "Mo-Su 09:00-21:00",
+     "tourism": "attraction",
+     "website": "https://www.castelodesaojorge.pt/",
+     "wikidata": "Q636780"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1387342860,
+    "center": {
+     "lat": 38.7111884,
+     "lon": -9.1468395
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Marim-Olhão",
+     "wikidata": "Q90314992"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1413022125,
+    "center": {
+     "lat": 38.7207424,
+     "lon": -9.1485951
+    },
+    "tags": {
+     "name": "Cinemateca Portuguesa - Museu do Cinema",
+     "tourism": "attraction",
+     "wikidata": "Q1092464"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1414749927,
+    "center": {
+     "lat": 38.7128809,
+     "lon": -9.1389818
+    },
+    "tags": {
+     "historic": "monument",
+     "name": "Arco do Bandeira",
+     "wikidata": "Q637640"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1450837674,
+    "center": {
+     "lat": 38.7127954,
+     "lon": -9.1316708
+    },
+    "tags": {
+     "name": "Miradouro do Recolhimento",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1390101,
+    "center": {
+     "lat": 38.7141187,
+     "lon": -9.1443129
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Ludovice",
+     "wikidata": "Q20060497"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1391113,
+    "center": {
+     "lat": 38.7102287,
+     "lon": -9.1315482
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Recolhimento das Merceeiras",
+     "wikidata": "Q53806106"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1396073,
+    "center": {
+     "lat": 38.7106793,
+     "lon": -9.1461078
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Valada-Azambuja",
+     "wikidata": "Q1567082"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1396217,
+    "center": {
+     "lat": 38.7091403,
+     "lon": -9.1366529
+    },
+    "tags": {
+     "name": "MUDE - Museu do Design",
+     "opening_hours": "Tu-Su 10:00-18:00; Dec 24, Dec 31 10:00-14:00; Jan 01,May 01,Dec 25 off",
+     "tourism": "museum",
+     "website": "https://www.mude.pt/",
+     "wikidata": "Q1954392"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1396247,
+    "center": {
+     "lat": 38.7180448,
+     "lon": -9.1506352
+    },
+    "tags": {
+     "name": "Museu Nacional de História Natural e da Ciência",
+     "tourism": "museum",
+     "wikidata": "Q10333586"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1402729,
+    "center": {
+     "lat": 38.7193161,
+     "lon": -9.1456882
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Lima Mayer",
+     "wikidata": "Q959578"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 1426801,
+    "center": {
+     "lat": 38.716446,
+     "lon": -9.1245916
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Lavradio",
+     "wikidata": "Q140303131"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3291311,
+    "center": {
+     "lat": 38.7112032,
+     "lon": -9.149115
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Cabral",
+     "wikidata": "Q66814324"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3310877,
+    "center": {
+     "lat": 38.7147274,
+     "lon": -9.1274775
+    },
+    "tags": {
+     "historic": "monastery",
+     "name": "Igreja de São Vicente de Fora",
+     "tourism": "attraction",
+     "wikidata": "Q1776168"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3311900,
+    "center": {
+     "lat": 38.7123603,
+     "lon": -9.1274653
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Azevedo Coutinho",
+     "wikidata": "Q66814261"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3312222,
+    "center": {
+     "lat": 38.7122717,
+     "lon": -9.129803
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Salvador",
+     "wikidata": "Q53865530"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3323894,
+    "center": {
+     "lat": 38.7125895,
+     "lon": -9.1349638
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Marquês de Tancos",
+     "wikidata": "Q66814281"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3324508,
+    "center": {
+     "lat": 38.7171444,
+     "lon": -9.1308597
+    },
+    "tags": {
+     "historic": "monument",
+     "name": "Convento da Graça"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 4218666,
+    "center": {
+     "lat": 38.7242631,
+     "lon": -9.1456941
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Condes de Redondo",
+     "wikidata": "Q7126266"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 8302951,
+    "center": {
+     "lat": 38.7110619,
+     "lon": -9.1452479
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio do Calhariz"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 8302952,
+    "center": {
+     "lat": 38.7111152,
+     "lon": -9.1457393
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Sobral"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 8333591,
+    "center": {
+     "lat": 38.7116834,
+     "lon": -9.1402396
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Valadares",
+     "wikidata": "Q10343979"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 8335154,
+    "center": {
+     "lat": 38.7152713,
+     "lon": -9.1393004
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio da Independência",
+     "wikidata": "Q7220201"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 9060636,
+    "center": {
+     "lat": 38.714978,
+     "lon": -9.1246825
+    },
+    "tags": {
+     "name": "Miradouro de Santa Clara",
+     "tourism": "viewpoint"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 11699003,
+    "center": {
+     "lat": 38.7105167,
+     "lon": -9.1323876
+    },
+    "tags": {
+     "historic": "archaeological_site",
+     "name": "Museu de Lisboa - Teatro Romano",
+     "opening_hours": "Tu-Su 10:00-18:00; Jan 01 off; May 01 off; Dec 25 off",
+     "tourism": "museum",
+     "wikidata": "Q11780"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 15467982,
+    "center": {
+     "lat": 38.7159063,
+     "lon": -9.1255949
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Barbacena",
+     "wikidata": "Q54172299"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 16761722,
+    "center": {
+     "lat": 38.7187769,
+     "lon": -9.1527097
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palacete Fontalva"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 17408164,
+    "center": {
+     "lat": 38.7108707,
+     "lon": -9.1343634
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Condes de Penafiel"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 17671655,
+    "center": {
+     "lat": 38.7183348,
+     "lon": -9.1336468
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio dos Távora"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 18216967,
+    "center": {
+     "lat": 38.712473,
+     "lon": -9.1355788
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio Vagos",
+     "wikidata": "Q48871613"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 19112367,
+    "center": {
+     "lat": 38.7163743,
+     "lon": -9.1314599
+    },
+    "tags": {
+     "name": "Miradouro Sophia de Mello Breyner Andresen",
+     "tourism": "viewpoint",
+     "website": "https://revelar.lisboa.pt/explorar/toponimia/detalhe",
+     "wikidata": "Q2744066"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 19438496,
+    "center": {
+     "lat": 38.7234595,
+     "lon": -9.1382882
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Palácio da Bemposta",
+     "wikidata": "Q4885138"
+    }
+   }
+  ]
+ }
+}
