@@ -5,7 +5,6 @@ tests/agents/). Real database, real routes, real graph."""
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -835,15 +834,32 @@ async def test_retry_past_ten_seconds_gets_busy(
 async def a_retry_gets_in_at_once(
     db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, message_id: str
 ) -> None:
-    """A second first message with this ID takes the lock without waiting (the wait is cut to 1 s
-    here, so a leaked lock fails fast with the busy answer)."""
-    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 1.0)
-    started = time.monotonic()
+    """A second first message with this ID takes the lock on its first try. The wait is set to 0,
+    so a free lock gives 200 and a leaked one gives the busy answer (409) at once. The status code
+    is the test: no clock, so a busy machine can't fail it (#330)."""
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.0)
     retry = await asyncio.wait_for(
         db_client.post("/v1/chat", json=body("June please", message_id)), 5
     )
     assert retry.status_code == 200
-    assert time.monotonic() - started < 0.9
+
+
+async def test_a_leaked_lock_makes_the_retry_busy(
+    app: FastAPI, db_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other half of `a_retry_gets_in_at_once`: with the lock held and no wait, the retry gets
+    the busy answer. So a release that goes missing fails the `test_the_lock_is_free_after_*`
+    tests."""
+    use(app, Scripted("plan_trip", Extracted(when="June")))
+    lock = await take_first_message_lock(app.state.engine, "leaked")
+    monkeypatch.setattr("app.chat.first_lock.LOCK_WAIT_SECONDS", 0.0)
+    try:
+        retry = await asyncio.wait_for(
+            db_client.post("/v1/chat", json=body("June please", "leaked")), 5
+        )
+        assert retry.status_code == 409
+    finally:
+        await lock.release()
 
 
 async def test_the_lock_is_free_after_a_run_that_ends_in_run_error(

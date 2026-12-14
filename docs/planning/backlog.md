@@ -26,6 +26,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 179 | #345 | A fresh worktree has no dependencies: `make check-fast` fails until `make install` runs | Build 3 | `noticed` while building #334 |
 | 180 | #346 | A symlinked `backend/.venv` shows as untracked | Build 3 | `noticed` while building #334 |
 | 181 | #347 | `test_exit_codes` prints stray `x` lines in the tools test output | Build 3 | `noticed` while building #334 |
+| 184 | #354 | The linear-time waiting test is still flaky under load | Build 3 | `noticed` while building #330; failed once in `make check-fast` on 14 Dec 2026 |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 open (refs it), PR 3 closes it |
 | 174 | #302 | Page 2 redesign: the working trip (closed by G2d; scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
 | 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1 |
@@ -42,9 +43,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | Batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
 | 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
 | 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); the owner checks with VoiceOver before merge; was: `noticed` in #290's review; needs a screen reader check |
-| 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | PR open; batch H: rides in #309's PR; was: `noticed` in #311's review |
+| 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | Merged as #351 on 14 Dec 2026; batch H: rides in #309's PR; was: `noticed` in #311's review |
 | 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | Merged as #353 on 14 Dec 2026; batch H, slot 2 (noticed plan, H5; every template test, owner 14 Dec 2026); was: `noticed` in #271's review |
-| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | Batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
+| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | PR open (#355); batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
 | 20 | #35 | Mood scenes for the welcome and How Layover works pages | Build 7 | Waits for the owner's images |
 | 24 | #41 | How Layover works board leaves out Nuitee Connect | Build 6 | `noticed` in the Design gate audit |
 | 34 | #56 | Remove the minimatch override once typescript-eslint uses minimatch 11 | Build 3 | `noticed` in PR A's final review |
