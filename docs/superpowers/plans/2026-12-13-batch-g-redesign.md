@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan PR by PR. Steps use checkbox (`- [ ]`) syntax for tracking. This is an unattended ticket batch ([0015](../../decisions/0015-unattended-ticket-batches.md), [0021](../../decisions/0021-batches-two-in-parallel.md)): each PR gets a fresh subagent, its own worktree and branch, and follows "How work flows" in `AGENTS.md`. Nothing here is built until the owner has agreed this plan and answered the "Questions for the owner".
 
-**Goal:** Build the four approved Studio & Map designs (Page 1 Welcome v2, Page 2 Working trip, 3b inline chat widgets, Page 3 Shared trip) in eight pull requests, without dropping any feature the website has today, and fold the old map tickets (#93, #166, #241, #242) into Page 2.
+**Goal:** Build the four approved Studio & Map designs (Page 1 Welcome v2, Page 2 Working trip, 3b inline chat widgets, Page 3 Shared trip) in nine pull requests (eight planned, plus 3c from the owner's answer to N4), without dropping any feature the website has today, and fold the old map tickets (#93, #166, #241, #242) into Page 2.
 
 **Architecture:** Page 1 PR 1 lands every shared piece first, alone: the Studio & Map tokens (including the tokens Pages 2, 3 and 3b need, so later PRs never edit `tokens.css`), `maplibre-gl`, the CSP, a reusable map core (`BaseMap`), a header with slots (`SiteHeader`) and the composer (`Composer`). Page 2 then builds on them in four PRs (frame and map, panel and sheet, fact rows, map marks), 3b restyles the chat widgets' shared frame and the seven designed widgets, Page 3 rebuilds the shared trip from the Page 2 parts, and Page 1 PR 3 adds "Near me" and `/privacy` last.
 
@@ -111,10 +111,10 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | C03 | Example prompts send their text; offline they answer with no network; they follow the conversation once it starts | Page 1 2×2 grid | PR 1 | `ChatColumn.test.tsx`, "shows the four example prompts…", "gives the same answer for an example prompt, with no network call"; `ConnectedChat.test.tsx`, "on the welcome page, the examples follow the conversation…" |
 | C04 | The chat's own Try again after a failed run, a RUN_ERROR or a failed web search | Not drawn (Page 2 chat column) | G2a | `ConnectedChat.test.tsx`, the three Try again tests; `journeys.spec.ts`, "a retry after trip_created keeps one trip" |
 | C05 | "Not sent" on a message that never reached Layover, text kept | Not drawn | G2a | `ConnectedChat.test.tsx`, "a message that never reached Layover is marked Not sent…", "an error answer from the route says the message was not sent…" |
-| C06 | "What is happening now" line (`ChatNow`) outside the log | Not drawn (Page 2 shows tool-trace rows instead, Question N3) | G2a | `ConnectedChat.test.tsx`, "keeps what is happening now outside the log…" |
+| C06 | "What is happening now" line (`ChatNow`) outside the log | Not drawn; kept while a reply streams, and each finished reply gets a trace row from its widgets' sources (owner's answer to N3) | G2a | `ConnectedChat.test.tsx`, "keeps what is happening now outside the log…" (kept); new: `TraceRow.test.tsx` |
 | C07 | Message box disabled while answering | Composer | PR 1, G2a | `ConnectedChat.test.tsx`, "disables the message box while Layover is answering" |
 | C08 | Logo links home, on every page | `SiteHeader` (Pages 1 and 2), shared header (Page 3) | PR 1, G2a, Page 3 | `TopBar.test.tsx`, "links the logo home…" (kept while `TopBar` serves How it works and not found); new: `SiteHeader.test.tsx`, "links the logo home" |
-| C09 | "How it works" link; icon-only with its name on a phone; left out on its own page | Page 1 header; Page 2 desktop map controls `?`; Page 3 header; Page 2 phone header not drawn (Question N5) | PR 1, G2a, Page 3 | `TopBar.test.tsx` (kept); new: `SiteHeader.test.tsx`, "names How it works even when its text is hidden"; `MapControls.test.tsx` |
+| C09 | "How it works" link; icon-only with its name on a phone; left out on its own page | Page 1 header; Page 2 desktop map controls `?`; Page 3 header; not in the Page 2 phone trip header (owner's answer to N5: follow the render) | PR 1, G2a, Page 3 | `TopBar.test.tsx` (kept); new: `SiteHeader.test.tsx`, "names How it works even when its text is hidden"; `MapControls.test.tsx`; `TripHeader.test.tsx`, "has no How it works link" |
 | C10 | Share trip (not on a shared trip, not before a trip) | Page 2 desktop map controls; Page 2 phone header | G2a | `TopBar.test.tsx`, "has no Share trip on a shared trip", "…when there is no trip yet" (kept); new: `TripHeader.test.tsx`, `MapControls.test.tsx` |
 | C11 | New trip | Page 2 chat column header `+`; phone header `+` | G2a | new: `TripHeader.test.tsx`, "shows New trip" |
 | C12 | Plan your own trip (shared), Plan a trip (How it works, not found) | Page 3 header primary pill (one only); How it works and not found unchanged | Page 3 | `s/[shareId]/page.test.tsx`, "links to Plan your own trip"; new: `SharedHeader.test.tsx`, "shows one Plan your own trip" |
@@ -189,6 +189,7 @@ Every kind keeps every sample state (`schemas/samples/widgets/{kind}/`) and its 
 | G2c, fact rows | #242 (closes) | `feat/fact-rows` | M | `trip-*` |
 | G2d, map marks | #241 (closes); #302 (closes, scope moved) | `feat/map-marks` | M to L | `trip-*` (the panel's text alternative) |
 | 3b, chat widgets | new `[164]` (closes) | `feat/chat-widgets-studio` | M | every `dev-widgets-*`, `trip-*`, `s-sample-lisbon-*` |
+| 3c, "Add to trip" (owner's answer to N4) | new `[166]` (closes) | `feat/add-to-trip` | M | `dev-widgets-*` and `trip-*` that show a side answer |
 | Page 3, shared trip dossier | #313 (closes) | `feat/shared-trip-dossier` | L | `s-sample-lisbon-*` |
 | PR 3, "Near me" and `/privacy` | #297 (closes) | `feat/page1-near-me` | M | `home-*`, `explore-*`, new `privacy-*` |
 
@@ -224,6 +225,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 **Files:**
 - Create: `frontend/src/components/map/TripMap.tsx`, `TripMap.test.tsx`, `pins.ts`, `pins.test.ts`, `camera.ts`, `camera.test.ts`, `MapControls.tsx`, `MapControls.test.tsx`
 - Create: `frontend/src/components/trip/TripPanel.tsx`, `TripPanel.test.tsx`, `TripHeader.tsx`, `TripHeader.test.tsx`, `Workspace.test.tsx`, `frontend/e2e/trip-layout.spec.ts`
+- Create (N3): `frontend/src/components/chat/TraceRow.tsx`, `TraceRow.test.tsx`, `frontend/src/components/chat/traceSources.ts`, `traceSources.test.ts`
 - Modify: `frontend/src/components/trip/Workspace.tsx`, `frontend/src/components/layout/PhoneTabs.tsx` (+ test), `ChatColumn.tsx` (+ test), `frontend/src/app/trip/[tripId]/page.tsx` (+ test), `frontend/e2e/journeys.spec.ts`, `pages.spec.ts`, the `trip-*` screenshots
 - Modify: `schemas/samples/trip/sample-lisbon.json`, `schemas/samples/widgets/map/filled.json`, `backend/tests/contract/test_samples.py`, `docs/decisions/README.md`, `docs/planning/status.md`, `docs/planning/backlog.md`
 
@@ -233,9 +235,10 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
   - `pinsOf(trip: Trip): Pin[]` with `type Pin = { id: string; kind: "centre" | "hotel" | "stop"; name: string; lat: number; lon: number }`; reads only `map.centre`, `map.hotel`, `map.stops`; a missing position gives no pin, never `0, 0`.
   - `boundsOf(pins: Pin[]): [[number, number], [number, number]] | null` (null → the Europe view).
   - `cameraTo(map, target, { padding }): void` (always `flyTo` without `essential`).
+  - `traceSources(widgets: Widget[]): TraceSource[]` with `type TraceSource = { name: string; label: SourceLabel }`: one entry per distinct source name across the reply's widgets, in first-seen order; widgets with no source label add nothing. `<TraceRow sources={TraceSource[]} />`: renders nothing when `sources` is empty; otherwise "{n} checks · {first names} · Show" (owner's answer to N3: "'4 checks' as rendered"); "Show" is a disclosure (`aria-expanded`) listing every source with its own `SourceLabel`, so an Unavailable or Not known source shows as such, never as a clean result.
   - `<TripMap trip={Trip} padding={{ left?: number; bottom?: number }} />` (`"use client"`; canvas `aria-label="Map of your trip. The places are listed in the trip panel."`, pins `aria-hidden`).
   - `<TripPanel title={string} open onClose onOpen>{children}</TripPanel>`: × (`aria-label="Hide trip details"`) and the floating "Open your trip" pill hand focus to each other.
-  - `<TripHeader tripName nameAs="h1" sample? onShare? onNewTrip? />` for below 1280 px (logo mark, trip name, Share, New trip); from 1280 px the chat column uses `SiteHeader current="plan" end={<NewTripButton />}`.
+  - `<TripHeader tripName nameAs="h1" sample? onShare? onNewTrip? />` for below 1280 px (logo mark, trip name, Share, New trip; no How it works, owner's answer to N5); from 1280 px the chat column uses `SiteHeader current="plan" end={<NewTripButton />}`.
   - `<MapControls sample={boolean} onShare? />`: the frosted top-right group (sample label, Share trip, `?` How it works).
   - `PhoneTabs` gains `readyCount?: number` (badge "{n} ready", hidden at 0); `newCount` stays.
 
@@ -251,8 +254,9 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | Camera moves never use `essential` | `camera.test.ts`, "never passes essential: true" |
 | Empty state (Review Focus 2): a working trip with only a brief | `Workspace.test.tsx`, "a trip with no facts shows no ready badge"; `page.test.tsx`, "a working trip with a brief shows the Brief section over the map" |
 | Map controls: sample label only on the sample; Share and `?` at 44 px | `MapControls.test.tsx`, "shows the sample label only for the sample trip", "names How it works" |
-| Phone header: logo, trip name (h1), Share, New trip; a long name fits (Review Focus 4) | `TripHeader.test.tsx`; `journeys.spec.ts`, "a long trip name stays within 390 px", "the trip name is not clipped on a phone" (kept) |
+| Phone header: logo, trip name (h1), Share, New trip, and no How it works (N5); a long name fits (Review Focus 4) | `TripHeader.test.tsx`, including "has no How it works link"; `journeys.spec.ts`, "a long trip name stays within 390 px", "the trip name is not clipped on a phone" (kept) |
 | The chat column on a trip shows no welcome heading or prompts; the follow-up composer reads "Ask a follow-up about {place}…" (approved Page 2 copy; "Ask a follow-up…" when no place) | `ChatColumn.test.tsx`, "a trip's chat shows no welcome heading or prompts"; "shows the four example prompts and the message box" moves to `WelcomeStudio.test.tsx` with its assertions (listed in the PR) |
+| Each finished reply with sourced widgets shows "{n} checks", counting each source once; a reply with no sourced widget (Choices, brief, booking only) shows no row, never "0 checks"; "Show" lists each source with its own label, so an Unavailable source says Unavailable; the row never shows while a reply streams (N3) | `traceSources.test.ts`, "counts each source once", "widgets with no source add nothing"; `TraceRow.test.tsx`, "renders nothing with no sources", "says 4 checks for four sources", "Show lists each source with its label", "an Unavailable source shows its Unavailable label"; `ConnectedChat.test.tsx`, new "the trace row appears only on a finished reply" |
 | Gutters 16 / 24 / 20 px (chat column at 1440), no sideways scroll, 44 px targets | `trip-layout.spec.ts`, "fits at {width} with a {gutter} px gutter", "every control is at least 44 × 44 px" |
 | Parity rows R06 to R08, R21, C01, C02, C04 to C11, C15 to C17, A02, A04 to A06, A10, H06, H08, H17, W12 | the tests named in those rows, unchanged |
 
@@ -260,18 +264,19 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Visual review:** `/trip/sample-lisbon` and a working trip at 390, 768, 1024 and 1440 px, light and dark: panel open, panel closed, map failed, a long trip name, keyboard focus on × and "Open your trip".
 
-**Dependencies:** PR 1 merged. **Owner-only:** no. **Questions to settle first:** N2, N5, P1.
+**Dependencies:** PR 1 merged. **Owner-only:** no. **Questions settled (14 Dec 2026):** N3, N5, P1.
 
 ---
 
 ## G2b: trip panel and phone sheet (#166, closes)
 
-**Goal:** the panel and the sheet hold the Page 2 content: the sheet's three heights, the map following the panel, the folded Brief and Compare strips, the place hero and the places list in the place section.
+**Goal:** the panel and the sheet hold the Page 2 content: the sheet's three heights, the map following the panel, the folded Brief and Compare strips, the place hero (with the sample trip's photo, N1), the Explore links (N2) and the places list in the place section.
 
-**Data contract:** none.
+**Data contract first (owner's answer to N1, 14 Dec 2026):** `place_intro` gains an optional `photo`: `null` or `{ url: string; alt: string; credit: string; credit_url: string; licence: string; licence_url: string }`, every field required when the object is present. Change, in this order, before any website code: `schemas/widgets/place_intro.schema.json`, the backend model `backend/src/app/contract/widgets/place_intro.py`, the samples (`schemas/samples/widgets/place_intro/*.json`: `photo: null` everywhere except the sample trip's filled intro), `schemas/samples/trip/sample-lisbon.json`, and the contract tests. Only the sample trip fills it: the photo `docs/design/boards/photos/lisbon.jpg` (João Reguengos, Unsplash Licence, already registered), served from `frontend/public/samples/lisbon.jpg`, which gets its own row in `docs/assets/README.md` before it is committed. No backend code ever sets `photo` on a real trip until `[165]`. Tests: `backend/tests/contract/test_widgets.py`, new "photo is null or complete" and "only the sample trip fills photo"; `test_samples.py` (kept).
 
 **Files:**
-- Create: `frontend/src/components/trip/TripSheet.tsx`, `TripSheet.test.tsx`, `FoldedStrip.tsx`, `FoldedStrip.test.tsx`, `PlaceHero.tsx`, `PlaceHero.test.tsx`, `sections.test.ts`, `frontend/src/components/map/follow.ts`, `follow.test.ts`
+- Create: `frontend/src/components/trip/TripSheet.tsx`, `TripSheet.test.tsx`, `FoldedStrip.tsx`, `FoldedStrip.test.tsx`, `PlaceHero.tsx`, `PlaceHero.test.tsx`, `ExploreBridge.tsx`, `ExploreBridge.test.tsx`, `sections.test.ts`, `frontend/src/components/map/follow.ts`, `follow.test.ts`, `frontend/public/samples/lisbon.jpg`
+- Modify (N1 contract): `schemas/widgets/place_intro.schema.json`, `backend/src/app/contract/widgets/place_intro.py`, `schemas/samples/widgets/place_intro/*.json`, `schemas/samples/trip/sample-lisbon.json`, `backend/tests/contract/test_widgets.py`, `frontend/src/lib/api/schema.d.ts` (regenerated with `make api-types`), `docs/assets/README.md`
 - Modify: `frontend/src/components/trip/sections.tsx`, `TripSections.tsx`, `TripPanel.tsx`, `Workspace.tsx`, `frontend/src/components/layout/Canvas.tsx` (renamed into `TripPanel`'s scroller only if every `Canvas.test.tsx` assertion moves with it; otherwise kept), `SectionIndex.tsx`, `frontend/src/components/map/TripMap.tsx`, `frontend/e2e/journeys.spec.ts`, `trip-layout.spec.ts`, screenshots
 
 **Interfaces:**
@@ -279,7 +284,8 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
   - `type SheetHeight = "peek" | "half" | "full"`; `<TripSheet height onHeightChange peek={ReactNode}>{children}</TripSheet>`: drag handle plus "Show more" / "Show less" buttons (44 px), starts at `"half"`, `"full"` stops above the map credit; the peek bar shows "{trip name}", "{n} facts ready · Tap to view details" (approved render copy; no count line when `n` is 0) and "Open your trip".
   - `followTarget(section: SectionId | null, trip: Trip): Pin[]`; `shouldFollow(event: "scroll" | "select" | "content" | "pan"): boolean` (content never moves the map; a hand pan pauses following until the next selection); `paddingFor(layout: "panel" | "sheet", size: number): { left?: number; bottom?: number }`.
   - `<FoldedStrip label="Brief" | "Compare" summary={string} action="Edit" | "Show">{widget}</FoldedStrip>`: a disclosure button (`aria-expanded`); opening shows the full widget with all its actions.
-  - `<PlaceHero intro={PlaceIntro | null} place={string} sample={boolean} />`: serif place name, the hero line with its source label; the photo slot per Question N1.
+  - `<PlaceHero intro={PlaceIntro | null} place={string} sample={boolean} />`: serif place name, the hero line with its source label; when `intro.photo` is set, the photo with its `alt` and a visible credit line ("Photo: {credit}, {licence}", both linked); when it is null, the title band with no empty frame (N1). An "Explore {place} ↗" link to `/explore` (N2).
+  - `<ExploreBridge place={string} />`: the "Dining & events → Explore" card at the end of the place section, a link to `/explore`; it names no dining place or event and shows no count (N2).
   - `PLACE_ORDER` loses `"map"`; the place section ends with the map's places list (`PlacesList`) when a `map` widget exists.
 
 **Acceptance criteria and tests:**
@@ -292,6 +298,8 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | The map follows the section in view or a selection, never new content; a pan pauses it; padding clears the panel or sheet | `follow.test.ts`, "follows the marked section", "ignores new content", "a pan by hand pauses until the next selection", "padding equals the panel width on wide screens and the sheet height on phones" |
 | Folded Brief and Compare strips open the full widgets with every action | `FoldedStrip.test.tsx`, "Edit opens the full brief widget", "Show opens the comparison with its Choose buttons", "is a disclosure with aria-expanded" |
 | Place hero: name, hero line and its label; a missing intro shows the place name only, never an empty quote | `PlaceHero.test.tsx`, "shows the hero line with its Wikivoyage label", "with no intro shows the name only" |
+| The sample trip's hero shows the Lisbon photo with its credit and licence; a null photo shows the title band with no empty frame (N1) | `PlaceHero.test.tsx`, "shows the photo with its credit when the intro has one", "a null photo shows the title band only" |
+| "Explore {place} ↗" and the "Dining & events → Explore" card link to `/explore` and name no venue or event (N2) | `PlaceHero.test.tsx`, "links Explore {place} to /explore"; `ExploreBridge.test.tsx`, "links to /explore and names no venue" |
 | No `map` card in the panel; its places list is in the place section | `sections.test.ts`, "PLACE_ORDER has no map", "the place section lists the map's places" |
 | A working trip shows its Brief; an empty panel keeps the honesty line and How Layover works (H08) | `page.test.tsx`, "a working trip with a brief shows the Brief section over the map"; `Canvas.test.tsx`, "shows the empty state with the honesty line…" (kept) |
 | The index sits at the top of the panel and scrolls sideways on the sheet; the active section is bold and `aria-current` as well as underlined (highlight never the only cue) | `SectionIndex.test.tsx` (all five, kept); `Canvas.test.tsx` (all seven, kept or moved) |
@@ -299,7 +307,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Screenshots:** `trip-*`; `s-sample-lisbon-*` if the index restyle reaches the shared page. **Visual review:** the sheet at peek, half and full at 390 and 768 px; the panel at 1024 (sheet) and 1440 (panel); strips open and closed; light and dark.
 
-**Dependencies:** G2a merged. **Owner-only:** no. **Questions first:** N1, N2, P2.
+**Dependencies:** G2a merged. **Owner-only:** no. **Questions settled (14 Dec 2026):** N1, N2, P2.
 
 ---
 
@@ -359,7 +367,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Screenshots:** `trip-*` (the panel's text alternative; the canvas stays masked). **Visual review:** the sample trip at the four widths, light and dark, the Compare state, a day with a walk stop, reduced motion.
 
-**Closing #302:** the PR body lists what #302 asked for that batch G does not build, each moved to its own place: the dining and events cards and the "Dining & events → Explore" bridge (Page 6 and #304's card, per Question N2), the tool-trace rows (#185) and the follow-up pills (#184) per Question N3, "Add to trip" (`[166]`, Question N4) and the hero photo (`[165]`, Question N1).
+**Closing #302:** the PR body lists what #302 asked for that batch G does not build, each moved to its own place: the dining and events cards themselves (Page 6 and #304's card; the "Dining & events → Explore" link is built in G2b, owner's answer to N2), real tool steps in the trace rows (#185; G2a draws them from sources, N3), the follow-up pills (#184), "Add to trip" (built in 3c, `[166]`, N4) and the real photo source (`[165]`; G2b shows the sample's photo, N1).
 
 **Dependencies:** G2c merged (shares `TripSections.tsx` and the `trip-*` screenshots). Its pure `marks/*` functions may be written in slot 2 while G2c builds (see the round order). **Owner-only:** no. **Questions first:** 7.
 
@@ -396,7 +404,43 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Visual review:** `/dev/widgets` at the four widths, light and dark, every section; a live chat on a working trip showing Choices, a brief, a web result and an error card.
 
-**Dependencies:** G2d merged (shares the `trip-*` screenshots and, through `WidgetFrame`, every widget file G2c touched). **Owner-only:** no. **Questions first:** N4, P3.
+**Dependencies:** G2d merged (shares the `trip-*` screenshots and, through `WidgetFrame`, every widget file G2c touched). **Owner-only:** no. **Questions settled (14 Dec 2026):** P3; N4 moves "Add to trip" to 3c, so 3b adds no "Add to trip" button.
+
+---
+
+## 3c: "Add to trip" (new issue `[166]`, closes)
+
+Added by the owner's answer to N4 ("Build inside batch G", 14 Dec 2026). Built as its own PR straight after 3b, so the backend endpoint and contract change are reviewed apart from the restyle (agent's call, register 14 Dec 2026).
+
+**Goal:** a side answer in the chat (a place fact card that is not already in the trip's place section) has an "Add to trip" button that pins it to the trip's place; once pinned, the button becomes "Already in your trip" with nothing to press, and the card shows in the place section. Web results never have the button (WIDGET-15, decision 0017).
+
+**Data contract first:**
+- `schemas/trip.schema.json`: `pinned` is today an always-empty list. It becomes a list of `{ message_seq: integer; widget_index: integer; kind: string; pinned_at: string (date-time) }`, pointing at a stored widget, never copying it, so the card keeps its own source label and age.
+- OpenAPI (FastAPI): `POST /v1/trips/{trip_id}/pinned` with body `{ message_seq, widget_index }`; responses `200` (the updated `pinned` list; pinning the same widget twice returns the same list, not an error), `404` (no such trip, or no such message or widget, with no hint which), `409` with a problem body for a widget that cannot be pinned (`web_results`, `unloadable`, `choices`, `brief_summary`, `booking_approval`, or a widget in an `error` state). `WorkingTrip` gains `pinned`.
+- `make api-types` regenerates `frontend/src/lib/api/schema.d.ts`.
+
+**Who may pin:** only a holder of the working trip's id, the same capability that reads the trip today (`GET /v1/trips/{trip_id}`). The sample trip (`sample-lisbon`) is read-only: a pin answers `404` like an unknown trip. A shared trip (`/s/[shareId]`) is frozen and never shows the button; when share ids exist on the backend, a share id must never be accepted as a trip id here (a test in this PR asserts the route accepts only the `TripId` format, and the share route, when built, adds its own). The log line carries the trip id's hash and the kind only, never message text.
+
+**Files:** backend: `backend/src/app/api/trips.py`, `backend/src/app/trips/` (store and a migration adding the pinned rows, `alembic`), `backend/src/app/contract/trip.py`, `schemas/trip.schema.json`, `schemas/samples/trip/sample-lisbon.json` (`pinned: []` stays), `backend/tests/api/test_trips_pinned.py` (new), `backend/tests/contract/test_trip.py`; website: `frontend/src/components/widgets/AddToTrip.tsx` (+ test), `WidgetFrame.tsx`, `ConnectedChat.tsx` (+ test), `TripSections.tsx` (pinned cards in the place section), `frontend/src/lib/trips.ts` (+ test), `frontend/e2e/journeys.spec.ts`; screenshots `dev-widgets-*` and `trip-*` that show a side answer.
+
+**Acceptance criteria and tests:**
+
+| Criterion | Test |
+|---|---|
+| Pinning a side answer adds it to `pinned` and to the place section, with its own source label | `test_trips_pinned.py::test_pinning_a_fact_card_adds_it_once`; `TripSections.test.tsx`, "shows a pinned card in the place section with its label" |
+| Pinning twice is harmless | `test_trips_pinned.py::test_pinning_twice_returns_the_same_list` |
+| Web results, unloadable, choices, brief, booking and error cards can't be pinned | `test_trips_pinned.py::test_unpinnable_kinds_answer_409` (parametrised); `ConnectedChat.test.tsx`, "a web_results reply has no Add to trip button (WIDGET-15)" (kept) |
+| Unknown trip, message or widget answers 404 with no hint | `test_trips_pinned.py::test_unknown_trip_message_or_widget_is_404` |
+| The sample trip is read-only | `test_trips_pinned.py::test_the_sample_trip_cannot_be_pinned` |
+| Only a `TripId`-shaped id is accepted | `test_trips_pinned.py::test_a_malformed_id_is_rejected` |
+| The log line holds no message text | `test_trips_pinned.py::test_the_log_line_has_kind_only` |
+| The button becomes "Already in your trip" (nothing to press) after a pin and after a reload; a failed pin shows an error and leaves the button | `AddToTrip.test.tsx`, "becomes Already in your trip", "a failed pin keeps the button and says so"; `journeys.spec.ts`, "add a side answer to the trip" |
+| A shared trip never shows the button | `SharedTrip.test.tsx`, new "shows no Add to trip" |
+| 44 px target, Lucide icon, motion-safe only | `AddToTrip.test.tsx`, "is at least 44 px" |
+
+**Screenshots:** `make screenshots-frontend`, alone; review against `chat-widgets/assets/after-*.webp`. **Visual review:** a working trip at 390 and 1440 px, light and dark: before and after a pin, a failed pin, the place section with a pinned card.
+
+**Dependencies:** 3b merged (the frame and `ActionButton`). **Owner-only:** no (a migration is not on the list; no new dependency). **New traveller wording** ("Add to trip", "Already in your trip", the failed pin message) goes to the owner's copy review.
 
 ---
 
@@ -418,6 +462,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 | Read-only: no Edit, Choose, Add, Swap, Share, New trip or chat | `s/[shareId]/page.test.tsx` (kept) |
 | Budget and travellers left out everywhere without the opt-in (Review Focus 3) | `SharedTrip.test.tsx`, "leaves them out by default" (kept), new "leaves budget and travellers out of every part of the dossier" |
 | Every label "as of" the share date; no date anywhere when `asOf` is missing | `SharedTrip.test.tsx`, "shows the date it is given…" (kept), new "shows no date anywhere when asOf is missing" |
+| The masthead shows the photo only when the intro has one (only the sample trip, N1); a real shared trip shows the title band with no empty frame | `SharedMasthead.test.tsx`, "a shared trip with no photo shows the title band only", "the sample's photo shows its credit" |
 | Key facts as rows with "as of"; UK shared trip shows no FCDO row | `SharedDossier.test.tsx`, "key facts are rows with their as-of labels", "a trip without advice shows no FCDO row" |
 | Stay, days (empty and error days left out, as today) and compared places | `SharedTrip.test.tsx` hotel and "Compared 1 place" tests (kept); `SharedDossier.test.tsx`, "leaves out empty and failed days" |
 | The chosen place is marked by words and border, not the highlight alone | `SharedDossier.test.tsx`, "marks the chosen place with the word Chosen" |
@@ -427,7 +472,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 **Screenshots:** `s-sample-lisbon-*`. **Visual review:** `/s/sample-lisbon` at the four widths, light and dark; a share with the opt-in and one without; `asOf` missing; the map failed.
 
-**Dependencies:** 3b merged (card frame), and so G2b (`PlaceHero`, index), G2c (`FactRow`) and G2d (`dayRoutes`). **Owner-only:** no. **Questions first:** N1, N2, S1, C1.
+**Dependencies:** 3c merged (round order), and so 3b (card frame), G2b (`PlaceHero`, index), G2c (`FactRow`) and G2d (`dayRoutes`). **Owner-only:** no. **Questions settled (14 Dec 2026):** N1, N2, S1, C1.
 
 ---
 
@@ -451,8 +496,9 @@ Decision 0021: two builds at a time at most, only with no shared file (the hando
 | 4 | G2c (fact rows) | G2d's `marks/*` pure functions only (new files, unit tests, no screenshots) | No shared file: G2c edits widgets and `TripSections.tsx`; the marks are new files. G2d waits to wire `TripMap.tsx` and `TripSections.tsx` and to regenerate `trip-*` until G2c merges |
 | 5 | G2d (wire marks, text alternative) | PR 3's Tasks 3.1 and 3.2 only (`tools/build_near_me_towns.py`, `frontend/src/lib/nearMe/*`: no screenshots, no shared file) | PR 3's chip, page and screenshots wait for its own round |
 | 6 | 3b (chat widgets) | none from batch G | Regenerates every `dev-widgets-*`, `trip-*` and `s-sample-lisbon-*` image; touches every widget file |
-| 7 | Page 3 (shared trip) | none from batch G | Regenerates `s-sample-lisbon-*`; needs 3b's frame |
-| 8 | PR 3 ("Near me", `/privacy`) | none from batch G | Regenerates `home-*` and `explore-*`; last, as the owner ordered |
+| 7 | 3c ("Add to trip") | none from batch G | Backend endpoint, contract and the button on side answers; needs 3b's frame (owner's answer to N4) |
+| 8 | Page 3 (shared trip) | none from batch G | Regenerates `s-sample-lisbon-*`; needs 3b's frame |
+| 9 | PR 3 ("Near me", `/privacy`) | none from batch G | Regenerates `home-*` and `explore-*`; last, as the owner ordered |
 
 After each merge, the next PR (and any slot-2 branch) merges `main`, reruns `make check-fast`, and gets a fresh Codex review if its branch changed.
 
@@ -469,8 +515,8 @@ The agent does not close or edit these on GitHub; the owner (or the main session
 - **#302** gets milestone "Build 3" and is closed by G2d's PR, with its unbuilt scope listed and moved (see G2d).
 - **#313** gets milestone "Build 3"; closed by Page 3's PR.
 - **#297** gets milestone "Build 3"; PR 1 refs it, PR 3 closes it. A comment links this plan (its body still describes v1 in places).
-- **#296** gets a comment: batch G builds Pages 1, 2, 3 and 3b in eight PRs, in this plan's order.
-- **#185** and **#184** get a comment: the Page 2 tool-trace rows and follow-up pills wait for them (Question N3).
+- **#296** gets a comment: batch G builds Pages 1, 2, 3 and 3b in nine PRs (3c, "Add to trip", added by the owner's answer to N4), in this plan's order.
+- **#185** gets a comment: G2a draws the trace rows from each reply's widget sources (owner's answer to N3, 14 Dec 2026); #185 later makes them real tool steps. **#184** gets a comment: the follow-up pills wait for it.
 - **#247** (768 and 1024 px screenshots) stays out of batch G and is best built after it, so the baselines change once more, not in the middle.
 - **Backlog numbers:** #297, #302 and #313 have no order number and no row in `backlog.md`; give each one when the new issues are made.
 
@@ -480,7 +526,7 @@ The agent does not close or edit these on GitHub; the owner (or the main session
 |---|---|---|
 | `[164] Restyle the inline chat widgets to the approved Studio & Map sheet (3b)` | Build 3: Facts about one place | 3b has no issue of its own |
 | `[165] Place photo: choose the photo source and add the photo to the place widgets` | Build 3: Facts about one place | Pages 2 and 3 draw a hero photo; the contract has no photo field and the owner put the photo in step 3 (register, 9 Dec 2026). Needed whatever Question N1's answer |
-| `[166] "Add to trip": pin a side answer to the trip's place` | Build 3: Facts about one place | 3b draws the button; no backend endpoint or button exists today (`Trip.pinned` is always empty) |
+| `[166] "Add to trip": pin a side answer to the trip's place` | Build 3: Facts about one place | 3b draws the button; no backend endpoint or button exists today (`Trip.pinned` is always empty). Built in batch G as PR 3c (owner's answer to N4) |
 
 `[164]` to `[166]` are the next free order numbers on 13 Dec 2026 (the highest open is `[163]`, #320); check again before creating. Once they exist, `backlog.md` gets a row for each, and for #297, #302 and #313.
 
@@ -513,6 +559,40 @@ The agent does not close or edit these on GitHub; the owner (or the main session
 ## Questions for the owner
 
 Ask in prompt windows, up to four per window. Each answer and its reason are recorded in the register.
+
+### The owner's answers (14 Dec 2026)
+
+All 17 were answered in five prompt windows on 14 Dec 2026, with no reason given unless quoted. The register has one line for each. Where an answer differs from the recommendation, each PR's own section above is changed to match (its contract, files, criteria and tests), and "Changes from the answers" below summarises what each PR now does differently. The questions are kept below as they were asked.
+
+| Question | Answer | Recommended? |
+|---|---|---|
+| 3. Sizes | "Page reviews (Recommended)": 18 px map radius; the column and heading as each page's review says; `design-direction.md` updated in PR 1 | Yes |
+| 4. `/` after a message | "Reuse Page 2 chat (Recommended)" | Yes |
+| 5. Welcome map | "Draggable on desktop": drag and zoom from 1280 px, fixed below | No |
+| 6. Map card words | "Keep approved words", then, asked again with decision 0011 rule 1 in mind: "approved words as we complete before deploying". The approved words stay; everything the card promises (real fares, weather, events, FCDO advice, Explore) must work before Layover goes public, which step 7's plan checks | No |
+| 7. Map credit | "Provider's own credit (Recommended)": OpenFreeMap's credit in full at every width | Yes |
+| 8. "Near me" distance | "25 km (Recommended)" | Yes |
+| 9a. Privacy link | "Footer link (Recommended)" | Yes |
+| 9b. Model provider | "Name Anthropic (Recommended)" | Yes |
+| N1. Hero photo | "Sample-only photo": a `photo` field now, filled only on the sample trip with the registered Lisbon photo | No |
+| N2. Explore links | "Show all, to /explore": the header link, the place pills and the "Dining & events → Explore" card all go to `/explore` (coming soon) | No |
+| N3. Chat parts | "Fake trace from sources" (the agent's label; the option drew trace rows from each reply's widget sources), then, on the row's wording: "'4 checks' as rendered" | No |
+| N4. "Add to trip" | "Build inside batch G" | No |
+| N5. Phone How it works | "Follow the render": no How it works button in the phone trip header | No |
+| S1. Shared index | "Follow Page 3 (Recommended)" | Yes |
+| C1. Copy | "Keep shipped, review list (Recommended)" | Yes |
+| P1. Trip strip | "Keep on phone (Recommended)" | Yes |
+| P2. Row detail | "Rows open full card (Recommended)" | Yes |
+| P3. Undrawn parts | "Keep all as now (Recommended)" | Yes |
+
+### Changes from the answers
+
+- **PR 1 (Q5):** the welcome map can be dragged and zoomed from 1280 px, the layout's desktop width, and stays `interactive: false` below it. Agent's calls (register, 14 Dec 2026), not part of the owner's choice: the map also answers the keyboard and takes an accessible name; scroll-zoom needs a modifier key (MapLibre's `cooperativeGestures`) so the page still scrolls past it; it keeps the static credit. The Page 1 plan's test "creates a non-interactive map…" becomes two tests: "is fixed below 1280 px" and "can be dragged and zoomed from 1280 px". **(Q6):** the map card uses the approved words unchanged.
+- **G2a (N3):** each finished reply shows a trace row, "{n} checks · {source names} · Show", built from the source labels of that reply's widgets (one per distinct source). "Show" opens the list of those sources with their labels. The row is never shown for a reply with no widgets, and never counts a source twice. The "what is happening now" line (C06) stays while a reply streams. The follow-up pills still wait for #184, and the sample trip's chat keeps its offline state (R21): N3's answer covered the trace rows only. New tests: `TraceRow.test.tsx`, "counts each source once", "shows no row for a reply with no widgets", "Show lists the sources with their labels". **(N5):** the phone trip header has the trip name, Share and New trip only; How it works stays in the desktop map controls and on the other pages (parity row C09 changes; `TopBar.test.tsx` keeps its assertions for the pages that still show the link, and the phone trip header test asserts no How it works link there).
+- **G2b (N1):** the data contract gains an optional `photo` on `place_intro` (`{ url, alt, credit, credit_url, licence, licence_url }`, or null), and the JSON Schema, the backend model, the sample and the contract tests change first. Only the sample trip fills it, with `docs/design/boards/photos/lisbon.jpg` (registered in `docs/assets/README.md`, Unsplash Licence); the copy served by the website is registered as its own row before it is committed. A real trip's `photo` is always null, and `PlaceHero` then shows the title band with no empty frame. The credit shows under the photo. New tests: `PlaceHero.test.tsx`, "shows the photo with its credit when the intro has one", "a null photo shows the title band only"; `backend/tests/contract/test_widgets.py`, "only the sample fills photo". `[165]` still chooses the real photo source. **(N2):** `PlaceHero` shows "Explore {place} ↗" linking to `/explore`, and the place section ends with the "Dining & events → Explore" card linking to `/explore`; neither names a dining place or event, and both read as links to a page, not as results.
+- **3b and a new PR, 3c (N4):** 3b stays the restyle. "Add to trip" (`[166]`) is built as its own PR, 3c, straight after 3b (agent's call), with its full section above (contract, who may pin, criteria and tests).
+- **Round order (N4):** 3c becomes round 7; Page 3 moves to round 8 and PR 3 to round 9. Both stay alone in slot 1.
+- **Step 7 (Q6, N2):** before Layover goes public, the welcome map card's promises and every Explore link must lead to working features. The owner turned down trimming ("approved words as we complete before deploying"), so if any is not working at step 7, the owner is asked again; nothing is trimmed or hidden without that answer. Tracked by #336 (`[170]`, Build 7 milestone) and in `status.md`.
 
 ### From the Page 1 plan, with new evidence from the later designs
 
