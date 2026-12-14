@@ -2,7 +2,7 @@
 
 The merge check (`make check`, CI) never calls a real outside service. It reads the recordings in
 this folder instead. A test that does call a real service (Travelpayouts, Duffel, Open-Meteo,
-exchange rates, FCDO, Tavily) is marked `live` and is left out of the merge check.
+exchange rates, FCDO, Tavily, Overpass, the Food Standards Agency) is marked `live` and is left out of the merge check.
 
 The `sample/example.json` file is only a sample. It shows the format and is not real provider data.
 
@@ -40,6 +40,7 @@ date or source is missing.
 - Refresh a recording by running the `live` test that wrote it. The run rewrites the file and its
   `captured_at`. Do this when the provider's API version changes or a `live` run shows its response
   has changed, in a pull request of its own.
+- The Overpass recordings (`overpass/`) come from Overpass.ch's free plan (development use). The owner refreshes them with `make record-overpass`, which reads `OVERPASS_CH_KEY` from the git-ignored `backend/.env` and runs the `live` tests for York and Lisbon. Agents never read that key. A recording keeps each venue's `website` only as scheme, host and path.
 
 ## Recorded model replies
 

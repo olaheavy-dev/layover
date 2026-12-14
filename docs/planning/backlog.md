@@ -22,11 +22,15 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|
-| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | PR open (#348); batch H, slot 2 first ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
+| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | Merged as #348 on 14 Dec 2026; batch H, slot 2 first ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
 | 179 | #345 | A fresh worktree has no dependencies: `make check-fast` fails until `make install` runs | Build 3 | `noticed` while building #334 |
 | 180 | #346 | A symlinked `backend/.venv` shows as untracked | Build 3 | `noticed` while building #334 |
 | 181 | #347 | `test_exit_codes` prints stray `x` lines in the tools test output | Build 3 | `noticed` while building #334 |
 | 184 | #354 | The linear-time waiting test is still flaky under load | Build 3 | `noticed` while building #330; failed once in `make check-fast` on 14 Dec 2026 |
+| 182 | #350 | Reliable OpenStreetMap data for dining and Explore before going public | Build 3 | Decides the production Overpass host; dining is not wired to the agent before it (`noticed` in #304) |
+| 187 | #360 | The FSA page size is capped by the system: compare `meta.totalCount` with the rows returned | Build 3 | `noticed` while building #304 |
+| 188 | #361 | Dining must not be wired to the agent before #350 settles the production Overpass host | Build 3 | `noticed` while building #304 |
+| 189 | #362 | `make record-overpass` runs every Overpass live test (`-k overpass`): P6a's recordings must match it | Build 3 | `noticed` while building #304 |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 open (refs it), PR 3 closes it |
 | 174 | #302 | Page 2 redesign: the working trip (closed by G2d; scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
 | 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1 |
@@ -38,9 +42,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |
 | 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | Merged as #356 on 14 Dec 2026; batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |
 | 170 | #336 | Before going public: every promise on the welcome card and every Explore link works | Build 7 | The owner's batch G answers to Q6 and N2, 14 Dec 2026 |
-| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
+| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Merged as #363 on 14 Dec 2026; batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
 | 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | Merged as #357 on 14 Dec 2026; batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
-| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | PR open; batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
+| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | PR #364 open; batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
 | 185 | #358 | The UK alias rule drops an alias abroad even when the traveller names that country | Build 3 | After #308; `noticed` in #308's build |
 | 186 | #359 | Review the 21 three-letter `mul` codes that now ask which country | Build 3 | After #308; `noticed` in #308's build; low priority |
 | 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |

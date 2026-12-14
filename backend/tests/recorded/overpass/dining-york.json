@@ -1,0 +1,4332 @@
+{
+ "provider": "overpass",
+ "captured_at": "2026-12-14",
+ "source": "https://api.overpass.ch/v1/interpreter",
+ "request": {
+  "method": "POST",
+  "url": "https://api.overpass.ch/v1/interpreter",
+  "query": "[out:json][timeout:25];\nnwr[\"amenity\"~\"^(restaurant|cafe|pub)$\"][\"name\"](around:800,53.9591,-1.0815);\nout center tags;",
+  "user_agent": "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
+ },
+ "response": {
+  "elements": [
+   {
+    "type": "node",
+    "id": 27180417,
+    "lat": 53.9601046,
+    "lon": -1.0755972,
+    "tags": {
+     "amenity": "pub",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245494",
+     "name": "The Black Swan",
+     "opening_hours": "Mo-Su 12:00-23:00",
+     "website": "https://www.blackswanyork.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27237812,
+    "lat": 53.9637558,
+    "lon": -1.0768418,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244798",
+     "name": "Black Horse"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27237813,
+    "lat": 53.9645521,
+    "lon": -1.074505,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246056",
+     "name": "Brigadier Gerard"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27238041,
+    "lat": 53.9605648,
+    "lon": -1.0838954,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245099",
+     "name": "Punch Bowl",
+     "website": "https://www.nicholsonspubs.co.uk/restaurants/yorkshireandthehumber/thepunchbowlstonegateyork"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27238042,
+    "lat": 53.9606097,
+    "lon": -1.0803767,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245327",
+     "name": "The Old White Swan",
+     "website": "https://www.nicholsonspubs.co.uk/restaurants/yorkshireandthehumber/theoldwhiteswangoodramgateyork"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27238043,
+    "lat": 53.9618554,
+    "lon": -1.0798631,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "pub",
+     "fhrs:id": "244689",
+     "name": "The Cross Keys",
+     "website": "https://www.nicholsonspubs.co.uk/restaurants/yorkshireandthehumber/thecrosskeysgoodramgateyork"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27238044,
+    "lat": 53.9615009,
+    "lon": -1.0797167,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244950",
+     "name": "The Snickleway Inn"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27238045,
+    "lat": 53.9622163,
+    "lon": -1.0791513,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246416",
+     "name": "The Golden Slipper"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27393853,
+    "lat": 53.9541473,
+    "lon": -1.0750907,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245657",
+     "name": "The Phoenix"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27393889,
+    "lat": 53.9571381,
+    "lon": -1.0830899,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246393",
+     "name": "The Kings Arms"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27393891,
+    "lat": 53.9566552,
+    "lon": -1.082689,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245999",
+     "name": "The Lowther",
+     "opening_hours": "Su-Fr 15:00-22:00+; Sa 12:00-22:00+"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27393903,
+    "lat": 53.9567263,
+    "lon": -1.082453,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244797",
+     "name": "Plonkers"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27393945,
+    "lat": 53.9599432,
+    "lon": -1.0796701,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244599",
+     "name": "The Last Drop Inn"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27393951,
+    "lat": 53.9587155,
+    "lon": -1.0796384,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245755",
+     "name": "The Golden Fleece"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27402368,
+    "lat": 53.9555764,
+    "lon": -1.0909872,
+    "tags": {
+     "amenity": "pub",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245514",
+     "name": "The Punch Bowl",
+     "opening_hours": "Mo,Tu,We,Th,Su 08:00-24:00; Fr,Sa 08:00-25:00",
+     "website": "https://www.jdwetherspoon.com/pubs/all-pubs/england/north-yorkshire/the-punch-bowl-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27422602,
+    "lat": 53.9573479,
+    "lon": -1.0821002,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245188",
+     "name": "The Stone Roses Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27422684,
+    "lat": 53.9592795,
+    "lon": -1.0879729,
+    "tags": {
+     "amenity": "pub",
+     "check_date:opening_hours": "2026-10-10",
+     "fhrs:id": "245667",
+     "name": "The Dubliner",
+     "opening_hours": "Mo-Su 11:00-02:00",
+     "website": "http://www.maltings.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27422747,
+    "lat": 53.9622191,
+    "lon": -1.0843006,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246140",
+     "name": "The Three Legged Mare"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27422749,
+    "lat": 53.9624357,
+    "lon": -1.0847018,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246402",
+     "name": "Eagle & Child"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27422751,
+    "lat": 53.9625609,
+    "lon": -1.0846506,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244887",
+     "name": "The Hole In The Wall",
+     "opening_hours": "Mo-Su 11:00-23:00",
+     "website": "https://www.holeinthewallyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497659,
+    "lat": 53.9581764,
+    "lon": -1.0856708,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "244717",
+     "name": "The Whippet Inn"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497662,
+    "lat": 53.9585536,
+    "lon": -1.086833,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "1758418",
+     "name": "The Corner Pin",
+     "website": "https://www.cornerpinyork.co.uk/our-pub"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497676,
+    "lat": 53.9566837,
+    "lon": -1.0871262,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245010",
+     "name": "The Ackhorne"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497679,
+    "lat": 53.9563882,
+    "lon": -1.0900058,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244765",
+     "name": "The Priory"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497680,
+    "lat": 53.9560506,
+    "lon": -1.0905166,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244802",
+     "name": "The Harry Hotspur"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497682,
+    "lat": 53.9568267,
+    "lon": -1.0896372,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245067",
+     "name": "The Nags Head",
+     "website": "https://www.craftunionpubs.com/nags-head-micklegate-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497684,
+    "lat": 53.9569008,
+    "lon": -1.0894894,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245046",
+     "name": "The Falcon"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497686,
+    "lat": 53.9572658,
+    "lon": -1.0876195,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245894",
+     "name": "The Artful Dodger",
+     "opening_hours": "Mo-Th 17:00-02:00, Fr-Su 12:00-02:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497692,
+    "lat": 53.9563383,
+    "lon": -1.0737834,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "yemeni",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "246023",
+     "name": "Yemen Heaven"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497693,
+    "lat": 53.9571354,
+    "lon": -1.0769754,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244910",
+     "name": "Walmgate Ale House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497694,
+    "lat": 53.9573256,
+    "lon": -1.07698,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245759",
+     "name": "Watergate Inn",
+     "opening_hours": "Sa 08:00-23:30; Su 08:00-23:00; Mo-Th 12:00-21:30; Fr 12:00-23:00",
+     "website": "https://www.thewatergateinn.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497695,
+    "lat": 53.9572079,
+    "lon": -1.0778137,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245428",
+     "name": "The Red Lion"
+    }
+   },
+   {
+    "type": "node",
+    "id": 27497696,
+    "lat": 53.9586988,
+    "lon": -1.079114,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245167",
+     "name": "The Blue Bell",
+     "opening_hours": "Mo-Su 12:00-23:00",
+     "website": "https://bluebellyork.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 246525349,
+    "lat": 53.9603837,
+    "lon": -1.0857785,
+    "tags": {
+     "amenity": "pub",
+     "diet:vegan": "yes",
+     "fhrs:id": "246073",
+     "name": "Old Bank",
+     "website": "https://www.greatukpubs.co.uk/the-old-bank-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 246525350,
+    "lat": 53.9605982,
+    "lon": -1.0853929,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246070",
+     "name": "Judges Lodging"
+    }
+   },
+   {
+    "type": "node",
+    "id": 246525501,
+    "lat": 53.9599579,
+    "lon": -1.0852309,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "730194",
+     "name": "Lendal Cellars",
+     "website": "https://www.greeneking-pubs.co.uk/pubs/north-yorkshire/lendal-cellars/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 264098395,
+    "lat": 53.9530203,
+    "lon": -1.0759234,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245422",
+     "name": "The Edinburgh Arms"
+    }
+   },
+   {
+    "type": "node",
+    "id": 283019926,
+    "lat": 53.9544348,
+    "lon": -1.0888224,
+    "tags": {
+     "amenity": "pub",
+     "name": "Trafalgar Bay"
+    }
+   },
+   {
+    "type": "node",
+    "id": 283605926,
+    "lat": 53.9560044,
+    "lon": -1.0842147,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244618",
+     "name": "Cock & Bottle"
+    }
+   },
+   {
+    "type": "node",
+    "id": 287605299,
+    "lat": 53.9526289,
+    "lon": -1.0838986,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246121",
+     "name": "The Swan"
+    }
+   },
+   {
+    "type": "node",
+    "id": 316133176,
+    "lat": 53.961172,
+    "lon": -1.0800405,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "245414",
+     "name": "Bombay Spice"
+    }
+   },
+   {
+    "type": "node",
+    "id": 376042660,
+    "lat": 53.9577187,
+    "lon": -1.0809215,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245585",
+     "name": "The Three Tuns"
+    }
+   },
+   {
+    "type": "node",
+    "id": 376042718,
+    "lat": 53.9581365,
+    "lon": -1.081455,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-31",
+     "cuisine": "burger",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245553",
+     "name": "Byron",
+     "opening_hours": "Su-Th 11:30-21:30; Fr,Sa 11:30-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 376042722,
+    "lat": 53.958182,
+    "lon": -1.0813098,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chicken;portuguese",
+     "fhrs:id": "244975",
+     "name": "Nando's",
+     "opening_hours": "Mo-Th 11:00-22:00; Fr-Sa 11:00-23:00; Su 11:00-22:00",
+     "website": "https://www.nandos.co.uk/restaurants/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 376042756,
+    "lat": 53.9572374,
+    "lon": -1.0845081,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "pizza",
+     "fhrs:id": "246270",
+     "name": "Tank & Paddle",
+     "website": "https://www.socialpubandkitchen.co.uk/tank-and-paddle-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 469892663,
+    "lat": 53.9612312,
+    "lon": -1.0835263,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "683083",
+     "name": "Ye Olde Starre Inne",
+     "opening_hours": "Mo-Th 11:00-23:00; Fr,Sa 11:00-24:00; Su 11:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558798629,
+    "lat": 53.9589834,
+    "lon": -1.0848201,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "british",
+     "fhrs:id": "244828",
+     "name": "Katie O'Briens",
+     "website": "https://katieobriensirishtaverns.com/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558801090,
+    "lat": 53.963117,
+    "lon": -1.0882716,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246168",
+     "name": "Minster Inn",
+     "opening_hours": "Mo-Sa 12:00-23:00; Su 12:00-20:00",
+     "website": "https://www.minsterinn.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558801092,
+    "lat": 53.9634208,
+    "lon": -1.0860693,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245586",
+     "name": "Bootham Tavern"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558801096,
+    "lat": 53.963208,
+    "lon": -1.0856545,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245193",
+     "name": "Exhibition"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558807419,
+    "lat": 53.9593501,
+    "lon": -1.0837376,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245908",
+     "name": "The Terrace"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558807442,
+    "lat": 53.9609913,
+    "lon": -1.082133,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "seafood;british",
+     "fhrs:id": "245129",
+     "name": "Fish & Forest"
+    }
+   },
+   {
+    "type": "node",
+    "id": 558807446,
+    "lat": 53.9628764,
+    "lon": -1.0782014,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245781",
+     "name": "The Keystones",
+     "website": "https://www.crafted-social.co.uk/keystones-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735368855,
+    "lat": 53.9601228,
+    "lon": -1.0842177,
+    "tags": {
+     "amenity": "cafe",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245951",
+     "name": "Betty's Café Tea Rooms",
+     "opening_hours": "Mo-Fr 09:00-17:30; Sa 08:30-18:00; Su 08:30-17:30",
+     "website": "https://www.bettys.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735374078,
+    "lat": 53.9601466,
+    "lon": -1.0847855,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245694",
+     "name": "Harkers",
+     "website": "https://www.nicholsonspubs.co.uk/restaurants/yorkshireandthehumber/harkerssainthelenssquareyork"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735378800,
+    "lat": 53.9597142,
+    "lon": -1.0831686,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2024-08-22",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "244933",
+     "name": "Caffè Nero",
+     "opening_hours": "Mo-Fr 07:00-18:00; Sa 07:00-18:30; Su 08:00-17:30",
+     "website": "https://www.caffenero.com/uk/stores/york-davygate"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735468624,
+    "lat": 53.9575034,
+    "lon": -1.0864745,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "turkish",
+     "diet:halal": "yes",
+     "diet:vegan": "no",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245227",
+     "name": "Kapadokya",
+     "opening_hours": "Mo-Sa 12:00-23:00; Su 12:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735492978,
+    "lat": 53.9585698,
+    "lon": -1.0798187,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "fhrs:id": "245126",
+     "name": "Pizza Hut",
+     "opening_hours": "Mo-Th,Su 11:30-21:00; Fr-Sa 11:30-22:00",
+     "website": "https://www.pizzahut.co.uk/restaurants/find/details/pavement"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735504558,
+    "lat": 53.9589172,
+    "lon": -1.0790176,
+    "tags": {
+     "amenity": "pub",
+     "check_date:opening_hours": "2026-10-31",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244967",
+     "name": "The Stonebow",
+     "opening_hours": "Mo-Th 10:30-23:00; Fr,Sa 10:30-24:00; Su 10:30-23:00",
+     "website": "https://www.greatukpubs.co.uk/stonebow-pub-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735516913,
+    "lat": 53.9594041,
+    "lon": -1.0800222,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "tea_shop",
+     "fhrs:id": "245141",
+     "name": "Earl Grey Tea Rooms"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735530149,
+    "lat": 53.9599872,
+    "lon": -1.0796934,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "portuguese",
+     "fhrs:id": "245753",
+     "name": "Tasca Frango"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735942269,
+    "lat": 53.957302,
+    "lon": -1.0810048,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "246319",
+     "name": "Castle Tea Rooms"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735945109,
+    "lat": 53.956899,
+    "lon": -1.080544,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "french",
+     "fhrs:id": "245982",
+     "name": "Rustique",
+     "website": "https://www.rustiquerestaurants.co.uk/castlegate-rustique/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735945112,
+    "lat": 53.9565771,
+    "lon": -1.0802816,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Masons"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735953218,
+    "lat": 53.9574208,
+    "lon": -1.0819221,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-09-11",
+     "cuisine": "breakfast;coffee_shop",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245947",
+     "name": "Kynd"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735953228,
+    "lat": 53.9556314,
+    "lon": -1.0809841,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian;mediterranean",
+     "fhrs:id": "244941",
+     "name": "The Olive Tree",
+     "opening_hours": "Mo-Su 17:00-22:00, Sa,Su 12:00-14:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735953235,
+    "lat": 53.9555022,
+    "lon": -1.080861,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "245744",
+     "name": "29 states – The Indian Kitchen",
+     "opening_hours": "Tu-Sa 17:30-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735958221,
+    "lat": 53.9622746,
+    "lon": -1.0790548,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245764",
+     "name": "The Royal Oak"
+    }
+   },
+   {
+    "type": "node",
+    "id": 735982637,
+    "lat": 53.9597941,
+    "lon": -1.0817525,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246013",
+     "name": "Three Cranes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 736147613,
+    "lat": 53.9575915,
+    "lon": -1.0779421,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "246210",
+     "name": "Marzano",
+     "opening_hours": "Mo-Su 12:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 736148435,
+    "lat": 53.9579071,
+    "lon": -1.0779924,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "polish",
+     "fhrs:id": "246400",
+     "name": "Blue Barbakan",
+     "opening_hours": "Su,Mo 09:00-21:00; We-Sa 09:00-10:00",
+     "website": "https://www.bluebarbakan.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 736284390,
+    "lat": 53.9616577,
+    "lon": -1.0831193,
+    "tags": {
+     "amenity": "pub",
+     "check_date:opening_hours": "2026-10-10",
+     "fhrs:id": "245884",
+     "name": "Guy Fawkes Inn"
+    }
+   },
+   {
+    "type": "node",
+    "id": 800192836,
+    "lat": 53.9640698,
+    "lon": -1.0838957,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246045",
+     "name": "The Gillygate",
+     "opening_hours": "Mo-Su 09:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 880960390,
+    "lat": 53.9525912,
+    "lon": -1.0820084,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246399",
+     "name": "The Slip Inn"
+    }
+   },
+   {
+    "type": "node",
+    "id": 933747590,
+    "lat": 53.9632192,
+    "lon": -1.0805027,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "245528",
+     "name": "Grays Court Historic Tea Room"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1133534585,
+    "lat": 53.9565676,
+    "lon": -1.0798512,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "european",
+     "fhrs:id": "245639",
+     "name": "L'Osteria Italiana",
+     "website": "https://www.losteriaitaliana.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1133534586,
+    "lat": 53.961938,
+    "lon": -1.0794343,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "246246",
+     "name": "Caesars",
+     "website": "https://www.caesars-restaurants.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1315923237,
+    "lat": 53.9587664,
+    "lon": -1.0818456,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244899",
+     "name": "Burns Hotel",
+     "opening_hours": "Mo-Sa 11:00-23:00; Su 12:00-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1382075789,
+    "lat": 53.959433,
+    "lon": -1.0808703,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "fhrs:id": "245199",
+     "name": "Gert & Henry's"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1390630267,
+    "lat": 53.9578931,
+    "lon": -1.0870692,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-03",
+     "cuisine": "chinese",
+     "fhrs:id": "244601",
+     "name": "Red Chilli",
+     "opening_hours": "Mo-Sa 10:30-19:30; Su 10:30-19:00; PH 10:30-19:00",
+     "website": "https://www.redchillirestaurant.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1435273285,
+    "lat": 53.9593508,
+    "lon": -1.0841513,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245966",
+     "name": "Starbucks",
+     "website": "https://www.starbucks.com/store-locator/store/1013519/york-coney-street-14-coney-street-york-eng-yo-1-9-na-gb"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1435661851,
+    "lat": 53.9632957,
+    "lon": -1.0773007,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "245292",
+     "name": "Viceroy of India"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1464611858,
+    "lat": 53.9598233,
+    "lon": -1.0877592,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245260",
+     "name": "The Perky Peacock",
+     "website": "https://perkypeacock.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1500610547,
+    "lat": 53.9567664,
+    "lon": -1.0897727,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "642992",
+     "name": "Brancusi",
+     "website": "https://www.thebrancusi.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1500610560,
+    "lat": 53.9616832,
+    "lon": -1.079879,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "only",
+     "fhrs:id": "244808",
+     "name": "Goji Vegetarian Cafe and Restaurant",
+     "opening_hours": "Mo off; Tu-Fr,Su 11:00-16:00; Sa 11:00-16:30",
+     "website": "http://www.gojicafe.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1500610569,
+    "lat": 53.9607191,
+    "lon": -1.0822141,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "north_african",
+     "fhrs:id": "245910",
+     "name": "Los Moros"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1503590444,
+    "lat": 53.9611676,
+    "lon": -1.08301,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245230",
+     "name": "The Little Ale House",
+     "opening_hours": "Mo-Th 14:00-22:00; Fr,Sa 12:00-22:30; Su 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1572224593,
+    "lat": 53.9535494,
+    "lon": -1.0756372,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "245980",
+     "name": "Shi Shang"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1588855605,
+    "lat": 53.9533462,
+    "lon": -1.0755847,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245899",
+     "name": "Sea Horse Hotel"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1613212080,
+    "lat": 53.9578088,
+    "lon": -1.0835621,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244833",
+     "name": "Yates's",
+     "website": "https://www.greatukpubs.co.uk/yates-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1613212081,
+    "lat": 53.9573616,
+    "lon": -1.0815945,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "246226",
+     "name": "Prezzo",
+     "website": "https://www.prezzo.co.uk/restaurants/york-clifford-street/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1613212084,
+    "lat": 53.9574159,
+    "lon": -1.0813218,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245778",
+     "name": "The Castlegate Tavern"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1619311916,
+    "lat": 53.9612031,
+    "lon": -1.0829479,
+    "tags": {
+     "amenity": "pub",
+     "check_date:opening_hours": "2026-10-10",
+     "fhrs:id": "245032",
+     "name": "Trembling Madness",
+     "website": "https://www.tremblingmadness.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1657353215,
+    "lat": 53.9537101,
+    "lon": -1.0756042,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "244793",
+     "name": "Totos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1700161291,
+    "lat": 53.9616403,
+    "lon": -1.0797078,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "246157",
+     "name": "Coffee Culture"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1706444339,
+    "lat": 53.964389,
+    "lon": -1.0838593,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "fhrs:id": "246359",
+     "name": "Upper River"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1708426829,
+    "lat": 53.9603278,
+    "lon": -1.0865892,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-03-23",
+     "cuisine": "pizza",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244993",
+     "name": "PizzaExpress",
+     "opening_hours": "Su-Th,PH 11:30-21:00; Fr,Sa 11:30-22:00",
+     "website": "https://www.pizzaexpress.com/york-museum-street"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1807313259,
+    "lat": 53.954069,
+    "lon": -1.0773561,
+    "tags": {
+     "amenity": "pub",
+     "check_date:opening_hours": "2024-04-30",
+     "fhrs:id": "246217",
+     "name": "Masons Arms"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1807313262,
+    "lat": 53.9545504,
+    "lon": -1.0772247,
+    "tags": {
+     "amenity": "pub",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "246093",
+     "name": "The Postern Gate",
+     "opening_hours": "Mo,Tu,We,Th,Su 08:00-24:00; Fr,Sa 08:00-25:00",
+     "website": "https://www.jdwetherspoon.com/pubs/all-pubs/england/north-yorkshire/the-postern-gate-york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1873181205,
+    "lat": 53.9602251,
+    "lon": -1.0854454,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "thai",
+     "fhrs:id": "1856080",
+     "name": "Giggling Squid"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1918036160,
+    "lat": 53.9614332,
+    "lon": -1.0860694,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "sandwich",
+     "fhrs:id": "246268",
+     "name": "Explore",
+     "opening_hours": "Mo-Th,Sa 09:00-16:00; Fr 10:00-16:00; Su 11:00-15:00",
+     "website": "https://exploreyork.org.uk/cafes/york-explore-reading-cafe/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1951129374,
+    "lat": 53.9595131,
+    "lon": -1.0803154,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "tea_shop",
+     "fhrs:id": "244805",
+     "name": "Parlormade Scone House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1958515053,
+    "lat": 53.958845,
+    "lon": -1.0836303,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "bubble_tea",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1299907",
+     "name": "T4 Tea For U",
+     "opening_hours": "Mo-Fr 12:00-19:00; Sa,Su 11:00-19:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1958515059,
+    "lat": 53.9589914,
+    "lon": -1.0837946,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "bar_and_grill",
+     "fhrs:id": "1656093",
+     "name": "Blue Heaven Lounge"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1994481399,
+    "lat": 53.9607655,
+    "lon": -1.0860628,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "246120",
+     "name": "Costa",
+     "opening_hours": "Mo-Fr 07:00-18:30; Sa 07:30-18:30; Su 09:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2026798668,
+    "lat": 53.9557738,
+    "lon": -1.091228,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "diet:vegan": "no",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244680",
+     "name": "Delrio's",
+     "opening_hours": "Tu-Su 18:00-22:30",
+     "website": "https://www.delriosrestaurant.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2026798671,
+    "lat": 53.9555686,
+    "lon": -1.0915337,
+    "tags": {
+     "amenity": "pub",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245987",
+     "name": "The Windmill",
+     "website": "https://www.greeneking-pubs.co.uk/pubs/north-yorkshire/windmill-inn/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2125024607,
+    "lat": 53.9608939,
+    "lon": -1.0797277,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "nepali",
+     "fhrs:id": "245648",
+     "name": "Yak and Yeti"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2134915361,
+    "lat": 53.9599092,
+    "lon": -1.0853608,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak_house",
+     "fhrs:id": "417922",
+     "name": "Tomahawk"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2134916854,
+    "lat": 53.9631404,
+    "lon": -1.0850878,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british;bistro",
+     "fhrs:id": "245216",
+     "name": "No 8 Bistro",
+     "opening_hours": "We-Sa 17:00+; Su 12:00-14:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2134922885,
+    "lat": 53.960613,
+    "lon": -1.0754662,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "fhrs:id": "245998",
+     "name": "Arras",
+     "website": "https://arrasrestaurant.co.uk"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2242472127,
+    "lat": 53.9580187,
+    "lon": -1.0781699,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "tapas",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "701559",
+     "name": "Ambiente Tapas",
+     "opening_hours": "11:30-22:00",
+     "website": "https://www.ambiente-tapas.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2278333188,
+    "lat": 53.9627049,
+    "lon": -1.0848833,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246040",
+     "name": "The Fat Badger"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2383837373,
+    "lat": 53.9622882,
+    "lon": -1.0727093,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-31",
+     "fhrs:id": "244919",
+     "name": "Loaded Cafe & Takeaway",
+     "opening_hours": "Mo-We 08:30-14:00; Th-Sa 08:00-14:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2384359458,
+    "lat": 53.9596036,
+    "lon": -1.0808391,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245483",
+     "name": "Newgate Coffee Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2385829330,
+    "lat": 53.9544,
+    "lon": -1.08093,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "tea_shop",
+     "fhrs:id": "439214",
+     "name": "Sophie"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2442428466,
+    "lat": 53.959726,
+    "lon": -1.0808064,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245507",
+     "name": "Pivní"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2444599876,
+    "lat": 53.9591093,
+    "lon": -1.0850501,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Riverside Cafe-Bar"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2496573607,
+    "lat": 53.9579156,
+    "lon": -1.0823105,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2024-08-22",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "548560",
+     "name": "Caffè Nero",
+     "opening_hours": "Mo-Sa 07:00-19:00; Su 08:00-17:30",
+     "website": "https://www.caffenero.com/uk/stores/york-spurriergate"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2564253112,
+    "lat": 53.9586925,
+    "lon": -1.0788484,
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "pizza",
+     "fhrs:id": "246167",
+     "name": "The Hop",
+     "website": "http://www.thehopyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2729140247,
+    "lat": 53.9569074,
+    "lon": -1.075772,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese",
+     "fhrs:id": "245232",
+     "name": "Oishii Izakaya",
+     "opening_hours": "Mo,Tu,Th-Sa 12:00-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2882797853,
+    "lat": 53.9564866,
+    "lon": -1.0902738,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "thai",
+     "fhrs:id": "245171",
+     "name": "The Old Siam"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2905563535,
+    "lat": 53.958476,
+    "lon": -1.0813757,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "fhrs:id": "246181",
+     "name": "ate o'clock",
+     "opening_hours": "Mo 18:00-21:00; Tu-Fr 12:00-14:00,18:00-21:30; Sa 12:00-14:30,17:30-21:30; Su closed",
+     "website": "https://www.ateoclock.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3015830571,
+    "lat": 53.9565498,
+    "lon": -1.0749966,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "spanish",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "683073",
+     "name": "Tabanco Ambiente",
+     "opening_hours": "PH,Mo-Su 11:30-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3056540790,
+    "lat": 53.9591916,
+    "lon": -1.0842305,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "668105",
+     "name": "Cafe W",
+     "opening_hours": "Mo-Sa 09:00-17:00; Su 10:30-16:00",
+     "website": "https://www.waterstones.com/bookshops/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3126924235,
+    "lat": 53.9632574,
+    "lon": -1.0857509,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "245530",
+     "name": "The Raj",
+     "website": "https://www.therajyork.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3126924239,
+    "lat": 53.9629743,
+    "lon": -1.0856644,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "nepalese;indian",
+     "fhrs:id": "246303",
+     "name": "Taas"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3126924241,
+    "lat": 53.9630737,
+    "lon": -1.0858547,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245869",
+     "name": "White Horse"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3170532176,
+    "lat": 53.9569208,
+    "lon": -1.0763055,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "korean",
+     "fhrs:id": "245919",
+     "name": "Little Asia",
+     "opening_hours": "Tu-Th 17:00-21:00; Su-Mo, Fr 12:00-15:00, 17:00-21:00; Sa 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3170532177,
+    "lat": 53.9573452,
+    "lon": -1.0775928,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger",
+     "fhrs:id": "245890",
+     "name": "Burgsy's",
+     "opening_hours": "Fr 16:30-21:30; Sa 12:00-21:30; Su 16:30-21:00",
+     "website": "http://www.burgsys.co.uk"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3170532178,
+    "lat": 53.9571069,
+    "lon": -1.076394,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-31",
+     "cuisine": "italian",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "246092",
+     "name": "Il Paradiso del Cibo",
+     "opening_hours": "Mo-Su 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3178028401,
+    "lat": 53.9615902,
+    "lon": -1.0799114,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245076",
+     "name": "The Habit"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3178028402,
+    "lat": 53.9615633,
+    "lon": -1.0797101,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "244881",
+     "name": "La Piazza"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3201430406,
+    "lat": 53.9569688,
+    "lon": -1.0759756,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "thai",
+     "fhrs:id": "245377",
+     "name": "Khao San",
+     "opening_hours": "Mo-Fr 12:30-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064931,
+    "lat": 53.9609092,
+    "lon": -1.0858456,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245357",
+     "name": "B&B Bakeshop",
+     "opening_hours": "Su-Fr 09:00-16:30; Sa 09:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064932,
+    "lat": 53.9597082,
+    "lon": -1.0874414,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "245874",
+     "name": "Life on Mars"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064933,
+    "lat": 53.9608697,
+    "lon": -1.0859021,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-03",
+     "name": "Rise"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064937,
+    "lat": 53.9604767,
+    "lon": -1.0859662,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244942",
+     "name": "Zizzi",
+     "website": "https://www.zizzi.co.uk/italian/restaurants/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064938,
+    "lat": 53.9602161,
+    "lon": -1.0850706,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245198",
+     "name": "Spring Espresso"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064939,
+    "lat": 53.9601454,
+    "lon": -1.0868569,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-09-27",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244609",
+     "name": "Sophie",
+     "opening_hours": "Mo-Su 10:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064943,
+    "lat": 53.9610496,
+    "lon": -1.0856257,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "sandwich;coffee_shop",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "246241",
+     "name": "Brew & Brownie",
+     "opening_hours": "Su-Fr 09:00-16:30; Sa 09:00-17:00",
+     "website": "https://brewandbrownie.uk/cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064944,
+    "lat": 53.9599845,
+    "lon": -1.0844456,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "fhrs:id": "246237",
+     "name": "The Ivy"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3207064946,
+    "lat": 53.9609691,
+    "lon": -1.0857356,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244678",
+     "name": "Baileys",
+     "opening_hours": "Mo-Sa 08:30-18:00; Su 09:00-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3216739625,
+    "lat": 53.9622386,
+    "lon": -1.0839456,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-10",
+     "fhrs:id": "244663",
+     "name": "Bennett's"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3516156565,
+    "lat": 53.9652652,
+    "lon": -1.0832594,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "245434",
+     "name": "Sunrise"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3590142558,
+    "lat": 53.9621056,
+    "lon": -1.0797672,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "417919",
+     "name": "Crumbs Cupcakery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3590153325,
+    "lat": 53.9616937,
+    "lon": -1.0796867,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "american",
+     "fhrs:id": "245519",
+     "name": "Fancy Hanks"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3590155791,
+    "lat": 53.9620803,
+    "lon": -1.079727,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245117",
+     "name": "The Vanilla Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3645627400,
+    "lat": 53.9611566,
+    "lon": -1.0846513,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "246356",
+     "name": "Mannion & Co",
+     "website": "http://www.mannionandco.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3654704748,
+    "lat": 53.9574282,
+    "lon": -1.0861834,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "brazilian",
+     "fhrs:id": "417924",
+     "name": "Casa",
+     "opening_hours": "Mo-Th 16:00-22:00; Fr-Su 12:00-22:00",
+     "website": "https://www.casarodizio.co.uk"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3659115002,
+    "lat": 53.957874,
+    "lon": -1.0866789,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "diet:vegan": "only",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "246273",
+     "name": "The Orchid",
+     "opening_hours": "Mo,We-Su 06:00-21:30; Tu off",
+     "website": "https://www.orchidvegan.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3659255427,
+    "lat": 53.9575079,
+    "lon": -1.0850425,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "thai",
+     "fhrs:id": "246411",
+     "name": "Tah Tien",
+     "opening_hours": "Tu-Th 17:00-21:00; Fr 17:00-22:00; Sa 12:00-22:00; Su 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3659478697,
+    "lat": 53.9576737,
+    "lon": -1.0845481,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "fhrs:id": "632325",
+     "name": "Panda Mami",
+     "opening_hours": "Mo-Sa 12:00-22:30",
+     "website": "https://pandamami-restaurant.com/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3676889271,
+    "lat": 53.9536683,
+    "lon": -1.0769997,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "indian",
+     "fhrs:id": "246322",
+     "name": "Atithi",
+     "opening_hours": "Mo-Su 16:00-22:00",
+     "website": "http://atithiyork.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3702172614,
+    "lat": 53.9602333,
+    "lon": -1.0800937,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2024-08-22",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245253",
+     "name": "Caffè Nero",
+     "opening_hours": "Mo-Fr 07:00-18:30; Sa 07:30-18:30; Su 07:30-18:00",
+     "website": "https://www.caffenero.com/uk/stores/york-king-sq"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3702172615,
+    "lat": 53.9598913,
+    "lon": -1.0799953,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "607160",
+     "name": "Duke of York"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3702172616,
+    "lat": 53.9602712,
+    "lon": -1.080186,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Harlequin Coffee & Tea House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3735694212,
+    "lat": 53.9559639,
+    "lon": -1.0906275,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245013",
+     "name": "Gibson's"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3757469228,
+    "lat": 53.9624499,
+    "lon": -1.0788994,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "tapas",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245697",
+     "name": "Ambiente"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3757469231,
+    "lat": 53.9620381,
+    "lon": -1.0791355,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "245804",
+     "name": "Bengal Brasserie"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3757469232,
+    "lat": 53.9625446,
+    "lon": -1.078827,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "245766",
+     "name": "Little Italy"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3826789217,
+    "lat": 53.9567608,
+    "lon": -1.0751912,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "indian",
+     "name": "Masala Craft",
+     "opening_hours": "Mo-Su off"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3841233162,
+    "lat": 53.9585961,
+    "lon": -1.0920047,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2022-09-24",
+     "cuisine": "british",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "The Refectory Kitchen & Terrace",
+     "opening_hours": "12:00-10:30",
+     "website": "https://www.therefectory.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3874923589,
+    "lat": 53.9581787,
+    "lon": -1.0802536,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "834140",
+     "name": "Pavement Vaults",
+     "opening_hours": "Su-Fr 12:00-23:30; Sa 11:00-23:30",
+     "website": "https://www.pavementvaults.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 3936288781,
+    "lat": 53.958478,
+    "lon": -1.0821582,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "245332",
+     "name": "Bruks"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4012958019,
+    "lat": 53.9595244,
+    "lon": -1.0817344,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "chocolate",
+     "fhrs:id": "1794801",
+     "name": "Knoops"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4012958022,
+    "lat": 53.9590234,
+    "lon": -1.0817177,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "246276",
+     "name": "Costa",
+     "opening_hours": "Mo-Fr 07:00-19:00; Sa 07:00-19:00; Su 08:00-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4014526304,
+    "lat": 53.9592581,
+    "lon": -1.0813766,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1177293",
+     "name": "Bar Hashery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4014526305,
+    "lat": 53.9588346,
+    "lon": -1.0824353,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1856081",
+     "name": "Caffè Massarella",
+     "website": "https://caffemassarella.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4014526317,
+    "lat": 53.9589399,
+    "lon": -1.080903,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2023-10-04",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244781",
+     "name": "Days",
+     "opening_hours": "Mo-Su 09:00-17:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4014526322,
+    "lat": 53.9592531,
+    "lon": -1.0823366,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sushi",
+     "fhrs:id": "245740",
+     "name": "Motto Sushi",
+     "opening_hours": "Su-Th 11:30-21:30; Fr,Sa 11:30-22:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4014526326,
+    "lat": 53.9579572,
+    "lon": -1.081904,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "diet:halal": "no",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1754621",
+     "name": "Rudy's Pizza Napoletana",
+     "opening_hours": "Mo-Su 11:00-00:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4014526330,
+    "lat": 53.9596535,
+    "lon": -1.0834712,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1764633",
+     "name": "La Bottega Milanese"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4029070156,
+    "lat": 53.9634453,
+    "lon": -1.0847496,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "245087",
+     "name": "Mamma Mia",
+     "opening_hours": "Tu-Th 17:00-22:00; Fr,Sa 12:00-14:00,17:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4029070160,
+    "lat": 53.9653152,
+    "lon": -1.0832637,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "246363",
+     "name": "Aly's Cheesecake"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4029070161,
+    "lat": 53.9645799,
+    "lon": -1.0833122,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "diet:vegan": "yes",
+     "name": "Osbornes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4029070162,
+    "lat": 53.9647581,
+    "lon": -1.0831725,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Rae & Webb"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4032327090,
+    "lat": 53.9596107,
+    "lon": -1.0815944,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "chinese",
+     "fhrs:id": "246136",
+     "name": "Duck Shack"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4032327105,
+    "lat": 53.9596931,
+    "lon": -1.0845719,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Federal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4032327120,
+    "lat": 53.9599617,
+    "lon": -1.0820532,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak_house",
+     "fhrs:id": "1045075",
+     "name": "Cut & Craft"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4033087827,
+    "lat": 53.9582522,
+    "lon": -1.0798592,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "greek",
+     "fhrs:id": "1192659",
+     "name": "Inos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4033986648,
+    "lat": 53.9598756,
+    "lon": -1.0845036,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "bubble_tea",
+     "fhrs:id": "1279365",
+     "name": "Mr. Tea"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4051999910,
+    "lat": 53.9610463,
+    "lon": -1.0849252,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "246332",
+     "name": "ASK Italian",
+     "opening_hours": "Mo-We 11:30-22:00; Th-Sa 11:30-23:00; Su 11:30-22:00",
+     "website": "https://www.askitalian.co.uk/italian/restaurants/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4051999911,
+    "lat": 53.9606861,
+    "lon": -1.0844071,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "japanese",
+     "fhrs:id": "244922",
+     "name": "Ipukku Tea House",
+     "website": "https://www.ippukutea.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4051999924,
+    "lat": 53.9606104,
+    "lon": -1.0843563,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "dessert",
+     "fhrs:id": "1388766",
+     "name": "Heavenly Desserts",
+     "opening_hours": "Mo-Th 12:00-23:00; Fr-Su 11:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4051999926,
+    "lat": 53.9610841,
+    "lon": -1.0846212,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "245725",
+     "name": "Avocado Envy"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4053468864,
+    "lat": 53.9570326,
+    "lon": -1.0761804,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-10",
+     "fhrs:id": "1691610",
+     "name": "Brume"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4055497113,
+    "lat": 53.9566039,
+    "lon": -1.0752029,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "asian;coffee_shop;noodle;vietnamese",
+     "fhrs:id": "1876354",
+     "name": "PHO.55",
+     "opening_hours": "Mo-Su 12:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4055498405,
+    "lat": 53.9570121,
+    "lon": -1.0760949,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-31",
+     "cuisine": "steak_house",
+     "fhrs:id": "246089",
+     "name": "El Gaucho",
+     "opening_hours": "Mo-Fr 17:30-21:30; Sa,Su 14:30-21:30",
+     "website": "http://www.elgauchoyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4069155071,
+    "lat": 53.9583129,
+    "lon": -1.0785116,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "773717",
+     "name": "Le Speciality",
+     "opening_hours": "Mo-Su 09:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4069155073,
+    "lat": 53.9583958,
+    "lon": -1.0785695,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "963908",
+     "name": "Cosy Club",
+     "opening_hours": "Su-We 09:00-23:00; Th-Sa 09:00-24:00",
+     "website": "https://cosyclub.co.uk/location/york/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4069155075,
+    "lat": 53.9584234,
+    "lon": -1.078862,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "245583",
+     "name": "Mumbai Lounge",
+     "opening_hours": "Su-Th 12:00-14:00, 17:30-23:30; Fr 17:30-24:00; Sa 12:00-14:00, 17:30-24:00",
+     "website": "https://www.mumbailoungeyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4069155077,
+    "lat": 53.958197,
+    "lon": -1.0783576,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "1203489",
+     "name": "Kalpakavadi",
+     "website": "https://www.kalpakavadirestaurant.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4097738166,
+    "lat": 53.9598367,
+    "lon": -1.0846587,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "thai",
+     "fhrs:id": "912852",
+     "name": "Rosa's Thai Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4097787464,
+    "lat": 53.9595058,
+    "lon": -1.0842674,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "fhrs:id": "683074",
+     "name": "Bill's",
+     "opening_hours": "Mo-Sa 08:00-23:00; Su 09:00-22:30; PH 09:00-22:30",
+     "website": "https://bills-website.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4103958811,
+    "lat": 53.9597943,
+    "lon": -1.0815817,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "nepalese",
+     "fhrs:id": "417925",
+     "name": "Yak and Yeti"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4105217897,
+    "lat": 53.9592095,
+    "lon": -1.0794772,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "sandwich;coffee_shop;tea;alcohol;beer;pastry;panini;dessert",
+     "fhrs:id": "245791",
+     "name": "Trio Cafe & Bar",
+     "opening_hours": "Mo-Sa 08:00-16:00; Su 08:30-15:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4105217900,
+    "lat": 53.9592907,
+    "lon": -1.0794018,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger;sandwich;salad;alcohol;breakfast;brunch;dessert;tea;coffee_shop;juice;wine",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1453620",
+     "name": "Zest Brunch Bar",
+     "opening_hours": "Mo-Sa 09:00-18:00; Su 09:00-16:00",
+     "website": "https://zestyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4105217902,
+    "lat": 53.958884,
+    "lon": -1.0792448,
+    "tags": {
+     "amenity": "pub",
+     "check_date:opening_hours": "2026-10-31",
+     "fhrs:id": "733062",
+     "name": "Fossgate Tap",
+     "opening_hours": "Su-Th 11:00-23:00; Fr,Sa 11:00-24:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4105217903,
+    "lat": 53.9571615,
+    "lon": -1.0819174,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1059169",
+     "name": "Drift",
+     "opening_hours": "Mo-Sa 09:00-16:30; Su 09:00-15:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4127003527,
+    "lat": 53.9630767,
+    "lon": -1.0778012,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Yorkshire Bar and Grill"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4213226789,
+    "lat": 53.9620122,
+    "lon": -1.0792061,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245396",
+     "name": "La Bottega",
+     "website": "https://labottegayork.co.uk"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4213226793,
+    "lat": 53.9620612,
+    "lon": -1.0794824,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "623623",
+     "name": "Nice to See You",
+     "opening_hours": "Mo-Sa 09:00-17:00; Su 10:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4247600031,
+    "lat": 53.9660075,
+    "lon": -1.0825781,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Costa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4268480435,
+    "lat": 53.9605533,
+    "lon": -1.0800105,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "fhrs:id": "244723",
+     "name": "Wagamama",
+     "website": "https://www.wagamama.com/restaurants/york/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4268480436,
+    "lat": 53.9602053,
+    "lon": -1.0808328,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245311",
+     "name": "Golden Lion",
+     "website": "https://www.greeneking.co.uk/pubs/north-yorkshire/golden-lion"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4268480438,
+    "lat": 53.9600065,
+    "lon": -1.0808838,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "487110",
+     "name": "Pranzo"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4268527168,
+    "lat": 53.9577903,
+    "lon": -1.0806864,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2024-08-22",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "246113",
+     "name": "Caffè Nero",
+     "opening_hours": "Mo-Fr 07:00-19:30; Sa 07:30-19:30; Su 08:00-18:30",
+     "website": "https://www.caffenero.com/uk/stores/york-coppergate"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4317694384,
+    "lat": 53.960657,
+    "lon": -1.0801998,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "244743",
+     "name": "Peko Peko"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4317694385,
+    "lat": 53.9601761,
+    "lon": -1.0808846,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "pancakes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "576464",
+     "name": "Double Dutch Pancake House",
+     "opening_hours": "Mo-Fr,Su 10:00-15:00; Sa 09:00-17:00",
+     "website": "https://www.doubledutchpancakehouse.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4318131053,
+    "lat": 53.9570821,
+    "lon": -1.0794372,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "668133",
+     "name": "Cafe 21"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4401927975,
+    "lat": 53.9574894,
+    "lon": -1.0814829,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger",
+     "name": "Sloppys"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4403824089,
+    "lat": 53.9601232,
+    "lon": -1.0815482,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "245021",
+     "name": "Hong Kong Chop House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4453206099,
+    "lat": 53.9591215,
+    "lon": -1.0798466,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Hebden Tea Experience"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4457295844,
+    "lat": 53.9532033,
+    "lon": -1.0756086,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "246261",
+     "name": "Garden of India"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4496123960,
+    "lat": 53.9569296,
+    "lon": -1.0824302,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "245841",
+     "name": "Szechuan"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4545843191,
+    "lat": 53.9521063,
+    "lon": -1.0843468,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "936203",
+     "name": "Angel on the Green"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4567868793,
+    "lat": 53.9583311,
+    "lon": -1.0787706,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244682",
+     "name": "Spring Espresso",
+     "opening_hours": "08:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4567868795,
+    "lat": 53.9585774,
+    "lon": -1.0787521,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop;sandwich;pasta;breakfast",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1045076",
+     "name": "Gold Cafe",
+     "opening_hours": "08:00-18:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4567868796,
+    "lat": 53.9588235,
+    "lon": -1.078972,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "nepalese",
+     "fhrs:id": "246238",
+     "name": "Everest Gurkha Nepalese Restaurant",
+     "opening_hours": "Mo-Fr 14:00-22:00; Sa,Su 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4567868798,
+    "lat": 53.9586625,
+    "lon": -1.0790871,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1812795",
+     "name": "Black Wheat Club",
+     "website": "https://www.blackwheatclub.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4567868802,
+    "lat": 53.9582633,
+    "lon": -1.0787011,
+    "tags": {
+     "amenity": "cafe",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1486598",
+     "name": "Rise",
+     "opening_hours": "Mo-Fr 08:00-17:00; Sa-Su 09:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4570518339,
+    "lat": 53.9572959,
+    "lon": -1.0825312,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "name": "Caffe Dell Opera"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4570518346,
+    "lat": 53.9576323,
+    "lon": -1.0830694,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "moroccan",
+     "fhrs:id": "246412",
+     "name": "Marrakesh"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4570518354,
+    "lat": 53.9573763,
+    "lon": -1.0823273,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "thai",
+     "fhrs:id": "553267",
+     "name": "Aroy Dee Thai"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4570518355,
+    "lat": 53.9576515,
+    "lon": -1.0829855,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244998",
+     "name": "O'Neils"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4570518356,
+    "lat": 53.957086,
+    "lon": -1.082738,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "grill",
+     "fhrs:id": "245889",
+     "name": "Corner Grill House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4570623858,
+    "lat": 53.9574703,
+    "lon": -1.0874111,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1402492",
+     "name": "Cafe Fleur",
+     "opening_hours": "Mo-Fr 08:00-15:00; Sa,Su 09:00-15:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4603475260,
+    "lat": 53.9606424,
+    "lon": -1.0858705,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "245515",
+     "name": "Mannettie's"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4603475263,
+    "lat": 53.9605936,
+    "lon": -1.0858088,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "thai",
+     "fhrs:id": "245948",
+     "name": "Zaaap"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4609437689,
+    "lat": 53.9605504,
+    "lon": -1.0809715,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "grill;pasta;pizza",
+     "fhrs:id": "963907",
+     "name": "Wildwood",
+     "opening_hours": "Mo-Sa 11:00-00:00; Su 12:00-22:30",
+     "website": "https://wildwoodrestaurants.co.uk/restaurant/york/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4632583044,
+    "lat": 53.9612824,
+    "lon": -1.0797531,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "turkish",
+     "fhrs:id": "245138",
+     "name": "Yakamoz"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4632583045,
+    "lat": 53.9614481,
+    "lon": -1.0799353,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1088185",
+     "name": "The Cat's Whiskers",
+     "website": "https://thecatswhiskersyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4632583050,
+    "lat": 53.9624281,
+    "lon": -1.078632,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "439215",
+     "name": "Wheldrakes",
+     "opening_hours": "Mo,Th-Sa 09:00-16:00; Su 09:00-15:30; Tu,We off"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4632583051,
+    "lat": 53.9608831,
+    "lon": -1.0800586,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "246243",
+     "name": "Happy Valley"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4632583053,
+    "lat": 53.9609085,
+    "lon": -1.0798228,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "syrian",
+     "fhrs:id": "245269",
+     "name": "Damastique"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4670334763,
+    "lat": 53.956667,
+    "lon": -1.0899725,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245091",
+     "name": "Partisan",
+     "website": "https://www.partisanuk.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4670334765,
+    "lat": 53.958156,
+    "lon": -1.0785787,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "diet:vegan": "yes",
+     "fhrs:id": "895229",
+     "name": "Kiosk Project Space"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4670334766,
+    "lat": 53.9608992,
+    "lon": -1.0812118,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "1406323",
+     "name": "Cicchetti Lounge"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4677458101,
+    "lat": 53.9568478,
+    "lon": -1.0895837,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "fusion",
+     "fhrs:id": "895228",
+     "name": "Skosh",
+     "opening_hours": "Mo-Sa 12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4678507483,
+    "lat": 53.9602831,
+    "lon": -1.0822068,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "name": "Indian Tiffin Room",
+     "website": "https://indiantiffinroom.com/york/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4678507485,
+    "lat": 53.9602441,
+    "lon": -1.0814401,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "indian",
+     "fhrs:id": "244996",
+     "name": "The Indian Lounge"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4678507486,
+    "lat": 53.9604414,
+    "lon": -1.0817425,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1740459",
+     "name": "Savvy Baker"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4678507487,
+    "lat": 53.9603287,
+    "lon": -1.0815661,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "fhrs:id": "246211",
+     "name": "D'Vine"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4678507488,
+    "lat": 53.9604396,
+    "lon": -1.0829202,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245334",
+     "name": "Stonegate Yard"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4678507589,
+    "lat": 53.9602389,
+    "lon": -1.0817723,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "grill",
+     "fhrs:id": "245106",
+     "name": "Biltmore"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4792387368,
+    "lat": 53.960765,
+    "lon": -1.0812867,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "972418",
+     "name": "Lucky Days",
+     "opening_hours": "Mo-Su 09:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4792387372,
+    "lat": 53.960918,
+    "lon": -1.0814396,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "fhrs:id": "245245",
+     "name": "Hatsu"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4792387376,
+    "lat": 53.9605156,
+    "lon": -1.0809058,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2024-07-16",
+     "cuisine": "italian",
+     "fhrs:id": "245063",
+     "name": "Bella Italia",
+     "opening_hours": "Mo-Th 12:00-21:00; Fr-Sa 12:00-22:00; Su 12:00-21:00",
+     "website": "https://www.bellaitalia.co.uk/restaurants/york/low-petergate"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4792387386,
+    "lat": 53.9608138,
+    "lon": -1.0813296,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "vietnamese",
+     "fhrs:id": "246133",
+     "name": "Pho York"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4792387397,
+    "lat": 53.961265,
+    "lon": -1.0820348,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "french",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244810",
+     "name": "Côte Brasserie"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4826706222,
+    "lat": 53.9596554,
+    "lon": -1.0803237,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245237",
+     "name": "Ye Old Shambles Tavern",
+     "opening_hours": "Mo-Th 10:00-21:00; Fr 10:00-22:00; Sa 09:00-22:00; Su 09:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4838149366,
+    "lat": 53.9609916,
+    "lon": -1.0812674,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "245549",
+     "name": "La Vecchia Scuola",
+     "website": "https://lavecchiascuola.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4838149370,
+    "lat": 53.9615837,
+    "lon": -1.0826294,
+    "tags": {
+     "amenity": "cafe",
+     "name": "The Old York Cake Shop"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4838149372,
+    "lat": 53.96126,
+    "lon": -1.0816644,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "245983",
+     "name": "Forest"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4838149373,
+    "lat": 53.9613357,
+    "lon": -1.0817905,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger",
+     "fhrs:id": "245758",
+     "name": "Fat Hippo York",
+     "opening_hours": "Mo-Su 11:00-22:00",
+     "website": "https://fathippo.co.uk/locations/york/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4838156283,
+    "lat": 53.9607323,
+    "lon": -1.0809611,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "447620",
+     "name": "200 Degrees Coffee",
+     "opening_hours": "Mo-Fr 07:00-18:00; Sa-Su 08:00-20:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4868245688,
+    "lat": 53.9607904,
+    "lon": -1.0834714,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "936207",
+     "name": "The Botanist",
+     "website": "https://thebotanist.uk.com/locations/york"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4892007710,
+    "lat": 53.9596622,
+    "lon": -1.0807534,
+    "tags": {
+     "amenity": "cafe",
+     "diet:halal": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "244598",
+     "name": "Shambles Korner"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5073603342,
+    "lat": 53.9571869,
+    "lon": -1.0863946,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop;sandwich",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1001347",
+     "name": "FortyFive Cafe",
+     "opening_hours": "Mo-Su 10:00-17:00",
+     "website": "https://www.fortyfiveuk.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5239980238,
+    "lat": 53.958231,
+    "lon": -1.0778692,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "korean",
+     "fhrs:id": "539719",
+     "name": "Oshibi"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5239980243,
+    "lat": 53.955557,
+    "lon": -1.0712355,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "245411",
+     "name": "Chef Lu's",
+     "opening_hours": "Tu-Su 12:00-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5240025843,
+    "lat": 53.9597594,
+    "lon": -1.0823323,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "british",
+     "fhrs:id": "245672",
+     "name": "Browns"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5331522858,
+    "lat": 53.9572055,
+    "lon": -1.0771829,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese",
+     "name": "Shiitakeya",
+     "opening_hours": "We-Mo 12:00-21:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5331522861,
+    "lat": 53.9563957,
+    "lon": -1.073956,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "No. 88"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5410543763,
+    "lat": 53.959807,
+    "lon": -1.0808052,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "1005068",
+     "name": "Valhalla"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5491852038,
+    "lat": 53.9633358,
+    "lon": -1.0859037,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "553271",
+     "name": "North South"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5506472097,
+    "lat": 53.957175,
+    "lon": -1.077083,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "bubble_tea",
+     "fhrs:id": "1075661",
+     "name": "Mooboo",
+     "opening_hours": "Su-Fr 11:30-19:30; Sa 11:15-19:30",
+     "website": "https://www.mooboo.co/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5506979828,
+    "lat": 53.9626447,
+    "lon": -1.0851228,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Bean & Gone",
+     "opening_hours": "Mo-Fr 08:00-17:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5555440574,
+    "lat": 53.9588735,
+    "lon": -1.0819504,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1754622",
+     "name": "The Divine Project"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5631305328,
+    "lat": 53.9612997,
+    "lon": -1.0799917,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "1062670",
+     "name": "Vermillion"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5648489803,
+    "lat": 53.9604883,
+    "lon": -1.0818018,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1748646",
+     "name": "Heppni Bakeri"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5648489812,
+    "lat": 53.9608433,
+    "lon": -1.0818336,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "246110",
+     "name": "Lucia",
+     "website": "https://www.luciawinebar.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5664935151,
+    "lat": 53.9570686,
+    "lon": -1.0808408,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Cafe Shiraz"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5669953369,
+    "lat": 53.9577535,
+    "lon": -1.0820824,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1938211",
+     "name": "Another Brother"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5686241285,
+    "lat": 53.9603209,
+    "lon": -1.0856576,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "1026880",
+     "name": "The House of Trembling Madness",
+     "website": "https://www.tremblingmadness.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5700634764,
+    "lat": 53.9593425,
+    "lon": -1.0799926,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "246033",
+     "name": "The King's Inn"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5735111905,
+    "lat": 53.9565412,
+    "lon": -1.090203,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "1917871",
+     "name": "La Familia y Amigos"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5905408694,
+    "lat": 53.9606651,
+    "lon": -1.0822709,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "thai",
+     "fhrs:id": "245503",
+     "name": "Phranakhon"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5930492985,
+    "lat": 53.9606749,
+    "lon": -1.0859231,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "sushi",
+     "fhrs:id": "1588573",
+     "name": "Sushi & Bowl",
+     "opening_hours": "11:30-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 5973585110,
+    "lat": 53.9607904,
+    "lon": -1.0800776,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "tea_shop",
+     "fhrs:id": "1602366",
+     "name": "The Old York Tea Room"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6013394576,
+    "lat": 53.9578812,
+    "lon": -1.082229,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1787240",
+     "name": "Black Sheep Coffee",
+     "opening_hours": "Mo-Sa 07:00-19:00; Su 08:00-18:30",
+     "website": "https://blacksheepcoffee.co.uk/blogs/locations/ousegate"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6013422326,
+    "lat": 53.9575814,
+    "lon": -1.0825696,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1812797",
+     "name": "Oasis Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6013422330,
+    "lat": 53.9574757,
+    "lon": -1.0828941,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "middle_eastern",
+     "fhrs:id": "1530891",
+     "name": "Kabul & Istanbul Restaurant"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6014082766,
+    "lat": 53.9572542,
+    "lon": -1.0885802,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "502522",
+     "name": "Divine Coffee"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6014111374,
+    "lat": 53.9567286,
+    "lon": -1.0750758,
+    "tags": {
+     "amenity": "restaurant",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "chinese",
+     "fhrs:id": "1079865",
+     "name": "Noodle Lane",
+     "opening_hours": "Mo-Fr 12:00-21:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6025373828,
+    "lat": 53.9601574,
+    "lon": -1.0815975,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "vietnamese",
+     "fhrs:id": "1088183",
+     "name": "Coto"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6028111668,
+    "lat": 53.9574846,
+    "lon": -1.0775113,
+    "tags": {
+     "amenity": "cafe",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1595355",
+     "name": "One Sip Coffee",
+     "opening_hours": "Tu-Fr 09:00-18:00; Sa 10:00-18:00; Su 10:00-16:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6106904619,
+    "lat": 53.9602796,
+    "lon": -1.0801779,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "245250",
+     "name": "The Attic"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6138262602,
+    "lat": 53.9592816,
+    "lon": -1.0810152,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "1097621",
+     "name": "The Market Cat"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6141535297,
+    "lat": 53.9575838,
+    "lon": -1.0814312,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "244633",
+     "name": "Alma Cafe and Gifts"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6164586633,
+    "lat": 53.9572122,
+    "lon": -1.0847153,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "italian",
+     "fhrs:id": "1045077",
+     "name": "Enoteca"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6178100706,
+    "lat": 53.9609482,
+    "lon": -1.0827671,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "name": "Barley Hall Coffee Shop"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6312435947,
+    "lat": 53.9570505,
+    "lon": -1.081611,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1897019",
+     "name": "Forever Coffee"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6351290334,
+    "lat": 53.9626083,
+    "lon": -1.08504,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1154722",
+     "name": "Snazzy Brews"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6353068025,
+    "lat": 53.9570273,
+    "lon": -1.0778327,
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "1079862",
+     "name": "Picadilly Tap"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6386992621,
+    "lat": 53.960037,
+    "lon": -1.0851847,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "steak",
+     "fhrs:id": "1737515",
+     "name": "Miller & Carter"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6493204081,
+    "lat": 53.9629947,
+    "lon": -1.0860294,
+    "tags": {
+     "amenity": "cafe",
+     "diet:gluten_free": "yes",
+     "fhrs:id": "244698",
+     "name": "Sketch by Origin"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6545280448,
+    "lat": 53.9594907,
+    "lon": -1.0816998,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "greek",
+     "fhrs:id": "1346388",
+     "name": "Wine Stories"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6568292088,
+    "lat": 53.961597,
+    "lon": -1.0851627,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "759012",
+     "name": "Café FeVa"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6701123065,
+    "lat": 53.9591968,
+    "lon": -1.0800329,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "korean",
+     "fhrs:id": "246099",
+     "name": "Omoni House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6771576416,
+    "lat": 53.9577129,
+    "lon": -1.0761396,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "asian",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1263590",
+     "name": "YUZU Street Food",
+     "opening_hours": "Tu-Th 12:00-20:30; Fr-Sa 12:00-21:30; Mo-Su 12:00-20:00",
+     "website": "https://www.yuzustreetfood.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6800664630,
+    "lat": 53.957996,
+    "lon": -1.0789226,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1125865",
+     "name": "Merchants’ Coffee House"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7172744921,
+    "lat": 53.9607115,
+    "lon": -1.0835441,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "tea_shop",
+     "name": "Mad Hatter's Coffee & Cake"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7251804660,
+    "lat": 53.9571079,
+    "lon": -1.0769912,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "french",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "Chopping Block"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7289353001,
+    "lat": 53.9578101,
+    "lon": -1.0866414,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-03",
+     "cuisine": "coffee_shop",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "956956",
+     "name": "Karoo",
+     "opening_hours": "Tu-Sa 17:00-22:00; Su,Mo off"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7795250746,
+    "lat": 53.9579482,
+    "lon": -1.0867527,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "japanese",
+     "diet:gluten_free": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "936200",
+     "name": "Ipfu",
+     "opening_hours": "Mo-Su 12:00-22:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8726195300,
+    "lat": 53.9547953,
+    "lon": -1.0871562,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Fairfax Corner"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8840601989,
+    "lat": 53.9589542,
+    "lon": -1.0885154,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1402493",
+     "name": "Starbucks",
+     "opening_hours": "Mo-Sa 07:30-17:00; Su,PH 09:00-17:00",
+     "website": "https://www.starbucks.com/store-locator/store/1021065/york-rougier-street-2-rougier-street-york-eng-yo-90-1-uu-gb"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8860297276,
+    "lat": 53.962425,
+    "lon": -1.0719774,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-03",
+     "name": "Red Goat",
+     "opening_hours": "Mo,Fr 09:00-22:00; Tu-Th 06:30-22:00; Sa 09:00-20:00; Su 10:00-20:00",
+     "website": "https://www.instagram.com/redgoatwall/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9306765887,
+    "lat": 53.9573862,
+    "lon": -1.0812385,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1438767",
+     "name": "Howl"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9556723916,
+    "lat": 53.9589573,
+    "lon": -1.0882952,
+    "tags": {
+     "amenity": "restaurant",
+     "name": "Chez Mal"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9887921502,
+    "lat": 53.9596557,
+    "lon": -1.0851954,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Guildhall Cafe"
+    }
+   },
+   {
+    "type": "node",
+    "id": 9980712906,
+    "lat": 53.9564579,
+    "lon": -1.0747168,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1539958",
+     "name": "Biga+"
+    }
+   },
+   {
+    "type": "node",
+    "id": 10815534956,
+    "lat": 53.9612664,
+    "lon": -1.0805096,
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "246028",
+     "name": "York Minster Refectory",
+     "website": "https://www.yorkminsterrefectory.co.uk/home/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11196813432,
+    "lat": 53.9567282,
+    "lon": -1.0775223,
+    "tags": {
+     "amenity": "pub",
+     "name": "The Outpost",
+     "opening_hours": "Tu-Th 12:00-22:30; Fr-Sa 12:00-23:00; Su 12:00-22:30",
+     "website": "https://www.turningpointbrewco.com"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11198645405,
+    "lat": 53.9570036,
+    "lon": -1.0777199,
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1108000",
+     "name": "Node Coffee",
+     "opening_hours": "Tu-Su 09:00-18:00",
+     "website": "https://www.sparkyork.org/traders/vi-coffee"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11516579958,
+    "lat": 53.9605352,
+    "lon": -1.0861023,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "cajun",
+     "fhrs:id": "563722",
+     "name": "Nola",
+     "website": "https://www.nolayork.com/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11618446075,
+    "lat": 53.9582443,
+    "lon": -1.0870632,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "245568",
+     "name": "Regency Restaurant"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11618446077,
+    "lat": 53.9580017,
+    "lon": -1.0868158,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "chinese",
+     "fhrs:id": "1286137",
+     "name": "Tang Dynasty",
+     "opening_hours": "12:00-23:00"
+    }
+   },
+   {
+    "type": "node",
+    "id": 11896889621,
+    "lat": 53.9597512,
+    "lon": -1.0807144,
+    "tags": {
+     "amenity": "cafe",
+     "diet:gluten_free": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "1469040",
+     "name": "Over the Rainbow Café",
+     "opening_hours": "We-Su 11:00-17:30; Mo,Tu 13:00-17:30",
+     "website": "https://the-portal-bookshop.square.site/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12013453703,
+    "lat": 53.9582105,
+    "lon": -1.0778407,
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "mexican",
+     "fhrs:id": "1833967",
+     "name": "Batanga"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12087437411,
+    "lat": 53.960975,
+    "lon": -1.0865572,
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-10",
+     "cuisine": "coffee_shop;ice_cream;sandwich",
+     "fhrs:id": "1634246",
+     "name": "Ciao",
+     "opening_hours": "Mo-Fr 09:00-16:00; Sa,Su 09:00-16:30"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12466439315,
+    "lat": 53.9589536,
+    "lon": -1.0819677,
+    "tags": {
+     "amenity": "cafe",
+     "fhrs:id": "1794802",
+     "name": "Up a Level",
+     "website": "https://www.upalevelyork.co.uk/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12522716318,
+    "lat": 53.9658028,
+    "lon": -1.0811397,
+    "tags": {
+     "amenity": "restaurant",
+     "diet:halal": "yes",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "name": "YSJ Kitchen"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14105465001,
+    "lat": 53.9594522,
+    "lon": -1.081223,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Le Petit"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14144736446,
+    "lat": 53.9633003,
+    "lon": -1.0863424,
+    "tags": {
+     "amenity": "cafe",
+     "name": "Bruberrie"
+    }
+   },
+   {
+    "type": "way",
+    "id": 128005295,
+    "center": {
+     "lat": 53.9605236,
+     "lon": -1.0873353
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "regional",
+     "fhrs:id": "576466",
+     "name": "Star Inn The City",
+     "opening_hours": "Mo-Th 11:00-23:00; Fr-Sa 09:30-24:00; Su 09:30-22:00",
+     "website": "https://www.starinnthecity.co.uk/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 592623568,
+    "center": {
+     "lat": 53.9576592,
+     "lon": -1.0761657
+    },
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "japanese",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "905307",
+     "name": "Brew York Beer Hall",
+     "opening_hours": "Su-Th 10:00-22:00; Fr-Sa 10:00-23:00",
+     "website": "https://brewyork.co.uk/venues/walmgate/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 641079653,
+    "center": {
+     "lat": 53.9617849,
+     "lon": -1.0906274
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "fhrs:id": "245970",
+     "name": "Roots"
+    }
+   },
+   {
+    "type": "way",
+    "id": 656239841,
+    "center": {
+     "lat": 53.9589918,
+     "lon": -1.0711029
+    },
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "1092002",
+     "name": "Starbucks",
+     "website": "https://www.starbucks.com/store-locator/store/1024022/york-foss-islands-rp-foss-islands-road-york-eng-yo-31-7-ul-gb"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1022609667,
+    "center": {
+     "lat": 53.9599539,
+     "lon": -1.081787
+    },
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245170",
+     "name": "Roman Bath"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1022615127,
+    "center": {
+     "lat": 53.9598984,
+     "lon": -1.0817189
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "pizza",
+     "fhrs:id": "245635",
+     "name": "PizzaExpress",
+     "website": "https://www.pizzaexpress.com/york-st-sampson-square"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1307840252,
+    "center": {
+     "lat": 53.9610993,
+     "lon": -1.0854614
+    },
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245475",
+     "name": "Museum Street Tavern",
+     "website": "https://www.museumstreettavern.com/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1482918630,
+    "center": {
+     "lat": 53.959831,
+     "lon": -1.0751861
+    },
+    "tags": {
+     "amenity": "restaurant",
+     "cuisine": "burger;pizza;coffee_shop;american;breakfast",
+     "name": "Bar Moxy",
+     "website": "https://www.marriott.com/qqyox"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1529276843,
+    "center": {
+     "lat": 53.9548664,
+     "lon": -1.0850198
+    },
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "244977",
+     "name": "The Golden Ball",
+     "opening_hours": "Mo-Th 16:00-23:00; Fr 14:00-23:30; Sa 12:00-23:30; Su 12:00-23:00",
+     "website": "https://www.goldenballyork.co.uk/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1546587979,
+    "center": {
+     "lat": 53.95845,
+     "lon": -1.0926295
+    },
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "local;pie;english",
+     "fhrs:id": "245337",
+     "name": "York Tap",
+     "opening_hours": "Mo-Sa 10:00-23:00; Su 11:00-23:00",
+     "website": "https://yorktap.com/"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1546587989,
+    "center": {
+     "lat": 53.9582224,
+     "lon": -1.0926105
+    },
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "diet:vegan": "yes",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "629325",
+     "name": "Starbucks",
+     "opening_hours": "Mo-Sa 06:30-17:30; Su 08:00-17:00",
+     "website": "https://www.starbucks.co.uk/store-locator/18863-194128"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1546597009,
+    "center": {
+     "lat": 53.9582099,
+     "lon": -1.0924098
+    },
+    "tags": {
+     "amenity": "pub",
+     "fhrs:id": "245866",
+     "name": "Line and Whistle",
+     "opening_hours": "Su-Th 10:00-21:00; Fr-Sa 10:00-23:00",
+     "website": "https://camra.org.uk/pubs/line-whistle-york-123324"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1546597010,
+    "center": {
+     "lat": 53.9578517,
+     "lon": -1.092996
+    },
+    "tags": {
+     "amenity": "cafe",
+     "check_date:opening_hours": "2026-10-03",
+     "cuisine": "coffee_shop",
+     "fhrs:id": "246132",
+     "name": "AMT Coffee"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1546597011,
+    "center": {
+     "lat": 53.9580501,
+     "lon": -1.0929666
+    },
+    "tags": {
+     "amenity": "cafe",
+     "cuisine": "coffee_shop",
+     "diet:vegan": "no",
+     "diet:vegetarian": "yes",
+     "fhrs:id": "245861",
+     "name": "Costa",
+     "opening_hours": "Mo-Th 05:30-19:00; Sa 06:00-18:00; Su 07:00-17:30",
+     "website": "https://www.costa.co.uk/stores/gner-york-footbridge"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1567209625,
+    "center": {
+     "lat": 53.9576844,
+     "lon": -1.0763615
+    },
+    "tags": {
+     "amenity": "pub",
+     "cuisine": "asian",
+     "fhrs:id": "905307",
+     "name": "Brew York Tap Room",
+     "opening_hours": "Su-We 12:00-22:00; Th-Sa 12:00-23:00",
+     "website": "https://brewyork.co.uk/venues/walmgate/"
+    }
+   }
+  ]
+ }
+}
