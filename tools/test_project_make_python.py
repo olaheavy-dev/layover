@@ -46,6 +46,17 @@ class ProjectMakePython(unittest.TestCase):
         self.assertFalse(calls_system_python("\tuv --directory backend run python -m app"))
         self.assertFalse(calls_system_python("\t@A=1 $(TOOLS_PYTHON) tools/x.py"))
 
+    def test_make_files_avoid_functions_macos_make_lacks(self) -> None:
+        # macOS ships GNU Make 3.81; $(file ...) needs Make 4 and returns nothing on 3.81, so
+        # every target stopped on the owner's Mac (#338). CI runs Make 4 and can't catch it.
+        found = [
+            f"{path.name}:{number}: {line.strip()}"
+            for path in PROJECT_MAKE_FILES
+            for number, line in enumerate(path.read_text("utf-8").splitlines(), start=1)
+            if "$(file " in line and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(found, [], "use $(shell cat ...) instead of $(file <...)")
+
     def test_this_suite_runs_on_the_pinned_python(self) -> None:
         # make check-design runs this file with $(TOOLS_PYTHON), so this proves the pinned
         # interpreter ran, not the machine's own python3.
