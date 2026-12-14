@@ -2,8 +2,7 @@ import type { LngLatBoundsLike, Map } from "maplibre-gl";
 
 export type Padding = { top?: number; right?: number; bottom?: number; left?: number };
 export type CameraTarget =
-  | { center: [number, number]; zoom?: number }
-  | { bounds: LngLatBoundsLike };
+  { center: [number, number]; zoom?: number } | { bounds: LngLatBoundsLike };
 
 /**
  * Moves the camera with a glide. `essential` is never set, so a visitor who asked for reduced
