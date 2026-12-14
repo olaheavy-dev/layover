@@ -10,7 +10,7 @@ test.describe("the sample trip", () => {
     const response = await page.goto("/trip/sample-lisbon");
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lisbon, May");
-    await expect(page.getByText("Sample trip").first()).toBeVisible();
+    await expect(page.getByText("Sample trip").locator("visible=true").first()).toBeVisible();
   });
 
   test("/trip/sample-lisbon opens the Trip tab on a phone", async ({ page, isMobile }) => {
@@ -131,7 +131,7 @@ test.describe("the sample trip", () => {
   test("/s/sample-lisbon is a read-only copy with the as-of header", async ({ page }) => {
     const response = await page.goto("/s/sample-lisbon");
     expect(response?.status()).toBe(200);
-    await expect(page.getByText("Sample trip").first()).toBeVisible();
+    await expect(page.getByText("Sample trip").locator("visible=true").first()).toBeVisible();
     await expect(page.getByText("Shared trip, as of 18 Nov 2026")).toBeVisible();
     await expect(page.getByRole("link", { name: "Plan your own trip" }).first()).toHaveAttribute(
       "href",

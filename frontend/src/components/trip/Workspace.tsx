@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { SampleBanner } from "@/components/layout/SampleBanner";
 import { ChatActions } from "@/components/chat/actions";
 import { Canvas } from "@/components/layout/Canvas";
 import { ChatColumn, type BriefWidget } from "@/components/layout/ChatColumn";
@@ -91,7 +90,9 @@ export function Workspace({
 
   return (
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
-      <TripHeader tripName={name} nameAs="p" />
+      {/* The header carries the sample label below 1280 px, outside the tab panels, so it shows on
+          both tabs (the map controls carry it from 1280 px): exactly one is visible at any width. */}
+      <TripHeader tripName={name} nameAs="p" sample={sample} />
       {/* The studio header, from 1280 px (display:none below it, so out of assistive technology's
           reach). Outside `main`, so it stays the page's banner. The page's one h1 is in `main` at
           every width; the trip name the phone header draws is only a picture of it. */}
@@ -102,13 +103,6 @@ export function Workspace({
           className="trip:col-start-1 trip:row-start-1 relative z-10 px-5 [&_svg]:h-[1.4rem]"
         />
       </div>
-      {/* The sample label below 1280 px, outside the tab panels so it shows on both tabs (the map
-          controls carry it from 1280 px): exactly one is visible at any width. */}
-      {sample ? (
-        <div className="trip:hidden px-4 pb-2 sm:px-6" data-sample-label>
-          <SampleBanner />
-        </div>
-      ) : null}
       <PhoneTabs view={view} onViewChange={setView} readyCount={readyCount} />
       {/* A real box (WebKit drops the landmark from `display: contents`): from 1280 px it spans the
           whole grid, under the header, and shares the page's tracks (subgrid) for its two panels. */}

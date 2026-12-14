@@ -4,6 +4,7 @@ import { Plus, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { SampleBanner } from "../layout/SampleBanner";
 import { Logo } from "../layout/Logo";
 import { ActionButton } from "../widgets/WidgetParts";
 
@@ -30,10 +31,13 @@ export function TripHeader({
   tripName,
   nameAs: Name = "p",
   onShare,
+  sample = false,
 }: {
   tripName: string;
   nameAs?: "p" | "h1";
   onShare?: () => void;
+  // The sample trip: its label sits under the row.
+  sample?: boolean;
 }) {
   const name = useRef<HTMLElement>(null);
   const [cut, setCut] = useState(false);
@@ -50,7 +54,7 @@ export function TripHeader({
   }, [tripName]);
 
   return (
-    <header className="trip:hidden flex items-center gap-3 px-4 py-3 sm:px-6">
+    <header className="trip:hidden flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
       <Link
         href="/"
         aria-label="Layover, home"
@@ -77,6 +81,11 @@ export function TripHeader({
         Share trip
       </ActionButton>
       <NewTripLink />
+      {sample ? (
+        <div className="basis-full" data-sample-label>
+          <SampleBanner />
+        </div>
+      ) : null}
     </header>
   );
 }
