@@ -48,4 +48,45 @@ describe("TraceRow", () => {
     fireEvent.click(screen.getByRole("button", { name: /Show/ }));
     expect(within(screen.getByRole("list")).getByText("Unavailable")).toBeInTheDocument();
   });
+
+  it("a web search is counted apart from checks", () => {
+    render(
+      <TraceRow
+        sources={[source("Travelpayouts", "cached"), source("Example Travel Blog", "web_search")]}
+      />,
+    );
+    expect(screen.getByText(/^1 check\b/)).toBeInTheDocument();
+    expect(screen.getByText(/1 web search\b/)).toBeInTheDocument();
+  });
+
+  it("a web-only reply says 1 web search and never check", () => {
+    render(<TraceRow sources={[source("Example Travel Blog", "web_search")]} />);
+    const row = screen.getByRole("button", { name: /Show/ });
+    expect(row).toHaveTextContent("1 web search");
+    expect(row).not.toHaveTextContent(/check/i);
+  });
+
+  it("a mixed reply counts both, with the plural for more than one web search", () => {
+    render(
+      <TraceRow
+        sources={[
+          source("Frankfurter"),
+          source("Open-Meteo"),
+          source("Blog A", "web_search"),
+          source("Blog B", "web_search"),
+        ]}
+      />,
+    );
+    const row = screen.getByRole("button", { name: /Show/ });
+    expect(row).toHaveTextContent("2 checks");
+    expect(row).toHaveTextContent("2 web searches");
+  });
+
+  it("Show keeps the web label on each web result source", () => {
+    render(<TraceRow sources={[source("Blog A", "web_search")]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show/ }));
+    expect(
+      within(screen.getByRole("list")).getByText(/From a web search, not checked by Layover/),
+    ).toBeInTheDocument();
+  });
 });

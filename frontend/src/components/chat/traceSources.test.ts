@@ -35,4 +35,26 @@ describe("traceSources", () => {
     expect(sources).toHaveLength(1);
     expect(sources[0]!.label.status).toBe("unavailable");
   });
+
+  it("keeps the worst label per source: unavailable, then fallback, then the oldest cached, then live", () => {
+    const at = (status: string, captured_at?: string) =>
+      ({ status, source: "S", captured_at }) as never;
+    const worst = (...labels: unknown[]) =>
+      traceSources(labels.map((label) => widget("w", label)))[0]!.label;
+    // Working: the severity order is unavailable > fallback > cached > live, whichever comes first.
+    expect(worst(at("live"), at("fallback"), at("cached", "2026-11-15T09:00:00Z"))).toEqual(
+      at("fallback"),
+    );
+    expect(worst(at("fallback"), at("unavailable"), at("live"))).toEqual(at("unavailable"));
+    expect(worst(at("unavailable"), at("live"))).toEqual(at("unavailable"));
+    expect(worst(at("live"), at("cached", "2026-11-15T09:00:00Z"))).toEqual(
+      at("cached", "2026-11-15T09:00:00Z"),
+    );
+    // Between two cached labels the older capture is the worse one (15 Nov is older than 17 Nov).
+    expect(
+      worst(at("cached", "2026-11-17T09:00:00Z"), at("cached", "2026-11-15T09:00:00Z")),
+    ).toEqual(at("cached", "2026-11-15T09:00:00Z"));
+    // A cached label with no capture time has an unknown age: it counts as the oldest.
+    expect(worst(at("cached", "2026-11-15T09:00:00Z"), at("cached"))).toEqual(at("cached"));
+  });
 });

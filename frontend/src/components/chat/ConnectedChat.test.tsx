@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { ChatColumn } from "@/components/layout/ChatColumn";
@@ -378,18 +381,38 @@ describe("the connected chat", () => {
       expect(screen.queryByText(/\d+ checks?\b/)).not.toBeInTheDocument();
     });
 
+    // A finished run that shows one sample widget (schemas/samples/widgets/<kind>/filled.json).
+    const widgetRun = (kind: string) => {
+      const widget = JSON.parse(
+        readFileSync(
+          path.resolve(process.cwd(), "..", "schemas", "samples", "widgets", kind, "filled.json"),
+          "utf8",
+        ),
+      );
+      return [
+        { type: "RUN_STARTED", threadId: TRIP, runId: "run-w" },
+        { type: "ACTIVITY_SNAPSHOT", messageId: "run-w-w0", activityType: kind, content: widget },
+        { type: "RUN_FINISHED", threadId: TRIP, runId: "run-w" },
+      ] as never;
+    };
+
     it("shows '{n} checks' on a finished reply with sourced widgets, and none on a brief", async () => {
-      renderChat([
-        { events: sampleRun("web-results") },
-        { events: sampleRun("brief-first-message") },
-      ]);
-      await type("What is on in Lisbon?");
-      await within(log()).findByText(/From a web search/);
+      // The money and climate samples carry Frankfurter and Open-Meteo labels.
+      renderChat([{ events: widgetRun("money") }, { events: sampleRun("brief-first-message") }]);
+      await type("What is the euro rate?");
       expect(await within(log()).findByText(/^\d+ checks?\b/)).toBeInTheDocument();
       await type("Somewhere warm in May");
       await within(log()).findByText("Your brief");
       // The brief carries no source, so its reply has no trace row, and the first reply keeps its own.
       expect(within(log()).getAllByRole("button", { name: /Show/ })).toHaveLength(1);
+    });
+
+    it("a web-only reply says '1 web search', never '1 check'", async () => {
+      renderChat([{ events: sampleRun("web-results") }]);
+      await type("What is on in Lisbon?");
+      const row = await within(log()).findByRole("button", { name: /Show/ });
+      expect(row).toHaveTextContent(/^1 web search\b/);
+      expect(row).not.toHaveTextContent(/check/i);
     });
   });
 

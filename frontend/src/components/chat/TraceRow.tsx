@@ -13,11 +13,21 @@ const NAMES_SHOWN = 3;
 // What a finished reply checked: "4 checks · Travelpayouts, Open-Meteo, FCDO · Show". It is drawn
 // from the source labels of the reply's own widgets (owner, 14 Dec 2026, N3); #185 later makes the
 // checks real tool steps. "Show" opens the full list, each source with its own label, so a source
-// that was Unavailable says so. With no sources the row is not drawn: never "0 checks".
+// that was Unavailable says so. A web search is counted apart ("1 web search"), never as a check
+// (owner, 14 Dec 2026: "Count it, labelled"), and keeps its own label in the list. With no sources
+// the row is not drawn: never "0 checks".
 export function TraceRow({ sources }: { sources: TraceSource[] }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   if (sources.length === 0) return null;
+  const searches = sources.filter((source) => source.label.status === "web_search").length;
+  const checks = sources.length - searches;
+  const counts = [
+    checks > 0 ? `${checks} ${checks === 1 ? "check" : "checks"}` : null,
+    searches > 0 ? `${searches} ${searches === 1 ? "web search" : "web searches"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const names = sources.slice(0, NAMES_SHOWN).map((source) => source.name);
   const more = sources.length - names.length;
   return (
@@ -30,9 +40,7 @@ export function TraceRow({ sources }: { sources: TraceSource[] }) {
         className="inline-flex min-h-11 flex-wrap items-center gap-x-1.5 text-left"
       >
         <span aria-hidden="true" className="bg-highlight size-2 shrink-0 rounded-full" />
-        <span>
-          {sources.length} {sources.length === 1 ? "check" : "checks"}
-        </span>
+        <span>{counts}</span>
         <span className="text-text-secondary">
           · {names.join(", ")}
           {more > 0 ? ` and ${more} more` : ""} ·
