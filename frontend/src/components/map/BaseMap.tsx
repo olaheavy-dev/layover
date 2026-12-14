@@ -114,17 +114,25 @@ export function BaseMap({
         {/* MapLibre sets this element to position: relative, so it fills its own wrapper by size. */}
         <div ref={container} className="size-full" />
       </div>
+      {/* Always in the page, so a screen reader hears the text when it changes. */}
+      <p
+        role="status"
+        className={
+          status === "failed"
+            ? `text-text-secondary bg-bg-tertiary absolute right-3 text-sm ${
+                creditAt === "top" ? "top-16" : "bottom-16"
+              }`
+            : "sr-only"
+        }
+      >
+        {status === "failed" ? MAP_FAILED_MESSAGE : ""}
+      </p>
       {status === "ready" ? null : (
         <div
           className={`bg-bg-tertiary absolute inset-0 flex flex-col items-end gap-2 p-3 ${
             creditAt === "top" ? "justify-start" : "justify-end"
           }`}
         >
-          {status === "failed" ? (
-            <p role="status" className="text-text-secondary text-sm">
-              {MAP_FAILED_MESSAGE}
-            </p>
-          ) : null}
           <MapCredit />
         </div>
       )}

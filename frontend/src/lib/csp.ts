@@ -52,8 +52,10 @@ export function contentSecurityPolicy({ nonce, dev = false, connectSrc = [] }: P
     "script-src": ["'self'", ...scripts, ...(dev ? ["'unsafe-eval'"] : [])],
     // React and Next.js set inline styles; style injection can't run code.
     "style-src": ["'self'", "'unsafe-inline'"],
-    // The map draws tile images and raster tiles from blob: and data: URLs, and loads them from OpenFreeMap.
-    "img-src": ["'self'", "blob:", "data:", OPENFREEMAP_ORIGIN],
+    // The map fetches its tiles, rasters and sprites (connect-src) and draws them from blob: and data: URLs.
+    // The live run of 14 Dec 2026 loaded every OpenFreeMap resource as a fetch, so img-src needs no host
+    // (e2e/map.live.spec.ts fails on any violation if that changes).
+    "img-src": ["'self'", "blob:", "data:"],
     "font-src": ["'self'"],
     "connect-src": ["'self'", ...connectSrc, OPENFREEMAP_ORIGIN],
     // MapLibre's worker runs from this site's own files (setWorkerUrl), never from blob: or another host.

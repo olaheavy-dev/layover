@@ -21,7 +21,9 @@ export const MAP_LOAD_TIMEOUT_MS = 10_000;
 
 // From this width the welcome map can be dragged and zoomed; below it the map is fixed and only
 // decorative (owner, 14 Dec 2026: "Draggable on desktop"). It is the layout's `trip` breakpoint.
-export const WIDE_MAP_MIN_WIDTH_PX = 1280;
+export const WIDE_MAP_MIN_WIDTH = "80rem";
+// The same width as a media query, for code; the CSS uses the `trip:` variant (--breakpoint-trip: 80rem in globals.css).
+export const WIDE_MAP_QUERY = `(min-width: ${WIDE_MAP_MIN_WIDTH})`;
 
 // What the map says when it cannot be drawn.
 export const MAP_FAILED_MESSAGE = "The map could not load.";

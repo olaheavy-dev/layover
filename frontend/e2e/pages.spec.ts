@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 
@@ -61,10 +62,11 @@ for (const path of PAGES) {
     // the repository's 1 MB file limit, so it is shot one section at a time (below).
     if (path === "/dev/widgets") return;
     // Compared only in Playwright's Linux image (see playwright.config.ts).
-    // The map's drawing differs between runs (tiles load at their own pace), so its canvas is masked.
+    // The map's drawing differs between runs (tiles load at their own pace), so only its canvas is hidden
+    // (screenshot.css); the card, the scrim and the credit stay in the picture.
     await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
       fullPage: true,
-      mask: [page.locator(".maplibregl-canvas")],
+      stylePath: join(__dirname, "screenshot.css"),
     });
   });
 }

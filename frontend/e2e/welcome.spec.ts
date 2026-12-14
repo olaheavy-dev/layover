@@ -97,7 +97,7 @@ test.describe("the welcome page", () => {
     const credit = page.locator(".maplibregl-ctrl-attrib");
     await expect(credit).toBeVisible();
     const [cardBox, creditBox] = await Promise.all([
-      page.locator("section[aria-label='Trip map'] .font-display").boundingBox(),
+      page.locator("[data-map-card]").boundingBox(),
       credit.boundingBox(),
     ]);
     expect(cardBox).not.toBeNull();
@@ -108,6 +108,23 @@ test.describe("the welcome page", () => {
       cardBox!.y < creditBox!.y + creditBox!.height &&
       cardBox!.y + cardBox!.height > creditBox!.y;
     expect(overlap).toBe(false);
+    // And at each corner of the credit, the element on top belongs to the credit.
+    const corners = await credit.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      // The credit is a pill, so the points sit inside its rounded ends.
+      const insetX = 16;
+      const insetY = 4;
+      return [
+        [box.left + insetX, box.top + insetY],
+        [box.right - insetX, box.top + insetY],
+        [box.left + insetX, box.bottom - insetY],
+        [box.right - insetX, box.bottom - insetY],
+      ].map(([x, y]) => {
+        const top = document.elementFromPoint(x!, y!);
+        return top !== null && element.contains(top);
+      });
+    });
+    expect(corners).toEqual([true, true, true, true]);
   });
 
   test("reduced motion turns off every transition and the card's rise", async ({

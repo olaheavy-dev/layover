@@ -17,6 +17,13 @@ describe("Composer", () => {
     expect(box()).toHaveAttribute("maxlength", String(MAX_MESSAGE_LENGTH));
   });
 
+  it("shows the focus ring token on the card while the box has focus", () => {
+    // The text area has no outline of its own, so the card carries the focus cue (WCAG 2.4.7).
+    render(<Composer onSend={vi.fn()} busy={false} />);
+    expect(box().closest("form")).toHaveClass("focus-within:shadow-(--shadow-focus)");
+    expect(box()).toHaveClass("outline-none");
+  });
+
   it("Enter sends the trimmed text and clears the box", () => {
     const onSend = vi.fn();
     render(<Composer onSend={onSend} busy={false} />);

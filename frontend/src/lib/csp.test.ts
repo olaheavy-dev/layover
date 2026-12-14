@@ -29,12 +29,8 @@ describe("the Content Security Policy", () => {
     const policy = directives(contentSecurityPolicy({}));
     expect(OPENFREEMAP_ORIGIN).toBe("https://tiles.openfreemap.org");
     expect(policy["connect-src"]).toEqual(["'self'", "https://tiles.openfreemap.org"]);
-    expect(policy["img-src"]).toEqual([
-      "'self'",
-      "blob:",
-      "data:",
-      "https://tiles.openfreemap.org",
-    ]);
+    // The map loads its images by fetch, so img-src needs no OpenFreeMap host (map.live.spec.ts).
+    expect(policy["img-src"]).toEqual(["'self'", "blob:", "data:"]);
     expect(policy["worker-src"]).toEqual(["'self'"]);
     expect(policy["script-src"]).toEqual(["'self'", "'unsafe-inline'"]);
   });

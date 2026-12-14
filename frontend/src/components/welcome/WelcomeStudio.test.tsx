@@ -10,6 +10,20 @@ vi.mock("@/components/map/WelcomeMap", () => ({
 }));
 
 describe("WelcomeStudio", () => {
+  it("asks for the same 80rem width as the layout's CSS breakpoint, and draws the frame map from it", () => {
+    const matchMedia = vi.fn((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal("matchMedia", matchMedia);
+    render(<WelcomeStudio />);
+    expect(matchMedia).toHaveBeenCalledWith("(min-width: 80rem)");
+    expect(screen.getByTestId("map-frame")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("has one h1, the composer, the caption and four prompts", () => {
     render(<WelcomeStudio />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

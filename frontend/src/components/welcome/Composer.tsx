@@ -62,7 +62,7 @@ export function Composer({
         event.preventDefault();
         send();
       }}
-      className="bg-bg-secondary border-border-primary flex flex-col gap-2 rounded-3xl border p-3 shadow-(--shadow-composer) transition-shadow duration-(--duration-composer) ease-(--easing-studio) focus-within:shadow-(--shadow-composer-focus)"
+      className="bg-bg-secondary border-border-primary flex flex-col gap-2 rounded-3xl border p-3 shadow-(--shadow-composer) transition-shadow duration-(--duration-composer) ease-(--easing-studio) focus-within:shadow-(--shadow-focus)"
     >
       <label htmlFor="chat-message" className="sr-only">
         Message to Layover

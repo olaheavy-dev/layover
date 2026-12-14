@@ -4,8 +4,9 @@ import path from "node:path";
 
 // The Playwright `test` and `expect` every spec imports, so no test reaches the real OpenFreeMap
 // (live services stay out of the merge check, AGENTS.md). The Liberty style is answered with a
-// style that has only Liberty's own background colour (#f8f4f0, from the style fetched on
-// 13 Dec 2026); every other request to the map's host is aborted. A test of the real style is
+// small test style: Liberty's own background colour (#f8f4f0, from the style fetched on 13 Dec 2026)
+// and an empty source that carries OpenFreeMap's credit text, so the credit is drawn without the
+// network (register, 14 Dec 2026, "Page 1 PR 1, agent's calls"). Every other request to the map's host is aborted. A test of the real style is
 // tagged @live and runs only with PW_LIVE=1 (map.live.spec.ts), and uses `base` from Playwright.
 const STYLE_FIXTURE = readFileSync(path.join(__dirname, "fixtures", "map-style.json"), "utf8");
 

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "rea
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { WIDE_MAP_MIN_WIDTH_PX } from "@/components/map/mapConfig";
+import { WIDE_MAP_QUERY } from "@/components/map/mapConfig";
 import { TripMapCard } from "@/components/map/TripMapCard";
 import { WelcomeMap } from "@/components/map/WelcomeMap";
 import { EXAMPLE_PROMPTS, type ExamplePrompt } from "@/lib/chat/examples";
@@ -25,16 +25,14 @@ const STICK_TO_BOTTOM_PX = 80;
 // the first render say "no" (the phone and tablet layout), and the browser corrects it at once.
 function subscribeWide(onChange: () => void) {
   if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(`(min-width: ${WIDE_MAP_MIN_WIDTH_PX}px)`);
+  const query = window.matchMedia(WIDE_MAP_QUERY);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
 function useIsWide() {
   return useSyncExternalStore(
     subscribeWide,
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(`(min-width: ${WIDE_MAP_MIN_WIDTH_PX}px)`).matches,
+    () => typeof window.matchMedia === "function" && window.matchMedia(WIDE_MAP_QUERY).matches,
     () => false,
   );
 }
@@ -179,7 +177,10 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
         <div className="border-border-primary trip:h-full relative h-80 overflow-hidden rounded-(--border-radius-map) border">
           <WelcomeMap variant={wide ? "frame" : "preview"} className="size-full" />
           {wide ? (
-            <div className="absolute bottom-[calc(var(--target-min)+1.5rem)] left-4 max-w-[calc(100%-2rem)]">
+            <div
+              data-map-card
+              className="absolute bottom-[calc(var(--target-min)+1.5rem)] left-4 max-w-[calc(100%-2rem)]"
+            >
               <TripMapCard variant="frame" />
             </div>
           ) : (

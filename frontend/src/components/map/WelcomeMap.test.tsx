@@ -154,6 +154,16 @@ describe("WelcomeMap", () => {
     expect(map.removed).toBe(true);
   });
 
+  it("keeps one status region from the start, empty until the map fails", async () => {
+    render(<WelcomeMap variant="frame" />);
+    const map = await mapOf();
+    const region = screen.getByRole("status");
+    expect(region).toBeEmptyDOMElement();
+    act(() => map.emit("error", { error: new Error("blocked") }));
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region).toHaveTextContent("The map could not load.");
+  });
+
   it("ignores a tile error once the map has loaded", async () => {
     render(<WelcomeMap variant="frame" />);
     const map = await mapOf();
