@@ -98,6 +98,32 @@ test.describe("the sample trip", () => {
     expect(clipped).toBe(false);
   });
 
+  test("a long trip name stays within 390 px", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the header's two-line name is for a phone");
+    await page.goto("/trip/sample-lisbon");
+    // No real run names a trip yet, so the long name is put in the heading here.
+    const name = page.getByRole("heading", { level: 1 });
+    await name.evaluate((el) => {
+      el.textContent = "A weekend in Newcastle upon Tyne, March";
+    });
+    const { scroll, inner } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(inner);
+    for (const control of [
+      page.getByRole("button", { name: "Share trip" }),
+      page.getByRole("link", { name: "New trip" }),
+    ]) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    // Both buttons stay on screen, to the right of the name.
+    const share = await page.getByRole("button", { name: "Share trip" }).boundingBox();
+    expect(share!.x + share!.width).toBeLessThanOrEqual(inner);
+  });
+
   test("/s/sample-lisbon is a read-only copy with the as-of header", async ({ page }) => {
     const response = await page.goto("/s/sample-lisbon");
     expect(response?.status()).toBe(200);
