@@ -582,9 +582,7 @@ def test_city_of_london_is_never_london_canada() -> None:
 
 
 def test_newcastle_with_south_africa_finds_nothing_a_known_trade_off() -> None:
-    # The UK alias rule took "Newcastle" off Newcastle Local Municipality (Q1983450, South Africa), so a
-    # traveller who names that country gets no place. Noticed in the #308 review: the rule could apply only
-    # when no country is given.
-    assert build_query([PlaceAsk(name="Newcastle", country="South Africa")], "food") == NotSearchable(
-        reason="no_place"
-    )
+    # The UK alias rule took "Newcastle" off Q1983450 (South Africa), so a traveller who
+    # names that country gets no place. Noticed in the #308 review (#358).
+    ask = PlaceAsk(name="Newcastle", country="South Africa")
+    assert build_query([ask], "food") == NotSearchable(reason="no_place")
