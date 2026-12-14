@@ -3,7 +3,8 @@
 # machine's own python3, which may be older (3.11 on the agent sandbox, 3.12 in CI) (#173).
 # --no-project: the tools use the standard library only, so no project environment is needed.
 # Run make from the repository root, as for every target: from backend/, uv would pick up its .venv.
-PINNED_PYTHON := $(strip $(file <.python-version))
+# $(shell cat), not $(file <...): $(file) needs GNU Make 4, and macOS ships GNU Make 3.81 (#338).
+PINNED_PYTHON := $(strip $(shell cat .python-version 2>/dev/null))
 ifeq ($(PINNED_PYTHON),)
 $(error .python-version is missing or empty: it pins the Python that runs tools/)
 endif
