@@ -190,7 +190,9 @@ Owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features
 
 ```python
 class ExplorePlace(BaseModel):          # from backend/src/app/data/places.json
-    qid: str; name: str; country: str; slug: str; position: GeoPoint
+    qid: str; name: str; country: str; slug: str; position: GeoPoint | None
+    # None for the 1,772 places.json entries with no position (counted 14 Dec 2026, e.g.
+    # Dibër Municipality Q13037427, Akrotiri and Dhekelia Q37362). Never 0, 0.
 
 class Sight(Part):
     osm_id: str; name: str
@@ -221,7 +223,8 @@ Files: `docs/references/data-sources.md` (Overpass row widened to sights, Wikivo
 **Endpoints:**
 - `GET /v1/places?q={text}`: at most 8 `ExplorePlace`, name or alias prefix, case and accents folded (the chat's place normaliser reused); `q` under 2 characters gives `[]`.
 - `GET /v1/explore/{slug}?from=&to=`: `200 ExploreResult` whenever the place resolves, even when every source fails (each section says so); `404` unknown slug; `409` with `{"choices": [ExplorePlace]}` for a shared name ("Which country is {name} in?", register 13 Dec 2026); `422` when `to < from` or the range is over 31 days (agent's call). Dates per Q5.
-- `slug`: lower-case ASCII of the name (`unicodedata` folding, standard library), with `-{country}` only for names shared across countries; unique by a test over the whole place list.
+- `slug`: lower-case ASCII of the name (`unicodedata` folding, standard library). A name shared across countries adds `-{country}`. A slug still shared after that within one country (11 pairs on 14 Dec 2026, for example Lohne Q539693 and Löhne Q14863 in Germany, Aracoiaba and Araçoiaba in Brazil) adds `-{qid}` in lower case to every member of the group, so the slug stays stable when the list is refreshed. Unique by a test over the whole place list.
+- **A place with no position** (`position` None) still resolves: the endpoint answers `200` with the place, and every section that needs coordinates (dining, sights, events) is in its `error` state with an Unavailable label and the reason "Layover has no map position for this place" (new wording, for the owner's copy review). No Overpass, Wikivoyage or Ticketmaster call is made. The page shows the country view on the map and no pins. Never an empty list, never 0.
 
 **Sources:** dining is #304's `dining.py` unchanged. Sights: the #304 Overpass client with a second query (`tourism=attraction|museum|gallery|viewpoint`, `historic=castle|monument`, nearest 20), plus Wikivoyage "See" listings from the guide Layover already reads (decision 0008), matched **only** by Wikidata id, never by name. Caching: a `source_cache` table (Alembic migration), keyed by source, place and dates, 24 hours, so a repeat visit shows "Cached, {age}"; a daily cap on uncached Overpass calls well inside the Overpass row's limits (the figure quoted from `data-sources.md` in the code comment), beyond which the section is Unavailable. #66 (public route rate limits) gets a comment.
 
@@ -230,7 +233,8 @@ Files: `docs/references/data-sources.md` (Overpass row widened to sights, Wikivo
 | Criterion | Test |
 |---|---|
 | Contracts validate; samples validate; export is current | `test_explore.py`, "summary needs its source", "events price min is never above max", "filled sights need an OpenStreetMap label"; `test_samples.py`, "explore samples validate"; `make check` export check |
-| Every slug in the place list is unique; shared names get a country | `tests/explore/test_slugs.py::test_slugs_are_unique`, `::test_shared_names_carry_the_country` |
+| Every slug in the place list is unique; shared names get a country; same-country collisions get the Wikidata ID | `tests/explore/test_slugs.py::test_slugs_are_unique`, `::test_shared_names_carry_the_country`, `::test_lohne_and_loehne_get_their_wikidata_ids` |
+| A place with no position resolves; its coordinate sections are Unavailable with the reason; no outside call is made | `tests/explore/test_contract.py::test_a_place_may_have_no_position`; `tests/api/test_explore.py::test_a_place_with_no_position_makes_no_calls` (uses Akrotiri and Dhekelia, Q37362) |
 | Place search: prefix, accents, at most 8, short query empty | `tests/api/test_places.py` (four tests) |
 | Unknown slug 404; shared name lists choices; bad range 422 | `tests/api/test_explore.py::test_unknown_place_is_404`, `::test_a_shared_name_offers_choices`, `::test_a_reversed_or_long_range_is_422` |
 | Sights read from the recorded Lisbon and York answers; missing tags are None | `tests/sources/test_osm_sights.py::test_reads_sights_from_the_recording`, `::test_missing_tags_are_none` |
