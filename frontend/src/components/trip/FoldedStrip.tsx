@@ -43,7 +43,7 @@ export function FoldedStrip({
             aria-controls={bodyId}
             aria-describedby={summaryId}
             onClick={() => setOpen((value) => !value)}
-            className="font-display text-lg font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+            className="font-display min-h-11 min-w-11 text-lg font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
           >
             {label}
           </button>

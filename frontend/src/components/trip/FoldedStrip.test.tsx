@@ -91,4 +91,13 @@ describe("FoldedStrip", () => {
     expect(title).toBeInTheDocument();
     expect(title.closest("[hidden], .\\[\\&_\\[data-widget-title\\]\\]\\:sr-only")).not.toBeNull();
   });
+
+  it("its button is a 44 px target on its own, not only through the stretched row", () => {
+    render(
+      <FoldedStrip id="brief" label="Brief" summary="x" action="Edit">
+        <p>w</p>
+      </FoldedStrip>,
+    );
+    expect(screen.getByRole("button").className).toMatch(/min-h-11.*min-w-11|min-w-11.*min-h-11/);
+  });
 });
