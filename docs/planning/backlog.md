@@ -33,6 +33,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 189 | #362 | `make record-overpass` runs every Overpass live test (`-k overpass`): P6a's recordings must match it | Build 3 | `noticed` while building #304 |
 | 191 | #366 | Explore's place index adds about 109 MB at start-up, beside the chat's own index | Build 3 | `noticed` while building P6a |
 | 192 | #367 | Explore needs the database: with none, the routes fail instead of showing Unavailable | Build 3 | `noticed` while building P6a |
+| 190 | #365 | Small tap targets inside the trip panel's widgets: source links, Stay, brief chips (left by G2b: its files, `WidgetParts.tsx` and `SourceLabel.tsx`, are not G2b's) | Build 3 | `noticed` in the G2a visual review (#93) |
+| 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 open (refs it), PR 3 closes it |
 | 174 | #302 | Page 2 redesign: the working trip (closed by G2d; scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
 | 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1 |
@@ -86,8 +88,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
-| 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a and G2b |
-| 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register); batch H, slot 1: batch G's G2a |
+| 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a (merged as #368; refs it) and G2b (PR open (`feat/g2b-panel-sheet`); closes it) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 131 | #241 | Map marks: the flight arc and plane, Compare arcs, numbered day routes, "Not on the map" lines | Build 3 | Batch H, slot 1: batch G's G2d |
 | 132 | #242 | Fact rows: restyle the fact widgets as rows in the trip panel | Build 3 | Batch H, slot 1: batch G's G2c |

@@ -1,0 +1,217 @@
+import AxeBuilder from "@axe-core/playwright";
+
+import { expect, LIBERTY_STYLE_URL, test } from "./fixtures";
+
+// The trip page's frame (Page 2 review, G2a): the chat column, the live map and the floating
+// panel from 1280 px; the header, the Chat | Trip switcher and the map above the panel's content
+// below it. Tiles are answered by the fixture style (e2e/fixtures.ts), never the real service.
+
+const TRIP = "/trip/sample-lisbon";
+
+test.describe("the trip layout", () => {
+  test("the trip layout switches at 1280 px", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(TRIP);
+    await expect(page.getByRole("tablist")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Hide trip details" })).toBeVisible();
+    await expect(page.getByLabel("Message to Layover")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+
+    await page.setViewportSize({ width: 1279, height: 900 });
+    await expect(page.getByRole("tablist")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hide trip details" })).toBeHidden();
+    // The Trip tab is open: the panel's content is below the map, and the chat is on the other tab.
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Message to Layover")).toBeHidden();
+  });
+
+  test("close and reopen the trip panel with the keyboard", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the floating panel is for 1280 px and wider");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TRIP);
+    const close = page.getByRole("button", { name: "Hide trip details" });
+    await close.focus();
+    await page.keyboard.press("Enter");
+    const open = page.getByRole("button", { name: "Open your trip" });
+    await expect(open).toBeFocused();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(close).toBeFocused();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+  });
+
+  test("reduced motion snaps the sheet", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(TRIP);
+    const sheet = page.locator("[data-panel-body]");
+    // The sheet's duration token is 0ms under reduced motion, so its height does not animate.
+    await expect(sheet).toHaveCSS("transition-duration", "0s");
+    await page.getByRole("button", { name: "Show less" }).click();
+    await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", "peek");
+    // 6.5 rem at 16 px is 104 px, at once.
+    expect(Math.round((await sheet.boundingBox())?.height ?? 0)).toBe(104);
+  });
+
+  test("the sheet's heights change by buttons, and focus stays on a button that is still there", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    const frame = page.locator("[data-sheet-frame]");
+    await expect(frame).toHaveAttribute("data-sheet", "half");
+    await page.getByRole("button", { name: "Show less" }).click();
+    await expect(frame).toHaveAttribute("data-sheet", "peek");
+    await expect(page.getByText("8 facts ready · Tap to view details")).toBeVisible();
+    await page.getByRole("button", { name: "Open your trip" }).last().click();
+    await expect(frame).toHaveAttribute("data-sheet", "half");
+    await expect(page.getByRole("button", { name: "Show less" })).toBeFocused();
+  });
+
+  test("the map falls back when the style is refused", async ({ page }) => {
+    // Registered after the fixture's route, so it answers first.
+    await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TRIP);
+    await expect(page.getByText("The map could not load.")).toBeVisible();
+    // The credit stays, the places are still listed, and the panel still works.
+    await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Places from your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+  });
+
+  test("the fallback credit and failure message stay above the phone sheet", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
+    await page.goto(TRIP);
+    const message = page.getByText("The map could not load.");
+    await expect(message).toBeVisible();
+    for (const height of ["half", "peek"]) {
+      if (height === "peek") await page.getByRole("button", { name: "Show less" }).click();
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // Both finish moving with the sheet (250 ms); then the topmost element at their centres
+      // is theirs, never the sheet's.
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const covered = (element: Element | null) => {
+              if (!element) return true;
+              const box = element.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              return !hit || hit.closest("[data-panel-body]") !== null || !element.contains(hit);
+            };
+            const failure = document.querySelector("[data-map-failure]");
+            const credit = document.querySelector("[data-map-fallback] a");
+            return { failure: covered(failure), credit: covered(credit) };
+          }),
+        )
+        .toEqual({ failure: false, credit: false });
+    }
+  });
+
+  test("the map draws with the pins of the sample trip", async ({ page, isMobile }) => {
+    test.skip(isMobile, "checked at desktop width; the phone map is checked by the layout tests");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TRIP);
+    await expect(page.locator(".maplibregl-canvas")).toBeVisible();
+    await expect(page.locator("[data-pin]")).toHaveCount(2);
+    await expect(page.locator("[data-pin][aria-hidden='true']")).toHaveCount(2);
+  });
+
+  for (const { width, height, gutter } of [
+    { width: 1440, height: 900, gutter: 20 },
+    { width: 768, height: 1024, gutter: 24 },
+    { width: 390, height: 844, gutter: 16 },
+  ]) {
+    test(`fits at ${width} with a ${gutter} px gutter`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(TRIP);
+      await page.waitForLoadState("networkidle");
+      const { scroll, inner } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        inner: window.innerWidth,
+      }));
+      expect(scroll).toBeLessThanOrEqual(inner);
+      // The chat column's side padding is the gutter (it is on every width, whichever tab shows).
+      // (A hidden tab panel is not found by role, so it is found by its label.)
+      const padding = await page
+        .locator('[aria-label="Chat messages"]')
+        .evaluate((element) => getComputedStyle(element).paddingInlineStart);
+      expect(padding).toBe(`${gutter}px`);
+    });
+
+    test(`every control is at least 44 × 44 px at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(TRIP);
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator(".maplibregl-ctrl-attrib a").first()).toBeVisible();
+      // Every control of the frame, icon-only ones too (named by aria-label), is measured. Links
+      // inside the widget cards and the conversation's replies are the widgets' own (#365); the
+      // panel's own controls are measured here.
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll("a, button, textarea")]
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return (
+              box.width > 0 &&
+              box.height > 0 &&
+              style.visibility !== "hidden" &&
+              !element.closest("[data-widget], [role='log']")
+            );
+          })
+          .map((element) => {
+            const box = element.getBoundingClientRect();
+            const name =
+              element.getAttribute("aria-label") ??
+              (element.textContent?.trim().slice(0, 30) || "");
+            return {
+              what: `${element.tagName.toLowerCase()} ${name}`,
+              width: Math.round(box.width),
+              height: Math.round(box.height),
+            };
+          })
+          .filter(({ width: w, height: h }) => w < 44 || h < 44),
+      );
+      expect(small).toEqual([]);
+    });
+  }
+
+  test("no content sits outside a landmark, at every width", async ({ page }) => {
+    // axe's "region" rule is a best practice, not a WCAG level, so the page checks run no tag for
+    // it; this one runs it on the trip page (the phone tabs sit in a navigation landmark).
+    for (const width of [390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(TRIP);
+      await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+      const { violations } = await new AxeBuilder({ page })
+        .options({ runOnly: ["region"] })
+        .analyze();
+      expect(
+        violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })),
+      ).toEqual([]);
+    }
+  });
+
+  test("the sample label shows once at each width, and on the Chat tab", async ({ page }) => {
+    const label = page.getByText("Sample trip", { exact: true });
+    const visible = async () => {
+      let n = 0;
+      for (const one of await label.all()) if (await one.isVisible()) n += 1;
+      return n;
+    };
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(TRIP);
+    expect(await visible()).toBe(1);
+    await page.getByRole("tab", { name: /^Chat/ }).click();
+    await expect(page.getByLabel("Message to Layover")).toBeVisible();
+    await expect(label.first()).toBeVisible();
+    expect(await visible()).toBe(1);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(await visible()).toBe(1);
+  });
+});

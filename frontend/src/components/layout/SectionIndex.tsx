@@ -38,7 +38,7 @@ export function SectionIndex({
               <a
                 href={`#${id}`}
                 aria-current={isCurrent ? "true" : undefined}
-                className={`inline-flex min-h-11 items-center px-2 text-sm ${
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-sm ${
                   isCurrent ? "text-text-primary font-bold underline" : "text-text-link"
                 }`}
               >

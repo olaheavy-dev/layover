@@ -39,4 +39,12 @@ describe("SectionIndex", () => {
     const { container } = render(<SectionIndex sections={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("gives every link a 44 px target, the short ones too", () => {
+    render(<SectionIndex sections={["brief", "stay"]} />);
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.className).toMatch(/min-h-11/);
+      expect(link.className).toMatch(/min-w-11/);
+    }
+  });
 });

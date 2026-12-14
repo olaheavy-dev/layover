@@ -7,7 +7,8 @@ import { WidgetFrame } from "./WidgetFrame";
 type Intro = components["schemas"]["PlaceIntro"];
 
 // A short introduction from Wikivoyage, or from Wikipedia as the fallback, in the contract's own
-// words. The contract carries no photo, so none is shown.
+// words. The trip panel draws the intro as the place hero instead (PlaceHero); this card stays
+// for the gallery and the shared trip, and it draws no photo.
 export function PlaceIntro({ widget }: { widget: Intro }) {
   const paragraphs = widget.paragraphs ?? [];
   let body: React.ReactNode = null;

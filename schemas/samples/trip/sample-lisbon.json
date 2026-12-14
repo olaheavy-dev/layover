@@ -769,11 +769,42 @@
         "Alfama is one of its old quarters, above the river."
       ],
       "intro_source": "wikivoyage",
+      "photo": {
+        "url": "/samples/lisbon.jpg",
+        "alt": "Red roofs of Alfama, Lisbon, with the river Tagus beyond",
+        "credit": "João Reguengos",
+        "credit_url": "https://unsplash.com/@yey_eye",
+        "licence": "Unsplash Licence",
+        "licence_url": "https://unsplash.com/license"
+      },
       "sources": [
         {
           "status": "cached",
           "source": "Wikivoyage, Lisbon",
           "captured_at": "2026-11-14T09:00:00Z"
+        }
+      ]
+    },
+    {
+      "kind": "map",
+      "state": "filled",
+      "centre": {
+        "name": "Lisbon centre",
+        "lat": 38.708,
+        "lon": -9.139,
+        "url": "https://www.openstreetmap.org/"
+      },
+      "hotel": {
+        "name": "Sample Hotel Alfama",
+        "lat": 38.71177,
+        "lon": -9.12838,
+        "url": "https://www.openstreetmap.org/"
+      },
+      "sources": [
+        {
+          "status": "live",
+          "source": "Sample",
+          "captured_at": "2026-11-18T09:00:00Z"
         }
       ]
     }

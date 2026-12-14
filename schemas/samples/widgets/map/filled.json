@@ -3,14 +3,14 @@
   "state": "filled",
   "centre": {
     "name": "Lisbon centre",
-    "lat": 38.7,
-    "lon": -9.1,
+    "lat": 38.708,
+    "lon": -9.139,
     "url": "https://www.openstreetmap.org/"
   },
   "hotel": {
     "name": "Sample Hotel Alfama",
-    "lat": 38.71,
-    "lon": -9.09,
+    "lat": 38.71177,
+    "lon": -9.12838,
     "url": "https://www.openstreetmap.org/"
   },
   "sources": [

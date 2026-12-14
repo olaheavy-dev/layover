@@ -10,14 +10,14 @@ test.describe("the sample trip", () => {
     const response = await page.goto("/trip/sample-lisbon");
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lisbon, May");
-    await expect(page.getByText("Sample trip").first()).toBeVisible();
+    await expect(page.getByText("Sample trip").locator("visible=true").first()).toBeVisible();
   });
 
   test("/trip/sample-lisbon opens the Trip tab on a phone", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the tabs are for phones and tablets");
     await page.goto("/trip/sample-lisbon");
     await expect(page.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Lisbon" })).toBeVisible();
   });
 
@@ -28,7 +28,9 @@ test.describe("the sample trip", () => {
       const current = index.locator('a[aria-current="true"]');
       await expect(current).toHaveCount(1);
       await expect(current).toHaveText("Brief");
-      await page.evaluate(() => document.getElementById("days")?.scrollIntoView());
+      await page.evaluate(() => {
+        document.getElementById("days")?.scrollIntoView();
+      });
       await expect(current).toHaveText("Days");
       await expect(index.locator('a[aria-current="true"]')).toHaveCount(1);
     });
@@ -89,19 +91,105 @@ test.describe("the sample trip", () => {
     });
   }
 
+  test("the phone sheet at 390 px keeps the map credit visible", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto("/trip/sample-lisbon");
+    const credit = page.locator(".maplibregl-ctrl-attrib").first();
+    await expect(credit).toBeVisible();
+    const sheet = page.locator("[data-sheet]").first();
+    const more = page.getByRole("button", { name: "Show more" });
+    const less = page.getByRole("button", { name: "Show less" });
+    // Peek, half and full each leave the credit just above the sheet's top edge, never under it.
+    for (const [action, height] of [
+      [less, "peek"],
+      [more, "half"],
+      [more, "full"],
+    ] as const) {
+      await action.click();
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // The sheet and the credit finish moving together (250 ms).
+      await expect
+        .poll(async () => {
+          const sheetBox = await page.locator("[data-panel-body]").boundingBox();
+          const creditBox = await credit.boundingBox();
+          return creditBox && sheetBox ? creditBox.y + creditBox.height <= sheetBox.y + 1 : false;
+        })
+        .toBe(true);
+      await expect(credit).toBeInViewport();
+    }
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+  });
+
+  test("dragging the phone sheet keeps the map credit above it, mid-drag", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto("/trip/sample-lisbon");
+    const credit = page.locator(".maplibregl-ctrl-attrib").first();
+    await expect(credit).toBeVisible();
+    const handle = await page.locator("[data-sheet-handle]").boundingBox();
+    if (!handle) throw new Error("no handle");
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // Up in steps, never releasing: at each one the credit is the topmost thing at its centre.
+    for (const up of [40, 80, 120, 160]) {
+      await page.mouse.move(x, y - up);
+      const covered = await page.evaluate(() => {
+        const element = document.querySelector(".maplibregl-ctrl-attrib");
+        if (!element) return true;
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !hit || !element.contains(hit) || hit.closest("[data-panel-body]") !== null;
+      });
+      expect(covered, `covered after dragging up ${up} px`).toBe(false);
+    }
+    await page.mouse.up();
+  });
+
   test("the trip name is not clipped on a phone", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the clipping shows on a phone");
     await page.goto("/trip/sample-lisbon");
+    // The h1 is for screen readers; the name a phone shows is the header's own copy of it.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lisbon, May");
     const clipped = await page
-      .getByRole("heading", { level: 1 })
+      .locator("[data-trip-name]")
       .evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
     expect(clipped).toBe(false);
+  });
+
+  test("a long trip name stays within 390 px", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the header's two-line name is for a phone");
+    await page.goto("/trip/sample-lisbon");
+    // No real run names a trip yet, so the long name is put in the heading here.
+    const name = page.locator("[data-trip-name]");
+    await name.evaluate((el) => {
+      el.textContent = "A weekend in Newcastle upon Tyne, March";
+    });
+    const { scroll, inner } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(inner);
+    for (const control of [
+      page.getByRole("button", { name: "Share trip" }),
+      page.getByRole("link", { name: "New trip" }),
+    ]) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    // Both buttons stay on screen, to the right of the name.
+    const share = await page.getByRole("button", { name: "Share trip" }).boundingBox();
+    expect(share!.x + share!.width).toBeLessThanOrEqual(inner);
   });
 
   test("/s/sample-lisbon is a read-only copy with the as-of header", async ({ page }) => {
     const response = await page.goto("/s/sample-lisbon");
     expect(response?.status()).toBe(200);
-    await expect(page.getByText("Sample trip").first()).toBeVisible();
+    await expect(page.getByText("Sample trip").locator("visible=true").first()).toBeVisible();
     await expect(page.getByText("Shared trip, as of 18 Nov 2026")).toBeVisible();
     await expect(page.getByRole("link", { name: "Plan your own trip" }).first()).toHaveAttribute(
       "href",
@@ -202,6 +290,11 @@ test.describe("the chat", () => {
     await log.getByRole("button", { name: "Confirm brief" }).click();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
+    // The trip panel follows the chat: it shows the same confirmed brief, with nothing left to press
+    // (it is on the Trip tab on a phone, so it is only attached there).
+    const panel = page.locator("#panel-trip");
+    await expect(panel.getByText("Confirmed by you")).toBeAttached();
+    await expect(panel.getByText("Waiting for your OK")).toHaveCount(0);
     await page.reload();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
     await expect(log.getByText("Earlier version")).toBeVisible();
@@ -229,6 +322,31 @@ test.describe("the chat", () => {
     await expect(log.getByText(/Retrieved \d{1,2} \w{3} \d{4}/).first()).toBeVisible();
     // The recorded search has results: one of them is a link, shown by its own host.
     await expect(log.locator('a[href*="celina-tours.com"]').first()).toBeVisible();
+  });
+
+  test("a finished web reply shows its trace row, which opens and has a 44 px target", async ({
+    page,
+  }) => {
+    // The scripted backend's only sourced reply is the web search, so the row counts "1 web
+    // search" (never a "check"; owner, 14 Dec 2026). The "n checks" wording is unit-tested.
+    await newTrip(page, WEB_QUESTION);
+    const log = conversation(page);
+    const row = log.getByRole("button", { name: /1 web search/ });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await row.focus();
+    // The focus ring is drawn by the global :focus-visible rule.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(row).toBeFocused();
+    expect(await row.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toContainText("Hide");
+    await expect(log.getByText(/From a web search, not checked by Layover/).first()).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    if (process.env.TRACE_SHOT) await page.screenshot({ path: process.env.TRACE_SHOT });
   });
 
   test("a retry after trip_created keeps one trip", async ({ page }) => {

@@ -2420,6 +2420,17 @@
           "title": "Paragraphs",
           "type": "array"
         },
+        "photo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlacePhoto"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "place": {
           "title": "Place",
           "type": "string"
@@ -2450,6 +2461,56 @@
         "place"
       ],
       "title": "PlaceIntro",
+      "type": "object"
+    },
+    "PlacePhoto": {
+      "additionalProperties": false,
+      "description": "A photo of the place with its credit and licence. Every field is required, so a photo never\nappears without who took it and the terms it is used under. `url` is a path on this site (the\nsample trip's photo is a file in the website's public folder).",
+      "properties": {
+        "alt": {
+          "minLength": 1,
+          "title": "Alt",
+          "type": "string"
+        },
+        "credit": {
+          "minLength": 1,
+          "title": "Credit",
+          "type": "string"
+        },
+        "credit_url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Credit Url",
+          "type": "string"
+        },
+        "licence": {
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "licence_url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Licence Url",
+          "type": "string"
+        },
+        "url": {
+          "pattern": "^/[^/\\\\]\\S*$",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "alt",
+        "credit",
+        "credit_url",
+        "licence",
+        "licence_url"
+      ],
+      "title": "PlacePhoto",
       "type": "object"
     },
     "PublicHolidays": {

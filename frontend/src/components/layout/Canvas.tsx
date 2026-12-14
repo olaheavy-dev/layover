@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+
+import { SectionReportContext } from "@/components/map/follow";
 
 import { ORDER, SectionIndex, type SectionId } from "./SectionIndex";
 
@@ -18,12 +20,19 @@ import { ORDER, SectionIndex, type SectionId } from "./SectionIndex";
 // wrapper and pushes the top bar off screen), marks that section, and keeps it marked until the
 // traveller scrolls away.
 // Docs: https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API
+// Sections scroll into view with this much space above them (`scroll-mt-16` in sections.tsx, 4rem
+// at 16 px). The band must end below it, or a section scrolled to its own top lands on the band's
+// edge, where a fraction of a pixel decides whether it counts (short canvases, such as the phone
+// map's panel, have a band no thicker than its minimum).
+export const SECTION_SCROLL_MARGIN_PX = 64;
+const BAND_SLACK_PX = 8;
+
 // The reading band as an IntersectionObserver rootMargin, in pixels. It runs from just under the
-// sticky index (48 px) to 10% of the canvas height, and is never thinner than 16 px. The margin is
+// sticky index (48 px) to 10% of the canvas height, and is never thinner than 24 px (the scroll margin below plus a little slack). The margin is
 // computed here because the spec resolves a percentage against the root's width, not its height
 // (https://w3c.github.io/IntersectionObserver/#dom-intersectionobserverinit-rootmargin).
 export function readingBand(height: number): string {
-  const end = Math.max(height * 0.1, 48 + 16);
+  const end = Math.max(height * 0.1, SECTION_SCROLL_MARGIN_PX + BAND_SLACK_PX);
   const bottom = Math.max(Math.round(height - end), 0);
   return `-48px 0px ${bottom === 0 ? "0px" : `-${bottom}px`} 0px`;
 }
@@ -44,6 +53,7 @@ export function Canvas({
   const [atEnd, setAtEnd] = useState(false);
   const [pinned, setPinned] = useState<SectionId | null>(null);
   const pinnedTop = useRef(0);
+  const report = useContext(SectionReportContext);
   // The sections as the index lists them, in journey order.
   const shown = ORDER.filter((id) => sections.includes(id));
   const key = shown.join(",");
@@ -109,6 +119,13 @@ export function Canvas({
     return () => root.removeEventListener("scroll", onScroll);
   }, [key]);
 
+  // The map follows the section the traveller scrolls to; a click is reported as a choice, below.
+  useEffect(() => {
+    if (seen && pinned === null) report?.(seen, "scroll");
+    // Only a new section seen is a scroll: a click's pin being released is not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seen]);
+
   function onIndexClick(event: React.MouseEvent<HTMLElement>) {
     // Let the browser handle a modified or non-primary click (new tab, new window, download).
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -127,6 +144,7 @@ export function Canvas({
     root.scrollTo({ top });
     pinnedTop.current = root.scrollTop;
     setPinned(id);
+    report?.(id, "select");
     // The anchor jump would have moved focus to the section; do it here without scrolling again.
     root.querySelector<HTMLElement>(`#${id}-title`)?.focus({ preventScroll: true });
     history.replaceState(null, "", `#${id}`);

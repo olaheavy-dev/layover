@@ -2,13 +2,13 @@
 
 import { MapPin, Plane, ShieldAlert, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { WIDE_MAP_QUERY } from "@/components/map/mapConfig";
 import { TripMapCard } from "@/components/map/TripMapCard";
+import { useIsWide } from "@/components/map/useIsWide";
 import { WelcomeMap } from "@/components/map/WelcomeMap";
 import { EXAMPLE_PROMPTS, type ExamplePrompt } from "@/lib/chat/examples";
 import { tripPath } from "@/lib/links";
@@ -20,22 +20,6 @@ const ICONS = { sun: Sun, "map-pin": MapPin, "shield-alert": ShieldAlert, plane:
 // How close to the bottom (in pixels) the traveller must be for a new message to scroll the chat:
 // someone who scrolled up to reread is left where they are.
 const STICK_TO_BOTTOM_PX = 80;
-
-// Whether the screen is wide enough (1280 px) for the studio column beside the map. The server and
-// the first render say "no" (the phone and tablet layout), and the browser corrects it at once.
-function subscribeWide(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(WIDE_MAP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-function useIsWide() {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => typeof window.matchMedia === "function" && window.matchMedia(WIDE_MAP_QUERY).matches,
-    () => false,
-  );
-}
 
 // The welcome page (Page 1 review v2, "Studio & Map"): the studio column (the question, the message
 // box, the example prompts) beside a live map from 1280 px, and below it on a tablet or phone.

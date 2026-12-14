@@ -1322,3 +1322,49 @@ def test_unloadable_has_only_an_error_state() -> None:
         adapter.validate_python({**good, "sources": [{"status": "live", "source": "Layover"}]})
     with pytest.raises(ValidationError):
         adapter.validate_python({k: v for k, v in good.items() if k != "original_kind"})
+
+
+PHOTO = {
+    "url": "/samples/lisbon.jpg",
+    "alt": "Red roofs of Alfama and the river Tagus",
+    "credit": "João Reguengos",
+    "credit_url": "https://unsplash.com/@yey_eye",
+    "licence": "Unsplash Licence",
+    "licence_url": "https://unsplash.com/license",
+}
+
+
+def _intro(photo: object) -> dict[str, Any]:
+    return {**_payload("place_intro"), "photo": photo}
+
+
+def test_place_intro_photo_is_null_or_complete() -> None:
+    """A photo is either absent (null) or has every field: no photo without its credit and licence.
+
+    Expected failure before the change: `photo` is an extra field, so every case below is rejected.
+    """
+    adapter: TypeAdapter[Widget] = TypeAdapter(Widget)
+    assert adapter.validate_python(_intro(None)).photo is None  # type: ignore[union-attr]
+    assert adapter.validate_python(_intro(PHOTO)).photo.credit == "João Reguengos"  # type: ignore[union-attr]
+    assert adapter.validate_python(_payload("place_intro")).photo is None  # type: ignore[union-attr]
+    for field in PHOTO:
+        partial = {k: v for k, v in PHOTO.items() if k != field}
+        with pytest.raises(ValidationError):
+            adapter.validate_python(_intro(partial))
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_intro({**PHOTO, "alt": ""}))
+    with pytest.raises(ValidationError):
+        adapter.validate_python(_intro({**PHOTO, "licence_url": "javascript:alert(1)"}))
+
+
+def test_only_the_sample_trip_fills_photo() -> None:
+    """Only the filled intro, the sample trip's own, carries a photo (N1, 14 Dec 2026)."""
+    root = Path(__file__).resolve().parents[3] / "schemas" / "samples"
+    for path in sorted((root / "widgets" / "place_intro").glob("*.json")):
+        photo = json.loads(path.read_text("utf-8")).get("photo")
+        assert (photo is not None) == (path.stem == "filled"), path.name
+    trip = json.loads((root / "trip" / "sample-lisbon.json").read_text("utf-8"))
+    intros = [w for w in trip["place_widgets"] if w["kind"] == "place_intro"]
+    assert len(intros) == 1
+    assert intros[0]["photo"]["url"] == "/samples/lisbon.jpg"
+    assert intros[0]["photo"]["credit"] == "João Reguengos"

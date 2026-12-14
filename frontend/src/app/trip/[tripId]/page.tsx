@@ -3,8 +3,6 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { Canvas } from "@/components/layout/Canvas";
-import { TopBar } from "@/components/layout/TopBar";
-import { SampleBanner } from "@/components/layout/SampleBanner";
 import { sectionsOf } from "@/components/trip/sections";
 import { TripSections } from "@/components/trip/TripSections";
 import { Workspace } from "@/components/trip/Workspace";
@@ -44,28 +42,36 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
   const trip = await workingTrip(tripId);
   if (!trip) notFound();
   const name = tripNameOf(trip);
-  // A working trip: the chat, connected, with the messages so far. The canvas stays empty until
-  // the map-first trip layout (#166) puts the brief and the rest of the trip on it.
+  // A working trip: the chat, connected, with the messages so far, and the brief over the map. A
+  // trip with only a brief has no places, so the map shows the Europe view and the panel shows
+  // only Brief. The rest of the trip joining the panel as the chat builds it is #369.
   return (
     <Workspace
+      name={name}
+      sample={false}
+      mapTrip={{ place_widgets: [] }}
+      readyCount={0}
+      initialView="chat"
+      initialBrief={trip.brief}
       chat={{ tripId: trip.id, initialMessages: toChatMessages(trip.messages) }}
-      top={<TopBar tripName={name} nameAs="h1" />}
-      canvas={<Canvas />}
     />
   );
 }
 
 function samplePage(trip: Awaited<ReturnType<typeof getSampleTrip>>) {
-  const factsReady = trip.place_widgets.filter((widget) => widget.state === "filled").length;
+  // The map is not a fact: "8 ready" counts the facts the panel shows, so a map widget is left out.
+  const readyCount = trip.place_widgets.filter(
+    (widget) => widget.state === "filled" && widget.kind !== "map",
+  ).length;
   return (
     <TimeProvider now={SAMPLE_TODAY}>
       <Workspace
-        trip={{ name: trip.name, factsReady }}
-        top={
-          <TopBar tripName={trip.name} nameAs="h1">
-            <SampleBanner />
-          </TopBar>
-        }
+        name={trip.name}
+        sample
+        mapTrip={trip}
+        place={trip.chosen_place ?? undefined}
+        readyCount={readyCount}
+        initialView="trip"
         canvas={
           <Canvas sections={sectionsOf(trip)} place={trip.chosen_place ?? undefined}>
             <TripSections trip={trip} />
