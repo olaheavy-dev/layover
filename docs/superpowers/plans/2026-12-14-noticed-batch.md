@@ -138,6 +138,13 @@ Planned on 14 Dec 2026 from `main` at `11bb783`. Each ticket was checked against
 - "Newcastle" asks which country, and "Newcastle, UK" searches Newcastle upon Tyne: `::test_newcastle_asks_and_newcastle_uk_finds_newcastle_upon_tyne`.
 - "Westminster" asks which country, and "Westminster, England" searches the City of Westminster: `::test_westminster_asks_which_country`.
 - "City of London" searches London, United Kingdom, never Canada: `::test_city_of_london_is_never_london_canada`.
+- *(Added 14 Dec 2026, review of #308.)* A `mul` alias is read in its own column, and the query still reads English aliases as before: `tools/test_refresh_places.py::RecordedAliases::test_the_queries_read_mul_aliases_in_their_own_column`.
+- *(Added.)* A two-letter `mul` alias is ignored, a three-letter one is kept, and a bracketed suffix is stripped before measuring ("UK (country)" is dropped): `::test_a_two_letter_mul_alias_is_ignored_and_a_three_letter_one_is_kept`.
+- *(Added.)* A `mul` alias that repeats an English one is listed once: `::test_a_mul_alias_that_repeats_an_english_one_is_listed_once`.
+- *(Added.)* Hand-added aliases go through the Latin-script, comma, length and generic-word rules: `::test_a_row_with_a_too_short_or_generic_alias_is_dropped_by_the_rules`.
+- *(Added.)* The committed list equals the committed aliases reapplied, so the two stay in step: `::test_the_committed_list_equals_the_committed_aliases_reapplied`.
+- *(Added.)* A UK alias removes the same alias abroad, and the reapply mode applies the list and that rule: `::test_a_uk_alias_removes_the_same_alias_abroad` and `::test_the_reapply_mode_applies_the_list_and_the_uk_rule`.
+- *(Added.)* The known trade-off, "Newcastle" with South Africa finds no place (#358): `backend/tests/tools/test_search_query.py::test_newcastle_with_south_africa_finds_nothing_a_known_trade_off`.
 
 **Live run:** none planned *(corrected 14 Dec 2026, review of #308: one full refresh, because reading `mul` aliases needs a download)*. **Size:** M.
 

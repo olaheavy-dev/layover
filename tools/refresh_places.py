@@ -12,14 +12,14 @@ settlement (Q486972 and its subclasses) and island (Q23442) with a population (P
 or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality), and only when it has an
 English Wikipedia article (owner's choice, 6 Dec 2026, #210; countries and regions always stay). For the Crown
 Dependencies and Overseas Territories there is no population floor, but the article is still needed (#214). Each entry has
-Wikidata's English label as its name (or its "mul" label when it has no English one: Angola, Q916; owner's choice, 11 Dec 2026, #270), the English aliases a UK traveller could type (Latin script, at most 60
+Wikidata's English label as its name (or its "mul" label when it has no English one: Angola, Q916; owner's choice, 11 Dec 2026, #270), the English aliases and the "mul" (multiple languages) aliases of 3 or more folded letters that a UK traveller could type (Latin script, at most 60
 characters, no comma, no repeat of the name) and the name of its country; a long country label such as "Kingdom of
 the Netherlands" becomes its short name when Wikidata lists that as an alias. Jersey, Guernsey and the Isle of Man
 (CROWN_DEPENDENCIES, owner's choice, 5 Dec 2026) and the 14 British Overseas Territories (OVERSEAS_TERRITORIES,
 owner's choice, 6 Dec 2026) are added to the country set, so they are country entries and their own regions,
 settlements and islands are listed, although Wikidata gives them P17 = the United Kingdom. A country's English short
 name (P1813, for example "USA") is added to its aliases. Any alias that folds to fewer than 3 characters is dropped
-unless it is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226). The United Kingdom (Q145) follows the same rule as every other country (decision 0023, 13 Dec 2026): a
+unless it is an English alias that is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226); a "mul" alias has no such exception (#308, owner, 14 Dec 2026). The United Kingdom (Q145) follows the same rule as every other country (decision 0023, 13 Dec 2026): a
 country entry, its first-level regions (England, Scotland, Wales, Northern Ireland), and its cities, towns and islands
 of 15,000 people or more with an English Wikipedia article; an item Wikidata also reaches under another country (Saint Helier
 under Jersey, Suakin under Sudan) is listed only there. The tool never types a place or a position: the list is only
@@ -151,7 +151,7 @@ _POSITIONS_SELECT = (
 # English aliases come in ?aliases and "mul" (multiple languages) ones in ?mulAliases. Wikidata's bots move an English alias
 # that other languages share to "mul" (Newcastle, Q1425428, on 16 Nov 2025), so reading only English lost it (#308, owner,
 # 14 Dec 2026: "Read multi-language names"). A "mul" alias must fold to 3 letters or more (`_mul_aliases`): 92 two-letter
-# "mul" codes ("UK" on India) made new "which country?" clashes (owner, 14 Dec 2026: "Skip 2-letter, keep US by hand").
+# "mul" codes ("UK" for India's Uttarakhand and the United Kingdom) made new "which country?" clashes (owner, 14 Dec 2026: "Skip 2-letter, keep US by hand").
 _TAIL = (
     # An English label, else the "mul" (multiple languages) one: Wikidata is replacing English labels that equal the
     # "mul" label with it (Angola, Q916; owner's choice, 11 Dec 2026, #270). parse_results picks the English one first.
@@ -355,7 +355,8 @@ def _long_enough(alias: str) -> bool:
 def _mul_aliases(joined: str) -> str:
     """The "mul" aliases that fold to 3 letters or more, joined by "|" (owner, 14 Dec 2026). Unlike an English alias,
     a "mul" one gets no two-capitals exception: "UK", "CA" and "U.S." are ignored here."""
-    return "|".join(a for a in joined.split("|") if len(_search_fold(a).replace(" ", "")) >= 3)
+    stripped = (re.sub(r" \([^)]*\)$", "", a) for a in joined.split("|"))  # as `_clean_aliases` does
+    return "|".join(a for a in stripped if len(_search_fold(a).replace(" ", "")) >= 3)
 
 
 def _clean_aliases(name: str, raw: str) -> list[str]:

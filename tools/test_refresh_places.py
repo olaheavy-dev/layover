@@ -1552,10 +1552,10 @@ class RecordedAliases(unittest.TestCase):
 
     def test_a_two_letter_mul_alias_is_ignored_and_a_three_letter_one_is_kept(self) -> None:
         # Working: "UK" folds to "uk", 2 letters: ignored from mul (owner, 14 Dec 2026: 92 two-letter codes made new
-        # clashes). "Nyc" folds to "nyc", 3 letters: kept. "U.S." folds to "u s", 2 letters: ignored. A 2-letter code
+        # clashes); "UK (country)" is measured as "UK", the way `_clean_aliases` strips a bracketed suffix. "Nyc" folds to "nyc", 3 letters: kept. "U.S." folds to "u s", 2 letters: ignored. A 2-letter code
         # in the English aliases is still kept (the short-alias rule).
         row = b("Q2", "Porto", "Q45", "Portugal", aliases="PO", population="20000")
-        row["mulAliases"] = {"type": "literal", "value": "UK|Nyc|U.S.|\u30dd\u30eb\u30c8|Town|Po, Porto|Oporto"}
+        row["mulAliases"] = {"type": "literal", "value": "UK|UK (country)|Nyc (city)|Nyc|U.S.|\u30dd\u30eb\u30c8|Town|Po, Porto|Oporto"}
         found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[row]))
         self.assertEqual({p["name"]: p["aliases"] for p in found}["Porto"], ["Nyc", "Oporto", "PO"])
 

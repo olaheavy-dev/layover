@@ -5,7 +5,7 @@ The full refresh of `backend/src/app/data/places.json` after `tools/refresh_plac
 ## The run
 
 - Command: `tools/refresh_places.py` (generic User-Agent, no `--accept-drop`, no `--accept-position-loss`). Query time: 15 min 7 s.
-- An earlier run the same day read every `mul` alias, two-letter codes included. It made 128 new "which country?" clashes (92 of them two-letter codes, such as "UK" on India), so it was not committed. The owner then chose "Skip 2-letter, keep US by hand (Recommended)", and this run is the second one. A `mul` alias is read only when it folds to 3 letters or more.
+- An earlier run the same day read every `mul` alias, two-letter codes included. It made 128 new "which country?" clashes (92 of them two-letter codes, such as "UK" for India's Uttarakhand and the United Kingdom, from the first, discarded run), so it was not committed. The owner then chose "Skip 2-letter, keep US by hand (Recommended)", and this run is the second one. A `mul` alias is read only when it folds to 3 letters or more.
 - The drop guard and the position guard did not stop the run.
 - `source.query` changed (a `?mulAliases` column); `source.downloaded` is 14 Dec 2026.
 
@@ -17,7 +17,7 @@ The full refresh of `backend/src/app/data/places.json` after `tools/refresh_plac
 | region entries | 3,337 | 3,337 |
 | place entries | 34,898 | 34,910 |
 | total | 38,449 | 38,461 |
-| file size | 2,820,415 bytes | 2,856,841 bytes |
+| file size | 2,820,411 bytes | 2,856,841 bytes |
 
 The limit is 3 MiB (3,145,728 bytes), checked by `backend/tests/data/test_places.py::test_places_file_is_under_the_size_limit`.
 
@@ -33,15 +33,22 @@ Wikidata label edits since the last refresh, not traced further.
 
 ## Aliases
 
-On entries that stay: 2,564 added and 26 dropped. Most added ones are `mul` aliases of 3 letters or more (for example "Newcastle" on Newcastle upon Tyne, Q1425428). Of the 26 dropped, the UK rule took off "City of London" (London, Canada, Q92561), "Newcastle" (Neuchâtel, Q69345, and Newcastle Local Municipality, Q1983450), and the aliases the UK places now hold.
+On entries that stay, counted two ways: 2,568 added and 29 dropped as exact strings; by folded spelling, 2,544 added and 5 dropped. Most of the exact-string drops are spelling swaps, where a `mul` form replaced the English one (for example "per" became "PER", "Lérida" became "Lerida"). Most added ones are `mul` aliases of 3 letters or more (for example "Newcastle" on Newcastle upon Tyne, Q1425428).
+
+The 5 aliases really lost (by folded spelling):
+
+- "City of London" on London, Canada (Q92561): the UK rule, because the alias is now on London, United Kingdom (Q84).
+- "Newcastle" on Neuchâtel (Q69345) and on Newcastle Local Municipality (Q1983450): the UK rule, because Newcastle upon Tyne (Q1425428) now has it.
+- "Saint Andrews" on St. Andrews, United States (Q2189258): the UK rule, because a UK place has that name or alias.
+- "Dakbayan sa Vigan" on Vigan (Q235004): a Wikidata edit, not our rule.
 
 ## Positions
 
 Lost on an entry that stays: 0. Gained: 0. Changed: 0.
 
-## New "which country?" clashes: 58
+## New "which country?" clashes: 59
 
-A clash here is a folded name or alias that now belongs to places in two or more countries and did not before. The count compares folded keys only. It ignores the rule that a place's own name beats an alias within one country, so a few of these may not ask "which country?" in practice. The owner chose "Accept, note the codes (Recommended)" on 14 Dec 2026. The 21 three-letter codes are followed up in #359, and the UK rule in #358.
+A clash here is a folded name or alias that now belongs to places in two or more countries and did not before. The count compares folded keys only. It ignores the rule that a place's own name beats an alias within one country, so a few of these may not ask "which country?" in practice. By this definition there are 59 new clashes. "westminster" (United Kingdom and United States) is the one this change intended: the City of Westminster now has the alias. The other 58 are the ones the owner was shown and accepted ("Accept, note the codes (Recommended)", 14 Dec 2026), listed below. The 21 three-letter codes are followed up in #359, and the UK rule in #358.
 
 ### Three-letter codes: 21
 

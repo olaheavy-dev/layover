@@ -542,7 +542,8 @@ def test_frankfurt_is_only_in_germany() -> None:
 
 
 def test_us_means_the_united_states() -> None:
-    # "US" is not a Wikidata alias of Q30 ("U.S.", "the US", "USA" are); the list adds it.
+    # Wikidata has "US" only as a two-letter mul alias, which the refresh skips;
+    # the recorded list adds it.
     found = _place(build_query([PlaceAsk(name="US")], "food"))
     assert (found.id, found.name) == ("Q30", "United States")
 

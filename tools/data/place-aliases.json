@@ -15,7 +15,7 @@
     {
       "wikidata": "Q30",
       "alias": "US",
-      "reason": "Wikidata holds \"US\" only as a multi-language (mul) alias (read 14 Dec 2026), and Layover doesn't read two-letter mul aliases, because 92 of them made new \"which country?\" clashes (for example \"UK\" on India), owner 14 Dec 2026.",
+      "reason": "Wikidata holds \"US\" only as a multi-language (mul) alias (read 14 Dec 2026), and Layover doesn't read two-letter mul aliases, because 92 of them made new \"which country?\" clashes (for example \"UK\" for India's Uttarakhand and the United Kingdom), owner 14 Dec 2026.",
       "issue": 308,
       "added": "2026-12-14"
     }
