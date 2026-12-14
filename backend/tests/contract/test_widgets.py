@@ -1358,7 +1358,7 @@ def test_place_intro_photo_is_null_or_complete() -> None:
 
 
 def test_only_the_sample_trip_fills_photo() -> None:
-    """Only the filled intro (the sample trip's own, the same file) carries a photo (N1, 14 Dec 2026)."""
+    """Only the filled intro, the sample trip's own, carries a photo (N1, 14 Dec 2026)."""
     root = Path(__file__).resolve().parents[3] / "schemas" / "samples"
     for path in sorted((root / "widgets" / "place_intro").glob("*.json")):
         photo = json.loads(path.read_text("utf-8")).get("photo")
