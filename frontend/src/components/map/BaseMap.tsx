@@ -117,6 +117,7 @@ export function BaseMap({
       {/* Always in the page, so a screen reader hears the text when it changes. */}
       <p
         role="status"
+        data-map-failure={status === "failed" ? "" : undefined}
         className={
           status === "failed"
             ? `text-text-secondary bg-bg-tertiary absolute right-3 z-10 text-sm ${
@@ -129,6 +130,7 @@ export function BaseMap({
       </p>
       {status === "ready" ? null : (
         <div
+          data-map-fallback
           className={`bg-bg-tertiary absolute inset-0 flex flex-col items-end gap-2 p-3 ${
             creditAt === "top" ? "justify-start" : "justify-end"
           }`}

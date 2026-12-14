@@ -10,7 +10,7 @@ import { ActionLink } from "./WidgetParts";
 type MapData = components["schemas"]["Map"];
 type Place = components["schemas"]["MapPlace"];
 
-function placesOf(widget: MapData): { place: Place; note: string | null }[] {
+export function placesOf(widget: MapData): { place: Place; note: string | null }[] {
   const places: { place: Place; note: string | null }[] = [];
   if (widget.centre) places.push({ place: widget.centre, note: "the place you chose" });
   if (widget.hotel) places.push({ place: widget.hotel, note: "your base" });
@@ -20,7 +20,7 @@ function placesOf(widget: MapData): { place: Place; note: string | null }[] {
 
 // The places as a list with links. The list always has everything a map would show, so a map that
 // cannot load loses nothing. No map library is installed yet, so no tiles are drawn.
-function PlaceList({ places }: { places: { place: Place; note: string | null }[] }) {
+export function PlaceList({ places }: { places: { place: Place; note: string | null }[] }) {
   return (
     <ul className="flex flex-col gap-2" aria-label="Places on the map">
       {places.map(({ place, note }, index) => (

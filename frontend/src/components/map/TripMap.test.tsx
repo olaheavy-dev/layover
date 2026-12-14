@@ -41,6 +41,10 @@ class FakeMap {
   flyTo(options: Record<string, unknown>) {
     this.flights.push(options);
   }
+  paddings: unknown[] = [];
+  setPadding(padding: unknown) {
+    this.paddings.push(padding);
+  }
   fitBounds(...args: unknown[]) {
     this.fits.push(args);
   }
@@ -200,5 +204,96 @@ describe("TripMap", () => {
     const map = await mapOf();
     act(() => map.emit("load"));
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("frames the followed pins instead of all of them", async () => {
+    const pins = [
+      {
+        id: "hotel",
+        kind: "hotel" as const,
+        name: "Sample Hotel Alfama",
+        lat: 38.71177,
+        lon: -9.12838,
+      },
+    ];
+    const { rerender } = render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(FakeMarker.instances).toHaveLength(2));
+    rerender(<TripMap trip={lisbon} padding={{ bottom: 380 }} frame={{ pins, seq: 1 }} />);
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    const [bounds, options] = map.fits.at(-1)! as [unknown, { padding: unknown }];
+    expect(bounds).toEqual([
+      [-9.12838, 38.71177],
+      [-9.12838, 38.71177],
+    ]);
+    expect(options.padding).toMatchObject({ bottom: 380, left: 0 });
+  });
+
+  it("new content never moves the camera once a target is followed", async () => {
+    const pins = [
+      { id: "centre", kind: "centre" as const, name: "Lisbon centre", lat: 38.708, lon: -9.139 },
+    ];
+    const { rerender } = render(<TripMap trip={lisbon} padding={{}} frame={{ pins, seq: 1 }} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    const before = map.fits.length;
+    const more = withMap({
+      centre: place("Lisbon centre", 38.708, -9.139),
+      hotel: place("Sample Hotel Alfama", 38.71177, -9.12838),
+      stops: [place("Time Out Market", 38.7068, -9.1456)],
+    }) as never;
+    rerender(<TripMap trip={more} padding={{}} frame={{ pins, seq: 1 }} />);
+    await waitFor(() => expect(FakeMarker.instances.length).toBeGreaterThan(2));
+    expect(map.fits).toHaveLength(before);
+  });
+
+  it("reports a drag by hand as a pan, so following can pause", async () => {
+    const onPan = vi.fn();
+    render(<TripMap trip={lisbon} padding={{}} onPan={onPan} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    expect(onPan).not.toHaveBeenCalled();
+    act(() => map.emit("dragstart"));
+    expect(onPan).toHaveBeenCalledTimes(1);
+  });
+
+  it("a padding change after a pan does not refit, so the map keeps the traveller's view", async () => {
+    const { rerender } = render(<TripMap trip={lisbon} padding={{ bottom: 380 }} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    act(() => map.emit("dragstart"));
+    const fits = map.fits.length;
+    rerender(<TripMap trip={lisbon} padding={{ bottom: 104 }} />);
+    await waitFor(() => expect(map.paddings.length).toBeGreaterThan(0));
+    expect(map.fits).toHaveLength(fits);
+    expect(map.paddings.at(-1)).toMatchObject({ bottom: 104 });
+  });
+
+  it("a pick after a pan refits even when the pins are the same", async () => {
+    const pins = [
+      { id: "centre", kind: "centre" as const, name: "Lisbon centre", lat: 38.708, lon: -9.139 },
+    ];
+    const { rerender } = render(<TripMap trip={lisbon} padding={{}} frame={{ pins, seq: 1 }} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    act(() => map.emit("dragstart"));
+    const fits = map.fits.length;
+    rerender(<TripMap trip={lisbon} padding={{}} frame={{ pins, seq: 2 }} />);
+    await waitFor(() => expect(map.fits.length).toBe(fits + 1));
+  });
+
+  it("marks the failure message and the fallback credit, so a phone's sheet can clear them", async () => {
+    render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    // While loading, the static credit is in a marked overlay.
+    expect(document.querySelector("[data-map-fallback]")).not.toBeNull();
+    act(() => map.emit("error", { error: new Error("style blocked") }));
+    const message = await screen.findByText("The map could not load.");
+    expect(message).toHaveAttribute("data-map-failure");
+    expect(document.querySelector("[data-map-fallback] a")).not.toBeNull();
   });
 });

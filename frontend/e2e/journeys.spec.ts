@@ -91,6 +91,64 @@ test.describe("the sample trip", () => {
     });
   }
 
+  test("the phone sheet at 390 px keeps the map credit visible", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto("/trip/sample-lisbon");
+    const credit = page.locator(".maplibregl-ctrl-attrib").first();
+    await expect(credit).toBeVisible();
+    const sheet = page.locator("[data-sheet]").first();
+    const more = page.getByRole("button", { name: "Show more" });
+    const less = page.getByRole("button", { name: "Show less" });
+    // Peek, half and full each leave the credit just above the sheet's top edge, never under it.
+    for (const [action, height] of [
+      [less, "peek"],
+      [more, "half"],
+      [more, "full"],
+    ] as const) {
+      await action.click();
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // The sheet and the credit finish moving together (250 ms).
+      await expect
+        .poll(async () => {
+          const sheetBox = await page.locator("[data-panel-body]").boundingBox();
+          const creditBox = await credit.boundingBox();
+          return creditBox && sheetBox ? creditBox.y + creditBox.height <= sheetBox.y + 1 : false;
+        })
+        .toBe(true);
+      await expect(credit).toBeInViewport();
+    }
+    await expect(sheet).toHaveAttribute("data-sheet", "full");
+  });
+
+  test("dragging the phone sheet keeps the map credit above it, mid-drag", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto("/trip/sample-lisbon");
+    const credit = page.locator(".maplibregl-ctrl-attrib").first();
+    await expect(credit).toBeVisible();
+    const handle = await page.locator("[data-sheet-handle]").boundingBox();
+    if (!handle) throw new Error("no handle");
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // Up in steps, never releasing: at each one the credit is the topmost thing at its centre.
+    for (const up of [40, 80, 120, 160]) {
+      await page.mouse.move(x, y - up);
+      const covered = await page.evaluate(() => {
+        const element = document.querySelector(".maplibregl-ctrl-attrib");
+        if (!element) return true;
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !hit || !element.contains(hit) || hit.closest("[data-panel-body]") !== null;
+      });
+      expect(covered, `covered after dragging up ${up} px`).toBe(false);
+    }
+    await page.mouse.up();
+  });
+
   test("the trip name is not clipped on a phone", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the clipping shows on a phone");
     await page.goto("/trip/sample-lisbon");

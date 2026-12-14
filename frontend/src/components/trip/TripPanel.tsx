@@ -3,22 +3,32 @@
 import { ChevronRight, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { TripSheet, type SheetHeight } from "./TripSheet";
+
 // The trip panel (Page 2 review): from 1280 px it floats over the left of the map, 26rem wide and
 // inset 14 px, with × to hide it and a pill ("Open your trip") to bring it back; the two hand focus
 // to each other, so the keyboard never loses its place. Below 1280 px it is not a floating panel:
-// the content fills the area under the map and × and the pill do not show (the phone sheet is G2b).
+// the same element is the phone sheet (`TripSheet`: peek, half and full over the bottom of the map)
+// and × and the pill do not show.
 // The title is plain text, not a heading: the page owns the one h1.
 export function TripPanel({
   title,
   open,
   onClose,
   onOpen,
+  sheetHeight,
+  onSheetHeight,
+  peek,
   children,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   onOpen: () => void;
+  // The phone sheet's height, kept by the page so the map and its credit can follow it.
+  sheetHeight?: SheetHeight;
+  onSheetHeight?: (height: SheetHeight) => void;
+  peek?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -44,9 +54,12 @@ export function TripPanel({
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>
       )}
-      <div
+      <TripSheet
         data-panel-body
-        className={`bg-bg-secondary trip:absolute trip:top-(--space-panel-inset) trip:bottom-(--space-panel-inset) trip:left-(--space-panel-inset) trip:z-10 trip:w-(--width-trip-panel) trip:flex-none trip:rounded-2xl trip:shadow-(--shadow-lg) flex min-h-0 flex-1 flex-col overflow-hidden ${
+        height={sheetHeight}
+        onHeightChange={onSheetHeight}
+        peek={peek ?? null}
+        className={`trip:absolute trip:top-(--space-panel-inset) trip:bottom-(--space-panel-inset) trip:left-(--space-panel-inset) trip:z-10 trip:w-(--width-trip-panel) trip:flex-none trip:rounded-2xl trip:shadow-(--shadow-lg) ${
           open ? "" : "trip:hidden"
         }`}
       >
@@ -63,7 +76,7 @@ export function TripPanel({
           </button>
         </div>
         {children}
-      </div>
+      </TripSheet>
     </>
   );
 }

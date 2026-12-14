@@ -40,6 +40,35 @@ test.describe("the trip layout", () => {
     await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
   });
 
+  test("reduced motion snaps the sheet", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(TRIP);
+    const sheet = page.locator("[data-panel-body]");
+    // The sheet's duration token is 0ms under reduced motion, so its height does not animate.
+    await expect(sheet).toHaveCSS("transition-duration", "0s");
+    await page.getByRole("button", { name: "Show less" }).click();
+    await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", "peek");
+    // 6.5 rem at 16 px is 104 px, at once.
+    expect(Math.round((await sheet.boundingBox())?.height ?? 0)).toBe(104);
+  });
+
+  test("the sheet's heights change by buttons, and focus stays on a button that is still there", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    const frame = page.locator("[data-sheet-frame]");
+    await expect(frame).toHaveAttribute("data-sheet", "half");
+    await page.getByRole("button", { name: "Show less" }).click();
+    await expect(frame).toHaveAttribute("data-sheet", "peek");
+    await expect(page.getByText("8 facts ready · Tap to view details")).toBeVisible();
+    await page.getByRole("button", { name: "Open your trip" }).last().click();
+    await expect(frame).toHaveAttribute("data-sheet", "half");
+    await expect(page.getByRole("button", { name: "Show less" })).toBeFocused();
+  });
+
   test("the map falls back when the style is refused", async ({ page }) => {
     // Registered after the fixture's route, so it answers first.
     await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
@@ -50,6 +79,38 @@ test.describe("the trip layout", () => {
     await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Places from your trip" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+  });
+
+  test("the fallback credit and failure message stay above the phone sheet", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
+    await page.goto(TRIP);
+    const message = page.getByText("The map could not load.");
+    await expect(message).toBeVisible();
+    for (const height of ["half", "peek"]) {
+      if (height === "peek") await page.getByRole("button", { name: "Show less" }).click();
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // Both finish moving with the sheet (250 ms); then the topmost element at their centres
+      // is theirs, never the sheet's.
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const covered = (element: Element | null) => {
+              if (!element) return true;
+              const box = element.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              return !hit || hit.closest("[data-panel-body]") !== null || !element.contains(hit);
+            };
+            const failure = document.querySelector("[data-map-failure]");
+            const credit = document.querySelector("[data-map-fallback] a");
+            return { failure: covered(failure), credit: covered(credit) };
+          }),
+        )
+        .toEqual({ failure: false, credit: false });
+    }
   });
 
   test("the map draws with the pins of the sample trip", async ({ page, isMobile }) => {
@@ -89,8 +150,8 @@ test.describe("the trip layout", () => {
       await page.waitForLoadState("networkidle");
       await expect(page.locator(".maplibregl-ctrl-attrib a").first()).toBeVisible();
       // Every control of the frame, icon-only ones too (named by aria-label), is measured. Links
-      // inside the panel's cards and the conversation's replies are the widgets' own, and are
-      // checked with them (axe, target size, in pages.spec.ts).
+      // inside the widget cards and the conversation's replies are the widgets' own (#365); the
+      // panel's own controls are measured here.
       const small = await page.evaluate(() =>
         [...document.querySelectorAll("a, button, textarea")]
           .filter((element) => {
@@ -100,7 +161,7 @@ test.describe("the trip layout", () => {
               box.width > 0 &&
               box.height > 0 &&
               style.visibility !== "hidden" &&
-              !element.closest('section[aria-label="Your trip"], [role="log"]')
+              !element.closest("[data-widget], [role='log']")
             );
           })
           .map((element) => {

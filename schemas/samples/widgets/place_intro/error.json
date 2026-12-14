@@ -2,6 +2,7 @@
   "kind": "place_intro",
   "state": "error",
   "place": "Lisbon",
+  "photo": null,
   "sources": [
     {
       "status": "unavailable",

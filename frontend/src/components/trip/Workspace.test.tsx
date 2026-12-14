@@ -1,4 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useContext } from "react";
+
+import { SectionReportContext } from "@/components/map/follow";
 
 import { fakeFetch, sampleRun } from "@/lib/chat/testing";
 
@@ -6,8 +9,25 @@ import { Workspace } from "./Workspace";
 
 // The map needs WebGL, which jsdom has not; its own tests are in TripMap.test.tsx.
 vi.mock("@/components/map/TripMap", () => ({
-  TripMap: ({ padding }: { padding: { left?: number; bottom?: number } }) => (
-    <div data-testid="trip-map" data-padding-left={padding.left ?? 0} />
+  TripMap: ({
+    padding,
+    frame,
+    onPan,
+  }: {
+    padding: { left?: number; bottom?: number };
+    frame?: { pins: { name: string }[] } | null;
+    onPan?: () => void;
+  }) => (
+    <div
+      data-testid="trip-map"
+      data-padding-left={padding.left ?? 0}
+      data-padding-bottom={padding.bottom ?? 0}
+      data-frame={(frame?.pins ?? []).map((pin) => pin.name).join("|")}
+    >
+      <button type="button" onClick={onPan}>
+        pan the map
+      </button>
+    </div>
   ),
 }));
 
@@ -235,5 +255,112 @@ describe("Workspace", () => {
         within(panel()).getByText(/Your plan, prices and place facts appear here/),
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe("Workspace: the phone sheet", () => {
+  const sheetFrame = () => document.querySelector("[data-sheet-frame]")!;
+
+  it("starts the sheet at half and tells the frame, so the map's credit can sit above it", () => {
+    stubWide(false);
+    renderWorkspace(8);
+    expect(sheetFrame()).toHaveAttribute("data-sheet", "half");
+  });
+
+  it("peek shows the trip and its ready facts; Open your trip opens it to half", () => {
+    stubWide(false);
+    renderWorkspace(8);
+    fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(sheetFrame()).toHaveAttribute("data-sheet", "peek");
+    expect(screen.getByText("8 facts ready · Tap to view details")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Open your trip" }).at(-1)!);
+    expect(sheetFrame()).toHaveAttribute("data-sheet", "half");
+  });
+
+  it("the peek bar of a trip with no facts names only the trip", () => {
+    stubWide(false);
+    renderWorkspace(0);
+    fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(screen.queryByText(/facts? ready/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the map clear of the sheet on a phone, by the sheet's measured height", () => {
+    vi.useFakeTimers();
+    try {
+      stubWide(false);
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element,
+      ) {
+        const height = this.hasAttribute("data-panel-body") ? 380 : 0;
+        return { left: 0, right: 0, top: 0, bottom: height, width: 0, height } as DOMRect;
+      });
+      renderWorkspace(8);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(screen.getByTestId("trip-map")).toHaveAttribute("data-padding-bottom", "380");
+      expect(screen.getByTestId("trip-map")).toHaveAttribute("data-padding-left", "0");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Workspace: the map follows the panel", () => {
+  const map = {
+    place_widgets: [
+      {
+        kind: "map",
+        state: "filled",
+        sources: [],
+        centre: { name: "Lisbon centre", lat: 38.708, lon: -9.139 },
+        hotel: { name: "Sample Hotel Alfama", lat: 38.71177, lon: -9.12838 },
+      },
+    ],
+  } as never;
+
+  // Stands in for the panel's index: it reports sections the way Canvas does.
+  function Reporter() {
+    const report = useContext(SectionReportContext);
+    return (
+      <>
+        <button onClick={() => report?.("stay", "scroll")}>scroll to stay</button>
+        <button onClick={() => report?.("place", "select")}>pick place</button>
+        <button onClick={() => report?.("stay", "scroll")}>scroll to stay again</button>
+      </>
+    );
+  }
+  function renderFollowing() {
+    return render(
+      <Workspace
+        name="Lisbon, May"
+        sample
+        mapTrip={map}
+        readyCount={8}
+        initialView="trip"
+        canvas={<Reporter />}
+      />,
+    );
+  }
+  const framed = () => screen.getByTestId("trip-map").getAttribute("data-frame");
+
+  it("frames every pin until the traveller reads a section", () => {
+    renderFollowing();
+    expect(framed()).toBe("");
+  });
+
+  it("follows the section the traveller scrolls to", () => {
+    renderFollowing();
+    fireEvent.click(screen.getByRole("button", { name: "scroll to stay" }));
+    expect(framed()).toBe("Sample Hotel Alfama");
+  });
+
+  it("a pan by hand pauses following until the next pick", () => {
+    renderFollowing();
+    fireEvent.click(screen.getByRole("button", { name: "pan the map" }));
+    fireEvent.click(screen.getByRole("button", { name: "scroll to stay" }));
+    expect(framed()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "pick place" }));
+    expect(framed()).toBe("Lisbon centre");
+    fireEvent.click(screen.getByRole("button", { name: "scroll to stay again" }));
+    expect(framed()).toBe("Sample Hotel Alfama");
   });
 });
