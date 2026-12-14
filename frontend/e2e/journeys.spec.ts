@@ -30,10 +30,6 @@ test.describe("the sample trip", () => {
       await expect(current).toHaveText("Brief");
       await page.evaluate(() => {
         document.getElementById("days")?.scrollIntoView();
-        // scrollIntoView lands the section's top on the edge of the 16 px reading band, and a
-        // fraction of a pixel decides which side it falls on in a short canvas (a phone's, under
-        // the map). A reader is never that exact: 8 px further puts the section inside the band.
-        document.querySelector('section[aria-label="Your trip"]')?.scrollBy(0, 8);
       });
       await expect(current).toHaveText("Days");
       await expect(index.locator('a[aria-current="true"]')).toHaveCount(1);
