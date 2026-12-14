@@ -17,7 +17,9 @@ describe("ChatColumn", () => {
     expect(
       screen.getByRole("button", { name: "Do I need a visa for Turkey?" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Three days in Porto" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "A weekend in Edinburgh, food and sights" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Cheapest flights from Bristol in March" }),
     ).toBeInTheDocument();
@@ -41,7 +43,9 @@ describe("ChatColumn", () => {
   it("gives the same answer for an example prompt, with no network call", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<ChatColumn />);
-    fireEvent.click(screen.getByRole("button", { name: "Three days in Porto" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "A weekend in Edinburgh, food and sights" }),
+    );
     expect(
       screen.getByText(
         "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",

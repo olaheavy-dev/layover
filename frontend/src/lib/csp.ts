@@ -29,6 +29,13 @@ export function connectOrigins(value: string | undefined): string[] {
   return (value ?? "").split(/\s+/).filter((origin) => ORIGIN.test(origin));
 }
 
+/**
+ * OpenFreeMap, where the map's style, tiles, rasters, sprites and glyphs all come from (the Liberty
+ * style and its TileJSON, read 13 Dec 2026). Hard-coded, not read from CSP_CONNECT_SRC, so a missing
+ * setting can never break the map and no other host is ever added by accident.
+ */
+export const OPENFREEMAP_ORIGIN = "https://tiles.openfreemap.org";
+
 export type PolicyOptions = {
   /** A per-request nonce: present only for NONCE_PATHS. */
   nonce?: string;
@@ -45,9 +52,15 @@ export function contentSecurityPolicy({ nonce, dev = false, connectSrc = [] }: P
     "script-src": ["'self'", ...scripts, ...(dev ? ["'unsafe-eval'"] : [])],
     // React and Next.js set inline styles; style injection can't run code.
     "style-src": ["'self'", "'unsafe-inline'"],
+    // The map fetches its tiles, rasters and sprites (connect-src) and draws them from blob: and data: URLs.
+    // The live run of 14 Dec 2026 loaded every OpenFreeMap resource as a fetch, so img-src needs no host
+    // (e2e/map.live.spec.ts fails on any violation if that changes).
     "img-src": ["'self'", "blob:", "data:"],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", ...connectSrc],
+    "connect-src": ["'self'", ...connectSrc, OPENFREEMAP_ORIGIN],
+    // MapLibre's worker runs from this site's own files (setWorkerUrl), never from blob: or another host.
+    // MapLibre GL JS docs, "Content Security Policy": https://maplibre.org/maplibre-gl-js/docs/
+    "worker-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
