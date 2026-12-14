@@ -13,13 +13,13 @@ test.describe("the trip layout", () => {
     await expect(page.getByRole("tablist")).toBeHidden();
     await expect(page.getByRole("button", { name: "Hide trip details" })).toBeVisible();
     await expect(page.getByLabel("Message to Layover")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
 
     await page.setViewportSize({ width: 1279, height: 900 });
     await expect(page.getByRole("tablist")).toBeVisible();
     await expect(page.getByRole("button", { name: "Hide trip details" })).toBeHidden();
     // The Trip tab is open: the panel's content is below the map, and the chat is on the other tab.
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
     await expect(page.getByLabel("Message to Layover")).toBeHidden();
   });
 
@@ -32,10 +32,10 @@ test.describe("the trip layout", () => {
     await page.keyboard.press("Enter");
     const open = page.getByRole("button", { name: "Open your trip" });
     await expect(open).toBeFocused();
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeHidden();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeHidden();
     await page.keyboard.press("Enter");
     await expect(close).toBeFocused();
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
   });
 
   test("the map falls back when the style is refused", async ({ page }) => {
@@ -47,7 +47,7 @@ test.describe("the trip layout", () => {
     // The credit stays, the places are still listed, and the panel still works.
     await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Places from your trip" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
   });
 
   test("the map draws with the pins of the sample trip", async ({ page, isMobile }) => {
@@ -74,8 +74,9 @@ test.describe("the trip layout", () => {
       }));
       expect(scroll).toBeLessThanOrEqual(inner);
       // The chat column's side padding is the gutter (it is on every width, whichever tab shows).
+      // (A hidden tab panel is not found by role, so it is found by its label.)
       const padding = await page
-        .getByRole("region", { name: "Chat messages" })
+        .locator('[aria-label="Chat messages"]')
         .evaluate((element) => getComputedStyle(element).paddingInlineStart);
       expect(padding).toBe(`${gutter}px`);
     });

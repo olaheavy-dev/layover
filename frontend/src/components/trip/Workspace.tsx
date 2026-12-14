@@ -58,23 +58,27 @@ export function Workspace({
   const wide = useIsWide();
 
   return (
-    <div className="bg-bg-primary text-text-primary flex h-dvh flex-col overflow-hidden">
-      {wide ? <h1 className="sr-only">{name}</h1> : <TripHeader tripName={name} nameAs="h1" />}
+    <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
+      {wide ? (
+        // Outside `main`, so it stays the page's banner; it sits above the chat column.
+        <SiteHeader
+          current="plan"
+          end={<NewTripLink />}
+          className="trip:col-start-1 trip:row-start-1 px-5 [&_svg]:h-[1.4rem]"
+        />
+      ) : (
+        <TripHeader tripName={name} nameAs="h1" />
+      )}
       <PhoneTabs view={view} onViewChange={setView} readyCount={readyCount} />
-      <main className="trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[minmax(0,1fr)] flex min-h-0 flex-1 flex-col">
+      {/* From 1280 px `main` adds no box of its own: the two panels are grid items of the page. */}
+      <main className="trip:contents flex min-h-0 flex-1 flex-col">
         <div
           id="panel-chat"
           role="tabpanel"
           aria-labelledby="tab-chat"
-          className={`${view === "chat" ? "flex" : "hidden"} trip:flex min-h-0 flex-1 flex-col`}
+          className={`${view === "chat" ? "flex" : "hidden"} trip:flex trip:col-start-1 trip:row-start-2 min-h-0 flex-1 flex-col`}
         >
-          {wide ? (
-            <SiteHeader
-              current="plan"
-              end={<NewTripLink />}
-              className="trip:px-5 trip:[&_svg]:h-[1.4rem]"
-            />
-          ) : null}
+          {wide ? <h1 className="sr-only">{name}</h1> : null}
           <ChatColumn
             place={place}
             chat={chat ? { ...chat, onTripCreated: openTrip } : undefined}
@@ -91,10 +95,10 @@ export function Workspace({
           id="panel-trip"
           role="tabpanel"
           aria-labelledby="tab-trip"
-          className={`${view === "trip" ? "flex" : "hidden"} trip:flex trip:py-(--space-map-surround) trip:pr-(--space-map-surround) min-h-0 flex-1 flex-col`}
+          className={`${view === "trip" ? "flex" : "hidden"} trip:flex trip:col-start-2 trip:row-span-2 trip:row-start-1 trip:py-(--space-map-surround) trip:pr-(--space-map-surround) min-h-0 flex-1 flex-col`}
         >
           <div className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="trip:absolute trip:inset-0 trip:basis-auto relative shrink-0 basis-[42%]">
+            <div className="trip:absolute trip:inset-0 trip:basis-auto relative shrink-0 basis-[round(down,42%,1px)]">
               <TripMap
                 trip={mapTrip}
                 padding={wide && panelOpen ? { left: PANEL_CLEARANCE_PX } : {}}

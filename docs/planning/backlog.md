@@ -78,8 +78,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
-| 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a and G2b |
-| 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | Owner's choice, 22 Nov 2026 (register); batch H, slot 1: batch G's G2a |
+| 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a (PR open, `feat/g2a-trip-frame`; refs it) and G2b |
+| 58 | #93 | Draw the map widget with MapLibre GL JS and OpenFreeMap tiles | Build 3 | PR open (`feat/g2a-trip-frame`); owner's choice, 22 Nov 2026 (register); batch H, slot 1: batch G's G2a |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 131 | #241 | Map marks: the flight arc and plane, Compare arcs, numbered day routes, "Not on the map" lines | Build 3 | Batch H, slot 1: batch G's G2d |
 | 132 | #242 | Fact rows: restyle the fact widgets as rows in the trip panel | Build 3 | Batch H, slot 1: batch G's G2c |

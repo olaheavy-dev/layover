@@ -41,7 +41,7 @@ export function TripHeader({
       >
         <Logo />
       </Link>
-      <Name className="font-display line-clamp-2 min-w-0 flex-1 text-xl leading-tight font-semibold">
+      <Name className="font-display line-clamp-2 min-w-0 flex-1 text-xl leading-normal font-semibold">
         {tripName}
       </Name>
       <ActionButton

@@ -17,7 +17,7 @@ test.describe("the sample trip", () => {
     test.skip(!isMobile, "the tabs are for phones and tablets");
     await page.goto("/trip/sample-lisbon");
     await expect(page.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("region", { name: "Your trip" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Lisbon" })).toBeVisible();
   });
 
@@ -28,7 +28,13 @@ test.describe("the sample trip", () => {
       const current = index.locator('a[aria-current="true"]');
       await expect(current).toHaveCount(1);
       await expect(current).toHaveText("Brief");
-      await page.evaluate(() => document.getElementById("days")?.scrollIntoView());
+      await page.evaluate(() => {
+        document.getElementById("days")?.scrollIntoView();
+        // scrollIntoView lands the section's top on the edge of the 16 px reading band, and a
+        // fraction of a pixel decides which side it falls on in a short canvas (a phone's, under
+        // the map). A reader is never that exact: 8 px further puts the section inside the band.
+        document.querySelector('section[aria-label="Your trip"]')?.scrollBy(0, 8);
+      });
       await expect(current).toHaveText("Days");
       await expect(index.locator('a[aria-current="true"]')).toHaveCount(1);
     });
