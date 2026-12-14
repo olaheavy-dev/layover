@@ -148,7 +148,12 @@ async def test_a_refusal_timeout_or_unreadable_answer_is_a_failure() -> None:
             with pytest.raises(SourceFailed):
                 await wikivoyage_see.guide_for("Lisbon", "Q597", client=client)
     # The API's own errors come back as a 200 with an "error" member (for example ratelimited).
-    payloads: list[Any] = [{"error": {"code": "ratelimited"}}, {"query": {}}, [], {"query": {"pages": 1}}]
+    payloads: list[Any] = [
+        {"error": {"code": "ratelimited"}},
+        {"query": {}},
+        [],
+        {"query": {"pages": 1}},
+    ]
     for payload in payloads:
         async with client_for(payload) as client:
             with pytest.raises(SourceFailed):
