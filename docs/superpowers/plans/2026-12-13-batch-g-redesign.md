@@ -486,6 +486,8 @@ Tasks 3.1 to 3.5 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-3-ne
 
 ## Round order
 
+> **Replaced by batch H (14 Dec 2026):** [2026-12-14-batch-h.md](2026-12-14-batch-h.md) builds batch G as one serial lane in slot 1, with other tickets in slot 2. The slot 2 sub-work in the table below (G2d's marks in round 4, PR 3's Tasks 3.1 and 3.2 in round 5) is not split out; each PR builds whole in its turn.
+
 Decision 0021: two builds at a time at most, only with no shared file (the handover files `status.md`, `backlog.md` and the register excepted), heavy checks one at a time, merges one at a time. Owner's rule for this batch: two screenshot-regenerating PRs never run at the same time. Every PR in batch G regenerates screenshots, so batch G is **one serial lane**; slot 2 takes only work with no screenshot and no shared file.
 
 | Round | Slot 1 | Slot 2 | Why |
