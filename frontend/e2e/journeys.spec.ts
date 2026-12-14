@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { FULL_BRIEF, LONDON_BRIEF, NOT_TRAVEL, WEB_QUESTION, newTrip } from "./chat";
 
 // What a visitor does on each page, against the production build. The accessibility, CSP and

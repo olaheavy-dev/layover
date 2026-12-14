@@ -1,0 +1,12 @@
+{
+  "version": 8,
+  "name": "Layover test style",
+  "sources": {},
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": { "background-color": "#f8f4f0" }
+    }
+  ]
+}

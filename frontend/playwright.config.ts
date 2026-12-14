@@ -13,6 +13,14 @@ const BROWSER_SERVER = process.env.PLAYWRIGHT_BROWSER_SERVER;
 // the run fail instead. Set PW_REUSE_SERVER=1 to reuse servers you
 // started on purpose; CI never reuses, even then.
 const REUSE = !CI && process.env.PW_REUSE_SERVER === "1";
+// Tests tagged @live call a real outside service (OpenFreeMap's real style); they are left out of
+// `make check` and CI. Run them by hand with PW_LIVE=1 (AGENTS.md, "Live services stay out of the merge check").
+const LIVE = process.env.PW_LIVE === "1";
+// The welcome page's map needs WebGL, and headless Chromium has no graphics card: this switches on its
+// software renderer (SwiftShader). Whether the argument reaches the browser in Playwright's Linux
+// image (a connection, where the server starts the browser) is proved by the "map draws" test in
+// e2e/welcome.spec.ts.
+const WEBGL_ARGS = ["--enable-unsafe-swiftshader"];
 
 // End-to-end tests against the production build, served as the container serves it: the
 // standalone server. `make check` builds first; run them alone with `make e2e-frontend`, or with
@@ -25,10 +33,12 @@ export default defineConfig({
   ignoreSnapshots: !BROWSER_SERVER,
   // CI never writes a screenshot: a page without one fails until it is made and committed.
   updateSnapshots: CI ? "none" : "missing",
+  grepInvert: LIVE ? undefined : /@live/,
   snapshotPathTemplate: "{testDir}/screenshots/{testFilePath}/{arg}-{projectName}{ext}",
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "retain-on-failure",
+    launchOptions: { args: WEBGL_ARGS },
     // The browser in the container reaches this machine's 127.0.0.1 (the server) through the connection.
     connectOptions: BROWSER_SERVER
       ? { wsEndpoint: BROWSER_SERVER, exposeNetwork: "<loopback>" }

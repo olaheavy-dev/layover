@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { connectOrigins, contentSecurityPolicy, usesNonce } from "./csp";
+import { OPENFREEMAP_ORIGIN, connectOrigins, contentSecurityPolicy, usesNonce } from "./csp";
 
 function directives(policy: string): Record<string, string[]> {
   return Object.fromEntries(
@@ -18,7 +18,25 @@ describe("the Content Security Policy", () => {
     expect(policy["frame-ancestors"]).toEqual(["'none'"]);
     expect(policy["base-uri"]).toEqual(["'self'"]);
     expect(policy["form-action"]).toEqual(["'self'"]);
-    expect(policy["connect-src"]).toEqual(["'self'"]);
+    // The map's own host, for the welcome page's map (see the next test).
+    expect(policy["connect-src"]).toEqual(["'self'", "https://tiles.openfreemap.org"]);
+  });
+
+  it("allows only the OpenFreeMap host and a same-origin worker for the map", () => {
+    // MapLibre's docs: it "requires the following CSP directives: worker-src 'self'; img-src data: blob: 'self'"
+    // (https://maplibre.org/maplibre-gl-js/docs/, "Content Security Policy", read 13 Dec 2026). The style,
+    // tiles, rasters, sprites and glyphs are all on https://tiles.openfreemap.org.
+    const policy = directives(contentSecurityPolicy({}));
+    expect(OPENFREEMAP_ORIGIN).toBe("https://tiles.openfreemap.org");
+    expect(policy["connect-src"]).toEqual(["'self'", "https://tiles.openfreemap.org"]);
+    expect(policy["img-src"]).toEqual([
+      "'self'",
+      "blob:",
+      "data:",
+      "https://tiles.openfreemap.org",
+    ]);
+    expect(policy["worker-src"]).toEqual(["'self'"]);
+    expect(policy["script-src"]).toEqual(["'self'", "'unsafe-inline'"]);
   });
 
   it("allows only the response's own scripts on a nonce page", () => {
@@ -38,6 +56,7 @@ describe("the Content Security Policy", () => {
     const connectSrc = ["https://files.example.com"];
     expect(directives(contentSecurityPolicy({ connectSrc }))["connect-src"]).toEqual([
       "'self'",
+      "https://tiles.openfreemap.org",
       "https://files.example.com",
     ]);
   });
