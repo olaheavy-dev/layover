@@ -21,12 +21,12 @@ describe("TripSections", () => {
     const brief = screen.getByRole("button", { name: /^Brief/ });
     expect(brief).toHaveAttribute("aria-expanded", "false");
     // Source: sample brief, "Manchester" and "4 nights" (schemas/samples/widgets/brief_summary).
-    expect(within(brief).getByText(/From Manchester/)).toBeInTheDocument();
+    expect(brief).toHaveAccessibleDescription(/From Manchester/);
     expect(screen.queryByRole("button", { name: "Confirm brief" })).not.toBeInTheDocument();
     fireEvent.click(brief);
     expect(brief).toHaveAttribute("aria-expanded", "true");
     const compare = screen.getByRole("button", { name: /^Compare/ });
-    expect(within(compare).getByText("Compared 3 places: you chose Lisbon")).toBeInTheDocument();
+    expect(compare).toHaveAccessibleDescription("Compared 3 places: you chose Lisbon");
     fireEvent.click(compare);
     expect(screen.getAllByRole("button", { name: /^Choose/ }).length).toBeGreaterThan(0);
   });
