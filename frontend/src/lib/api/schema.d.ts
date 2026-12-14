@@ -155,6 +155,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Places
+         * @description Places whose name or alias starts with the text, at most 8, with case and accents ignored. A text under 2 characters gives an empty list. A place the list has no position for has a null position.
+         */
+        get: operations["search_places_v1_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/explore/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Place
+         * @description Dining and sights for one place, each with its own state and source labels. Without dates, the range is today to 30 days on. Answers 200 whenever the place is found, even when every source fails.
+         */
+        get: operations["explore_place_v1_explore__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -479,6 +519,149 @@ export interface components {
             label: string;
         };
         /**
+         * DiningResult
+         * @description What the dining adapter returns for one place.
+         */
+        DiningResult: {
+            /** Place */
+            place: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "filled" | "empty" | "error";
+            /** Venues */
+            venues: components["schemas"]["DiningVenue"][];
+            /** Sources */
+            sources: components["schemas"]["SourceLabel"][];
+        };
+        /**
+         * DiningVenue
+         * @description A restaurant, cafe or pub from OpenStreetMap.
+         */
+        DiningVenue: {
+            /** Osm Id */
+            osm_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Venue Type
+             * @enum {string}
+             */
+            venue_type: "restaurant" | "cafe" | "pub";
+            position: components["schemas"]["GeoPoint"];
+            /** Cuisine */
+            cuisine: string[] | null;
+            /** Diet */
+            diet: {
+                [key: string]: "yes" | "only" | "limited" | "no";
+            };
+            /** Opening Hours */
+            opening_hours: string | null;
+            /** Opening Hours Checked */
+            opening_hours_checked: string | null;
+            /** Website */
+            website: string | null;
+            /**
+             * Hygiene Status
+             * @enum {string}
+             */
+            hygiene_status: "rated" | "not_known" | "not_in_scheme" | "unavailable";
+            hygiene: components["schemas"]["HygieneRating"] | null;
+        };
+        /**
+         * Event
+         * @description One event from Ticketmaster (P6c). A value the seller does not give is None.
+         */
+        Event: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Start Time */
+            start_time: string | null;
+            /** Venue */
+            venue: string | null;
+            position: components["schemas"]["GeoPoint"] | null;
+            /**
+             * Url
+             * Format: uri
+             */
+            url: string;
+            price: components["schemas"]["EventPrice"] | null;
+            /** Category */
+            category: string | null;
+        };
+        /**
+         * EventPrice
+         * @description A price range in the event's own currency, as the seller gives it. Never converted.
+         */
+        EventPrice: {
+            /** Currency */
+            currency: string;
+            /** Min */
+            min: string;
+            /** Max */
+            max: string | null;
+        };
+        /**
+         * EventsResult
+         * @description What the events adapter returns for one place and date range (filled in P6c).
+         */
+        EventsResult: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "filled" | "empty" | "error";
+            /** Events */
+            events: components["schemas"]["Event"][];
+            /** Sources */
+            sources: components["schemas"]["SourceLabel"][];
+        };
+        /**
+         * ExplorePlace
+         * @description A place from `backend/src/app/data/places.json`, as Explore addresses it.
+         */
+        ExplorePlace: {
+            /** Qid */
+            qid: string;
+            /** Name */
+            name: string;
+            /** Country */
+            country: string;
+            /** Slug */
+            slug: string;
+            position: components["schemas"]["GeoPoint"] | null;
+        };
+        /**
+         * ExploreResult
+         * @description Everything Explore knows about one place for one date range.
+         */
+        ExploreResult: {
+            place: components["schemas"]["ExplorePlace"];
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            dining: components["schemas"]["DiningResult"];
+            sights: components["schemas"]["SightsResult"];
+            events: components["schemas"]["EventsResult"] | null;
+            /** Unavailable Reason */
+            unavailable_reason: string | null;
+        };
+        /**
          * Fare
          * @description A cached return fare per person. It always carries when it was captured.
          *
@@ -633,6 +816,24 @@ export interface components {
             selection: "undecided" | "chosen" | "skipped" | "changed";
             /** Chosen Hotel */
             chosen_hotel?: string | null;
+        };
+        /**
+         * HygieneRating
+         * @description One Food Standards Agency rating, as the FSA gives it.
+         */
+        HygieneRating: {
+            /** Fhrs Id */
+            fhrs_id: number;
+            /**
+             * Scheme
+             * @enum {string}
+             */
+            scheme: "FHRS" | "FHIS";
+            /** Value */
+            value: string;
+            /** Rating Date */
+            rating_date: string | null;
+            source: components["schemas"]["SourceLabel"];
         };
         /** ItineraryDay */
         ItineraryDay: {
@@ -818,6 +1019,22 @@ export interface components {
             route?: components["schemas"]["FlightRoute"] | null;
             position?: components["schemas"]["GeoPoint"] | null;
         };
+        /**
+         * PlaceChoices
+         * @description The body of a 409: the name is shared by places in several countries.
+         */
+        PlaceChoices: {
+            /** Type */
+            type: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string | null;
+            /** Choices */
+            choices: components["schemas"]["ExplorePlace"][];
+        };
         /** PlaceIntro */
         PlaceIntro: {
             /**
@@ -934,6 +1151,48 @@ export interface components {
              * @default false
              */
             include_budget_and_travellers: boolean;
+        };
+        /**
+         * Sight
+         * @description An attraction, museum, gallery, viewpoint, castle or monument from OpenStreetMap.
+         */
+        Sight: {
+            /** Osm Id */
+            osm_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "attraction" | "museum" | "gallery" | "viewpoint" | "castle" | "monument";
+            position: components["schemas"]["GeoPoint"];
+            /** Wikidata */
+            wikidata: string | null;
+            /** Opening Hours */
+            opening_hours: string | null;
+            /** Website */
+            website: string | null;
+            /** Summary */
+            summary: string | null;
+            summary_source: components["schemas"]["SourceLabel"] | null;
+        };
+        /**
+         * SightsResult
+         * @description What the sights adapter returns for one place.
+         */
+        SightsResult: {
+            /** Place */
+            place: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "filled" | "empty" | "error";
+            /** Sights */
+            sights: components["schemas"]["Sight"][];
+            /** Sources */
+            sources: components["schemas"]["SourceLabel"][];
         };
         /**
          * SourceLabel
@@ -1473,6 +1732,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    search_places_v1_places_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorePlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_place_v1_explore__slug__get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreResult"];
+                };
+            };
+            /** @description No such place. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name is shared: choose a country. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceChoices"];
+                };
+            };
+            /** @description The dates are backwards or more than 31 days apart. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
