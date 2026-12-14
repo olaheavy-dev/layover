@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The production server's real responses, not just the config: the proxy's CSP and next.config's
 // headers both arrive, on prerendered pages and on the 404.
@@ -20,6 +20,9 @@ test.describe("security headers", () => {
       const headers = response.headers();
       expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
       expect(headers["content-security-policy"]).toContain("object-src 'none'");
+      // The map: OpenFreeMap's host and a same-origin worker, nothing more (csp.test.ts has the lists).
+      expect(headers["content-security-policy"]).toContain("worker-src 'self'");
+      expect(headers["content-security-policy"]).toContain("https://tiles.openfreemap.org");
       expect(headers["x-content-type-options"]).toBe("nosniff");
       expect(headers["x-frame-options"]).toBe("DENY");
       expect(headers["referrer-policy"]).toBe("no-referrer");

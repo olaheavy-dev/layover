@@ -8,7 +8,7 @@ The owner's answers here come from prompt windows on 19 Nov 2026. They are quote
 
 | Screen | URL | Who sees it |
 |---|---|---|
-| Welcome and new trip | `/` | Every visitor. The chat with an empty canvas |
+| Welcome and new trip | `/` | Every visitor. The studio with the message box and the map |
 | Working trip | `/trip/{trip_id}` | Only the traveller who has the link. Chat and canvas |
 | Shared trip | `/s/{share_id}` | Anyone with the link. The canvas only, as a frozen, read-only copy |
 | How Layover works | `/how-it-works` | Every visitor, and recruiters in particular |
@@ -38,7 +38,7 @@ What each link stores:
 
 1. One question and the message input. The traveller can start typing at once.
 2. Four example prompts, one for each main intent. One is for a traveller who does not know where to go (benchmark rule 9).
-3. On the canvas: an illustration and one line about what will appear there. The illustration is chosen by the side-by-side test in the brief.
+3. Beside the chat (below it on a phone): the OpenFreeMap map with a summary card that says what will appear there. No illustration (Page 1 review v2, 13 Dec 2026). On a phone there is no empty Trip tab before a trip exists.
 4. One short line about honesty: every figure shows its source and age.
 5. A link to "How Layover works".
 

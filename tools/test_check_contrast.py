@@ -431,5 +431,23 @@ class RealTintTokens(unittest.TestCase):
         self.assertFalse(any(name.startswith("illus-") for name in skipped))
 
 
+class StudioAndMapTints(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_studio_and_map_tints_are_neutral(self) -> None:
+        # The highlight (ochre) is "small markers only" (docs/design/design-direction.md, section 1). A tinted surface
+        # that carries text is mixed from the text colour, not the highlight: with the highlight mixed in, 13
+        # text-on-tint pairs fell under 4.5:1 (for example dark --color-text-secondary on the chart band, 3.66:1,
+        # worked with tools/check_contrast.py on 13 Dec 2026).
+        for path in (self.ROOT / "docs" / "design" / "tokens.css", self.ROOT / "frontend" / "src" / "styles" / "tokens.css"):
+            text = path.read_text()
+            mixed = [
+                line.strip()
+                for line in text.splitlines()
+                if line.strip().startswith("--tint-surface-") and "var(--color-highlight)" in line
+            ]
+            self.assertEqual(mixed, [], f"{path.name}: a surface tint mixes the highlight")
+
+
 if __name__ == "__main__":
     unittest.main()

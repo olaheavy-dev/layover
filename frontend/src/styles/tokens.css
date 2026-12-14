@@ -1,61 +1,60 @@
 /*
  * Layover design tokens.
  *
- * Status: approved by the owner on 19 Nov 2026 ("Approve and open PR (Recommended)", prompt window).
- * Issue #25. Brief: docs/design/brief.md.
- * Style: warm editorial (owner: "C. Warm editorial (Recommended)").
- * Palette: Harbour (owner: "Harbour as before"): one brand blue, one lighter blue highlight,
- *   one warning colour used only for problems, and blue-grey neutrals.
+ * Status: Studio & Map, approved by the owner on 13 Dec 2026 (register line "Studio & Map visual
+ * direction", docs/decisions/README.md; values in docs/design/design-direction.md section 2). It
+ * replaces the Harbour palette of 19 Nov 2026 ("Harbour as before", issue #25). Brief: docs/design/brief.md.
+ * Palette: light "Warm Gallery Paper" and dark "Matte Studio": neutral surfaces, monochrome primary
+ *   actions, and one ochre highlight kept for small markers (never text, never the only cue).
  * Fonts: Source Serif 4 (display) and Source Sans 3 (body), SIL Open Font License
- *   (owner: "Source Serif 4 + Source Sans 3").
- * Dark theme: "harbour at night", a deep navy with a lifted card surface and a soft blue glow
- *   (owner: "E: combined (Recommended)", 20 Nov 2026). The light theme is unchanged.
+ *   (owner: "Source Serif 4 + Source Sans 3", 19 Nov 2026).
  *
  * Every colour has a light value in the first :root block and a dark value in the two dark blocks.
  * tools/check_contrast.py reads this file in `make check` and fails if a text pair is under
  * 4.5:1 or a control or focus pair is under 3:1 (WCAG 2.2 AA), in either theme.
  * Keep every --color-* value as a six-digit hex so the check can read it. The --tint-* tokens are
  * derived from them with color-mix() and are used for glows and surfaces, never for text colour.
+ * The tinted surfaces are mixed from the text colour, not the highlight, so text on them keeps AA.
  */
 
 :root {
   /* ---------- Colour: light theme ---------- */
-  --color-bg-primary: #F7F6F3;         /* page background */
+  --color-bg-primary: #F5F4F0;         /* page background */
   --color-bg-secondary: #FFFFFF;       /* cards, widgets, top bar */
-  --color-bg-tertiary: #E9EEF3;        /* chips (small labelled tags) and inset areas */
-  --color-bg-inverse: #17202B;
+  --color-bg-tertiary: #ECEAE4;        /* chips (small labelled tags) and inset areas */
+  --color-bg-inverse: #141416;
 
-  --color-text-primary: #17202B;
-  --color-text-secondary: #56606B;     /* quiet text; also the Cached and Not known labels */
-  --color-text-disabled: #8A929B;      /* disabled controls only (WCAG exempts them) */
+  --color-text-primary: #141416;
+  --color-text-secondary: #57565C;     /* quiet text; also the Cached and Not known labels */
+  --color-text-disabled: #8E8D94;      /* disabled controls only (WCAG exempts them) */
   --color-text-inverse: #FFFFFF;
-  --color-text-link: #12436E;
+  --color-text-link: #164E8A;
 
-  --color-border-primary: #E2E1DC;     /* dividers between content (decorative) */
-  --color-border-control: #7C848D;     /* inputs and secondary buttons */
-  --color-border-focus: #12436E;
+  --color-border-primary: #E4E2DC;     /* dividers between content (decorative) */
+  --color-border-control: #76757C;     /* inputs and secondary buttons */
+  --color-border-focus: #141416;
 
-  --color-accent-primary: #12436E;     /* buttons, links, selected states */
-  --color-accent-primary-hover: #0E3557;
-  --color-accent-primary-active: #0A2842;
+  --color-accent-primary: #141416;     /* buttons, links, selected states */
+  --color-accent-primary-hover: #2A2A2F;
+  --color-accent-primary-active: #3A3A40;
   --color-text-on-accent: #FFFFFF;
-  --color-highlight: #6F9CC4;          /* small markers only: index underline, tool-step dot. Never text,
+  --color-highlight: #D97706;          /* small markers only: index underline, tool-step dot. Never text,
                                           and never the only cue: the current section is also bold */
   /* Logo colours: the body and word use the brand blue, the sun sticker the lighter blue marker */
-  --logo-ink: var(--color-accent-primary);   /* the suitcase body and the word */
-  --logo-sun: var(--color-highlight);
+  --logo-ink: var(--color-text-primary);   /* the suitcase body and the word */
+  --logo-sun: var(--color-highlight);   /* the sun sticker */
 
   /* One warning colour for every problem state. Words and shapes tell the states apart */
-  --color-status-warning: #964710;     /* Fallback, Unavailable, widget errors. Darkened from #9A4A12 on 20 Nov 2026 to keep 4.5:1 on the traveller chat bubble */
-  --color-status-live: #17202B;        /* Live: normal text with a filled dot */
-  --color-status-cached: #56606B;      /* Cached: quiet text with a half-filled dot */
-  --color-status-not-known: #56606B;   /* Not known: quiet italic text with an empty dot */
-  --color-status-info: #12436E;
+  --color-status-warning: #9A4310;     /* Fallback, Unavailable, widget errors. Darkened from #9A4A12 on 20 Nov 2026 to keep 4.5:1 on the traveller chat bubble */
+  --color-status-live: #141416;        /* Live: normal text with a filled dot */
+  --color-status-cached: #57565C;      /* Cached: quiet text with a half-filled dot */
+  --color-status-not-known: #57565C;   /* Not known: quiet italic text with an empty dot */
+  --color-status-info: #164E8A;
 
   /* Charts (climate_chart): two series, each at least 3:1 on every background (WCAG 1.4.11).
      Words, a legend and the mark's shape (line or bars) tell them apart, never colour alone. */
-  --color-chart-1: #12436E;            /* first series, for example temperature (a line) */
-  --color-chart-2: #5B87AE;            /* second series, for example rain (bars) */
+  --color-chart-1: #141416;            /* first series, for example temperature (a line) */
+  --color-chart-2: #3B82C4;            /* second series, for example rain (bars) */
 
   /* Loading shapes (benchmark rule 12) use --color-bg-tertiary on a card. They are placeholders,
      not content, so they need no contrast minimum. */
@@ -75,13 +74,14 @@
   --tint-glow-icon: color-mix(in srgb, var(--color-highlight) 24%, transparent);  /* icon tile fill */
   --tint-glow-icon-line: color-mix(in srgb, var(--color-highlight) 45%, transparent); /* icon tile edge */
   --tint-glow-hero: color-mix(in srgb, var(--color-highlight) 55%, transparent);  /* light under the hero photo */
-  --tint-surface-topbar: color-mix(in srgb, var(--color-highlight) 14%, var(--color-bg-secondary));
-  --tint-surface-chat: color-mix(in srgb, var(--color-highlight) 10%, var(--color-bg-secondary));
-  --tint-surface-pill: color-mix(in srgb, var(--color-highlight) 12%, var(--color-bg-secondary));
-  --tint-surface-verdict: color-mix(in srgb, var(--color-highlight) 20%, var(--color-bg-secondary));
-  --tint-surface-chart-band: color-mix(in srgb, var(--color-highlight) 28%, var(--color-bg-secondary));
-  --tint-surface-chip: color-mix(in srgb, var(--color-highlight) 16%, var(--color-bg-tertiary));
-  --tint-surface-traveller: color-mix(in srgb, var(--color-highlight) 22%, var(--color-bg-tertiary));
+  --tint-surface-topbar: color-mix(in srgb, var(--color-text-primary) 5%, var(--color-bg-secondary));
+  --tint-surface-chat: color-mix(in srgb, var(--color-text-primary) 3%, var(--color-bg-secondary));
+  --tint-surface-pill: color-mix(in srgb, var(--color-text-primary) 4%, var(--color-bg-secondary));
+  --tint-surface-verdict: color-mix(in srgb, var(--color-text-primary) 7%, var(--color-bg-secondary));
+  --tint-surface-chart-band: color-mix(in srgb, var(--color-text-primary) 9%, var(--color-bg-secondary));
+  --tint-surface-chip: color-mix(in srgb, var(--color-text-primary) 5%, var(--color-bg-tertiary));
+  --tint-surface-traveller: color-mix(in srgb, var(--color-text-primary) 7%, var(--color-bg-tertiary));
+  --color-surface-frost: color-mix(in srgb, var(--color-bg-secondary) 88%, transparent);  /* the map card's frosted fill, with a backdrop blur; the card also has a solid fallback fill */
   --tint-surface-index: color-mix(in srgb, var(--color-bg-primary) 92%, transparent);
   --tint-surface-lift: color-mix(in srgb, var(--color-text-primary) 5%, var(--color-bg-secondary)); /* top of a lifted card */
   --tint-border-lift: color-mix(in srgb, var(--color-highlight) 22%, var(--color-border-primary));
@@ -131,6 +131,8 @@
   --font-size-2xl: 2.25rem;   /* 36px: place name on the canvas */
   --font-size-3xl: 3rem;      /* 48px: welcome heading, desktop */
   --font-size-4xl: 3.75rem;   /* 60px: hero place name, desktop only */
+  --font-size-welcome: 2.625rem;        /* 42px: "Where to next?" on desktop (welcome review; owner, 14 Dec 2026: "Page reviews") */
+  --font-size-welcome-phone: 2rem;      /* 32px: the same on a phone (welcome review) */
   /* On a phone, the welcome heading and the hero place name use --font-size-2xl (36px). */
 
   --font-weight-normal: 400;
@@ -164,10 +166,16 @@
 
   /* ---------- Layout ---------- */
   --max-width-content: 68ch;     /* reading width */
-  --width-chat-column: 24rem;    /* desktop chat column */
+  --width-chat-column: 26rem;    /* Page 2's chat column, 416px (working-trip review) */
   --max-width-canvas: 56rem;
   --max-width-page: 90rem;       /* 1440px */
   --target-min: 2.75rem;         /* 44px: above the WCAG 2.5.8 minimum of 24px */
+  --width-studio-column: 34.5rem;  /* Page 1's studio column, 552px (welcome review; owner, 14 Dec 2026: "Page reviews") */
+  --width-trip-panel: 26rem;       /* Page 2's floating trip panel, 416px (working-trip review) */
+  --width-dossier: 75rem;          /* Page 3's dossier, 1200px (shared-trip review) */
+  --space-map-surround: 0.75rem;   /* 12px of studio around the map (welcome review) */
+  --space-panel-inset: 0.875rem;   /* 14px: the panel's inset inside the map (working-trip review) */
+  --space-dossier-gutter: 2rem;    /* 32px (shared-trip review) */
   /* Breakpoints (CSS variables cannot be used in media queries, so these are the reference):
      phone 390px (boards), tablet 768px, the trip layout (chat, panel and map side by side) from 1280px (owner, 29 Nov 2026, #165), wide 1440px. */
 
@@ -176,11 +184,17 @@
   --border-radius-md: 6px;    /* cards, widgets, inputs */
   --border-radius-lg: 12px;   /* app frame, dialogs */
   --border-radius-full: 999px;
+  --border-radius-map: 18px;       /* the map frame; Pages 1, 2 and 3 all draw 18px (owner, 14 Dec 2026: "Page reviews") */
+  --border-radius-card: 1rem;      /* 16px: inline chat widget cards (chat-widgets review) */
+  --border-radius-choice: 0.6875rem;  /* 11px: Choices rows (chat-widgets review) */
 
   --shadow-sm: 0 1px 2px rgba(23, 32, 43, 0.06);
   --shadow-md: 0 6px 20px -12px rgba(23, 32, 43, 0.25);
   --shadow-lg: 0 16px 40px -20px rgba(23, 32, 43, 0.35);
-  --shadow-focus: 0 0 0 2px #FFFFFF, 0 0 0 4px #12436E;
+  --shadow-composer: 0 1px 2px rgba(20, 20, 22, 0.06), 0 10px 28px -16px rgba(20, 20, 22, 0.28);   /* the composer card (welcome review) */
+  --shadow-composer-focus: 0 0 0 1px var(--color-border-focus), 0 14px 32px -16px rgba(20, 20, 22, 0.34);  /* its lift on focus */
+  --shadow-map-card: 0 10px 30px -14px rgba(20, 20, 22, 0.4);   /* the map's summary card (welcome review) */
+  --shadow-focus: 0 0 0 2px var(--color-bg-secondary), 0 0 0 4px var(--color-border-focus);
 
   /* ---------- Motion ---------- */
   --duration-instant: 50ms;
@@ -190,6 +204,9 @@
   --easing-default: cubic-bezier(0.4, 0, 0.2, 1);
   --easing-out: cubic-bezier(0, 0, 0.2, 1);
   --easing-in: cubic-bezier(0.4, 0, 1, 1);
+  --easing-studio: cubic-bezier(0.2, 0.8, 0.2, 1);   /* the Studio & Map motion curve */
+  --duration-composer: 200ms;   /* composer focus lift (welcome review) */
+  --duration-sheet: 250ms;      /* Page 2's phone sheet (working-trip review) */
   /* No bounce: the tone is calm. */
 
   /* ---------- Layers ---------- */
@@ -202,40 +219,39 @@
 /* ---------- Colour: dark theme ---------- */
 /* The two dark blocks hold the same values: one follows the system setting, one a manual choice. */
 :root[data-theme="dark"] {
-  --color-bg-primary: #0A1422;
-  --color-bg-secondary: #101F33;
-  --color-bg-tertiary: #19304B;
-  --color-bg-inverse: #E8EEF5;
-  --color-text-primary: #E8EEF5;
-  --color-text-secondary: #A8B7C9;
-  --color-text-disabled: #6A7A8E;
-  --color-text-inverse: #0A1422;
-  --color-text-link: #9CC3E8;
-  --color-border-primary: #1F3550;
-  --color-border-control: #7189A3;
-  --color-border-focus: #9CC3E8;
-  --color-accent-primary: #9CC3E8;
-  --color-accent-primary-hover: #B7D4F0;
-  --color-accent-primary-active: #CFE2F5;
-  --color-text-on-accent: #0A1B2D;
-  --color-highlight: #5F93C4;
-  /* Logo colours: in dark the sun stays the lighter, warmer element, so it takes the lightest accent */
-  --logo-ink: var(--color-accent-primary);   /* the suitcase body and the word */
-  --logo-sun: var(--color-accent-primary-active);
-  --color-status-warning: #F0A86B;
-  --color-status-live: #E8EEF5;
-  --color-status-cached: #A8B7C9;
-  --color-status-not-known: #A8B7C9;
-  --color-status-info: #9CC3E8;
-  --color-chart-1: #9CC3E8;
-  --color-chart-2: #6E9AC4;
+  --color-bg-primary: #111113;
+  --color-bg-secondary: #1A1A1E;
+  --color-bg-tertiary: #25252B;
+  --color-bg-inverse: #F5F5F7;
+  --color-text-primary: #F5F5F7;
+  --color-text-secondary: #A1A1AA;
+  --color-text-disabled: #63636B;
+  --color-text-inverse: #111113;
+  --color-text-link: #7CC0FF;
+  --color-border-primary: #2C2C33;
+  --color-border-control: #7D7D87;
+  --color-border-focus: #F5F5F7;
+  --color-accent-primary: #FFFFFF;
+  --color-accent-primary-hover: #E4E4E7;
+  --color-accent-primary-active: #D4D4D8;
+  --color-text-on-accent: #111113;
+  --color-highlight: #EAB308;
+  /* Logo colours: the same two tokens as the light theme */
+  --logo-ink: var(--color-text-primary);   /* the suitcase body and the word */
+  --logo-sun: var(--color-highlight);
+  --color-status-warning: #F5A665;
+  --color-status-live: #F5F5F7;
+  --color-status-cached: #A1A1AA;
+  --color-status-not-known: #A1A1AA;
+  --color-status-info: #7CC0FF;
+  --color-chart-1: #F5F5F7;
+  --color-chart-2: #7CC0FF;
   --color-surface-overlay: rgba(0, 0, 0, 0.6);
   --color-scrim: #080C18;
   --color-text-on-photo: #FFFFFF;
   --shadow-sm: 0 1px 2px rgba(2, 8, 18, 0.4);
   --shadow-md: 0 8px 24px -12px rgba(2, 8, 18, 0.75);
   --shadow-lg: 0 18px 44px -20px rgba(2, 8, 18, 0.85);
-  --shadow-focus: 0 0 0 2px #0A1422, 0 0 0 4px #9CC3E8;
   /* Illustration colours, dark theme (see the light values above) */
   --illus-water: color-mix(in srgb, var(--color-highlight) 22%, var(--color-bg-secondary));
   --illus-wave: color-mix(in srgb, var(--color-accent-primary) 38%, transparent);
@@ -254,40 +270,39 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-bg-primary: #0A1422;
-    --color-bg-secondary: #101F33;
-    --color-bg-tertiary: #19304B;
-    --color-bg-inverse: #E8EEF5;
-    --color-text-primary: #E8EEF5;
-    --color-text-secondary: #A8B7C9;
-    --color-text-disabled: #6A7A8E;
-    --color-text-inverse: #0A1422;
-    --color-text-link: #9CC3E8;
-    --color-border-primary: #1F3550;
-    --color-border-control: #7189A3;
-    --color-border-focus: #9CC3E8;
-    --color-accent-primary: #9CC3E8;
-    --color-accent-primary-hover: #B7D4F0;
-    --color-accent-primary-active: #CFE2F5;
-    --color-text-on-accent: #0A1B2D;
-    --color-highlight: #5F93C4;
-    /* Logo colours: same as the manual dark block */
-    --logo-ink: var(--color-accent-primary);   /* the suitcase body and the word */
-    --logo-sun: var(--color-accent-primary-active);
-    --color-status-warning: #F0A86B;
-    --color-status-live: #E8EEF5;
-    --color-status-cached: #A8B7C9;
-    --color-status-not-known: #A8B7C9;
-    --color-status-info: #9CC3E8;
-    --color-chart-1: #9CC3E8;
-    --color-chart-2: #6E9AC4;
+    --color-bg-primary: #111113;
+    --color-bg-secondary: #1A1A1E;
+    --color-bg-tertiary: #25252B;
+    --color-bg-inverse: #F5F5F7;
+    --color-text-primary: #F5F5F7;
+    --color-text-secondary: #A1A1AA;
+    --color-text-disabled: #63636B;
+    --color-text-inverse: #111113;
+    --color-text-link: #7CC0FF;
+    --color-border-primary: #2C2C33;
+    --color-border-control: #7D7D87;
+    --color-border-focus: #F5F5F7;
+    --color-accent-primary: #FFFFFF;
+    --color-accent-primary-hover: #E4E4E7;
+    --color-accent-primary-active: #D4D4D8;
+    --color-text-on-accent: #111113;
+    --color-highlight: #EAB308;
+    /* Logo colours: the same two tokens as the light theme */
+    --logo-ink: var(--color-text-primary);   /* the suitcase body and the word */
+    --logo-sun: var(--color-highlight);
+    --color-status-warning: #F5A665;
+    --color-status-live: #F5F5F7;
+    --color-status-cached: #A1A1AA;
+    --color-status-not-known: #A1A1AA;
+    --color-status-info: #7CC0FF;
+    --color-chart-1: #F5F5F7;
+    --color-chart-2: #7CC0FF;
     --color-surface-overlay: rgba(0, 0, 0, 0.6);
     --color-scrim: #080C18;
     --color-text-on-photo: #FFFFFF;
     --shadow-sm: 0 1px 2px rgba(2, 8, 18, 0.4);
     --shadow-md: 0 8px 24px -12px rgba(2, 8, 18, 0.75);
     --shadow-lg: 0 18px 44px -20px rgba(2, 8, 18, 0.85);
-    --shadow-focus: 0 0 0 2px #0A1422, 0 0 0 4px #9CC3E8;
     /* Illustration colours, dark theme (see the light values above) */
     --illus-water: color-mix(in srgb, var(--color-highlight) 22%, var(--color-bg-secondary));
     --illus-wave: color-mix(in srgb, var(--color-accent-primary) 38%, transparent);
@@ -311,5 +326,7 @@
     --duration-fast: 0ms;
     --duration-normal: 0ms;
     --duration-slow: 0ms;
+    --duration-composer: 0ms;
+    --duration-sheet: 0ms;
   }
 }
