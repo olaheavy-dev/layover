@@ -95,6 +95,7 @@ test.describe("the welcome page", () => {
     const card = page.getByText("Your trip builds on the map");
     await expect(card).toBeVisible();
     const credit = page.locator(".maplibregl-ctrl-attrib");
+    await expect(credit).toBeVisible();
     const [cardBox, creditBox] = await Promise.all([
       page.locator("section[aria-label='Trip map'] .font-display").boundingBox(),
       credit.boundingBox(),
