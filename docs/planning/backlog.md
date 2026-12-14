@@ -22,7 +22,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|
-| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | Batch H, slot 2 first ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
+| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | PR open (#348); batch H, slot 2 first ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
+| 179 | #345 | A fresh worktree has no dependencies: `make check-fast` fails until `make install` runs | Build 3 | `noticed` while building #334 |
+| 180 | #346 | A symlinked `backend/.venv` shows as untracked | Build 3 | `noticed` while building #334 |
+| 181 | #347 | `test_exit_codes` prints stray `x` lines in the tools test output | Build 3 | `noticed` while building #334 |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1 |
 | 174 | #302 | Page 2 redesign: the working trip (closed by G2d; scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
 | 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1 |

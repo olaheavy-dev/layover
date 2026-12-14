@@ -35,16 +35,13 @@ check-fast-nextjs: ## Frontend: lint and types (the quick checks)
 	$(FRONTEND) lint
 	$(FRONTEND) typecheck
 
-# Layover: the browser tests are skipped only when tools/website_changed.py exits 10 (no change in frontend/ or
-# schemas/); any other exit, a crash included, runs them. FAST_E2E=1 or 0 forces it. CI's make check always runs them (#251).
-test-fast-nextjs: ## Frontend: unit tests, then the build and browser tests when the website changed
-	$(FRONTEND) test
-	@rc=0; $(TOOLS_PYTHON) tools/website_changed.py || rc=$$?; \
-	if [ "$$rc" -eq 10 ]; then \
-		echo "browser tests skipped: no change in frontend/ or schemas/ compared with origin/main (FAST_E2E=1 forces them; CI runs them)"; \
-	else \
-		$(FRONTEND) build && $(E2E); \
-	fi
+# Layover: each suite is skipped only when tools/changed_suites.py exits 10 (nothing it reads changed, #251, #334);
+# any other exit, a crash included, runs it. FAST_ALL=1 forces all, FAST_E2E=1 or 0 the browser tests. CI's make check always runs them.
+test-fast-nextjs: ## Frontend: unit tests, then the build and browser tests, each skipped when nothing it reads changed
+	@rc=0; $(TOOLS_PYTHON) tools/changed_suites.py website || rc=$$?; \
+	if [ "$$rc" -ne 10 ]; then $(FRONTEND) test; fi
+	@rc=0; $(TOOLS_PYTHON) tools/changed_suites.py browser || rc=$$?; \
+	if [ "$$rc" -ne 10 ]; then $(FRONTEND) build && $(E2E); fi
 
 lock-frontend: ## Update frontend/pnpm-lock.yaml after changing frontend/package.json
 	$(FRONTEND) install --lockfile-only
