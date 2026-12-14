@@ -42,10 +42,18 @@ async def test_a_short_query_is_an_empty_list(client: httpx.AsyncClient) -> None
 
 
 async def test_a_place_with_no_position_has_a_null_position(client: httpx.AsyncClient) -> None:
-    """Akrotiri and Dhekelia (Q37362) has no position in the list: null, never 0, 0."""
-    found = (await client.get("/v1/places", params={"q": "akrotiri and"})).json()
-    entry = next(p for p in found if p["qid"] == "Q37362")
+    """Dibër Municipality (Q13037427, a place in Albania) has no position in the list: null,
+    never 0, 0."""
+    found = (await client.get("/v1/places", params={"q": "diber mun"})).json()
+    entry = next(p for p in found if p["qid"] == "Q13037427")
     assert entry["position"] is None
+
+
+async def test_countries_and_regions_are_not_offered(client: httpx.AsyncClient) -> None:
+    """Owner, 14 Dec 2026: "Towns and cities only (Recommended)"."""
+    found = (await client.get("/v1/places", params={"q": "portugal"})).json()
+    assert "Q45" not in [p["qid"] for p in found]
+    assert "Q22" not in [p["qid"] for p in (await client.get("/v1/places?q=scotland")).json()]
 
 
 async def test_a_very_long_query_is_refused(client: httpx.AsyncClient) -> None:

@@ -118,6 +118,46 @@ async def test_a_shared_name_offers_choices(db_client: httpx.AsyncClient, outsid
     assert (await get(db_client, "york-united-kingdom")).status_code == 200
 
 
+async def test_a_shared_name_in_one_country_asks_which_one(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    """Lohne (Q539693) and Löhne (Q14863) are both "lohne" and both in Germany, so the question
+    is "Which Lohne do you mean?", not which country."""
+    response = await get(db_client, "lohne-germany")
+    assert response.status_code == 409
+    body = response.json()
+    assert body["detail"] == "Which Lohne do you mean?"
+    assert {c["qid"] for c in body["choices"]} == {"Q539693", "Q14863"}
+
+
+async def test_a_country_or_region_offers_towns_instead(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    """Owner, 14 Dec 2026, "Towns and cities only (Recommended)": Portugal (Q45, a country) and
+    Scotland (Q22, a region) are not opened; each answers 409 with eight towns."""
+    for slug, name in (("portugal", "Portugal"), ("scotland", "Scotland")):
+        response = await get(db_client, slug)
+        assert response.status_code == 409, slug
+        body = response.json()
+        assert (
+            body["detail"]
+            == f"Explore opens for towns and cities. Which place in {name} do you mean?"
+        )
+        assert len(body["choices"]) == 8
+    assert outside.calls == []
+
+
+async def test_a_country_with_no_towns_is_404(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    response = await get(db_client, "liechtenstein")
+    assert response.status_code == 404
+    assert (
+        response.json()["detail"]
+        == "Explore opens for towns and cities, and the list has none for Liechtenstein."
+    )
+
+
 async def test_a_reversed_or_long_range_is_422(
     db_client: httpx.AsyncClient, outside: Outside
 ) -> None:
@@ -182,10 +222,10 @@ async def test_given_dates_are_used(db_client: httpx.AsyncClient, outside: Outsi
 async def test_a_place_with_no_position_makes_no_calls(
     db_client: httpx.AsyncClient, outside: Outside
 ) -> None:
-    """Akrotiri and Dhekelia (Q37362) has no position in the list. The place resolves, every
-    section is in the error state with an Unavailable label and the reason, and nothing was
-    asked of any outside server."""
-    slug = next(e.place.slug for e in places.all_places() if e.place.qid == "Q37362")
+    """Dibër Municipality (Q13037427, a place in Albania) has no position in the list. It
+    resolves, every section is in the error state with an Unavailable label and the reason, and
+    nothing was asked of any outside server."""
+    slug = next(e.place.slug for e in places.all_places() if e.place.qid == "Q13037427")
     response = await get(db_client, slug)
     assert response.status_code == 200
     body = response.json()

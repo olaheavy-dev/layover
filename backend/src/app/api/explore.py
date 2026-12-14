@@ -41,10 +41,11 @@ def search_places(q: Annotated[str, Query(max_length=100)] = "") -> list[Explore
     ),
     responses={
         404: {"description": "No such place."},
-        409: {"model": PlaceChoices, "description": "The name is shared: choose a country."},
-        422: {
-            "description": "The dates are backwards, more than 31 days apart, or outside yesterday to 366 days ahead."
+        409: {
+            "model": PlaceChoices,
+            "description": "The name is shared, or the place is a country or region: choose one.",
         },
+        422: {"description": "The dates are backwards, over 31 days apart, or outside the window."},
     },
 )
 async def explore_place(
@@ -54,12 +55,29 @@ async def explore_place(
     date_to: Annotated[date | None, Query(alias="to")] = None,
 ) -> ExploreResult:
     entry = places.find(slug)
+    if entry is not None and entry.kind != "place":
+        # Owner, 14 Dec 2026: "Towns and cities only (Recommended)".
+        towns = places.towns_for(entry)
+        name = entry.place.name
+        if not towns:
+            raise Problem(
+                404, detail=f"Explore opens for towns and cities, and the list has none for {name}."
+            )
+        raise Problem(
+            409,
+            detail=f"Explore opens for towns and cities. Which place in {name} do you mean?",
+            choices=[t.place.model_dump(mode="json") for t in towns],
+        )
     if entry is None:
         options = places.choices(slug)
         if options:
+            name = options[0].place.name
+            one_country = len({o.place.country for o in options}) == 1
             raise Problem(
                 409,
-                detail=f"Which country is {options[0].place.name} in?",
+                detail=f"Which {name} do you mean?"
+                if one_country
+                else f"Which country is {name} in?",
                 choices=[o.place.model_dump(mode="json") for o in options],
             )
         raise Problem(404, detail="Layover does not know that place.")

@@ -34,5 +34,39 @@ def test_at_most_eight() -> None:
     assert len(places.search("san")) == 8
 
 
+def test_countries_and_regions_are_left_out() -> None:
+    """Owner, 14 Dec 2026, "Towns and cities only (Recommended)": Explore opens for towns and
+    cities, so the search lists none of the 214 countries or 3,337 regions (counted in
+    places.json, 14 Dec 2026). Portugal is Q45 (country) and Scotland Q22 (region)."""
+    assert "Q45" not in [p.qid for p in places.search("portugal")]
+    assert "Q22" not in [p.qid for p in places.search("scotland")]
+    kinds = {e.place.qid: e.kind for e in places.all_places()}
+    for query in ("por", "sco", "ang", "united"):
+        assert {kinds[p.qid] for p in places.search(query)} <= {"place"}
+
+
+def test_towns_near_a_country_or_region_are_its_choices() -> None:
+    """The list has no population, so "largest" cannot be known. The eight places nearest the
+    country's or region's own listed position are offered instead. Working: for Scotland (Q22,
+    listed at 57.0, -5.0) every choice is a place in the United Kingdom, nearest first."""
+    from app.sources.osm_dining import distance_metres
+
+    scotland = next(e for e in places.all_places() if e.place.qid == "Q22")
+    assert scotland.place.position is not None
+    found = places.towns_for(scotland)
+    assert len(found) == 8
+    assert all(e.kind == "place" and e.place.country == "United Kingdom" for e in found)
+    positions = [e.place.position for e in found]
+    assert None not in positions
+    distances = [distance_metres(scotland.place.position, p) for p in positions if p]
+    assert distances == sorted(distances)
+
+
+def test_a_country_with_no_towns_has_no_choices() -> None:
+    """Liechtenstein lists no place of its own (counted in places.json, 14 Dec 2026)."""
+    entry = next(e for e in places.all_places() if e.place.country == "Liechtenstein")
+    assert places.towns_for(entry) == ()
+
+
 def test_no_match_is_an_empty_list() -> None:
     assert places.search("zzzzqqqq") == []

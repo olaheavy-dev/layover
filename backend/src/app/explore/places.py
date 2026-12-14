@@ -25,6 +25,7 @@ from pydantic import ValidationError
 
 from app.contract.explore import ExplorePlace
 from app.contract.widgets._parts import GeoPoint
+from app.sources.osm_dining import distance_metres
 from app.tools.folding import fold
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "places.json"
@@ -115,6 +116,8 @@ def _shared_names() -> dict[str, tuple[Entry, ...]]:
         stem = slug_stem(entry.place.name)
         if not stem:
             continue
+        if entry.kind != "place":
+            continue  # Explore opens towns and cities only
         groups[stem].append(entry)
         groups[f"{stem}-{slug_stem(entry.place.country)}"].append(entry)
     return {k: tuple(v) for k, v in groups.items() if len(v) > 1 and k not in _by_slug()}
@@ -122,6 +125,28 @@ def _shared_names() -> dict[str, tuple[Entry, ...]]:
 
 def find(slug: str) -> Entry | None:
     return _by_slug().get(slug)
+
+
+def towns_for(entry: Entry, limit: int = MAX_RESULTS) -> tuple[Entry, ...]:
+    """The towns and cities to offer for a country or region, which Explore does not open
+    (owner, 14 Dec 2026: "Towns and cities only (Recommended)"). The list holds no population,
+    so "largest" is not known: these are the `limit` places of the same country nearest the
+    country's or region's own listed position, nearest first; by name when it has no position."""
+    towns = [
+        e for e in all_places() if e.kind == "place" and e.place.country == entry.place.country
+    ]
+    centre = entry.place.position
+    if centre is None:
+        towns.sort(key=lambda e: (e.place.name, e.place.qid))
+    else:
+        far = float("inf")
+        towns.sort(
+            key=lambda e: (
+                distance_metres(centre, e.place.position) if e.place.position else far,
+                e.place.qid,
+            )
+        )
+    return tuple(towns[:limit])
 
 
 def choices(slug: str) -> tuple[Entry, ...]:
@@ -135,6 +160,8 @@ def _index() -> tuple[list[str], list[tuple[Entry, bool]]]:
     """(sorted folded keys, parallel (entry, is_alias)) for prefix search with `bisect`."""
     pairs: list[tuple[str, int, Entry, bool]] = []
     for position, entry in enumerate(all_places()):
+        if entry.kind != "place":
+            continue  # towns and cities only (owner, 14 Dec 2026)
         names = [(entry.place.name, False), *((alias, True) for alias in entry.aliases)]
         seen: set[str] = set()
         for name, is_alias in names:
