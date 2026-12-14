@@ -17,6 +17,7 @@ from typing import Any, get_args
 from pydantic import BaseModel, TypeAdapter
 
 from app.contract.chat import ChatEvent, ChatInput
+from app.contract.dining import DiningResult
 from app.contract.trip import Trip
 from app.contract.widgets import WIDGET_KINDS, Widget
 
@@ -50,6 +51,8 @@ def expected_files() -> dict[str, str]:
     files["chat/chat-event.schema.json"] = _render(
         TypeAdapter(ChatEvent).json_schema(by_alias=True)
     )
+    # Source-level contracts: adapter outputs outside the Widget union (#304).
+    files["sources/dining.schema.json"] = _render(DiningResult.model_json_schema())
     return files
 
 
@@ -59,6 +62,7 @@ def _leftovers(out: Path, files: dict[str, str]) -> list[str]:
         *out.glob("*.schema.json"),
         *out.glob("widgets/*.schema.json"),
         *out.glob("chat/*.schema.json"),
+        *out.glob("sources/*.schema.json"),
     ]
     return sorted(name for path in found if (name := path.relative_to(out).as_posix()) not in files)
 

@@ -1,0 +1,324 @@
+{
+  "$defs": {
+    "DiningVenue": {
+      "additionalProperties": false,
+      "description": "A restaurant, cafe or pub from OpenStreetMap.",
+      "properties": {
+        "cuisine": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cuisine"
+        },
+        "diet": {
+          "additionalProperties": {
+            "enum": [
+              "yes",
+              "only",
+              "limited",
+              "no"
+            ],
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "vegetarian",
+              "vegan",
+              "halal",
+              "gluten_free"
+            ]
+          },
+          "title": "Diet",
+          "type": "object"
+        },
+        "hygiene": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HygieneRating"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hygiene_status": {
+          "enum": [
+            "rated",
+            "not_known",
+            "not_in_scheme",
+            "unavailable"
+          ],
+          "title": "Hygiene Status",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "opening_hours": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Opening Hours"
+        },
+        "opening_hours_checked": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Opening Hours Checked"
+        },
+        "osm_id": {
+          "title": "Osm Id",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/GeoPoint"
+        },
+        "venue_type": {
+          "enum": [
+            "restaurant",
+            "cafe",
+            "pub"
+          ],
+          "title": "Venue Type",
+          "type": "string"
+        },
+        "website": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Website"
+        }
+      },
+      "required": [
+        "osm_id",
+        "name",
+        "venue_type",
+        "position",
+        "cuisine",
+        "diet",
+        "opening_hours",
+        "opening_hours_checked",
+        "website",
+        "hygiene_status",
+        "hygiene"
+      ],
+      "title": "DiningVenue",
+      "type": "object"
+    },
+    "GeoPoint": {
+      "additionalProperties": false,
+      "description": "A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.\n\nBoth numbers come together. A position we do not have is `null` for the whole point, never\n0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,\nstop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)\nis done once, by the refresh tools or adapters, not here.",
+      "properties": {
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "title": "GeoPoint",
+      "type": "object"
+    },
+    "HygieneRating": {
+      "additionalProperties": false,
+      "description": "One Food Standards Agency rating, as the FSA gives it.",
+      "properties": {
+        "fhrs_id": {
+          "title": "Fhrs Id",
+          "type": "integer"
+        },
+        "rating_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rating Date"
+        },
+        "scheme": {
+          "enum": [
+            "FHRS",
+            "FHIS"
+          ],
+          "title": "Scheme",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceLabel"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fhrs_id",
+        "scheme",
+        "value",
+        "rating_date",
+        "source"
+      ],
+      "title": "HygieneRating",
+      "type": "object"
+    },
+    "SourceLabel": {
+      "additionalProperties": false,
+      "description": "Where a value came from, and how fresh it is.",
+      "properties": {
+        "captured_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Captured At"
+        },
+        "data_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Date"
+        },
+        "date_kind": {
+          "default": "released",
+          "enum": [
+            "downloaded",
+            "released"
+          ],
+          "title": "Date Kind",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "status": {
+          "enum": [
+            "live",
+            "cached",
+            "fallback",
+            "unavailable",
+            "web_search"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "source"
+      ],
+      "title": "SourceLabel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What the dining adapter returns for one place.",
+  "properties": {
+    "place": {
+      "title": "Place",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceLabel"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "state": {
+      "enum": [
+        "filled",
+        "empty",
+        "error"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "venues": {
+      "items": {
+        "$ref": "#/$defs/DiningVenue"
+      },
+      "title": "Venues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "place",
+    "state",
+    "venues",
+    "sources"
+  ],
+  "title": "DiningResult",
+  "type": "object"
+}
