@@ -6,7 +6,7 @@
 # template's `.SHELLFLAGS := -eu -o pipefail -c` never applies there, and a recipe keeps going after
 # a failed command. On 3.81 the flags go into SHELL itself instead: Make runs `$(SHELL) -c <recipe>`.
 # https://www.gnu.org/software/make/manual/html_node/Choosing-the-Shell.html (SHELL, .SHELLFLAGS)
-# https://git.savannah.gnu.org/cgit/make.git/tree/NEWS (Version 3.82: "New special variable: .SHELLFLAGS")
+# https://cgit.git.savannah.gnu.org/cgit/make.git/tree/NEWS (Version 3.82: "New special variable: .SHELLFLAGS")
 ifneq ($(filter 3.81,$(MAKE_VERSION)),)
 SHELL := bash -eu -o pipefail
 endif
