@@ -259,7 +259,8 @@
   - `<TripMapCard variant="frame" | "preview" />`: the summary card.
 
 - [ ] **Step 1: Write the failing tests.** `WelcomeMap.test.tsx`, with `maplibre-gl` mocked by `vi.mock`:
-  - "creates a non-interactive map on the Liberty style fitted to the welcome bounds" (asserts the `Map` options: `style: LIBERTY_STYLE_URL`, `bounds: WELCOME_BOUNDS`, `interactive: false`, `attributionControl: { compact: false }`; see Question 5 for interactivity);
+  - "creates a map on the Liberty style fitted to the welcome bounds" (asserts the `Map` options: `style: LIBERTY_STYLE_URL`, `bounds: WELCOME_BOUNDS`, `attributionControl: { compact: false }`);
+  - "is fixed below 1280 px" (`interactive: false`) and "can be dragged and zoomed from 1280 px" (`interactive: true`, `cooperativeGestures: true`, keyboard on, an accessible name on the canvas) (owner's answer to Question 5, "Draggable on desktop", 14 Dec 2026; the keyboard, name and `cooperativeGestures` are agent's calls);
   - "sets the worker URL before the first map";
   - "hides the four Liberty layers the owner chose" and "skips a layer the style no longer has" (on `hideLayers`);
   - "shows the static credit when the style fails" (the mock emits `error` before `load`: state `failed`, `MapCredit` visible, the text "The map could not load." visible; wording from the batch C board state 2);
@@ -341,7 +342,7 @@ Layout (from the review and the renders):
 - [ ] **Step 2: Review each image.** Open every changed file. Compare `home-*` with `after-1440-light.webp`, `after-1440-dark.webp` and `after-390-dark.webp` (the masked canvas aside); check that every other page shows only the colour change, no layout change. Each image stays under 1 MB. Commit the images on their own: `git commit -m "test: screenshots for the Studio & Map palette and the v2 welcome page"`, so reviewers can open them apart from the code.
 - [ ] **Step 3: Check.** `make check-fast`. Expected: PASS.
 - [ ] **Step 4: Reviews.** Fresh-context Opus review under "Code Review Rules", `code-security-reviewer` (the CSP change), `visual-reviewer` at 390, 768, 1024 and 1440 px in both themes against the renders.
-- [ ] **Step 5: Handover.** `docs/planning/status.md` and `backlog.md` updated; the register lines for this PR's agent calls (bounds, non-interactive map unless Question 5 says otherwise, the composer's 8-line limit, the tint rebase from Task 1.1).
+- [ ] **Step 5: Handover.** `docs/planning/status.md` and `backlog.md` updated; the register lines for this PR's agent calls (bounds, the map fixed below 1280 px and draggable from it (Question 5), the composer's 8-line limit, the tint rebase from Task 1.1).
 - [ ] **Step 6: Open the PR** with the `pr` skill: "How it works", "Concepts to learn" (Next.js client components and `useEffect`, MapLibre `Map` and `setWorkerUrl`, CSP `worker-src`, `prefers-reduced-motion`, Tailwind `motion-safe`), the criteria table above, the copy for review (`/explore`), before-and-after screenshots, "Noticed, not changed". `Refs #297` (not `Closes`: PR 3 closes it). Request `@codex review`.
 
 ---
@@ -501,7 +502,9 @@ Every sentence on the page must match a row of this claims table; the implemente
 
 **Answered by the owner, 13 Dec 2026 (prompt window, no reason given):** Question 1, "Allow it" (the departure guard stays dropped); Question 2, "Ask which country (Recommended)".
 
-**Re-checked against Pages 2, 3 and 3b (batch G plan, 13 Dec 2026):** Questions 3 to 9 are still open and are asked from the batch G plan. New evidence: for Question 3, Pages 2 and 3 also draw an 18 px map radius; for Question 4, Page 2 draws its chat column only on a trip page, so no design shows a declined message on `/`. Question 7 now covers every map's credit and caption.
+**Answered by the owner, 14 Dec 2026 (prompt windows, no reason given unless quoted):** Question 3, "Page reviews (Recommended)"; Question 4, "Reuse Page 2 chat (Recommended)"; Question 5, "Draggable on desktop" (drag and zoom from 1280 px, fixed below; the map test in Task 1.3 becomes two tests, as the batch G plan's "Changes from the answers" says); Question 6, "approved words as we complete before deploying" (the approved words stay, and step 7 checks every promise works before Layover goes public); Question 7, "Provider's own credit (Recommended)"; Question 8, "25 km (Recommended)"; Question 9, "Footer link (Recommended)" and "Name Anthropic (Recommended)". The batch G plan has the full table.
+
+**Re-checked against Pages 2, 3 and 3b (batch G plan, 13 Dec 2026):** Questions 3 to 9 were still open then and are asked from the batch G plan. New evidence: for Question 3, Pages 2 and 3 also draw an 18 px map radius; for Question 4, Page 2 draws its chat column only on a trip page, so no design shows a declined message on `/`. Question 7 now covers every map's credit and caption.
 
 The first two were for PR 2 (#305, batch F); they are kept below as drafted, and the prompt window used shorter option labels ("Refuse it, narrowly" and "Allow it" for Question 1). Questions 3 to 9 are for PR 1 and PR 3, which wait for the redesign of the other pages.
 
