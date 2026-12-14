@@ -1,12 +1,23 @@
 {
   "version": 8,
   "name": "Layover test style",
-  "sources": {},
+  "sources": {
+    "credit-only": {
+      "type": "geojson",
+      "data": { "type": "FeatureCollection", "features": [] },
+      "attribution": "<a href=\"https://openfreemap.org\" target=\"_blank\">OpenFreeMap</a> <a href=\"https://www.openmaptiles.org/\" target=\"_blank\">&copy; OpenMapTiles</a> Data from <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\">OpenStreetMap</a>"
+    }
+  },
   "layers": [
     {
       "id": "background",
       "type": "background",
       "paint": { "background-color": "#f8f4f0" }
+    },
+    {
+      "id": "credit-only",
+      "type": "line",
+      "source": "credit-only"
     }
   ]
 }
