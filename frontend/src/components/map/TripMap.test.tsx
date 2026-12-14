@@ -165,6 +165,23 @@ describe("TripMap", () => {
     ).toEqual(["Lisbon centre", "Sample Hotel Alfama"]);
   });
 
+  it("treats a lost WebGL context as a failure and keeps the places list", async () => {
+    render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    act(() => void map.canvas.dispatchEvent(new Event("webglcontextlost")));
+    expect(await screen.findByText("The map could not load.")).toBeVisible();
+    expect(screen.getByRole("list", { name: "Places from your trip" })).toBeInTheDocument();
+  });
+
+  it("places the failure list beyond the panel's clearance, not under the panel", async () => {
+    render(<TripMap trip={lisbon} padding={{ left: 444 }} />);
+    const map = await mapOf();
+    act(() => map.emit("error", { error: new Error("style blocked") }));
+    const list = await screen.findByRole("list", { name: "Places from your trip" });
+    // 444 px of clearance plus the list's own 12 px margin.
+    expect(list).toHaveStyle({ left: "456px" });
+  });
+
   it("falls back when WebGL is missing and when 10 s pass", async () => {
     FakeMap.throwOnCreate = true;
     const { unmount } = render(<TripMap trip={lisbon} padding={{}} />);

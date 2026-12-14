@@ -21,9 +21,10 @@ describe("TripHeader", () => {
     expect(screen.queryByRole("link", { name: "How it works" })).not.toBeInTheDocument();
   });
 
-  it("holds no heading when the page gives the h1 elsewhere", () => {
+  it("holds no heading when the page gives the h1 elsewhere, and does not say the name twice", () => {
     render(<TripHeader tripName="Lisbon, May" nameAs="p" />);
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByText("Lisbon, May")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("wraps a long name inside the row and keeps 44 px targets, never a sideways scroll", () => {

@@ -86,34 +86,35 @@ test.describe("the trip layout", () => {
       await page.goto(TRIP);
       await page.waitForLoadState("networkidle");
       await expect(page.locator(".maplibregl-ctrl-attrib a").first()).toBeVisible();
+      // Every control of the frame, icon-only ones too (named by aria-label), is measured. Links
+      // inside the panel's cards and the conversation's replies are the widgets' own, and are
+      // checked with them (axe, target size, in pages.spec.ts).
       const small = await page.evaluate(() =>
         [...document.querySelectorAll("a, button, textarea")]
           .filter((element) => {
             const box = element.getBoundingClientRect();
             const style = getComputedStyle(element);
-            return box.width > 0 && box.height > 0 && style.visibility !== "hidden";
+            return (
+              box.width > 0 &&
+              box.height > 0 &&
+              style.visibility !== "hidden" &&
+              !element.closest('section[aria-label="Your trip"], [role="log"]')
+            );
           })
           .map((element) => {
             const box = element.getBoundingClientRect();
+            const name =
+              element.getAttribute("aria-label") ??
+              (element.textContent?.trim().slice(0, 30) || "");
             return {
-              what: `${element.tagName.toLowerCase()} ${element.textContent?.trim().slice(0, 30)}`,
+              what: `${element.tagName.toLowerCase()} ${name}`,
               width: Math.round(box.width),
               height: Math.round(box.height),
             };
           })
-          // Links inside running text (the index and the widgets' links) are not controls of the frame.
           .filter(({ width: w, height: h }) => w < 44 || h < 44),
       );
-      // Only the frame's own controls are held to 44 px here: links inside the panel's cards are
-      // checked with the widgets (pages.spec.ts, axe target size).
-      expect(
-        small.filter(
-          ({ what }) =>
-            /^(button|a) (Share trip|New trip|How it works|Hide trip|Open your|Chat|Trip|Plan|Explore|Send|Stop|Show)/.test(
-              what,
-            ) || what.startsWith("textarea"),
-        ),
-      ).toEqual([]);
+      expect(small).toEqual([]);
     });
   }
 });

@@ -109,7 +109,9 @@ export function TripMap({
       {status === "failed" && pins.length > 0 ? (
         <ul
           aria-label="Places from your trip"
-          className="bg-bg-secondary text-text-primary border-border-primary absolute top-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md border px-3 py-2 text-sm"
+          // Beyond the panel's clearance, so the floating panel never covers it.
+          style={{ left: `${(padding.left ?? 0) + 12}px` }}
+          className="bg-bg-secondary text-text-primary border-border-primary absolute top-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md border px-3 py-2 text-sm"
         >
           {pins.map((pin) => (
             <li key={pin.id}>{pin.name}</li>

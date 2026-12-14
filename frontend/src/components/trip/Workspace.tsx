@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChatColumn } from "@/components/layout/ChatColumn";
 import { PhoneTabs, type PhoneView } from "@/components/layout/PhoneTabs";
@@ -17,14 +17,13 @@ import type { Trip } from "@/lib/samples";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
 
-// How far the map's camera keeps clear of the floating panel on the left: the panel's inset
-// (--space-panel-inset, 14 px), its width (--width-trip-panel, 26rem = 416 px) and the inset again.
-const PANEL_CLEARANCE_PX = 14 + 416 + 14;
-
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
 // inset frame with the trip panel floating over its left. Below 1280 px: a two-item header, the
 // Chat | Trip switcher, and on the Trip tab the map above the panel's content (a fixed area; the
-// draggable sheet is G2b). One tree serves every width, so the map is never rebuilt on a resize.
+// draggable sheet is G2b). One tree serves every width, so the map is never rebuilt on a resize, and
+// CSS alone switches the two headers (`trip:` is the 1280 px breakpoint), so no width flashes the
+// other's header, and the one h1 is the same element at every width. The map's camera keeps clear of the floating panel by the panel's measured
+// width, so larger default text, which makes the 26rem panel wider, still keeps pins clear.
 //
 // The page gives the trip's name, its map data and the panel's content (`canvas`, made on the
 // server). `chat` connects the chat to the backend; without it (the sample trip) the chat is
@@ -56,29 +55,54 @@ export function Workspace({
   const [view, setView] = useState<PhoneView>(initialView);
   const [panelOpen, setPanelOpen] = useState(true);
   const wide = useIsWide();
+  const frame = useRef<HTMLDivElement>(null);
+  const [clearance, setClearance] = useState(0);
+
+  // How far the camera keeps clear on the left: the panel's right edge plus its inset (the same as
+  // its left inset), measured, because the panel is 26rem wide and rem follows the reader's text size.
+  useEffect(() => {
+    const frameElement = frame.current;
+    const panel = frameElement?.querySelector("[data-panel-body]");
+    if (!frameElement || !panel) return;
+    const measure = () => {
+      if (!wide || !panelOpen) return setClearance(0);
+      const box = panel.getBoundingClientRect();
+      const outer = frameElement.getBoundingClientRect();
+      setClearance(Math.round(box.right - outer.left + (box.left - outer.left)));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    observer.observe(frameElement);
+    return () => observer.disconnect();
+  }, [wide, panelOpen]);
 
   return (
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
-      {wide ? (
-        // Outside `main`, so it stays the page's banner; it sits above the chat column.
+      <TripHeader tripName={name} nameAs="p" />
+      {/* The studio header, from 1280 px (display:none below it, so out of assistive technology's
+          reach). Outside `main`, so it stays the page's banner. The page's one h1 is in `main` at
+          every width; the trip name the phone header draws is only a picture of it. */}
+      <div className="trip:contents hidden">
         <SiteHeader
           current="plan"
           end={<NewTripLink />}
-          className="trip:col-start-1 trip:row-start-1 px-5 [&_svg]:h-[1.4rem]"
+          className="trip:col-start-1 trip:row-start-1 relative z-10 px-5 [&_svg]:h-[1.4rem]"
         />
-      ) : (
-        <TripHeader tripName={name} nameAs="h1" />
-      )}
+      </div>
       <PhoneTabs view={view} onViewChange={setView} readyCount={readyCount} />
-      {/* From 1280 px `main` adds no box of its own: the two panels are grid items of the page. */}
-      <main className="trip:contents flex min-h-0 flex-1 flex-col">
+      {/* A real box (WebKit drops the landmark from `display: contents`): from 1280 px it spans the
+          whole grid, under the header, and shares the page's tracks (subgrid) for its two panels. */}
+      <main className="trip:col-span-2 trip:col-start-1 trip:row-span-2 trip:row-start-1 trip:grid trip:grid-cols-subgrid trip:grid-rows-subgrid flex min-h-0 flex-1 flex-col">
+        {/* In `main` but outside the tab panels, so it is there whichever tab shows. */}
+        <h1 className="sr-only">{name}</h1>
         <div
           id="panel-chat"
           role="tabpanel"
           aria-labelledby="tab-chat"
           className={`${view === "chat" ? "flex" : "hidden"} trip:flex trip:col-start-1 trip:row-start-2 min-h-0 flex-1 flex-col`}
         >
-          {wide ? <h1 className="sr-only">{name}</h1> : null}
           <ChatColumn
             place={place}
             chat={chat ? { ...chat, onTripCreated: openTrip } : undefined}
@@ -97,11 +121,15 @@ export function Workspace({
           aria-labelledby="tab-trip"
           className={`${view === "trip" ? "flex" : "hidden"} trip:flex trip:col-start-2 trip:row-span-2 trip:row-start-1 trip:py-(--space-map-surround) trip:pr-(--space-map-surround) min-h-0 flex-1 flex-col`}
         >
-          <div className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div
+            ref={frame}
+            data-map-frame
+            className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
             <div className="trip:absolute trip:inset-0 trip:basis-auto relative shrink-0 basis-[round(down,42%,1px)]">
               <TripMap
                 trip={mapTrip}
-                padding={wide && panelOpen ? { left: PANEL_CLEARANCE_PX } : {}}
+                padding={clearance > 0 ? { left: clearance } : {}}
                 className="size-full"
               />
               <MapControls sample={sample} actions={wide} />

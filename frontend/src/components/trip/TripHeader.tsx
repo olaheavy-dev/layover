@@ -18,7 +18,7 @@ export function NewTripLink() {
   );
 }
 
-// The two-item header for a trip below 1280 px (Page 2 review): the logo and the trip name on the
+// The two-item header for a trip below 1280 px (`trip:hidden`: it is display:none from there) (Page 2 review): the logo and the trip name on the
 // left, Share and New trip on the right. No How it works link here (owner, 14 Dec 2026, N5: follow
 // the render); it is in the map controls from 1280 px. The name wraps to two lines and then clips
 // with an ellipsis, so a long name never pushes the buttons out of the row. The page picks which
@@ -33,7 +33,7 @@ export function TripHeader({
   onShare?: () => void;
 }) {
   return (
-    <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
+    <header className="trip:hidden flex items-center gap-3 px-4 py-3 sm:px-6">
       <Link
         href="/"
         aria-label="Layover, home"
@@ -41,7 +41,12 @@ export function TripHeader({
       >
         <Logo />
       </Link>
-      <Name className="font-display line-clamp-2 min-w-0 flex-1 text-xl leading-normal font-semibold">
+      <Name
+        data-trip-name
+        // When the page's h1 is elsewhere, the heading says the name; this copy is only drawn.
+        aria-hidden={Name === "p" ? true : undefined}
+        className="font-display line-clamp-2 min-w-0 flex-1 text-xl leading-normal font-semibold"
+      >
         {tripName}
       </Name>
       <ActionButton

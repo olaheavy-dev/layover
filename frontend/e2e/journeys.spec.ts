@@ -94,8 +94,10 @@ test.describe("the sample trip", () => {
   test("the trip name is not clipped on a phone", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the clipping shows on a phone");
     await page.goto("/trip/sample-lisbon");
+    // The h1 is for screen readers; the name a phone shows is the header's own copy of it.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lisbon, May");
     const clipped = await page
-      .getByRole("heading", { level: 1 })
+      .locator("[data-trip-name]")
       .evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
     expect(clipped).toBe(false);
   });
@@ -104,7 +106,7 @@ test.describe("the sample trip", () => {
     test.skip(!isMobile, "the header's two-line name is for a phone");
     await page.goto("/trip/sample-lisbon");
     // No real run names a trip yet, so the long name is put in the heading here.
-    const name = page.getByRole("heading", { level: 1 });
+    const name = page.locator("[data-trip-name]");
     await name.evaluate((el) => {
       el.textContent = "A weekend in Newcastle upon Tyne, March";
     });
