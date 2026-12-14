@@ -9,7 +9,8 @@ const TABS: { view: PhoneView; label: string }[] = [
   { view: "trip", label: "Trip" },
 ];
 
-// The Chat and Trip tabs for phone and tablet (below 1024 px). A proper tab pattern: only the
+// The Chat and Trip tabs for phone and tablet (below 1280 px, the layout's `trip` breakpoint), drawn
+// as the segmented switcher of the Page 2 review. A proper tab pattern: only the
 // selected tab is in the tab order and the arrow keys move between tabs. The page owns the two
 // panels and gives them `id="panel-chat"` and `id="panel-trip"` with `aria-labelledby` set to the
 // tab ids below. The badge ("3 new") is inside the tab, so it is read out with the tab's name.
@@ -18,10 +19,13 @@ export function PhoneTabs({
   view,
   onViewChange,
   newCount,
+  readyCount,
 }: {
   view: PhoneView;
   onViewChange: (view: PhoneView) => void;
   newCount?: number;
+  // How many facts of the trip are ready: "8 ready". Not shown at 0 or when unknown.
+  readyCount?: number;
 }) {
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -32,39 +36,42 @@ export function PhoneTabs({
   }
 
   return (
-    <div
-      role="tablist"
-      aria-label="Chat or trip"
-      className="bg-bg-secondary border-border-primary flex border-b lg:hidden"
-    >
-      {TABS.map(({ view: tab, label }) => {
-        const selected = tab === view;
-        return (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            id={`tab-${tab}`}
-            aria-selected={selected}
-            aria-controls={`panel-${tab}`}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onViewChange(tab)}
-            onKeyDown={onKeyDown}
-            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 border-b-2 text-sm ${
-              selected
-                ? "border-accent-primary text-text-primary font-bold underline"
-                : "text-text-secondary border-transparent"
-            }`}
-          >
-            {label}{" "}
-            {tab === "trip" && newCount ? (
-              <span className="bg-accent-primary text-text-on-accent rounded-full px-2 py-0.5 text-xs font-medium">
-                {newCount} new
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+    <div role="tablist" aria-label="Chat or trip" className="trip:hidden px-4 pb-3 sm:px-6">
+      <div className="bg-bg-tertiary border-border-primary flex gap-1 rounded-full border p-1">
+        {TABS.map(({ view: tab, label }) => {
+          const selected = tab === view;
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              id={`tab-${tab}`}
+              aria-selected={selected}
+              aria-controls={`panel-${tab}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onViewChange(tab)}
+              onKeyDown={onKeyDown}
+              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm transition-colors duration-(--duration-fast) ease-(--easing-studio) ${
+                selected
+                  ? "bg-bg-secondary text-text-primary font-bold shadow-(--shadow-sm)"
+                  : "text-text-secondary"
+              }`}
+            >
+              {label}{" "}
+              {tab === "trip" && newCount ? (
+                <span className="bg-accent-primary text-text-on-accent rounded-full px-2 py-0.5 text-xs font-medium">
+                  {newCount} new
+                </span>
+              ) : null}
+              {tab === "trip" && readyCount ? (
+                <span className="bg-bg-tertiary text-text-primary rounded-full px-2 py-0.5 text-xs font-medium">
+                  {readyCount} ready
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { ActionButton } from "@/components/widgets/WidgetParts";
 import type { ChatFailure, ChatMessage, ChatStatus } from "@/lib/chat/client";
 
 import { ChatActions } from "./actions";
+import { TraceRow } from "./TraceRow";
+import { traceSources } from "./traceSources";
 
 // The conversation: the traveller's messages on the right, Layover's replies (text and widgets,
 // in the order they arrived) on the left. `ChatNow` says what is happening now: Layover answering,
@@ -50,7 +52,11 @@ export function ChatLog({
         }}
       >
         <AnnounceErrors live={message.live === true}>
-          <LayoverMessage parts={message.parts} />
+          {/* The newest reply is still being written while Layover is busy: no trace row yet. */}
+          <LayoverMessage
+            parts={message.parts}
+            finished={!(busy && index === messages.length - 1)}
+          />
         </AnnounceErrors>
       </ChatActions>
     );
@@ -93,10 +99,20 @@ function TravellerMessage({ text, unsent }: { text: string; unsent?: boolean }) 
   );
 }
 
-function LayoverMessage({ parts }: { parts: Extract<ChatMessage, { role: "layover" }>["parts"] }) {
+function LayoverMessage({
+  parts,
+  finished,
+}: {
+  parts: Extract<ChatMessage, { role: "layover" }>["parts"];
+  finished: boolean;
+}) {
+  const sources = finished
+    ? traceSources(parts.flatMap((part) => (part.type === "widget" ? [part.widget] : [])))
+    : [];
   return (
     <div className="flex flex-col gap-2 self-stretch">
       <span className="text-text-secondary text-xs font-medium">Layover</span>
+      <TraceRow sources={sources} />
       {parts.map((part) =>
         part.type === "text" ? (
           <p key={part.id} className="text-sm whitespace-pre-wrap">

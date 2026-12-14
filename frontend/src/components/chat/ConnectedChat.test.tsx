@@ -362,6 +362,45 @@ describe("the connected chat", () => {
     const examples = screen.getByRole("group", { name: "Or try one of these" });
     expect(log().compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+  describe("the trace row (N3)", () => {
+    it("the trace row appears only on a finished reply", async () => {
+      // A run that stays open after its widgets: Layover is still answering.
+      const events = sampleRun("web-results").filter((event) => event.type !== "RUN_FINISHED");
+      const encoder = new TextEncoder();
+      const openStream = async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              for (const event of events) {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+              }
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      render(<ChatColumn chat={{ tripId: TRIP, fetch: openStream }} />);
+      await type("What is on in Lisbon?");
+      await within(log()).findByText(/From a web search/);
+      expect(screen.getByRole("status")).toHaveTextContent("Layover is answering");
+      expect(screen.queryByRole("button", { name: /Show/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ checks?\b/)).not.toBeInTheDocument();
+    });
+
+    it("shows '{n} checks' on a finished reply with sourced widgets, and none on a brief", async () => {
+      renderChat([
+        { events: sampleRun("web-results") },
+        { events: sampleRun("brief-first-message") },
+      ]);
+      await type("What is on in Lisbon?");
+      await within(log()).findByText(/From a web search/);
+      expect(await within(log()).findByText(/^\d+ checks?\b/)).toBeInTheDocument();
+      await type("Somewhere warm in May");
+      await within(log()).findByText("Your brief");
+      // The brief carries no source, so its reply has no trace row, and the first reply keeps its own.
+      expect(within(log()).getAllByRole("button", { name: /Show/ })).toHaveLength(1);
+    });
+  });
+
   describe("error cards (#290)", () => {
     const unloadable = {
       kind: "unloadable",
