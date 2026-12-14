@@ -1,0 +1,67 @@
+"""Slugs for the place list (issue #326, P6a): unique, readable, stable.
+
+Expected failure before `app.explore.places` exists: the import fails.
+
+Working (counted on 14 Dec 2026 in backend/src/app/data/places.json, Wikidata, CC0): the file lists
+38,461 entries; 56 Wikidata IDs appear under more than one country (for example Q642083, Arnedo,
+under Argentina and Spain), so an entry is a (country, QID) pair. A slug is the lower-case ASCII
+of the name; a name shared across countries adds "-{country}"; a slug still shared inside one
+country adds "-{qid}" in lower case.
+"""
+
+import json
+from pathlib import Path
+
+from app.explore import places
+from app.explore.places import slug_stem
+
+DATA = Path(__file__).parents[2] / "src" / "app" / "data" / "places.json"
+
+
+def test_slugs_are_unique() -> None:
+    entries = places.all_places()
+    slugs = [e.place.slug for e in entries]
+    assert len(slugs) == len(set(slugs))
+    raw = json.loads(DATA.read_text(encoding="utf-8"))["places"]
+    assert len(entries) == sum(len(rows) for rows in raw.values())  # none dropped
+
+
+def test_shared_names_carry_the_country() -> None:
+    """York, England (Q42462) and York, Pennsylvania (Q821105) are two places named York in two
+    countries, so both slugs name their country. Lisbon (Q597) is the only Lisbon: no suffix.
+    Source: places.json, read 14 Dec 2026."""
+    by_qid = {e.place.qid: e.place for e in places.all_places()}
+    assert by_qid["Q42462"].slug == "york-united-kingdom"
+    assert by_qid["Q821105"].slug == "york-united-states"
+    assert by_qid["Q597"].slug == "lisbon"
+
+
+def test_lohne_and_loehne_get_their_wikidata_ids() -> None:
+    """Lohne (Q539693) and Löhne (Q14863) are both "lohne" once accents are folded, and both are
+    in Germany, so each adds its own QID in lower case. Aracoiaba (Q2289917) and Araçoiaba
+    (Q2010873) in Brazil do the same. Source: places.json, read 14 Dec 2026."""
+    found = {e.place.qid: e.place.slug for e in places.all_places()}
+    assert found["Q539693"] == "lohne-q539693"
+    assert found["Q14863"] == "lohne-q14863"
+    assert found["Q2289917"] == "aracoiaba-q2289917"
+    assert found["Q2010873"] == "aracoiaba-q2010873"
+
+
+def test_a_slug_is_lower_case_ascii() -> None:
+    for entry in places.all_places():
+        slug = entry.place.slug
+        assert slug.isascii() and slug == slug.lower() and slug, entry.place.qid
+
+
+def test_stem_folds_accents_and_punctuation() -> None:
+    assert slug_stem("São Paulo") == "sao-paulo"
+    assert slug_stem("Zürich") == "zurich"
+    assert slug_stem("Côte d'Ivoire") == "cote-d-ivoire"
+    assert slug_stem("Łódź") == "lodz"
+
+
+def test_a_name_with_no_ascii_letters_has_no_stem() -> None:
+    """A name that folds to nothing gives "", and the place then uses its QID as its slug."""
+    assert slug_stem("東京") == ""
+    tokyo = [e for e in places.all_places() if e.place.name == "東京"]
+    assert all(e.place.slug == e.place.qid.lower() for e in tokyo)
