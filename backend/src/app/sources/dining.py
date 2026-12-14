@@ -62,6 +62,11 @@ async def dining_for(
         venues = [_venue(v, "not_in_scheme", None) for v in found]
         return DiningResult(place=place, state="filled", venues=venues, sources=[osm])
 
+    if not any(v.fhrs_id is not None for v in found):
+        # No venue carries the link, so the FSA could not rate any of them: no call, no FSA label.
+        venues = [_venue(v, "not_known", None) for v in found]
+        return DiningResult(place=place, state="filled", venues=venues, sources=[osm])
+
     try:
         ratings = await fsa_ratings.ratings_near(position, client=client)
     except SourceFailed:

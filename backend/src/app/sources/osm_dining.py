@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, HttpUrl, TypeAdapter, ValidationErro
 
 from app.contract.dining import OSM_SOURCE, DietTag, DietValue
 from app.contract.widgets._parts import GeoPoint
+from app.sources.coordinates import coordinate
 from app.sources.errors import SourceFailed
 
 log = structlog.get_logger()
@@ -42,7 +43,7 @@ def build_query(position: GeoPoint) -> str:
     return (
         f"[out:json][timeout:{TIMEOUT_SECONDS}];\n"
         f'nwr["amenity"~"^(restaurant|cafe|pub)$"]["name"]'
-        f"(around:{RADIUS_METRES},{position.lat},{position.lon});\n"
+        f"(around:{RADIUS_METRES},{coordinate(position.lat)},{coordinate(position.lon)});\n"
         "out center tags;"
     )
 

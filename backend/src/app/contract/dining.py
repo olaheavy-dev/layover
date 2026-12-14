@@ -75,14 +75,26 @@ class DiningResult(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        if any(s.status in ("fallback", "web_search") for s in self.sources):
+            raise ValueError(
+                "dining sources are live, cached or unavailable, never fallback or web search"
+            )
         osm = [s for s in self.sources if s.source == OSM_SOURCE]
-        if self.state == "filled":
-            if not self.venues:
-                raise ValueError("a filled result needs at least one venue")
-            if not any(s.status in ("live", "cached") for s in osm):
-                raise ValueError("a filled result needs a live or cached OpenStreetMap label")
-        elif self.venues:
+        osm_answered = any(s.status in ("live", "cached") for s in osm)
+        if self.state in ("filled", "empty") and not osm_answered:
+            raise ValueError(f"a {self.state} result needs a live or cached OpenStreetMap label")
+        if self.state == "empty" and any(s.status == "unavailable" for s in self.sources):
+            raise ValueError("an empty result has no unavailable label: that is the error state")
+        if self.state == "filled" and not self.venues:
+            raise ValueError("a filled result needs at least one venue")
+        if self.state != "filled" and self.venues:
             raise ValueError(f"a {self.state} result has no venues")
         if self.state == "error" and not any(s.status == "unavailable" for s in osm):
             raise ValueError("an error result needs an unavailable OpenStreetMap label")
+        if any(v.hygiene_status == "unavailable" for v in self.venues) and not any(
+            s.source == FSA_SOURCE and s.status == "unavailable" for s in self.sources
+        ):
+            raise ValueError(
+                "an unavailable rating needs an unavailable Food Standards Agency label"
+            )
         return self

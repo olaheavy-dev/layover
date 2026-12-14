@@ -125,3 +125,38 @@ def test_empty_has_no_venues() -> None:
     assert DiningResult(place="York", state="empty", venues=[], sources=[OSM]).state == "empty"
     with pytest.raises(ValidationError):
         DiningResult(place="York", state="empty", venues=[venue()], sources=[OSM])
+
+
+def test_empty_needs_a_live_or_cached_openstreetmap_label() -> None:
+    """An empty result means OpenStreetMap answered and had nothing: its label is Live or Cached,
+    and no label says Unavailable (that is the error state)."""
+    down = SourceLabel(status="unavailable", source="OpenStreetMap")
+    with pytest.raises(ValidationError):
+        DiningResult(place="York", state="empty", venues=[], sources=[down])
+    with pytest.raises(ValidationError):
+        DiningResult(place="York", state="empty", venues=[], sources=[])
+    with pytest.raises(ValidationError):
+        DiningResult(place="York", state="empty", venues=[], sources=[OSM, down])
+    cached = SourceLabel(status="cached", source="OpenStreetMap", data_date=date(2026, 12, 1))
+    assert DiningResult(place="York", state="empty", venues=[], sources=[cached]).sources
+
+
+def test_sources_are_never_web_search_or_fallback() -> None:
+    """Decision 0011 rule 2 and 0017: dining has no fallback source, and Web search is only for
+    `web_results`."""
+    for status in ("fallback", "web_search"):
+        odd = SourceLabel(status=status, source="Other", captured_at=NOW)
+        with pytest.raises(ValidationError):
+            DiningResult(place="York", state="empty", venues=[], sources=[OSM, odd])
+
+
+def test_an_unavailable_rating_needs_an_unavailable_fsa_label() -> None:
+    """A venue whose hygiene is `unavailable` means the FSA failed, so the result says so."""
+    unknown = venue(hygiene_status="unavailable")
+    down = SourceLabel(status="unavailable", source="Food Standards Agency")
+    with pytest.raises(ValidationError):
+        DiningResult(place="York", state="filled", venues=[unknown], sources=[OSM])
+    with pytest.raises(ValidationError):
+        DiningResult(place="York", state="filled", venues=[unknown], sources=[OSM, FSA])
+    ok = DiningResult(place="York", state="filled", venues=[unknown], sources=[OSM, down])
+    assert ok.venues

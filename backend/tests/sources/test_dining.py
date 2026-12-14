@@ -153,8 +153,20 @@ async def test_every_result_names_its_sources() -> None:
 
 
 @pytest.mark.anyio
+async def test_the_fsa_is_not_called_when_no_venue_has_the_link() -> None:
+    """Working: two UK venues, neither tagged `fhrs:id`, so the FSA could rate neither. No FSA
+    call is made, both are `not_known`, and the only label is OpenStreetMap's."""
+    client, seen = world([node(1, 53.96), node(2, 53.9601)], [fsa_row(1)])
+    async with client:
+        result = await dining.dining_for("York", YORK, UK, client=client)
+    assert [v.hygiene_status for v in result.venues] == ["not_known", "not_known"]
+    assert [r.url.host for r in seen] == ["overpass.private.coffee"]
+    assert [s.source for s in result.sources] == ["OpenStreetMap"]
+
+
+@pytest.mark.anyio
 async def test_a_uk_place_with_no_ratings_in_the_answer_still_labels_the_fsa() -> None:
-    client, _ = world([node(1, 53.96)], [])
+    client, _ = world([node(1, 53.96, **{"fhrs:id": "100"})], [])
     async with client:
         result = await dining.dining_for("York", YORK, UK, client=client)
     assert [(s.source, s.status) for s in result.sources] == [

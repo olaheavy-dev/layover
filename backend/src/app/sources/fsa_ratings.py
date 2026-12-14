@@ -16,6 +16,7 @@ import structlog
 from app.contract.common import SourceLabel
 from app.contract.dining import FSA_SOURCE, HygieneRating
 from app.contract.widgets._parts import GeoPoint
+from app.sources.coordinates import coordinate
 from app.sources.errors import SourceFailed
 
 log = structlog.get_logger()
@@ -30,20 +31,23 @@ PAGE_SIZE = 5000  # the help page says the system caps this; one page held 995 r
 def build_params(position: GeoPoint) -> dict[str, str]:
     """The query string: a spatial search, nearest first."""
     return {
-        "latitude": str(position.lat),
-        "longitude": str(position.lon),
+        "latitude": coordinate(position.lat),
+        "longitude": coordinate(position.lon),
         "maxDistanceLimit": str(MAX_DISTANCE_MILES),
         "sortOptionKey": "distance",
         "pageSize": str(PAGE_SIZE),
     }
 
 
-def _rating_date(raw: Any) -> date | None:
-    """The FSA's `RatingDate` as a date, or None.
+# The FSA's "no date" placeholders: seen in the York answer of 14 Dec 2026, on AwaitingInspection,
+# AwaitingPublication and Exempt rows. Real dates from 2008 onwards sit in the same answer.
+_NO_DATE = frozenset({date(1900, 1, 1), date(1901, 1, 1)})
 
-    The FSA fills "no date" with 1 Jan 1900 or 1 Jan 1901 (seen on "AwaitingInspection" and
-    "AwaitingPublication" rows, 14 Dec 2026). FHRS began in 2010, so any date before 2000 is that
-    placeholder: it is None, never shown as a real date (decision 0011 rule 1).
+
+def _rating_date(raw: Any) -> date | None:
+    """The FSA's `RatingDate` as a date, or None for a missing value or a placeholder.
+
+    A placeholder is never shown as a real date (decision 0011 rule 1).
     """
     if not isinstance(raw, str) or not raw:
         return None
@@ -51,7 +55,7 @@ def _rating_date(raw: Any) -> date | None:
         parsed = date.fromisoformat(raw[:10])
     except ValueError:
         return None
-    return parsed if parsed.year >= 2000 else None
+    return None if parsed in _NO_DATE else parsed
 
 
 def _read(rows: list[Any], captured_at: datetime) -> dict[int, HygieneRating]:

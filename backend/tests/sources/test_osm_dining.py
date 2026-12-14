@@ -8,6 +8,9 @@ reads: no phone, email, address or operator tag is written.
 from __future__ import annotations
 
 import json
+import os
+import re
+from collections.abc import Mapping
 from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
@@ -16,7 +19,6 @@ import httpx
 import pytest
 
 from app.contract.widgets._parts import GeoPoint
-from app.settings import Settings
 from app.sources import osm_dining
 from app.sources.errors import SourceFailed
 from tests.recorded_check import (
@@ -139,17 +141,32 @@ def slim_elements(payload: dict[str, Any]) -> list[dict[str, Any]]:
 OVERPASS_CH_URL = "https://api.overpass.ch/v1/interpreter"
 
 
+KEY_SHAPE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def overpass_ch_key(environ: Mapping[str, str] | None = None) -> str | None:
+    """The Overpass.ch key from the environment, or None. A key a header cannot carry (a CR or a
+    space from a copy and paste) stops the run with a message that never shows the key."""
+    key = (os.environ if environ is None else environ).get("OVERPASS_CH_KEY")
+    if not key:
+        return None
+    if not KEY_SHAPE.fullmatch(key):
+        pytest.fail("OVERPASS_CH_KEY has characters a header can't carry")
+    return key
+
+
 def _live(name: str, position: GeoPoint) -> dict[str, Any]:
-    """Send the adapter's own query. With OVERPASS_CH_KEY set (by hand, in backend/.env, read
-    through Settings), it goes to Overpass.ch's free plan (development use) with the key in the
-    `X-API-Key` header, never in the URL. Without it, it goes to the adapter's host. The recording
-    names the host it came from (`source`, `request.url`) and never holds the key or a header."""
-    key = Settings().overpass_ch_key
+    """Send the adapter's own query. With OVERPASS_CH_KEY in the environment (`make
+    record-overpass` sets it), it goes to Overpass.ch's free plan (development use) with the key
+    in the `X-API-Key` header, never in the URL. Without it, it goes to the adapter's host. The
+    recording names the host it came from (`source`, `request.url`) and never holds the key or a
+    header. The app's settings never hold this key."""
+    key = overpass_ch_key()
     url = OVERPASS_CH_URL if key else osm_dining.OVERPASS_URL
     query = osm_dining.build_query(position)
     headers = {"User-Agent": osm_dining.USER_AGENT}
     if key:
-        headers["X-API-Key"] = key.get_secret_value()
+        headers["X-API-Key"] = key
     answer = httpx.post(
         url,
         data={"data": query},
@@ -372,13 +389,24 @@ async def test_reads_the_recorded_lisbon_answer() -> None:
     assert all(v.fhrs_id is None for v in nearest)
 
 
+def test_a_key_a_header_cannot_carry_stops_the_run_without_showing_it() -> None:
+    """Working: a made-up key with a carriage return (as a pasted line can have) is refused, and
+    the message does not contain the fake key. A clean made-up key and a missing key pass."""
+    fake = "ovp_FAKE_KEY\r"
+    with pytest.raises(pytest.fail.Exception) as refused:
+        overpass_ch_key({"OVERPASS_CH_KEY": fake})
+    assert "ovp_FAKE_KEY" not in str(refused.value)
+    assert "can't carry" in str(refused.value)
+    assert overpass_ch_key({"OVERPASS_CH_KEY": "ovp_FAKE-key_1"}) == "ovp_FAKE-key_1"
+    assert overpass_ch_key({}) is None
+
+
 def test_a_website_is_cut_down_before_it_is_recorded() -> None:
     """Working: made-up values of the shapes the guard refuses. A query string goes; a handle
     with "@" in the path is kept only if the cleaned link no longer looks like an email or a key
     (the guard's email pattern needs a dot after the "@", so "/@name" is fine); user info in the
-    host and a non-web scheme give None. A plain link is unchanged. The York recording was written
-    before this rule and keeps harmless query strings (such as "?hl=en"); it passes the guard as
-    it is.
+    host and a non-web scheme give None. A plain link is unchanged. The York recording passes the
+    guard as it is.
     Source: tests/recorded_check.py SECRET_VALUE (the guard, not weakened).
     """
     assert clean_website("https://example.com/menu?token=abc&x=1#top") == "https://example.com/menu"

@@ -20,7 +20,7 @@ from app.sources.errors import SourceFailed
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
 
 YORK = GeoPoint(lat=53.9591, lon=-1.0815)
-KEPT_FIELDS = ("FHRSID", "SchemeType", "RatingValue", "RatingDate", "geocode")
+KEPT_FIELDS = ("FHRSID", "SchemeType", "RatingValue", "RatingDate")
 
 
 def row(**changes: Any) -> dict[str, Any]:
@@ -106,19 +106,46 @@ async def test_reads_ratings_from_the_recorded_answer() -> None:
 async def test_a_rating_without_a_date_has_no_date() -> None:
     """A rating the FSA gives no date for keeps `rating_date` None, never a made-up date.
 
-    Working: a row with no `RatingDate` gives None. The recorded answer also holds 44 rows
-    "AwaitingInspection" (for example FHRSID 1843632) dated "1901-01-01T00:00:00", and 2 rows
-    "AwaitingPublication" dated "1900-01-01T00:00:00". Those are the FSA's own placeholders for
-    "no date" (FHRS began in 2010), so they are None too, and the rating value is kept as given.
+    Working: a row with no `RatingDate` gives None. The recorded answer also holds 44
+    "AwaitingInspection" rows (for example FHRSID 1843632) and 36 "Exempt" rows dated
+    "1901-01-01T00:00:00", and 2 "AwaitingPublication" rows dated "1900-01-01T00:00:00". Those two
+    dates are the FSA's placeholders for "no date", so they are None, and the rating value is kept
+    as given. Only those two exact dates count: the same answer holds real ratings dated in 2008
+    (4 rows, "5"), and a 2008 date is kept.
     Source: tests/recorded/fsa/york.json, read 14 Dec 2026.
     """
-    found = await ratings([row(RatingDate=...), row(FHRSID=999002, RatingDate="")])
+    found = await ratings(
+        [
+            row(RatingDate=...),
+            row(FHRSID=999002, RatingDate=""),
+            row(FHRSID=999003, RatingValue="Exempt", RatingDate="1901-01-01T00:00:00"),
+            row(FHRSID=999004, RatingValue="5", RatingDate="2008-06-30T00:00:00"),
+            row(FHRSID=999005, RatingValue="AwaitingPublication", RatingDate="1900-01-01T00:00:00"),
+        ]
+    )
     assert found[999001].rating_date is None
     assert found[999002].rating_date is None
+    assert (found[999003].value, found[999003].rating_date) == ("Exempt", None)
+    assert found[999004].rating_date == date(2008, 6, 30)
+    assert found[999005].rating_date is None
     async with recorded_client() as client:
         recorded = await fsa_ratings.ratings_near(YORK, client=client)
     assert recorded[1843632].value == "AwaitingInspection"
     assert recorded[1843632].rating_date is None
+
+
+def test_coordinates_never_use_exponent_form() -> None:
+    """Working: 0.00001 would print as "1e-05"; to 5 decimal places it is "0.00001". 53.9591 stays
+    "53.9591" (trailing zeros dropped), -0.00005 is "-0.00005", and 0.0 is "0". The Greenwich
+    meridian runs through longitude 0, so a place near it has such values.
+    Source: Python's float formatting, https://docs.python.org/3/library/string.html#formatspec
+    """
+    near_greenwich = GeoPoint(lat=51.4778, lon=0.00001)
+    params = fsa_ratings.build_params(near_greenwich)
+    assert (params["latitude"], params["longitude"]) == ("51.4778", "0.00001")
+    assert fsa_ratings.build_params(GeoPoint(lat=51.4778, lon=-0.00005))["longitude"] == "-0.00005"
+    assert fsa_ratings.build_params(GeoPoint(lat=53.9591, lon=-1.0815))["latitude"] == "53.9591"
+    assert fsa_ratings.build_params(GeoPoint(lat=0.0, lon=1.5))["latitude"] == "0"
 
 
 @pytest.mark.anyio
