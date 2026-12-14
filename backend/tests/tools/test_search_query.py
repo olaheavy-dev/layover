@@ -528,3 +528,11 @@ def test_the_uk_as_the_place_with_a_uk_country_finds_the_uk(name: str, country: 
 def test_uk_with_india_as_the_country_is_still_uttarakhand() -> None:
     # Real file: an explicit India keeps Uttarakhand, whose alias "UK" really is.
     assert _place(build_query([PlaceAsk(name="UK", country="India")], "food")).id == "Q1499"
+
+
+def test_frankfurt_is_only_in_germany() -> None:
+    # Real file. Wikidata also reached Frankfurt (Q1794) through a dissolved country and the refresh
+    # listed it under France too, so "Frankfurt" asked "which country?" (#309). Read 14 Dec 2026.
+    place = _place(build_query([PlaceAsk(name="Frankfurt")], "food"))
+    assert place.id == "Q1794"
+    assert place.country == "Germany"
