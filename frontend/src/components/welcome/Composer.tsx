@@ -1,0 +1,116 @@
+"use client";
+
+import { ArrowUp, Square } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
+
+// The message box: a card with a multi-line text area, a footer slot (the "Near me" chip goes there)
+// and a round Send button. Enter sends; Shift+Enter starts a new line; Enter that confirms an input
+// method's text (`isComposing`) never sends. While Layover answers the box is disabled and Stop
+// takes Send's place (boards: chat-stop.html). Page 2's follow-up box reuses it with its own `placeholder`.
+const MAX_LINES = 8; // the box grows with its text up to 8 lines, then scrolls (agent's call, register 14 Dec 2026)
+
+export function Composer({
+  onSend,
+  onStop,
+  busy,
+  inputRef,
+  footer,
+  placeholder = "Describe a trip in the UK or abroad — month, budget, starting point…",
+}: {
+  onSend: (text: string) => void;
+  onStop?: () => void;
+  busy: boolean;
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+  footer?: React.ReactNode;
+  placeholder?: string;
+}) {
+  const [draft, setDraft] = useState("");
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  const input = inputRef ?? ownRef;
+  // Whether the traveller was typing when the reply started: a disabled box drops its focus, so it
+  // is given back when the reply ends.
+  const refocus = useRef(false);
+
+  // Grow with the text.
+  useLayoutEffect(() => {
+    const element = input.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${element.scrollHeight}px`;
+  }, [draft, input]);
+
+  useEffect(() => {
+    if (!busy && refocus.current) {
+      refocus.current = false;
+      input.current?.focus();
+    }
+  }, [busy, input]);
+
+  function send() {
+    const text = draft.trim();
+    if (!text || busy) return;
+    refocus.current = document.activeElement === input.current;
+    onSend(text);
+    setDraft("");
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+      className="bg-bg-secondary border-border-primary flex flex-col gap-2 rounded-3xl border p-3 shadow-(--shadow-composer) transition-shadow duration-(--duration-composer) ease-(--easing-studio) focus-within:shadow-(--shadow-composer-focus)"
+    >
+      <label htmlFor="chat-message" className="sr-only">
+        Message to Layover
+      </label>
+      <textarea
+        ref={input}
+        id="chat-message"
+        rows={2}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            send();
+          }
+        }}
+        placeholder={busy ? "Layover is answering" : placeholder}
+        disabled={busy}
+        maxLength={MAX_MESSAGE_LENGTH}
+        autoComplete="off"
+        style={{ maxHeight: `${MAX_LINES * 1.5}em` }}
+        className="placeholder:text-text-secondary min-h-[3.25rem] w-full resize-none bg-transparent px-2 py-1 text-base leading-normal outline-none disabled:opacity-60"
+      />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">{footer}</div>
+        {busy && onStop ? (
+          <button
+            type="button"
+            aria-label="Stop the answer"
+            onClick={() => {
+              refocus.current = true;
+              onStop();
+            }}
+            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-(--duration-fast) ease-(--easing-studio) motion-safe:active:scale-[0.97]"
+          >
+            <Square className="size-4 fill-current" aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            aria-label="Send"
+            disabled={busy}
+            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60 motion-safe:active:scale-[0.97]"
+          >
+            <ArrowUp className="size-5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

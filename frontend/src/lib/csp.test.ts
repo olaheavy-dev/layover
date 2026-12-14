@@ -56,8 +56,8 @@ describe("the Content Security Policy", () => {
     const connectSrc = ["https://files.example.com"];
     expect(directives(contentSecurityPolicy({ connectSrc }))["connect-src"]).toEqual([
       "'self'",
-      "https://tiles.openfreemap.org",
       "https://files.example.com",
+      "https://tiles.openfreemap.org",
     ]);
   });
 });

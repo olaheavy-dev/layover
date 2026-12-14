@@ -55,7 +55,7 @@ export function contentSecurityPolicy({ nonce, dev = false, connectSrc = [] }: P
     // The map draws tile images and raster tiles from blob: and data: URLs, and loads them from OpenFreeMap.
     "img-src": ["'self'", "blob:", "data:", OPENFREEMAP_ORIGIN],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", OPENFREEMAP_ORIGIN, ...connectSrc],
+    "connect-src": ["'self'", ...connectSrc, OPENFREEMAP_ORIGIN],
     // MapLibre's worker runs from this site's own files (setWorkerUrl), never from blob: or another host.
     // MapLibre GL JS docs, "Content Security Policy": https://maplibre.org/maplibre-gl-js/docs/
     "worker-src": ["'self'"],
