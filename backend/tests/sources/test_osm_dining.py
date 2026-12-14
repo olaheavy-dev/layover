@@ -15,6 +15,7 @@ import httpx
 import pytest
 
 from app.contract.widgets._parts import GeoPoint
+from app.settings import Settings
 from app.sources import osm_dining
 from app.sources.errors import SourceFailed
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
@@ -63,7 +64,9 @@ def test_the_recordings_have_their_date_and_source() -> None:
     for name in ("dining-york", "dining-lisbon"):
         recording = load_recording("overpass", name)
         assert recording.captured_at <= date.today()
-        assert str(recording.source) == osm_dining.OVERPASS_URL
+        # The host it was captured from: the adapter's own or Overpass.ch (development use).
+        assert str(recording.source) in (osm_dining.OVERPASS_URL, OVERPASS_CH_URL)
+        assert str(recording.request["url"]) == str(recording.source)
         assert recording.response["elements"]
 
 
@@ -71,12 +74,16 @@ def test_the_recording_is_what_the_live_test_asks_for() -> None:
     """The recorded request is the one the live test sends, so running it refreshes the file."""
     for name, position in (("dining-york", YORK), ("dining-lisbon", LISBON)):
         recording = load_recording("overpass", name)
-        assert recording.request == {
+        # The query (and method and User-Agent) must match; the host may differ, since the
+        # recordings can come from Overpass.ch's free plan. No header or key is ever stored.
+        request = dict(recording.request)
+        assert request.pop("url") in (osm_dining.OVERPASS_URL, OVERPASS_CH_URL)
+        assert request == {
             "method": "POST",
-            "url": osm_dining.OVERPASS_URL,
             "query": osm_dining.build_query(position),
             "user_agent": osm_dining.USER_AGENT,
         }
+        assert find_secrets(recording.model_dump(mode="json")) == []
         # Only what the adapter reads: no phone, email, address or operator tag.
         for element in recording.response["elements"]:
             assert set(element["tags"]) <= set(KEPT_TAGS)
@@ -102,22 +109,34 @@ def slim_elements(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return kept
 
 
+OVERPASS_CH_URL = "https://api.overpass.ch/v1/interpreter"
+
+
 def _live(name: str, position: GeoPoint) -> dict[str, Any]:
+    """Send the adapter's own query. With OVERPASS_CH_KEY set (by hand, in backend/.env, read
+    through Settings), it goes to Overpass.ch's free plan (development use) with the key in the
+    `X-API-Key` header, never in the URL. Without it, it goes to the adapter's host. The recording
+    names the host it came from (`source`, `request.url`) and never holds the key or a header."""
+    key = Settings().overpass_ch_key
+    url = OVERPASS_CH_URL if key else osm_dining.OVERPASS_URL
     query = osm_dining.build_query(position)
+    headers = {"User-Agent": osm_dining.USER_AGENT}
+    if key:
+        headers["X-API-Key"] = key.get_secret_value()
     answer = httpx.post(
-        osm_dining.OVERPASS_URL,
+        url,
         data={"data": query},
-        headers={"User-Agent": osm_dining.USER_AGENT},
+        headers=headers,
         timeout=osm_dining.TIMEOUT_SECONDS,
     )
     answer.raise_for_status()
     recording: dict[str, Any] = {
         "provider": "overpass",
         "captured_at": date.today().isoformat(),
-        "source": osm_dining.OVERPASS_URL,
+        "source": url,
         "request": {
             "method": "POST",
-            "url": osm_dining.OVERPASS_URL,
+            "url": url,
             "query": query,
             "user_agent": osm_dining.USER_AGENT,
         },

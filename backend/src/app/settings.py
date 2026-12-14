@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     agent_design: Literal["team", "baseline"] = "team"
     # The web-search step's key (Tavily); without it the step is unavailable.
     tavily_api_key: SecretStr | None = None
+    # Used only by the `live` test that refreshes the Overpass recordings by hand (#304); the
+    # app never reads it. Overpass.ch's free plan is for development, not production.
+    overpass_ch_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     # Most output tokens per call; the budget reserves for this many.
     llm_max_tokens: int = Field(default=1024, gt=0)
