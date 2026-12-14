@@ -118,8 +118,8 @@ test.describe("the trip layout", () => {
       await page.waitForLoadState("networkidle");
       await expect(page.locator(".maplibregl-ctrl-attrib a").first()).toBeVisible();
       // Every control of the frame, icon-only ones too (named by aria-label), is measured. Links
-      // inside the panel's cards and the conversation's replies are the widgets' own, and are
-      // checked with them (axe, target size, in pages.spec.ts).
+      // inside the widget cards and the conversation's replies are the widgets' own (#365); the
+      // panel's own controls are measured here.
       const small = await page.evaluate(() =>
         [...document.querySelectorAll("a, button, textarea")]
           .filter((element) => {
@@ -129,7 +129,7 @@ test.describe("the trip layout", () => {
               box.width > 0 &&
               box.height > 0 &&
               style.visibility !== "hidden" &&
-              !element.closest('section[aria-label="Your trip"], [role="log"]')
+              !element.closest("[data-widget], [role='log']")
             );
           })
           .map((element) => {

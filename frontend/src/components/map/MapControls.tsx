@@ -17,7 +17,7 @@ export function MapControls({
   actions?: boolean;
 }) {
   return (
-    <div className="bg-bg-secondary/80 border-border-primary absolute top-3 right-3 z-10 flex items-center gap-2 rounded-full border p-1 backdrop-blur-sm">
+    <div className="bg-bg-secondary/80 border-border-primary trip:flex absolute top-3 right-3 z-10 hidden items-center gap-2 rounded-full border p-1 backdrop-blur-sm">
       {/* From 1280 px only: below it the phone header carries the label, which shows on both tabs. */}
       {sample ? (
         <span className="trip:contents hidden" data-sample-label>
