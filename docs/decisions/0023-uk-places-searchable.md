@@ -30,7 +30,7 @@ The owner answered three questions in prompt windows on 13 Dec 2026, each with n
 - "UK", "U.K.", "United Kingdom", "Britain" and "Great Britain" given as the place, with no country or with the UK or a UK nation as the country, mean the UK country entry (an explicit India still finds Uttarakhand). "UK" is an alias of India's Uttarakhand in the file, and not of the UK entry, so without this rule "What's on in the UK?" would search Uttarakhand.
 - The tests that pinned "no UK place is listed" are replaced by tests that pin the new rule (`tools/test_refresh_places.py`, `backend/tests/tools/test_search_query.py`, `backend/tests/data/test_places.py`).
 - The register lines named above get "(amended by 0023)"; they are not rewritten.
-- `tools/refresh_country_currencies.py` still adds the UK by hand. That is not changed here.
+- `tools/refresh_country_currencies.py` still adds the UK by hand. That is not changed here (fixed by #307, 14 Dec 2026).
 
 ## Alternatives considered
 
