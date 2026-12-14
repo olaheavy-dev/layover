@@ -125,6 +125,9 @@ async def test_ping_gives_up_instead_of_hanging(monkeypatch: pytest.MonkeyPatch)
             await ping(engine, seconds=0.5)
     finally:
         await engine.dispose()
+    # Wall clock is right: the test checks how long a wait lasts. Limit kept at 5 s. Measured 14
+    # Dec 2026 on macOS (no cgroup, so no `nr_throttled`), 3 runs with three busy loops: 0.50 s
+    # each time, against the 30 s hang it must beat.
     assert time.monotonic() - started < 5
 
 
@@ -141,6 +144,9 @@ async def test_ping_reports_a_refused_connection_at_once() -> None:
             await ping(engine, seconds=10)
     finally:
         await engine.dispose()
+    # Wall clock is right: the test checks how long a wait lasts. Limit kept at 3 s. Measured 14
+    # Dec 2026 on macOS (no cgroup, so no `nr_throttled`), 3 runs with three busy loops: 0.01 s,
+    # against the 10 s timeout a slow refusal would reach.
     assert time.monotonic() - started < 3
 
 

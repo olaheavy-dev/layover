@@ -719,9 +719,11 @@ class Boards(unittest.TestCase):
                            ("open quotes", '<p title="' + "'" * 20000), ("open braces", "<style>" + "{" * 20000 + "</style>"),
                            ("unclosed script", "<script>" + "'" * 20000)):
             with self.subTest(name=name):
-                start = time.monotonic()
+                # CPU time of this thread, not the wall clock: waiting for a busy CPU is not work (#330, as
+                # #271 did). The checks run on the calling thread. The 3 s limit is unchanged.
+                start = time.thread_time()
                 self.page(GOOD_PAGE.replace("</body>", junk + "</body>"))
-                self.assertLess(time.monotonic() - start, 3.0)
+                self.assertLess(time.thread_time() - start, 3.0)
 
     # Issue #36: media anywhere in the repository, found with git ls-files
 
