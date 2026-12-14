@@ -126,6 +126,7 @@ export function TripSections({ trip }: { trip: Trip }) {
   // The one-figure facts are rows; the rest of the place's widgets stay cards, after the rows.
   const rows = parts.cards.filter((widget) => ROW_KINDS.has(widget.kind));
   const cards = parts.cards.filter((widget) => !ROW_KINDS.has(widget.kind));
+  const placeShown = Boolean(trip.chosen_place) && trip.place_widgets.length > 0;
   return (
     <>
       {trip.brief ? (
@@ -143,6 +144,9 @@ export function TripSections({ trip }: { trip: Trip }) {
           <Widget widget={trip.comparison} />
         </FoldedStrip>
       ) : null}
+      {/* Before the place section exists, the dashed comparison arcs are given in words here, beside
+          Compare; once it does, the same text is in the place section (never both). */}
+      {placeShown ? null : <ArcsText trip={trip} />}
       {trip.chosen_place && trip.place_widgets.length > 0 ? (
         <section
           id="place"

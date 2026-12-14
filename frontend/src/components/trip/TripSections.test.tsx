@@ -239,6 +239,43 @@ describe("TripSections, cards that stay cards", () => {
     expect(within(block).getByText("Source: Not known")).toBeInTheDocument();
   });
 
+  // Codex P1: before a place is chosen the map draws dashed comparison arcs, and the panel must
+  // say so in words (the marks are hidden from assistive technology).
+  it("with no place chosen, the comparison's flights are text beside Compare, with their labels", async () => {
+    const trip = await getSampleTrip();
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections
+          trip={{
+            ...trip,
+            chosen_place: null,
+            comparison: trip.comparison ? { ...trip.comparison, chosen_place: null } : null,
+            place_widgets: [],
+          }}
+        />
+      </TimeProvider>,
+    );
+    const lists = screen.getAllByRole("list", { name: "Flights on the map" });
+    expect(lists).toHaveLength(1);
+    const items = within(lists[0]!)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    // Three compared places, none "(chosen)".
+    expect(items).toHaveLength(3);
+    expect(items.some((text) => text?.includes("(chosen)"))).toBe(false);
+    const block = document.querySelector<HTMLElement>("[data-arcs-text]")!;
+    expect(within(block).getAllByText(/OurAirports/)).toHaveLength(1);
+    // It is outside the place section, which does not exist yet.
+    expect(document.getElementById("place")).toBeNull();
+  });
+
+  it("after the pick, the flights text is in the place section, once", async () => {
+    await renderSample();
+    expect(screen.getAllByRole("list", { name: "Flights on the map" })).toHaveLength(1);
+    const place = document.getElementById("place")!;
+    expect(within(place).getByRole("list", { name: "Flights on the map" })).toBeInTheDocument();
+  });
+
   it("a trip with no arcs and no positioned stops adds no map text", async () => {
     const trip = await getSampleTrip();
     render(
