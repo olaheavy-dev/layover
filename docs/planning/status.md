@@ -180,7 +180,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start here (next session, after 13 Dec 2026):**
 1. **Done 14 Dec 2026:** the owner answered batch G's 17 questions; the answers are in the register and in [the plan](../superpowers/plans/2026-12-13-batch-g-redesign.md) ("The owner's answers", "Changes from the answers").
-2. **#334, the first build:** `make check-fast` skips the suites a change can't affect (the owner chose "Yes, next session (Recommended)"). It saves minutes on every later push.
+2. **#334, built on 14 Dec 2026 (PR open):** `make check-fast` skips the suites a change can't affect (`tools/changed_suites.py`; `FAST_ALL=1` runs everything). The main session reviews and merges it; then join the template upstream (#258).
 3. **#304, dining data** (the last batch F ticket): its plan is in [2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md); the owner's answers are recorded (a source contract for now; hygiene ratings only through OpenStreetMap's `fhrs:id` link; no Google ratings).
 4. **Batch G set-up (the answers are in):** create `[164]` (3b chat widgets), `[165]` (place photo) and `[166]` ("Add to trip"), as the plan names; rewrite the bodies of #93, #166, #241 and #242 to their batch G scope; give #297, #302 and #313 the Build 3 milestone and backlog rows; then build in the plan's one-lane order (now nine PRs: 3c, "Add to trip", follows 3b), Page 1 PR 1 first and alone. Tick each item on the epic (#296) as it merges.
 5. **Plan Pages 4, 5 and 6** (approved designs: `docs/design/reviews/`), with the same feature-parity table (the owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features").

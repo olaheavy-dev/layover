@@ -27,6 +27,7 @@ The agent sandbox lets only a small number of heavy commands (`make`, `docker bu
 - **Gain:** about 8 minutes per docs push; about 30 minutes on 30 Nov 2026.
 - **Risk:** a docs change can still fail a docs check (for example the evaluation-ID check in `make check-design`). CI catches it before the merge, but later. `check-fast` includes `check-design`, so most such failures are still caught before the push.
 - **Update, 11 Dec 2026 (#251):** `make check-fast` now also runs the tests (the browser tests only when the website or `schemas/` changed), so a docs-only push is slower than the 8 minutes above. The lint, format and type checks are `make check-quick`.
+- **Update, 14 Dec 2026 (#334):** `make check-fast` now also skips the backend and website unit tests when nothing they read changed, so a docs-only push runs only `make check-quick` (`tools/changed_suites.py`; `FAST_ALL=1` runs everything). CI still runs the full check.
 - **Changes:** the "One check command" rule in the house rules and `AGENTS.md` ("Checks"), so it is a convention change with a recorded reason.
 
 ### 2. Run independent tickets in parallel, at most two at a time (owner decision for unattended batches)
