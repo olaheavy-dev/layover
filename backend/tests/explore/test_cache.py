@@ -314,3 +314,62 @@ async def test_the_registry_leaves_nothing_behind(
     with pytest.raises(RuntimeError):
         await cache_for().through("overpass", "dining:Boom:Q4", DiningResult, explodes, capped=True)
     assert cache_module.in_flight() == 0
+
+
+async def start_burst(
+    cache_for: Callable[..., SourceCache], fetch: SlowFetch, waiters: int
+) -> tuple[asyncio.Task[DiningResult | None], list[asyncio.Task[DiningResult | None]]]:
+    """A leader task in its fetch, then `waiters` tasks waiting on it (started 10 ms apart)."""
+
+    def request() -> asyncio.Task[DiningResult | None]:
+        return asyncio.ensure_future(
+            cache_for().through("overpass", "dining:York:Q1", DiningResult, fetch, capped=True)
+        )
+
+    leader = request()
+    await asyncio.wait_for(fetch.started.wait(), timeout=5)
+    others = []
+    for _ in range(waiters):
+        others.append(request())
+        await asyncio.sleep(0.01)
+    return leader, others
+
+
+async def test_cancelling_one_waiter_does_not_hurt_the_others(
+    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+) -> None:
+    """A request timeout or a client leaving cancels its own wait only. The leader and the
+    other waiters still get the answer (asyncio.shield, no InvalidStateError), and the source
+    was called once for one unit of the allowance."""
+    from app.explore import cache as cache_module
+
+    fetch = SlowFetch(empty_dining())
+    leader, waiters = await start_burst(cache_for, fetch, 3)
+    waiters[1].cancel()
+    done = await asyncio.wait_for(asyncio.gather(leader, *waiters, return_exceptions=True), 5)
+    assert isinstance(done[2], asyncio.CancelledError)
+    for answer in (done[0], done[1], done[3]):
+        assert isinstance(answer, DiningResult)
+        assert answer.state == "empty"
+    assert fetch.calls == 1
+    assert await calls_today(db_session) == 1
+    assert cache_module.in_flight() == 0
+
+
+async def test_cancelling_the_leader_does_not_leave_waiters_hanging(
+    cache_for: Callable[..., SourceCache],
+) -> None:
+    """Chosen: waiters behind a leader that was cancelled mid-fetch get None, the same
+    "Unavailable" answer as an over-the-cap place, and do not retry. None of them waits for ever
+    (a 5 s limit in the test), and nothing is left in flight. The cancelled leader's own
+    CancelledError still reaches its caller."""
+    from app.explore import cache as cache_module
+
+    fetch = SlowFetch(empty_dining(), delay=30)
+    leader, waiters = await start_burst(cache_for, fetch, 2)
+    leader.cancel()
+    answers = await asyncio.wait_for(asyncio.gather(*waiters), 5)
+    assert answers == [None, None]
+    with pytest.raises(asyncio.CancelledError):
+        await leader
+    assert cache_module.in_flight() == 0

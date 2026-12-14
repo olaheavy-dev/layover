@@ -138,7 +138,10 @@ class SourceCache:
         if waiting is not None:
             # Another request is already fetching this place: share its answer, whether it
             # worked or failed (no retry, so a burst spends one unit of the allowance).
-            return await waiting  # type: ignore[no-any-return]
+            # `shield`: if this waiter is cancelled (a timeout, a client leaving), only its own
+            # wait ends; the shared future, and so the leader and the other waiters, is untouched.
+            # https://docs.python.org/3/library/asyncio-task.html#shielding-from-cancellation
+            return await asyncio.shield(waiting)
         pending: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
         _IN_FLIGHT[slot] = pending
         try:
@@ -152,11 +155,21 @@ class SourceCache:
                 answer = await fetch()
                 if answer is not None and cacheable(answer):
                     await self._keep(source, key, answer)
-            pending.set_result(answer)
+            if not pending.done():
+                pending.set_result(answer)
             return answer
+        except asyncio.CancelledError:
+            # The leader was cancelled mid-fetch: its waiters get None (Unavailable, the same as
+            # an over-the-cap place) at once, rather than waiting for ever or retrying. A Future
+            # can be set once, so the guard keeps a second set from raising InvalidStateError
+            # (https://docs.python.org/3/library/asyncio-future.html#asyncio.Future.set_result).
+            if not pending.done():
+                pending.set_result(None)
+            raise
         except BaseException as error:
-            pending.set_exception(error)
-            pending.exception()  # read it, so a burst with no waiter logs no warning
+            if not pending.done():
+                pending.set_exception(error)
+                pending.exception()  # read it, so a burst with no waiter logs no warning
             raise
         finally:
             del _IN_FLIGHT[slot]
