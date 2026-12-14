@@ -38,7 +38,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | Batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |
 | 170 | #336 | Before going public: every promise on the welcome card and every Explore link works | Build 7 | The owner's batch G answers to Q6 and N2, 14 Dec 2026 |
 | 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
-| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | Batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
+| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | PR open; batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
 | 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | Batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
 | 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
 | 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); the owner checks with VoiceOver before merge; was: `noticed` in #290's review; needs a screen reader check |

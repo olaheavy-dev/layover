@@ -292,9 +292,21 @@ class PartRules(unittest.TestCase):
 
 
 class Countries(unittest.TestCase):
-    def test_takes_country_entries_and_adds_the_united_kingdom(self) -> None:
-        doc = {"places": {"Portugal": [["Q45", "Portugal", "country"], ["Q597", "Lisbon", "place"]]}}
-        self.assertEqual(r.countries(doc), {"Q45": "Portugal", "Q145": "United Kingdom"})
+    def test_takes_country_entries_only(self) -> None:
+        """Working: a place list with Portugal (Q45) and the UK (Q145) as country entries gives those two,
+        and the city entry (Lisbon, Q597) is left out, so 2 countries. A list with only Portugal gives 1
+        country, and Q145 is not among them: the tool adds none by hand.
+        Source: places.json entries are [wikidata id, name, kind, ...] (tools/refresh_places.py); Q145 read 14 Dec 2026.
+        """
+        with_uk = {
+            "places": {
+                "Portugal": [["Q45", "Portugal", "country"], ["Q597", "Lisbon", "place"]],
+                "United Kingdom": [["Q145", "United Kingdom", "country"]],
+            }
+        }
+        self.assertEqual(r.countries(with_uk), {"Q45": "Portugal", "Q145": "United Kingdom"})
+        without_uk = {"places": {"Portugal": [["Q45", "Portugal", "country"], ["Q597", "Lisbon", "place"]]}}
+        self.assertEqual(r.countries(without_uk), {"Q45": "Portugal"})
 
 
 class Writing(unittest.TestCase):
@@ -311,7 +323,12 @@ class Writing(unittest.TestCase):
         return status, output
 
     def test_writes_source_and_date(self) -> None:
-        places = {"places": {"Portugal": [["Q45", "Portugal", "country"]]}}
+        places = {
+            "places": {
+                "Portugal": [["Q45", "Portugal", "country"]],
+                "United Kingdom": [["Q145", "United Kingdom", "country"]],
+            }
+        }
         status, output = self.run_main(recorded_rows(), places)
         self.assertEqual(status, 0)
         document = json.loads(output.read_text(encoding="utf-8"))
@@ -321,6 +338,16 @@ class Writing(unittest.TestCase):
         self.assertIn("P38", document["source"]["query"])
         self.assertEqual(codes(document["countries"], "Q45"), ["EUR"])
         self.assertEqual(codes(document["countries"], "Q145"), ["GBP"])
+
+    def test_refuses_a_place_list_with_no_united_kingdom(self) -> None:
+        """Working: GBP is the traveller's home currency, so a list with Portugal (Q45) but no Q145 country
+        entry is broken: the tool exits with status 1 and writes no file, even though the recorded rows hold GBP.
+        Source: plan H2 (14 Dec 2026), answers table.
+        """
+        places = {"places": {"Portugal": [["Q45", "Portugal", "country"]]}}
+        status, output = self.run_main(recorded_rows(), places)
+        self.assertEqual(status, 1)
+        self.assertFalse(output.exists())
 
     def test_refuses_when_most_countries_have_no_currency(self) -> None:
         places = {"places": {"Portugal": [["Q45", "Portugal", "country"]]}}

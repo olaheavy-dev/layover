@@ -7,7 +7,8 @@ Run from the repository root:
 Standard library only. Needs the network, so it is never part of `make check`.
 
 Countries: every `country` entry in backend/src/app/data/places.json (the fixed place list, itself made from
-Wikidata by tools/refresh_places.py), by Wikidata ID, and the United Kingdom (Q145), whose places that list leaves out. The tool never types a country or a currency.
+Wikidata by tools/refresh_places.py), by Wikidata ID, the United Kingdom (Q145) like any other. If the list has no Q145 country entry, the tool stops and
+writes nothing: GBP is the traveller's home currency, so such a list is broken. The tool never types a country or a currency.
 
 Currencies: one SPARQL query on Wikidata's own query service (QLever, the same CC0 data as
 tools/refresh_places.py uses). For each country it reads every "currency" statement (P38) with its end time
@@ -74,8 +75,8 @@ MIN_SHARE_WITH_CURRENCY = 0.8
 # An ISO 4217 alphabetic code; Wikidata's P498 also holds numeric codes such as "203".
 ALPHA_CODE = re.compile(r"^[A-Z]{3}$")
 
-# places.json does not list the United Kingdom's own places, but Layover still needs its currency.
-UNITED_KINGDOM = ("Q145", "United Kingdom")
+# The traveller's home country: its currency (GBP) must come from the place list like any other.
+UNITED_KINGDOM_ID = "Q145"
 
 Row = dict[str, Any]
 
@@ -101,13 +102,12 @@ ORDER BY ?country ?currency"""
 
 
 def countries(places_doc: Row) -> dict[str, str]:
-    """Wikidata ID to name for every country entry of places.json, plus the United Kingdom."""
+    """Wikidata ID to name for every country entry of places.json."""
     found: dict[str, str] = {}
     for name, entries in places_doc["places"].items():
         for entry in entries:
             if entry[2] == "country":
                 found[entry[0]] = entry[1]
-    found.setdefault(*UNITED_KINGDOM)
     return found
 
 
@@ -275,6 +275,12 @@ def main(
 
     now = today or datetime.now(timezone.utc).date()
     names = countries(json.loads(args.places.read_text(encoding="utf-8")))
+    if UNITED_KINGDOM_ID not in names:
+        print(
+            f"{args.places} has no country entry for the United Kingdom ({UNITED_KINGDOM_ID}), so nothing was written.",
+            file=sys.stderr,
+        )
+        return 1
     query = build_query(list(names))
     entries, by_capital_link = resolve(fetch(query), names, now)
     with_currency = sum(1 for e in entries if e["currencies"])

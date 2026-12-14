@@ -46,12 +46,26 @@ def test_united_kingdom_uses_pounds() -> None:
     """The United Kingdom (Q145) uses GBP, "pound sterling".
 
     Working: Wikidata Q145 has one current currency statement: Q25224, with ISO 4217 code "GBP" and
-    English label "pound sterling". places.json lists no UK place, so the refresh tool adds Q145.
-    Source: https://www.wikidata.org/wiki/Q145, read 9 Dec 2026.
+    English label "pound sterling". places.json lists the UK as a country
+    entry (Q145), so the refresh tool reads it like any other country.
+    Source: https://www.wikidata.org/wiki/Q145, read 9 Dec 2026; places.json Q145, read 14 Dec 2026.
     """
     found = currency_for("Q145")
     assert found is not None
     assert (found.code, found.name) == ("GBP", "pound sterling")
+
+
+def test_the_place_list_has_the_united_kingdom_once() -> None:
+    """places.json lists the UK (Q145) exactly once, as a country entry.
+
+    Working: the refresh reads countries from places.json and no longer adds the UK by hand. Q145 is
+    one Wikidata item, so it appears as one entry, of kind "country": count 1.
+    Source: https://www.wikidata.org/wiki/Q145; backend/src/app/data/places.json, read 14 Dec 2026.
+    """
+    places = json.loads((DATA.parent / "places.json").read_text(encoding="utf-8"))["places"]
+    found = [entry for entries in places.values() for entry in entries if entry[0] == "Q145"]
+    assert len(found) == 1
+    assert found[0][2] == "country"
 
 
 def test_two_currencies_is_not_known() -> None:
