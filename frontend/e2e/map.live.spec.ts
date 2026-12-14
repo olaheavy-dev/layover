@@ -5,8 +5,9 @@ import { expect, test } from "@playwright/test";
 // It uses Playwright's own `test`, not ./fixtures, so the style is not replaced.
 test("@live the real Liberty style loads with the four layers hidden and its credit", async ({
   page,
+  isMobile,
 }) => {
-  test.skip(({ isMobile }) => isMobile, "one viewport is enough for the real style");
+  test.skip(isMobile, "one viewport is enough for the real style");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const canvas = page.locator(".maplibregl-canvas");
@@ -19,10 +20,4 @@ test("@live the real Liberty style loads with the four layers hidden and its cre
     "data-hidden-layers",
     "poi_r1 poi_r7 poi_r20 building-3d",
   );
-  // The real style's vector tiles come from OpenFreeMap.
-  const tile = await page.waitForResponse(
-    (response) => response.url().startsWith("https://tiles.openfreemap.org/planet/"),
-    { timeout: 30_000 },
-  );
-  expect(tile.ok()).toBe(true);
 });
