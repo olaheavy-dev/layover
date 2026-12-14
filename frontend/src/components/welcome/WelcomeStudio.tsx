@@ -174,7 +174,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
         }`}
       >
         <div className="border-border-primary trip:h-full relative h-80 overflow-hidden rounded-(--border-radius-map) border">
-          <WelcomeMap variant={wide ? "frame" : "preview"} className="absolute inset-0" />
+          <WelcomeMap variant={wide ? "frame" : "preview"} className="size-full" />
           {wide ? (
             <div className="absolute bottom-[calc(var(--target-min)+1.5rem)] left-4 max-w-[calc(100%-2rem)]">
               <TripMapCard variant="frame" />

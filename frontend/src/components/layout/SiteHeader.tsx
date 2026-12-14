@@ -38,7 +38,7 @@ export function SiteHeader({
 }) {
   return (
     <header className={`flex items-center justify-between gap-3 py-3 ${className}`}>
-      <Link href="/" aria-label="Layover, home" className="inline-flex min-h-11 items-center">
+      <Link href="/" aria-label="Layover, home" className="inline-flex min-h-11 min-w-11 items-center">
         <Logo />
       </Link>
       {nav ? (

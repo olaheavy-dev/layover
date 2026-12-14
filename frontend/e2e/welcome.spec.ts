@@ -69,6 +69,8 @@ test.describe("the welcome page", () => {
     expect(size?.height).toBeGreaterThan(0);
     const credit = page.locator(".maplibregl-ctrl-attrib");
     await expect(credit).toBeVisible();
+    // On a phone the map is below the prompts: scroll to it first.
+    await credit.scrollIntoViewIfNeeded();
     await expect(credit).toContainText("OpenMapTiles");
     await expect(credit).toContainText("OpenStreetMap");
     // Not covered: the element on top at the credit's centre is the credit (or inside it), and the

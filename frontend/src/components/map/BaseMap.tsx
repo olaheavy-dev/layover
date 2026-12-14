@@ -107,11 +107,10 @@ export function BaseMap({
   return (
     <div className={`relative ${className}`} data-credit-at={creditAt}>
       {/* Only the drawing is hidden when the map is decorative; the credit and the failure message stay readable. */}
-      <div
-        ref={container}
-        aria-hidden={decorative ? "true" : undefined}
-        className="absolute inset-0"
-      />
+      <div aria-hidden={decorative ? "true" : undefined} className="absolute inset-0">
+        {/* MapLibre sets this element to position: relative, so it fills its own wrapper by size. */}
+        <div ref={container} className="size-full" />
+      </div>
       {status === "ready" ? null : (
         <div
           className={`bg-bg-tertiary absolute inset-0 flex flex-col items-end gap-2 p-3 ${
