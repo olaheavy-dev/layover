@@ -2,5 +2,6 @@
   "kind": "place_intro",
   "state": "loading",
   "place": "Lisbon",
+  "photo": null,
   "sources": []
 }

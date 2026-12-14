@@ -769,6 +769,14 @@
         "Alfama is one of its old quarters, above the river."
       ],
       "intro_source": "wikivoyage",
+      "photo": {
+        "url": "/samples/lisbon.jpg",
+        "alt": "Red roofs of Alfama, Lisbon, with the river Tagus beyond",
+        "credit": "João Reguengos",
+        "credit_url": "https://unsplash.com/@yey_eye",
+        "licence": "Unsplash Licence",
+        "licence_url": "https://unsplash.com/license"
+      },
       "sources": [
         {
           "status": "cached",

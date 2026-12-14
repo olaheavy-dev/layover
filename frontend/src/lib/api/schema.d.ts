@@ -842,6 +842,33 @@ export interface components {
             paragraphs?: string[];
             /** Intro Source */
             intro_source?: ("wikivoyage" | "wikipedia") | null;
+            photo?: components["schemas"]["PlacePhoto"] | null;
+        };
+        /**
+         * PlacePhoto
+         * @description A photo of the place with its credit and licence. Every field is required, so a photo never
+         *     appears without who took it and the terms it is used under. `url` is a path on this site (the
+         *     sample trip's photo is a file in the website's public folder).
+         */
+        PlacePhoto: {
+            /** Url */
+            url: string;
+            /** Alt */
+            alt: string;
+            /** Credit */
+            credit: string;
+            /**
+             * Credit Url
+             * Format: uri
+             */
+            credit_url: string;
+            /** Licence */
+            licence: string;
+            /**
+             * Licence Url
+             * Format: uri
+             */
+            licence_url: string;
         };
         /** PublicHolidays */
         PublicHolidays: {
