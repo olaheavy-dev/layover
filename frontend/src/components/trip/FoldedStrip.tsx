@@ -23,6 +23,8 @@ export function FoldedStrip({
 }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
+  const labelId = useId();
+  const summaryId = useId();
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-16 flex-col gap-3">
       <h2 id={`${id}-title`} tabIndex={-1} className="text-base">
@@ -30,11 +32,20 @@ export function FoldedStrip({
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
+          // The name is the label alone, so the section's heading is named "Compare", not
+          // "Compare Compared 3 places"; the summary is read as the description.
+          aria-labelledby={labelId}
+          aria-describedby={summaryId}
           onClick={() => setOpen((value) => !value)}
           className="border-border-primary bg-bg-secondary hover:bg-bg-tertiary flex min-h-11 w-full items-center gap-3 rounded-2xl border px-4 py-2 text-left transition-colors duration-(--duration-fast) ease-(--easing-studio)"
         >
-          <span className="font-display text-lg font-semibold">{label}</span>
-          <span className="text-text-secondary min-w-0 flex-1 truncate text-sm font-normal">
+          <span id={labelId} className="font-display text-lg font-semibold">
+            {label}
+          </span>
+          <span
+            id={summaryId}
+            className="text-text-secondary min-w-0 flex-1 truncate text-sm font-normal"
+          >
             {summary}
           </span>
           <span className="text-text-link inline-flex shrink-0 items-center gap-1 text-sm font-medium">

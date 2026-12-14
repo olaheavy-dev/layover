@@ -29,6 +29,18 @@ describe("FoldedStrip", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("is named by its label alone and described by its summary", () => {
+    render(
+      <FoldedStrip id="compare" label="Compare" summary="Compared 3 places" action="Show">
+        <p>w</p>
+      </FoldedStrip>,
+    );
+    expect(screen.getByRole("heading", { name: "Compare" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compare" })).toHaveAccessibleDescription(
+      "Compared 3 places",
+    );
+  });
+
   it("is the section's heading, so the index can focus it", () => {
     render(
       <FoldedStrip id="compare" label="Compare" summary="x" action="Show">

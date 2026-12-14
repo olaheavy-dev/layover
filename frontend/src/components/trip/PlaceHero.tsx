@@ -28,6 +28,7 @@ export function PlaceHero({
   const wikipedia = intro?.state === "filled" && intro.intro_source === "wikipedia";
   return (
     <div className="flex flex-col gap-3">
+      <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">{kicker}</p>
       <div
         className={`relative flex flex-col justify-end gap-1 overflow-hidden rounded-2xl ${
           photo ? "min-h-48 p-4" : ""
@@ -48,13 +49,6 @@ export function PlaceHero({
             style={{ backgroundImage: "var(--scrim-photo)" }}
           />
         ) : null}
-        <p
-          className={`relative text-xs font-medium tracking-wide uppercase ${
-            photo ? "text-text-on-photo" : "text-text-secondary"
-          }`}
-        >
-          {kicker}
-        </p>
         <h2
           id="place-title"
           tabIndex={-1}

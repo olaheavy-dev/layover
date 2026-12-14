@@ -66,8 +66,10 @@ export default defineConfig({
       gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     },
     {
-      // The standalone server serves .next/static only once it is copied in (the image does the same).
-      command: "cp -R .next/static .next/standalone/.next/ && node .next/standalone/server.js",
+      // The standalone server serves .next/static and public/ (the sample trip's photo) only once
+      // they are copied in (the image does the same).
+      command:
+        "cp -R .next/static .next/standalone/.next/ && cp -R public .next/standalone/ && node .next/standalone/server.js",
       url: `http://127.0.0.1:${PORT}`,
       env: {
         PORT: String(PORT),
