@@ -30,6 +30,8 @@ OVERPASS = "overpass"
 
 
 def today() -> date:
+    # The UTC date, not the UK one: for an hour after midnight in British summer time it is
+    # still yesterday here. The daily cap also restarts at 00:00 UTC.
     return datetime.now(UTC).date()
 
 

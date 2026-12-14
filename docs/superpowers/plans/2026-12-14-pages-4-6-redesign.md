@@ -191,7 +191,7 @@ Owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features
 ```python
 class ExplorePlace(BaseModel):          # from backend/src/app/data/places.json
     qid: str; name: str; country: str; slug: str; position: GeoPoint | None
-    # None for the 1,772 places.json entries with no position (counted 14 Dec 2026, e.g.
+    # None for the 1,773 places.json entries with no position (corrected 14 Dec 2026 from 1,772; counted 14 Dec 2026, e.g.
     # Dibër Municipality Q13037427, Akrotiri and Dhekelia Q37362). Never 0, 0.
 
 class Sight(Part):
@@ -228,6 +228,8 @@ Files: `docs/references/data-sources.md` (Overpass row widened to sights, Wikivo
 
 **Sources:** dining is #304's `dining.py` unchanged. Sights: the #304 Overpass client with a second query (`tourism=attraction|museum|gallery|viewpoint`, `historic=castle|monument`, nearest 20), plus Wikivoyage "See" listings from the guide Layover already reads (decision 0008), matched **only** by Wikidata id, never by name. Caching: a `source_cache` table (Alembic migration), keyed by source, place and dates, 24 hours, so a repeat visit shows "Cached, {age}"; a daily cap on uncached Overpass calls well inside the Overpass row's limits (the figure quoted from `data-sources.md` in the code comment), beyond which the section is Unavailable. #66 (public route rate limits) gets a comment.
 
+**Amended 14 Dec 2026 (owner's answers and the pre-push review):** Explore opens only for towns and cities ("Towns and cities only (Recommended)"): `/v1/places` leaves countries and regions out, and `/v1/explore/{slug}` for one answers 409 with eight towns (the places of the same country nearest its listed position; the list has no population) or 404 when it has none. The no-position test therefore uses Dibër Municipality (Q13037427, a place), not Akrotiri and Dhekelia (Q37362, a country). The daily cap stays at 200 ("200 a day, limits before launch (Recommended)"). Dates must lie from yesterday to today + 366 days (422 outside). Overpass calls go one at a time per server process. Cache keys use the country and QID.
+
 **Acceptance criteria and tests:**
 
 | Criterion | Test |
@@ -255,6 +257,8 @@ Recordings: `backend/tests/recorded/overpass/sights-lisbon.json`, `sights-york.j
 **Goal:** `/explore` (landing) and `/explore/[place]` as approved: rail and inset map from 1280 px, map and Peek / Half / Full sheet below; search, Near me, filters (All, Dining, Sights; Events per P6c), dates, source-labelled cards, map pins, selected-pin card, partial-source banners, "Plan a trip →".
 
 **Files:** create `frontend/src/app/explore/[place]/page.tsx` (+ test), `frontend/src/components/explore/ExploreLanding.tsx`, `ExploreWorkspace.tsx`, `PlaceSearch.tsx`, `CategoryFilter.tsx`, `DateRange.tsx`, `ExploreSections.tsx`, `DiningCard.tsx`, `SightCard.tsx`, `PinPreview.tsx`, `explorePins.ts` (+ a test each), `frontend/src/components/layout/BottomSheet.tsx` (extracted from G2b's `TripSheet`; `TripSheet` wraps it and every `TripSheet.test.tsx` assertion stays), `frontend/src/lib/explore.ts` (+ test), `frontend/src/data/fsa-descriptors.json` (the FSA's wording for each FHRS value, with source URL and date checked, quoted, never typed from memory), `frontend/e2e/explore.spec.ts`; modify `frontend/src/app/explore/page.tsx` (+ test), `PlaceHero.tsx`, `ExploreBridge.tsx`, `Composer.tsx` (`initialText`), `WelcomeStudio.tsx` (reads `?q=` into the composer, never sends it), `frontend/src/app/privacy/page.tsx`, `content.ts` (FSA row in the sources drawer), `pages.spec.ts`; screenshots.
+
+**Amended 14 Dec 2026 (pre-push review of P6a):** a Wikivoyage summary is shown with "CC BY-SA 4.0" beside it and a link to the guide page (the licence of the text; `data-sources.md`, Wikivoyage row), and a card with no summary shows none.
 
 **Interfaces:**
 - `explorePins(result: ExploreResult, filter: Filter): Pin[]` (G2d's `Pin`, `kind` extended with `"dining" | "sight" | "event"`): an item with no position gives no pin, never `0, 0`.
