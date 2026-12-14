@@ -88,4 +88,38 @@ describe("WelcomeStudio", () => {
     // The prompts follow the conversation once the reply has finished.
     expect(await screen.findByRole("group", { name: "Or try one of these" })).toBeInTheDocument();
   });
+
+  // Moved from ChatColumn.test.tsx ("shows the four example prompts and the message box"), which
+  // no longer has prompts: a trip's chat shows none.
+  it("shows the four example prompts by name and the message box", () => {
+    render(<WelcomeStudio />);
+    const group = screen.getByRole("group", { name: "Or try one of these" });
+    expect(group.querySelectorAll("button")).toHaveLength(4);
+    for (const name of [
+      "Somewhere warm in May, not sure where",
+      "Do I need a visa for Turkey?",
+      "A weekend in Edinburgh, food and sights",
+      "Cheapest flights from Bristol in March",
+    ]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Message to Layover")).toBeInTheDocument();
+  });
+
+  // Moved from ConnectedChat.test.tsx ("on the welcome page, the examples follow the conversation
+  // once it has started").
+  it("the examples follow the conversation once it has started", async () => {
+    const fake = fakeFetch([{ events: sampleRun("declined") }]);
+    render(<WelcomeStudio fetch={fake.fetch} />);
+    fireEvent.change(screen.getByLabelText("Message to Layover"), {
+      target: { value: "Write me a poem about my cat" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    const log = screen.getByRole("log", { name: "Conversation with Layover" });
+    await within(log).findByText(/I can't help with that/);
+    const examples = screen.getByRole("group", { name: "Or try one of these" });
+    expect(log.compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

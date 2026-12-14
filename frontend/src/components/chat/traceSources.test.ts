@@ -14,7 +14,7 @@ describe("traceSources", () => {
       widget("cost_estimate", label("Travelpayouts", "cached"), label("Frankfurter")),
     ]);
     expect(sources.map((s) => s.name)).toEqual(["Travelpayouts", "Open-Meteo", "Frankfurter"]);
-    expect(sources[0].label).toEqual(label("Travelpayouts", "cached"));
+    expect(sources[0]!.label).toEqual(label("Travelpayouts", "cached"));
   });
 
   it("widgets with no source add nothing", () => {
@@ -33,6 +33,6 @@ describe("traceSources", () => {
       widget("fare_list", label("Travelpayouts", "unavailable")),
     ]);
     expect(sources).toHaveLength(1);
-    expect(sources[0].label.status).toBe("unavailable");
+    expect(sources[0]!.label.status).toBe("unavailable");
   });
 });

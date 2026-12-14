@@ -7,23 +7,21 @@ describe("ChatColumn", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the four example prompts and the message box", () => {
+  it("a trip's chat shows no welcome heading or prompts", () => {
     render(<ChatColumn />);
-    const group = screen.getByRole("group", { name: "Or try one of these" });
-    expect(group.querySelectorAll("button")).toHaveLength(4);
-    expect(
-      screen.getByRole("button", { name: "Somewhere warm in May, not sure where" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Do I need a visa for Turkey?" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "A weekend in Edinburgh, food and sights" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Cheapest flights from Bristol in March" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Where to next?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Or try one of these" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Or try one of these")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Message to Layover")).toBeInTheDocument();
+    // The chat's own heading is for screen readers only.
+    expect(screen.getByRole("heading", { level: 2, name: "Chat" })).toHaveClass("sr-only");
+  });
+
+  it("the follow-up composer names the place, or just asks a follow-up", () => {
+    const { rerender } = render(<ChatColumn place="Lisbon" />);
+    expect(screen.getByPlaceholderText("Ask a follow-up about Lisbon…")).toBeInTheDocument();
+    rerender(<ChatColumn />);
+    expect(screen.getByPlaceholderText("Ask a follow-up…")).toBeInTheDocument();
   });
 
   it("says a sample trip can't answer when a message is sent, and makes no network call", () => {
@@ -37,20 +35,6 @@ describe("ChatColumn", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Hello")).toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("gives the same answer for an example prompt, with no network call", () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    render(<ChatColumn />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "A weekend in Edinburgh, food and sights" }),
-    );
-    expect(
-      screen.getByText(
-        "This is a sample trip, so Layover can't answer here. Start a new trip to chat.",
-      ),
-    ).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -77,11 +61,10 @@ describe("ChatColumn", () => {
     expect(screen.getByText("strip here")).toBeInTheDocument();
   });
 
-  it("keeps the welcome outside the live log, so it is not announced on mount", () => {
+  it("keeps the chat's heading outside the live log, so it is not announced on mount", () => {
     render(<ChatColumn />);
     const log = screen.getByRole("log", { name: "Conversation with Layover" });
-    expect(log).not.toContainElement(screen.getByRole("heading", { name: "Where to next?" }));
-    expect(log).not.toContainElement(screen.getByRole("group", { name: "Or try one of these" }));
+    expect(log).not.toContainElement(screen.getByRole("heading", { name: "Chat" }));
   });
 
   it("puts messages inside the log", () => {
@@ -108,9 +91,8 @@ describe("ChatColumn", () => {
 
   it("makes the scrolling chat a focusable region, so the keyboard can scroll it", () => {
     render(<ChatColumn />);
-    const region = screen.getByRole("region", { name: "Chat messages and examples" });
+    const region = screen.getByRole("region", { name: "Chat messages" });
     expect(region).toHaveAttribute("tabindex", "0");
-    expect(region).toContainElement(screen.getByRole("group", { name: "Or try one of these" }));
     expect(region).toContainElement(screen.getByRole("log"));
     // The message box stays outside it, always visible.
     expect(region).not.toContainElement(screen.getByLabelText("Message to Layover"));

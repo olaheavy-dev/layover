@@ -354,14 +354,6 @@ describe("the connected chat", () => {
     await waitFor(() => expect(screen.getByLabelText("Message to Layover")).toHaveFocus());
   });
 
-  it("on the welcome page, the examples follow the conversation once it has started", async () => {
-    const fake = fakeFetch([{ events: sampleRun("declined") }]);
-    render(<ChatColumn headingAs="h1" chat={{ tripId: null, fetch: fake.fetch }} />);
-    await type("Write me a poem about my cat");
-    await within(log()).findByText(/I can't help with that/);
-    const examples = screen.getByRole("group", { name: "Or try one of these" });
-    expect(log().compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
   describe("the trace row (N3)", () => {
     it("the trace row appears only on a finished reply", async () => {
       // A run that stays open after its widgets: Layover is still answering.

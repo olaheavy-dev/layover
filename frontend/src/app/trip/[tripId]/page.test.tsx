@@ -63,6 +63,25 @@ describe("/trip/{trip_id}", () => {
     expect(document.getElementById("panel-trip")).toHaveClass("hidden");
   });
 
+  it("shows the facts ready on the Trip tab, not counting the map", async () => {
+    await open("sample-lisbon");
+    // Eight place facts are filled (the map is a ninth widget but not a fact).
+    expect(screen.getByRole("tab", { name: "Trip 8 ready" })).toBeInTheDocument();
+  });
+
+  it("puts the map's places in the place section, still listed with links", async () => {
+    await open("sample-lisbon");
+    const place = screen.getByRole("region", { name: "Your trip" }).querySelector("section#place");
+    const list = within(place as HTMLElement).getByRole("list", { name: "Places on the map" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("the sample trip measures ages from the sample date", async () => {
+    await open("sample-lisbon");
+    // The fare is cached from 15 Nov 2026; the sample's own date is 18 Nov 2026: 3 days, whatever the clock says.
+    expect(screen.getAllByText(/Cached, 3 days old/).length).toBeGreaterThan(0);
+  });
+
   it("rejects any other id as not found", async () => {
     await expect(TripPage({ params: Promise.resolve({ tripId: "abc" }) })).rejects.toMatchObject({
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",
@@ -79,7 +98,8 @@ describe("/trip/{trip_id}", () => {
 
   it("opens on the Trip tab, because there is a trip to show", async () => {
     await open("sample-lisbon");
-    expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
+    // The tab's name carries the ready badge ("Trip 8 ready"), so it is matched by its start.
+    expect(screen.getByRole("tab", { name: /^Trip/ })).toHaveAttribute("aria-selected", "true");
     expect(document.getElementById("panel-chat")).toHaveClass("hidden");
   });
 
@@ -170,6 +190,27 @@ describe("/trip/{trip_id} for a working trip", () => {
         "Layover could not show this part of your trip. The rest is unchanged.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("a working trip with a brief shows the Brief section over the map", async () => {
+    vi.mocked(getWorkingTrip).mockResolvedValue({
+      id: ID,
+      messages: [],
+      brief: brief as never,
+      departure: null,
+    });
+    await open(ID);
+    const canvas = screen.getByRole("region", { name: "Your trip" });
+    expect(canvas.querySelector("section#brief")).not.toBeNull();
+    expect(
+      within(screen.getByRole("navigation", { name: "Sections of the trip" }))
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Brief"]);
+    // No facts yet: no "0 ready" badge, and the chat tab is where the trip opens.
+    expect(screen.queryByText(/ready/)).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Message to Layover")).toBeInTheDocument();
   });
 
   it("names a trip with no brief yet 'A new trip'", async () => {

@@ -9,7 +9,7 @@ describe("cameraTo", () => {
       { padding: { left: 400 } },
     );
     expect(flyTo).toHaveBeenCalledOnce();
-    const options = flyTo.mock.calls[0][0];
+    const options = flyTo.mock.calls[0]![0];
     expect(options).not.toHaveProperty("essential");
     expect(options.center).toEqual([-9.139, 38.708]);
     expect(options.padding).toEqual({ top: 0, right: 0, bottom: 0, left: 400 });
@@ -27,7 +27,7 @@ describe("cameraTo", () => {
       },
       { padding: { bottom: 300 } },
     );
-    const [bounds, options] = fitBounds.mock.calls[0];
+    const [bounds, options] = fitBounds.mock.calls[0]!;
     expect(bounds).toEqual([
       [-9.2, 38.7],
       [-9.1, 38.8],

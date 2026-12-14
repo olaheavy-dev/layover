@@ -5,67 +5,111 @@ import { useCallback, useState } from "react";
 
 import { ChatColumn } from "@/components/layout/ChatColumn";
 import { PhoneTabs, type PhoneView } from "@/components/layout/PhoneTabs";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import { TripStrip } from "@/components/layout/TripStrip";
+import { MapControls } from "@/components/map/MapControls";
+import { TripMap } from "@/components/map/TripMap";
+import { useIsWide } from "@/components/map/useIsWide";
 import type { ChatMessage } from "@/lib/chat/client";
 import { tripPath } from "@/lib/links";
+import type { Trip } from "@/lib/samples";
 
-// The two-column workspace: the chat on the left and the canvas on the right from 1024 px, each
-// scrolling on its own. Below that, the Chat and Trip tabs show one at a time. The page gives the
-// top bar and the canvas (both made on the server); this holds only which tab is open. `trip` is
-// set once a trip exists: it puts the trip strip above the message box on the Chat tab. `chat`
-// connects the chat to the backend: `tripId` null on the welcome page, where the first message
-// that creates a trip opens that trip's page. Without it (the sample trip) the chat is offline.
+import { NewTripLink, TripHeader } from "./TripHeader";
+import { TripPanel } from "./TripPanel";
+
+// How far the map's camera keeps clear of the floating panel on the left: the panel's inset
+// (--space-panel-inset, 14 px), its width (--width-trip-panel, 26rem = 416 px) and the inset again.
+const PANEL_CLEARANCE_PX = 14 + 416 + 14;
+
+// The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
+// inset frame with the trip panel floating over its left. Below 1280 px: a two-item header, the
+// Chat | Trip switcher, and on the Trip tab the map above the panel's content (a fixed area; the
+// draggable sheet is G2b). One tree serves every width, so the map is never rebuilt on a resize.
+//
+// The page gives the trip's name, its map data and the panel's content (`canvas`, made on the
+// server). `chat` connects the chat to the backend; without it (the sample trip) the chat is
+// offline. `readyCount` is the number of facts ready: the Trip tab's badge and the phone strip
+// show it only above 0.
 export function Workspace({
-  top,
+  name,
+  sample,
+  mapTrip,
   canvas,
-  trip,
-  welcome = false,
+  readyCount,
+  place,
+  initialView,
   chat,
 }: {
-  top: React.ReactNode;
+  name: string;
+  sample: boolean;
+  mapTrip: Pick<Trip, "place_widgets">;
   canvas: React.ReactNode;
-  trip?: { name: string; factsReady: number };
-  // On the welcome screen the welcome question is the page's h1. On a trip, the top bar owns it.
-  welcome?: boolean;
+  readyCount: number;
+  // The chosen place, named in the follow-up composer.
+  place?: string;
+  // A trip link opens on the Trip tab when there is a trip to show (the board's first screen).
+  initialView: PhoneView;
   chat?: { tripId: string | null; initialMessages?: ChatMessage[] };
 }) {
   const router = useRouter();
   const openTrip = useCallback((tripId: string) => router.push(tripPath(tripId)), [router]);
-  // A trip link opens on the Trip tab (the board's first screen); the welcome screen has no trip yet.
-  const [view, setView] = useState<PhoneView>(trip ? "trip" : "chat");
+  const [view, setView] = useState<PhoneView>(initialView);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const wide = useIsWide();
+
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden">
-      {top}
-      <main className="flex min-h-0 flex-1 flex-col">
-        <PhoneTabs view={view} onViewChange={setView} />
-        <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(22rem,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)]">
-          <div
-            id="panel-chat"
-            role="tabpanel"
-            aria-labelledby="tab-chat"
-            className={`${view === "chat" ? "flex" : "hidden"} border-border-primary min-h-0 flex-1 flex-col lg:flex lg:border-r`}
-          >
-            <ChatColumn
-              headingAs={welcome ? "h1" : "h2"}
-              chat={chat ? { ...chat, onTripCreated: openTrip } : undefined}
-              strip={
-                trip ? (
-                  <TripStrip
-                    name={trip.name}
-                    factsReady={trip.factsReady}
-                    onViewTrip={() => setView("trip")}
-                  />
-                ) : undefined
-              }
+    <div className="bg-bg-primary text-text-primary flex h-dvh flex-col overflow-hidden">
+      {wide ? <h1 className="sr-only">{name}</h1> : <TripHeader tripName={name} nameAs="h1" />}
+      <PhoneTabs view={view} onViewChange={setView} readyCount={readyCount} />
+      <main className="trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[minmax(0,1fr)] flex min-h-0 flex-1 flex-col">
+        <div
+          id="panel-chat"
+          role="tabpanel"
+          aria-labelledby="tab-chat"
+          className={`${view === "chat" ? "flex" : "hidden"} trip:flex min-h-0 flex-1 flex-col`}
+        >
+          {wide ? (
+            <SiteHeader
+              current="plan"
+              end={<NewTripLink />}
+              className="trip:px-5 trip:[&_svg]:h-[1.4rem]"
             />
-          </div>
-          <div
-            id="panel-trip"
-            role="tabpanel"
-            aria-labelledby="tab-trip"
-            className={`${view === "trip" ? "flex" : "hidden"} min-h-0 flex-1 flex-col lg:flex`}
-          >
-            {canvas}
+          ) : null}
+          <ChatColumn
+            place={place}
+            chat={chat ? { ...chat, onTripCreated: openTrip } : undefined}
+            strip={
+              <TripStrip
+                name={name}
+                factsReady={readyCount > 0 ? readyCount : undefined}
+                onViewTrip={() => setView("trip")}
+              />
+            }
+          />
+        </div>
+        <div
+          id="panel-trip"
+          role="tabpanel"
+          aria-labelledby="tab-trip"
+          className={`${view === "trip" ? "flex" : "hidden"} trip:flex trip:py-(--space-map-surround) trip:pr-(--space-map-surround) min-h-0 flex-1 flex-col`}
+        >
+          <div className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="trip:absolute trip:inset-0 trip:basis-auto relative shrink-0 basis-[42%]">
+              <TripMap
+                trip={mapTrip}
+                padding={wide && panelOpen ? { left: PANEL_CLEARANCE_PX } : {}}
+                className="size-full"
+              />
+              <MapControls sample={sample} actions={wide} />
+            </div>
+            <TripPanel
+              title={name}
+              open={panelOpen}
+              onClose={() => setPanelOpen(false)}
+              onOpen={() => setPanelOpen(true)}
+            >
+              {canvas}
+            </TripPanel>
           </div>
         </div>
       </main>

@@ -127,8 +127,8 @@ describe("TripMap", () => {
     expect(map.options.fitBoundsOptions).toMatchObject({ padding: { left: 444 } });
     render(<TripMap trip={{ place_widgets: [] } as never} padding={{}} />);
     await waitFor(() => expect(FakeMap.instances).toHaveLength(2));
-    expect(FakeMap.instances[1].options.bounds).toEqual(WELCOME_BOUNDS);
-    act(() => FakeMap.instances[1].emit("load"));
+    expect(FakeMap.instances[1]!.options.bounds).toEqual(WELCOME_BOUNDS);
+    act(() => FakeMap.instances[1]!.emit("load"));
     expect(FakeMarker.instances).toHaveLength(0);
   });
 
