@@ -1,0 +1,10 @@
+{
+  "state": "error",
+  "events": [],
+  "sources": [
+    {
+      "status": "unavailable",
+      "source": "Ticketmaster"
+    }
+  ]
+}

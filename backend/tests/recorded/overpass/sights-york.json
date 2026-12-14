@@ -1,0 +1,507 @@
+{
+ "provider": "overpass",
+ "captured_at": "2026-12-14",
+ "source": "https://api.overpass.ch/v1/interpreter",
+ "request": {
+  "method": "POST",
+  "url": "https://api.overpass.ch/v1/interpreter",
+  "query": "[out:json][timeout:25];\n(\nnwr[\"tourism\"~\"^(attraction|museum|gallery|viewpoint)$\"][\"name\"](around:1500,53.9591,-1.0815);\nnwr[\"historic\"~\"^(castle|monument)$\"][\"name\"](around:1500,53.9591,-1.0815);\n);\nout center tags;",
+  "user_agent": "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
+ },
+ "response": {
+  "elements": [
+   {
+    "type": "node",
+    "id": 27422877,
+    "lat": 53.9562721,
+    "lon": -1.0809171,
+    "tags": {
+     "name": "York Army Museum",
+     "opening_hours": "Mo-Sa 10:00-17:00",
+     "tourism": "museum",
+     "website": "https://yorkarmymuseum.co.uk/",
+     "wikidata": "Q45112549"
+    }
+   },
+   {
+    "type": "node",
+    "id": 316106165,
+    "lat": 53.9573926,
+    "lon": -1.0802935,
+    "tags": {
+     "name": "Jorvik Viking Centre",
+     "opening_hours": "Apr-Oct 10:00-17:00; Nov-Mar 10:00-16:00",
+     "tourism": "museum",
+     "website": "https://www.jorvikvikingcentre.co.uk/",
+     "wikidata": "Q1704043"
+    }
+   },
+   {
+    "type": "node",
+    "id": 316110590,
+    "lat": 53.9616362,
+    "lon": -1.0818203,
+    "tags": {
+     "historic": "monument",
+     "name": "Roman Column",
+     "tourism": "attraction",
+     "wikidata": "Q26548646"
+    }
+   },
+   {
+    "type": "node",
+    "id": 316115931,
+    "lat": 53.9568953,
+    "lon": -1.0819782,
+    "tags": {
+     "name": "York Dungeon",
+     "tourism": "attraction",
+     "website": "https://www.thedungeons.com/york/",
+     "wikidata": "Q8055440"
+    }
+   },
+   {
+    "type": "node",
+    "id": 316209311,
+    "lat": 53.9627134,
+    "lon": -1.0850846,
+    "tags": {
+     "historic": "castle",
+     "name": "Bootham Bar",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 457713424,
+    "lat": 53.96091,
+    "lon": -1.0825952,
+    "tags": {
+     "name": "Barley Hall",
+     "opening_hours": "Apr-Oct 10:00-17:00; Nov-Mar 10:00-16:00",
+     "tourism": "museum",
+     "website": "https://barleyhall.co.uk/",
+     "wikidata": "Q4861158"
+    }
+   },
+   {
+    "type": "node",
+    "id": 730637298,
+    "lat": 53.9604202,
+    "lon": -1.0758852,
+    "tags": {
+     "name": "Quilters' Guild",
+     "tourism": "museum",
+     "wikidata": "Q125556685"
+    }
+   },
+   {
+    "type": "node",
+    "id": 732346765,
+    "lat": 53.9553835,
+    "lon": -1.0911805,
+    "tags": {
+     "name": "Bar Convent Museum",
+     "opening_hours": "Mo-Sa 10:00-17:00",
+     "tourism": "museum",
+     "website": "https://www.bar-convent.org.uk/",
+     "wikidata": "Q4857921"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1517261532,
+    "lat": 53.9579051,
+    "lon": -1.0788333,
+    "tags": {
+     "name": "Merchant Adventurers' Hall",
+     "opening_hours": "Su-Fr 10:00-16:30; Sa 10:00-13:30",
+     "tourism": "museum",
+     "website": "https://www.merchantshallyork.org/"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1843446913,
+    "lat": 53.9558521,
+    "lon": -1.090889,
+    "tags": {
+     "name": "Micklegate Bar Museum",
+     "opening_hours": "Apr-Oct: 10:00-16:00; Nov-Mar: 10:00-15:00",
+     "tourism": "museum",
+     "wikidata": "Q28232884"
+    }
+   },
+   {
+    "type": "node",
+    "id": 1931394433,
+    "lat": 53.9598874,
+    "lon": -1.0818925,
+    "tags": {
+     "name": "Roman Bath Museum",
+     "opening_hours": "Mo-Su 11:00-16:00",
+     "tourism": "museum",
+     "website": "https://sites.google.com/view/yorkromanbathmuseum/",
+     "wikidata": "Q135152935"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4033087825,
+    "lat": 53.9573026,
+    "lon": -1.078256,
+    "tags": {
+     "name": "Puzzling World of Professor Kettlestring",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4792387396,
+    "lat": 53.9600198,
+    "lon": -1.0803513,
+    "tags": {
+     "name": "York's Chocolate Story",
+     "opening_hours": "Mo-Su 10:00-16:00",
+     "tourism": "museum",
+     "website": "https://www.yorkschocolatestory.com/",
+     "wikidata": "Q41235388"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12528757952,
+    "lat": 53.9595663,
+    "lon": -1.0779929,
+    "tags": {
+     "name": "Jorvik DIG",
+     "opening_hours": "10:00-17:00",
+     "tourism": "attraction",
+     "website": "https://digyork.com/",
+     "wikidata": "Q5205109"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12557307443,
+    "lat": 53.9567452,
+    "lon": -1.0800719,
+    "tags": {
+     "name": "Fairfax House Museum",
+     "opening_hours": "Tu-Sa 10:00-17:00",
+     "tourism": "museum",
+     "website": "https://www.fairfaxhouse.co.uk/",
+     "wikidata": "Q113369990"
+    }
+   },
+   {
+    "type": "node",
+    "id": 12563303920,
+    "lat": 53.9622938,
+    "lon": -1.0829312,
+    "tags": {
+     "name": "York Minster Undercroft",
+     "tourism": "museum",
+     "website": "https://yorkminster.org/undercroft/",
+     "wikidata": "Q113391601"
+    }
+   },
+   {
+    "type": "node",
+    "id": 13063082814,
+    "lat": 53.9618088,
+    "lon": -1.0875706,
+    "tags": {
+     "name": "Yorkshire Museum",
+     "tourism": "museum",
+     "website": "https://www.yorkshiremuseum.org.uk/",
+     "wikidata": "Q2086562"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14105454902,
+    "lat": 53.9594299,
+    "lon": -1.0794796,
+    "tags": {
+     "name": "Jardine Gallery & Workshop",
+     "tourism": "gallery"
+    }
+   },
+   {
+    "type": "node",
+    "id": 14430248021,
+    "lat": 53.9611331,
+    "lon": -1.0966357,
+    "tags": {
+     "name": "Flying Scotsman VR",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 23693559,
+    "center": {
+     "lat": 53.9593046,
+     "lon": -1.0800103
+    },
+    "tags": {
+     "name": "Shambles",
+     "tourism": "attraction",
+     "wikidata": "Q7763628"
+    }
+   },
+   {
+    "type": "way",
+    "id": 28750371,
+    "center": {
+     "lat": 53.962344,
+     "lon": -1.0820775
+    },
+    "tags": {
+     "historic": "cathedral",
+     "name": "York Minster",
+     "tourism": "attraction",
+     "website": "https://www.yorkminster.org/",
+     "wikidata": "Q252575"
+    }
+   },
+   {
+    "type": "way",
+    "id": 28759731,
+    "center": {
+     "lat": 53.9646123,
+     "lon": -1.0820725
+    },
+    "tags": {
+     "name": "Robin Hood Tower",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 28759787,
+    "center": {
+     "lat": 53.9558612,
+     "lon": -1.090883
+    },
+    "tags": {
+     "historic": "city_gate",
+     "name": "Micklegate Bar",
+     "tourism": "attraction",
+     "wikidata": "Q102185955"
+    }
+   },
+   {
+    "type": "way",
+    "id": 59096551,
+    "center": {
+     "lat": 53.9571809,
+     "lon": -1.0804129
+    },
+    "tags": {
+     "name": "York Saint Mary's",
+     "tourism": "museum",
+     "website": "https://www.yorkstmarys.org.uk/",
+     "wikidata": "Q17530659"
+    }
+   },
+   {
+    "type": "way",
+    "id": 59295315,
+    "center": {
+     "lat": 53.9534133,
+     "lon": -1.0742591
+    },
+    "tags": {
+     "name": "York Barbican",
+     "tourism": "attraction",
+     "website": "https://www.yorkbarbican.co.uk/",
+     "wikidata": "Q4859653"
+    }
+   },
+   {
+    "type": "way",
+    "id": 59338112,
+    "center": {
+     "lat": 53.959315,
+     "lon": -1.0806966
+    },
+    "tags": {
+     "name": "Shambles Market",
+     "tourism": "attraction"
+    }
+   },
+   {
+    "type": "way",
+    "id": 91888555,
+    "center": {
+     "lat": 53.954427,
+     "lon": -1.076819
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Fishergate Postern Tower",
+     "wikidata": "Q101070586"
+    }
+   },
+   {
+    "type": "way",
+    "id": 128245106,
+    "center": {
+     "lat": 53.9630187,
+     "lon": -1.0863729
+    },
+    "tags": {
+     "name": "York Art Gallery",
+     "tourism": "gallery",
+     "website": "https://www.yorkartgallery.org.uk/",
+     "wikidata": "Q8055361"
+    }
+   },
+   {
+    "type": "way",
+    "id": 128248398,
+    "center": {
+     "lat": 53.9599006,
+     "lon": -1.084853
+    },
+    "tags": {
+     "historic": "building",
+     "name": "Mansion House",
+     "opening_hours": "We-Su 10:30-17:00",
+     "tourism": "attraction",
+     "wikidata": "Q6751751"
+    }
+   },
+   {
+    "type": "way",
+    "id": 241061247,
+    "center": {
+     "lat": 53.9629726,
+     "lon": -1.08076
+    },
+    "tags": {
+     "name": "Treasurer's House",
+     "opening_hours": "Mo-Su 11:00-16:00",
+     "tourism": "attraction",
+     "website": "https://www.nationaltrust.org.uk/treasurers-house-york",
+     "wikidata": "Q7836749"
+    }
+   },
+   {
+    "type": "way",
+    "id": 373978290,
+    "center": {
+     "lat": 53.9596564,
+     "lon": -1.0855238
+    },
+    "tags": {
+     "name": "York Guildhall",
+     "tourism": "attraction",
+     "wikidata": "Q1553813"
+    }
+   },
+   {
+    "type": "way",
+    "id": 675322664,
+    "center": {
+     "lat": 53.9613082,
+     "lon": -1.0831023
+    },
+    "tags": {
+     "historic": "ruins",
+     "name": "Norman House",
+     "tourism": "attraction",
+     "wikidata": "Q17530543"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1125235305,
+    "center": {
+     "lat": 53.955176,
+     "lon": -1.0784997
+    },
+    "tags": {
+     "name": "York Castle Museum",
+     "tourism": "museum",
+     "website": "https://www.yorkcastlemuseum.org.uk/",
+     "wikidata": "Q2024016"
+    }
+   },
+   {
+    "type": "way",
+    "id": 1586369481,
+    "center": {
+     "lat": 53.9600583,
+     "lon": -1.0952007
+    },
+    "tags": {
+     "name": "Wonderlab",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 933165,
+    "center": {
+     "lat": 53.9623979,
+     "lon": -1.0801177
+    },
+    "tags": {
+     "historic": "building",
+     "name": "Saint William's College",
+     "tourism": "attraction",
+     "wikidata": "Q17530637"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 2755833,
+    "center": {
+     "lat": 53.9558273,
+     "lon": -1.0800132
+    },
+    "tags": {
+     "historic": "castle",
+     "name": "Clifford's Tower",
+     "opening_hours": "Apr 01-Sep 30 10:00-18:00; Oct 01-Oct 31 10:00-17:00; Nov 01-Mar 31 10:00-16:00",
+     "tourism": "attraction",
+     "website": "https://www.english-heritage.org.uk/visit/places/cliffords-tower-york/",
+     "wikidata": "Q80637"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 3600440,
+    "center": {
+     "lat": 53.9617794,
+     "lon": -1.0884499
+    },
+    "tags": {
+     "name": "Museum Gardens",
+     "opening_hours": "Mo-Su 09:00-18:00",
+     "tourism": "attraction",
+     "website": "https://www.yorkshiremuseum.org.uk/",
+     "wikidata": "Q2883914"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 14999691,
+    "center": {
+     "lat": 53.9599002,
+     "lon": -1.0977608
+    },
+    "tags": {
+     "name": "National Railway Museum",
+     "opening_hours": "Mo-Su 10:00-17:00; Dec 24-Dec 26 off",
+     "tourism": "museum",
+     "website": "http://www.nrm.org.uk",
+     "wikidata": "Q579958"
+    }
+   }
+  ]
+ }
+}

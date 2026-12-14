@@ -13,6 +13,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from app.contract.dining import DiningResult
+from app.contract.explore import EventsResult, ExploreResult, SightsResult
 from app.contract.samples import (
     SamplesUnavailable,
     load_sample_trip,
@@ -267,3 +268,18 @@ def test_dining_samples_validate() -> None:
     for path in files:
         result = DiningResult.model_validate_json(path.read_bytes())
         assert result.state == ("filled" if path.stem.startswith("filled") else path.stem), path
+
+
+def test_explore_samples_validate() -> None:
+    """The sights, events and explore samples are valid (#326). Events are sample data: no
+    Ticketmaster call is made before P6c."""
+    for folder, model in (("sights", SightsResult), ("events", EventsResult)):
+        files = sorted((ROOT / "sources" / folder).glob("*.json"))
+        assert {p.stem for p in files} == {"filled", "empty", "error"}, folder
+        for path in files:
+            result = model.model_validate_json(path.read_bytes())
+            assert result.state == path.stem, path
+    explore = sorted((ROOT / "explore").glob("*.json"))
+    assert {p.stem for p in explore} == {"lisbon", "york"}
+    for path in explore:
+        assert ExploreResult.model_validate_json(path.read_bytes()).events is None, path

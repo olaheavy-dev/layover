@@ -41,6 +41,7 @@ date or source is missing.
   `captured_at`. Do this when the provider's API version changes or a `live` run shows its response
   has changed, in a pull request of its own.
 - The Overpass recordings (`overpass/`) come from Overpass.ch's free plan (development use). The owner refreshes them with `make record-overpass`, which reads `OVERPASS_CH_KEY` from the git-ignored `backend/.env` and runs the `live` tests for York and Lisbon. Agents never read that key. A recording keeps each venue's `website` only as scheme, host and path.
+- The Wikivoyage recordings (`wikivoyage/`, #326) keep only each `{{see}}` listing's name, Wikidata ID and text, so no phone, email or address is written. `live` tests rewrite them (`-k wikivoyage`); they are not part of `make record-overpass`. Licence: CC BY-SA 4.0, en.wikivoyage.org, pages York and Lisbon, captured 14 Dec 2026.
 
 ## Recorded model replies
 

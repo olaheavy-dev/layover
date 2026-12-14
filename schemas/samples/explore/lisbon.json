@@ -1,0 +1,115 @@
+{
+  "place": {
+    "qid": "Q597",
+    "name": "Lisbon",
+    "country": "Portugal",
+    "slug": "lisbon",
+    "position": {
+      "lat": 38.708,
+      "lon": -9.139
+    }
+  },
+  "date_from": "2026-12-14",
+  "date_to": "2027-01-13",
+  "dining": {
+    "place": "Lisbon",
+    "state": "filled",
+    "venues": [
+      {
+        "osm_id": "node/4",
+        "name": "Sample Tasca",
+        "venue_type": "restaurant",
+        "position": {
+          "lat": 38.7139,
+          "lon": -9.1394
+        },
+        "cuisine": [
+          "portuguese"
+        ],
+        "diet": {},
+        "opening_hours": null,
+        "opening_hours_checked": null,
+        "website": null,
+        "hygiene_status": "not_in_scheme",
+        "hygiene": null
+      }
+    ],
+    "sources": [
+      {
+        "status": "live",
+        "source": "OpenStreetMap",
+        "source_url": "https://www.openstreetmap.org/copyright",
+        "captured_at": "2026-12-13T09:00:00Z"
+      }
+    ]
+  },
+  "sights": {
+    "place": "Lisbon",
+    "state": "filled",
+    "sights": [
+      {
+        "osm_id": "node/101",
+        "name": "Sample Castle",
+        "kind": "castle",
+        "position": {
+          "lat": 38.7139,
+          "lon": -9.1335
+        },
+        "wikidata": "Q1000001",
+        "opening_hours": "Mo-Su 09:00-18:00",
+        "website": "https://example.com/castle",
+        "summary": "A sample listing text, as Wikivoyage would give it.",
+        "summary_source": {
+          "status": "live",
+          "source": "Wikivoyage",
+          "source_url": "https://en.wikivoyage.org/wiki/Lisbon",
+          "captured_at": "2026-12-14T09:00:00Z"
+        }
+      },
+      {
+        "osm_id": "way/102",
+        "name": "Sample Museum",
+        "kind": "museum",
+        "position": {
+          "lat": 38.7075,
+          "lon": -9.1364
+        },
+        "wikidata": null,
+        "opening_hours": null,
+        "website": null,
+        "summary": null,
+        "summary_source": null
+      },
+      {
+        "osm_id": "node/103",
+        "name": "Sample Viewpoint",
+        "kind": "viewpoint",
+        "position": {
+          "lat": 38.7169,
+          "lon": -9.1399
+        },
+        "wikidata": null,
+        "opening_hours": null,
+        "website": null,
+        "summary": null,
+        "summary_source": null
+      }
+    ],
+    "sources": [
+      {
+        "status": "live",
+        "source": "OpenStreetMap",
+        "source_url": "https://www.openstreetmap.org/copyright",
+        "captured_at": "2026-12-14T09:00:00Z"
+      },
+      {
+        "status": "live",
+        "source": "Wikivoyage",
+        "source_url": "https://en.wikivoyage.org/wiki/Lisbon",
+        "captured_at": "2026-12-14T09:00:00Z"
+      }
+    ]
+  },
+  "events": null,
+  "unavailable_reason": null
+}

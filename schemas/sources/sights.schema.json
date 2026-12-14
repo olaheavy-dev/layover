@@ -1,0 +1,245 @@
+{
+  "$defs": {
+    "GeoPoint": {
+      "additionalProperties": false,
+      "description": "A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.\n\nBoth numbers come together. A position we do not have is `null` for the whole point, never\n0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,\nstop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)\nis done once, by the refresh tools or adapters, not here.",
+      "properties": {
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "title": "GeoPoint",
+      "type": "object"
+    },
+    "Sight": {
+      "additionalProperties": false,
+      "description": "An attraction, museum, gallery, viewpoint, castle or monument from OpenStreetMap.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "attraction",
+            "museum",
+            "gallery",
+            "viewpoint",
+            "castle",
+            "monument"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "opening_hours": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Opening Hours"
+        },
+        "osm_id": {
+          "title": "Osm Id",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/GeoPoint"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Summary"
+        },
+        "summary_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceLabel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "website": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Website"
+        },
+        "wikidata": {
+          "anyOf": [
+            {
+              "pattern": "^Q[0-9]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wikidata"
+        }
+      },
+      "required": [
+        "osm_id",
+        "name",
+        "kind",
+        "position",
+        "wikidata",
+        "opening_hours",
+        "website",
+        "summary",
+        "summary_source"
+      ],
+      "title": "Sight",
+      "type": "object"
+    },
+    "SourceLabel": {
+      "additionalProperties": false,
+      "description": "Where a value came from, and how fresh it is.",
+      "properties": {
+        "captured_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Captured At"
+        },
+        "data_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Date"
+        },
+        "date_kind": {
+          "default": "released",
+          "enum": [
+            "downloaded",
+            "released"
+          ],
+          "title": "Date Kind",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "status": {
+          "enum": [
+            "live",
+            "cached",
+            "fallback",
+            "unavailable",
+            "web_search"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "source"
+      ],
+      "title": "SourceLabel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What the sights adapter returns for one place.",
+  "properties": {
+    "place": {
+      "title": "Place",
+      "type": "string"
+    },
+    "sights": {
+      "items": {
+        "$ref": "#/$defs/Sight"
+      },
+      "title": "Sights",
+      "type": "array"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceLabel"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "state": {
+      "enum": [
+        "filled",
+        "empty",
+        "error"
+      ],
+      "title": "State",
+      "type": "string"
+    }
+  },
+  "required": [
+    "place",
+    "state",
+    "sights",
+    "sources"
+  ],
+  "title": "SightsResult",
+  "type": "object"
+}
