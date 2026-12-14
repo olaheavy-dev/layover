@@ -1,5 +1,6 @@
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 import { newTrip } from "./chat";
 
@@ -11,6 +12,7 @@ const PAGES = [
   "/trip/sample-lisbon",
   "/s/sample-lisbon",
   "/how-it-works",
+  "/explore",
   "/trip/abc",
   "/dev/widgets",
 ];
@@ -60,7 +62,12 @@ for (const path of PAGES) {
     // the repository's 1 MB file limit, so it is shot one section at a time (below).
     if (path === "/dev/widgets") return;
     // Compared only in Playwright's Linux image (see playwright.config.ts).
-    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, { fullPage: true });
+    // The map's drawing differs between runs (tiles load at their own pace), so only its canvas is hidden
+    // (screenshot.css); the card, the scrim and the credit stay in the picture.
+    await expect(page).toHaveScreenshot(`${screenshotName(path)}.png`, {
+      fullPage: true,
+      stylePath: join(__dirname, "screenshot.css"),
+    });
   });
 }
 
@@ -124,6 +131,7 @@ const TITLES: Record<string, string> = {
   "/trip/sample-lisbon": "Lisbon, May · Layover",
   "/s/sample-lisbon": "Shared trip: Lisbon, May · Layover",
   "/how-it-works": "How Layover works · Layover",
+  "/explore": "Explore · Layover",
   "/trip/abc": "Link not found · Layover",
   "/dev/widgets": "Widget gallery · Layover",
 };

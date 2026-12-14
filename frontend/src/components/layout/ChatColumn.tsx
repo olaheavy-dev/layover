@@ -4,30 +4,11 @@ import { Send, Square } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
-import {
-  MAX_MESSAGE_LENGTH,
-  useChat,
-  type ChatMessage,
-  type UseChatOptions,
-} from "@/lib/chat/client";
+import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
+import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
+import { EXAMPLE_PROMPTS } from "@/lib/chat/examples";
 
-// One example for each main intent; one is for a traveller who does not know where to go.
-const EXAMPLE_PROMPTS = [
-  "Somewhere warm in May, not sure where",
-  "Do I need a visa for Turkey?",
-  "Three days in Porto",
-  "Cheapest flights from Bristol in March",
-];
-
-// Where the chat sends its messages. `tripId` is null on the welcome page: the first message goes
-// to the new-trip route, and `onTripCreated` runs once that run has finished with a new trip (the
-// stream's `trip_created` event). A page without `chat` (the sample trip) has no backend to talk to.
-export type ChatConnection = {
-  tripId: string | null;
-  initialMessages?: ChatMessage[];
-  onTripCreated?: (tripId: string) => void;
-  fetch?: UseChatOptions["fetch"];
-};
+export type { ChatConnection };
 
 // The chat column. `strip` is the phone's trip strip, above the message box.
 export function ChatColumn({
@@ -56,33 +37,8 @@ function ConnectedChat({
   headingAs: "h1" | "h2";
   chat: ChatConnection;
 }) {
-  const { messages, status, failure, tripId, send, retry, stop } = useChat(chat.tripId, {
-    initialMessages: chat.initialMessages,
-    fetch: chat.fetch,
-  });
-  const busy = status === "sending" || status === "streaming";
-  const composer = useRef<HTMLInputElement>(null);
-  // A button in the chat (a widget's answer, Try again) is disabled or goes once pressed, which
-  // drops the keyboard's focus: it moves to the message box when the reply ends.
-  const focusAfter = useRef(false);
-  const answer = (text: string) => {
-    focusAfter.current = true;
-    void send(text);
-  };
-  useEffect(() => {
-    if (!busy && focusAfter.current) {
-      focusAfter.current = false;
-      composer.current?.focus();
-    }
-  }, [busy]);
-  const { onTripCreated } = chat;
-  const started = chat.tripId;
-
-  // A new trip opens once its first reply has finished, so the reply is saved before the page
-  // moves; a run that failed stays here with Try again, which goes to the new trip's route.
-  useEffect(() => {
-    if (started === null && tripId !== null && status === "idle") onTripCreated?.(tripId);
-  }, [started, tripId, status, onTripCreated]);
+  const { messages, status, failure, busy, send, retry, stop, answer, composerRef } =
+    useConnectedChat(chat);
 
   return (
     <ChatFrame
@@ -90,28 +46,19 @@ function ConnectedChat({
       headingAs={headingAs}
       // A trip's chat with messages drops the welcome; the welcome page keeps it above the log.
       showWelcome={headingAs === "h1" || messages.length === 0}
-      onSend={(text) => void send(text)}
+      onSend={send}
       onStop={stop}
       busy={busy}
-      inputRef={composer}
+      inputRef={composerRef}
       log={
         <ChatLog
           messages={messages}
           busy={busy}
           onSend={answer}
-          focusComposer={() => composer.current?.focus()}
+          focusComposer={() => composerRef.current?.focus()}
         />
       }
-      now={
-        <ChatNow
-          status={status}
-          failure={failure}
-          onRetry={() => {
-            focusAfter.current = true;
-            void retry();
-          }}
-        />
-      }
+      now={<ChatNow status={status} failure={failure} onRetry={retry} />}
       empty={messages.length === 0}
     />
   );
@@ -219,7 +166,7 @@ function ChatFrame({
         Or try one of these
       </p>
       <div role="group" aria-labelledby={promptsId} className="flex flex-col items-start gap-2">
-        {EXAMPLE_PROMPTS.map((prompt) => (
+        {EXAMPLE_PROMPTS.map(({ text: prompt }) => (
           <button
             key={prompt}
             type="button"
