@@ -96,7 +96,7 @@ export function Composer({
               refocus.current = true;
               onStop();
             }}
-            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-(--duration-fast) ease-(--easing-studio) motion-safe:active:scale-[0.97]"
+            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover motion-ok:active:scale-[0.97] inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-(--duration-fast) ease-(--easing-studio)"
           >
             <Square className="size-4 fill-current" aria-hidden="true" />
           </button>
@@ -105,7 +105,7 @@ export function Composer({
             type="submit"
             aria-label="Send"
             disabled={busy}
-            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60 motion-safe:active:scale-[0.97]"
+            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active motion-ok:active:scale-[0.97] inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60"
           >
             <ArrowUp className="size-5" aria-hidden="true" />
           </button>

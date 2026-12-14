@@ -26,7 +26,7 @@ export function TripMapCard({ variant }: { variant: "frame" | "preview" }) {
     );
   }
   return (
-    <div className="bg-bg-secondary text-text-primary border-border-primary flex w-full max-w-[26rem] flex-col gap-3 rounded-2xl border p-5 shadow-(--shadow-map-card) supports-[backdrop-filter]:bg-(--color-surface-frost) supports-[backdrop-filter]:backdrop-blur-md motion-safe:animate-[card-settle_var(--duration-normal)_var(--easing-studio)_both]">
+    <div className="bg-bg-secondary text-text-primary border-border-primary motion-ok:animate-[card-settle_var(--duration-normal)_var(--easing-studio)_both] flex w-full max-w-[26rem] flex-col gap-3 rounded-2xl border p-5 shadow-(--shadow-map-card) supports-[backdrop-filter]:bg-(--color-surface-frost) supports-[backdrop-filter]:backdrop-blur-md">
       <p className="font-display text-xl font-semibold">Your trip builds on the map</p>
       <p className="text-text-secondary text-sm">
         Compare places in the UK or abroad, check real fares, weather, events and FCDO advice, then

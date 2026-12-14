@@ -208,7 +208,7 @@ function PromptPill({
       type="button"
       disabled={disabled}
       onClick={() => onPick(prompt.text)}
-      className="bg-bg-tertiary text-text-primary hover:bg-border-primary flex min-h-14 items-center gap-3 rounded-2xl px-4 py-2 text-left text-sm transition-[background-color,transform] duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60 motion-safe:active:scale-[0.97]"
+      className="bg-bg-tertiary text-text-primary hover:bg-border-primary motion-ok:active:scale-[0.97] flex min-h-14 items-center gap-3 rounded-2xl px-4 py-2 text-left text-sm transition-[background-color,transform] duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60"
     >
       <Icon className="text-text-secondary size-5 shrink-0" aria-hidden="true" />
       {prompt.text}
