@@ -3,7 +3,7 @@
   "tag": "v0.11.1",
   "captured": "2026-12-14",
   "source": "https://github.com/olaheavy-dev/house-template-fastapi/tree/v0.11.1/template/backend/tests",
-  "note": "Every file under template/backend/tests at the tag, apart from cassettes; the .jinja suffix is dropped. Written from the git tree of the tag (gh api). Refresh with each template update (copier _commit in .copier-answers.fastapi.yml).",
+  "note": "Every file under template/backend/tests at the tag, apart from the cassettes/ folders; the .jinja suffix is dropped. Written from the git tree of the tag (gh api). Refresh with each template update (copier _commit in .copier-answers.fastapi.yml).",
   "files": [
     "backend/tests/__init__.py",
     "backend/tests/conftest.py",
@@ -52,6 +52,7 @@
     "backend/tests/test_llm_langchain_errors.py",
     "backend/tests/test_llm_ledger.py",
     "backend/tests/test_llm_maf_agent.py",
+    "backend/tests/test_llm_maf_cassettes.py",
     "backend/tests/test_llm_maf_checkpoints.py",
     "backend/tests/test_llm_maf_context.py",
     "backend/tests/test_llm_maf_errors.py",

@@ -61,6 +61,7 @@ backend/tests/test_llm_core_steps.py
 backend/tests/test_llm_cost_pins.py
 backend/tests/test_llm_errors.py
 backend/tests/test_llm_maf_agent.py
+backend/tests/test_llm_maf_cassettes.py
 backend/tests/test_llm_maf_checkpoints.py
 backend/tests/test_llm_maf_context.py
 backend/tests/test_llm_maf_errors.py
