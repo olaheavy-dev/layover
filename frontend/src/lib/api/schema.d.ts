@@ -1823,7 +1823,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The name is shared: choose a country. */
+            /** @description The name is shared, or the place is a country or region: choose one. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1832,7 +1832,7 @@ export interface operations {
                     "application/json": components["schemas"]["PlaceChoices"];
                 };
             };
-            /** @description The dates are backwards or more than 31 days apart. */
+            /** @description The dates are backwards, over 31 days apart, or outside the window. */
             422: {
                 headers: {
                     [name: string]: unknown;
