@@ -40,7 +40,9 @@ export function followTarget(section: SectionId | null, trip: MapTrip): Pin[] {
         return [];
     }
   })();
-  return own.length > 0 ? own : [...pins, ...arcEndPins(arcs)];
+  return own.length > 0
+    ? own
+    : [...pins, ...arcEndPins(arcs), ...comparePinsOf(trip, centre.length > 0)];
 }
 
 /** Only the traveller's own reading moves the map: a scroll or a choice. New content never does. */

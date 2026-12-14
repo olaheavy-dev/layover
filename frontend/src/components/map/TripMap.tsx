@@ -18,7 +18,7 @@ import { planeFrames, shouldFly, type Frame } from "./marks/plane";
 import { dayRoutes } from "./marks/routes";
 import { MARK_INK, WELCOME_BOUNDS } from "./mapConfig";
 import type { MapStatus } from "./mapStatus";
-import { boundsOf, pinsOf, type MapTrip, type Pin } from "./pins";
+import { boundsWithMarks, pinsOf, type MapTrip, type Pin } from "./pins";
 
 // The trip page's live map (Page 2 review): the Liberty core from `BaseMap`, the chosen place and
 // the hotel as pins, and the camera framed on them, kept clear of the floating panel or the sheet
@@ -72,10 +72,13 @@ export function TripMap({
     [trip, pins],
   );
   // With no section chosen the camera frames the places and the ends of the arcs, so the arc is in view.
-  const allBounds = useMemo(() => boundsOf([...pins, ...arcEndPins(arcs)]), [pins, arcs]);
+  const allBounds = useMemo(
+    () => boundsWithMarks([...pins, ...arcEndPins(arcs), ...comparePins]),
+    [pins, arcs, comparePins],
+  );
   // What the camera frames: the followed pins when there are some, otherwise every pin.
   const framed = useMemo(
-    () => (frame && frame.pins.length > 0 ? boundsOf(frame.pins) : null),
+    () => (frame && frame.pins.length > 0 ? boundsWithMarks(frame.pins) : null),
     [frame],
   );
   const seq = frame?.seq ?? 0;

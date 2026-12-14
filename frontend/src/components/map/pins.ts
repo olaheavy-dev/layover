@@ -49,3 +49,28 @@ export function boundsOf(pins: Pin[]): [[number, number], [number, number]] | nu
     [Math.max(...lons), Math.max(...lats)],
   ];
 }
+
+/**
+ * `bounds` with room around it, a tenth of its width and height on each side, so a mark on the
+ * edge of the box (an airport, a compared place) is drawn whole and not cut by the map's edge.
+ */
+export function withRoom(
+  bounds: [[number, number], [number, number]],
+): [[number, number], [number, number]] {
+  const [[west, south], [east, north]] = bounds;
+  const lon = (east - west) * 0.1;
+  const lat = (north - south) * 0.1;
+  return [
+    [west - lon, south - lat],
+    [east + lon, north + lat],
+  ];
+}
+
+/** The pins that need room round the box: the marks, not the place and hotel pins of the map widget. */
+export function boundsWithMarks(pins: Pin[]): [[number, number], [number, number]] | null {
+  const box = boundsOf(pins);
+  if (!box) return null;
+  return pins.some((pin) => pin.kind === "airport" || pin.kind === "compare" || pin.kind === "day")
+    ? withRoom(box)
+    : box;
+}
