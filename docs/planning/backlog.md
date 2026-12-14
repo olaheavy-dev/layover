@@ -41,16 +41,18 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; P5a waits for the owner to name the illustrations' tool and terms |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6c waits for the owner's Ticketmaster key after P6b |
 | 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |
-| 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | PR open (`fix/make-381-shellflags`); batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |
+| 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | Merged as #356 on 14 Dec 2026; batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |
 | 170 | #336 | Before going public: every promise on the welcome card and every Explore link works | Build 7 | The owner's batch G answers to Q6 and N2, 14 Dec 2026 |
-| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | PR open (`feat/dining-data`); batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
-| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | PR open; batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
-| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | Batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
+| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Merged as #363 on 14 Dec 2026; batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
+| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | Merged as #357 on 14 Dec 2026; batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
+| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | PR #364 open; batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
+| 185 | #358 | The UK alias rule drops an alias abroad even when the traveller names that country | Build 3 | After #308; `noticed` in #308's build |
+| 186 | #359 | Review the 21 three-letter `mul` codes that now ask which country | Build 3 | After #308; `noticed` in #308's build; low priority |
 | 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
 | 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); the owner checks with VoiceOver before merge; was: `noticed` in #290's review; needs a screen reader check |
 | 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | Merged as #351 on 14 Dec 2026; batch H: rides in #309's PR; was: `noticed` in #311's review |
 | 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | Merged as #353 on 14 Dec 2026; batch H, slot 2 (noticed plan, H5; every template test, owner 14 Dec 2026); was: `noticed` in #271's review |
-| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | PR open (#355); batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
+| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | Merged as #355 on 14 Dec 2026; batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
 | 20 | #35 | Mood scenes for the welcome and How Layover works pages | Build 7 | Waits for the owner's images |
 | 24 | #41 | How Layover works board leaves out Nuitee Connect | Build 6 | `noticed` in the Design gate audit |
 | 34 | #56 | Remove the minimatch override once typescript-eslint uses minimatch 11 | Build 3 | `noticed` in PR A's final review |

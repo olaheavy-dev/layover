@@ -60,11 +60,23 @@ def payloads(countries=(), regions=(), settlements=(), islands=()) -> dict:
 
 
 COMMITTED_LIST = r.DEFAULT_COMPARE
+REAL_ALIASES = r.ALIASES_PATH
+_EMPTY_ALIASES: tempfile.TemporaryDirectory
 
 
 def setUpModule() -> None:
     # Tests must never compare with the real committed list.
     r.DEFAULT_COMPARE = Path("/nonexistent/places.json")
+    # ... nor use the real alias list: its rows name real Wikidata IDs, which these small fixtures do not hold.
+    global _EMPTY_ALIASES
+    _EMPTY_ALIASES = tempfile.TemporaryDirectory()
+    empty = Path(_EMPTY_ALIASES.name) / "place-aliases.json"
+    empty.write_text('{"source": {}, "add": [], "remove": []}', encoding="utf-8")
+    r.ALIASES_PATH = empty
+
+
+def tearDownModule() -> None:
+    _EMPTY_ALIASES.cleanup()
 
 
 PORTUGAL = b("Q45", "Portugal", "Q45", "Portugal")
@@ -1437,6 +1449,126 @@ class ShortAliasRule(unittest.TestCase):
         again, none = r.reapply_alias_rules(out)
         self.assertEqual(none, {})
         self.assertEqual(again, out)
+
+
+class RecordedAliases(unittest.TestCase):
+    """The recorded alias list (#308, owner's choice, 14 Dec 2026): `tools/data/place-aliases.json`."""
+
+    @staticmethod
+    def rows() -> list[dict]:
+        return [
+            {"id": "Q1", "name": "Newcastle upon Tyne", "country": "United Kingdom", "kind": "place", "aliases": ["Geordieland"]},
+            {"id": "Q2", "name": "Newcastle", "country": "Australia", "kind": "place", "aliases": []},
+            {"id": "Q3", "name": "Neuchatel", "country": "Switzerland", "kind": "place", "aliases": ["Newcastle", "Neuenburg"]},
+            {"id": "Q4", "name": "London", "country": "Canada", "kind": "place", "aliases": ["City of London"]},
+        ]
+
+    @staticmethod
+    def extra(*add: tuple[str, str], remove: tuple[tuple[str, str], ...] = ()) -> dict:
+        row = {"reason": "test", "issue": 308, "added": "2026-12-14"}
+        return {
+            "source": {"name": "test"},
+            "add": [{"wikidata": i, "alias": a, **row} for i, a in add],
+            "remove": [{"wikidata": i, "alias": a, **row} for i, a in remove],
+        }
+
+    def test_extra_aliases_are_added_and_removed(self) -> None:
+        # Working: Q1 holds "Geordieland"; adding "Newcastle" gives the sorted pair. Q4 holds one alias; removing it leaves none.
+        # Source: the alias list's own rows (the test's), not Wikidata.
+        out = r.apply_extra_aliases(self.rows(), self.extra(("Q1", "Newcastle"), remove=(("Q4", "City of London"),)))
+        by_id = {p["id"]: p["aliases"] for p in out}
+        self.assertEqual(by_id["Q1"], ["Geordieland", "Newcastle"])
+        self.assertEqual(by_id["Q4"], [])
+
+    def test_an_extra_alias_never_replaces_a_name(self) -> None:
+        # An alias never changes a name, a country, a kind or a position, and never adds an entry (Review Focus 2).
+        before = [dict(p) for p in self.rows()]
+        out = r.apply_extra_aliases(self.rows(), self.extra(("Q1", "Newcastle"), ("Q1", "Newcastle upon Tyne")))
+        self.assertEqual(len(out), len(before))
+        for old, new in zip(before, out):
+            self.assertEqual({k: v for k, v in old.items() if k != "aliases"}, {k: v for k, v in new.items() if k != "aliases"})
+        # An alias equal to the entry's own name is not added.
+        self.assertEqual([p for p in out if p["id"] == "Q1"][0]["aliases"], ["Geordieland", "Newcastle"])
+
+    def test_an_alias_row_for_a_missing_place_is_refused(self) -> None:
+        with self.assertRaises(SystemExit) as caught:
+            r.apply_extra_aliases(self.rows(), self.extra(("Q999", "Nowhere")))
+        self.assertIn("Q999", str(caught.exception))
+        with self.assertRaises(SystemExit):
+            r.apply_extra_aliases(self.rows(), self.extra(remove=(("Q999", "Nowhere"),)))
+
+    def test_every_alias_row_has_its_reason_and_date(self) -> None:
+        document = json.loads(REAL_ALIASES.read_text(encoding="utf-8"))
+        rows = document["add"] + document["remove"]
+        self.assertTrue(document["add"])
+        for row in rows:
+            self.assertRegex(row["wikidata"], r"^Q\d+$")
+            self.assertTrue(row["alias"].strip(), row)
+            self.assertTrue(row["reason"].strip(), row)
+            self.assertIsInstance(row["issue"], int)
+            self.assertRegex(row["added"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertEqual(set(row), {"wikidata", "alias", "reason", "issue", "added"})
+        # Every wikidata ID in the file is in the committed list (the tool refuses otherwise).
+        ids = {p["id"] for p in r.load_document(COMMITTED_LIST)["places"]}
+        for row in rows:
+            self.assertIn(row["wikidata"], ids)
+
+    def test_a_uk_alias_removes_the_same_alias_abroad(self) -> None:
+        # The 0023 rule, after the extras: "Newcastle" now belongs to a UK entry, so Neuchatel's alias goes;
+        # Australia's Newcastle keeps its own name.
+        out = r.apply_alias_rules(self.rows(), self.extra(("Q1", "Newcastle"), ("Q1", "City of London")))
+        by_id = {p["id"]: p for p in out}
+        self.assertEqual(by_id["Q3"]["aliases"], ["Neuenburg"])
+        self.assertEqual(by_id["Q4"]["aliases"], [])
+        self.assertEqual(by_id["Q2"]["name"], "Newcastle")
+
+    def test_the_committed_list_equals_the_committed_aliases_reapplied(self) -> None:
+        # The committed places.json and tools/data/place-aliases.json stay in step: reapplying the list changes nothing.
+        document = r.load_document(COMMITTED_LIST)
+        out, removed = r.reapply_alias_rules(document, r.load_extra_aliases(REAL_ALIASES))
+        self.assertEqual(removed, {})
+        self.assertEqual(r.render(out), r.render(document))
+
+    def test_the_reapply_mode_applies_the_list_and_the_uk_rule(self) -> None:
+        document = {"source": {"name": "Wikidata"}, "places": self.rows()}
+        out, _ = r.reapply_alias_rules(document, self.extra(("Q1", "Newcastle")))
+        by_id = {p["id"]: p["aliases"] for p in out["places"]}
+        self.assertEqual(by_id["Q1"], ["Geordieland", "Newcastle"])
+        self.assertEqual(by_id["Q3"], ["Neuenburg"])
+        self.assertEqual(out["source"], document["source"])
+        again, _ = r.reapply_alias_rules(out, self.extra(("Q1", "Newcastle")))
+        self.assertEqual(again, out)
+
+    def test_the_queries_read_mul_aliases_in_their_own_column(self) -> None:
+        # Wikidata's bots move an English alias that other languages share to "mul" (Newcastle, Q1425428),
+        # so a refresh that read only "en" lost it (#308). They come in ?mulAliases, apart from the English ?aliases,
+        # so the parser can hold them to a stricter length rule.
+        queries = [*r.build_queries().values(), *r.build_territory_queries().values()]
+        for query in queries:
+            self.assertIn('FILTER(LANG(?mulAlias) = "mul")', query)
+            self.assertIn("AS ?mulAliases", query)
+            self.assertIn('FILTER(LANG(?alias) = "en")', query)
+            self.assertNotIn('LANG(?alias) = "mul"', query)
+
+    def test_a_two_letter_mul_alias_is_ignored_and_a_three_letter_one_is_kept(self) -> None:
+        # Working: "UK" folds to "uk", 2 letters: ignored from mul (owner, 14 Dec 2026: 92 two-letter codes made new
+        # clashes); "UK (country)" is measured as "UK", the way `_clean_aliases` strips a bracketed suffix. "Nyc" folds to "nyc", 3 letters: kept. "U.S." folds to "u s", 2 letters: ignored. A 2-letter code
+        # in the English aliases is still kept (the short-alias rule).
+        row = b("Q2", "Porto", "Q45", "Portugal", aliases="PO", population="20000")
+        row["mulAliases"] = {"type": "literal", "value": "UK|UK (country)|Nyc (city)|Nyc|U.S.|\u30dd\u30eb\u30c8|Town|Po, Porto|Oporto"}
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[row]))
+        self.assertEqual({p["name"]: p["aliases"] for p in found}["Porto"], ["Nyc", "Oporto", "PO"])
+
+    def test_a_mul_alias_that_repeats_an_english_one_is_listed_once(self) -> None:
+        row = b("Q2", "Porto", "Q45", "Portugal", aliases="Oporto", population="20000")
+        row["mulAliases"] = {"type": "literal", "value": "Oporto"}
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[row]))
+        self.assertEqual({p["name"]: p["aliases"] for p in found}["Porto"], ["Oporto"])
+
+    def test_a_row_with_a_too_short_or_generic_alias_is_dropped_by_the_rules(self) -> None:
+        # "Ab" is too short, "Town" is generic, "Neu, X" has a comma and "\u30cb\u30e5\u30fc" is not Latin script.
+        out = r.apply_alias_rules(self.rows(), self.extra(("Q1", "Ab"), ("Q1", "Town"), ("Q1", "Neu, X"), ("Q1", "\u30cb\u30e5\u30fc")))
+        self.assertEqual([p for p in out if p["id"] == "Q1"][0]["aliases"], ["Geordieland"])
 
 
 class CountryIds(unittest.TestCase):

@@ -1,0 +1,24 @@
+{
+  "source": {
+    "name": "Recorded alias list for Layover's place list (#308)",
+    "note": "Each row names a Wikidata ID already in backend/src/app/data/places.json and an alias to add to that place or take off it. A row never adds a place, a name or a position. Owner's choice, 14 Dec 2026: Recorded alias list (Recommended). Applied by tools/refresh_places.py, in a full refresh and in --reapply-alias-rules. \"Newcastle\" and \"Westminster\" are not rows: Wikidata has them as multi-language (mul) aliases of three letters or more, which the refresh reads. \"US\" is a row because the refresh skips two-letter mul aliases.",
+    "checked": "2026-12-14"
+  },
+  "add": [
+    {
+      "wikidata": "Q84",
+      "alias": "City of London",
+      "reason": "The City of London (Q23311) has 8,583 people, under the 15,000 floor, so it is not listed; a traveller who types it means the London they can visit. Wikidata gave the alias to London, Canada (Q92561), which this row's UK alias replaces under the 0023 alias rule. (Wikidata Q23311 P1082 = 8,583, 2021, read 14 Dec 2026)",
+      "issue": 308,
+      "added": "2026-12-14"
+    },
+    {
+      "wikidata": "Q30",
+      "alias": "US",
+      "reason": "Wikidata holds \"US\" only as a multi-language (mul) alias (read 14 Dec 2026), and Layover doesn't read two-letter mul aliases, because 92 of them made new \"which country?\" clashes (for example \"UK\" for India's Uttarakhand and the United Kingdom), owner 14 Dec 2026.",
+      "issue": 308,
+      "added": "2026-12-14"
+    }
+  ],
+  "remove": []
+}

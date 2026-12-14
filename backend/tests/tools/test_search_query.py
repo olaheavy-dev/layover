@@ -536,3 +536,54 @@ def test_frankfurt_is_only_in_germany() -> None:
     place = _place(build_query([PlaceAsk(name="Frankfurt")], "food"))
     assert place.id == "Q1794"
     assert place.country == "Germany"
+
+
+# The recorded alias list (#308, tools/data/place-aliases.json). Real file, chosen from it.
+
+
+def test_us_means_the_united_states() -> None:
+    # Wikidata has "US" only as a two-letter mul alias, which the refresh skips;
+    # the recorded list adds it.
+    found = _place(build_query([PlaceAsk(name="US")], "food"))
+    assert (found.id, found.name) == ("Q30", "United States")
+
+
+def test_newcastle_asks_and_newcastle_uk_finds_newcastle_upon_tyne() -> None:
+    # Newcastle (Australia) is named "Newcastle"; Q1425428 (UK) now has the alias.
+    # Neuchatel's and the South African alias "Newcastle" go by the UK alias rule.
+    assert build_query([PlaceAsk(name="Newcastle")], "food") == NotSearchable(
+        reason="which_country", name="Newcastle"
+    )
+    assert _place(build_query([PlaceAsk(name="Newcastle", country="UK")], "food")).id == "Q1425428"
+    assert (
+        _place(build_query([PlaceAsk(name="Newcastle", country="England")], "food")).id
+        == "Q1425428"
+    )
+    assert (
+        _place(build_query([PlaceAsk(name="Newcastle", country="Australia")], "food")).id
+        == "Q57278"
+    )
+
+
+def test_westminster_asks_which_country() -> None:
+    # Westminster, Colorado (Q948129) and the City of Westminster (Q179351, UK, alias added).
+    assert build_query([PlaceAsk(name="Westminster")], "food") == NotSearchable(
+        reason="which_country", name="Westminster"
+    )
+    assert (
+        _place(build_query([PlaceAsk(name="Westminster", country="England")], "food")).id
+        == "Q179351"
+    )
+
+
+def test_city_of_london_is_never_london_canada() -> None:
+    # Canada's London (Q92561) had the alias "City of London"; the list moves it to Q84.
+    found = _place(build_query([PlaceAsk(name="City of London")], "food"))
+    assert (found.id, found.country) == ("Q84", "United Kingdom")
+
+
+def test_newcastle_with_south_africa_finds_nothing_a_known_trade_off() -> None:
+    # The UK alias rule took "Newcastle" off Q1983450 (South Africa), so a traveller who
+    # names that country gets no place. Noticed in the #308 review (#358).
+    ask = PlaceAsk(name="Newcastle", country="South Africa")
+    assert build_query([ask], "food") == NotSearchable(reason="no_place")
