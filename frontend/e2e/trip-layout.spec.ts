@@ -1,3 +1,5 @@
+import AxeBuilder from "@axe-core/playwright";
+
 import { expect, LIBERTY_STYLE_URL, test } from "./fixtures";
 
 // The trip page's frame (Page 2 review, G2a): the chat column, the live map and the floating
@@ -117,4 +119,20 @@ test.describe("the trip layout", () => {
       expect(small).toEqual([]);
     });
   }
+
+  test("no content sits outside a landmark, at every width", async ({ page }) => {
+    // axe's "region" rule is a best practice, not a WCAG level, so the page checks run no tag for
+    // it; this one runs it on the trip page (the phone tabs sit in a navigation landmark).
+    for (const width of [390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(TRIP);
+      await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
+      const { violations } = await new AxeBuilder({ page })
+        .options({ runOnly: ["region"] })
+        .analyze();
+      expect(
+        violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })),
+      ).toEqual([]);
+    }
+  });
 });

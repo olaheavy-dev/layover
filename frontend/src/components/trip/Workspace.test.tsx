@@ -138,6 +138,14 @@ describe("Workspace", () => {
     expect(screen.getByTestId("trip-map")).toHaveAttribute("data-padding-left", "548");
   });
 
+  it("puts the panel before the map's controls in the page's order, so the keyboard meets it first", () => {
+    stubWide(true);
+    renderWorkspace(8, true);
+    const close = screen.getByRole("button", { name: "Hide trip details" });
+    const how = screen.getByRole("link", { name: "How it works" });
+    expect(close.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("opens on the view the page asks for", () => {
     renderWorkspace();
     expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");

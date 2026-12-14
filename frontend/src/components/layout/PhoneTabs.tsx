@@ -36,8 +36,12 @@ export function PhoneTabs({
   }
 
   return (
-    <div role="tablist" aria-label="Chat or trip" className="trip:hidden px-4 pb-3 sm:px-6">
-      <div className="bg-bg-tertiary border-border-primary flex gap-1 rounded-full border p-1">
+    <nav aria-label="Chat and trip views" className="trip:hidden px-4 pb-3 sm:px-6">
+      <div
+        role="tablist"
+        aria-label="Chat or trip"
+        className="bg-bg-tertiary border-border-primary flex gap-1 rounded-full border p-1"
+      >
         {TABS.map(({ view: tab, label }) => {
           const selected = tab === view;
           return (
@@ -72,6 +76,6 @@ export function PhoneTabs({
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

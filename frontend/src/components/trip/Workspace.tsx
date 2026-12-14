@@ -137,14 +137,8 @@ export function Workspace({
             data-map-frame
             className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden"
           >
-            <div className="trip:absolute trip:inset-0 trip:basis-auto relative shrink-0 basis-[round(down,42%,1px)]">
-              <TripMap
-                trip={mapTrip}
-                padding={clearance > 0 ? { left: clearance } : {}}
-                className="size-full"
-              />
-              <MapControls sample={sample} actions={wide} />
-            </div>
+            {/* The panel comes first in the page's order, so the keyboard reaches it before the
+                map's controls; on a phone the map is drawn above it (`-order-1`). */}
             <TripPanel
               title={name}
               open={panelOpen}
@@ -153,6 +147,14 @@ export function Workspace({
             >
               {canvas ?? <BriefPanel brief={brief} />}
             </TripPanel>
+            <div className="trip:absolute trip:inset-0 trip:basis-auto relative -order-1 shrink-0 basis-[round(down,42%,1px)]">
+              <TripMap
+                trip={mapTrip}
+                padding={clearance > 0 ? { left: clearance } : {}}
+                className="size-full"
+              />
+              <MapControls sample={sample} actions={wide} />
+            </div>
           </div>
         </div>
       </main>

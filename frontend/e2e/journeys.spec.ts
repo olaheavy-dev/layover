@@ -232,6 +232,11 @@ test.describe("the chat", () => {
     await log.getByRole("button", { name: "Confirm brief" }).click();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
+    // The trip panel follows the chat: it shows the same confirmed brief, with nothing left to press
+    // (it is on the Trip tab on a phone, so it is only attached there).
+    const panel = page.locator("#panel-trip");
+    await expect(panel.getByText("Confirmed by you")).toBeAttached();
+    await expect(panel.getByText("Waiting for your OK")).toHaveCount(0);
     await page.reload();
     await expect(log.getByText("Confirmed by you")).toBeVisible();
     await expect(log.getByText("Earlier version")).toBeVisible();
@@ -259,6 +264,31 @@ test.describe("the chat", () => {
     await expect(log.getByText(/Retrieved \d{1,2} \w{3} \d{4}/).first()).toBeVisible();
     // The recorded search has results: one of them is a link, shown by its own host.
     await expect(log.locator('a[href*="celina-tours.com"]').first()).toBeVisible();
+  });
+
+  test("a finished web reply shows its trace row, which opens and has a 44 px target", async ({
+    page,
+  }) => {
+    // The scripted backend's only sourced reply is the web search, so the row counts "1 web
+    // search" (never a "check"; owner, 14 Dec 2026). The "n checks" wording is unit-tested.
+    await newTrip(page, WEB_QUESTION);
+    const log = conversation(page);
+    const row = log.getByRole("button", { name: /1 web search/ });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await row.focus();
+    // The focus ring is drawn by the global :focus-visible rule.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(row).toBeFocused();
+    expect(await row.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toContainText("Hide");
+    await expect(log.getByText(/From a web search, not checked by Layover/).first()).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    if (process.env.TRACE_SHOT) await page.screenshot({ path: process.env.TRACE_SHOT });
   });
 
   test("a retry after trip_created keeps one trip", async ({ page }) => {

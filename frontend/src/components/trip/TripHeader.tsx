@@ -1,5 +1,8 @@
+"use client";
+
 import { Plus, Share2 } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { Logo } from "../layout/Logo";
 import { ActionButton } from "../widgets/WidgetParts";
@@ -32,6 +35,20 @@ export function TripHeader({
   nameAs?: "p" | "h1";
   onShare?: () => void;
 }) {
+  const name = useRef<HTMLElement>(null);
+  const [cut, setCut] = useState(false);
+  // The name is clamped to two lines; when it is cut, the full name is its title (a hover hint).
+  useEffect(() => {
+    const element = name.current;
+    if (!element) return;
+    const measure = () => setCut(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [tripName]);
+
   return (
     <header className="trip:hidden flex items-center gap-3 px-4 py-3 sm:px-6">
       <Link
@@ -42,10 +59,12 @@ export function TripHeader({
         <Logo />
       </Link>
       <Name
+        ref={name as never}
+        title={cut ? tripName : undefined}
         data-trip-name
         // When the page's h1 is elsewhere, the heading says the name; this copy is only drawn.
         aria-hidden={Name === "p" ? true : undefined}
-        className="font-display line-clamp-2 min-w-0 flex-1 text-xl leading-normal font-semibold"
+        className="font-display line-clamp-2 min-w-0 flex-1 text-xl leading-normal font-semibold [overflow-wrap:anywhere] break-words"
       >
         {tripName}
       </Name>

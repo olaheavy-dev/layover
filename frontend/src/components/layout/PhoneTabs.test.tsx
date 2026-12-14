@@ -56,6 +56,14 @@ describe("PhoneTabs", () => {
 
   it("is hidden from 1280 px, the layout's trip breakpoint", () => {
     render(<PhoneTabs view="chat" onViewChange={() => {}} />);
-    expect(screen.getByRole("tablist")).toHaveClass("trip:hidden");
+    expect(screen.getByRole("navigation", { name: "Chat and trip views" })).toHaveClass(
+      "trip:hidden",
+    );
+  });
+
+  it("sits in a navigation landmark, so no page content is outside a landmark", () => {
+    render(<PhoneTabs view="chat" onViewChange={() => {}} />);
+    const nav = screen.getByRole("navigation", { name: "Chat and trip views" });
+    expect(nav).toContainElement(screen.getByRole("tablist"));
   });
 });

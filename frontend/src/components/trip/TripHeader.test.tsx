@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
+afterEach(() => vi.restoreAllMocks());
+
 import { NewTripLink, TripHeader } from "./TripHeader";
 
 describe("TripHeader", () => {
@@ -33,5 +35,34 @@ describe("TripHeader", () => {
     expect(name).toHaveClass("min-w-0", "line-clamp-2");
     expect(screen.getByRole("button", { name: "Share trip" })).toHaveClass("min-w-11");
     expect(screen.getByRole("link", { name: "New trip" })).toHaveClass("size-11");
+  });
+
+  it("breaks a long unbroken name instead of clipping it, and gives the full name as a title when it is cut", () => {
+    const sizes = { scrollHeight: 60, clientHeight: 50 };
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+      () => sizes.scrollHeight,
+    );
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(
+      () => sizes.clientHeight,
+    );
+    render(
+      <TripHeader
+        tripName="Supercalifragilisticexpialidocious-weekend-in-Llanfairpwllgwyngyll"
+        nameAs="p"
+      />,
+    );
+    const name = document.querySelector("[data-trip-name]")!;
+    expect(name.className).toMatch(/break-words/);
+    expect(name).toHaveAttribute(
+      "title",
+      "Supercalifragilisticexpialidocious-weekend-in-Llanfairpwllgwyngyll",
+    );
+  });
+
+  it("gives no title when the name fits", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => 30);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => 30);
+    render(<TripHeader tripName="Lisbon, May" nameAs="p" />);
+    expect(document.querySelector("[data-trip-name]")).not.toHaveAttribute("title");
   });
 });
