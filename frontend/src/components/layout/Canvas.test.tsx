@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { Canvas, readingBand } from "./Canvas";
+import { Section } from "@/components/trip/sections";
+
+import { Canvas, readingBand, SECTION_SCROLL_MARGIN_PX } from "./Canvas";
 
 describe("Canvas", () => {
   it("shows its sections and the section index", () => {
@@ -94,18 +96,42 @@ describe("Canvas", () => {
   });
 });
 
+describe("readingBand and the sections' scroll margin", () => {
+  it("a short canvas still marks a section brought into view with its scroll margin", () => {
+    // A section scrolled to its top sits 64 px below the canvas's top (scroll-mt-16). The band
+    // must reach past that point, by more than a fraction of a pixel, at every canvas height.
+    for (const height of [300, 412, 500, 639, 640, 900]) {
+      const [, , bottom] = readingBand(height).split(" ");
+      const end = height - Math.abs(parseInt(bottom!, 10));
+      expect(end).toBeGreaterThanOrEqual(SECTION_SCROLL_MARGIN_PX + 8);
+    }
+    expect(SECTION_SCROLL_MARGIN_PX).toBe(64);
+  });
+
+  it("the sections really use that margin (scroll-mt-16 is 4rem = 64 px at 16 px)", () => {
+    const { container } = render(
+      <Section id="brief" title="Brief">
+        x
+      </Section>,
+    );
+    expect(container.querySelector("section")).toHaveClass("scroll-mt-16");
+  });
+});
+
 describe("readingBand", () => {
   // Working: the band runs from 48 px (under the sticky index) to 10% of the canvas height, but is
-  // never thinner than 16 px. The bottom margin is what is left under the band's end.
+  // never thinner than 24 px (it must end below the sections' 64 px scroll margin). The bottom margin is what is left under the band's end.
   // Source: the IntersectionObserver spec (w3c.github.io/IntersectionObserver, rootMargin): a
   // percentage is of the root's width, so the height is turned into pixels here instead.
   it.each([
-    // height 650: 10% = 65 (more than 48 + 16 = 64), bottom = 650 - 65 = 585
-    [650, "-48px 0px -585px 0px"],
+    // height 650: 10% = 65, below 72 (64 px scroll margin + 8 px slack), so the band ends at 72; bottom = 650 - 72 = 578
+    [650, "-48px 0px -578px 0px"],
+    // height 800: 10% = 80, above 72, bottom = 800 - 80 = 720
+    [800, "-48px 0px -720px 0px"],
     // height 1000: 10% = 100, bottom = 900
     [1000, "-48px 0px -900px 0px"],
-    // height 400: 10% = 40, below 64, so the band ends at 64; bottom = 400 - 64 = 336
-    [400, "-48px 0px -336px 0px"],
+    // height 400: 10% = 40, below 72, so the band ends at 72; bottom = 400 - 72 = 328
+    [400, "-48px 0px -328px 0px"],
     // height 60: shorter than the band's end; bottom 0
     [60, "-48px 0px 0px 0px"],
   ])("for a canvas %i px high is %s", (height, margin) => {

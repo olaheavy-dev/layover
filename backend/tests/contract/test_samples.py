@@ -111,6 +111,7 @@ def test_trip_matches_widget_samples() -> None:
         "daylight",
         "money",
         "place_intro",
+        "map",
     ]
     for widget in trip.place_widgets:
         assert widget == by_name[(widget.kind, "filled")], widget.kind

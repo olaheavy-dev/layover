@@ -40,4 +40,30 @@ describe("PhoneTabs", () => {
     expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("tabindex", "0");
     expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("tabindex", "-1");
   });
+
+  it("shows an '{n} ready' badge on the Trip tab, read out with the tab's name", () => {
+    render(<PhoneTabs view="chat" onViewChange={() => {}} readyCount={8} />);
+    expect(screen.getByText("8 ready")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Trip 8 ready" })).toBeInTheDocument();
+  });
+
+  it("shows no ready badge at 0 or when no count is given, never '0 ready'", () => {
+    const { rerender } = render(<PhoneTabs view="chat" onViewChange={() => {}} readyCount={0} />);
+    expect(screen.queryByText(/ready/)).not.toBeInTheDocument();
+    rerender(<PhoneTabs view="chat" onViewChange={() => {}} />);
+    expect(screen.queryByText(/ready/)).not.toBeInTheDocument();
+  });
+
+  it("is hidden from 1280 px, the layout's trip breakpoint", () => {
+    render(<PhoneTabs view="chat" onViewChange={() => {}} />);
+    expect(screen.getByRole("navigation", { name: "Chat and trip views" })).toHaveClass(
+      "trip:hidden",
+    );
+  });
+
+  it("sits in a navigation landmark, so no page content is outside a landmark", () => {
+    render(<PhoneTabs view="chat" onViewChange={() => {}} />);
+    const nav = screen.getByRole("navigation", { name: "Chat and trip views" });
+    expect(nav).toContainElement(screen.getByRole("tablist"));
+  });
 });

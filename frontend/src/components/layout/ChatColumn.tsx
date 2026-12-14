@@ -1,51 +1,75 @@
 "use client";
 
-import { Send, Square } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import type { ChatMessage, ChatWidget } from "@/lib/chat/client";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
-import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
-import { EXAMPLE_PROMPTS } from "@/lib/chat/examples";
+import { Composer } from "@/components/welcome/Composer";
 
 export type { ChatConnection };
 
-// The chat column. `strip` is the phone's trip strip, above the message box.
+// The chat column of a trip page (Page 2 review): the conversation, and a follow-up composer that
+// stays at the bottom. It has no welcome heading and no example prompts: the trip is already open
+// beside it (they are on the welcome page, `WelcomeStudio`). `strip` is the phone's trip strip,
+// above the message box; `place` names the chosen place in the composer's placeholder.
+// The page's one h1 is the trip's name, owned by the page; this column's heading is only for
+// screen readers.
 export function ChatColumn({
   strip,
-  headingAs = "h2",
   chat,
+  place,
+  onBriefChange,
 }: {
   strip?: React.ReactNode;
-  // The welcome question is the page's h1 on the welcome screen. The page picks the level.
-  headingAs?: "h1" | "h2";
   chat?: ChatConnection;
+  place?: string;
+  // Told the newest brief the chat shows, whenever it changes, so the trip panel shows the same one.
+  onBriefChange?: (brief: BriefWidget) => void;
 }) {
   return chat ? (
-    <ConnectedChat strip={strip} headingAs={headingAs} chat={chat} />
+    <ConnectedChat strip={strip} chat={chat} place={place} onBriefChange={onBriefChange} />
   ) : (
-    <OfflineChat strip={strip} headingAs={headingAs} />
+    <OfflineChat strip={strip} place={place} />
   );
+}
+
+export type BriefWidget = Extract<ChatWidget, { kind: "brief_summary" }>;
+
+// The newest brief a conversation shows (an older one stays in the log as a record).
+export function latestBrief(messages: ChatMessage[]): BriefWidget | null {
+  for (const message of [...messages].reverse()) {
+    if (message.role !== "layover") continue;
+    for (const part of [...message.parts].reverse()) {
+      if (part.type === "widget" && part.widget.kind === "brief_summary") return part.widget;
+    }
+  }
+  return null;
 }
 
 function ConnectedChat({
   strip,
-  headingAs,
   chat,
+  place,
+  onBriefChange,
 }: {
   strip?: React.ReactNode;
-  headingAs: "h1" | "h2";
   chat: ChatConnection;
+  place?: string;
+  onBriefChange?: (brief: BriefWidget) => void;
 }) {
   const { messages, status, failure, busy, send, retry, stop, answer, composerRef } =
-    useConnectedChat(chat);
+    useConnectedChat<HTMLTextAreaElement>(chat);
+  const brief = latestBrief(messages);
+  useEffect(() => {
+    if (brief) onBriefChange?.(brief);
+  }, [brief, onBriefChange]);
 
   return (
     <ChatFrame
       strip={strip}
-      headingAs={headingAs}
-      // A trip's chat with messages drops the welcome; the welcome page keeps it above the log.
-      showWelcome={headingAs === "h1" || messages.length === 0}
+      place={place}
       onSend={send}
       onStop={stop}
       busy={busy}
@@ -65,7 +89,7 @@ function ConnectedChat({
 }
 
 // The sample trip's chat: it makes no network call, because a sample has no backend trip.
-function OfflineChat({ strip, headingAs }: { strip?: React.ReactNode; headingAs: "h1" | "h2" }) {
+function OfflineChat({ strip, place }: { strip?: React.ReactNode; place?: string }) {
   const [messages, setMessages] = useState<{ from: "traveller" | "layover"; text: string }[]>([]);
   function send(text: string) {
     setMessages((previous) => [
@@ -80,8 +104,7 @@ function OfflineChat({ strip, headingAs }: { strip?: React.ReactNode; headingAs:
   return (
     <ChatFrame
       strip={strip}
-      headingAs={headingAs}
-      showWelcome
+      place={place}
       onSend={send}
       busy={false}
       empty={messages.length === 0}
@@ -107,8 +130,7 @@ const STICK_TO_BOTTOM_PX = 80;
 
 function ChatFrame({
   strip,
-  headingAs: Heading,
-  showWelcome,
+  place,
   onSend,
   onStop,
   busy,
@@ -118,8 +140,7 @@ function ChatFrame({
   inputRef,
 }: {
   strip?: React.ReactNode;
-  headingAs: "h1" | "h2";
-  showWelcome: boolean;
+  place?: string;
   onSend: (text: string) => void;
   onStop?: () => void;
   busy: boolean;
@@ -128,148 +149,56 @@ function ChatFrame({
   // What is happening now (Layover answering, a failed reply): outside the log, so it is
   // announced once by its own role and not again as part of the conversation.
   now?: React.ReactNode;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
-  const [draft, setDraft] = useState("");
-  const promptsId = useId();
   const scroller = useRef<HTMLDivElement>(null);
-  const ownInput = useRef<HTMLInputElement>(null);
-  const input = inputRef ?? ownInput;
   const atBottom = useRef(true);
-  // Whether the traveller was typing when the reply started: the box is disabled while Layover
-  // answers, which drops its focus, so it is given back when the reply ends.
-  const refocus = useRef(false);
 
   useEffect(() => {
     const element = scroller.current;
     if (element && atBottom.current) element.scrollTop = element.scrollHeight;
   });
 
-  useEffect(() => {
-    if (!busy && refocus.current) {
-      refocus.current = false;
-      input.current?.focus();
-    }
-  }, [busy, input]);
-
-  function send(text: string) {
-    const trimmed = text.trim();
-    if (!trimmed || busy) return;
-    refocus.current = document.activeElement === input.current;
-    onSend(trimmed);
-    setDraft("");
-  }
-
-  const examples = (
-    <>
-      <p id={promptsId} className="text-sm font-medium">
-        Or try one of these
-      </p>
-      <div role="group" aria-labelledby={promptsId} className="flex flex-col items-start gap-2">
-        {EXAMPLE_PROMPTS.map(({ text: prompt }) => (
-          <button
-            key={prompt}
-            type="button"
-            onClick={() => send(prompt)}
-            disabled={busy}
-            className="border-border-control rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60"
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-
   return (
-    <section aria-label="Chat" className="bg-bg-secondary flex min-h-0 flex-1 flex-col">
-      {/* Focusable, so the keyboard can scroll the chat once the prompts scroll away. */}
+    <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col">
+      {/* Focusable, so the keyboard can scroll the chat. */}
       <div
         ref={scroller}
         role="region"
-        aria-label="Chat messages and examples"
+        aria-label="Chat messages"
         tabIndex={0}
         onScroll={(event) => {
           const element = event.currentTarget;
           atBottom.current =
             element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX;
         }}
-        className="flex flex-1 flex-col gap-3 overflow-y-auto p-4"
+        className="trip:px-5 flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 sm:px-6"
       >
-        {showWelcome ? (
-          <>
-            <Heading className="font-display text-3xl font-semibold">Where to next?</Heading>
-            <p className="text-text-secondary text-base">
-              Tell me about the trip you have in mind, in your own words.
-            </p>
-            {empty ? examples : null}
-          </>
-        ) : (
-          <Heading className="sr-only">Chat</Heading>
-        )}
+        <h2 className="sr-only">Chat</h2>
         <div
           role="log"
           aria-live="polite"
           aria-label="Conversation with Layover"
           aria-busy={busy || undefined}
           // An empty log is still a flex child, so the column's gap would add 12px below the
-          // prompts. A negative top margin cancels that gap until there are messages.
+          // heading. A negative top margin cancels that gap until there are messages.
           className={empty ? "-mt-3 flex flex-col gap-3" : "flex flex-col gap-3"}
         >
           {log}
         </div>
         {now}
-        {/* Once the conversation has started, the examples follow it (boards: chat-not-travel.html). */}
-        {showWelcome && !empty && !busy ? examples : null}
       </div>
-      {strip ? <div className="px-4 pb-2">{strip}</div> : null}
-      <form
-        className="border-border-primary flex gap-2 border-t p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send(draft);
-        }}
-      >
-        <label htmlFor="chat-message" className="sr-only">
-          Message to Layover
-        </label>
-        <input
-          ref={input}
-          id="chat-message"
-          type="text"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder={busy ? "Layover is answering" : "Describe your trip"}
-          autoComplete="off"
-          disabled={busy}
-          maxLength={MAX_MESSAGE_LENGTH}
-          className="border-border-control min-h-11 flex-1 rounded-md border px-3 text-sm disabled:opacity-60"
+      {/* The phone's trip strip: it goes from 1280 px, where the trip is beside the chat (P1). */}
+      {strip ? <div className="trip:hidden px-4 pb-2 sm:px-6">{strip}</div> : null}
+      <div className="trip:px-5 px-4 pt-2 pb-4 sm:px-6">
+        <Composer
+          onSend={onSend}
+          onStop={onStop}
+          busy={busy}
+          inputRef={inputRef}
+          placeholder={place ? `Ask a follow-up about ${place}…` : "Ask a follow-up…"}
         />
-        {busy && onStop ? (
-          // While Layover answers, Stop takes Send's place (boards: chat-stop.html).
-          <button
-            type="button"
-            onClick={() => {
-              refocus.current = true;
-              onStop();
-            }}
-            aria-label="Stop the answer"
-            className="border-border-control text-text-primary inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-4 text-sm font-medium"
-          >
-            <Square className="size-4" aria-hidden="true" />
-            <span>Stop</span>
-          </button>
-        ) : (
-          <button
-            type="submit"
-            aria-label="Send"
-            disabled={busy}
-            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex min-h-11 min-w-11 items-center justify-center rounded-md disabled:opacity-60"
-          >
-            <Send className="size-4" aria-hidden="true" />
-          </button>
-        )}
-      </form>
+      </div>
     </section>
   );
 }
