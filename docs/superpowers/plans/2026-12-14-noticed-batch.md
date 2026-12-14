@@ -116,18 +116,18 @@ Planned on 14 Dec 2026 from `main` at `11bb783`. Each ticket was checked against
 **Checked on 14 Dec 2026 (`build_query` on `main`, and Wikidata):**
 - "City of London" finds London, Canada (Q92561): its Wikidata aliases include "City of London". The City of London (Q23311) has 8,583 people, under the 15,000 floor, so it is not listed.
 - "Westminster" finds Westminster, United States (Q948129). The City of Westminster (Q179351) is listed, with no aliases.
-- "Newcastle" asks which country among Newcastle (Australia), Newcastle Local Municipality (South Africa) and Neuchâtel (Switzerland, alias "Newcastle"). Newcastle upon Tyne (Q1425428) has no "Newcastle" alias, so "Newcastle, UK" finds nothing.
-- "US" finds nothing. Q30 has "U.S.", "the US" and "USA", but not "US". "U.S." folds to "u s", which "US" ("us") does not match (register, 8 Dec 2026).
+- "Newcastle" asks which country among Newcastle (Australia), Newcastle Local Municipality (South Africa) and Neuchâtel (Switzerland, alias "Newcastle"). Newcastle upon Tyne (Q1425428) has no English "Newcastle" alias, so "Newcastle, UK" finds nothing. **Corrected 14 Dec 2026, review of #308:** Wikidata does have "Newcastle" on Q1425428, but as a multi-language (`mul`) alias (a bot moved it from English on 16 Nov 2025); our query read only English aliases.
+- "US" finds nothing. Q30 has English aliases "U.S.", "the US" and "USA", but not "US". "U.S." folds to "u s", which "US" ("us") does not match (register, 8 Dec 2026). **Corrected 14 Dec 2026, review of #308:** Wikidata has "US" on Q30 as a `mul` alias (moved from English on 27 Sep 2026); likewise "Westminster" on Q179351 is a `mul` alias. So the fix is to read `mul` aliases (owner, 14 Dec 2026: "Read multi-language names (Recommended)"), and the list keeps one row, "City of London" to Q84. *(Corrected again 14 Dec 2026: the first `mul` refresh made 128 new "which country?" clashes, 92 of them two-letter codes, so the refresh reads `mul` aliases only at 3 letters or more, and "US" is a second row; owner: "Skip 2-letter, keep US by hand (Recommended)".)*
 
 **Why it needs the owner:** the register line of 5 Dec 2026 says "no alias is added by hand (#202). Default: Wikidata's", and the tool's docstring says it never types a place. Question 1 below.
 
 **Plan if the owner picks the recorded alias list (Recommended):**
 - **Data contract:** a new file `tools/data/place-aliases.json`: `{"source": {...}, "add": [{"wikidata": "Q1425428", "alias": "Newcastle", "reason": "...", "issue": 308, "added": "2026-12-14"}], "remove": [{"wikidata": "Q92561", "alias": "City of London", "reason": "...", ...}]}`. Each row gives the Wikidata ID and a reason; no row adds a place, a name, a country or a position.
-- Rows: add "Newcastle" (Q1425428), "Westminster" (Q179351), "US" (Q30), and "City of London" to London (Q84), shown as "London, United Kingdom". Adding "City of London" to a UK entry drops Canada's alias through the 0023 alias rule; so does "Newcastle" for Neuchâtel and the South African municipality. Then "Westminster" and "Newcastle" ask which country (UK or abroad, decision 0023 point 2), and "Newcastle, UK" finds Newcastle upon Tyne.
+- Rows *(corrected 14 Dec 2026, review of #308: only the last one is a row now; the other three are `mul` aliases the refresh reads)*: add "Newcastle" (Q1425428), "Westminster" (Q179351), "US" (Q30), and "City of London" to London (Q84), shown as "London, United Kingdom". Adding "City of London" to a UK entry drops Canada's alias through the 0023 alias rule; so does "Newcastle" for Neuchâtel and the South African municipality. Then "Westminster" and "Newcastle" ask which country (UK or abroad, decision 0023 point 2), and "Newcastle, UK" finds Newcastle upon Tyne.
 - The tool applies the file after Wikidata's aliases and before the generic-word, short-alias and UK rules, in a full refresh and in `--reapply-alias-rules` (no download). A row whose ID is not in the list stops the tool.
 - A new register line replaces the 5 Dec 2026 line (marked "amended"), with the owner's answer.
 
-**Files:** `tools/refresh_places.py`, `tools/test_refresh_places.py`, `tools/data/place-aliases.json`, `backend/src/app/data/places.json` (reapplied, `source` date unchanged), `backend/tests/tools/test_search_query.py`, `docs/references/data-sources.md`, the register.
+**Files:** `tools/refresh_places.py`, `tools/test_refresh_places.py`, `tools/data/place-aliases.json`, `backend/src/app/data/places.json` (a full refresh on 14 Dec 2026 after the `mul` change, owner-approved live run), `backend/tests/tools/test_search_query.py`, `docs/references/data-sources.md`, the register.
 
 **Acceptance criteria and tests:**
 - An added alias is applied, and a removed one is gone: `tools/test_refresh_places.py::test_extra_aliases_are_added_and_removed`.
@@ -139,7 +139,7 @@ Planned on 14 Dec 2026 from `main` at `11bb783`. Each ticket was checked against
 - "Westminster" asks which country, and "Westminster, England" searches the City of Westminster: `::test_westminster_asks_which_country`.
 - "City of London" searches London, United Kingdom, never Canada: `::test_city_of_london_is_never_london_canada`.
 
-**Live run:** none (reapply mode). **Size:** M.
+**Live run:** none planned *(corrected 14 Dec 2026, review of #308: one full refresh, because reading `mul` aliases needs a download)*. **Size:** M.
 
 ---
 

@@ -579,3 +579,12 @@ def test_city_of_london_is_never_london_canada() -> None:
     # Canada's London (Q92561) had the alias "City of London"; the list moves it to Q84.
     found = _place(build_query([PlaceAsk(name="City of London")], "food"))
     assert (found.id, found.country) == ("Q84", "United Kingdom")
+
+
+def test_newcastle_with_south_africa_finds_nothing_a_known_trade_off() -> None:
+    # The UK alias rule took "Newcastle" off Newcastle Local Municipality (Q1983450, South Africa), so a
+    # traveller who names that country gets no place. Noticed in the #308 review: the rule could apply only
+    # when no country is given.
+    assert build_query([PlaceAsk(name="Newcastle", country="South Africa")], "food") == NotSearchable(
+        reason="no_place"
+    )

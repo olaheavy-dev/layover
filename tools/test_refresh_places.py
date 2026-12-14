@@ -1522,6 +1522,13 @@ class RecordedAliases(unittest.TestCase):
         self.assertEqual(by_id["Q4"]["aliases"], [])
         self.assertEqual(by_id["Q2"]["name"], "Newcastle")
 
+    def test_the_committed_list_equals_the_committed_aliases_reapplied(self) -> None:
+        # The committed places.json and tools/data/place-aliases.json stay in step: reapplying the list changes nothing.
+        document = r.load_document(COMMITTED_LIST)
+        out, removed = r.reapply_alias_rules(document, r.load_extra_aliases(REAL_ALIASES))
+        self.assertEqual(removed, {})
+        self.assertEqual(r.render(out), r.render(document))
+
     def test_the_reapply_mode_applies_the_list_and_the_uk_rule(self) -> None:
         document = {"source": {"name": "Wikidata"}, "places": self.rows()}
         out, _ = r.reapply_alias_rules(document, self.extra(("Q1", "Newcastle")))
@@ -1532,8 +1539,35 @@ class RecordedAliases(unittest.TestCase):
         again, _ = r.reapply_alias_rules(out, self.extra(("Q1", "Newcastle")))
         self.assertEqual(again, out)
 
+    def test_the_queries_read_mul_aliases_in_their_own_column(self) -> None:
+        # Wikidata's bots move an English alias that other languages share to "mul" (Newcastle, Q1425428),
+        # so a refresh that read only "en" lost it (#308). They come in ?mulAliases, apart from the English ?aliases,
+        # so the parser can hold them to a stricter length rule.
+        queries = [*r.build_queries().values(), *r.build_territory_queries().values()]
+        for query in queries:
+            self.assertIn('FILTER(LANG(?mulAlias) = "mul")', query)
+            self.assertIn("AS ?mulAliases", query)
+            self.assertIn('FILTER(LANG(?alias) = "en")', query)
+            self.assertNotIn('LANG(?alias) = "mul"', query)
+
+    def test_a_two_letter_mul_alias_is_ignored_and_a_three_letter_one_is_kept(self) -> None:
+        # Working: "UK" folds to "uk", 2 letters: ignored from mul (owner, 14 Dec 2026: 92 two-letter codes made new
+        # clashes). "Nyc" folds to "nyc", 3 letters: kept. "U.S." folds to "u s", 2 letters: ignored. A 2-letter code
+        # in the English aliases is still kept (the short-alias rule).
+        row = b("Q2", "Porto", "Q45", "Portugal", aliases="PO", population="20000")
+        row["mulAliases"] = {"type": "literal", "value": "UK|Nyc|U.S.|\u30dd\u30eb\u30c8|Town|Po, Porto|Oporto"}
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[row]))
+        self.assertEqual({p["name"]: p["aliases"] for p in found}["Porto"], ["Nyc", "Oporto", "PO"])
+
+    def test_a_mul_alias_that_repeats_an_english_one_is_listed_once(self) -> None:
+        row = b("Q2", "Porto", "Q45", "Portugal", aliases="Oporto", population="20000")
+        row["mulAliases"] = {"type": "literal", "value": "Oporto"}
+        found = r.parse_results(payloads(countries=[PORTUGAL], settlements=[row]))
+        self.assertEqual({p["name"]: p["aliases"] for p in found}["Porto"], ["Oporto"])
+
     def test_a_row_with_a_too_short_or_generic_alias_is_dropped_by_the_rules(self) -> None:
-        out = r.apply_alias_rules(self.rows(), self.extra(("Q1", "Ab"), ("Q1", "Town")))
+        # "Ab" is too short, "Town" is generic, "Neu, X" has a comma and "\u30cb\u30e5\u30fc" is not Latin script.
+        out = r.apply_alias_rules(self.rows(), self.extra(("Q1", "Ab"), ("Q1", "Town"), ("Q1", "Neu, X"), ("Q1", "\u30cb\u30e5\u30fc")))
         self.assertEqual([p for p in out if p["id"] == "Q1"][0]["aliases"], ["Geordieland"])
 
 

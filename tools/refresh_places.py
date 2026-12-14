@@ -148,6 +148,10 @@ _TERRITORY_COUNTRY = "{ " + _P17_COUNTRY + " } UNION { ?item wdt:P131+ ?country 
 _POSITIONS_SELECT = (
     '(GROUP_CONCAT(DISTINCT CONCAT(STRAFTER(STR(?rank), "#"), " ", STR(?coord)); separator="|") AS ?positions)'
 )
+# English aliases come in ?aliases and "mul" (multiple languages) ones in ?mulAliases. Wikidata's bots move an English alias
+# that other languages share to "mul" (Newcastle, Q1425428, on 16 Nov 2025), so reading only English lost it (#308, owner,
+# 14 Dec 2026: "Read multi-language names"). A "mul" alias must fold to 3 letters or more (`_mul_aliases`): 92 two-letter
+# "mul" codes ("UK" on India) made new "which country?" clashes (owner, 14 Dec 2026: "Skip 2-letter, keep US by hand").
 _TAIL = (
     # An English label, else the "mul" (multiple languages) one: Wikidata is replacing English labels that equal the
     # "mul" label with it (Angola, Q916; owner's choice, 11 Dec 2026, #270). parse_results picks the English one first.
@@ -158,6 +162,7 @@ _TAIL = (
     '  OPTIONAL { ?country rdfs:label ?countryMul . FILTER(LANG(?countryMul) = "mul") }\n'
     "  FILTER(BOUND(?countryLabel) || BOUND(?countryMul))\n"
     '  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n'
+    '  OPTIONAL { ?item skos:altLabel ?mulAlias . FILTER(LANG(?mulAlias) = "mul") }\n'
     "  OPTIONAL { ?item p:P625 ?statement . ?statement ps:P625 ?coord ; wikibase:rank ?rank }\n"
     "}\n"
     "GROUP BY ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul ?population"
@@ -207,7 +212,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
     article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
         "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
-        '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) '
+        '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator="|") AS ?mulAliases) '
         + _POSITIONS_SELECT
         + " WHERE {\n"
         f"  {kind_clause}\n"
@@ -223,7 +228,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
 def build_queries() -> dict[str, str]:
     """The four SPARQL queries, by name."""
     countries = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
+        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator=\"|\") AS ?mulAliases) "
         "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) " + _POSITIONS_SELECT + " WHERE {\n"
         f"  {_country_set('item')}"
         "  BIND(?item AS ?country)\n"
@@ -238,7 +243,7 @@ def build_queries() -> dict[str, str]:
         )
     )
     regions = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) "
+        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator=\"|\") AS ?mulAliases) "
         + _POSITIONS_SELECT
         + " WHERE {\n"
         f"  {_SOVEREIGN}"
@@ -347,6 +352,12 @@ def _long_enough(alias: str) -> bool:
     return len(_search_fold(alias).replace(" ", "")) >= 3
 
 
+def _mul_aliases(joined: str) -> str:
+    """The "mul" aliases that fold to 3 letters or more, joined by "|" (owner, 14 Dec 2026). Unlike an English alias,
+    a "mul" one gets no two-capitals exception: "UK", "CA" and "U.S." are ignored here."""
+    return "|".join(a for a in joined.split("|") if len(_search_fold(a).replace(" ", "")) >= 3)
+
+
 def _clean_aliases(name: str, raw: str) -> list[str]:
     """Aliases worth keeping: Latin script, not a duplicate, and long enough (see `_long_enough`)."""
     seen = {_fold(name)}
@@ -432,6 +443,8 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
             if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
                 continue  # no English or mul label (Wikidata may return the bare Q-number)
             raw = b["aliases"]["value"] if "aliases" in b else ""
+            if "mulAliases" in b:
+                raw += "|" + _mul_aliases(b["mulAliases"]["value"])
             if name in short and kind == "country":
                 raw += "|" + name  # the long name stays findable as an alias
                 name = short[name]
@@ -473,9 +486,6 @@ def apply_extra_aliases(rows: list[Row], extra: Row) -> list[Row]:
 
     A row never adds an entry, a name, a country, a kind or a position, and an alias equal to the entry's own name is not
     added. A row for an ID that is not in `rows` stops the tool (SystemExit): a wrong ID must be fixed, not skipped."""
-    by_id: dict[str, list[Row]] = {}
-    for row in rows:
-        by_id.setdefault(row["id"], []).append(row)
     out = [{**row, "aliases": list(row["aliases"])} for row in rows]
     copies: dict[str, list[Row]] = {}
     for row in out:
@@ -497,7 +507,7 @@ def apply_extra_aliases(rows: list[Row], extra: Row) -> list[Row]:
 def apply_alias_rules(rows: list[Row], extra: Row | None = None) -> list[Row]:
     """The alias rules that come after Wikidata's aliases, in order (a new list; the rows are not changed).
 
-    1. The recorded alias list, when given. 2. The generic-word and short-alias rules, for the aliases it added.
+    1. The recorded alias list, when given. 2. The Latin-script, comma, length, generic-word and short-alias rules, for the aliases it added.
     3. The UK rule (agent's call, 0020, now checked against the UK entries, 0023): a non-UK place's alias that is the
     name or alias of a UK region or place is dropped, so "Edinburgh" must not reach Edinburgh of the Seven Seas. A
     place's own name is never dropped, so real same-name places (Stanley) still clash, and a UK place's aliases are
@@ -508,7 +518,8 @@ def apply_alias_rules(rows: list[Row], extra: Row | None = None) -> list[Row]:
         for row in rows:
             row["aliases"] = [
                 a for a in row["aliases"]
-                if (row["id"], _fold(a)) not in added or (_fold(a) not in GENERIC_ALIASES and _long_enough(a))
+                if (row["id"], _fold(a)) not in added
+                or (_useful_alias(a) and _fold(a) not in GENERIC_ALIASES and _long_enough(a))
             ]
     uk_folded = {
         _fold(n) for row in rows if row["country"] == UK_NAME and row["kind"] != "country" for n in [row["name"], *row["aliases"]]
