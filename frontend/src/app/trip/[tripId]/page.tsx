@@ -3,10 +3,9 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { Canvas } from "@/components/layout/Canvas";
-import { Section, SECTION_TITLES, sectionsOf } from "@/components/trip/sections";
+import { sectionsOf } from "@/components/trip/sections";
 import { TripSections } from "@/components/trip/TripSections";
 import { Workspace } from "@/components/trip/Workspace";
-import { Widget } from "@/components/widgets/Widget";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { workingTripId } from "@/lib/links";
 import { getSampleTrip, SAMPLE_TODAY, SAMPLE_TRIP_ID } from "@/lib/samples";
@@ -46,7 +45,6 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
   // A working trip: the chat, connected, with the messages so far, and the brief over the map. A
   // trip with only a brief has no places, so the map shows the Europe view and the panel shows
   // only Brief. The rest of the trip joins the panel as the chat builds it (#166).
-  const brief = trip.brief;
   return (
     <Workspace
       name={name}
@@ -54,18 +52,8 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
       mapTrip={{ place_widgets: [] }}
       readyCount={0}
       initialView="chat"
+      initialBrief={trip.brief}
       chat={{ tripId: trip.id, initialMessages: toChatMessages(trip.messages) }}
-      canvas={
-        brief ? (
-          <Canvas sections={["brief"]}>
-            <Section id="brief" title={SECTION_TITLES.brief}>
-              <Widget widget={brief} />
-            </Section>
-          </Canvas>
-        ) : (
-          <Canvas />
-        )
-      }
     />
   );
 }

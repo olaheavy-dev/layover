@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+
+import { fakeFetch, sampleRun } from "@/lib/chat/testing";
 
 import { Workspace } from "./Workspace";
 
@@ -139,5 +141,73 @@ describe("Workspace", () => {
   it("opens on the view the page asks for", () => {
     renderWorkspace();
     expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  describe("the panel's brief", () => {
+    // The brief widget each sample run shows (schemas/samples/chat).
+    const briefOf = (run: string) =>
+      (
+        sampleRun(run).find(
+          (event) =>
+            event.type === "ACTIVITY_SNAPSHOT" &&
+            (event as unknown as { activityType: string }).activityType === "brief_summary",
+        ) as unknown as { content: never }
+      ).content;
+
+    function renderWorking(replies: Parameters<typeof fakeFetch>[0]) {
+      const fake = fakeFetch(replies);
+      render(
+        <Workspace
+          name="A new trip"
+          sample={false}
+          mapTrip={trip}
+          readyCount={0}
+          initialView="chat"
+          initialBrief={briefOf("brief-first-message")}
+          chat={{ tripId: "AbCdEfGhIjKlMnOpQrStUv", fetch: fake.fetch }}
+        />,
+      );
+      return fake;
+    }
+    const panel = () => screen.getByRole("region", { name: "Your trip" });
+
+    it("shows the brief the trip was opened with", () => {
+      renderWorking([]);
+      expect(within(panel()).getByText("Waiting for your OK")).toBeInTheDocument();
+    });
+
+    it("follows the chat: a brief confirmed in the chat is confirmed in the panel", async () => {
+      renderWorking([{ events: sampleRun("brief-confirmed") }]);
+      fireEvent.change(screen.getByLabelText("Message to Layover"), {
+        target: { value: "Confirm" },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      });
+      expect(await within(panel()).findByText("Confirmed by you")).toBeInTheDocument();
+      expect(within(panel()).queryByText("Waiting for your OK")).not.toBeInTheDocument();
+    });
+
+    it("its buttons do nothing the chat's do not: they are off in the panel", () => {
+      renderWorking([]);
+      for (const button of within(panel()).getAllByRole("button")) expect(button).toBeDisabled();
+    });
+
+    it("shows the empty panel for a trip with no brief yet", () => {
+      render(
+        <Workspace
+          name="A new trip"
+          sample={false}
+          mapTrip={trip}
+          readyCount={0}
+          initialView="chat"
+          initialBrief={null}
+          chat={{ tripId: "AbCdEfGhIjKlMnOpQrStUv" }}
+        />,
+      );
+      expect(
+        within(panel()).getByText(/Your plan, prices and place facts appear here/),
+      ).toBeInTheDocument();
+    });
   });
 });

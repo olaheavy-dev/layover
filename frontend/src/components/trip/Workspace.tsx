@@ -3,17 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ChatColumn } from "@/components/layout/ChatColumn";
+import { ChatActions } from "@/components/chat/actions";
+import { Canvas } from "@/components/layout/Canvas";
+import { ChatColumn, type BriefWidget } from "@/components/layout/ChatColumn";
 import { PhoneTabs, type PhoneView } from "@/components/layout/PhoneTabs";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { TripStrip } from "@/components/layout/TripStrip";
 import { MapControls } from "@/components/map/MapControls";
 import { TripMap } from "@/components/map/TripMap";
 import { useIsWide } from "@/components/map/useIsWide";
-import type { ChatMessage } from "@/lib/chat/client";
+import { Widget } from "@/components/widgets/Widget";
+import type { ChatConnection } from "@/components/chat/useConnectedChat";
 import { tripPath } from "@/lib/links";
 import type { Trip } from "@/lib/samples";
 
+import { Section, SECTION_TITLES } from "./sections";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
 
@@ -34,6 +38,7 @@ export function Workspace({
   sample,
   mapTrip,
   canvas,
+  initialBrief,
   readyCount,
   place,
   initialView,
@@ -42,19 +47,24 @@ export function Workspace({
   name: string;
   sample: boolean;
   mapTrip: Pick<Trip, "place_widgets">;
-  canvas: React.ReactNode;
+  // The panel's content, made on the server (the sample trip). A working trip gives `initialBrief`
+  // instead: its panel is the Brief, which follows the chat, so a brief confirmed there is
+  // confirmed here too.
+  canvas?: React.ReactNode;
+  initialBrief?: BriefWidget | null;
   readyCount: number;
   // The chosen place, named in the follow-up composer.
   place?: string;
   // A trip link opens on the Trip tab when there is a trip to show (the board's first screen).
   initialView: PhoneView;
-  chat?: { tripId: string | null; initialMessages?: ChatMessage[] };
+  chat?: Pick<ChatConnection, "tripId" | "initialMessages" | "fetch">;
 }) {
   const router = useRouter();
   const openTrip = useCallback((tripId: string) => router.push(tripPath(tripId)), [router]);
   const [view, setView] = useState<PhoneView>(initialView);
   const [panelOpen, setPanelOpen] = useState(true);
   const wide = useIsWide();
+  const [brief, setBrief] = useState<BriefWidget | null>(initialBrief ?? null);
   const frame = useRef<HTMLDivElement>(null);
   const [clearance, setClearance] = useState(0);
 
@@ -105,6 +115,7 @@ export function Workspace({
         >
           <ChatColumn
             place={place}
+            onBriefChange={setBrief}
             chat={chat ? { ...chat, onTripCreated: openTrip } : undefined}
             strip={
               <TripStrip
@@ -140,11 +151,29 @@ export function Workspace({
               onClose={() => setPanelOpen(false)}
               onOpen={() => setPanelOpen(true)}
             >
-              {canvas}
+              {canvas ?? <BriefPanel brief={brief} />}
             </TripPanel>
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+// A working trip's panel so far: the newest brief the chat shows, or the empty panel before one.
+// The brief's buttons are off here (`locked`): they belong to the chat, which is where the
+// traveller answers, and a button that did nothing would only look broken.
+function BriefPanel({ brief }: { brief: BriefWidget | null }) {
+  if (!brief) return <Canvas />;
+  return (
+    <Canvas sections={["brief"]}>
+      <Section id="brief" title={SECTION_TITLES.brief}>
+        <ChatActions
+          value={{ send: () => {}, locked: true, answer: null, focusComposer: () => {} }}
+        >
+          <Widget widget={brief} />
+        </ChatActions>
+      </Section>
+    </Canvas>
   );
 }

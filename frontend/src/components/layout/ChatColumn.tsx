@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import type { ChatMessage, ChatWidget } from "@/lib/chat/client";
+
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
 import { Composer } from "@/components/welcome/Composer";
@@ -18,29 +20,51 @@ export function ChatColumn({
   strip,
   chat,
   place,
+  onBriefChange,
 }: {
   strip?: React.ReactNode;
   chat?: ChatConnection;
   place?: string;
+  // Told the newest brief the chat shows, whenever it changes, so the trip panel shows the same one.
+  onBriefChange?: (brief: BriefWidget) => void;
 }) {
   return chat ? (
-    <ConnectedChat strip={strip} chat={chat} place={place} />
+    <ConnectedChat strip={strip} chat={chat} place={place} onBriefChange={onBriefChange} />
   ) : (
     <OfflineChat strip={strip} place={place} />
   );
+}
+
+export type BriefWidget = Extract<ChatWidget, { kind: "brief_summary" }>;
+
+// The newest brief a conversation shows (an older one stays in the log as a record).
+export function latestBrief(messages: ChatMessage[]): BriefWidget | null {
+  for (const message of [...messages].reverse()) {
+    if (message.role !== "layover") continue;
+    for (const part of [...message.parts].reverse()) {
+      if (part.type === "widget" && part.widget.kind === "brief_summary") return part.widget;
+    }
+  }
+  return null;
 }
 
 function ConnectedChat({
   strip,
   chat,
   place,
+  onBriefChange,
 }: {
   strip?: React.ReactNode;
   chat: ChatConnection;
   place?: string;
+  onBriefChange?: (brief: BriefWidget) => void;
 }) {
   const { messages, status, failure, busy, send, retry, stop, answer, composerRef } =
     useConnectedChat<HTMLTextAreaElement>(chat);
+  const brief = latestBrief(messages);
+  useEffect(() => {
+    if (brief) onBriefChange?.(brief);
+  }, [brief, onBriefChange]);
 
   return (
     <ChatFrame
