@@ -1,0 +1,42 @@
+{
+  "state": "filled",
+  "events": [
+    {
+      "id": "sample-1",
+      "name": "Sample concert",
+      "start_date": "2026-12-20",
+      "start_time": "19:30:00",
+      "venue": "Sample Hall",
+      "position": {
+        "lat": 38.7223,
+        "lon": -9.1393
+      },
+      "url": "https://example.com/events/sample-1",
+      "price": {
+        "currency": "EUR",
+        "min": "25.00",
+        "max": "60.00"
+      },
+      "category": "Music"
+    },
+    {
+      "id": "sample-2",
+      "name": "Sample match",
+      "start_date": "2026-12-22",
+      "start_time": null,
+      "venue": null,
+      "position": null,
+      "url": "https://example.com/events/sample-2",
+      "price": null,
+      "category": null
+    }
+  ],
+  "sources": [
+    {
+      "status": "live",
+      "source": "Ticketmaster",
+      "source_url": "https://www.ticketmaster.co.uk/",
+      "captured_at": "2026-12-14T09:00:00Z"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from app.contract.chat import ChatEvent, ChatInput
 from app.contract.dining import DiningResult
+from app.contract.explore import EventsResult, ExploreResult, PlaceChoices, SightsResult
 from app.contract.trip import Trip
 from app.contract.widgets import WIDGET_KINDS, Widget
 
@@ -53,6 +54,10 @@ def expected_files() -> dict[str, str]:
     )
     # Source-level contracts: adapter outputs outside the Widget union (#304).
     files["sources/dining.schema.json"] = _render(DiningResult.model_json_schema())
+    files["sources/sights.schema.json"] = _render(SightsResult.model_json_schema())
+    files["sources/events.schema.json"] = _render(EventsResult.model_json_schema())
+    files["explore.schema.json"] = _render(ExploreResult.model_json_schema())
+    files["explore-choices.schema.json"] = _render(PlaceChoices.model_json_schema())
     return files
 
 

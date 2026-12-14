@@ -1,0 +1,41 @@
+{
+ "provider": "wikivoyage",
+ "captured_at": "2026-12-14",
+ "source": "https://en.wikivoyage.org/w/api.php",
+ "request": {
+  "method": "GET",
+  "params": {
+   "action": "query",
+   "format": "json",
+   "formatversion": "2",
+   "redirects": "1",
+   "titles": "Lisbon",
+   "prop": "revisions|pageprops",
+   "rvprop": "content",
+   "rvslots": "main",
+   "ppprop": "wikibase_item"
+  },
+  "user_agent": "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
+ },
+ "response": {
+  "query": {
+   "pages": [
+    {
+     "title": "Lisbon",
+     "pageprops": {
+      "wikibase_item": "Q597"
+     },
+     "revisions": [
+      {
+       "slots": {
+        "main": {
+         "content": ""
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
