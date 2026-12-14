@@ -36,3 +36,13 @@ export function nth<T>(list: readonly T[], index: number): T {
   if (item === undefined) throw new Error(`No item at ${index}`);
   return item;
 }
+
+// Renders a fact row inside the list the trip panel puts rows in.
+// It fails at once when the widget drew no row, so a card cannot pass a row test.
+export function renderRow(ui: ReactElement) {
+  const result = render(<ul>{ui}</ul>);
+  if (!result.container.querySelector("[data-fact-row]")) {
+    throw new Error("The widget drew no fact row");
+  }
+  return result;
+}

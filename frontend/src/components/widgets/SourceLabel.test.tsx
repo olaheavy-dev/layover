@@ -273,3 +273,26 @@ describe("SourceLabel", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
+
+describe("SourceLabel touch", () => {
+  const label: Label = {
+    status: "live",
+    source: "Frankfurter",
+    source_url: "https://www.frankfurter.app/",
+    date_kind: "released" as const,
+  };
+
+  it("a touch label's link is a 44 px target that takes no extra room", () => {
+    render(<SourceLabel label={label} now={NOW} touch />);
+    const classes = screen.getByRole("link", { name: "Frankfurter" }).className;
+    // min-h-11 is 2.75rem = 44 px; the negative margin (-my-3.5 = 0.875rem each side) gives back
+    // 2 x 14 = 28 px, so a 16 px text line is still 16 px of layout (44 - 28 = 16).
+    expect(classes).toContain("min-h-11");
+    expect(classes).toContain("-my-3.5");
+  });
+
+  it("the default link is unchanged", () => {
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByRole("link", { name: "Frankfurter" }).className).not.toContain("min-h-11");
+  });
+});

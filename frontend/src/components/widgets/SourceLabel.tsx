@@ -49,7 +49,16 @@ function webSearchText(label: Label): string {
 // Live and Cached use normal text colours with different dot shapes. Fallback and Unavailable use
 // the warning colour with their own shapes. Web search (decision 0017) has a globe and its own
 // words. The words always name the state.
-export function SourceLabel({ label, now: given }: { label: Label; now?: Date }) {
+export function SourceLabel({
+  label,
+  now: given,
+  touch = false,
+}: {
+  label: Label;
+  now?: Date;
+  // The source link gets a 44 px target without taking more room (a row in the trip panel, #365).
+  touch?: boolean;
+}) {
   // The `now` prop wins, then the page's TimeProvider, then the clock.
   const time = useTime();
   const now = given ?? time.now ?? new Date();
@@ -99,7 +108,11 @@ export function SourceLabel({ label, now: given }: { label: Label; now?: Date })
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-text-link underline"
+          className={
+            touch
+              ? "text-text-link -my-3.5 inline-flex min-h-11 items-center underline"
+              : "text-text-link underline"
+          }
         >
           {label.source}
         </a>
