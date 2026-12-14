@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
+import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
 import { monthName } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
@@ -9,7 +10,14 @@ type Sea = components["schemas"]["SeaConditions"];
 
 // The sea temperature as the contract gives it, for the place and month it names. An inland place
 // gets no widget at all (the backend does not send one), so there is no empty card here.
-export function SeaConditions({ widget }: { widget: Sea }) {
+export function SeaConditions({
+  widget,
+  variant = "card",
+}: {
+  widget: Sea;
+  variant?: "card" | "row";
+}) {
+  if (variant === "row") return <SeaRow widget={widget} />;
   const month = widget.month != null ? monthName(widget.month) : null;
   let body: React.ReactNode = null;
   if (widget.state === "error") {
@@ -39,5 +47,54 @@ export function SeaConditions({ widget }: { widget: Sea }) {
     >
       {body}
     </WidgetFrame>
+  );
+}
+
+const ERROR_MESSAGE = "Layover could not check the sea temperature just now. No figure is shown.";
+
+// The same sea temperature as one row, with the full card behind "Show details".
+function SeaRow({ widget }: { widget: Sea }) {
+  const month = widget.month != null ? monthName(widget.month) : null;
+  const source = <RowSources labels={widget.sources} />;
+  const more = <SeaConditions widget={widget} />;
+  if (widget.state === "loading") {
+    return (
+      <FactRow
+        label="Sea temperature"
+        figure={<LoadingFigure name="Sea temperature" />}
+        source={null}
+      />
+    );
+  }
+  if (widget.state === "error") {
+    return (
+      <FactRow
+        label="Sea temperature"
+        detail={ERROR_MESSAGE}
+        figure={<UnavailableFigure />}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  if (widget.state === "filled" && widget.sea_temp_c != null) {
+    return (
+      <FactRow
+        label="Sea temperature"
+        detail={`the sea off ${widget.place}${month ? ` in ${month}` : ""}`}
+        figure={`${widget.sea_temp_c}°C`}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  return (
+    <FactRow
+      label="Sea temperature"
+      detail={widget.missing ?? "sea temperature for this coast"}
+      figure={null}
+      source={source}
+      more={more}
+    />
   );
 }

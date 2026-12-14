@@ -2,7 +2,7 @@ import { chipsOf } from "@/components/widgets/briefChips";
 import { plural } from "@/components/widgets/format";
 import { placesOf, PlaceList } from "@/components/widgets/MapWidget";
 import { SourceLabel } from "@/components/widgets/SourceLabel";
-import { Widget } from "@/components/widgets/Widget";
+import { ROW_KINDS, Widget } from "@/components/widgets/Widget";
 import type { Trip } from "@/lib/samples";
 
 import { ExploreBridge } from "./ExploreBridge";
@@ -30,6 +30,9 @@ function compareSummary(table: NonNullable<Trip["comparison"]>): string {
 export function TripSections({ trip }: { trip: Trip }) {
   const parts = placeParts(trip);
   const places = parts.map?.state === "filled" ? placesOf(parts.map) : [];
+  // The one-figure facts are rows; the rest of the place's widgets stay cards, after the rows.
+  const rows = parts.cards.filter((widget) => ROW_KINDS.has(widget.kind));
+  const cards = parts.cards.filter((widget) => !ROW_KINDS.has(widget.kind));
   return (
     <>
       {trip.brief ? (
@@ -54,11 +57,20 @@ export function TripSections({ trip }: { trip: Trip }) {
           className="flex scroll-mt-16 flex-col gap-4"
         >
           <PlaceHero intro={parts.intro} place={trip.chosen_place} sample={trip.is_sample} />
-          <div className="flex flex-col gap-4">
-            {parts.cards.map((widget, index) => (
-              <Widget key={`${widget.kind}-${index}`} widget={widget} />
-            ))}
-          </div>
+          {rows.length > 0 ? (
+            <ul aria-label="Key facts" className="flex flex-col">
+              {rows.map((widget, index) => (
+                <Widget key={`${widget.kind}-${index}`} widget={widget} variant="row" />
+              ))}
+            </ul>
+          ) : null}
+          {cards.length > 0 ? (
+            <div className="flex flex-col gap-4">
+              {cards.map((widget, index) => (
+                <Widget key={`${widget.kind}-${index}`} widget={widget} />
+              ))}
+            </div>
+          ) : null}
           {parts.map && places.length > 0 ? (
             <div className="flex flex-col gap-2">
               <h3 className="font-display text-lg font-semibold">Places on the map</h3>

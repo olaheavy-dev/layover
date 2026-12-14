@@ -1,7 +1,8 @@
 import type { components } from "@/lib/api/schema";
 
+import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
 import { clockTime, dayMonth, hoursMinutes } from "./format";
-import { NotKnown } from "./NotKnown";
+import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
 import { ActionLink, httpUrl } from "./WidgetParts";
@@ -18,7 +19,14 @@ function Row({ term, value }: { term: string; value: string | null }) {
 }
 
 // Sunrise, sunset and day length for one day, each as the contract gives it.
-export function Daylight({ widget }: { widget: Light }) {
+export function Daylight({
+  widget,
+  variant = "card",
+}: {
+  widget: Light;
+  variant?: "card" | "row";
+}) {
+  if (variant === "row") return <DaylightRow widget={widget} />;
   const day = widget.day ? dayMonth(widget.day) : null;
   const credit = widget.sources[0]?.source;
   let body: React.ReactNode = null;
@@ -66,5 +74,69 @@ export function Daylight({ widget }: { widget: Light }) {
     >
       {body}
     </WidgetFrame>
+  );
+}
+
+const ERROR_MESSAGE = "Layover could not check sunrise and sunset just now. No times are shown.";
+
+// The same daylight as one row: the day length as the figure, sunrise and sunset under the label,
+// and the full card (with the credit link) behind "Show details".
+function DaylightRow({ widget }: { widget: Light }) {
+  const source = <RowSources labels={widget.sources} />;
+  const more = <Daylight widget={widget} />;
+  if (widget.state === "loading") {
+    return <FactRow label="Daylight" figure={<LoadingFigure name="Daylight" />} source={null} />;
+  }
+  if (widget.state === "error") {
+    return (
+      <FactRow
+        label="Daylight"
+        detail={ERROR_MESSAGE}
+        figure={<UnavailableFigure />}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  if (widget.state !== "filled") {
+    return (
+      <FactRow
+        label="Daylight"
+        detail={
+          widget.state === "not_known"
+            ? (widget.missing ?? "sunrise and sunset")
+            : "Nothing to show yet"
+        }
+        figure={null}
+        source={source}
+        more={more}
+      />
+    );
+  }
+  const day = widget.day ? dayMonth(widget.day) : null;
+  const sunrise = widget.sunrise ? clockTime(widget.sunrise) : null;
+  const sunset = widget.sunset ? clockTime(widget.sunset) : null;
+  const length = widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null;
+  return (
+    <FactRow
+      label="Daylight"
+      detail={
+        <span className="flex flex-col gap-0.5">
+          <span className="flex flex-wrap gap-x-3">
+            {sunrise ? <span>Sunrise {sunrise}</span> : <NotKnownValue label="Sunrise" />}
+            {sunset ? <span>Sunset {sunset}</span> : <NotKnownValue label="Sunset" />}
+          </span>
+          {day ? (
+            <span className="text-xs">
+              {day}
+              {widget.dates_set ? "" : ", the middle of the month: your dates are not set yet"}
+            </span>
+          ) : null}
+        </span>
+      }
+      figure={length}
+      source={source}
+      more={more}
+    />
   );
 }

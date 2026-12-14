@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { Money } from "./Money";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -203,5 +203,59 @@ describe("Money", () => {
     render(<Money widget={widget} />);
     expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.queryByText(POUNDS_LINE)).not.toBeInTheDocument();
+  });
+});
+
+// Source: schemas/samples/widgets/money (GBP to EUR, rate "1.15" dated 2026-11-18; conversion of
+// 50000 pence to 57500 cents). Working: 50000 / 100 = £500; 57500 / 100 = €575.
+describe("Money as a fact row", () => {
+  it("row variant keeps the figure and its source label", async () => {
+    renderRow(<Money variant="row" widget={await sampleOf("money", "filled")} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Money" })).toBeInTheDocument();
+    expect(screen.getByText("£1 = €1.15")).toBeInTheDocument();
+    expect(screen.getByText("European Central Bank rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("Frankfurter")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Wikidata" });
+    expect(link).toHaveAttribute("href", "https://www.wikidata.org/wiki/Property:P38");
+    // A source link in a row is a 44 px target (#365).
+    expect(link.className).toMatch(/min-h-11/);
+  });
+
+  it("a conversion row says what the amount is about, from the contract's figures", async () => {
+    renderRow(<Money variant="row" widget={await sampleOf("money", "conversion")} />);
+    expect(screen.getByText("£500 is about €575")).toBeInTheDocument();
+    expect(screen.getByText("Worked out by Layover's code, not by the model.")).toBeInTheDocument();
+  });
+
+  it("a pounds_only row says there is no exchange rate", async () => {
+    const { container } = renderRow(
+      <Money variant="row" widget={await sampleOf("money", "pounds_only")} />,
+    );
+    expect(
+      screen.getByText("This place uses pounds sterling, so there is no exchange rate to show."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Not known")).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/£1 =/);
+  });
+
+  it("the error row says Unavailable", async () => {
+    renderRow(<Money variant="row" widget={await sampleOf("money", "error")} />);
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+  });
+
+  it("the not_known row says Not known", async () => {
+    renderRow(<Money variant="row" widget={await sampleOf("money", "not_known")} />);
+    expect(screen.getByText("Not known")).toBeInTheDocument();
+    expect(
+      screen.getByText("the local currency is not in the European Central Bank's reference rates"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the full card in place", async () => {
+    renderRow(<Money variant="row" widget={await sampleOf("money", "filled")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show details Money" }));
+    expect(document.querySelector("[data-widget]")).not.toBeNull();
   });
 });
