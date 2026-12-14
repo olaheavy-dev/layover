@@ -135,4 +135,22 @@ test.describe("the trip layout", () => {
       ).toEqual([]);
     }
   });
+
+  test("the sample label shows once at each width, and on the Chat tab", async ({ page }) => {
+    const label = page.getByText("Sample trip", { exact: true });
+    const visible = async () => {
+      let n = 0;
+      for (const one of await label.all()) if (await one.isVisible()) n += 1;
+      return n;
+    };
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(TRIP);
+    expect(await visible()).toBe(1);
+    await page.getByRole("tab", { name: /^Chat/ }).click();
+    await expect(page.getByLabel("Message to Layover")).toBeVisible();
+    await expect(label.first()).toBeVisible();
+    expect(await visible()).toBe(1);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(await visible()).toBe(1);
+  });
 });

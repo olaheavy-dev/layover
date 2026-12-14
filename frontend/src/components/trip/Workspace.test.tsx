@@ -61,7 +61,8 @@ describe("Workspace", () => {
     expect(screen.getByText("canvas here")).toBeInTheDocument();
     // The name is drawn twice: in the phone header and as the panel's title.
     expect(screen.getAllByText("Lisbon, May", { selector: "p" })).toHaveLength(2);
-    expect(screen.getByText("Sample trip")).toBeInTheDocument();
+    // One label for the phone header, one for the map controls; CSS shows exactly one per width.
+    expect(screen.getAllByText("Sample trip")).toHaveLength(2);
     expect(screen.getByRole("log", { name: "Conversation with Layover" })).toBeInTheDocument();
   });
 
@@ -107,7 +108,24 @@ describe("Workspace", () => {
     stubWide(true);
     renderWorkspace(8, true);
     expect(screen.getByRole("link", { name: "How it works" })).toBeInTheDocument();
-    expect(screen.getByText("Sample trip")).toBeInTheDocument();
+    expect(screen.getAllByText("Sample trip")).toHaveLength(2);
+  });
+
+  it("keeps the sample label outside the tab panels, so the Chat tab shows it too", () => {
+    renderWorkspace(8, true);
+    fireEvent.click(screen.getByRole("tab", { name: "Chat" }));
+    const header = document.querySelector("div[data-sample-label]")!;
+    expect(header).toHaveTextContent("Sample trip");
+    expect(header.closest("#panel-trip")).toBeNull();
+    expect(header.closest("#panel-chat")).toBeNull();
+    // The map's copy is in the Trip panel, which the Chat tab hides, and is for 1280 px and wider.
+    const mapLabel = document.querySelector("#panel-trip [data-sample-label]")!;
+    expect(mapLabel).toHaveClass("hidden", "trip:contents");
+  });
+
+  it("has no sample label for a working trip", () => {
+    renderWorkspace(0, false);
+    expect(screen.queryByText("Sample trip")).not.toBeInTheDocument();
   });
 
   it("main is a real box, not display: contents, which WebKit drops as a landmark", () => {

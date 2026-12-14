@@ -5,7 +5,7 @@ import { SampleBanner } from "../layout/SampleBanner";
 import { ActionButton } from "../widgets/WidgetParts";
 
 // The frosted group at the top right of the trip map (Page 2 review): the sample label, Share trip
-// and `?` (How it works). The sample label shows on every width. Share and `?` are here from
+// and `?` (How it works). The sample label is here from 1280 px; below it the page's header holds it (Workspace). Share and `?` are here from
 // 1280 px (`actions`); below that the header holds Share and How it works is left out (N5).
 export function MapControls({
   sample,
@@ -18,7 +18,12 @@ export function MapControls({
 }) {
   return (
     <div className="bg-bg-secondary/80 border-border-primary absolute top-3 right-3 z-10 flex items-center gap-2 rounded-full border p-1 backdrop-blur-sm">
-      {sample ? <SampleBanner /> : null}
+      {/* From 1280 px only: below it the phone header carries the label, which shows on both tabs. */}
+      {sample ? (
+        <span className="trip:contents hidden" data-sample-label>
+          <SampleBanner />
+        </span>
+      ) : null}
       {actions ? (
         <>
           <ActionButton
