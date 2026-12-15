@@ -6,6 +6,7 @@ import { httpUrl } from "@/components/widgets/WidgetParts";
 import type { Sight, SourceLabelData } from "@/lib/explore";
 
 import { CardShell } from "./CardShell";
+import { sightId } from "./explorePins";
 
 const KINDS: Record<Sight["kind"], string> = {
   attraction: "Attraction",
@@ -36,6 +37,7 @@ export function SightCard({
   const guide = httpUrl(sight.summary_source?.source_url);
   return (
     <CardShell
+      itemId={sightId(sight.osm_id)}
       eyebrow={`Sight · ${KINDS[sight.kind]}`}
       name={sight.name}
       selected={selected}

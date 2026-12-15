@@ -4,6 +4,7 @@ import { MapPin } from "lucide-react";
 // selects the card's pin on the map. The selected card is drawn with a ring AND a bold name and
 // `aria-current`, so the ring is never the only cue (WCAG 1.4.1).
 export function CardShell({
+  itemId,
   eyebrow,
   name,
   selected,
@@ -11,6 +12,8 @@ export function CardShell({
   hasPin = true,
   children,
 }: {
+  // The id the map and the list share (explorePins.ts), so a pin can bring its card into view.
+  itemId: string;
   eyebrow: string;
   name: string;
   selected: boolean;
@@ -21,6 +24,7 @@ export function CardShell({
 }) {
   return (
     <li
+      data-item-id={itemId}
       aria-current={selected ? "true" : undefined}
       className={`bg-bg-secondary flex flex-col gap-2 rounded-2xl border p-4 ${
         selected ? "border-highlight ring-highlight ring-2" : "border-border-primary"

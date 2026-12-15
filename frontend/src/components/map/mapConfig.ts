@@ -62,3 +62,7 @@ export function hideLayers(
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   }
 }
+
+// How close Explore's map looks at a place that has no pins yet (a city, about 12 on MapLibre's
+// zoom scale; agent's call, 15 Dec 2026). With pins, the camera frames them instead.
+export const EXPLORE_PLACE_ZOOM = 12;

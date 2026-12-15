@@ -21,6 +21,17 @@ export function slugStem(name: string): string {
     .join("-");
 }
 
+// The four places the landing offers. Slugs as the backend gives them (backend/src/app/data/places.json,
+// read 15 Dec 2026): Valencia is shared by several countries, so its slug names Spain. The review
+// draws Valletta as the fourth, but the place list has no Valletta (Explore opens only for places on
+// it), so York, the other recorded place, stands in until the owner chooses.
+export const QUICK_PLACES = [
+  { name: "Lisbon", slug: "lisbon" },
+  { name: "Edinburgh", slug: "edinburgh" },
+  { name: "Valencia", slug: "valencia-spain" },
+  { name: "York", slug: "york-united-kingdom" },
+] as const;
+
 export type Range = { from: string; to: string };
 
 /** The link to a place's Explore page. A name with no slug goes to the landing. */

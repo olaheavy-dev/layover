@@ -171,6 +171,7 @@
   --max-width-page: 90rem;       /* 1440px */
   --target-min: 2.75rem;         /* 44px: above the WCAG 2.5.8 minimum of 24px */
   --width-studio-column: 34.5rem;  /* Page 1's studio column, 552px (welcome review; owner, 14 Dec 2026: "Page reviews") */
+  --width-explore-rail: 29.5rem;   /* Page 6's browse rail, 472px (explore review, 13 Dec 2026) */
   --width-trip-panel: 26rem;       /* Page 2's floating trip panel, 416px (working-trip review) */
   --width-dossier: 75rem;          /* Page 3's dossier, 1200px (shared-trip review) */
   --space-map-surround: 0.75rem;   /* 12px of studio around the map (welcome review) */

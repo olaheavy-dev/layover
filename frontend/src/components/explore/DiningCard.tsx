@@ -7,6 +7,7 @@ import { httpUrl } from "@/components/widgets/WidgetParts";
 import { fhrsDescriptor, type DiningVenue, type SourceLabelData } from "@/lib/explore";
 
 import { CardShell } from "./CardShell";
+import { diningId } from "./explorePins";
 
 const TYPES: Record<DiningVenue["venue_type"], string> = {
   restaurant: "Restaurant",
@@ -73,6 +74,7 @@ export function DiningCard({
   const extra = Object.keys(venue.diet).filter((key) => !DIETS.some(([id]) => id === key));
   return (
     <CardShell
+      itemId={diningId(venue.osm_id)}
       eyebrow={`Dining · ${TYPES[venue.venue_type]}`}
       name={venue.name}
       selected={selected}
