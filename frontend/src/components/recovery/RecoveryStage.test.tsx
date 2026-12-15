@@ -61,24 +61,52 @@ describe("RecoveryStage", () => {
     expect(screen.getByRole("heading", { level: 3 })).toHaveAttribute("id", "t");
   });
 
-  it("uses a plain img when asked, so a broken layout cannot break it", () => {
-    render(
-      <RecoveryStage art="paused-journey" title="T" titleAs="h1" plain actions={null}>
-        <p>Body</p>
-      </RecoveryStage>,
-    );
-    const img = screen.getByRole("img");
-    expect(img).toHaveAttribute("src", "/illustrations/paused-journey.webp");
-    // next/image marks its own <img> with data-nimg; the plain one must not come from it.
-    expect(img).not.toHaveAttribute("data-nimg");
-  });
-
-  it("uses next/image by default", () => {
+  it("always uses a plain img, so a broken layout cannot break it", () => {
     render(
       <RecoveryStage art="paused-journey" title="T" titleAs="h1" actions={null}>
         <p>Body</p>
       </RecoveryStage>,
     );
-    expect(screen.getByRole("img")).toHaveAttribute("data-nimg");
+    // next/image marks its own <img> with data-nimg; this one must not come from it.
+    expect(screen.getByRole("img")).not.toHaveAttribute("data-nimg");
+  });
+
+  it("gives the full stage its exact size, and loads it first", () => {
+    render(
+      <RecoveryStage art="lost-link" title="T" titleAs="h1" actions={null}>
+        <p>Body</p>
+      </RecoveryStage>,
+    );
+    const img = screen.getByRole("img");
+    // Working: the file is 494 x 434 px (docs/assets/README.md); shown 260 wide, the height is
+    // 260 x 434 / 494 = 228.4, which rounds to 228.
+    expect(img).toHaveAttribute("width", "260");
+    expect(img).toHaveAttribute("height", "228");
+    expect(img).toHaveAttribute("loading", "eager");
+    expect(img).toHaveAttribute("fetchpriority", "high");
+  });
+
+  it("gives the compact art its exact size, and loads it lazily", () => {
+    render(
+      <RecoveryStage art="paused-journey" title="T" titleAs="h3" actions={null}>
+        <p>Body</p>
+      </RecoveryStage>,
+    );
+    const img = screen.getByRole("img");
+    // Working: the file is 578 x 378 px; shown 120 wide, the height is 120 x 378 / 578 = 78.5,
+    // which rounds to 78 (Math.round(78.47) = 78).
+    expect(img).toHaveAttribute("width", "120");
+    expect(img).toHaveAttribute("height", "78");
+    expect(img).toHaveAttribute("loading", "lazy");
+  });
+
+  it("limits the body's line length and balances its lines", () => {
+    render(
+      <RecoveryStage art="lost-link" title="T" titleAs="h1" actions={null}>
+        <p>Body words</p>
+      </RecoveryStage>,
+    );
+    const body = screen.getByText("Body words").parentElement!;
+    expect(body).toHaveClass("max-w-md", "text-balance");
   });
 });

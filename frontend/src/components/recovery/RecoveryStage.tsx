@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 import { CONTAINER } from "@/components/layout/SectionIndex";
 
 // The shared stage of the recovery pages (Page 5 review v1): an illustration floated on the page
@@ -59,7 +57,6 @@ export function RecoveryStage({
   titleId,
   actions,
   children,
-  plain = false,
   compact = titleAs === "h3",
 }: {
   art: RecoveryArt;
@@ -69,8 +66,6 @@ export function RecoveryStage({
   titleId?: string;
   actions: React.ReactNode;
   children: React.ReactNode;
-  // A plain <img>, for global-error, which must not depend on anything the layout provides.
-  plain?: boolean;
   // Art beside a small heading, for a notice inside a page. Default: when the title is an h3.
   compact?: boolean;
 }) {
@@ -78,23 +73,26 @@ export function RecoveryStage({
   const width = compact ? 120 : 260;
   const height = Math.round(width * ratio);
   const Heading = titleAs;
-  const picture = plain ? (
-    // eslint-disable-next-line @next/next/no-img-element -- global-error stays free of next/image
-    <img src={src} alt={alt} width={width} height={height} className="h-auto max-w-full" />
-  ) : (
-    <Image
+  // Always a plain <img>: the files are already small WebP, so next/image's resizing buys nothing,
+  // and global-error (which replaces the whole layout) must not depend on it.
+  // The full-size stage is the main picture above the fold, so it loads at once and first; the
+  // small spot art in a notice loads when it nears the screen.
+  const picture = (
+    // eslint-disable-next-line @next/next/no-img-element -- plain <img> on purpose, see above
+    <img
       src={src}
       alt={alt}
       width={width}
       height={height}
-      unoptimized
+      loading={compact ? "lazy" : "eager"}
+      fetchPriority={compact ? "auto" : "high"}
       className="h-auto max-w-full"
     />
   );
   const heading = (
     <Heading
       id={titleId}
-      className={`font-display font-semibold ${compact ? "text-lg" : "text-3xl sm:text-4xl"}`}
+      className={`font-display ${compact ? "font-normal" : "font-semibold"} ${compact ? "text-xl" : "text-3xl sm:text-4xl"}`}
     >
       {title}
     </Heading>
@@ -120,7 +118,9 @@ export function RecoveryStage({
         </p>
       ) : null}
       {heading}
-      <div className="text-text-secondary flex flex-col gap-3 text-base">{children}</div>
+      <div className="text-text-secondary flex max-w-md flex-col gap-3 text-base text-balance">
+        {children}
+      </div>
       <div className="flex flex-wrap items-center justify-center gap-3">{actions}</div>
     </div>
   );

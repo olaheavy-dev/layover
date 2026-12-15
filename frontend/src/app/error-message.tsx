@@ -41,7 +41,6 @@ export function ErrorMessage({
       title="Something went wrong"
       titleAs={embedded ? "h3" : "h1"}
       compact={false}
-      plain={plain}
       actions={
         <>
           <button type="button" onClick={() => retry()} className={PRIMARY_PILL}>
