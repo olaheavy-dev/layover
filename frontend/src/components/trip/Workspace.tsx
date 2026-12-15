@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChatActions } from "@/components/chat/actions";
+import { PinsProvider, usePins } from "@/components/chat/pins";
 import { Canvas } from "@/components/layout/Canvas";
 import { ChatColumn, type BriefWidget } from "@/components/layout/ChatColumn";
 import { PhoneTabs, type PhoneView } from "@/components/layout/PhoneTabs";
@@ -24,11 +25,13 @@ import { useIsWide } from "@/components/map/useIsWide";
 import { Widget } from "@/components/widgets/Widget";
 import type { ChatConnection } from "@/components/chat/useConnectedChat";
 import { tripPath } from "@/lib/links";
+import { readSavedMessages, type PinnedCard } from "@/lib/trips";
 
 import { Section, SECTION_TITLES } from "./sections";
 import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
+import { PinnedCards } from "./PinnedCards";
 import { PeekBar, type SheetHeight } from "./TripSheet";
 
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
@@ -51,6 +54,7 @@ export function Workspace({
   mapTrip,
   canvas,
   initialBrief,
+  initialPinned,
   readyCount,
   place,
   initialView,
@@ -64,6 +68,8 @@ export function Workspace({
   // confirmed here too.
   canvas?: React.ReactNode;
   initialBrief?: BriefWidget | null;
+  // The side answers already added to a working trip (read again after a reload).
+  initialPinned?: PinnedCard[];
   readyCount: number;
   // The chosen place, named in the follow-up composer.
   place?: string;
@@ -143,7 +149,7 @@ export function Workspace({
     };
   }, [wide, panelOpen, sheetHeight]);
 
-  return (
+  const page = (
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
       {/* The header carries the sample label below 1280 px, outside the tab panels, so it shows on
           both tabs (the map controls carry it from 1280 px): exactly one is visible at any width. */}
@@ -173,7 +179,15 @@ export function Workspace({
           <ChatColumn
             place={place}
             onBriefChange={setBrief}
-            chat={chat ? { ...chat, onTripCreated: openTrip } : undefined}
+            chat={
+              chat
+                ? {
+                    ...chat,
+                    onTripCreated: openTrip,
+                    readSaved: chat.tripId ? readSavedMessages : undefined,
+                  }
+                : undefined
+            }
             strip={
               <TripStrip
                 name={name}
@@ -235,24 +249,45 @@ export function Workspace({
       </main>
     </div>
   );
+  // A working trip can pin side answers; the sample trip has no chat and no pins.
+  return chat?.tripId ? (
+    <PinsProvider tripId={chat.tripId} initial={initialPinned ?? []}>
+      {page}
+    </PinsProvider>
+  ) : (
+    page
+  );
 }
 
-// A working trip's panel so far: the newest brief the chat shows, or the empty panel before one.
-// The brief's buttons are off here (`locked`): they belong to the chat, which is where the
+// A working trip's panel so far: the newest brief the chat shows, then the side answers added from
+// the chat, or the empty panel before either. The brief's buttons are off here (`locked`): they belong to the chat, which is where the
 // traveller answers, and a button that did nothing would only look broken.
 function BriefPanel({ brief }: { brief: BriefWidget | null }) {
-  if (!brief) return <Canvas />;
+  const pinned = usePins()?.cards ?? [];
+  if (!brief && pinned.length === 0) return <Canvas />;
   return (
-    <Canvas sections={["brief"]}>
-      <Section id="brief" title={SECTION_TITLES.brief}>
-        <ChatActions
-          value={{ send: () => {}, locked: true, answer: null, focusComposer: () => {} }}
-        >
-          <div className={HIDE_WIDGET_TITLE}>
-            <Widget widget={brief} />
-          </div>
-        </ChatActions>
-      </Section>
+    <Canvas
+      sections={[
+        ...(brief ? (["brief"] as const) : []),
+        ...(pinned.length > 0 ? (["place"] as const) : []),
+      ]}
+    >
+      {brief ? (
+        <Section id="brief" title={SECTION_TITLES.brief}>
+          <ChatActions
+            value={{ send: () => {}, locked: true, answer: null, focusComposer: () => {} }}
+          >
+            <div className={HIDE_WIDGET_TITLE}>
+              <Widget widget={brief} />
+            </div>
+          </ChatActions>
+        </Section>
+      ) : null}
+      {pinned.length > 0 ? (
+        <Section id="place" title="Added from the chat">
+          <PinnedCards cards={pinned} />
+        </Section>
+      ) : null}
     </Canvas>
   );
 }

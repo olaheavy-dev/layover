@@ -294,3 +294,26 @@ describe("TripSections, cards that stay cards", () => {
     expect(screen.queryByRole("list", { name: "Day routes on the map" })).not.toBeInTheDocument();
   });
 });
+
+describe("TripSections pinned cards", () => {
+  it("shows a pinned card in the place section with its label", async () => {
+    const trip = await getSampleTrip();
+    const widget = await sampleOf("daylight", "filled");
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={trip} pinned={[{ message_seq: 2, widget_index: 0, widget }]} />
+      </TimeProvider>,
+    );
+    const place = document.getElementById("place")!;
+    const added = within(place).getByRole("heading", { name: "Added from the chat" });
+    const block = added.parentElement!;
+    // The pinned card keeps its own source label (sample: sunrise-sunset.org, Live).
+    expect(within(block).getAllByText(/sunrise-sunset\.org/).length).toBeGreaterThan(0);
+    expect(block.querySelectorAll("[data-widget]")).toHaveLength(1);
+  });
+
+  it("shows no Added from the chat heading when nothing is pinned", async () => {
+    await renderSample();
+    expect(screen.queryByRole("heading", { name: "Added from the chat" })).not.toBeInTheDocument();
+  });
+});

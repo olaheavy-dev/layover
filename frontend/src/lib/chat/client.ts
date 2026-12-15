@@ -31,7 +31,9 @@ export type ChatMessage =
   | { id: string; role: "traveller"; text: string; unsent?: boolean }
   // `live` is set only on a reply that arrived in the chat stream. A saved reply has none, so its
   // error cards are not announced when a trip opens (#290).
-  | { id: string; role: "layover"; parts: ChatPart[]; live?: true };
+  // `seq` is the reply's position in the saved trip (what a pin points at): set on a saved reply,
+  // and on a live one once the trip has been read again after the run.
+  | { id: string; role: "layover"; parts: ChatPart[]; live?: true; seq?: number };
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 

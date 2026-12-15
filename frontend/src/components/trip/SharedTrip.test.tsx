@@ -95,4 +95,10 @@ describe("SharedTrip", () => {
     render(<SharedTrip trip={{ ...trip, comparison }} asOf={SAMPLE_TODAY} />);
     expect(screen.getByText("Compared 1 place")).toBeInTheDocument();
   });
+
+  it("shows no Add to trip", async () => {
+    render(<SharedTrip trip={await getSampleTrip()} asOf={SAMPLE_TODAY} />);
+    expect(screen.queryByRole("button", { name: /add to trip/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Already in your trip")).not.toBeInTheDocument();
+  });
 });
