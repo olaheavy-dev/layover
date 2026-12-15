@@ -99,6 +99,36 @@ test("the map falls back when the style is refused", async ({ page }) => {
   await expect(page.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
 });
 
+test("a failed map does not make the full sheet shrink", async ({ page }) => {
+  await mockExplore(page);
+  await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/explore/lisbon");
+  await expect(page.locator("[data-map-failure]")).toBeVisible();
+  await page.getByRole("button", { name: "Show more" }).click(); // half to full
+  const sheet = page.locator("[data-sheet]:not([data-sheet-frame])");
+  await expect(sheet).toHaveAttribute("data-sheet", "full");
+  await page.waitForTimeout(600); // the move takes 250 ms
+  // The sheet's height on each of 20 animation frames: a feedback loop would keep it changing.
+  const heights = await page.evaluate(async () => {
+    const el = document.querySelector("[data-sheet]:not([data-sheet-frame])") as HTMLElement;
+    const out: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      out.push(Math.round(el.getBoundingClientRect().height));
+    }
+    return out;
+  });
+  expect(new Set(heights).size).toBe(1);
+  expect(heights[0]).toBeGreaterThan(300);
+  // The failure message and the credit both stay whole above the sheet, and the list still works.
+  const message = await page.locator("[data-map-failure]").boundingBox();
+  const sheetBox = await sheet.boundingBox();
+  expect(message!.y + message!.height).toBeLessThanOrEqual(sheetBox!.y + 1);
+  await expect(page.getByRole("heading", { level: 3, name: "Sample Castle" })).toBeVisible();
+  await page.getByRole("button", { name: /Sample Castle/ }).click();
+});
+
 test("the sheet keeps the credit visible at 390 px", async ({ page }) => {
   await mockExplore(page);
   await page.setViewportSize({ width: 390, height: 844 });

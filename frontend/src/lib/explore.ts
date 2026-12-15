@@ -168,8 +168,14 @@ export async function fetchExplore(
   }
 }
 
-/** Places whose name starts with the text (GET /v1/places); an empty list when the call fails. */
-export async function searchPlaces(text: string, signal?: AbortSignal): Promise<ExplorePlace[]> {
+export type SearchOutcome = { ok: true; places: ExplorePlace[] } | { ok: false };
+
+/**
+ * Places whose name starts with the text (GET /v1/places). A search that could not be answered is
+ * `{ ok: false }`, not an empty list: "nothing matches" is a claim about Layover's list, and a
+ * failed call can't make it.
+ */
+export async function searchPlaces(text: string, signal?: AbortSignal): Promise<SearchOutcome> {
   try {
     const { data } = await api.GET("/v1/places", {
       params: { query: { q: text } },
@@ -177,8 +183,8 @@ export async function searchPlaces(text: string, signal?: AbortSignal): Promise<
       fetch: send,
       signal,
     });
-    return data ?? [];
+    return data ? { ok: true, places: data } : { ok: false };
   } catch {
-    return [];
+    return { ok: false };
   }
 }

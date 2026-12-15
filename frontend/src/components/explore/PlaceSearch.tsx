@@ -31,6 +31,9 @@ export function PlaceSearch({ initial = "" }: { initial?: string }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [searched, setSearched] = useState(false);
+  // A search that could not be answered is not "no match": it has its own line and a way to ask again.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const listId = useId();
   const nearMe = useNearMe();
   const latest = useRef(0);
@@ -46,8 +49,9 @@ export function PlaceSearch({ initial = "" }: { initial?: string }) {
     const timer = setTimeout(() => {
       void searchPlaces(query, controller.signal).then((found) => {
         if (mine !== latest.current) return;
-        setOptions(found);
-        setSearched(true);
+        setFailed(!found.ok);
+        setOptions(found.ok ? found.places : []);
+        setSearched(found.ok);
         setActive(-1);
         setOpen(true);
       });
@@ -56,7 +60,7 @@ export function PlaceSearch({ initial = "" }: { initial?: string }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, initial]);
+  }, [text, initial, attempt]);
 
   function go(place: ExplorePlace) {
     setOpen(false);
@@ -118,6 +122,7 @@ export function PlaceSearch({ initial = "" }: { initial?: string }) {
             onChange={(event) => {
               setText(event.target.value);
               setSearched(false);
+              setFailed(false);
             }}
             onKeyDown={onKeyDown}
             className="bg-bg-secondary border-border-control text-text-primary placeholder:text-text-secondary min-h-11 w-full rounded-2xl border pr-4 pl-10 text-base"
@@ -164,6 +169,20 @@ export function PlaceSearch({ initial = "" }: { initial?: string }) {
           How Near me works
         </Link>
       </p>
+      {failed && text.trim().length >= MIN_LENGTH ? (
+        <div role="status" className="flex flex-col items-start gap-2">
+          <p className="text-status-warning text-sm font-semibold">
+            Layover could not search its place list just now.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="border-border-control text-text-primary hover:bg-bg-tertiary inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-medium"
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
       {searched && options.length === 0 && text.trim().length >= MIN_LENGTH ? (
         <p role="status" className="text-text-secondary text-sm">
           No town or city on Layover&apos;s list matches that.

@@ -56,6 +56,17 @@ function Banner({
   );
 }
 
+// An empty section still carries its source label, so a cached empty answer shows "Cached" and its
+// age (decision 0011, rule 2).
+function EmptySection({ text, sources }: { text: string; sources: SourceLabelData[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-text-secondary text-sm">{text}</p>
+      <SourceLabels labels={sources} />
+    </div>
+  );
+}
+
 export function ExploreSections({
   result,
   filter,
@@ -99,7 +110,7 @@ export function ExploreSections({
             dining.state === "error" ? (
               banner("dining", dining.sources)
             ) : dining.state === "empty" ? (
-              <p className="text-text-secondary text-sm">{EMPTY.dining}</p>
+              <EmptySection text={EMPTY.dining} sources={dining.sources} />
             ) : (
               <ul className="trip:grid-cols-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {dining.venues.map((venue) => (
@@ -121,7 +132,7 @@ export function ExploreSections({
             sights.state === "error" ? (
               banner("sights", sights.sources)
             ) : sights.state === "empty" ? (
-              <p className="text-text-secondary text-sm">{EMPTY.sights}</p>
+              <EmptySection text={EMPTY.sights} sources={sights.sources} />
             ) : (
               <ul className="trip:grid-cols-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {sights.sights.map((sight) => (

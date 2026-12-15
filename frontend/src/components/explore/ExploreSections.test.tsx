@@ -54,6 +54,35 @@ describe("ExploreSections", () => {
     expect(container.textContent).not.toMatch(/\b0\b/);
   });
 
+  it("an empty dining section shows its source label, Cached with its age", () => {
+    const base = result();
+    const cached = {
+      status: "cached" as const,
+      source: "OpenStreetMap",
+      source_url: "https://www.openstreetmap.org/copyright",
+      captured_at: "2026-12-12T10:00:00Z",
+      date_kind: "released" as const,
+    };
+    view(
+      { ...base, dining: { ...base.dining, state: "empty", venues: [], sources: [cached] } },
+      { filter: "dining" },
+    );
+    expect(screen.getByText("OpenStreetMap lists no places to eat here.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
+    // Captured on 12 Dec 2026 and read later, so SourceLabel gives a whole number of days.
+    expect(
+      screen.getByText(/^Cached, \d+ days? old$|^Cached, less than a day old$/),
+    ).toBeInTheDocument();
+  });
+
+  it("an empty sights section shows its source label", () => {
+    const base = result();
+    view({ ...base, sights: { ...base.sights, state: "empty", sights: [] } }, { filter: "sights" });
+    expect(screen.getByText("OpenStreetMap lists no sights here.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+  });
+
   it("a place with no map position gives the reason and no Try again", () => {
     const base = result();
     const reason = "Layover has no map position for this place";

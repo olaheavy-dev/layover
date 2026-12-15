@@ -68,6 +68,21 @@ function PlacePeek({ name, onOpen }: { name: string; onOpen: () => void }) {
   );
 }
 
+// An element's height from what it holds, not from the box it is given: the heights of its
+// children in the flow, the gap between them and its vertical padding.
+export function contentHeight(element: HTMLElement): number {
+  const style = getComputedStyle(element);
+  const inFlow = [...element.children].filter(
+    (child) => getComputedStyle(child).position !== "absolute",
+  ) as HTMLElement[];
+  const heights = inFlow.map((child) => child.getBoundingClientRect().height);
+  const gap = Number.parseFloat(style.rowGap) || 0;
+  const padding =
+    (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+  const total = heights.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, heights.length - 1);
+  return Math.round(inFlow.length ? total + padding : element.offsetHeight);
+}
+
 // The selected item's card over the map: what it is, its name, its website and its source labels.
 function selectedOf(result: ExploreResult | null, id: string | null) {
   if (!result || !id) return null;
@@ -204,17 +219,25 @@ export function ExploreWorkspace({
     return () => clearTimeout(timer);
   }, [wide, sheet, phase.kind]);
 
-  // The height of the credit, so the sheet at full height leaves room for it (`--map-overlay-h`).
+  // The height of the credit (and, when the map has failed, the message above it), so the sheet at
+  // full height leaves room for it (`--map-overlay-h`). The failed map's column is stretched by
+  // `inset-0` and lifted by the sheet's own height, so its own height can't be measured without a
+  // loop (the sheet shrinks, the column shrinks, the sheet shrinks again). What is measured is what
+  // it holds: its children's heights, the gap between them and its padding.
   useEffect(() => {
     const element = frame.current?.querySelector<HTMLElement>(
       ".maplibregl-ctrl-bottom-right, [data-map-fallback]",
     );
     if (!element) return;
-    const measure = () => setOverlayPx(element.offsetHeight);
+    const measure = () =>
+      setOverlayPx(
+        element.hasAttribute("data-map-fallback") ? contentHeight(element) : element.offsetHeight,
+      );
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    for (const child of element.children) observer.observe(child);
     return () => observer.disconnect();
   }, [mapStatus]);
 
