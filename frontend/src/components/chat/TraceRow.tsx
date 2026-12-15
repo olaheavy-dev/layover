@@ -37,7 +37,7 @@ export function TraceRow({
         <span className="inline-flex min-h-11 items-center gap-x-1.5">
           <span
             aria-hidden="true"
-            className="bg-highlight motion-ok:animate-pulse size-2 shrink-0 rounded-full"
+            className="bg-highlight motion-ok:animate-[pending-pulse_calc(var(--duration-slow)*4)_var(--easing-default)_infinite] size-2 shrink-0 rounded-full"
           />
           Layover is answering…
         </span>

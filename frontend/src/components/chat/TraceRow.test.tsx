@@ -98,6 +98,10 @@ describe("TraceRow pending pill", () => {
     const { container, rerender } = render(<TraceRow sources={[]} pending />);
     expect(screen.getByRole("status")).toHaveTextContent("Layover is answering…");
     expect(container.textContent).not.toContain("Checking fares");
+    // The dot pulses only through `motion-ok:` (so never under reduced motion), on a token timing.
+    const dot = container.querySelector('[aria-hidden="true"]')!;
+    expect(dot.className).toContain("motion-ok:animate-[pending-pulse_calc(var(--duration-slow)");
+    expect(dot.className).not.toMatch(/(^|\s)animate-/);
     expectNoEmDash(container);
     rerender(<TraceRow sources={[]} pending={false} />);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

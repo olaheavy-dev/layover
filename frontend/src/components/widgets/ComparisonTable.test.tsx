@@ -87,7 +87,11 @@ describe("ComparisonTable", () => {
     expect(within(card("Lisbon")).getByText("£192")).toBeInTheDocument();
     for (const place of ["Valencia", "Valletta"]) {
       const c = within(card(place));
-      expect(c.getByText("Checking fares, costs and weather")).toBeInTheDocument();
+      const line = c.getByText("Checking fares, costs and weather");
+      expect(line).toBeInTheDocument();
+      // Visible, not screen-reader-only text: no sr-only on the line or on any parent.
+      expect(line.closest(".sr-only")).toBeNull();
+      expect(line.closest(".invisible")).toBeNull();
       expect(c.getByRole("status")).toHaveTextContent(`Checking ${place}`);
       expect(c.queryByText(/£/)).not.toBeInTheDocument();
     }

@@ -189,7 +189,9 @@ function Ready({ card }: { card: PlaceCard }) {
 // The six rows of a filled card (flights, stay, meals, known costs, against your budget, weather):
 // each keeps its real name and has bars for the rest, drawn as invisible text of the length a
 // filled row has, so the bars wrap like the words will and the card keeps its height when it fills
-// (#324). The lengths are those of the sample card, the typical one.
+// (#324). The lengths are those of the sample card, the typical one. The strings given to
+// `TextBar` ("£192", "1991 to 2020" and the others) are length samples only: they are masked, never
+// shown, and are not product figures. They must follow the wording of the filled card above.
 function LoadingRows() {
   return (
     <dl className="flex flex-col gap-2 text-sm" aria-hidden="true">
@@ -239,18 +241,27 @@ function LoadingRows() {
   );
 }
 
-// The two actions of a filled card as bars: a 44 px button and a 44 px link, with their words'
-// length, so they wrap as the buttons will.
+// The action row of a filled card while it loads. The two actions (a 44 px button and a 44 px
+// link) are kept as invisible text of their length, so the row wraps and measures as the buttons
+// will; the words "Checking fares, costs and weather" are drawn over it, visible, in its first 44 px.
 function LoadingActions({ place }: { place: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm font-medium" aria-hidden="true">
-      <span className="inline-flex min-h-11 items-center px-5">
-        <TextBar>{`Choose ${place}`}</TextBar>
-      </span>
-      <span className="inline-flex min-h-11 items-center gap-1.5 px-1">
-        <TextBar>Swap place</TextBar>
-        <span className="size-4" />
-      </span>
+    <div className="relative">
+      <div
+        className="invisible flex flex-wrap items-center gap-2 text-sm font-medium"
+        aria-hidden="true"
+      >
+        <span className="inline-flex min-h-11 items-center px-5">
+          <TextBar>{`Choose ${place}`}</TextBar>
+        </span>
+        <span className="inline-flex min-h-11 items-center gap-1.5 px-1">
+          <TextBar>Swap place</TextBar>
+          <span className="size-4" />
+        </span>
+      </div>
+      <p className="text-text-secondary absolute inset-x-0 top-0 flex min-h-11 items-center text-sm">
+        Checking fares, costs and weather
+      </p>
     </div>
   );
 }
@@ -263,7 +274,6 @@ function CardBody({ card }: { card: PlaceCard }) {
           Checking {card.place}
         </p>
         <LoadingRows />
-        <p className="sr-only">Checking fares, costs and weather</p>
         <LoadingActions place={card.place} />
       </>
     );

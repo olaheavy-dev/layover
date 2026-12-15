@@ -178,9 +178,6 @@ export function Skeleton({
   className?: string;
 }) {
   return (
-    <div
-      className={`${SKELETON_FILL} ${SKELETON_SHAPES[shape]} ${className}`}
-      aria-hidden="true"
-    />
+    <div className={`${SKELETON_FILL} ${SKELETON_SHAPES[shape]} ${className}`} aria-hidden="true" />
   );
 }

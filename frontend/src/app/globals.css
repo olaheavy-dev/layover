@@ -179,7 +179,7 @@
   }
 }
 
-/* The loading placeholder's shimmer: the light band sweeps left to right across the bar. Used only
+/* The loading placeholder's shimmer: a band of the page colour sweeps across the bar. Used only
  * through `motion-ok:` (components/widgets/WidgetParts.tsx), so reduced motion shows a still bar. */
 @keyframes skeleton-shimmer {
   from {
@@ -187,6 +187,14 @@
   }
   to {
     background-position: -100% 0;
+  }
+}
+
+/* The chat's "Layover is answering" dot fades in and out. Used only through `motion-ok:`
+ * (components/chat/TraceRow.tsx), so reduced motion shows a steady dot. */
+@keyframes pending-pulse {
+  50% {
+    opacity: 0.4;
   }
 }
 

@@ -36,7 +36,7 @@ test("reduced motion shows no animation", async ({ page }) => {
     page.evaluate(() =>
       [
         ...document.querySelectorAll(
-          '[data-specimen="fact-row-loading"] [aria-hidden="true"], [data-specimen="card-loading"] [aria-hidden="true"]',
+          '[data-specimen="fact-row-loading"] [aria-hidden="true"], [data-specimen="card-loading"] [aria-hidden="true"], [data-specimen="trace-row-loading"] [aria-hidden="true"]',
         ),
       ].map((el) => getComputedStyle(el).animationName),
     );
@@ -45,6 +45,7 @@ test("reduced motion shows no animation", async ({ page }) => {
   const moving = await names();
   expect(moving.length).toBeGreaterThan(0);
   expect(moving).toContain("skeleton-shimmer");
+  expect(moving).toContain("pending-pulse");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const still = await names();
   expect(still.length).toBe(moving.length);
