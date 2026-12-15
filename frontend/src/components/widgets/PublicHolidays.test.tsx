@@ -55,10 +55,10 @@ describe("PublicHolidays", () => {
 
   it("error: Unavailable, what failed, that it does not mean none, no holidays", async () => {
     render(<PublicHolidays widget={await sampleOf("public_holidays", "error")} />);
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not work out the public holidays for Portugal just now. No holidays are shown. That does not mean there are none.",
       ),
     ).toBeInTheDocument();

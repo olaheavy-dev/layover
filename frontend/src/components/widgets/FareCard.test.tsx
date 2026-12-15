@@ -62,15 +62,15 @@ describe("FareCard", () => {
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 
-  it("error: the alert wraps only the message, not the source label or link", async () => {
+  it("error: the error box wraps only the message, not the source label or link", async () => {
     const widget = await sampleOf("fare_card", "error");
     render(<FareCard widget={widget} />);
-    const alert = errorBox();
-    expect(alert).toHaveTextContent(/^UnavailableLayover could not check fares/);
-    expect(within(alert).queryByRole("button")).toBeNull();
-    expect(within(alert).queryByRole("link")).toBeNull();
+    const box = errorBox();
+    expect(box).toHaveTextContent(/^UnavailableLayover could not check fares/);
+    expect(within(box).queryByRole("button")).toBeNull();
+    expect(within(box).queryByRole("link")).toBeNull();
     for (const label of widget.sources) {
-      expect(within(alert).queryByText(label.source)).toBeNull();
+      expect(within(box).queryByText(label.source)).toBeNull();
     }
   });
 

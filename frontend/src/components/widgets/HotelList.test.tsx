@@ -122,10 +122,10 @@ describe("HotelList", () => {
 
   it("error: Unavailable, what failed, Skip, and no hotels", async () => {
     render(<HotelList widget={await sampleOf("hotel_list", "error")} />);
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText("Layover could not read the hotel list from OpenStreetMap just now."),
+      within(box).getByText("Layover could not read the hotel list from OpenStreetMap just now."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.getByRole("button", { name: "Skip, start from the centre" })).toBeInTheDocument();

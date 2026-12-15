@@ -102,10 +102,10 @@ describe("WebResults", () => {
 
   it("error: Unavailable, the chat line, no results", async () => {
     render(<WebResults widget={await sampleOf("web_results", "error")} />);
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "I can’t help with that yet. The web search did not answer just now.",
       ),
     ).toBeInTheDocument();

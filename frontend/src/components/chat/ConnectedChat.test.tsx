@@ -463,7 +463,12 @@ describe("the connected chat", () => {
       renderChat([{ events: run }]);
       await type("Show my trip");
       // The card is in the log, which is the polite live region that reads it once.
-      expect(await within(log()).findAllByText("Unavailable")).not.toHaveLength(0);
+      // Its own line, not only "Unavailable", which the source footer also says.
+      expect(
+        await within(log()).findByText(
+          "Layover could not show this part of your trip. The rest is unchanged.",
+        ),
+      ).toBeInTheDocument();
       expect(log()).toHaveAttribute("aria-live", "polite");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });

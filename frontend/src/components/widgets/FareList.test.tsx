@@ -81,10 +81,10 @@ describe("FareList", () => {
 
   it("error: Unavailable, what failed, the search link, and no fare", async () => {
     const { container } = render(<FareList widget={await sampleOf("fare_list", "error")} />);
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not check fares from Bristol just now. No fare is shown.",
       ),
     ).toBeInTheDocument();

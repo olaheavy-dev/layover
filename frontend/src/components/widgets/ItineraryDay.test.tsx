@@ -161,10 +161,10 @@ describe("ItineraryDay", () => {
 
   it("error: Unavailable, what failed, and no stops", async () => {
     render(<ItineraryDay widget={await sampleOf("itinerary_day", "error")} />);
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not read places for Day 2 from OpenStreetMap or Wikivoyage just now.",
       ),
     ).toBeInTheDocument();

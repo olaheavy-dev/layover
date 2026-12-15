@@ -150,7 +150,7 @@ describe("CostEstimate", () => {
     expect(flights).not.toHaveTextContent(/£0|\b0\b/);
   });
 
-  it("error: an alert, both sources Unavailable and no figure", async () => {
+  it("error: an error box, both sources Unavailable and no figure", async () => {
     const { container } = render(
       <CostEstimate widget={await sampleOf("cost_estimate", "error")} />,
     );

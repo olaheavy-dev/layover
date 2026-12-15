@@ -181,13 +181,13 @@ describe("BookingApproval", () => {
   it("error: the error box wraps only the message, not the source label", async () => {
     const widget = await sampleOf("booking_approval", "error");
     render(<BookingApproval widget={widget} />);
-    const alert = errorBox();
-    expect(alert).toHaveTextContent(
+    const box = errorBox();
+    expect(box).toHaveTextContent(
       "UnavailableLayover could not reach the Duffel sandbox just now. Nothing was ordered.",
     );
-    expect(within(alert).queryByRole("button")).toBeNull();
+    expect(within(box).queryByRole("button")).toBeNull();
     for (const label of widget.sources) {
-      expect(within(alert).queryByText(label.source)).toBeNull();
+      expect(within(box).queryByText(label.source)).toBeNull();
     }
   });
 

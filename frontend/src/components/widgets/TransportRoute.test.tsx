@@ -93,10 +93,10 @@ describe("TransportRoute", () => {
     const { container } = render(
       <TransportRoute widget={await sampleOf("transport_route", "error")} />,
     );
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not ask TfL for a journey just now. No route or duration is shown.",
       ),
     ).toBeInTheDocument();

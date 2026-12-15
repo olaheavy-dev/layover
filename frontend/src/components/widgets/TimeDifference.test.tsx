@@ -81,10 +81,10 @@ describe("TimeDifference", () => {
 
   it("error: Unavailable, what failed, and no difference", async () => {
     render(<TimeDifference widget={await sampleOf("time_difference", "error")} />);
-    const alert = errorBox();
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not read the time zone data just now. No time difference is shown.",
       ),
     ).toBeInTheDocument();

@@ -10,11 +10,11 @@ describe("ErrorNote", () => {
         <a href="https://example.com/">Search elsewhere</a>
       </ErrorNote>,
     );
-    const alert = errorBox();
+    const box = errorBox();
     // The box holds "Unavailable" and the message, and nothing else.
-    expect(alert).toHaveTextContent("UnavailableLayover could not check this just now.");
-    expect(within(alert).queryByRole("button")).toBeNull();
-    expect(within(alert).queryByRole("link")).toBeNull();
+    expect(box).toHaveTextContent("UnavailableLayover could not check this just now.");
+    expect(within(box).queryByRole("button")).toBeNull();
+    expect(within(box).queryByRole("link")).toBeNull();
     // The link is still on the page, outside the box.
     expect(screen.getByRole("link", { name: "Search elsewhere" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
