@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 15 Dec 2026, end of session. **Batch H is built and merged except P6c** (Ticketmaster events), which waits for the owner's key and terms re-check (see "Owner to-dos"). Batch G's nine PRs and batch H's slot 1 (P4 #391, P5a #392, P5b #394, P6b #396) and slot 2 work are merged. The owner answered all 17 batch G questions on 14 Dec 2026 and batch H's 11 on 14 Dec 2026 (register; the plans' "owner's answers"). On 14 Dec 2026 the owner also allowed three builds at once on their Mac ([0021](../decisions/0021-batches-two-in-parallel.md), amended), and on 15 Dec 2026 moved the screen-reader checks to one check before going public (#385). Open pull requests: Dependabot #123 only.
+Last updated: 15 Dec 2026, end of session. **Batch H is built and merged except P6c** (Ticketmaster events), which waits for the owner's key and terms re-check (see "Owner to-dos"). Batch G's nine PRs and batch H's slot 1 (P4 #391, P5a #392, P5b #394, P6b #396) and slot 2 work are merged. The owner answered all 17 batch G questions on 14 Dec 2026 and batch H's 11 on 14 Dec 2026 (register; the plans' "owner's answers"). On 14 Dec 2026 the owner also allowed three builds at once on their Mac ([0024](../decisions/0024-three-builds-on-the-mac.md)), and on 15 Dec 2026 moved the screen-reader checks to one check before going public (#385). Open pull requests: Dependabot #123 only.
 
 ## Stage
 
@@ -204,7 +204,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 The MVP is the build order through step 7, public (owner, 8 Dec 2026: "Through step 7, public"; register).
 
-Unattended ticket batches may build two tickets at once, three when a batch runs on the owner's Mac, with merges one at a time ([0021](../decisions/0021-batches-two-in-parallel.md), #233; amended 14 Dec 2026).
+Unattended ticket batches may build two tickets at once, three when a batch runs on the owner's Mac, with merges one at a time ([0021](../decisions/0021-batches-two-in-parallel.md), #233; [0024](../decisions/0024-three-builds-on-the-mac.md), 14 Dec 2026).
 
 ### Batches planned (9 Dec 2026)
 

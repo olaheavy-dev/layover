@@ -1,6 +1,8 @@
 # 0021. Unattended ticket batches may build two tickets at once
 
-Status: Accepted (8 Dec 2026), amended 14 Dec 2026 (up to three builds when a batch runs on the owner's Mac; see "Amendment"). Supersedes in part [0015](0015-unattended-ticket-batches.md): its rule to build one issue at a time. The rest of 0015 stands.
+Status: Accepted (8 Dec 2026). Supersedes in part [0015](0015-unattended-ticket-batches.md): its rule to build one issue at a time. The rest of 0015 stands.
+
+Superseded in part by [0024](0024-three-builds-on-the-mac.md) on 14 Dec 2026: on the owner's Mac a batch may build three tickets at once, and practical rule 2 (wait for the same files) applies to code files only.
 
 ## Context
 
@@ -34,17 +36,6 @@ Owner's answer, in a prompt window on 8 Dec 2026: "Allow two in parallel". The o
 
 Scope: this adopts speed proposal 2 for batches. Proposal 3 (split a PR's tasks into streams) and proposal 4 (use waiting time) stay open for batches, because the option described only parallel tickets.
 
-## Amendment, 14 Dec 2026: three builds on the owner's Mac
-
-Batch H ran on the owner's Mac, not the agent sandbox ([batch H](../superpowers/plans/2026-12-14-batch-h.md), register line of 14 Dec 2026). The Mac has no shared heavy-work slots, so the reason for practical rule 1 does not apply there in the same way.
-
-- When a batch runs on the owner's Mac, up to **three** tickets may build at once. In the agent sandbox, the limit stays two.
-- Heavy checks still run one at a time, behind one lock (`lockf` on a shared lock file), because the end-to-end tests use fixed ports.
-- Merges still happen one at a time, under the merge rules.
-- A shared test list or handover list is not a reason for a ticket to wait; only real code overlap is (owner, 14 Dec 2026, register). Rule 2 now applies to code files only; rule 4 already covered the handover files.
-
-Owner's answer, in a prompt window on 14 Dec 2026: "Three on the Mac (Recommended)". The question was: "On this Mac, should batches build more than two tickets at once? Checks and merges still run one at a time (fixed test ports, GitHub's up-to-date rule)." The option said: "Three builders at once when the batch runs on this Mac; still two on the VPS. Builds overlap; checks queue on the lock. Worst case: a builder waits ~10–15 min per queued check. Recorded as an amendment to decision 0021." The owner gave no further reason.
-
 ## Consequences
 
 - Batches finish faster when two tickets are independent.
@@ -62,4 +53,3 @@ Owner's answer, in a prompt window on 14 Dec 2026: "Three on the Mac (Recommende
 - The owner's answer in a prompt window, 8 Dec 2026 (#233).
 - [Speed proposals](../planning/speed-proposals.md), proposal 2.
 - The register line of 30 Nov 2026 for PR B and PR C.
-- The owner's answers in prompt windows on 14 Dec 2026 ("Three on the Mac (Recommended)" and "Yes, and for similar cases (Recommended)"; register).
