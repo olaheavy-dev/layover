@@ -97,6 +97,15 @@ describe("ComparisonTable", () => {
     }
   });
 
+  it("loading: a table with every place still loading can be focused to scroll it sideways", async () => {
+    const widget = await sampleOf("comparison_table", "loading");
+    const cards = (widget.cards ?? []).map((c) => ({ ...c, card_state: "loading" as const }));
+    render(<ComparisonTable widget={{ ...widget, cards }} />);
+    expect(
+      screen.getByRole("list", { name: "The places, scroll sideways on a phone" }),
+    ).toHaveAttribute("tabindex", "0");
+  });
+
   it("empty: says what rules places out and offers Edit brief", async () => {
     render(<ComparisonTable widget={await sampleOf("comparison_table", "empty")} />);
     expect(screen.getByRole("heading", { name: "No place fits yet" })).toBeInTheDocument();

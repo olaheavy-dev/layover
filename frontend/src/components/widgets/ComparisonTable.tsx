@@ -404,6 +404,9 @@ export function ComparisonTable({ widget }: { widget: Table }) {
           Scroll sideways to see the other places.
         </p>
         <ul
+          // With no button or link in any card (all are still loading) the sideways scroller has
+          // nothing to focus, so the keyboard could not scroll it: it takes focus itself (WCAG 2.1.1).
+          tabIndex={cards.every((card) => card.card_state === "loading") ? 0 : undefined}
           className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 @[34rem]:grid @[34rem]:grid-cols-3 @[34rem]:overflow-visible"
           aria-label="The places, scroll sideways on a phone"
         >
