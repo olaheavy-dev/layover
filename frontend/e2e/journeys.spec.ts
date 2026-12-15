@@ -473,7 +473,7 @@ test.describe("the chat", () => {
     await expect(log.getByRole("button", { name: "Add to trip" })).toHaveCount(0);
     // The card is in the trip panel, with its own source label (on the Trip tab on a phone).
     const panel = page.locator("#panel-trip");
-    await expect(panel.getByRole("heading", { name: "Added from the chat" })).toBeAttached();
+    await expect(panel.locator("#place-title")).toHaveText("Added from the chat");
     await expect(
       panel
         .locator("[data-pinned-cards]")

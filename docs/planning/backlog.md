@@ -40,7 +40,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 open (refs it), PR 3 closes it |
 | 174 | #302 | Page 2 redesign: the working trip (closed by G2d (PR open); scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
 | 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1; PR open, #375 |
-| 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026 |
+| 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026; PR to open (`feat/3c-add-to-trip`) |
 | 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1 |
 | 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
 | 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; P5a waits for the owner to name the illustrations' tool and terms |

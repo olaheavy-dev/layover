@@ -171,12 +171,6 @@ export function TripSections({ trip, pinned = [] }: { trip: Trip; pinned?: Pinne
               ))}
             </div>
           ) : null}
-          {pinned.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              <h3 className="font-display text-lg font-semibold">Added from the chat</h3>
-              <PinnedCards cards={pinned} />
-            </div>
-          ) : null}
           {parts.map && places.length > 0 ? (
             <div className="flex flex-col gap-2">
               <h3 className="font-display text-lg font-semibold">Places on the map</h3>
@@ -190,6 +184,12 @@ export function TripSections({ trip, pinned = [] }: { trip: Trip; pinned?: Pinne
           ) : parts.map ? (
             // Loading, error or not known: the card says so, as it always did.
             <Widget widget={parts.map} />
+          ) : null}
+          {pinned.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-display text-lg font-semibold">Added from the chat</h3>
+              <PinnedCards cards={pinned} />
+            </div>
           ) : null}
           <ArcsText trip={trip} />
           <ExploreBridge place={trip.chosen_place} />
