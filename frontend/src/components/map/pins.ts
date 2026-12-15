@@ -10,7 +10,7 @@ export type MapTrip = Pick<Trip, "place_widgets"> &
 // these pins (the marks draw them), but the camera frames them so the marks are in view.
 export type Pin = {
   id: string;
-  kind: "centre" | "hotel" | "stop" | "airport" | "compare" | "day";
+  kind: "centre" | "hotel" | "stop" | "airport" | "compare" | "day" | "dining" | "sight" | "event";
   name: string;
   lat: number;
   lon: number;
