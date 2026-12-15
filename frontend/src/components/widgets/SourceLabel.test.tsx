@@ -36,7 +36,7 @@ describe("SourceLabel", () => {
     expect(screen.getByText("Cached, 3 days old")).toBeInTheDocument();
   });
 
-  it("lets the source name wrap under the status and keeps the icon its size", () => {
+  it("keeps the source name beside the status (its words wrap in place) and the icon its size", () => {
     const label: Label = {
       status: "cached",
       source: "Travelpayouts",
@@ -44,7 +44,8 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-15T09:00:00Z",
     };
     const { container } = render(<SourceLabel label={label} now={NOW} />);
-    // 3b: the label no longer wraps as a row; the words wrap inside it (see the next test).
+    // 3b: the source name no longer drops under the status; each part's words wrap in place, so
+    // the dot stays on the first line (see the next test).
     expect(container.firstElementChild).not.toHaveClass("flex-wrap");
     expect(container.querySelector("svg")).toHaveClass("shrink-0");
   });
