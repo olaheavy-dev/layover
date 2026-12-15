@@ -130,11 +130,10 @@ const SKELETON_SHAPES = {
   pill: "h-6 rounded-full",
 } as const;
 
-// A loading placeholder bar. Hidden from screen readers (the widget says "Loading ..." once). The
-// shimmer is a slow sweep of the surface colours, run only through `motion-ok:` (see `@keyframes
-// skeleton-shimmer` in globals.css), so with reduced motion it stands still (WCAG 2.3.3). The sweep
-// takes four times the slow motion token.
-// What every placeholder bar is painted with (the surface colour and the shimmer).
+// What every placeholder bar is painted with: the surface colour and the shimmer, a slow sweep of
+// the surface colours run only through `motion-ok:` (see `@keyframes skeleton-shimmer` in
+// globals.css), so with reduced motion it stands still (WCAG 2.3.3). The sweep takes four times
+// the slow motion token.
 export const SKELETON_FILL = `bg-bg-tertiary bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite]`;
 
 // A placeholder for a run of text: a bar of invisible text, so it wraps and measures about as the
@@ -170,6 +169,7 @@ export function SourceBars({ status, name }: { status: string; name: string }) {
   );
 }
 
+// A loading placeholder bar. Hidden from screen readers (the widget says "Loading ..." once).
 export function Skeleton({
   shape = "line",
   className = "",
@@ -179,7 +179,7 @@ export function Skeleton({
 }) {
   return (
     <div
-      className={`bg-bg-tertiary motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite] bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] ${SKELETON_SHAPES[shape]} ${className}`}
+      className={`${SKELETON_FILL} ${SKELETON_SHAPES[shape]} ${className}`}
       aria-hidden="true"
     />
   );
