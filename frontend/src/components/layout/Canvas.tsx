@@ -37,6 +37,32 @@ export function readingBand(height: number): string {
   return `-48px 0px ${bottom === 0 ? "0px" : `-${bottom}px`} 0px`;
 }
 
+// Scrolls the canvas so a section's top sits just under the sticky index.
+function scrollToSection(root: HTMLElement, target: HTMLElement) {
+  const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
+  const top =
+    root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
+  root.scrollTo({ top });
+}
+
+// Any part of the element is inside the canvas's visible box.
+function inView(root: HTMLElement, element: HTMLElement): boolean {
+  const box = element.getBoundingClientRect();
+  const view = root.getBoundingClientRect();
+  return box.bottom > view.top && box.top < view.bottom;
+}
+
+// The leading section is the left column of a two-column layout: another section sits to its right.
+function sideBySide(root: HTMLElement, leading: SectionId, ids: SectionId[]): boolean {
+  const lead = root.querySelector<HTMLElement>(`#${leading}`)?.getBoundingClientRect();
+  if (!lead) return false;
+  return ids.some((id) => {
+    if (id === leading) return false;
+    const box = root.querySelector<HTMLElement>(`#${id}`)?.getBoundingClientRect();
+    return box !== undefined && box.left >= lead.right - 1;
+  });
+}
+
 export function Canvas({
   sections = [],
   place,
@@ -66,6 +92,11 @@ export function Canvas({
   const [atEnd, setAtEnd] = useState(false);
   const [pinned, setPinned] = useState<SectionId | null>(null);
   const pinnedTop = useRef(0);
+  const pinnedId = useRef<SectionId | null>(null);
+  const pin = (id: SectionId | null) => {
+    pinnedId.current = id;
+    setPinned(id);
+  };
   const report = useContext(SectionReportContext);
   // The sections as the index lists them, in journey order.
   const shown = order.filter((id) => sections.includes(id));
@@ -123,6 +154,20 @@ export function Canvas({
     };
   }, [key, leading]);
 
+  // A section named in the URL hash is pinned on load, in two columns (the same rule as a click).
+  useEffect(() => {
+    const root = scroller.current;
+    const id = shown.find((candidate) => `#${candidate}` === window.location.hash);
+    if (!root || !leading || !id || !sideBySide(root, leading, shown)) return;
+    const target = root.querySelector<HTMLElement>(`#${id}`);
+    if (!target) return;
+    // The browser's own jump may not have happened (the section can arrive after the page loads).
+    if (!inView(root, target)) scrollToSection(root, target);
+    pinnedTop.current = root.scrollTop;
+    pin(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, leading]);
+
   useEffect(() => {
     const root = scroller.current;
     if (!root) return;
@@ -132,13 +177,21 @@ export function Canvas({
         root.scrollHeight > root.clientHeight &&
           root.scrollTop + root.clientHeight >= root.scrollHeight - 1,
       );
-      // A scroll that is not the one our own click made releases the clicked section.
-      if (Math.abs(root.scrollTop - pinnedTop.current) > 1) setPinned(null);
+      // A scroll that is not the one our own click made releases the clicked section, except in two
+      // columns, where it stays current while any part of it is in view.
+      const id = pinnedId.current;
+      if (id && Math.abs(root.scrollTop - pinnedTop.current) > 1) {
+        const target = root.querySelector<HTMLElement>(`#${id}`);
+        const keep = leading && target && sideBySide(root, leading, shown) && inView(root, target);
+        if (!keep) pin(null);
+      }
     };
     onScroll();
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [key]);
+    // `shown` is made from `key`; the effect rebuilds when the sections or the leading one change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, leading]);
 
   // The map follows the section the traveller scrolls to; a click is reported as a choice, below.
   useEffect(() => {
@@ -159,12 +212,9 @@ export function Canvas({
     const target = id ? root.querySelector<HTMLElement>(`#${id}`) : null;
     if (!id || !target) return;
     event.preventDefault();
-    const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
-    const top =
-      root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
-    root.scrollTo({ top });
+    scrollToSection(root, target);
     pinnedTop.current = root.scrollTop;
-    setPinned(id);
+    pin(id);
     report?.(id, "select");
     // The anchor jump would have moved focus to the section; do it here without scrolling again.
     root.querySelector<HTMLElement>(`#${id}-title`)?.focus({ preventScroll: true });

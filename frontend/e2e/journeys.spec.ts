@@ -97,6 +97,15 @@ test.describe("the sample trip", () => {
           target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 50;
       });
       await expect(index.locator('a[aria-current="true"]')).toHaveText(/Lisbon|Place/);
+      // The shared trip is on its place from the start, so the check above cannot fail there: it
+      // must also change, to the last section, when the canvas is scrolled to its end.
+      if (path.startsWith("/s/")) {
+        await page.evaluate(() => {
+          const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
+          canvas.scrollTop = canvas.scrollHeight;
+        });
+        await expect(index.locator('a[aria-current="true"]')).toHaveText("Compare");
+      }
     });
   }
 

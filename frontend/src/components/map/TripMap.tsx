@@ -51,7 +51,7 @@ function pinElement(pin: Pin, labelled = false): HTMLElement {
   element.className = "flex w-max flex-col items-center";
   const label = document.createElement("span");
   label.textContent = pin.name;
-  label.className = "mt-1 rounded-sm px-1.5 text-xs font-semibold whitespace-nowrap";
+  label.className = "mt-4 rounded-sm px-1.5 text-xs font-semibold whitespace-nowrap";
   label.style.background = MARK_PAPER;
   label.style.color = MARK_INK;
   element.append(dot, label);
@@ -120,8 +120,17 @@ export function TripMap({
     () =>
       boundsWithMarks([
         ...pins,
-        // The banner's camera is fitted to the city: the arc's ends are not framed.
-        ...(banner ? [] : arcEndPins(arcs)),
+        // The banner's camera is fitted to the city: it frames the arrival airport, the arc's near
+        // end, so the arc enters the view, but not the far end (the home airport).
+        ...(banner
+          ? arcs.map((arc): Pin => ({
+              id: `arrival-${arc.id}`,
+              kind: "airport",
+              name: `To ${arc.place}`,
+              lat: arc.to.lat,
+              lon: arc.to.lon,
+            }))
+          : arcEndPins(arcs)),
         ...comparePins,
         ...stopPins,
       ]),

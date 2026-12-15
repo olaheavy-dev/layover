@@ -13,6 +13,12 @@ describe("TopBar", () => {
     expect(screen.getByRole("link", { name: "Plan a trip" })).toHaveAttribute("href", "/");
   });
 
+  it("gives the logo link a 44 px target on a phone", () => {
+    render(<TopBar />);
+    const home = screen.getByRole("link", { name: "Layover, home" });
+    expect(home).toHaveClass("min-h-11", "min-w-11");
+  });
+
   it("shows only the icon on a phone and keeps the words as the name, one line wide above that", () => {
     render(<TopBar />);
     const how = screen.getByRole("link", { name: "How it works" });

@@ -17,7 +17,11 @@ export function TopBar({
 }) {
   return (
     <header className="bg-bg-secondary border-border-primary flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
-      <Link href="/" aria-label="Layover, home" className="inline-flex min-h-11 items-center">
+      <Link
+        href="/"
+        aria-label="Layover, home"
+        className="inline-flex min-h-11 min-w-11 items-center"
+      >
         <Logo />
       </Link>
       <span className="flex-1" />

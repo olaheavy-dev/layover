@@ -97,7 +97,13 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
         >
           {/* TripMap's own root is `relative`, so the box that fills the card is this wrapper. */}
           <div className="absolute inset-0">
-            <TripMap trip={trip} padding={{}} variant="banner" className="size-full" />
+            {/* The bottom padding keeps the hotel's name, under its pin, clear of the caption and the credit. */}
+            <TripMap
+              trip={trip}
+              padding={{ top: 16, bottom: 56 }}
+              variant="banner"
+              className="size-full"
+            />
           </div>
           <div className="absolute top-3 right-3 z-10">{explore}</div>
         </div>

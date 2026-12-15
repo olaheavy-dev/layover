@@ -353,6 +353,20 @@ describe("TripMap", () => {
     expect(message).toHaveAttribute("data-map-failure");
     expect(document.querySelector("[data-map-fallback] a")).not.toBeNull();
   });
+
+  it("puts the failure message in the fallback's own flow above the credit, so no credit is covered", async () => {
+    render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("error", { error: new Error("style blocked") }));
+    const message = await screen.findByText("The map could not load.");
+    const fallback = message.closest("[data-map-fallback]")!;
+    expect(fallback).not.toBeNull();
+    const credit = fallback.querySelector("a")!;
+    // The message comes before the credit in the same column; it is not positioned over it.
+    expect(message.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message).not.toHaveClass("absolute");
+    // And it stays one element that a screen reader hears change: it is mounted while loading too.
+  });
 });
 
 // The marks (G2d). Positions: schemas/samples/trip/sample-lisbon.json (Manchester and Lisbon
@@ -498,13 +512,15 @@ describe("TripMap marks", () => {
       [number, number],
       [number, number],
     ];
-    // Every one of the three positions is inside the fitted box, and the Lisbon centre pin and the
-    // arc's ends are not asked for: the box is the three places with room round them, no wider
-    // (owner's answer, 15 Dec 2026: "Arc, framed on the city").
+    // The hotel, Day 1's two stops and the arrival airport (the arc's near end, Lisbon, 38.7813,
+    // -9.1359) are inside the fitted box. The Lisbon centre pin and the far end (Manchester, 53.3494,
+    // -2.2795) are not asked for: the box stays at city scale (owner's answer, 15 Dec 2026: "Arc,
+    // framed on the city"), and the arc enters from its top edge.
     for (const [lon, lat] of [
       [-9.12838, 38.71177],
       [-9.13333, 38.71389],
       [-9.13021, 38.71169],
+      [-9.1359, 38.7813],
     ] as const) {
       expect(lon).toBeGreaterThanOrEqual(west);
       expect(lon).toBeLessThanOrEqual(east);
@@ -513,8 +529,8 @@ describe("TripMap marks", () => {
     }
     expect(west).toBeGreaterThan(-9.14);
     expect(east).toBeLessThan(-9.12);
-    // Lisbon airport (38.7813, -9.1359) is the arc's far end: outside the box.
-    expect(north).toBeLessThan(38.72);
+    // City scale: about 8 km from the hotel to the airport, nowhere near Manchester.
+    expect(north).toBeLessThan(38.8);
     act(() => map.emit("load"));
     await waitFor(() => expect(marks("stop")).toHaveLength(2));
     // Only the chosen arc is drawn (the compared places' faint arcs are not), and no plane flies.

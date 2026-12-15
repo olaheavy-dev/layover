@@ -118,14 +118,94 @@ test.describe("the shared trip", () => {
     }
   });
 
-  test("a failed map keeps the lists and the credit", async ({ page }) => {
+  test.describe("the index in two columns", () => {
+    const current = (page: import("@playwright/test").Page) =>
+      page
+        .getByRole("navigation", { name: "Sections of the trip" })
+        .locator('a[aria-current="true"]');
+    // Scrolls, then waits two frames so the scroll event and the observers have run.
+    const nudge = (page: import("@playwright/test").Page, by: number) =>
+      page.evaluate(
+        (delta) =>
+          new Promise<void>((done) => {
+            (document.querySelector('section[aria-label="Your trip"]') as HTMLElement).scrollBy(
+              0,
+              delta,
+            );
+            requestAnimationFrame(() => requestAnimationFrame(() => done()));
+          }),
+        by,
+      );
+
+    test.beforeEach(async ({ isMobile }) => {
+      test.skip(isMobile, "two columns need 1024 px or more");
+    });
+
+    test("opening #days marks Days", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`${SHARED}#days`);
+      await expect(current(page)).toHaveText("Days");
+    });
+
+    test("a click on Stay stays current after a small scroll, and goes at the end to Compare", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(SHARED);
+      await expect(current(page)).toHaveText("Lisbon");
+      await page
+        .getByRole("navigation", { name: "Sections of the trip" })
+        .getByRole("link", { name: "Stay" })
+        .click();
+      await expect(current(page)).toHaveText("Stay");
+      await nudge(page, 60);
+      await expect(current(page)).toHaveText("Stay");
+      await page.evaluate(() => {
+        const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
+        canvas.scrollTop = canvas.scrollHeight;
+      });
+      await expect(current(page)).toHaveText("Compare");
+    });
+
+    test("reading the place column marks the place", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(SHARED);
+      await nudge(page, 500);
+      await expect(current(page)).toHaveText("Lisbon");
+    });
+  });
+
+  test("a failed map keeps the lists and the credit, and its message does not cover the credit", async ({
+    page,
+  }) => {
     // Registered after the fixture's route, so it answers first.
     await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
-    await page.goto(SHARED);
-    await expect(page.getByText("The map could not load.")).toBeVisible();
-    const map = page.locator("[data-credit-at]");
-    await expect(map.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
-    await expect(page.getByText("Castelo de São Jorge")).toBeVisible();
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SHARED);
+      await expect(page.getByText("The map could not load.")).toBeVisible();
+      const map = page.locator("[data-credit-at]");
+      await expect(map.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
+      await expect(page.getByText("Castelo de São Jorge")).toBeVisible();
+      const boxes = await page.evaluate(() => {
+        const map = document.querySelector("[data-credit-at]") as HTMLElement;
+        const box = (el: Element | null) => el?.getBoundingClientRect().toJSON();
+        return {
+          card: box(map.closest("[data-map-card]")),
+          message: box(map.querySelector("[data-map-failure]")),
+          credit: box(map.querySelector("[data-map-fallback] p:not([data-map-failure])")),
+        };
+      });
+      const { card, message, credit } = boxes;
+      const apart = message!.bottom <= credit!.top + 0.5 || credit!.bottom <= message!.top + 0.5;
+      expect(apart, `message and credit overlap at ${width}`).toBe(true);
+      for (const part of [message!, credit!]) {
+        expect(part.top).toBeGreaterThanOrEqual(card!.top - 0.5);
+        expect(part.bottom).toBeLessThanOrEqual(card!.bottom + 0.5);
+        expect(part.left).toBeGreaterThanOrEqual(card!.left - 0.5);
+        expect(part.right).toBeLessThanOrEqual(card!.right + 0.5);
+      }
+    }
   });
 
   test("the key facts are readable at 1440 and stack at 390", async ({ page }) => {

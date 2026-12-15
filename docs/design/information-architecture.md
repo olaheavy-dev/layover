@@ -25,7 +25,7 @@ What each link stores:
 
 ## Navigation model
 
-- Primary navigation: none in the usual sense. Layover has one main task, so the top bar holds the logo (a link to `/`), the trip name, "Share trip" and "How it works".
+- Primary navigation: none in the usual sense. Layover has one main task, so each page has a light header: the working trip's holds the logo (a link to `/`), the trip name, "Share trip" and "New trip" (How it works is in the map controls from 1280 px); the shared trip's holds the logo, the "Shared trip, as of" badge, "How it works" and "Plan your own trip"; How it works and the not-found page use the top bar with the logo, "How it works" and "Plan a trip".
 - Secondary navigation: the section index at the top of the trip panel. The owner chose "One scroll + section index (Recommended)". Sections stack in journey order, and a small sticky index jumps between them: Brief, Compare, the chosen place, Stay, Days, Booking. "Getting there" is the part of the chosen place that holds the fares and the arc; the boards show it as the label above the `fare_card`, not as an index entry **(agent's call)**. A section appears in the index only when it has content. The current section is bold and underlined, so colour is never the only cue.
 - The map and the index (29 Nov 2026): the map follows the section the traveller scrolls to or selects, as the table under "The map for each section" says. It never moves when new content arrives, and panning by hand pauses the following until the next selection.
 - Utility navigation: "How it works", and "New trip", which starts again at `/` after a confirmation inside the page.
@@ -93,7 +93,7 @@ Page 3 design: [the review](reviews/shared-trip/review.md); owner's answers S1 (
 
 Budget and travellers on a shared trip: the "Share trip" step has a tick box "Include my budget and who's travelling", off by default. Without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
 
-The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling. On Page 3 the banner map draws the arc but is framed on the city, the hotel and Day 1's stops, so the arc's far end is off the edge (owner, 15 Dec 2026: "Arc, framed on the city (Recommended)").
+The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling. On Page 3 the banner map draws the arc but is framed on the city, the hotel and Day 1's stops, so the arc's far end, Manchester, is off the edge; the camera frames the hotel, Day 1's stops and the arrival airport, so the arc enters from the top edge (owner, 15 Dec 2026: "Arc, framed on the city (Recommended)").
 
 ### How Layover works (`/how-it-works`)
 
