@@ -187,6 +187,7 @@
   --border-radius-map: 18px;       /* the map frame; Pages 1, 2 and 3 all draw 18px (owner, 14 Dec 2026: "Page reviews") */
   --border-radius-card: 1rem;      /* 16px: inline chat widget cards (chat-widgets review) */
   --border-radius-choice: 0.6875rem;  /* 11px: Choices rows (chat-widgets review) */
+  --border-radius-feature: 22px;   /* How Layover works: the hero map and photo cards (how-it-works review v7) */
 
   --shadow-sm: 0 1px 2px rgba(23, 32, 43, 0.06);
   --shadow-md: 0 6px 20px -12px rgba(23, 32, 43, 0.25);

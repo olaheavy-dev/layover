@@ -39,11 +39,15 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 195 | #376 | A saved "Live" card still says Live, with no age, when read back later | Build 3 | `noticed` in 3c (#343) |
 | 196 | #378 | Loading placeholders are live regions inside the chat log | Build 3 | `noticed` in #317 |
 | 200 | #385 | Final screen-reader check before going public (VoiceOver) | Build 7 | the owner, 15 Dec 2026: "Push the checks to final checks for the site not now" |
+| 201 | #386 | How it works lists fewer sources than data-sources.md (ISO 4217, FSA, Overpass missing) | Build 3 | `noticed` in #322 |
+| 202 | #387 | The failed-map place list says "Places from your trip" on the sample and shared pages | Build 3 | `noticed` in #322 |
+| 203 | #388 | The "Plan a trip" pill's focus outline is faint against the page | Build 3 | `noticed` in #322 |
+| 204 | #389 | The header shows the Plan \| Explore switcher at 390 px; the v7 design hides it below 640 px | Build 3 | `noticed` in #322 |
+| 205 | #390 | TopBar's hideHowItWorks prop is no longer used by any page | Build 3 | `noticed` in #322 |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
-| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it; PR 3 (`feat/page1-near-me-privacy`) PR open, #384 |
-| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
+| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G; P4 (`feat/p4-how-it-works`) PR open, #391, closes it |
 | 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; the owner named the illustrations' tool on 15 Dec 2026 (Google Antigravity), registered in P5a |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6c waits for the owner's Ticketmaster key after P6b |
 | 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |
@@ -102,7 +106,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 36 | #65 | No contract state for the booking widget asking for dates | Build 6 | `noticed` in PR B |
 | 44 | #78 | Booking idempotency: key the order on Layover's own booking-attempt ID, not MAF's `request_id` | Build 6 | `noticed` in PR C's final review |
-| 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version in Page 1 PR 3 (PR open, #384) |
+| 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version merged as #384 on 15 Dec 2026 |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
 | 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |
