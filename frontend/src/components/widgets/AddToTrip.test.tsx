@@ -155,6 +155,12 @@ describe("AddToTrip", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("offers nothing when the names only share a part (no substring match)", async () => {
+    // The sample daylight card is about "Lisbon".
+    renderButton(await sampleOf("daylight", "filled"), undefined, undefined, "Lisbo");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("offers nothing on a card that names no place (money carries only a country)", async () => {
     renderButton(await sampleOf("money", "filled"));
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

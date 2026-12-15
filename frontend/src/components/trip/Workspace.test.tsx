@@ -379,7 +379,10 @@ describe("Workspace: Add to trip", () => {
     sources: [{ status: "live", source: "sunrise-sunset.org" }],
   } as never;
 
-  function renderPinned(place: string | undefined) {
+  function renderPinned(
+    place: string | undefined,
+    pinned = [{ message_seq: 2, widget_index: 0, widget: daylight }],
+  ) {
     render(
       <Workspace
         name="Lisbon, May"
@@ -388,7 +391,7 @@ describe("Workspace: Add to trip", () => {
         readyCount={0}
         place={place}
         initialView="chat"
-        initialPinned={[{ message_seq: 2, widget_index: 0, widget: daylight }]}
+        initialPinned={pinned}
         chat={{
           tripId: TRIP_ID,
           initialMessages: [
@@ -425,6 +428,24 @@ describe("Workspace: Add to trip", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hide trip details" }));
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(screen.getByRole("button", { name: "Hide trip details" })).toBeInTheDocument();
+    expect(document.getElementById("pinned-2-0")).toHaveFocus();
+  });
+
+  it("a card added from the chat shows in the panel at once, and View focuses it", async () => {
+    stubWide(true);
+    const pin = { message_seq: 2, widget_index: 0, kind: "daylight", pinned_at: "2026-12-15T09:00:00Z" };
+    const send = vi.fn(async () => new Response(JSON.stringify([pin]), { status: 200 }));
+    vi.stubGlobal("fetch", send);
+    renderPinned("Lisbon", []);
+    const panel = screen.getByRole("region", { name: "Your trip" });
+    expect(within(panel).queryByRole("heading", { name: "Added from the chat" })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
+    });
+    expect(send).toHaveBeenCalledWith(`/api/v1/trips/${TRIP_ID}/pinned`, expect.anything());
+    expect(within(panel).getByRole("heading", { name: "Added from the chat" })).toBeInTheDocument();
+    expect(document.getElementById("pinned-2-0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(document.getElementById("pinned-2-0")).toHaveFocus();
   });
 });

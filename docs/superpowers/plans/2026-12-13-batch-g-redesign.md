@@ -434,7 +434,7 @@ Added by the owner's answer to N4 ("Build inside batch G", 14 Dec 2026). Built a
 | The sample trip is read-only | `test_trips_pinned.py::test_the_sample_trip_cannot_be_pinned` |
 | Only a `TripId`-shaped id is accepted | `test_trips_pinned.py::test_a_malformed_id_is_rejected` |
 | The log line holds no message text | `test_trips_pinned.py::test_the_log_line_has_kind_only` |
-| The button becomes "Already in your trip · View" (owner, 15 Dec 2026; View brings the card into view) after a pin and after a reload; a failed pin shows an error and leaves the button | `AddToTrip.test.tsx`, "becomes Already in your trip", "a failed pin keeps the button and says so"; `journeys.spec.ts`, "add a side answer to the trip" |
+| The button becomes "Already in your trip · View" (owner, 15 Dec 2026; View brings the card into view) after a pin and after a reload; a failed pin shows an error and leaves the button | `AddToTrip.test.tsx`, "becomes Already in your trip", "shows Already in your trip, with a View, for a card pinned before a reload", "a failed pin keeps the button and says so"; `Workspace.test.tsx`, "a card added from the chat shows in the panel at once, and View focuses it"; `journeys.spec.ts`, "a working trip with no chosen place offers no Add to trip" (no browser journey can give a working trip a place until #369) |
 | A shared trip never shows the button | `SharedTrip.test.tsx`, new "shows no Add to trip" |
 | 44 px target, Lucide icon, motion-ok only | `AddToTrip.test.tsx`, "is at least 44 px" |
 
