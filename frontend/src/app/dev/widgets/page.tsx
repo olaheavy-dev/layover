@@ -8,6 +8,8 @@ import { Widget } from "@/components/widgets/Widget";
 import { galleryEnabled } from "@/lib/gallery";
 import { getSampleWidgets, SAMPLE_TODAY, type SampleWidget } from "@/lib/samples";
 
+import { ErrorSpecimen } from "./ErrorSpecimen";
+
 export const metadata: Metadata = { title: "Widget gallery", robots: { index: false } };
 
 // The page reads the setting and the API on each request. The status and headers are sent at once;
@@ -43,6 +45,11 @@ export default async function WidgetGallery() {
             <LimitReached />
           </Example>
         </Kind>
+        <Kind name="recovery">
+          <Example title="error page · with a reference">
+            <ErrorSpecimen />
+          </Example>
+        </Kind>
       </main>
     </TimeProvider>
   );
@@ -50,7 +57,7 @@ export default async function WidgetGallery() {
 
 function Kind({ name, children }: { name: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={`kind-${name}`} className="flex flex-col gap-6">
+    <section id={name} aria-labelledby={`kind-${name}`} className="flex flex-col gap-6">
       <h2 id={`kind-${name}`} className="font-display text-2xl font-semibold">
         {name}
       </h2>

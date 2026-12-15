@@ -43,12 +43,12 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 202 | #387 | The failed-map place list says "Places from your trip" on the sample and shared pages | Build 3 | `noticed` in #322 |
 | 203 | #388 | The "Plan a trip" pill's focus outline is faint against the page | Build 3 | `noticed` in #322 |
 | 204 | #389 | The header shows the Plan \| Explore switcher at 390 px; the v7 design hides it below 640 px | Build 3 | `noticed` in #322 |
-| 205 | #390 | TopBar's hideHowItWorks prop is no longer used by any page | Build 3 | `noticed` in #322 |
+| 205 | #390 | TopBar's hideHowItWorks prop is no longer used by any page | Build 3 | `noticed` in #322; P5a removes `TopBar` (its last page, the 404, moved to `SiteHeader`), so P5a's PR closes it |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
-| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G; P4 (`feat/p4-how-it-works`) PR open, #391, closes it |
-| 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; the owner named the illustrations' tool on 15 Dec 2026 (Google Antigravity), registered in P5a |
+| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G; P4 merged as #391 on 15 Dec 2026, closed it |
+| 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; the owner named the illustrations' tool on 15 Dec 2026 (Google Antigravity), registered in P5a; P5a PR open, #392, P5b next |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6c waits for the owner's Ticketmaster key after P6b |
 | 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |
 | 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | Merged as #356 on 14 Dec 2026; batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |

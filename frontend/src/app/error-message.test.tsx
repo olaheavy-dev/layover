@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import { expectNoEmDash } from "@/test/copy";
+
 import { ErrorMessage } from "./error-message";
 
 describe("the error page", () => {
@@ -21,6 +23,23 @@ describe("the error page", () => {
     render(<ErrorMessage error={new Error("x")} retry={retry} />);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the error page's way home and its art", () => {
+  it("Back to Layover links home", () => {
+    render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
+    expect(screen.getByRole("link", { name: "Back to Layover" })).toHaveAttribute("href", "/");
+  });
+
+  it("shows the paused-journey art", () => {
+    const { container } = render(<ErrorMessage error={new Error("x")} retry={() => {}} />);
+    expect(
+      screen.getByRole("img", {
+        name: "A vintage amber suitcase resting beside a steaming cup of coffee.",
+      }),
+    ).toHaveAttribute("src", "/illustrations/paused-journey.webp");
+    expectNoEmDash(container);
   });
 });
 
