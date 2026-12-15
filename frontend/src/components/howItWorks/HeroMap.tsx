@@ -39,7 +39,7 @@ export function HeroMap({ trip, children }: { trip: Trip; children: React.ReactN
     <div
       data-map-card
       data-sample-card
-      className="border-border-primary relative flex flex-col-reverse overflow-hidden rounded-[22px] border xl:block xl:min-h-[30rem]"
+      className="border-border-primary relative flex flex-col-reverse overflow-hidden rounded-(--border-radius-feature) border xl:block xl:min-h-[30rem]"
     >
       <SampleChip />
       {/* The wrapper's box is see-through, so it lets clicks through to the map's credit; only the

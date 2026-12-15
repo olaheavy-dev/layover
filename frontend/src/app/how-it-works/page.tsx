@@ -142,7 +142,7 @@ export default async function HowItWorks() {
               {photo ? (
                 <div
                   data-sample-card
-                  className="border-border-primary relative flex min-h-[28rem] flex-col justify-end overflow-hidden rounded-[22px] border sm:min-h-[26rem]"
+                  className="border-border-primary relative flex min-h-[28rem] flex-col justify-end overflow-hidden rounded-(--border-radius-feature) border sm:min-h-[26rem]"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- the photo is one fixed file of the sample trip; next/image would resize it through the image optimiser for no gain. */}
                   <img

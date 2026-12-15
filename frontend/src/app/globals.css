@@ -55,6 +55,7 @@
   --radius-map: var(--border-radius-map);
   --radius-card: var(--border-radius-card);
   --radius-choice: var(--border-radius-choice);
+  --radius-feature: var(--border-radius-feature);
 
   /* The trip layout (chat, panel and map side by side) starts here: 1280px (owner, 29 Nov 2026, #165).
      It is the `trip:` variant. CSS variables cannot be used in media queries, so tokens.css only
