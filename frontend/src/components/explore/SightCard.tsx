@@ -20,6 +20,8 @@ const KINDS: Record<Sight["kind"], string> = {
 // Wikivoyage's text is CC BY-SA 4.0: the licence is named beside it, with a link to the guide page
 // (data-sources.md, Wikivoyage row). A card with no summary shows none: no empty quote.
 export const SUMMARY_LICENCE = "CC BY-SA 4.0";
+// The licence itself, linked beside the text (CC BY-SA 4.0, section 3(a)(1)(C)).
+export const SUMMARY_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 export function SightCard({
   sight,
@@ -47,7 +49,14 @@ export function SightCard({
         <blockquote className="text-text-secondary border-border-primary border-l-2 pl-3 text-sm">
           <p>{sight.summary}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-            <span>{SUMMARY_LICENCE}</span>
+            <a
+              href={SUMMARY_LICENCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-text-link inline-flex min-h-11 items-center underline"
+            >
+              {SUMMARY_LICENCE}
+            </a>
             {guide ? (
               <a
                 href={guide}

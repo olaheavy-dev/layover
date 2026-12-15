@@ -1,6 +1,6 @@
 {
-  "source": "Food Standards Agency, Food hygiene ratings for businesses (The rating scale)",
-  "source_url": "https://www.food.gov.uk/business-guidance/food-hygiene-ratings-for-businesses",
+  "source": "Food Standards Agency, Food Hygiene Rating Scheme (FHRS): guidance for businesses (The rating scale), updated 30 June 2026",
+  "source_url": "https://www.gov.uk/government/publications/food-hygiene-rating-scheme-fhrs-guidance-for-businesses/food-hygiene-rating-scheme-fhrs-guidance-for-businesses",
   "checked": "2026-12-15",
   "note": "Quoted from the FSA's page on the date checked: the words after each rating in its rating scale. FHIS (Scotland) values come from the FSA's ratings API list (https://api.ratings.food.gov.uk/ratings, checked the same day) and are shown as given.",
   "fhrs": {

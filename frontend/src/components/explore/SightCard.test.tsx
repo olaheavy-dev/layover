@@ -24,7 +24,11 @@ describe("SightCard", () => {
   it("names CC BY-SA 4.0 and links to the guide page beside the summary", () => {
     card(sight({ summary: "A hilltop fortress.", summary_source: WIKIVOYAGE }));
     expect(screen.getByText("A hilltop fortress.")).toBeInTheDocument();
-    expect(screen.getByText("CC BY-SA 4.0")).toBeInTheDocument();
+    // CC BY-SA 4.0, section 3(a)(1)(C): the licence's URI or a link to it goes with the text.
+    expect(screen.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by-sa/4.0/",
+    );
     expect(screen.getByRole("link", { name: "Read the guide" })).toHaveAttribute(
       "href",
       WIKIVOYAGE.source_url,
