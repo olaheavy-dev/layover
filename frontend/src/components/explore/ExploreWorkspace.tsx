@@ -12,6 +12,7 @@ import type { MapStatus } from "@/components/map/mapStatus";
 import { useIsWide } from "@/components/map/useIsWide";
 import { Skeleton } from "@/components/widgets/WidgetParts";
 import {
+  DEFAULT_RANGE_DAYS,
   fetchExplore,
   planHref,
   type ExplorePlace,
@@ -112,8 +113,12 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
   const setPhase = useCallback(
     (next: Phase | ((current: Phase) => Phase)) =>
       setAnswer((current) => {
-        const before: Phase = current?.asked === asked ? current.phase : { kind: "loading" };
-        return { asked, phase: typeof next === "function" ? next(before) : next };
+        // An update from a function (a section's Try again) belongs to the answer it was asked
+        // for: once the address has moved on, it is dropped, so it can't replace the new answer.
+        if (typeof next === "function") {
+          return current?.asked === asked ? { asked, phase: next(current.phase) } : current;
+        }
+        return { asked, phase: next };
       }),
     [asked],
   );
@@ -282,7 +287,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
             href={`/explore/${slug}`}
             className={`${PILL} border-border-control text-text-primary self-start border`}
           >
-            Use the next 30 days
+            Use the next {DEFAULT_RANGE_DAYS} days
           </Link>
         </div>
       ) : null}

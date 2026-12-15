@@ -158,6 +158,35 @@ describe("/explore/{place}", () => {
     );
   });
 
+  it("a Try again that ends after the dates change leaves the new answer in place", async () => {
+    const base = result();
+    const failed = {
+      ...base,
+      dining: { ...base.dining, state: "error" as const, venues: [], sources: [UNAVAILABLE] },
+    };
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify(failed), { status: 200 }));
+    const view = await open("lisbon");
+    const banner = await screen.findByRole("alert");
+    // The retry hangs until the dates have changed and their answer has arrived.
+    let finish: (response: Response) => void = () => {};
+    spy.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    fireEvent.click(within(banner).getByRole("button", { name: "Try again" }));
+    spy.mockResolvedValue(new Response(JSON.stringify(base), { status: 200 }));
+    const page = await ExplorePlace({
+      params: Promise.resolve({ place: "lisbon" }),
+      searchParams: Promise.resolve({ from: "2027-05-20", to: "2027-06-01" }),
+    });
+    view.rerender(<Boundary>{page}</Boundary>);
+    await screen.findByRole("heading", { level: 3, name: "Sample Taberna" });
+    finish(new Response(JSON.stringify(failed), { status: 200 }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByText("Loading the places")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Sample Taberna" })).toBeInTheDocument();
+  });
+
   it("Try again on one failed section asks again and keeps the other", async () => {
     const base = result();
     const failed = {

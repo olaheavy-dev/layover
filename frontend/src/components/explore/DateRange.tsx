@@ -4,7 +4,7 @@ import { Calendar } from "lucide-react";
 import { useId, useState } from "react";
 
 import { shortDate } from "@/components/widgets/format";
-import { defaultRange, rangeProblem } from "@/lib/explore";
+import { DEFAULT_RANGE_DAYS, defaultRange, rangeProblem } from "@/lib/explore";
 
 // The dates Explore looks at. The dates live in the page's URL (`?from=&to=`), so a link from a trip
 // carries its dates. With none, the summary says "Next 30 days" (owner's answer to Q5) and the form
@@ -31,7 +31,7 @@ export function DateRange({
 
   const first = from ? shortDate(from) : null;
   const last = to ? shortDate(to) : null;
-  const summary = first && last ? `${first} to ${last}` : "Next 30 days";
+  const summary = first && last ? `${first} to ${last}` : `Next ${DEFAULT_RANGE_DAYS} days`;
 
   return (
     <div className="flex flex-col gap-2">
