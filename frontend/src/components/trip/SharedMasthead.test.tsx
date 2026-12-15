@@ -140,6 +140,13 @@ describe("SharedMasthead", () => {
     expect(screen.queryByText(/^Photo:/)).not.toBeInTheDocument();
   });
 
+  it("a title band with no photo sits at the top of its row, not at the foot of the map's height", async () => {
+    await open((trip) => ({ ...trip, is_sample: false }));
+    const band = screen.getByRole("heading", { level: 1 }).parentElement!;
+    expect(band).toHaveClass("self-start");
+    expect(band).not.toHaveClass("justify-end");
+  });
+
   it("a real trip never shows the photo, even if its intro carries one", async () => {
     expect(intro(await getSampleTrip())).toBeTruthy();
     await open((trip) => ({ ...trip, is_sample: false }));
@@ -157,7 +164,7 @@ describe("SharedMasthead", () => {
     act(() => map.emit("load"));
     await waitFor(() =>
       expect(document.querySelector("[data-map-caption]")?.textContent).toBe(
-        "Order of stops, not a walking route",
+        "Arc is a symbol, not the flight path · Order of stops, not a walking route",
       ),
     );
     expect(screen.getByRole("link", { name: "Explore Lisbon" })).toHaveAttribute(

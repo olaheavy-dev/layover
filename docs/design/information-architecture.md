@@ -83,16 +83,17 @@ The order of the key facts is the agent's call. Cost and fares come first becaus
 
 ### Shared trip (`/s/{share_id}`)
 
-1. A header: the trip name, "Shared trip, as of" a date, and a line saying that fares and advice can change.
-2. The map as a banner at the top, then the same canvas sections as the working trip, read only, with no chat and no input. The widgets keep their card look **(agent's call)**.
-3. Each fare and advice date stays as it was when the trip was shared, with its "as of" date.
-4. A "Plan your own trip" link to `/`.
+1. A frameless header: the Layover logo and a badge "Shared trip, as of {date}" (just "Shared trip" when the copy has no date), How it works, and the page's one "Plan your own trip" link to `/`. There is no second one in the body.
+2. A masthead: the trip's name as the page's one heading over the place's photo (the sample trip only, until the photo source is chosen; a real shared trip shows the title band with no empty frame), with the place line and its source label, and beside it a fixed map of the hotel and Day 1's stops, with the home airport arc, an "Explore {place}" link to `/explore` and the map's credit.
+3. A frozen notice ("This is a copy of a trip, frozen on {date}. Fares and advice can change after that date, so check each source before you plan around it.") with the brief's chips.
+4. A sticky section index (the place, Stay, Days, Compare; no Brief entry, because the brief is in the notice) and the dossier: from 1024 px two columns, the place's key facts on the left and the stay, the days and the compared places on the right. It is read only, with no chat and no input, and no Booking.
+5. Each fare and advice date stays as it was when the trip was shared, with its "as of" date.
 
-Page 3 redesign (batch G, #313): the header holds the one "Plan your own trip" and the "Shared trip, as of" badge; the masthead is the photo (sample trip only) with the trip name and a fixed map of the hotel and Day 1; the frozen notice carries the brief's chips; the sticky index lists the place, Stay, Days and Compare (owner's answer to S1). See [the review](reviews/shared-trip/review.md).
+Page 3 design: [the review](reviews/shared-trip/review.md); owner's answers S1 (index order) and C1 (keep the shipped sentences), 14 Dec 2026.
 
 Budget and travellers on a shared trip: the "Share trip" step has a tick box "Include my budget and who's travelling", off by default. Without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
 
-The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling.
+The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling. On Page 3 the banner map draws the arc but is framed on the city, the hotel and Day 1's stops, so the arc's far end is off the edge (owner, 15 Dec 2026: "Arc, framed on the city (Recommended)").
 
 ### How Layover works (`/how-it-works`)
 
@@ -189,8 +190,8 @@ The owner chose "Yes, one page (Recommended)":
 
 | Component | Used on | Differences |
 |---|---|---|
-| Top bar | Every screen | The shared trip has no "Share trip". "How it works" has no trip name |
-| Canvas, the map and its section index | Working trip, shared trip | Shared: read only, with no Edit, Choose or Add actions; the map is a banner at the top, with the home airport arc and the hotel pin as in the traveller's own view |
+| Top bar | How it works and the not-found page | No trip name and no "Share trip". The working trip has its own header, and the shared trip its own frameless header (Page 3) |
+| Canvas, the map and its section index | Working trip, shared trip | Shared: read only, with no Edit, Choose or Add actions; the map is a fixed banner in the masthead, with the home airport arc and the hotel pin (named on the map), framed on the city |
 | Rows | The trip panel (one-figure facts) | The chat's compact cards and the shared trip page keep their card look. The cost estimate keeps its source labels on its breakdown lines |
 | Widgets | Chat (inline or compact), the trip panel, shared trip | In the panel, rich widgets keep their structure without the card frame. Below 1280 px, a widget that is also on the canvas shows in the chat as a compact card that opens it in the Trip tab. A widget that lives only in the chat (a side answer not added to the trip, or `web_results`) shows in full inline, so that it stays readable without the canvas |
 | Source and age label | Every widget | The shared trip adds "as of" with the share date |

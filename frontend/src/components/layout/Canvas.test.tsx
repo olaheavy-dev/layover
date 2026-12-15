@@ -70,6 +70,65 @@ describe("Canvas", () => {
     }
   });
 
+  it("a leading section beside the others stays current while it crosses the line", () => {
+    // The shared trip at 1024 px and wider: the place is the left column, Stay and Days the right
+    // one. Both cross the reading line together while the reader is in the left column.
+    type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
+    let notify: Callback = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: Callback) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const rect = (left: number, right: number) => ({ left, right }) as DOMRectReadOnly;
+    try {
+      render(
+        <Canvas
+          sections={["place", "stay", "days"]}
+          order={["place", "stay", "days"]}
+          leading="place"
+        >
+          <section id="place">Place content</section>
+          <section id="stay">Stay content</section>
+          <section id="days">Days content</section>
+        </Canvas>,
+      );
+      const target = (id: string) => document.getElementById(id) as Element;
+      const current = () =>
+        screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current"));
+      // Place (left, 0 to 560) and Stay (right, 576 to 1136) cross together: Place stays current.
+      act(() =>
+        notify([
+          { target: target("place"), isIntersecting: true, boundingClientRect: rect(0, 560) },
+          { target: target("stay"), isIntersecting: true, boundingClientRect: rect(576, 1136) },
+        ]),
+      );
+      expect(current().map((l) => l.textContent)).toEqual(["Place"]);
+      // Place has scrolled past: the right column's Stay is current.
+      act(() =>
+        notify([
+          { target: target("place"), isIntersecting: false, boundingClientRect: rect(0, 560) },
+        ]),
+      );
+      expect(current().map((l) => l.textContent)).toEqual(["Stay"]);
+      // One column (a phone): the sections are stacked, so the later one still wins over Place.
+      act(() =>
+        notify([
+          { target: target("place"), isIntersecting: true, boundingClientRect: rect(0, 358) },
+          { target: target("days"), isIntersecting: true, boundingClientRect: rect(0, 358) },
+        ]),
+      );
+      expect(current().map((l) => l.textContent)).toEqual(["Days"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("an explicit current section wins over the scroll position", () => {
     render(
       <Canvas sections={["brief", "compare"]} current="compare">

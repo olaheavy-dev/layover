@@ -41,8 +41,8 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
   return (
     <div className={`grid gap-4 py-2 ${hasMap ? "md:grid-cols-[3fr_2fr]" : ""}`}>
       <div
-        className={`relative flex flex-col justify-end gap-1 overflow-hidden rounded-2xl ${
-          photo ? "min-h-72 p-5 md:min-h-96" : "gap-2"
+        className={`relative flex flex-col gap-1 overflow-hidden rounded-2xl ${
+          photo ? "min-h-72 justify-end p-5 md:min-h-96" : "gap-2 self-start py-2"
         }`}
       >
         {photo ? (
@@ -91,8 +91,14 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
         {hasMap ? null : <div className="relative pt-1">{explore}</div>}
       </div>
       {hasMap ? (
-        <div className="border-border-primary relative min-h-72 overflow-hidden rounded-2xl border md:min-h-96">
-          <TripMap trip={trip} padding={{}} variant="banner" className="absolute inset-0" />
+        <div
+          data-map-card
+          className="border-border-primary relative min-h-72 overflow-hidden rounded-2xl border md:min-h-96"
+        >
+          {/* TripMap's own root is `relative`, so the box that fills the card is this wrapper. */}
+          <div className="absolute inset-0">
+            <TripMap trip={trip} padding={{}} variant="banner" className="size-full" />
+          </div>
           <div className="absolute top-3 right-3 z-10">{explore}</div>
         </div>
       ) : null}

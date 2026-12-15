@@ -25,7 +25,11 @@ test.describe("the sample trip", () => {
   });
 
   for (const path of ["/trip/sample-lisbon", "/s/sample-lisbon"]) {
-    test(`${path} marks the section in view in the index`, async ({ page }) => {
+    test(`${path} marks the section in view in the index`, async ({ page, isMobile }) => {
+      // The shared trip is one column below 1024 px; from there its place stays current while it
+      // crosses the line, beside Stay and Days (Page 3 review), so this journey runs in one column.
+      if (path.startsWith("/s/") && !isMobile)
+        await page.setViewportSize({ width: 900, height: 720 });
       await page.goto(path);
       const index = page.getByRole("navigation", { name: "Sections of the trip" });
       const current = index.locator('a[aria-current="true"]');
@@ -85,22 +89,14 @@ test.describe("the sample trip", () => {
       await page.setViewportSize({ width: 1920, height: 560 });
       await page.goto(path);
       const index = page.getByRole("navigation", { name: "Sections of the trip" });
-      // Scroll a section's top to just under the sticky index, as a reader would. The shared
-      // trip's place and Stay sit side by side from 1024 px, on the same line, so it scrolls to
-      // Days, which is alone on the line (Page 3 review).
-      const shared = path.startsWith("/s/");
-      await page.evaluate(
-        (id) => {
-          const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
-          const target = document.getElementById(id) as HTMLElement;
-          canvas.scrollTop +=
-            target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 50;
-        },
-        shared ? "days" : "place",
-      );
-      await expect(index.locator('a[aria-current="true"]')).toHaveText(
-        shared ? "Days" : /Lisbon|Place/,
-      );
+      // Scroll the "place" section's top to just under the sticky index, as a reader would.
+      await page.evaluate(() => {
+        const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
+        const target = document.getElementById("place") as HTMLElement;
+        canvas.scrollTop +=
+          target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 50;
+      });
+      await expect(index.locator('a[aria-current="true"]')).toHaveText(/Lisbon|Place/);
     });
   }
 

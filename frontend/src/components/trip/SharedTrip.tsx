@@ -65,6 +65,7 @@ export function SharedTrip({ trip, asOf: given }: { trip: Trip; asOf?: Date | st
         <Canvas
           sections={sections}
           order={SHARED_ORDER}
+          leading="place"
           place={trip.chosen_place ?? undefined}
           contained
           top={

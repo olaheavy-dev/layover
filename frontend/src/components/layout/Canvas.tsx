@@ -42,6 +42,7 @@ export function Canvas({
   place,
   current,
   order = ORDER,
+  leading,
   top,
   contained = false,
   children,
@@ -51,6 +52,9 @@ export function Canvas({
   current?: SectionId;
   // The index's order, when the page lists the sections in its own order (the shared trip).
   order?: SectionId[];
+  // A section that is the left column of a two-column layout. While it crosses the reading line it
+  // stays current, though the right column's sections cross it too (they are beside it, not after it).
+  leading?: SectionId;
   // What scrolls above the sticky index (the shared trip's masthead).
   top?: React.ReactNode;
   // The shared trip's centred container, in place of the panel's padding.
@@ -78,16 +82,24 @@ export function Canvas({
       observer?.disconnect();
       height = root.clientHeight;
       const onLine = new Set<SectionId>();
+      const rects = new Map<SectionId, { left: number; right: number }>();
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
             const id = ids.find((candidate) => candidate === entry.target.id);
             if (!id) continue;
+            if (entry.boundingClientRect) rects.set(id, entry.boundingClientRect);
             if (entry.isIntersecting) onLine.add(id);
             else onLine.delete(id);
           }
           // Both on the line at once: the later section is the one the traveller has scrolled to.
-          const latest = ids.filter((id) => onLine.has(id)).at(-1);
+          let latest = ids.filter((id) => onLine.has(id)).at(-1);
+          // Unless it is beside the leading section, which then stays current while it is on the line.
+          const lead = leading ? rects.get(leading) : undefined;
+          const beside = latest ? rects.get(latest) : undefined;
+          if (leading && latest && latest !== leading && onLine.has(leading) && lead && beside) {
+            if (beside.left >= lead.right - 1) latest = leading;
+          }
           if (latest) setSeen(latest);
         },
         { root, rootMargin: readingBand(height) },
@@ -109,7 +121,7 @@ export function Canvas({
       resize?.disconnect();
       observer?.disconnect();
     };
-  }, [key]);
+  }, [key, leading]);
 
   useEffect(() => {
     const root = scroller.current;

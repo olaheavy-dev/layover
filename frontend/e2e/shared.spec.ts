@@ -82,12 +82,40 @@ test.describe("the shared trip", () => {
     const map = page.locator("[data-credit-at]");
     await expect(map.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
     await expect(map.locator("[data-map-caption]")).toHaveText(
-      "Order of stops, not a walking route",
+      "Arc is a symbol, not the flight path · Order of stops, not a walking route",
     );
     await expect(page.getByRole("link", { name: "Explore Lisbon" })).toHaveAttribute(
       "href",
       "/explore",
     );
+  });
+
+  test("the banner map has a real height and holds its caption and credit", async ({ page }) => {
+    // toBeVisible misses a box clipped by an ancestor's overflow, so the boxes are measured.
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SHARED);
+      const map = page.locator("[data-credit-at]");
+      await expect(map.locator("[data-map-caption]")).toBeVisible();
+      const boxes = await page.evaluate(() => {
+        const map = document.querySelector("[data-credit-at]") as HTMLElement;
+        const card = map.closest("[data-map-card]") as HTMLElement;
+        const box = (el: Element | null) => el?.getBoundingClientRect().toJSON();
+        return {
+          map: box(map),
+          card: box(card),
+          caption: box(map.querySelector("[data-map-caption]")),
+          credit: box(map.querySelector(".maplibregl-ctrl-attrib")),
+        };
+      });
+      expect(boxes.map!.height, `map height at ${width}`).toBeGreaterThanOrEqual(200);
+      for (const part of [boxes.caption!, boxes.credit!]) {
+        expect(part.top).toBeGreaterThanOrEqual(boxes.card!.top);
+        expect(part.bottom).toBeLessThanOrEqual(boxes.card!.bottom);
+        expect(part.left).toBeGreaterThanOrEqual(boxes.card!.left);
+        expect(part.right).toBeLessThanOrEqual(boxes.card!.right);
+      }
+    }
   });
 
   test("a failed map keeps the lists and the credit", async ({ page }) => {

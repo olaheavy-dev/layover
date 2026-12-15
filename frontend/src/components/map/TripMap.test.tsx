@@ -487,7 +487,7 @@ describe("TripMap marks", () => {
     expect(plain.controls).toHaveLength(0);
   });
 
-  it("the banner variant is a fixed map of the hotel and Day 1, with no arcs or compared places", async () => {
+  it("the banner variant is a fixed map framed on the hotel and Day 1, with the chosen flight arc and no compared places", async () => {
     // Source: schemas/samples/trip/sample-lisbon.json: the hotel (38.71177, -9.12838) and Day 1's
     // two pinned stops (38.71389, -9.13333) and (38.71169, -9.13021).
     render(<TripMap trip={marked()} padding={{}} variant="banner" />);
@@ -498,8 +498,9 @@ describe("TripMap marks", () => {
       [number, number],
       [number, number],
     ];
-    // Every one of the three positions is inside the fitted box, and the Lisbon centre pin is not
-    // asked for: the box is the three places with room round them, no wider.
+    // Every one of the three positions is inside the fitted box, and the Lisbon centre pin and the
+    // arc's ends are not asked for: the box is the three places with room round them, no wider
+    // (owner's answer, 15 Dec 2026: "Arc, framed on the city").
     for (const [lon, lat] of [
       [-9.12838, 38.71177],
       [-9.13333, 38.71389],
@@ -512,17 +513,24 @@ describe("TripMap marks", () => {
     }
     expect(west).toBeGreaterThan(-9.14);
     expect(east).toBeLessThan(-9.12);
+    // Lisbon airport (38.7813, -9.1359) is the arc's far end: outside the box.
+    expect(north).toBeLessThan(38.72);
     act(() => map.emit("load"));
     await waitFor(() => expect(marks("stop")).toHaveLength(2));
-    expect(map.sources.has("layover-arcs")).toBe(false);
+    // Only the chosen arc is drawn (the compared places' faint arcs are not), and no plane flies.
+    const features = (
+      map.sources.get("layover-arcs") as { data: { features: { properties: { style: string } }[] } }
+    ).data.features;
+    expect(features.map((f) => f.properties.style)).toEqual(["solid"]);
     expect(marks("compare")).toHaveLength(0);
     expect(marks("plane")).toHaveLength(0);
     expect(document.querySelector("[data-map-caption]")?.textContent).toBe(
-      "Order of stops, not a walking route",
+      "Arc is a symbol, not the flight path · Order of stops, not a walking route",
     );
-    expect(
-      FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "hotel"),
-    ).toHaveLength(1);
+    // The hotel pin carries its name, as the render does (the panel's map leaves its pins bare).
+    const hotels = FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "hotel");
+    expect(hotels).toHaveLength(1);
+    expect(hotels[0]!.options.element.textContent).toBe("Sample Hotel Alfama");
     expect(
       FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "centre"),
     ).toHaveLength(0);
