@@ -10,8 +10,8 @@ type Source = { name: string; href: string; gives: string; terms: string };
 // Docs: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details
 export function SourcesDrawer({ sources }: { sources: readonly Source[] }) {
   return (
-    <details className="group">
-      <summary className="border-border-primary bg-bg-tertiary text-text-primary hover:bg-bg-secondary inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border px-5 text-sm font-medium transition-colors duration-(--duration-fast) ease-(--easing-studio) motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
+    <details data-sources-drawer className="group">
+      <summary className="border-border-primary bg-bg-tertiary text-text-primary hover:bg-bg-secondary flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-full border px-5 text-sm font-medium transition-colors duration-(--duration-fast) ease-(--easing-studio) motion-reduce:transition-none lg:ml-auto [&::-webkit-details-marker]:hidden">
         See all {sources.length} data sources &amp; licences
         <ChevronDown
           className="size-4 transition-transform duration-(--duration-fast) group-open:rotate-180 motion-reduce:transition-none"

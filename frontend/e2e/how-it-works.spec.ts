@@ -37,7 +37,7 @@ test.describe("how it works", () => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       // Closed, then open: the drawer's links are only on the page once it is open.
       for (const open of [false, true]) {
-        if (open) await page.locator("details > summary").click();
+        if (open) await page.locator("[data-sources-drawer] > summary").click();
         const small = await page.evaluate(() => {
           const visible = (el: Element) => {
             const box = el.getBoundingClientRect();

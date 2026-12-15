@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 
+import { HeroMap } from "@/components/howItWorks/HeroMap";
 import { ComparisonStrip } from "@/components/howItWorks/ComparisonStrip";
 import { PromisePills } from "@/components/howItWorks/PromisePills";
 import { SampleLedger } from "@/components/howItWorks/SampleLedger";
@@ -12,7 +13,6 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { dayRoutes, shownRoute } from "@/components/map/marks/routes";
 import { pinsOf } from "@/components/map/pins";
-import { TripMap } from "@/components/map/TripMap";
 import { NotKnownValue } from "@/components/widgets/NotKnown";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
@@ -105,22 +105,9 @@ export default async function HowItWorks() {
                 </ul>
               </div>
               {hasMap && trip ? (
-                <div
-                  data-map-card
-                  className="border-border-primary relative flex min-h-[34rem] flex-col justify-end overflow-hidden rounded-[22px] border lg:min-h-[30rem]"
-                >
-                  <div className="absolute inset-0">
-                    <TripMap
-                      trip={trip}
-                      padding={{ top: 16, bottom: 56 }}
-                      variant="banner"
-                      className="size-full"
-                    />
-                  </div>
-                  <div className="relative z-10 p-4 pb-16">
-                    <SampleLedger trip={trip} />
-                  </div>
-                </div>
+                <HeroMap trip={trip}>
+                  <SampleLedger trip={trip} />
+                </HeroMap>
               ) : (
                 <SampleLedger trip={trip} />
               )}
@@ -145,7 +132,7 @@ export default async function HowItWorks() {
                 <div className="relative z-10 flex flex-col gap-2 p-4">
                   <ComparisonStrip trip={trip} />
                   {photo ? (
-                    <p className="text-text-on-photo self-end rounded-full bg-black/55 px-3 text-xs">
+                    <p className="text-text-on-photo self-end rounded-full bg-[color-mix(in_srgb,var(--color-scrim)_75%,transparent)] px-3 text-xs">
                       Photo:{" "}
                       <a
                         href={photo.credit_url}
@@ -202,12 +189,8 @@ export default async function HowItWorks() {
               <h2 id="promises-title" className={EYEBROW}>
                 Six promises · {sourceCount} licensed sources (checked {SOURCES_CHECKED})
               </h2>
-              <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-start">
-                <PromisePills promises={PROMISES} />
-                <div className="w-full lg:w-auto lg:shrink-0">
-                  <SourcesDrawer sources={SOURCES} />
-                </div>
-              </div>
+              <PromisePills promises={PROMISES} />
+              <SourcesDrawer sources={SOURCES} />
             </section>
 
             <hr className="border-border-primary" />

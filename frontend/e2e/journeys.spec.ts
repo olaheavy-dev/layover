@@ -250,7 +250,7 @@ test("/how-it-works shows the two rows, the promises, the drawer and no results"
   await expect(
     page.getByRole("list", { name: "The six promises" }).getByRole("listitem"),
   ).toHaveCount(6);
-  const drawer = page.locator("details");
+  const drawer = page.locator("[data-sources-drawer]");
   await expect(drawer).not.toHaveAttribute("open", "");
   await drawer.locator("summary").click();
   await expect(drawer.getByRole("heading", { level: 3 }).first()).toBeVisible();

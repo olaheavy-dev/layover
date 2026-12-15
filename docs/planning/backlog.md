@@ -43,7 +43,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it; PR 3 (`feat/page1-near-me-privacy`) PR open, #384 |
-| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
+| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G; P4 built on `feat/p4-how-it-works` (PR to open, closes it) |
 | 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; the owner named the illustrations' tool on 15 Dec 2026 (Google Antigravity), registered in P5a |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6c waits for the owner's Ticketmaster key after P6b |
 | 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |

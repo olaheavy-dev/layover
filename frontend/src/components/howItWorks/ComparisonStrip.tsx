@@ -39,7 +39,7 @@ export function ComparisonStrip({ trip }: { trip: Trip | null }) {
                     <span>Stay</span> <NotKnownValue />
                   </p>
                 )}
-                <div className="flex flex-col text-xs">
+                <div className="flex flex-col text-xs [&>span]:flex-wrap">
                   {card.known_costs?.source ? (
                     <SourceLabel label={card.known_costs.source} />
                   ) : (
