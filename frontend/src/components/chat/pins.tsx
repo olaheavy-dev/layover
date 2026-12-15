@@ -48,18 +48,21 @@ export function PinsProvider({
     async (seq: number, index: number, widget: ChatWidget) => {
       const pins = await pinWidget(tripId, { message_seq: seq, widget_index: index }, send);
       if (!pins) return false;
-      // The trip's own list decides what is pinned: keep each card it names, with the widget the
-      // page already holds for it.
-      setCards((current) =>
-        pins.flatMap((p) => {
-          const known = current.find(
-            (card) => card.message_seq === p.message_seq && card.widget_index === p.widget_index,
+      // Pins are never removed, so merge: keep every card already held, add this press's card if
+      // missing, and order by the trip's list. An answer that arrives late (or lists fewer pins
+      // than another press already showed) never drops a card.
+      setCards((current) => {
+        const held = current.some((c) => c.message_seq === seq && c.widget_index === index)
+          ? current
+          : [...current, { message_seq: seq, widget_index: index, widget }];
+        const rank = (card: PinnedCard) =>
+          pins.findIndex(
+            (p) => p.message_seq === card.message_seq && p.widget_index === card.widget_index,
           );
-          if (known) return [known];
-          const added = p.message_seq === seq && p.widget_index === index;
-          return added ? [{ message_seq: seq, widget_index: index, widget }] : [];
-        }),
-      );
+        // Cards the answer does not list yet keep their place at the end, in the order held.
+        const order = (card: PinnedCard) => (rank(card) === -1 ? pins.length : rank(card));
+        return [...held].sort((a, b) => order(a) - order(b));
+      });
       return true;
     },
     [tripId, send],

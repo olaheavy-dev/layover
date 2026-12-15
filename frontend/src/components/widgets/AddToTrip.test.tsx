@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { PinsProvider } from "@/components/chat/pins";
+import { PinsProvider, usePins } from "@/components/chat/pins";
 import type { ChatWidget } from "@/lib/chat/client";
 
 import { AddToTrip } from "./AddToTrip";
@@ -221,5 +221,42 @@ describe("AddToTrip", () => {
     expect(view).toHaveClass("min-h-11", "min-w-11");
     fireEvent.click(view);
     expect(onView).toHaveBeenCalledWith(2, 0);
+  });
+
+  it("two quick pins keep both cards whatever order the answers arrive in", async () => {
+    const releases: ((body: unknown) => void)[] = [];
+    const send = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      () =>
+        new Promise<Response>((resolve) => {
+          releases.push((body) => resolve(new Response(JSON.stringify(body), { status: 200 })));
+        }),
+    );
+    const widget = await sampleOf("daylight", "filled");
+    function Held() {
+      const pins = usePins();
+      return <p data-testid="held">{pins?.cards.map((c) => c.widget_index).join(",")}</p>;
+    }
+    render(
+      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
+        <AddToTrip seq={2} index={0} widget={widget} />
+        <AddToTrip seq={2} index={1} widget={widget} />
+        <Held />
+      </PinsProvider>,
+    );
+    const [first, second] = screen.getAllByRole("button", { name: "Add to trip" });
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    const pin = (widget_index: number) => ({ ...PIN, widget_index });
+    // The second press's answer (both pins) arrives first, then the first press's (one pin).
+    await act(async () => releases[1]!([pin(0), pin(1)]));
+    await act(async () => releases[0]!([pin(0)]));
+    expect(screen.getByTestId("held")).toHaveTextContent("0,1");
+  });
+
+  it("offers nothing on a travel advice card (its place is a country)", async () => {
+    // Left out on purpose until #369 records a place: whether a country-level card is about the
+    // place is the owner's to say. Source: schemas/samples/widgets/advice_card (place "Portugal").
+    renderButton(await sampleOf("advice_card", "filled"), undefined, undefined, "Portugal");
+    expect(screen.queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
   });
 });

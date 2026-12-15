@@ -433,12 +433,19 @@ describe("Workspace: Add to trip", () => {
 
   it("a card added from the chat shows in the panel at once, and View focuses it", async () => {
     stubWide(true);
-    const pin = { message_seq: 2, widget_index: 0, kind: "daylight", pinned_at: "2026-12-15T09:00:00Z" };
+    const pin = {
+      message_seq: 2,
+      widget_index: 0,
+      kind: "daylight",
+      pinned_at: "2026-12-15T09:00:00Z",
+    };
     const send = vi.fn(async () => new Response(JSON.stringify([pin]), { status: 200 }));
     vi.stubGlobal("fetch", send);
     renderPinned("Lisbon", []);
     const panel = screen.getByRole("region", { name: "Your trip" });
-    expect(within(panel).queryByRole("heading", { name: "Added from the chat" })).not.toBeInTheDocument();
+    expect(
+      within(panel).queryByRole("heading", { name: "Added from the chat" }),
+    ).not.toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
     });

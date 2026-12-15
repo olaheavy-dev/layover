@@ -23,6 +23,9 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 // section lists), once filled, that name the trip's chosen place. Web results never (decision
 // 0017), nor choices, a brief or a booking. With no chosen place, nothing is offered.
 export function canAddToTrip(widget: ChatWidget, place: string | undefined): boolean {
+  // Travel advice is about a country (its `place` is "Portugal"), not the place: left out until
+  // #369 records a place and the owner says whether a country-level card counts.
+  if (widget.kind === "advice_card") return false;
   if (!place || widget.state !== "filled" || !PLACE_ORDER.includes(widget.kind)) return false;
   const about = cardPlace(widget);
   return about !== null && same(about, place);
