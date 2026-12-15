@@ -1,40 +1,79 @@
 import { TraceRow } from "@/components/chat/TraceRow";
 import { ComparisonTable } from "@/components/widgets/ComparisonTable";
-import { FactRow, RowSources } from "@/components/widgets/FactRow";
+import { Widget } from "@/components/widgets/Widget";
+import type { SampleWidget } from "@/lib/samples";
 import type { components } from "@/lib/api/schema";
 
 type Table = components["schemas"]["ComparisonTable"];
 type Label = components["schemas"]["SourceLabel"];
 
+// The widgets that draw a row of the trip panel with a loading state of its own.
+const ROW_KINDS = [
+  "cost_estimate",
+  "money",
+  "daylight",
+  "sea_conditions",
+  "advice_card",
+  "climate_chart",
+] as const;
+
+// A widget's row from the shared samples, loading and then filled: the real data, so no figure is
+// typed here.
+function RowPair({ kind, name, samples }: { kind: string; name: string; samples: SampleWidget[] }) {
+  const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
+  const loading = pick("loading");
+  const filled = pick("filled");
+  if (!loading || !filled) return null;
+  return (
+    <>
+      <ul data-specimen={`${name}-loading`}>
+        <Widget widget={loading} variant="row" />
+      </ul>
+      <ul data-specimen={`${name}-filled`}>
+        <Widget widget={filled} variant="row" />
+      </ul>
+    </>
+  );
+}
+
 // Each specimen is a loading placeholder and the filled content that replaces it, side by side, so
 // a browser test can measure that the height does not change (#324, e2e/loading.spec.ts). The
 // figures are the sample's, never real fares.
-export function LoadingSpecimens({ comparison, source }: { comparison: Table; source: Label }) {
-  const first = comparison.cards?.[0];
+export function LoadingSpecimens({
+  comparison,
+  source,
+  samples,
+}: {
+  comparison: Table;
+  source: Label;
+  samples: SampleWidget[];
+}) {
   const table = (state: "loading" | "ready"): Table => ({
     ...comparison,
     state: "filled",
     chosen_place: null,
-    cards: first ? [{ ...first, card_state: state === "loading" ? "loading" : "ready" }] : [],
+    // Every place of the sample, so the specimen has the sample's partial card too (one with
+    // missing costs is shorter than the others, and the row of cards stretches to the tallest).
+    cards: (comparison.cards ?? []).map((card) => ({
+      ...card,
+      card_state: state === "loading" ? "loading" : "ready",
+    })),
   });
   const trace = [{ name: "Travelpayouts", label: source }];
   return (
     <>
-      <Specimen name="fact row" title="fact row · loading, then filled">
-        <ul data-specimen="fact-row-loading">
-          <FactRow label="Flights" loading figure={null} source={null} />
-        </ul>
-        <ul data-specimen="fact-row-filled">
-          <FactRow
-            label="Flights"
-            detail="return, per person"
-            figure="£96"
-            source={<RowSources labels={[source]} />}
-            more={<p>The fare in full.</p>}
-          />
-        </ul>
+      <Specimen name="fact row" title="fact row · loading, then filled (flights)">
+        <RowPair kind="fare_card" name="fact-row" samples={samples} />
       </Specimen>
-      <Specimen name="compared-place card" title="compared-place card · loading, then filled">
+      {ROW_KINDS.map((kind) => (
+        <Specimen key={kind} name={`${kind} row`} title={`${kind} row · loading, then filled`}>
+          <RowPair kind={kind} name={`row-${kind}`} samples={samples} />
+        </Specimen>
+      ))}
+      <Specimen
+        name="compared-place card"
+        title="compared-place cards · all loading, then all filled"
+      >
         <div data-specimen="card-loading">
           <ComparisonTable widget={table("loading")} />
         </div>

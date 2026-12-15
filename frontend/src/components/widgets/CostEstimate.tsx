@@ -271,7 +271,26 @@ function CostRow({ widget }: { widget: Cost }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <CostEstimate widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label="Cost estimate" loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label="Cost estimate"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: [
+            "estimate of the known costs, partial: local transport and activities are not known",
+          ],
+          figure: "about £780",
+          sources: [
+            ["Cached, 3 days old", "Travelpayouts"],
+            ["Cached, 4 days old", "Wikivoyage, Lisbon"],
+          ],
+          extra:
+            "About £20 under your £800 budget on the known costs. The costs that are not known could take it over.",
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

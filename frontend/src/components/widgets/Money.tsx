@@ -130,7 +130,27 @@ function MoneyRow({ widget }: { widget: MoneyWidget }) {
       </span>
     ) : null;
   if (widget.state === "loading") {
-    return <FactRow label="Money" loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label="Money"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: [
+            "European Central Bank rate for 18 Nov 2026",
+            {
+              group: [
+                "Portugal uses the euro",
+                { source: ["Cached, downloaded 13 Dec 2026", "Wikidata", "link"] },
+              ],
+            },
+          ],
+          figure: "£1 = €1.15",
+          sources: [["Live", "Frankfurter"]],
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

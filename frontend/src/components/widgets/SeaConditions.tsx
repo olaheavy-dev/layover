@@ -58,7 +58,19 @@ function SeaRow({ widget }: { widget: Sea }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <SeaConditions widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label="Sea temperature" loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label="Sea temperature"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: ["the sea off Lisbon in May"],
+          figure: "17°C",
+          sources: [["Live", "Open-Meteo Marine"]],
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

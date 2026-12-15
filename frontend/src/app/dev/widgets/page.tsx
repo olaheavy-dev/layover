@@ -52,7 +52,7 @@ export default async function WidgetGallery() {
         </Kind>
         {comparison && source ? (
           <Kind name="loading">
-            <LoadingSpecimens comparison={comparison} source={source} />
+            <LoadingSpecimens comparison={comparison} source={source} samples={samples} />
           </Kind>
         ) : null}
         <Kind name="recovery">

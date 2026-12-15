@@ -37,6 +37,66 @@ export function RowSources({ labels }: { labels: Label[] }) {
   );
 }
 
+// One line of a loading row's detail: plain text, a small line, a row of texts side by side, or a
+// source label.
+export type LoadingLine =
+  | string
+  | { small: string }
+  | { row: string[] }
+  | { source: [status: string, name: string, link?: "link"] }
+  | { group: LoadingLine[] };
+
+export type LoadingShape = {
+  detail?: LoadingLine[];
+  figure?: string;
+  // A small line under the source labels (the advice row's "Layover’s copy").
+  sourceNote?: string;
+  sources?: [status: string, name: string, link?: "link"][];
+  // Lines of the paragraph under the row (the `extra`), and a 44 px link under it when true.
+  extra?: string;
+  link?: boolean;
+};
+
+function LoadingDetailLine({ line }: { line: LoadingLine }) {
+  if (typeof line === "string") {
+    return (
+      <div>
+        <TextBar>{line}</TextBar>
+      </div>
+    );
+  }
+  if ("small" in line) {
+    return (
+      <div className="text-xs">
+        <TextBar>{line.small}</TextBar>
+      </div>
+    );
+  }
+  if ("row" in line) {
+    return (
+      <div className="flex flex-wrap gap-x-3">
+        {line.row.map((text) => (
+          <span key={text}>
+            <TextBar>{text}</TextBar>
+          </span>
+        ))}
+      </div>
+    );
+  }
+  if ("group" in line) {
+    return (
+      <div className="flex flex-col gap-0.5">
+        {line.group.map((inner, index) => (
+          <LoadingDetailLine key={index} line={inner} />
+        ))}
+      </div>
+    );
+  }
+  return (
+    <SourceBars status={line.source[0]} name={line.source[1]} link={line.source[2] === "link"} />
+  );
+}
+
 // One fact of the trip panel (Page 2 render): the label and its detail on the left, the figure in
 // serif with tabular numerals and its source on the right. `figure={null}` is a missing value and
 // says "Not known", never zero (decision 0011 rule 4). `extra` is for what must stay in view
@@ -50,6 +110,7 @@ export function FactRow({
   extra,
   more,
   loading = false,
+  placeholder,
 }: {
   label: React.ReactNode;
   detail?: React.ReactNode;
@@ -63,6 +124,11 @@ export function FactRow({
   // contract's samples has an address yet. A loading row has no `extra` or `more`, but keeps the
   // place of the "Show details" button.
   loading?: boolean;
+  // What the filled row has, so a loading row can reserve it: the lines of its detail, its figure,
+  // its source labels (status and name) and an `extra` paragraph. The strings only give the bars
+  // their length (see `TextBar`); they follow the typical filled row of the widget, and a row with
+  // more or fewer lines than that still moves a little.
+  placeholder?: LoadingShape;
 }) {
   const [open, setOpen] = useState(false);
   const labelId = useId();
@@ -82,7 +148,15 @@ export function FactRow({
           {detail ? (
             <div className="text-text-secondary text-sm">{detail}</div>
           ) : loading ? (
-            <Skeleton className="my-0.5 h-4 w-40" />
+            placeholder?.detail ? (
+              <div className="text-text-secondary flex flex-col gap-0.5 text-sm" aria-hidden="true">
+                {placeholder.detail.map((line, index) => (
+                  <LoadingDetailLine key={index} line={line} />
+                ))}
+              </div>
+            ) : (
+              <Skeleton className="my-0.5 h-4 w-40" />
+            )
           ) : null}
         </div>
         <div className="ml-auto flex max-w-full flex-col items-end gap-0.5 text-right">
@@ -92,18 +166,50 @@ export function FactRow({
                 <span className="sr-only">
                   Loading {typeof label === "string" ? label : "this row"}
                 </span>
-                <Skeleton className="h-7 w-20" />
+                {placeholder?.figure ? (
+                  <span aria-hidden="true">
+                    <TextBar>{placeholder.figure}</TextBar>
+                  </span>
+                ) : (
+                  <Skeleton className="h-7 w-20" />
+                )}
               </div>
             ) : (
               (figure ?? <NotKnownValue />)
             )}
           </div>
           <div className="flex flex-col items-end gap-0.5">
-            {loading ? <SourceBars status="Cached, 3 days old" name="Travelpayouts" /> : source}
+            {loading ? (
+              <>
+                {(placeholder?.sources ?? [["Cached, 3 days old", "Travelpayouts"]]).map(
+                  ([status, name, link]) => (
+                    <SourceBars key={name} status={status} name={name} link={link === "link"} />
+                  ),
+                )}
+                {placeholder?.sourceNote ? (
+                  <span className="text-xs" aria-hidden="true">
+                    <TextBar>{placeholder.sourceNote}</TextBar>
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              source
+            )}
           </div>
         </div>
       </div>
-      {loading ? null : extra}
+      {loading ? (
+        <>
+          {placeholder?.extra ? (
+            <p className="text-sm" aria-hidden="true">
+              <TextBar>{placeholder.extra}</TextBar>
+            </p>
+          ) : null}
+          {placeholder?.link ? <span className="block min-h-11" aria-hidden="true" /> : null}
+        </>
+      ) : (
+        extra
+      )}
       {loading ? (
         // Where a filled row has its 44 px "Show details" button and the (empty) box its details
         // open in: every row kind but a climate row with no months has them, so the row does not

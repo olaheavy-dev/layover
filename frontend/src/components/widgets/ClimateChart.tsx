@@ -237,7 +237,22 @@ function ClimateRow({ widget }: { widget: Climate }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <ClimateChart widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label={label} loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label={label}
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: [
+            "May: highs of 22°C, lows of 14°C and 5 rainy days, typically.",
+            { small: "Averages for 1991–2020" },
+          ],
+          figure: "22°C",
+          sources: [["Live", "Open-Meteo"]],
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

@@ -85,7 +85,22 @@ function DaylightRow({ widget }: { widget: Light }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <Daylight widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label="Daylight" loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label="Daylight"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: [
+            { row: ["Sunrise 06:20", "Sunset 20:40"] },
+            { small: "15 May, the middle of the month: your dates are not set yet" },
+          ],
+          figure: "14 h 20 min",
+          sources: [["Live", "sunrise-sunset.org"]],
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

@@ -81,7 +81,22 @@ function FareRow({ widget }: { widget: Fare }) {
   const sources = widget.sources.length > 0 || !widget.fare ? widget.sources : [widget.fare.source];
   const more = <FareCard widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label="Flights" loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label="Flights"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: ["return, per person, from Manchester (MAN)"],
+          figure: "£96",
+          sources: [
+            ["Cached, 3 days old", "Travelpayouts"],
+            ["Cached, downloaded 11 Dec 2026", "OurAirports"],
+          ],
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

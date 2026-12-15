@@ -104,7 +104,21 @@ function AdviceRow({ widget }: { widget: Advice }) {
   );
   const more = <AdviceCard widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label="Travel advice" loading figure={null} source={null} />;
+    return (
+      <FactRow
+        label="Travel advice"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: ["FCDO travel advice: Portugal"],
+          figure: "Updated 12 Nov 2026",
+          sources: [["Cached, 1 day old", "FCDO, gov.uk", "link"]],
+          sourceNote: "Layover’s copy",
+          link: true,
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

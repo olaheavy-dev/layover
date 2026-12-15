@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 
 // Loading placeholders (Page 5 review v1, issue #324): a placeholder is exactly as tall as what
@@ -7,28 +9,66 @@ import { expect, test } from "./fixtures";
 
 const GALLERY = "/dev/widgets#loading";
 
-const SHAPES = [
-  { shape: "fact row", loading: "fact-row-loading", filled: "fact-row-filled", inner: "li" },
-  { shape: "compared-place card", loading: "card-loading", filled: "card-filled", inner: "li" },
-  { shape: "trace row", loading: "trace-row-loading", filled: "trace-row-filled", inner: "div" },
+const WIDTHS = [390, 1024];
+
+// The rows of the trip panel that have a loading state of their own, each measured from the
+// gallery's real sample data (the loading sample against the filled one).
+const ROW_KINDS = [
+  "cost_estimate",
+  "money",
+  "daylight",
+  "sea_conditions",
+  "advice_card",
+  "climate_chart",
 ] as const;
 
-for (const width of [390, 1024]) {
-  for (const { shape, loading, filled, inner } of SHAPES) {
-    test(`${shape} keeps its height from loading to filled (${width})`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(GALLERY);
-      const box = async (name: string) => {
-        const target = page.locator(`[data-specimen="${name}"] ${inner}`).first();
-        await expect(target).toBeVisible();
-        return (await target.boundingBox())!;
-      };
-      const before = await box(loading);
-      const after = await box(filled);
-      expect(before.height).toBeGreaterThan(0);
-      expect(before.height).toBe(after.height);
+// The heights of every element matching `selector` inside a specimen, in order.
+async function heights(page: Page, specimen: string, selector: string) {
+  const targets = page.locator(`[data-specimen="${specimen}"] ${selector}`);
+  await expect(targets.first()).toBeVisible();
+  const boxes = await targets.evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().height),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  return boxes;
+}
+
+for (const width of WIDTHS) {
+  const open = async (page: Page) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(GALLERY);
+  };
+
+  for (const kind of ["fact-row", ...ROW_KINDS.map((k) => `row-${k}`)]) {
+    test(`${kind} keeps its height from loading to filled (${width})`, async ({ page }) => {
+      await open(page);
+      const before = await heights(page, `${kind}-loading`, "li");
+      const after = await heights(page, `${kind}-filled`, "li");
+      expect(before).toEqual(after);
     });
   }
+
+  test(`compared-place card keeps its height from loading to filled (${width})`, async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await heights(page, "card-loading", "li:has(h4)");
+    const after = await heights(page, "card-filled", "li:has(h4)");
+    // The places in a row stretch to the tallest, so the partial card (missing costs) has the
+    // height of the others, and all of them keep it when they fill.
+    expect(new Set(after).size).toBe(1);
+    expect(before).toEqual(after);
+    // The whole card (title, cards and sources) keeps its height too.
+    const whole = async (name: string) => heights(page, name, "section[data-widget]");
+    expect(await whole("card-loading")).toEqual(await whole("card-filled"));
+  });
+
+  test(`trace row keeps its height from loading to filled (${width})`, async ({ page }) => {
+    await open(page);
+    expect(await heights(page, "trace-row-loading", "div:not([aria-hidden])")).toEqual(
+      await heights(page, "trace-row-filled", "div:not([aria-hidden])"),
+    );
+  });
 }
 
 test("reduced motion shows no animation", async ({ page }) => {

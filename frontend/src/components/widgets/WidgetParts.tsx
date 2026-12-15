@@ -153,23 +153,34 @@ export function TextBar({ children }: { children: string }) {
 
 // A source label as bars, built like `SourceLabel` (a status with its icon, then the source's name,
 // side by side) so it wraps as the label will.
-export function SourceBars({ status, name }: { status: string; name: string }) {
+export function SourceBars({
+  status,
+  name,
+  link = false,
+}: {
+  status: string;
+  name: string;
+  // The source is a link: in a row its box is 44 px tall (`SourceLabel` with `touch`).
+  link?: boolean;
+}) {
   return (
-    <span className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs" aria-hidden="true">
+    <span
+      className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${link ? "items-center" : "items-start"}`}
+      aria-hidden="true"
+    >
       <span className="inline-flex min-h-6 items-start gap-1 py-1">
         <span className="size-4 shrink-0" />
         <span>
           <TextBar>{status}</TextBar>
         </span>
       </span>
-      <span className="min-h-6 py-1">
+      <span className={link ? "inline-flex min-h-11 items-center" : "min-h-6 py-1"}>
         <TextBar>{name}</TextBar>
       </span>
     </span>
   );
 }
 
-// A loading placeholder bar. Hidden from screen readers (the widget says "Loading ..." once).
 export function Skeleton({
   shape = "line",
   className = "",
