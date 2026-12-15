@@ -1,12 +1,12 @@
 import { ExternalLink } from "lucide-react";
 
 import { NotKnownValue } from "@/components/widgets/NotKnown";
-import { SourceLabel } from "@/components/widgets/SourceLabel";
 import { httpUrl } from "@/components/widgets/WidgetParts";
 import type { Sight, SourceLabelData } from "@/lib/explore";
 
 import { CardShell } from "./CardShell";
 import { sightId } from "./explorePins";
+import { SourceLabels } from "./SourceLabels";
 
 const KINDS: Record<Sight["kind"], string> = {
   attraction: "Attraction",
@@ -88,12 +88,10 @@ export function SightCard({
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </a>
       ) : null}
-      <div className="border-border-primary flex flex-col border-t pt-2">
-        {labels.map((label) => (
-          <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
-        ))}
-        {sight.summary_source ? <SourceLabel touch label={sight.summary_source} /> : null}
-      </div>
+      <SourceLabels
+        labels={[...labels, sight.summary_source]}
+        className="border-border-primary border-t pt-3"
+      />
     </CardShell>
   );
 }

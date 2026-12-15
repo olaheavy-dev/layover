@@ -10,17 +10,25 @@ const fake = vi.hoisted(() => ({
   fits: [] as unknown[],
   flights: [] as unknown[],
   markers: [] as { element: HTMLElement; lngLat?: number[]; removed: boolean }[],
+  status: "ready" as "ready" | "failed",
 }));
 vi.mock("@/components/map/BaseMap", () => ({
-  BaseMap: ({ onReady }: { onReady?: (map: unknown) => void }) => {
-    queueMicrotask(() =>
+  BaseMap: ({
+    onReady,
+    onStatus,
+  }: {
+    onReady?: (map: unknown) => void;
+    onStatus?: (status: string) => void;
+  }) => {
+    queueMicrotask(() => {
+      if (fake.status === "failed") return onStatus?.("failed");
       onReady?.({
         fitBounds: (...a: unknown[]) => fake.fits.push(a),
         flyTo: (o: unknown) => fake.flights.push(o),
         zoomIn: () => {},
         zoomOut: () => {},
-      }),
-    );
+      });
+    });
     return <div data-testid="base-map" />;
   },
 }));
@@ -53,6 +61,7 @@ beforeEach(() => {
   fake.fits.length = 0;
   fake.flights.length = 0;
   fake.markers.length = 0;
+  fake.status = "ready";
 });
 
 describe("ExploreMap", () => {
@@ -96,6 +105,31 @@ describe("ExploreMap", () => {
   });
 });
 
+describe("the zoom buttons", () => {
+  it("are left out when the page asks, so they never sit over the credit", () => {
+    const { queryByRole } = render(
+      <ExploreMap
+        pins={[]}
+        selectedId={null}
+        onSelect={() => {}}
+        center={null}
+        padding={{}}
+        zoomControls={false}
+      />,
+    );
+    expect(queryByRole("button", { name: "Zoom in" })).not.toBeInTheDocument();
+    expect(queryByRole("button", { name: "Zoom out" })).not.toBeInTheDocument();
+  });
+
+  it("are left out when the map has failed, as they would do nothing", async () => {
+    fake.status = "failed";
+    const { queryByRole } = render(
+      <ExploreMap pins={[]} selectedId={null} onSelect={() => {}} center={null} padding={{}} />,
+    );
+    await waitFor(() => expect(queryByRole("button", { name: "Zoom in" })).not.toBeInTheDocument());
+  });
+});
+
 describe("pinElement", () => {
   it("draws the selected pin larger, with its name, so the ring never stands alone", () => {
     const plain = pinElement(PINS[0] as Pin, false, () => {});
@@ -104,6 +138,9 @@ describe("pinElement", () => {
     expect(chosen.textContent).toBe("Sample Taberna");
     expect(chosen.dataset.selected).toBe("true");
     expect((chosen.firstChild as HTMLElement).className).toMatch(/size-6/);
+    // The ring is Tailwind's own 4 px ring in the highlight colour, not a typed width.
+    expect((chosen.firstChild as HTMLElement).className).toMatch(/ring-4/);
+    expect((chosen.firstChild as HTMLElement).style.boxShadow).toBe("");
     expect((plain.firstChild as HTMLElement).className).toMatch(/size-4/);
   });
 

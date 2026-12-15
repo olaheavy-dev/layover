@@ -119,6 +119,58 @@ test("the sheet keeps the credit visible at 390 px", async ({ page }) => {
   expect(sheetBox).not.toBeNull();
   expect(creditBox!.y + creditBox!.height).toBeLessThanOrEqual(sheetBox!.y + 1);
   expect(creditBox!.y).toBeGreaterThanOrEqual(0);
+  // The zoom buttons never cover the credit: at full height they are left out, and any that are
+  // shown sit apart from it.
+  await expect(page.getByRole("button", { name: "Zoom in" })).toHaveCount(0);
+  for (const name of ["Zoom in", "Zoom out"]) {
+    for (const box of await Promise.all(
+      (await page.getByRole("button", { name }).all()).map((button) => button.boundingBox()),
+    )) {
+      const apart =
+        box!.x + box!.width <= creditBox!.x ||
+        creditBox!.x + creditBox!.width <= box!.x ||
+        box!.y + box!.height <= creditBox!.y ||
+        creditBox!.y + creditBox!.height <= box!.y;
+      expect(apart).toBe(true);
+    }
+  }
+  // Back at half height they return.
+  await page.getByRole("button", { name: "Show less" }).click();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
+});
+
+test("the source labels share a row and stay 44 px targets", async ({ page }) => {
+  await mockExplore(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/explore/lisbon");
+  const card = page.locator("[data-item-id^='sight']").first();
+  await expect(card).toBeVisible();
+  const links = card.getByRole("link", { name: /^(OpenStreetMap|Wikivoyage)$/ });
+  await expect(links).toHaveCount(2); // Wikivoyage once, though the section and the summary name it
+  const boxes = await Promise.all((await links.all()).map((link) => link.boundingBox()));
+  for (const box of boxes) expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(4); // one row
+});
+
+test("the cards sit in two columns from 640 px to the rail, and one in the rail", async ({
+  page,
+}) => {
+  await mockExplore(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/explore/lisbon");
+  await page.getByRole("button", { name: "Show more" }).click();
+  const heading = page.getByRole("heading", { level: 2, name: "Sights" });
+  await expect(heading).toBeVisible();
+  const columns = async () => {
+    const xs = await page
+      .locator("[data-item-id^='sight']")
+      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().x)));
+    return new Set(xs).size;
+  };
+  await page.waitForTimeout(600);
+  expect(await columns()).toBe(2);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(columns).toBe(1);
 });
 
 for (const width of [390, 768, 1440]) {

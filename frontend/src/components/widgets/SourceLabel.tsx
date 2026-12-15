@@ -60,11 +60,15 @@ export function SourceLabel({
   label,
   now: given,
   touch = false,
+  tight = false,
 }: {
   label: Label;
   now?: Date;
   // The source link gets a 44 px target, with real room: no negative margin, so no two targets overlap (a row in the trip panel, #365).
   touch?: boolean;
+  // With `touch`: the link's 44 px box is drawn over 10 px of the space above and below, so the row
+  // takes 24 px but the target stays 44 px. The caller leaves 20 px between rows (`SourceLabels`).
+  tight?: boolean;
 }) {
   // The `now` prop wins, then the page's TimeProvider, then the clock.
   const time = useTime();
@@ -122,7 +126,7 @@ export function SourceLabel({
           rel="noopener noreferrer"
           className={
             touch
-              ? "text-text-link inline-flex min-h-11 items-center underline"
+              ? `text-text-link inline-flex min-h-11 items-center underline ${tight ? "-my-2.5" : ""}`
               : "text-text-link inline-flex min-h-6 items-center underline"
           }
         >

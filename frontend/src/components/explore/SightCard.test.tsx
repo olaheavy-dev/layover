@@ -21,6 +21,19 @@ describe("SightCard", () => {
     expect(screen.getAllByText("Live")).toHaveLength(2);
   });
 
+  it("shows Wikivoyage once when the section and the summary both name it", () => {
+    render(
+      <ul>
+        <SightCard
+          sight={sight({ summary: "A hilltop fortress.", summary_source: WIKIVOYAGE })}
+          labels={[OSM_LIVE, WIKIVOYAGE]}
+        />
+      </ul>,
+    );
+    expect(screen.getAllByRole("link", { name: "Wikivoyage" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "OpenStreetMap" })).toHaveLength(1);
+  });
+
   it("names CC BY-SA 4.0 and links to the guide page beside the summary", () => {
     card(sight({ summary: "A hilltop fortress.", summary_source: WIKIVOYAGE }));
     expect(screen.getByText("A hilltop fortress.")).toBeInTheDocument();

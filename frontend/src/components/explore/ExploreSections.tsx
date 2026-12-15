@@ -1,9 +1,9 @@
-import { SourceLabel } from "@/components/widgets/SourceLabel";
 import type { ExploreResult, SourceLabelData } from "@/lib/explore";
 
 import { DiningCard } from "./DiningCard";
 import { diningId, sightId, type Filter } from "./explorePins";
 import { SightCard } from "./SightCard";
+import { SourceLabels } from "./SourceLabels";
 
 export type SectionName = "dining" | "sights";
 
@@ -39,9 +39,7 @@ function Banner({
         <p className="text-text-secondary text-sm">
           {reason ?? `${name} did not answer. The other sections are still shown.`}
         </p>
-        {sources.map((label) => (
-          <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
-        ))}
+        <SourceLabels labels={sources} />
       </div>
       {/* With no map position for the place, asking again cannot help, so there is no button. */}
       {reason ? null : (
@@ -103,7 +101,7 @@ export function ExploreSections({
             ) : dining.state === "empty" ? (
               <p className="text-text-secondary text-sm">{EMPTY.dining}</p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="trip:grid-cols-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {dining.venues.map((venue) => (
                   <DiningCard
                     key={venue.osm_id}
@@ -125,7 +123,7 @@ export function ExploreSections({
             ) : sights.state === "empty" ? (
               <p className="text-text-secondary text-sm">{EMPTY.sights}</p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="trip:grid-cols-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {sights.sights.map((sight) => (
                   <SightCard
                     key={sight.osm_id}

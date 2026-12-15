@@ -8,6 +8,7 @@ import { fhrsDescriptor, type DiningVenue, type SourceLabelData } from "@/lib/ex
 
 import { CardShell } from "./CardShell";
 import { diningId } from "./explorePins";
+import { SourceLabels } from "./SourceLabels";
 
 const TYPES: Record<DiningVenue["venue_type"], string> = {
   restaurant: "Restaurant",
@@ -122,11 +123,7 @@ export function DiningCard({
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </a>
       ) : null}
-      <div className="border-border-primary flex flex-col border-t pt-2">
-        {labels.map((label) => (
-          <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
-        ))}
-      </div>
+      <SourceLabels labels={labels} className="border-border-primary border-t pt-3" />
     </CardShell>
   );
 }

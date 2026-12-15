@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { vi } from "vitest";
 
 import { expectNoEmDash } from "@/test/copy";
+import { pathOf } from "@/test/requests";
 
 import { PlaceSearch } from "./PlaceSearch";
 
@@ -32,7 +33,7 @@ describe("PlaceSearch", () => {
       target: { value: "Lis" },
     });
     const option = await screen.findByRole("option", { name: "Lisbon, Portugal" });
-    expect(spy.mock.calls[0]?.[0]).toBe("/api/v1/places?q=Lis");
+    expect(pathOf(spy.mock.calls[0]?.[0])).toBe("/api/v1/places?q=Lis");
     fireEvent.click(option);
     expect(push).toHaveBeenCalledWith("/explore/lisbon");
     expectNoEmDash(container);

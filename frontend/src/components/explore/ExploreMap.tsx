@@ -38,11 +38,11 @@ export function pinElement(
   element.dataset.selected = selected ? "true" : "false";
   element.className = "flex w-max cursor-pointer flex-col items-center";
   const dot = document.createElement("div");
-  dot.className = `rounded-full border-2 shadow-(--shadow-md) ${selected ? "size-6" : "size-4"}`;
+  // The selected pin is bigger and ringed in the highlight colour (Tailwind's ring-4: 4 px).
+  dot.className = `rounded-full border-2 shadow-(--shadow-md) ${selected ? "ring-highlight size-6 ring-4" : "size-4"}`;
   // The map is Liberty in both themes, so the ink does not follow the theme (mapConfig.ts).
   dot.style.background = pin.kind === "dining" ? MARK_INK : MARK_PAPER;
   dot.style.borderColor = pin.kind === "dining" ? MARK_PAPER : MARK_INK;
-  if (selected) dot.style.boxShadow = "0 0 0 3px var(--color-highlight)";
   element.append(dot);
   if (selected) {
     const label = document.createElement("span");
@@ -63,6 +63,7 @@ export function ExploreMap({
   center,
   padding,
   onStatus,
+  zoomControls = true,
   className = "",
 }: {
   pins: Pin[];
@@ -72,10 +73,14 @@ export function ExploreMap({
   center: { lat: number; lon: number } | null;
   padding: Padding;
   onStatus?: (status: MapStatus) => void;
+  // False hides the zoom buttons (the page hides them when the sheet is full on a phone, where they
+  // would sit over the map's credit). They are never shown once the map has failed.
+  zoomControls?: boolean;
   className?: string;
 }) {
   const mapRef = useRef<Map | null>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const bounds = useMemo(() => boundsOf(pins), [pins]);
   const select = useRef(onSelect);
   useEffect(() => {
@@ -147,6 +152,7 @@ export function ExploreMap({
         }}
         onStatus={(next: MapStatus) => {
           onStatus?.(next);
+          setFailed(next === "failed");
           if (next === "failed") {
             mapRef.current = null;
             setReady(false);
@@ -154,14 +160,16 @@ export function ExploreMap({
         }}
       />
       {/* Zoom, 44 px each. They come after the list in the page's order, and the keyboard can also use the map's own keys. */}
-      <div className="trip:top-auto trip:bottom-14 absolute top-3 right-3 z-10 flex flex-col gap-2">
-        <button type="button" aria-label="Zoom in" onClick={zoomIn} className={ZOOM_BUTTON}>
-          <Plus className="size-5" aria-hidden="true" />
-        </button>
-        <button type="button" aria-label="Zoom out" onClick={zoomOut} className={ZOOM_BUTTON}>
-          <Minus className="size-5" aria-hidden="true" />
-        </button>
-      </div>
+      {zoomControls && !failed ? (
+        <div className="trip:top-auto trip:bottom-14 absolute top-3 right-3 z-10 flex flex-col gap-2">
+          <button type="button" aria-label="Zoom in" onClick={zoomIn} className={ZOOM_BUTTON}>
+            <Plus className="size-5" aria-hidden="true" />
+          </button>
+          <button type="button" aria-label="Zoom out" onClick={zoomOut} className={ZOOM_BUTTON}>
+            <Minus className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

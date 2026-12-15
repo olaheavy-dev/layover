@@ -3,9 +3,10 @@
 import { ExternalLink, X } from "lucide-react";
 import Link from "next/link";
 
-import { SourceLabel } from "@/components/widgets/SourceLabel";
 import { httpUrl } from "@/components/widgets/WidgetParts";
 import { addToTripHref, type SourceLabelData } from "@/lib/explore";
+
+import { SourceLabels } from "./SourceLabels";
 
 // The card over the map for the selected pin: what it is, its name, "Add to a new trip" and its
 // source. "Add to a new trip" opens the welcome page with the place and the venue in the message
@@ -48,9 +49,7 @@ export function PinPreview({
           <X className="size-5" aria-hidden="true" />
         </button>
       </div>
-      {labels.map((label) => (
-        <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
-      ))}
+      <SourceLabels labels={labels} className="pt-2" />
       <div className="flex flex-wrap items-center gap-2">
         <Link
           href={addToTripHref(place, name)}
