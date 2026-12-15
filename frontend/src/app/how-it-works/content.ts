@@ -99,9 +99,18 @@ export const SOURCES = [
   {
     name: "OpenStreetMap, through Overpass",
     href: "https://wiki.openstreetmap.org/wiki/Overpass_API",
-    gives: "Points of interest near a place, and hotel names and locations, with no prices.",
+    gives:
+      "Points of interest near a place (restaurants, cafes, pubs and sights), and hotel names and locations, with no prices.",
     terms:
       "No key. ODbL: Layover credits OpenStreetMap and its contributors. Its wiki says commercial use should use a self-hosted or paid server.",
+  },
+  {
+    name: "Food Standards Agency food hygiene ratings",
+    href: "https://api.ratings.food.gov.uk/help",
+    gives:
+      "The hygiene rating of a UK restaurant, cafe or pub, with the date it was given. Shown as words, never stars.",
+    terms:
+      "No key. Open Government Licence: Layover shows the current rating and its date, and does not change the FSA's rating images.",
   },
   {
     name: "Unsplash API",

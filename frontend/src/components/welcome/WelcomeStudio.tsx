@@ -2,7 +2,7 @@
 
 import { MapPin, Plane, ShieldAlert, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
@@ -42,6 +42,15 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const insertWord = useRef<InsertWord>(null);
+  // `/?q=` (Explore's "Plan a trip" and "Add to a new trip"): the words wait in the message box,
+  // focused, until the traveller sends them. Read in the browser after the page loads, so the page
+  // stays a static page; nothing is stored or sent here.
+  const [prefill, setPrefill] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const text = new URLSearchParams(window.location.search).get("q")?.trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the address needs the browser
+    if (text) setPrefill(text);
+  }, []);
 
   useEffect(() => {
     const element = scroller.current;
@@ -144,6 +153,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
               busy={chat.busy}
               inputRef={chat.composerRef}
               insertRef={insertWord}
+              initialText={prefill}
               footer={
                 <NearMeChip
                   onTown={(town) => insertWord.current?.(town) ?? false}

@@ -9,6 +9,7 @@ import type { Trip } from "@/lib/samples";
 
 import { CREDIT_LINK, SCRIM } from "./PlaceHero";
 import { placeParts } from "./sections";
+import { exploreHref } from "@/lib/explore";
 
 // The shared trip's masthead (Page 3 review): the trip's name as the page's one h1 over the place's
 // photo, with the intro's hero line and its source label (as of the share date, through
@@ -17,7 +18,7 @@ import { placeParts } from "./sections";
 // The photo shows only for the sample trip, and only when its intro carries one (owner's answer to
 // N1); a real shared trip shows the title band with no empty frame. The map shows only when the
 // hotel or a day's stop has a position: nothing is drawn at a made-up place (decision 0011, rule 4).
-// "Explore {place}" goes to /explore (owner's answer to N2). Without a map it sits under the title.
+// "Explore {place}" goes to the place's Explore page (owner's answer to N2; /explore when the name makes no slug). Without a map it sits under the title.
 export function SharedMasthead({ trip }: { trip: Trip }) {
   const { intro } = placeParts(trip);
   const photo = trip.is_sample ? (intro?.photo ?? null) : null;
@@ -28,7 +29,7 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
     pinsOf(trip).some((pin) => pin.kind === "hotel") || shownRoute(dayRoutes(trip.days)) !== null;
   const explore = place ? (
     <Link
-      href="/explore"
+      href={exploreHref(place)}
       className="border-border-primary bg-bg-secondary text-text-primary hover:bg-bg-tertiary inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full border px-4 text-sm font-medium shadow-(--shadow-md) transition-colors duration-(--duration-fast) ease-(--easing-studio)"
     >
       Explore {place}

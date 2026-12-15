@@ -13,6 +13,11 @@ test.describe("security headers", () => {
     ["/a-page-that-does-not-exist", 404],
     ["/trip/abc", 404],
     ["/trip/sample-lisbon", 200],
+    // A real 404 before any streaming starts: an unknown place (the backend's place list says so)
+    // and a slug that cannot be one (the proxy refuses it without asking).
+    ["/explore/not-a-place", 404],
+    ["/explore/Bad_Slug", 404],
+    ["/explore/lisbon", 200],
   ] as const) {
     test(`${path} answers ${status} with the security headers`, async ({ request }) => {
       const response = await request.get(path);

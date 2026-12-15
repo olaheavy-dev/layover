@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { connectOrigins, contentSecurityPolicy, usesNonce } from "@/lib/csp";
 import { galleryEnabled, isGalleryPath } from "@/lib/gallery";
-import { isDeadLink, workingTripId } from "@/lib/links";
+import { explorePlaceSlug, isDeadLink, workingTripId } from "@/lib/links";
+import { placeIsMissing } from "@/lib/placeMissing";
 import { tripIsMissing } from "@/lib/trips";
 
 const CSP = "content-security-policy";
@@ -20,8 +21,17 @@ export async function proxy(request: NextRequest) {
   const tripId = workingTripId(pathname);
   const missingTrip =
     tripId !== null && (await tripIsMissing(tripId, { baseUrl: process.env.API_BASE_URL }));
-  if (isDeadLink(pathname) || missingTrip || (isGalleryPath(pathname) && !galleryEnabled())) {
-    // A link that does not work, or the gallery while it is off: show the not-found page at this
+  // An Explore page's place must be on the backend's list (GET /v1/places/{slug}, no outside call).
+  const placeSlug = explorePlaceSlug(pathname);
+  const missingPlace =
+    placeSlug !== null && (await placeIsMissing(placeSlug, { baseUrl: process.env.API_BASE_URL }));
+  if (
+    isDeadLink(pathname) ||
+    missingTrip ||
+    missingPlace ||
+    (isGalleryPath(pathname) && !galleryEnabled())
+  ) {
+    // A link that does not work, an unknown place, or the gallery while it is off: show the not-found page at this
     // address, with status 404, before any streaming starts. No route has this path, so Next.js renders app/not-found.tsx.
     const response = NextResponse.rewrite(new URL("/link-not-found", request.url), { status: 404 });
     response.headers.set(CSP, contentSecurityPolicy(options));

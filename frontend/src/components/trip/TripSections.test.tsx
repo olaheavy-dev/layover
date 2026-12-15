@@ -65,7 +65,7 @@ describe("TripSections", () => {
     const place = document.getElementById("place")!;
     const links = within(place).getAllByRole("link", { name: /Explore Lisbon/ });
     expect(links.at(-1)).toHaveTextContent("Dining & events");
-    expect(links.at(-1)).toHaveAttribute("href", "/explore");
+    expect(links.at(-1)).toHaveAttribute("href", "/explore/lisbon");
   });
 
   it("keeps Stay, Days and Booking as cards, unfolded", async () => {

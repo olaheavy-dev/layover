@@ -32,29 +32,10 @@ def search_places(q: Annotated[str, Query(max_length=100)] = "") -> list[Explore
     return places.search(q)
 
 
-@router.get(
-    "/explore/{slug}",
-    description=(
-        "Dining and sights for one place, each with its own state and source labels. Without "
-        "dates, the range is today to 30 days on. Answers 200 whenever the place is found, even "
-        "when every source fails."
-    ),
-    responses={
-        404: {"description": "No such place."},
-        409: {
-            "model": PlaceChoices,
-            "description": "The name is shared, or the place is a country or region: choose one.",
-        },
-        422: {"description": "The dates are backwards, over 31 days apart, or outside the window."},
-    },
-)
-async def explore_place(
-    request: Request,
-    slug: str,
-    date_from: Annotated[date | None, Query(alias="from")] = None,
-    date_to: Annotated[date | None, Query(alias="to")] = None,
-) -> ExploreResult:
-    entry = places.find(slug)
+def _open_place(slug: str) -> places.Entry:
+    """The town or city a slug means, else the problem that says why not: 409 with choices for a
+    shared name, a country or a region, 404 when the list has nothing. Reads only the local list."""
+    entry = places.resolve(slug)
     if entry is not None and entry.kind != "place":
         # Owner, 14 Dec 2026: "Towns and cities only (Recommended)".
         towns = places.towns_for(entry)
@@ -81,6 +62,48 @@ async def explore_place(
                 choices=[o.place.model_dump(mode="json") for o in options],
             )
         raise Problem(404, detail="Layover does not know that place.")
+    return entry
+
+
+@router.get(
+    "/places/{slug}",
+    description=(
+        "One place from the list, by slug. Reads only Layover's own place list and makes no "
+        "outside call. A bare name that one town or city has is that place. A shared name, a "
+        "country or a region gives the choices."
+    ),
+    responses={
+        404: {"description": "No such place."},
+        409: {"model": PlaceChoices, "description": "Choose one of the places offered."},
+    },
+)
+def get_place(slug: str) -> ExplorePlace:
+    return _open_place(slug).place
+
+
+@router.get(
+    "/explore/{slug}",
+    description=(
+        "Dining and sights for one place, each with its own state and source labels. Without "
+        "dates, the range is today to 30 days on. Answers 200 whenever the place is found, even "
+        "when every source fails."
+    ),
+    responses={
+        404: {"description": "No such place."},
+        409: {
+            "model": PlaceChoices,
+            "description": "The name is shared, or the place is a country or region: choose one.",
+        },
+        422: {"description": "The dates are backwards, over 31 days apart, or outside the window."},
+    },
+)
+async def explore_place(
+    request: Request,
+    slug: str,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+) -> ExploreResult:
+    entry = _open_place(slug)
     try:
         start, end = service.date_range(date_from, date_to)
     except (ValueError, OverflowError) as error:

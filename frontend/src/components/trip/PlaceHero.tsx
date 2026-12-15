@@ -6,6 +6,7 @@ import type { Trip } from "@/lib/samples";
 import { NotKnown } from "../widgets/NotKnown";
 import { ErrorNote } from "../widgets/PlaceParts";
 import { SourceLabel } from "../widgets/SourceLabel";
+import { exploreHref } from "@/lib/explore";
 
 type Intro = Extract<Trip["place_widgets"][number], { kind: "place_intro" }>;
 
@@ -132,7 +133,7 @@ export function PlaceHero({
         </p>
       ) : null}
       <Link
-        href="/explore"
+        href={exploreHref(place)}
         className="border-border-primary bg-bg-secondary hover:bg-bg-tertiary inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors duration-(--duration-fast) ease-(--easing-studio)"
       >
         Explore {place}

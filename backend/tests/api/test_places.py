@@ -59,3 +59,41 @@ async def test_countries_and_regions_are_not_offered(client: httpx.AsyncClient) 
 async def test_a_very_long_query_is_refused(client: httpx.AsyncClient) -> None:
     response = await client.get("/v1/places", params={"q": "x" * 101})
     assert response.status_code == 422
+
+
+async def test_a_bare_name_that_one_town_has_is_that_town(client: httpx.AsyncClient) -> None:
+    """Paraná the town (Argentina) has the slug "parana-argentina", because a region in Brazil is
+    also called Paraná. The bare name "parana" and "parana-argentina" are both that one town, the
+    only town of the name (places.json, read 15 Dec 2026)."""
+    for slug in ("parana", "parana-argentina"):
+        response = await client.get(f"/v1/places/{slug}")
+        assert response.status_code == 200, slug
+        assert response.json()["slug"] == "parana-argentina"
+        assert response.json()["country"] == "Argentina"
+
+
+async def test_a_shared_name_still_asks_which(client: httpx.AsyncClient) -> None:
+    """York is England's and Pennsylvania's: 409 with both, as the Explore route answers."""
+    response = await client.get("/v1/places/york")
+    assert response.status_code == 409
+    slugs = {c["slug"] for c in response.json()["choices"]}
+    assert {"york-united-kingdom", "york-united-states"} <= slugs
+
+
+async def test_an_exact_slug_gives_its_place(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/places/lisbon")
+    assert response.status_code == 200
+    assert response.json()["qid"] == "Q597"
+
+
+async def test_an_unknown_place_is_404(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/places/not-a-place")
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+async def test_a_country_offers_its_towns(client: httpx.AsyncClient) -> None:
+    """Portugal is a country, which Explore does not open (owner, 14 Dec 2026)."""
+    response = await client.get("/v1/places/portugal")
+    assert response.status_code == 409
+    assert response.json()["choices"]

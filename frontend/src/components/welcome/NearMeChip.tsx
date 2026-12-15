@@ -12,7 +12,7 @@ import { useNearMe, type NearMeFailure } from "@/lib/nearMe/useNearMe";
 // the owner's copy review.
 const PRIVACY = "/privacy#near-me";
 
-const FAILURES: Record<NearMeFailure, string> = {
+export const NEAR_ME_FAILURES: Record<NearMeFailure, string> = {
   denied: "Location is turned off for Layover. You can type a town instead.",
   unavailable: "Your device could not find where you are. You can type a town instead.",
   list: "Layover could not load its town list. Check your connection, or type a town.",
@@ -61,7 +61,7 @@ export function NearMeChip({
   else if (state.status === "failed") {
     line = (
       <>
-        {FAILURES[state.reason]}{" "}
+        {NEAR_ME_FAILURES[state.reason]}{" "}
         <Link href={PRIVACY} className="text-text-primary underline underline-offset-2">
           How Near me works
         </Link>

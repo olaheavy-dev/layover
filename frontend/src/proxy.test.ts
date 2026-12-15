@@ -137,4 +137,43 @@ describe("the proxy", () => {
       expect(send).not.toHaveBeenCalled();
     });
   });
+
+  describe("an Explore page's place", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function backendSays(status: number) {
+      vi.stubEnv("API_BASE_URL", "http://api.test");
+      const send = vi.fn(async () => new Response("{}", { status }));
+      vi.stubGlobal("fetch", send);
+      return send;
+    }
+
+    it("is 404 when the place list has no such place", async () => {
+      const send = backendSays(404);
+      const response = await proxy(new NextRequest("http://app.test/explore/not-a-place"));
+      expect(response.status).toBe(404);
+      expect(response.headers.get("x-middleware-rewrite")).toBe("http://app.test/link-not-found");
+      expect(send).toHaveBeenCalledWith("http://api.test/v1/places/not-a-place", expect.anything());
+    });
+
+    it("is 404 for a malformed slug, without asking the backend", async () => {
+      const send = backendSays(200);
+      const response = await proxy(new NextRequest("http://app.test/explore/Bad_Slug"));
+      expect(response.status).toBe(404);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it.each([200, 409])("goes through when the backend answers %s", async (status) => {
+      backendSays(status);
+      const response = await proxy(new NextRequest("http://app.test/explore/york"));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    });
+
+    it("asks the backend nothing for the landing", async () => {
+      const send = backendSays(404);
+      await proxy(new NextRequest("http://app.test/explore"));
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
 });

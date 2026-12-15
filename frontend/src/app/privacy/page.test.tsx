@@ -64,6 +64,17 @@ describe("Privacy", () => {
     expect(services).toContain("never your words");
   });
 
+  it("lists every Explore source and says what each receives", () => {
+    render(<Privacy />);
+    const services = (document.getElementById("services") as HTMLElement).textContent ?? "";
+    expect(services).toContain("OpenStreetMap (through the Overpass service)");
+    expect(services).toContain("the Food Standards Agency");
+    expect(services).toContain("Wikivoyage");
+    expect(services).toContain("They do not receive your IP address or your position");
+    expect(services).toContain("goes to no outside service");
+    expect(services).toContain("Cached with its age");
+  });
+
   it("never says 'safe', 'anonymous' or 'we never store'", () => {
     render(<Privacy />);
     expect(text()).not.toMatch(/\bsafe\b|\bsafely\b|anonymous|anonymised|never store/i);

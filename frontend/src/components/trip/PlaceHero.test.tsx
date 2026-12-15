@@ -53,11 +53,11 @@ describe("PlaceHero", () => {
     expect(screen.getByText("Portugal’s capital, on the river Tagus.")).toBeInTheDocument();
   });
 
-  it("links Explore Lisbon to /explore", async () => {
+  it("links Explore Lisbon to its Explore page", async () => {
     render(<PlaceHero intro={await sampleOf("place_intro", "filled")} place="Lisbon" sample />);
     expect(screen.getByRole("link", { name: /^Explore Lisbon/ })).toHaveAttribute(
       "href",
-      "/explore",
+      "/explore/lisbon",
     );
   });
 

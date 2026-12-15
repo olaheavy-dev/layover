@@ -1,4 +1,4 @@
-import { isDeadLink, tripPath, workingTripId } from "./links";
+import { explorePlaceSlug, isDeadLink, tripPath, workingTripId } from "./links";
 
 const WORKING = "AbCdEfGhIjKlMnOpQrSt_-";
 
@@ -45,4 +45,26 @@ describe("workingTripId", () => {
 
 describe("tripPath", () => {
   it("is the trip's page", () => expect(tripPath(WORKING)).toBe(`/trip/${WORKING}`));
+});
+
+describe("an Explore address", () => {
+  it.each([
+    "/explore/Bad_Slug",
+    "/explore/Not%20A%20Slug",
+    "/explore/-x",
+    `/explore/${"a".repeat(101)}`,
+  ])("treats %s as a link that does not work", (path) => expect(isDeadLink(path)).toBe(true));
+
+  it.each(["/explore", "/explore/", "/explore/lisbon", "/explore/valencia-spain/"])(
+    "leaves %s alone",
+    (path) => expect(isDeadLink(path)).toBe(false),
+  );
+
+  it("finds a slug for the backend to be asked about, and none in a malformed address", () => {
+    expect(explorePlaceSlug("/explore/parana")).toBe("parana");
+    expect(explorePlaceSlug("/explore/lisbon/")).toBe("lisbon");
+    expect(explorePlaceSlug("/explore/Bad_Slug")).toBeNull();
+    expect(explorePlaceSlug("/explore")).toBeNull();
+    expect(explorePlaceSlug("/trip/sample-lisbon")).toBeNull();
+  });
 });

@@ -24,6 +24,7 @@ export function Composer({
   footer,
   insertRef,
   placeholder = "Describe a trip in the UK or abroad — month, budget, starting point…",
+  initialText,
 }: {
   onSend: (text: string) => void;
   onStop?: () => void;
@@ -32,6 +33,9 @@ export function Composer({
   footer?: React.ReactNode;
   insertRef?: React.Ref<InsertWord>;
   placeholder?: string;
+  // Words to put in the box, focused and not sent (a link from Explore: `/?q=`). Set when it arrives
+  // or changes; the traveller edits or sends them like any typed text.
+  initialText?: string;
 }) {
   const [draft, setDraft] = useState("");
   const ownRef = useRef<HTMLTextAreaElement>(null);
@@ -77,6 +81,18 @@ export function Composer({
     },
     [input],
   );
+
+  // New words from outside arrive as a change of `initialText`: the draft is set while drawing (React's
+  // documented way to adjust state to a changed prop), and the focus and caret follow in an effect.
+  const [applied, setApplied] = useState<string | undefined>(undefined);
+  if (initialText !== applied) {
+    setApplied(initialText);
+    if (initialText) setDraft(initialText.slice(0, MAX_MESSAGE_LENGTH));
+  }
+  useEffect(() => {
+    if (!initialText) return;
+    input.current?.focus(); // a value set from outside puts the caret at its end
+  }, [initialText, input]);
 
   useEffect(() => {
     if (!busy && refocus.current) {

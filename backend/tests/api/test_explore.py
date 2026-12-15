@@ -307,3 +307,14 @@ async def test_the_response_is_valid_json_for_the_contract(
     response = await get(db_client)
     ExploreResult.model_validate_json(response.content)
     assert json.loads(response.content)["place"]["qid"] == "Q597"
+
+
+async def test_a_bare_name_that_one_town_has_opens_that_town(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    """Paraná (Argentina) is the only town called Paraná; its slug is "parana-argentina" because
+    a region in Brazil shares the name, so the bare "parana" used to be 404 (places.json, 15 Dec
+    2026)."""
+    response = await get(db_client, "parana")
+    assert response.status_code == 200
+    assert response.json()["place"]["slug"] == "parana-argentina"
