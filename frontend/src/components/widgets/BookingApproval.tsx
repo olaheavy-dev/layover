@@ -16,7 +16,7 @@ import { ErrorText } from "./announce";
 import { dateRange, formatMoney, longDate, plural } from "./format";
 import { NotKnown } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, ActionLink, Actions } from "./WidgetParts";
+import { ActionButton, ActionLink, Actions, NOTICE_PILL } from "./WidgetParts";
 
 type Booking = components["schemas"]["BookingApproval"];
 
@@ -24,7 +24,7 @@ type Booking = components["schemas"]["BookingApproval"];
 const AVIASALES_URL = "https://www.aviasales.com/";
 
 const SANDBOX = (
-  <p className="bg-bg-tertiary text-text-primary border-border-primary inline-flex items-center gap-1.5 self-start rounded-md border px-3 py-1.5 text-sm font-medium">
+  <p className={NOTICE_PILL}>
     <FlaskConical className="size-4" aria-hidden="true" />
     <span>Sandbox: no real booking or payment</span>
   </p>
@@ -44,7 +44,7 @@ function Summary({ rows }: { rows: { name: string; value: React.ReactNode; missi
       {rows.map((row) => (
         <div key={row.name} className="contents">
           <dt className="text-text-secondary">{row.name}</dt>
-          <dd>{row.value ?? <NotKnown missing={row.missing} />}</dd>
+          <dd className="tabular-nums">{row.value ?? <NotKnown missing={row.missing} />}</dd>
         </div>
       ))}
     </dl>
@@ -78,8 +78,14 @@ const Decline = (
 );
 
 export function BookingApproval({ widget }: { widget: Booking }) {
-  const frame = (state: "loading" | "filled", body?: React.ReactNode) => (
-    <WidgetFrame title="Try booking" state={state} sources={widget.sources} notice={SANDBOX}>
+  const frame = (state: "loading" | "filled", body?: React.ReactNode, kicker?: string) => (
+    <WidgetFrame
+      title="Try booking"
+      kicker={kicker}
+      state={state}
+      sources={widget.sources}
+      notice={SANDBOX}
+    >
       {body}
     </WidgetFrame>
   );
@@ -142,7 +148,6 @@ export function BookingApproval({ widget }: { widget: Booking }) {
   const price = priceText(widget.sandbox_price, widget.adults);
   const newPrice = priceText(widget.new_price, widget.adults);
   const newPriceShort = widget.new_price ? formatMoney(widget.new_price) : null;
-  const eyebrow = EYEBROW[bookingState];
 
   const summary = (
     <Summary
@@ -259,11 +264,5 @@ export function BookingApproval({ widget }: { widget: Booking }) {
     );
   }
 
-  return frame(
-    "filled",
-    <div className="flex flex-col gap-3">
-      <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">{eyebrow}</p>
-      {body}
-    </div>,
-  );
+  return frame("filled", <div className="flex flex-col gap-3">{body}</div>, EYEBROW[bookingState]);
 }

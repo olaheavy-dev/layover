@@ -139,7 +139,7 @@ export function BriefSummary({ widget }: { widget: Brief }) {
                   <li key={chip.key}>
                     <button
                       type="button"
-                      className={`${CHIP} gap-1.5 disabled:cursor-default disabled:opacity-60`}
+                      className={`${CHIP} motion-ok:transition-colors motion-ok:duration-200 enabled:hover:bg-bg-secondary min-h-11 gap-1.5 px-4 disabled:cursor-default disabled:opacity-60`}
                       onClick={edit}
                       disabled={locked}
                     >

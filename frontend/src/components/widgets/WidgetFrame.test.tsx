@@ -131,3 +131,31 @@ describe("WidgetFrame notice", () => {
     expect(screen.queryByText("Source: Not known")).toBeNull();
   });
 });
+
+describe("WidgetFrame look (3b)", () => {
+  it("is a card with the card radius and a kicker above the title", () => {
+    const { container } = render(
+      <WidgetFrame
+        title="Try booking"
+        kicker="Waiting for your approval"
+        state="filled"
+        sources={[live]}
+        now={NOW}
+      />,
+    );
+    expect(container.querySelector("section")).toHaveClass("rounded-card", "border");
+    const kicker = screen.getByText("Waiting for your approval");
+    const title = screen.getByRole("heading", { name: "Try booking" });
+    expect(kicker.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(kicker).toHaveClass("uppercase");
+  });
+
+  it("the error body is a calm warning with an icon and the words", () => {
+    const { container } = render(<WidgetFrame title="Money" state="error" sources={[]} />);
+    expect(screen.getByText("This part of the trip couldn't load.")).toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeInTheDocument();
+    expect(screen.getByText("This part of the trip couldn't load.").parentElement).toHaveClass(
+      "text-status-warning",
+    );
+  });
+});

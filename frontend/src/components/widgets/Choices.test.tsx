@@ -73,3 +73,17 @@ describe("Choices", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
+
+describe("Choices look (3b)", () => {
+  it("rows are 44 px choice-radius buttons with a chevron, the first with the stronger border", async () => {
+    const { container } = render(<Choices widget={await sampleOf("choices", "filled")} />);
+    const buttons = screen.getAllByRole("button");
+    for (const button of buttons) {
+      expect(button).toHaveClass("min-h-11", "rounded-choice");
+      expect(button.querySelector("svg")).toBeInTheDocument();
+    }
+    expect(buttons[0]).toHaveClass("shadow-sm");
+    expect(buttons[1]).not.toHaveClass("shadow-sm");
+    expect(container.querySelector("section")).toHaveClass("rounded-card");
+  });
+});

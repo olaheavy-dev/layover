@@ -44,8 +44,21 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-15T09:00:00Z",
     };
     const { container } = render(<SourceLabel label={label} now={NOW} />);
-    expect(container.firstElementChild).toHaveClass("flex-wrap");
+    // 3b: the label no longer wraps as a row; the words wrap inside it (see the next test).
+    expect(container.firstElementChild).not.toHaveClass("flex-wrap");
     expect(container.querySelector("svg")).toHaveClass("shrink-0");
+  });
+
+  it("aligns the dot to the first line", () => {
+    const label: Label = {
+      status: "cached",
+      source: "Travelpayouts",
+      date_kind: "released" as const,
+      captured_at: "2026-11-15T09:00:00Z",
+    };
+    const { container } = render(<SourceLabel label={label} now={NOW} />);
+    expect(container.firstElementChild).toHaveClass("items-start", "flex-nowrap");
+    expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
   });
 
   it("shows a cached data_date given as a full timestamp the same as a plain date", () => {

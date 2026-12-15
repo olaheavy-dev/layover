@@ -37,9 +37,9 @@ export function TimeDifference({ widget }: { widget: TimeDifferenceWidget }) {
       widget.place_offset_minutes != null ? utcOffset(widget.place_offset_minutes) : null;
     body = (
       <div className="flex flex-col gap-2">
-        <p className="font-display text-xl font-semibold">{headline}</p>
+        <p className="font-display text-2xl font-semibold tabular-nums">{headline}</p>
         {line ? <p className="text-text-secondary text-sm">{line}</p> : null}
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
           <div className="flex gap-1.5">
             <dt className="text-text-secondary">UK</dt>
             <dd>{uk ?? <NotKnownValue />}</dd>

@@ -6,7 +6,7 @@ import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { httpUrl } from "./WidgetParts";
+import { httpUrl, NOTICE_PILL } from "./WidgetParts";
 
 type Web = components["schemas"]["WebResults"];
 
@@ -39,31 +39,31 @@ export function WebResults({ widget }: { widget: Web }) {
     body = <NotKnown missing={widget.missing ?? "the web results"} />;
   } else if (widget.state === "filled") {
     body = (
-      <div className="flex flex-col gap-3">
-        <p className="bg-bg-tertiary text-text-primary border-border-primary inline-flex items-center gap-1.5 self-start rounded-md border px-3 py-1.5 text-sm font-medium">
+      <div className="flex flex-col gap-4">
+        <p className={NOTICE_PILL}>
           <Globe className="size-4" aria-hidden="true" />
           <span>{LABEL}</span>
         </p>
         {retrieved ? null : <NotKnown missing="when these results were retrieved" />}
-        <ul className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-5">
           {results.map((result, index) => {
             const url = result.url;
             const meta = [url.host, retrieved ? `Retrieved ${retrieved}` : null]
               .filter(Boolean)
               .join(" · ");
             return (
-              <li key={`${result.url.href}-${index}`} className="flex flex-col gap-1 text-sm">
+              <li key={`${result.url.href}-${index}`} className="flex flex-col gap-1.5 text-sm">
                 <p className="font-medium">
                   <a
                     href={url.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-text-link underline"
+                    className="text-text-link underline underline-offset-2"
                   >
                     {result.title}
                   </a>
                 </p>
-                <blockquote className="border-border-primary border-l-2 pl-3">
+                <blockquote className="border-border-control border-l-2 py-0.5 pl-3">
                   “{result.quote}”
                 </blockquote>
                 {meta ? <p className="text-text-secondary text-xs">{meta}</p> : null}

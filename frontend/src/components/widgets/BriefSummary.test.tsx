@@ -114,3 +114,24 @@ describe("BriefSummary children", () => {
     expect(screen.getByText("1 child")).toBeInTheDocument();
   });
 });
+
+describe("BriefSummary look (3b)", () => {
+  it("the editable chips are 44 px pills with a pencil", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "waiting")} />);
+    const chip = screen.getAllByRole("button", { name: /\(edit\)/ })[0] as HTMLElement;
+    expect(chip).toHaveClass("min-h-11", "rounded-full");
+    expect(chip.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("Confirm brief is the primary pill and Edit brief the outline pill", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "waiting")} />);
+    expect(screen.getByRole("button", { name: "Confirm brief" })).toHaveClass(
+      "rounded-full",
+      "bg-bg-inverse",
+    );
+    expect(screen.getByRole("button", { name: "Edit brief" })).toHaveClass(
+      "rounded-full",
+      "border",
+    );
+  });
+});

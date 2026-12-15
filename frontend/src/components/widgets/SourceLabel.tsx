@@ -68,27 +68,27 @@ export function SourceLabel({
   switch (label.status) {
     case "live":
       text = "Live";
-      icon = <Circle className="size-3 shrink-0 fill-current" aria-hidden="true" />;
+      icon = <Circle className="mt-0.5 size-3 shrink-0 fill-current" aria-hidden="true" />;
       colour = "text-status-live";
       break;
     case "cached":
       text = cachedText(label, now);
-      icon = <Contrast className="size-3 shrink-0" aria-hidden="true" />;
+      icon = <Contrast className="mt-0.5 size-3 shrink-0" aria-hidden="true" />;
       colour = "text-status-cached";
       break;
     case "fallback":
       text = "Fallback";
-      icon = <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />;
+      icon = <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />;
       colour = "text-status-warning";
       break;
     case "unavailable":
       text = "Unavailable";
-      icon = <OctagonAlert className="size-3 shrink-0" aria-hidden="true" />;
+      icon = <OctagonAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />;
       colour = "text-status-warning";
       break;
     case "web_search":
       text = webSearchText(label);
-      icon = <Globe className="size-3 shrink-0" aria-hidden="true" />;
+      icon = <Globe className="mt-0.5 size-3 shrink-0" aria-hidden="true" />;
       colour = "text-text-primary";
       break;
   }
@@ -98,8 +98,8 @@ export function SourceLabel({
   // The source name links to the provider's page when the label has an http(s) address.
   const href = httpUrl(label.source_url);
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
-      <span className={`inline-flex items-center gap-1 ${colour}`}>
+    <span className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs">
+      <span className={`inline-flex items-start gap-1 ${colour}`}>
         {icon}
         <span>{text}</span>
       </span>

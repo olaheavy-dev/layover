@@ -2,6 +2,7 @@ import type { components } from "@/lib/api/schema";
 
 import { NotKnownValue } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
+import { NOTICE_PILL } from "./WidgetParts";
 
 type NotKnownContract = components["schemas"]["NotKnown"];
 
@@ -19,16 +20,18 @@ export function NotKnownWidget({ widget }: { widget: NotKnownContract }) {
       sources={widget.sources}
       skipSourceCheck
       notice={
-        <p className="flex self-start text-sm">
+        <p className={NOTICE_PILL}>
           <NotKnownValue />
         </p>
       }
     >
       {rows.length > 0 && (
-        <dl className="flex flex-col gap-2 text-sm">
+        <dl className="flex flex-col gap-3 text-sm">
           {rows.map((row) => (
             <div key={row.name}>
-              <dt className="text-text-secondary">{row.name}</dt>
+              <dt className="text-text-secondary text-xs font-medium tracking-wide uppercase">
+                {row.name}
+              </dt>
               <dd>{row.value}</dd>
             </div>
           ))}

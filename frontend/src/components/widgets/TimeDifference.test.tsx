@@ -115,3 +115,11 @@ describe("TimeDifference", () => {
     expect(screen.getByText("1 hour ahead")).toBeInTheDocument();
   });
 });
+
+describe("TimeDifference look (3b)", () => {
+  it("the headline is the serif hero value", async () => {
+    render(<TimeDifference widget={await sampleOf("time_difference", "filled")} />);
+    const hero = screen.getByText(/Same time as the UK|ahead|behind/);
+    expect(hero).toHaveClass("font-display", "text-2xl");
+  });
+});

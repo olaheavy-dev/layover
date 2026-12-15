@@ -65,3 +65,11 @@ describe("NotKnownWidget", () => {
     expect(screen.getByRole("heading", { name: "Not known" })).toBeInTheDocument();
   });
 });
+
+describe("NotKnownWidget look (3b)", () => {
+  it("Not known is a pill and the rows keep their names", async () => {
+    render(<NotKnownWidget widget={await sampleOf("not_known", "not_known")} />);
+    expect(screen.getByText("Not known").closest("p")).toHaveClass("rounded-full");
+    expect(screen.getByText("Why").tagName).toBe("DT");
+  });
+});

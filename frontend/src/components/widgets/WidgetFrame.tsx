@@ -15,6 +15,7 @@ export type WidgetState = components["schemas"]["AdviceCard"]["state"];
 // rebuild them.
 export function WidgetFrame({
   title,
+  kicker,
   state,
   sources,
   missing,
@@ -27,6 +28,8 @@ export function WidgetFrame({
   children,
 }: {
   title: string;
+  // A short uppercase line above the title, such as "Waiting for your approval".
+  kicker?: React.ReactNode;
   state: WidgetState;
   sources: Label[];
   missing?: string | null;
@@ -59,7 +62,10 @@ export function WidgetFrame({
       break;
     case "error":
       body = (
-        <ErrorText as="p" className="text-status-warning inline-flex items-center gap-1.5 text-sm">
+        <ErrorText
+          as="p"
+          className="text-status-warning border-border-primary inline-flex items-center gap-1.5 self-start rounded-full border bg-(--tint-surface-pill) px-3 py-1.5 text-sm"
+        >
           <CircleAlert className="size-4" aria-hidden="true" />
           <span>This part of the trip couldn&apos;t load.</span>
         </ErrorText>
@@ -77,9 +83,14 @@ export function WidgetFrame({
   return (
     <section
       data-widget
-      className="bg-bg-secondary border-border-primary flex flex-col gap-3 rounded-md border p-4"
+      className="bg-bg-secondary border-border-primary rounded-card flex flex-col gap-3 border p-4 shadow-sm"
       aria-busy={state === "loading"}
     >
+      {kicker ? (
+        <p className="text-text-secondary -mb-1 text-xs font-medium tracking-wide uppercase">
+          {kicker}
+        </p>
+      ) : null}
       <h3 data-widget-title className="font-display text-lg font-semibold">
         {title}
       </h3>

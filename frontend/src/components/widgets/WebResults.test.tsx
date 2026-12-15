@@ -113,3 +113,15 @@ describe("WebResults", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });
+
+describe("WebResults look (3b)", () => {
+  it("the notice is a pill with a globe and each quote has a left accent", async () => {
+    const { container } = render(<WebResults widget={await sampleOf("web_results", "filled")} />);
+    const pill = screen.getByText(TAG).closest("p") as HTMLElement;
+    expect(pill).toHaveClass("rounded-full");
+    expect(pill.querySelector("svg")).toBeInTheDocument();
+    const quote = container.querySelector("blockquote") as HTMLElement;
+    expect(quote).toHaveClass("border-l-2");
+    expect(screen.queryByRole("button", { name: /add to trip/i })).not.toBeInTheDocument();
+  });
+});

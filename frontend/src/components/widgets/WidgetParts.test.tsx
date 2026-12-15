@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { ActionLink, httpUrl } from "./WidgetParts";
+import { ActionButton, ActionLink, httpUrl } from "./WidgetParts";
 
 describe("httpUrl", () => {
   it("keeps http and https addresses and drops everything else", () => {
@@ -30,5 +30,29 @@ describe("ActionLink", () => {
       expect(container.textContent).toBe("");
       unmount();
     }
+  });
+});
+
+describe("ActionButton look (3b)", () => {
+  it("the primary action is a 44 px pill", () => {
+    render(<ActionButton variant="primary">Confirm brief</ActionButton>);
+    const button = screen.getByRole("button", { name: "Confirm brief" });
+    expect(button).toHaveClass("min-h-11", "rounded-full", "bg-bg-inverse", "text-text-inverse");
+  });
+
+  it("the secondary action is an outline pill at 44 px", () => {
+    render(<ActionButton variant="secondary">Edit brief</ActionButton>);
+    const button = screen.getByRole("button", { name: "Edit brief" });
+    expect(button).toHaveClass("min-h-11", "rounded-full", "border");
+  });
+
+  it("uses motion-ok transitions only", () => {
+    // A bare `transition` class would still animate for a visitor who asked for less motion.
+    render(<ActionButton variant="primary">Approve</ActionButton>);
+    const classes = screen.getByRole("button", { name: "Approve" }).className.split(/\s+/);
+    expect(classes).toContain("motion-ok:transition-colors");
+    expect(classes).toContain("motion-ok:duration-200");
+    expect(classes).not.toContain("transition");
+    expect(classes).not.toContain("transition-colors");
   });
 });

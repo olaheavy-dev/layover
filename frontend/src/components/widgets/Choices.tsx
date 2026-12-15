@@ -13,7 +13,9 @@ import { WidgetFrame } from "./WidgetFrame";
 type ChoicesContract = components["schemas"]["Choices"];
 
 const OPTION =
-  "border-border-control bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60";
+  "border-border-control bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-choice border px-3.5 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
+// The first option is the group option ("Any London airport"): a stronger border and a lift.
+const FIRST = "border-text-secondary shadow-sm";
 
 // "Which one?": every option comes from cited data (an airport, or a group from a cited source),
 // never one typed by hand. In the chat, a pick is sent as the traveller's message (its label), and
@@ -43,7 +45,7 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
         <div className="flex flex-col gap-2" role="status">
           <span className="sr-only">Layover is looking up the choices</span>
           {[0, 1, 2].map((n) => (
-            <Skeleton key={n} className="h-11 w-full rounded-md" />
+            <Skeleton key={n} className="rounded-choice h-11 w-full" />
           ))}
         </div>
       }
@@ -53,11 +55,11 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
           {widget.question}
         </p>
         <div role="group" aria-labelledby={questionId} className="flex flex-col gap-2">
-          {options.map((option) => (
+          {options.map((option, index) => (
             <button
               key={option.value}
               type="button"
-              className={OPTION}
+              className={index === 0 ? `${OPTION} ${FIRST}` : OPTION}
               aria-pressed={pressed(option)}
               disabled={disabled}
               onClick={actions ? () => actions.send(option.label) : undefined}
