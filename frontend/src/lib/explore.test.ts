@@ -18,6 +18,14 @@ describe("slugStem", () => {
     expect(slugStem("Lisbon")).toBe("lisbon");
     expect(slugStem("  Stoke  on Trent ")).toBe("stoke-on-trent");
   });
+  it("folds the letters NFKD does not split, as the backend's fold does (folding.py _FOLD)", () => {
+    // Without the table "Tromsø" would be "troms", the slug of the region Troms.
+    expect(slugStem("Tromsø")).toBe("tromso");
+    expect(slugStem("Łódź")).toBe("lodz");
+    expect(slugStem("Straße")).toBe("strasse");
+    expect(slugStem("Ærøskøbing")).toBe("aeroskobing");
+    expect(slugStem("Þórshöfn")).toBe("thorshofn");
+  });
   it("gives an empty stem for a name with no ASCII letters", () => {
     expect(slugStem("東京")).toBe("");
   });

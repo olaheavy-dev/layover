@@ -11,9 +11,31 @@ export type SourceLabelData = components["schemas"]["SourceLabel"];
 // plus this many days. The backend's own default is the same (GET /v1/explore/{slug}).
 export const DEFAULT_RANGE_DAYS = 30;
 
+// Letters NFKD does not split into a base letter and an accent, folded as the backend's `fold`
+// does (backend/src/app/tools/folding.py, `_FOLD`). Keep the two tables the same.
+const FOLD: Record<string, string> = {
+  ł: "l",
+  Ł: "L",
+  ø: "o",
+  Ø: "O",
+  đ: "d",
+  Đ: "D",
+  ß: "ss",
+  æ: "ae",
+  Æ: "AE",
+  œ: "oe",
+  Œ: "OE",
+  "ı": "i",
+  "Ð": "D",
+  "ð": "d",
+  "Þ": "Th",
+  "þ": "th",
+};
+
 /** The slug the backend gives a plain name: lower-case ASCII words joined by "-" (places.py `slug_stem`). */
 export function slugStem(name: string): string {
-  const ascii = name.normalize("NFKD").replace(/[^\x00-\x7f]/g, "");
+  const folded = [...name].map((c) => FOLD[c] ?? c).join("");
+  const ascii = folded.normalize("NFKD").replace(/[^\x00-\x7f]/g, "");
   return ascii
     .toLowerCase()
     .split(/[^a-z0-9]+/)
