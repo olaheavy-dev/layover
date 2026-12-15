@@ -12,6 +12,8 @@ The owner's answers here come from prompt windows on 19 Nov 2026. They are quote
 | Working trip | `/trip/{trip_id}` | Only the traveller who has the link. Chat and canvas |
 | Shared trip | `/s/{share_id}` | Anyone with the link. The canvas only, as a frozen, read-only copy |
 | How Layover works | `/how-it-works` | Every visitor, and recruiters in particular |
+| Explore | `/explore` | Every visitor. A "coming soon" page until Page 6 is built |
+| Privacy | `/privacy` | Every visitor. What Layover keeps and sends, as the code does today (#48, #297). Linked from the footer of `/`, `/explore` and `/privacy` and from "Near me" |
 | Link not found or expired | Shown at the requested URL | A visitor whose link is wrong, or whose link has passed its time limit |
 | Limit reached | A state of `/` and `/trip/{trip_id}`, not a page | A visitor who has reached the limit per visitor or the cost cap (spec §5c) |
 
@@ -28,7 +30,7 @@ What each link stores:
 - Primary navigation: none in the usual sense. Layover has one main task, so each page has a light header: the working trip's holds the logo (a link to `/`), the trip name, "Share trip" and "New trip" (How it works is in the map controls from 1280 px); the shared trip's holds the logo, the "Shared trip, as of" badge, "How it works" and "Plan your own trip"; How it works and the not-found page use the top bar with the logo, "How it works" and "Plan a trip".
 - Secondary navigation: the section index at the top of the trip panel. The owner chose "One scroll + section index (Recommended)". Sections stack in journey order, and a small sticky index jumps between them: Brief, Compare, the chosen place, Stay, Days, Booking. "Getting there" is the part of the chosen place that holds the fares and the arc; the boards show it as the label above the `fare_card`, not as an index entry **(agent's call)**. A section appears in the index only when it has content. The current section is bold and underlined, so colour is never the only cue.
 - The map and the index (29 Nov 2026): the map follows the section the traveller scrolls to or selects, as the table under "The map for each section" says. It never moves when new content arrives, and panning by hand pauses the following until the next selection.
-- Utility navigation: "How it works", and "New trip", which starts again at `/` after a confirmation inside the page.
+- Utility navigation: "How it works", a small "Privacy" link in the footer of `/` (at the end of the studio column from 1280 px, below the map card on a phone or tablet), `/explore` and `/privacy` (owner, 14 Dec 2026: "Footer link"), and "New trip", which starts again at `/` after a confirmation inside the page.
 - Phone and tablet, below 1280 px (owner: "1280 px (Recommended)", 29 Nov 2026; it was 1024 px **(agent's call)** before): two tabs, Chat and Trip. The Trip tab is the map, with the trip in a sheet over it (see "The phone sheet"). It shows a labelled badge, such as "3 new", when new content arrives. Once a trip exists, a trip strip sits above the message input on the Chat tab, with the place photo, the trip name, what is ready (for example "5 facts ready") and "View trip" (owner: "Trip strip + cards (Recommended)", 20 Nov 2026). The section index scrolls sideways at the top of the Trip tab.
 - Desktop, from 1280 px: the chat column on the left, then the map, with the trip panel (26rem wide) floating over the left of the map. The chat and the panel scroll on their own. × closes the panel and leaves the map, and "Open your trip" opens it again; focus moves between the two (owner: "Open, can be closed (Recommended)").
 
@@ -216,7 +218,7 @@ A trip grows to at most one comparison, one place, a few days, one hotel list an
 
 ## URL strategy
 
-- Pattern: short fixed paths (`/`, `/how-it-works`) and two kinds of link: `/trip/{trip_id}` and `/s/{share_id}`.
+- Pattern: short fixed paths (`/`, `/how-it-works`, `/explore`, `/privacy`) and two kinds of link: `/trip/{trip_id}` and `/s/{share_id}`.
 - Dynamic segments: only the two random values. The URL never contains a place name, a date, a budget or any traveller detail **(agent's call)**, so a link shows nothing about the trip if it is seen or logged.
 - Query parameters: none.
 - Section anchors: `#brief`, `#compare`, `#place`, `#stay`, `#days`, `#booking`, so the section index can link to a section.

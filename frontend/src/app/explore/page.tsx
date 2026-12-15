@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
 export const metadata: Metadata = { title: "Explore" };
@@ -24,6 +25,7 @@ export default function Explore() {
           Plan a trip
         </Link>
       </main>
+      <SiteFooter className="mx-auto w-full max-w-2xl justify-start" />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { TripMapCard } from "@/components/map/TripMapCard";
 import { useIsWide } from "@/components/map/useIsWide";
@@ -160,6 +161,8 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
           </div>
           {started ? null : prompts}
         </main>
+        {/* The privacy link: here from a wide screen (and during a conversation), below the map card otherwise. */}
+        <SiteFooter className={started ? "justify-center" : "trip:flex hidden justify-center"} />
       </div>
       <section
         aria-label="Trip map"
@@ -183,6 +186,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
           )}
         </div>
       </section>
+      {started ? null : <SiteFooter className="trip:hidden justify-center pb-2" />}
     </div>
   );
 }

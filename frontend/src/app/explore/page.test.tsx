@@ -14,4 +14,9 @@ describe("Explore", () => {
     render(<Explore />);
     expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
   });
+
+  it("has a footer with the Privacy link", () => {
+    render(<Explore />);
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
 });

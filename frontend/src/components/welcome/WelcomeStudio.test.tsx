@@ -9,6 +9,10 @@ vi.mock("@/components/map/WelcomeMap", () => ({
   WelcomeMap: ({ variant }: { variant: string }) => <div data-testid={`map-${variant}`} />,
 }));
 
+vi.mock("@/lib/nearMe/towns.json", () => ({
+  default: { box: [49.0, -11.0, 61.5, 2.5], towns: [["Edinburgh", 55.9533, -3.1883, 1]] },
+}));
+
 describe("WelcomeStudio", () => {
   it("asks for the same 80rem width as the layout's CSS breakpoint, and draws the frame map from it", () => {
     const matchMedia = vi.fn((query: string) => ({
@@ -121,5 +125,35 @@ describe("WelcomeStudio", () => {
     await within(log).findByText(/I can't help with that/);
     const examples = screen.getByRole("group", { name: "Or try one of these" });
     expect(log.compareDocumentPosition(examples) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("has the Near me chip in the message box, and a tap puts the town in it", async () => {
+    Object.defineProperty(navigator, "geolocation", {
+      value: {
+        getCurrentPosition: (ok: PositionCallback) =>
+          ok({ coords: { latitude: 55.95, longitude: -3.19 } } as GeolocationPosition),
+      },
+      configurable: true,
+    });
+    render(<WelcomeStudio />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Near me" }));
+    });
+    expect(await screen.findByDisplayValue("Edinburgh")).toBe(
+      screen.getByLabelText("Message to Layover"),
+    );
+    Reflect.deleteProperty(navigator, "geolocation");
+  });
+
+  it("has a Privacy link at the end of the studio column and another below the map card, one shown at a time", () => {
+    render(<WelcomeStudio />);
+    const links = screen.getAllByRole("link", { name: "Privacy" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "/privacy");
+    const [inColumn, belowMap] = links.map((link) => link.closest("footer") as HTMLElement);
+    expect(inColumn?.closest("[data-studio]")).not.toBeNull();
+    expect(belowMap?.closest("[data-studio]")).toBeNull();
+    // Wide screens show the first, phones and tablets the second.
+    expect(inColumn).toHaveClass("hidden", "trip:flex");
+    expect(belowMap).toHaveClass("trip:hidden");
   });
 });

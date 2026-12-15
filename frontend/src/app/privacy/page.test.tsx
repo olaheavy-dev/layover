@@ -1,0 +1,81 @@
+import { render, screen, within } from "@testing-library/react";
+
+import Privacy, { metadata } from "./page";
+
+const text = () => document.body.textContent ?? "";
+
+describe("Privacy", () => {
+  it("has one h1 and the three sections", () => {
+    render(<Privacy />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Privacy");
+    expect(metadata.title).toBe("Privacy");
+    for (const id of ["kept", "near-me", "services"]) {
+      const section = document.getElementById(id);
+      expect(section?.tagName).toBe("SECTION");
+      expect(within(section as HTMLElement).getByRole("heading", { level: 2 })).toBeInTheDocument();
+    }
+  });
+
+  it("marks no header item as the current page", () => {
+    render(<Privacy />);
+    expect(document.querySelector("[aria-current='page']")).toBeNull();
+  });
+
+  it("names OpenFreeMap, the web search provider and the language model provider", () => {
+    render(<Privacy />);
+    const services = document.getElementById("services") as HTMLElement;
+    const words = services.textContent ?? "";
+    expect(words).toContain("The maps come from OpenFreeMap");
+    expect(words).toContain("OpenFreeMap receives your IP address");
+    expect(words).toContain("searches the web through Tavily");
+    expect(words).toContain("Your messages go to Anthropic");
+    expect(
+      within(services).getByRole("link", { name: /OpenFreeMap's privacy page/ }),
+    ).toHaveAttribute("href", "https://openfreemap.org/privacy/");
+  });
+
+  it("says how Near me uses the location", () => {
+    render(<Privacy />);
+    const section = document.getElementById("near-me") as HTMLElement;
+    const words = section.textContent ?? "";
+    expect(words).toContain("only when you tap");
+    expect(words).toContain("nearest town");
+    expect(words).toContain("does not send your position");
+    expect(words).toContain("does not save it");
+    expect(words).toContain("Only the town's name goes into your message box");
+    expect(words).toContain("part of your message");
+  });
+
+  it("says no accounts and trips kept by link", () => {
+    render(<Privacy />);
+    const kept = (document.getElementById("kept") as HTMLElement).textContent ?? "";
+    expect(kept).toContain("no accounts");
+    expect(kept).toContain("Anyone who has the link can open the trip");
+    expect(kept).toContain("cards you add");
+    expect(kept).toContain("has not decided yet how long");
+    expect(kept).toContain("does not set cookies");
+  });
+
+  it("says a place you ask about, even your home city, goes to the web search provider", () => {
+    render(<Privacy />);
+    const services = (document.getElementById("services") as HTMLElement).textContent ?? "";
+    expect(services).toContain("which may be your home or departure city");
+    expect(services).toContain("never your words");
+  });
+
+  it("never says 'safe', 'anonymous' or 'we never store'", () => {
+    render(<Privacy />);
+    expect(text()).not.toMatch(/\bsafe\b|\bsafely\b|anonymous|anonymised|never store/i);
+  });
+
+  it("has a footer with one Privacy link", () => {
+    render(<Privacy />);
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getAllByRole("link")).toHaveLength(1);
+    expect(within(footer).getByRole("link", { name: "Privacy" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+  });
+});
