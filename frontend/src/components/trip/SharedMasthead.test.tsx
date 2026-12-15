@@ -181,7 +181,7 @@ describe("SharedMasthead", () => {
     );
     expect(screen.getByRole("link", { name: "Explore Lisbon" })).toHaveAttribute(
       "href",
-      "/explore",
+      "/explore/lisbon",
     );
   });
 

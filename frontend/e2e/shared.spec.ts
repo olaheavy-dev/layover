@@ -86,7 +86,7 @@ test.describe("the shared trip", () => {
     );
     await expect(page.getByRole("link", { name: "Explore Lisbon" })).toHaveAttribute(
       "href",
-      "/explore",
+      "/explore/lisbon",
     );
   });
 

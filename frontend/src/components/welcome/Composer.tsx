@@ -24,6 +24,7 @@ export function Composer({
   footer,
   insertRef,
   placeholder = "Describe a trip in the UK or abroad — month, budget, starting point…",
+  initialText,
 }: {
   onSend: (text: string) => void;
   onStop?: () => void;
@@ -32,6 +33,9 @@ export function Composer({
   footer?: React.ReactNode;
   insertRef?: React.Ref<InsertWord>;
   placeholder?: string;
+  // Words to put in the box, focused and not sent (a link from Explore: `/?q=`). Set when it arrives
+  // or changes; the traveller edits or sends them like any typed text.
+  initialText?: string;
 }) {
   const [draft, setDraft] = useState("");
   const ownRef = useRef<HTMLTextAreaElement>(null);
@@ -77,6 +81,14 @@ export function Composer({
     },
     [input],
   );
+
+  useEffect(() => {
+    if (!initialText) return;
+    const text = initialText.slice(0, MAX_MESSAGE_LENGTH);
+    nextCaret.current = text.length;
+    setDraft(text);
+    input.current?.focus();
+  }, [initialText, input]);
 
   useEffect(() => {
     if (!busy && refocus.current) {

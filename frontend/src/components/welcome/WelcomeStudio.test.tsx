@@ -157,3 +157,29 @@ describe("WelcomeStudio", () => {
     expect(belowMap).toHaveClass("trip:hidden");
   });
 });
+
+describe("WelcomeStudio ?q=", () => {
+  afterEach(() => window.history.replaceState({}, "", "/"));
+
+  it("a q link fills the composer and sends nothing", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/?q=" + encodeURIComponent("A trip to Lisbon, with Sample Taberna"),
+    );
+    const fake = fakeFetch([]);
+    render(<WelcomeStudio fetch={fake.fetch} />);
+    const box = screen.getByLabelText("Message to Layover");
+    await act(async () => {});
+    expect(box).toHaveValue("A trip to Lisbon, with Sample Taberna");
+    expect(box).toHaveFocus();
+    expect(fake.seen).toHaveLength(0);
+    expect(screen.queryByRole("log")?.textContent ?? "").not.toContain("Lisbon");
+  });
+
+  it("without q the box is empty", async () => {
+    render(<WelcomeStudio />);
+    await act(async () => {});
+    expect(screen.getByLabelText("Message to Layover")).toHaveValue("");
+  });
+});

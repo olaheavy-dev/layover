@@ -144,3 +144,27 @@ describe("Composer", () => {
     expect(box()).toHaveValue("a".repeat(MAX_MESSAGE_LENGTH));
   });
 });
+
+describe("Composer initialText", () => {
+  it("fills the box, focuses it and sends nothing", () => {
+    const onSend = vi.fn();
+    render(<Composer onSend={onSend} busy={false} initialText="A trip to Lisbon" />);
+    const box = screen.getByLabelText("Message to Layover");
+    expect(box).toHaveValue("A trip to Lisbon");
+    expect(box).toHaveFocus();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("is capped at the message limit", () => {
+    render(
+      <Composer
+        onSend={() => {}}
+        busy={false}
+        initialText={"a".repeat(MAX_MESSAGE_LENGTH + 1000)}
+      />,
+    );
+    expect((screen.getByLabelText("Message to Layover") as HTMLTextAreaElement).value).toHaveLength(
+      MAX_MESSAGE_LENGTH,
+    );
+  });
+});
