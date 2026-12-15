@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CostEstimate } from "./CostEstimate";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -150,11 +150,11 @@ describe("CostEstimate", () => {
     expect(flights).not.toHaveTextContent(/£0|\b0\b/);
   });
 
-  it("error: an alert, both sources Unavailable and no figure", async () => {
-    const { container } = renderLive(
+  it("error: an error box, both sources Unavailable and no figure", async () => {
+    const { container } = render(
       <CostEstimate widget={await sampleOf("cost_estimate", "error")} />,
     );
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(errorBox()).toBeInTheDocument();
     // Both source labels, in the footer (the error body's own "Unavailable" heading is not one).
     const footer = container.querySelector("footer") as HTMLElement;
     expect(within(footer).getAllByText("Unavailable")).toHaveLength(2);

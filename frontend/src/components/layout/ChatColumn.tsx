@@ -147,7 +147,8 @@ function ChatFrame({
   empty: boolean;
   log: React.ReactNode;
   // What is happening now (Layover answering, a failed reply): outside the log, so it is
-  // announced once by its own role and not again as part of the conversation.
+  // announced once by its own role and not again as part of the conversation. A card's error
+  // text is the opposite: inside the log, with no role, so the log reads it once (#317).
   now?: React.ReactNode;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }) {

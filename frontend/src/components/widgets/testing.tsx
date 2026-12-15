@@ -1,14 +1,15 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 
 import { getSampleWidgets, type SampleWidget } from "@/lib/samples";
 
-import { AnnounceErrors } from "./announce";
-
-// Renders a widget as a card that arrived in the live chat stream, where an error is an alert.
-// A plain `render` is a saved card, which has no alert role (#290).
-export function renderLive(ui: ReactElement) {
-  return render(<AnnounceErrors live>{ui}</AnnounceErrors>);
+// The box around a card's error text ("Unavailable" and what could not be checked). It has no
+// live role: the chat log announces a new card (#317), so a test finds the box by its words.
+// The source label can also say "Unavailable", so the box is the one outside any footer.
+export function errorBox(): HTMLElement {
+  const word = screen.getAllByText("Unavailable").find((element) => !element.closest("footer"));
+  if (!word) throw new Error('No error box: no "Unavailable" outside a footer');
+  return word.closest("p")!.parentElement!;
 }
 
 // Test helper: the sample file for one kind and state, as the shared sample files define it.

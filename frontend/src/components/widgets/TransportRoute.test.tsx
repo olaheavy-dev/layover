@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { TransportRoute } from "./TransportRoute";
-import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -90,13 +90,13 @@ describe("TransportRoute", () => {
   });
 
   it("error: Unavailable, what failed, the TfL link, credits, and no route", async () => {
-    const { container } = renderLive(
+    const { container } = render(
       <TransportRoute widget={await sampleOf("transport_route", "error")} />,
     );
-    const alert = screen.getByRole("alert");
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not ask TfL for a journey just now. No route or duration is shown.",
       ),
     ).toBeInTheDocument();

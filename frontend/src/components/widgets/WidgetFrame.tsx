@@ -2,7 +2,6 @@ import { CircleAlert } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
-import { ErrorText } from "./announce";
 import { CardSlotOutlet } from "./CardSlot";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
@@ -63,13 +62,13 @@ export function WidgetFrame({
       break;
     case "error":
       body = (
-        <ErrorText className="flex flex-col items-start gap-1.5 text-sm">
+        <div className="flex flex-col items-start gap-1.5 text-sm">
           <p className="text-status-warning inline-flex items-center gap-1.5 font-medium">
             <CircleAlert className="size-4" aria-hidden="true" />
             Unavailable
           </p>
           <p>This part of the trip couldn&apos;t load.</p>
-        </ErrorText>
+        </div>
       );
       break;
     case "not_known":

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { TimeDifference } from "./TimeDifference";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -80,11 +80,11 @@ describe("TimeDifference", () => {
   });
 
   it("error: Unavailable, what failed, and no difference", async () => {
-    renderLive(<TimeDifference widget={await sampleOf("time_difference", "error")} />);
-    const alert = screen.getByRole("alert");
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    render(<TimeDifference widget={await sampleOf("time_difference", "error")} />);
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not read the time zone data just now. No time difference is shown.",
       ),
     ).toBeInTheDocument();
