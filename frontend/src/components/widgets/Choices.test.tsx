@@ -75,7 +75,7 @@ describe("Choices", () => {
 });
 
 describe("Choices look (3b)", () => {
-  it("rows are 44 px choice-radius buttons with a chevron, the first with the stronger border", async () => {
+  it("rows are 44 px choice-radius buttons with a chevron, the group option with the stronger border", async () => {
     const { container } = render(<Choices widget={await sampleOf("choices", "filled")} />);
     const buttons = screen.getAllByRole("button");
     for (const button of buttons) {
@@ -85,5 +85,13 @@ describe("Choices look (3b)", () => {
     expect(buttons[0]).toHaveClass("shadow-sm");
     expect(buttons[1]).not.toHaveClass("shadow-sm");
     expect(container.querySelector("section")).toHaveClass("rounded-card");
+  });
+
+  it("a list of single airports singles none out", async () => {
+    // airports.py find_departure: several matched airports outside one group give airports only.
+    const filled = await sampleOf("choices", "filled");
+    const airports = (filled.options ?? []).filter((o) => o.departure?.kind === "airport");
+    render(<Choices widget={{ ...filled, options: airports }} />);
+    for (const button of screen.getAllByRole("button")) expect(button).not.toHaveClass("shadow-sm");
   });
 });
