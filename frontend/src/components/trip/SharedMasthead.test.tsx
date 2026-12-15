@@ -152,13 +152,14 @@ describe("SharedMasthead", () => {
     const map = FakeMap.instances[0]!;
     // Not a map to move: the banner is fixed (the camera is fitted to the hotel and Day 1).
     expect(map.options.interactive).toBe(false);
+    // Before the map draws, the OpenFreeMap credit is in the page (MapLibre's own takes over after).
+    expect(screen.getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
     act(() => map.emit("load"));
     await waitFor(() =>
       expect(document.querySelector("[data-map-caption]")?.textContent).toBe(
         "Order of stops, not a walking route",
       ),
     );
-    // Before the map draws, and if it fails, the OpenFreeMap credit is in the page.
     expect(screen.getByRole("link", { name: "Explore Lisbon" })).toHaveAttribute(
       "href",
       "/explore",

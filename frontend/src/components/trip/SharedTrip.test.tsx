@@ -1,8 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
 
 import { SharedTrip } from "./SharedTrip";
+
+// Opens every key fact's full card, so an assertion on the page's text covers the details too.
+function openAllDetails() {
+  for (const button of screen.queryAllByRole("button", { name: /^Show details/ })) {
+    fireEvent.click(button);
+  }
+}
 
 // A trip that is not the sample, with no date on its share settings.
 async function ownTrip(): Promise<Trip> {
@@ -100,13 +107,23 @@ describe("SharedTrip", () => {
     // The strip, the masthead's labels, the key facts, the stay and the days add no share date. (A
     // source's own date, such as "Updated 12 Nov 2026" on the FCDO row, is that source's, not ours.)
     const { container } = render(<SharedTrip trip={await getSampleTrip()} asOf={null} />);
+    openAllDetails();
     expect(container.textContent).not.toMatch(/as of|frozen on/i);
   });
 
   it("leaves budget and travellers out of every part of the dossier", async () => {
     // Without the opt-in: the strip, the key facts rows (and their details), the stay and the days.
     const { container } = render(<SharedTrip trip={await getSampleTrip()} asOf={SAMPLE_TODAY} />);
+    expect(screen.getAllByRole("button", { name: /^Show details/ }).length).toBeGreaterThan(0);
+    openAllDetails();
+    expect(screen.queryAllByRole("button", { name: /^Show details/ })).toHaveLength(0);
+    // The text and every attribute a screen reader or a tooltip reads (alt, aria-label, title).
     expect(container.textContent).not.toMatch(/budget|adults?\b|travellers|£800|2 people/i);
+    for (const element of container.querySelectorAll("[alt], [aria-label], [title]")) {
+      for (const name of ["alt", "aria-label", "title"]) {
+        expect(element.getAttribute(name) ?? "").not.toMatch(/budget|adults?\b|travellers|£800/i);
+      }
+    }
   });
 
   it("puts the brief in the frozen strip, not in the index", async () => {

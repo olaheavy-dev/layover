@@ -78,7 +78,12 @@ test.describe("the shared trip", () => {
   test("the banner map keeps the credit and the route caption", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(SHARED);
-    await expect(page.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
+    // Inside the banner map: a source label elsewhere also names OpenStreetMap.
+    const map = page.locator("[data-credit-at]");
+    await expect(map.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
+    await expect(map.locator("[data-map-caption]")).toHaveText(
+      "Order of stops, not a walking route",
+    );
     await expect(page.getByRole("link", { name: "Explore Lisbon" })).toHaveAttribute(
       "href",
       "/explore",
@@ -90,7 +95,8 @@ test.describe("the shared trip", () => {
     await page.route(LIBERTY_STYLE_URL, (route) => route.abort());
     await page.goto(SHARED);
     await expect(page.getByText("The map could not load.")).toBeVisible();
-    await expect(page.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
+    const map = page.locator("[data-credit-at]");
+    await expect(map.getByRole("link", { name: "OpenStreetMap" }).first()).toBeVisible();
     await expect(page.getByText("Castelo de São Jorge")).toBeVisible();
   });
 
