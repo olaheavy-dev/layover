@@ -39,7 +39,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 195 | #376 | A saved "Live" card still says Live, with no age, when read back later | Build 3 | `noticed` in 3c (#343) |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it |
 | 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026; PR open, #377 |
-| 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1 |
+| 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1; PR open, #380 |
 | 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
 | 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; P5a waits for the owner to name the illustrations' tool and terms |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a PR open (`feat/p6a-explore-data`): the contract, place list and search, sights, cache and endpoints; its Overpass sights recordings wait for the owner's `make record-overpass` (#362); P6c waits for the owner's Ticketmaster key after P6b |

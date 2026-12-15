@@ -13,6 +13,21 @@ describe("SectionIndex", () => {
     expect(screen.queryByRole("link", { name: "Booking" })).not.toBeInTheDocument();
   });
 
+  it("a shared trip lists the place, Stay, Days and Compare, in the order it is given", () => {
+    // Owner's answer to Question S1 (14 Dec 2026): follow the Page 3 render, with no Brief entry.
+    render(
+      <SectionIndex
+        sections={["compare", "days", "brief", "place", "stay"]}
+        order={["place", "stay", "days", "compare"]}
+        place="Lisbon"
+      />,
+    );
+    const links = within(
+      screen.getByRole("navigation", { name: "Sections of the trip" }),
+    ).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Lisbon", "Stay", "Days", "Compare"]);
+  });
+
   it("links each section to its anchor", () => {
     render(<SectionIndex sections={["brief", "place", "booking"]} place="Lisbon" />);
     expect(screen.getByRole("link", { name: "Brief" })).toHaveAttribute("href", "#brief");

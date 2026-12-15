@@ -17,15 +17,6 @@ export const PLACE_ORDER = [
   "time_difference",
 ];
 
-// The shared trip still draws the intro and the map as cards, where they have always been, until
-// its own redesign (Page 3).
-const SHARED_ORDER = [
-  ...PLACE_ORDER.slice(0, PLACE_ORDER.indexOf("public_holidays")),
-  "place_intro",
-  "map",
-  ...PLACE_ORDER.slice(PLACE_ORDER.indexOf("public_holidays")),
-];
-
 function sortedBy(order: string[], widgets: Trip["place_widgets"]): Trip["place_widgets"] {
   const rank = (kind: string) => {
     const at = order.indexOf(kind);
@@ -33,10 +24,6 @@ function sortedBy(order: string[], widgets: Trip["place_widgets"]): Trip["place_
   };
   // Sorting keeps the sample's own order for kinds with the same rank.
   return [...widgets].sort((a, b) => rank(a.kind) - rank(b.kind));
-}
-
-export function placeWidgetsInOrder(trip: Trip): Trip["place_widgets"] {
-  return sortedBy(SHARED_ORDER, trip.place_widgets);
 }
 
 type PlaceWidget = Trip["place_widgets"][number];
@@ -92,15 +79,21 @@ export function Section({
   id,
   title,
   kicker,
+  className = "",
   children,
 }: {
   id: SectionId;
   title: string;
   kicker?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-16 flex-col gap-3">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className={`flex scroll-mt-16 flex-col gap-3 ${className}`}
+    >
       {kicker ? (
         <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">{kicker}</p>
       ) : null}

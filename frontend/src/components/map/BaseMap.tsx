@@ -114,30 +114,31 @@ export function BaseMap({
         {/* MapLibre sets this element to position: relative, so it fills its own wrapper by size. */}
         <div ref={container} className="size-full" />
       </div>
-      {/* Always in the page, so a screen reader hears the text when it changes. */}
-      <p
-        role="status"
-        data-map-failure={status === "failed" ? "" : undefined}
+      {/* The failure message and the static credit share one column, the message above the credit, so
+          the message never covers a credit that is taller than one line (a narrow card). The
+          message is always in the page, so a screen reader hears the text when it changes; the
+          column is only a drawn overlay while the map has not drawn. */}
+      <div
+        data-map-fallback={status === "ready" ? undefined : ""}
         className={
-          status === "failed"
-            ? `text-text-secondary bg-bg-tertiary absolute right-3 z-10 text-sm ${
-                creditAt === "top" ? "top-16" : "bottom-16"
+          status === "ready"
+            ? "sr-only"
+            : `bg-bg-tertiary absolute inset-0 flex flex-col items-end gap-2 p-3 ${
+                creditAt === "top" ? "justify-start" : "justify-end"
               }`
-            : "sr-only"
         }
       >
-        {status === "failed" ? MAP_FAILED_MESSAGE : ""}
-      </p>
-      {status === "ready" ? null : (
-        <div
-          data-map-fallback
-          className={`bg-bg-tertiary absolute inset-0 flex flex-col items-end gap-2 p-3 ${
-            creditAt === "top" ? "justify-start" : "justify-end"
-          }`}
+        <p
+          role="status"
+          data-map-failure={status === "failed" ? "" : undefined}
+          className={
+            status === "failed" ? "text-text-secondary bg-bg-tertiary z-10 text-sm" : "sr-only"
+          }
         >
-          <MapCredit />
-        </div>
-      )}
+          {status === "failed" ? MAP_FAILED_MESSAGE : ""}
+        </p>
+        {status === "ready" ? null : <MapCredit />}
+      </div>
     </div>
   );
 }

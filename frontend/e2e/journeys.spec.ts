@@ -25,12 +25,18 @@ test.describe("the sample trip", () => {
   });
 
   for (const path of ["/trip/sample-lisbon", "/s/sample-lisbon"]) {
-    test(`${path} marks the section in view in the index`, async ({ page }) => {
+    test(`${path} marks the section in view in the index`, async ({ page, isMobile }) => {
+      // The shared trip is one column below 1024 px; from there its place stays current while it
+      // crosses the line, beside Stay and Days (Page 3 review), so this journey runs in one column.
+      if (path.startsWith("/s/") && !isMobile)
+        await page.setViewportSize({ width: 900, height: 720 });
       await page.goto(path);
       const index = page.getByRole("navigation", { name: "Sections of the trip" });
       const current = index.locator('a[aria-current="true"]');
       await expect(current).toHaveCount(1);
-      await expect(current).toHaveText("Brief");
+      // The shared trip's index starts with the place: its brief is in the frozen strip (owner's
+      // answer to Question S1).
+      await expect(current).toHaveText(path.startsWith("/s/") ? "Lisbon" : "Brief");
       await page.evaluate(() => {
         document.getElementById("days")?.scrollIntoView();
       });
@@ -91,6 +97,15 @@ test.describe("the sample trip", () => {
           target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 50;
       });
       await expect(index.locator('a[aria-current="true"]')).toHaveText(/Lisbon|Place/);
+      // The shared trip is on its place from the start, so the check above cannot fail there: it
+      // must also change, to the last section, when the canvas is scrolled to its end.
+      if (path.startsWith("/s/")) {
+        await page.evaluate(() => {
+          const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
+          canvas.scrollTop = canvas.scrollHeight;
+        });
+        await expect(index.locator('a[aria-current="true"]')).toHaveText("Compare");
+      }
     });
   }
 

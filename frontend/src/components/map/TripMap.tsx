@@ -16,7 +16,7 @@ import {
   stopPinElement,
 } from "./marks/elements";
 import { planeFrames, shouldFly, type Frame } from "./marks/plane";
-import { dayRoutes, shownRoute } from "./marks/routes";
+import { dayRoutes, dayStopPins, shownRoute } from "./marks/routes";
 import { FAINT_ARC_OPACITY, MARK_INK, MARK_PAPER, WELCOME_BOUNDS } from "./mapConfig";
 import type { MapStatus } from "./mapStatus";
 import { boundsWithMarks, pinsOf, type MapTrip, type Pin } from "./pins";
@@ -34,14 +34,27 @@ import { boundsWithMarks, pinsOf, type MapTrip, type Pin } from "./pins";
 // Docs: https://maplibre.org/maplibre-gl-js/docs/API/classes/Marker/ (markers),
 // https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/#addsource (GeoJSON lines),
 // https://maplibre.org/maplibre-gl-js/docs/API/interfaces/IControl/ (the captions)
-function pinElement(pin: Pin): HTMLElement {
+function pinElement(pin: Pin, labelled = false): HTMLElement {
+  const dot = document.createElement("div");
+  dot.className = "size-4 rounded-full border-2 shadow-(--shadow-md)";
+  // The map is Liberty in both themes, so the pin's ink does not follow the theme (mapConfig.ts).
+  dot.style.background = MARK_INK;
+  dot.style.borderColor = MARK_PAPER;
+  dot.setAttribute("aria-hidden", "true");
+  dot.dataset.pin = pin.kind;
+  if (!labelled) return dot;
+  // The shared banner names its hotel under the pin. The label is in the element's own flow (not
+  // absolute), so it never makes a box wider than its parent; the marker is anchored on the dot.
   const element = document.createElement("div");
   element.setAttribute("aria-hidden", "true");
   element.dataset.pin = pin.kind;
-  element.className = "size-4 rounded-full border-2 shadow-(--shadow-md)";
-  // The map is Liberty in both themes, so the pin's ink does not follow the theme (mapConfig.ts).
-  element.style.background = MARK_INK;
-  element.style.borderColor = MARK_PAPER;
+  element.className = "flex w-max flex-col items-center";
+  const label = document.createElement("span");
+  label.textContent = pin.name;
+  label.className = "mt-4 rounded-sm px-1.5 text-xs font-semibold whitespace-nowrap";
+  label.style.background = MARK_PAPER;
+  label.style.color = MARK_INK;
+  element.append(dot, label);
   return element;
 }
 
@@ -51,6 +64,7 @@ export function TripMap({
   frame,
   onPan,
   onOverlayHeight,
+  variant = "panel",
   className = "",
 }: {
   trip: MapTrip;
@@ -65,10 +79,24 @@ export function TripMap({
   // Called with the height of the controls in the bottom right (the caption and the credit), so the
   // page can keep room for them above the phone sheet. The camera keeps clear of them too.
   onOverlayHeight?: (height: number) => void;
+  // "banner" is the shared trip's masthead map (Page 3): fixed, not for moving, fitted to the hotel
+  // and the stops of the day that is drawn, with no flight arcs and no compared places. Its places
+  // are listed in the page's Stay and Days sections.
+  variant?: "panel" | "banner";
   className?: string;
 }) {
-  const pins = useMemo(() => pinsOf(trip), [trip]);
-  const arcs = useMemo(() => arcsOf(trip), [trip]);
+  const banner = variant === "banner";
+  const pins = useMemo(
+    () => (banner ? pinsOf(trip).filter((pin) => pin.kind === "hotel") : pinsOf(trip)),
+    [trip, banner],
+  );
+  // The banner draws only the chosen flight arc, the home-airport rule of 29 Nov 2026 (owner's answer,
+  // 15 Dec 2026: "Arc, framed on the city"): the camera stays on the city, so the arc's far end is
+  // not framed. The faint and dashed arcs of the compared places are the panel's, not the banner's.
+  const arcs = useMemo(
+    () => (banner ? arcsOf(trip).filter((arc) => arc.style === "solid") : arcsOf(trip)),
+    [trip, banner],
+  );
   // The map draws one day's route (the first with a pinned stop), so no two days share numbers on
   // it; the panel lists every day as text.
   const routes = useMemo(() => {
@@ -77,16 +105,36 @@ export function TripMap({
   }, [trip]);
   const comparePins = useMemo(
     () =>
-      comparePinsOf(
-        trip,
-        pins.some((pin) => pin.kind === "centre"),
-      ),
-    [trip, pins],
+      banner
+        ? []
+        : comparePinsOf(
+            trip,
+            pins.some((pin) => pin.kind === "centre"),
+          ),
+    [trip, pins, banner],
   );
+  // The banner's camera frames the hotel and the drawn day's stops.
+  const stopPins = useMemo(() => (banner ? dayStopPins(routes) : []), [banner, routes]);
   // With no section chosen the camera frames the places and the ends of the arcs, so the arc is in view.
   const allBounds = useMemo(
-    () => boundsWithMarks([...pins, ...arcEndPins(arcs), ...comparePins]),
-    [pins, arcs, comparePins],
+    () =>
+      boundsWithMarks([
+        ...pins,
+        // The banner's camera is fitted to the city: it frames the arrival airport, the arc's near
+        // end, so the arc enters the view, but not the far end (the home airport).
+        ...(banner
+          ? arcs.map((arc): Pin => ({
+              id: `arrival-${arc.id}`,
+              kind: "airport",
+              name: `To ${arc.place}`,
+              lat: arc.to.lat,
+              lon: arc.to.lon,
+            }))
+          : arcEndPins(arcs)),
+        ...comparePins,
+        ...stopPins,
+      ]),
+    [pins, arcs, comparePins, stopPins, banner],
   );
   // What the camera frames: the followed pins when there are some, otherwise every pin.
   const framed = useMemo(
@@ -138,8 +186,15 @@ export function TripMap({
     void import("maplibre-gl").then(({ Marker: MapMarker }) => {
       if (cancelled) return;
       for (const pin of pins) {
+        const labelled = banner && pin.kind === "hotel";
         markers.push(
-          new MapMarker({ element: pinElement(pin) }).setLngLat([pin.lon, pin.lat]).addTo(map),
+          new MapMarker({
+            element: pinElement(pin, labelled),
+            // The labelled pin is a dot with its name under it: the dot's centre is the place.
+            ...(labelled ? { anchor: "top" as const, offset: [0, -8] as [number, number] } : {}),
+          })
+            .setLngLat([pin.lon, pin.lat])
+            .addTo(map),
         );
       }
     });
@@ -147,7 +202,7 @@ export function TripMap({
       cancelled = true;
       for (const marker of markers) marker.remove();
     };
-  }, [ready, pins]);
+  }, [ready, pins, banner]);
 
   // The marks, drawn once the map has loaded and redrawn when the trip's marks change.
   useEffect(() => {
@@ -158,13 +213,13 @@ export function TripMap({
     let cleanup = () => {};
     void import("maplibre-gl").then(({ Marker: MapMarker }) => {
       if (cancelled) return;
-      cleanup = drawMarks(map, MapMarker, { arcs, routes, comparePins }, root);
+      cleanup = drawMarks(map, MapMarker, { arcs, routes, comparePins, plane: !banner }, root);
     });
     return () => {
       cancelled = true;
       cleanup();
     };
-  }, [ready, arcs, routes, comparePins]);
+  }, [ready, arcs, routes, comparePins, banner]);
 
   // The camera follows the panel: a new padding or new places frame the pins again, and so does
   // each new request from the traveller (`seq`). After a pan by hand the view is the traveller's:
@@ -194,18 +249,27 @@ export function TripMap({
     <div ref={rootRef} className={`relative ${className}`}>
       <BaseMap
         className="size-full"
-        label="Map of your trip. The places are listed in the trip panel."
+        label={
+          banner
+            ? "Map of the hotel and the first day's stops. The places are listed below."
+            : "Map of your trip. The places are listed in the trip panel."
+        }
+        decorative={banner}
         options={{
           bounds: bounds ?? WELCOME_BOUNDS,
           fitBoundsOptions: {
             padding: { top: 0, right: 0, bottom: 0, left: 0, ...padding },
             maxZoom: 14,
           },
-          interactive: true,
-          cooperativeGestures: true,
-          keyboard: true,
-          dragRotate: false,
-          pitchWithRotate: false,
+          ...(banner
+            ? { interactive: false }
+            : {
+                interactive: true,
+                cooperativeGestures: true,
+                keyboard: true,
+                dragRotate: false,
+                pitchWithRotate: false,
+              }),
         }}
         onReady={(map) => {
           mapRef.current = map;
@@ -244,6 +308,8 @@ type Marks = {
   arcs: ReturnType<typeof arcsOf>;
   routes: ReturnType<typeof dayRoutes>;
   comparePins: ReturnType<typeof comparePinsOf>;
+  // The plane flies once on the panel's map; the fixed banner has none.
+  plane: boolean;
 };
 
 const reducedMotion = () =>
@@ -278,7 +344,7 @@ class CaptionControl implements IControl {
 function drawMarks(
   map: Map,
   MapMarker: typeof Marker,
-  { arcs, routes, comparePins }: Marks,
+  { arcs, routes, comparePins, plane: withPlane }: Marks,
   root: HTMLElement,
 ): () => void {
   const markers: Marker[] = [];
@@ -366,7 +432,7 @@ function drawMarks(
 
   // The plane flies once along the chosen arc, then rests at its end. Under reduced motion, or on a
   // redraw, it is simply at the end.
-  const chosen = arcs.find((arc) => arc.style === "solid");
+  const chosen = withPlane ? arcs.find((arc) => arc.style === "solid") : undefined;
   if (chosen) {
     const flown = flownArcs.get(map) ?? new Set<string>();
     flownArcs.set(map, flown);

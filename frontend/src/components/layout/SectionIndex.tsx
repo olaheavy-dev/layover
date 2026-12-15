@@ -3,6 +3,9 @@ export type SectionId = "brief" | "compare" | "place" | "stay" | "days" | "booki
 // The journey order (information architecture, "Navigation model").
 export const ORDER: SectionId[] = ["brief", "compare", "place", "stay", "days", "booking"];
 
+// The shared trip's centred container: 1200 px with 16, 24 and 32 px of padding (Page 3 review).
+export const CONTAINER = "max-w-[1200px] px-4 sm:px-6 lg:px-8";
+
 const LABELS: Record<Exclude<SectionId, "place">, string> = {
   brief: "Brief",
   compare: "Compare",
@@ -14,23 +17,31 @@ const LABELS: Record<Exclude<SectionId, "place">, string> = {
 // Jumps between the canvas sections. `sections` is the sections that have content; the index lists
 // only those, always in journey order. The chosen place is named by `place`. The current section is
 // bold and underlined and has aria-current, so colour is never the only cue.
+//
+// `order` is for a page whose index follows its own layout: the shared trip lists the place, Stay,
+// Days and Compare (owner's answer to Question S1), and `contained` lines the links up with that
+// page's centred container.
 export function SectionIndex({
   sections,
   place,
   current,
+  order = ORDER,
+  contained = false,
 }: {
   sections: SectionId[];
   place?: string;
   current?: SectionId;
+  order?: SectionId[];
+  contained?: boolean;
 }) {
-  const shown = ORDER.filter((id) => sections.includes(id));
+  const shown = order.filter((id) => sections.includes(id));
   if (shown.length === 0) return null;
   return (
     <nav
       aria-label="Sections of the trip"
       className="bg-bg-primary border-border-primary sticky top-0 z-10 shrink-0 overflow-x-auto border-b"
     >
-      <ul className="flex gap-1 px-4">
+      <ul className={`flex gap-1 ${contained ? `mx-auto w-full ${CONTAINER}` : "px-4"}`}>
         {shown.map((id) => {
           const isCurrent = id === current;
           return (
