@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { AdviceCard } from "./AdviceCard";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -59,7 +59,7 @@ describe("AdviceCard", () => {
   });
 
   it("error: the link still shows, no date", async () => {
-    renderLive(<AdviceCard widget={await sampleOf("advice_card", "error")} />);
+    render(<AdviceCard widget={await sampleOf("advice_card", "error")} />);
     expect(
       screen.getByText("Layover could not read it just now. The FCDO page is still there."),
     ).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("AdviceCard", () => {
     );
     expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
   });
 
   it("not_known: the reason and the link to the FCDO index", async () => {

@@ -55,11 +55,6 @@ describe("useChat", () => {
     expect(nth(parts, 0)).toMatchObject({ text: "London has more than one airport." });
   });
 
-  it("a streamed reply is marked live", async () => {
-    const { result } = await sendWith([{ events: sampleRun("brief-first-message") }]);
-    expect(result.current.messages.at(-1)).toMatchObject({ role: "layover", live: true });
-  });
-
   it("sends the contract's ChatInput to the new-trip route, not AG-UI's RunAgentInput", async () => {
     const { seen } = await sendWith([{ events: sampleRun("brief-first-message") }]);
     expect(seen).toHaveLength(1);

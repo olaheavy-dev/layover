@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { Daylight } from "./Daylight";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -78,12 +78,12 @@ describe("Daylight", () => {
   });
 
   it("error: what could not be checked, no times", async () => {
-    const { container } = renderLive(<Daylight widget={await sampleOf("daylight", "error")} />);
+    const { container } = render(<Daylight widget={await sampleOf("daylight", "error")} />);
     expect(
       screen.getByText("Layover could not check sunrise and sunset just now. No times are shown."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\d{2}:\d{2}/);
   });
 

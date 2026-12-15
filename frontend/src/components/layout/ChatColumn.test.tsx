@@ -1,4 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+
+import { PinsProvider } from "@/components/chat/pins";
+import { sampleOf } from "@/components/widgets/testing";
+import { fakeFetch } from "@/lib/chat/testing";
 
 import { ChatColumn } from "./ChatColumn";
 
@@ -65,6 +69,46 @@ describe("ChatColumn", () => {
     render(<ChatColumn />);
     const log = screen.getByRole("log", { name: "Conversation with Layover" });
     expect(log).not.toContainElement(screen.getByRole("heading", { name: "Chat" }));
+  });
+
+  it("the chat log holds no alert and no aria-live region", async () => {
+    // The log is the one polite live region. An error card, an unavailable card and a failed
+    // "Add to trip" message are all inside it, so none may be an alert or a live region of its own
+    // (a nested one can be read twice, or not at all, depending on the screen reader; #317).
+    // Loading placeholders are still `role="status"` inside the log: not part of #317 (see the PR's
+    // "Noticed, not changed"), so this test does not claim them.
+    const unloadable = { ...(await sampleOf("unloadable", "error")) };
+    const daylight = await sampleOf("daylight", "filled");
+    const send = vi.fn(async () => new Response("{}", { status: 409 }));
+    render(
+      <PinsProvider tripId="AbCdEfGhIjKlMnOpQrStUv" initial={[]} place="Lisbon" send={send}>
+        <ChatColumn
+          chat={{
+            tripId: "AbCdEfGhIjKlMnOpQrStUv",
+            fetch: fakeFetch([]).fetch,
+            initialMessages: [
+              {
+                id: "1",
+                role: "layover",
+                seq: 2,
+                parts: [
+                  { type: "widget", id: "1-0", widget: unloadable },
+                  { type: "widget", id: "1-1", widget: daylight },
+                ],
+              },
+            ],
+          }}
+        />
+      </PinsProvider>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
+    });
+    const log = screen.getByRole("log", { name: "Conversation with Layover" });
+    // The error card and the failed-pin message are on the page, in the log.
+    expect(log).toHaveTextContent("Unavailable");
+    expect(log).toHaveTextContent("Couldn't add this to your trip. Try again.");
+    expect(log.querySelectorAll('[role="alert"], [aria-live]')).toHaveLength(0);
   });
 
   it("puts messages inside the log", () => {

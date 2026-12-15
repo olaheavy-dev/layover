@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { FareList } from "./FareList";
-import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -80,11 +80,11 @@ describe("FareList", () => {
   });
 
   it("error: Unavailable, what failed, the search link, and no fare", async () => {
-    const { container } = renderLive(<FareList widget={await sampleOf("fare_list", "error")} />);
-    const alert = screen.getByRole("alert");
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    const { container } = render(<FareList widget={await sampleOf("fare_list", "error")} />);
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
+      within(box).getByText(
         "Layover could not check fares from Bristol just now. No fare is shown.",
       ),
     ).toBeInTheDocument();

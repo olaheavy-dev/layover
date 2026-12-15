@@ -4,7 +4,7 @@ import path from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { Money } from "./Money";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -118,12 +118,12 @@ describe("Money", () => {
   });
 
   it("error: what could not be checked, no rate", async () => {
-    const { container } = renderLive(<Money widget={await sampleOf("money", "error")} />);
+    const { container } = render(<Money widget={await sampleOf("money", "error")} />);
     expect(
       screen.getByText("Layover could not check the exchange rate just now. No rate is shown."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/=/);
   });
 

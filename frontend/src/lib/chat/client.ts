@@ -29,11 +29,9 @@ export type ChatPart =
 
 export type ChatMessage =
   | { id: string; role: "traveller"; text: string; unsent?: boolean }
-  // `live` is set only on a reply that arrived in the chat stream. A saved reply has none, so its
-  // error cards are not announced when a trip opens (#290).
   // `seq` is the reply's position in the saved trip (what a pin points at): set on a saved reply,
   // and on a live one from the stream's `reply_saved` event. Unset means no "Add to trip".
-  | { id: string; role: "layover"; parts: ChatPart[]; live?: true; seq?: number };
+  | { id: string; role: "layover"; parts: ChatPart[]; seq?: number };
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
@@ -125,7 +123,7 @@ function withReply(state: ChatState, change: (parts: ChatPart[]) => ChatPart[]):
   }
   return {
     ...state,
-    messages: [...state.messages, { id: replyId, role: "layover", parts: change([]), live: true }],
+    messages: [...state.messages, { id: replyId, role: "layover", parts: change([]) }],
   };
 }
 

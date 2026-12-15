@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { SeaConditions } from "./SeaConditions";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -57,14 +57,14 @@ describe("SeaConditions", () => {
   });
 
   it("error: what could not be checked, no figure", async () => {
-    const { container } = renderLive(
+    const { container } = render(
       <SeaConditions widget={await sampleOf("sea_conditions", "error")} />,
     );
     expect(
       screen.getByText("Layover could not check the sea temperature just now. No figure is shown."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/°C/);
   });
 });

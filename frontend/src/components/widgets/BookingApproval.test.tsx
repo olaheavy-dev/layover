@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { BookingApproval } from "./BookingApproval";
-import { renderLive, sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -169,7 +169,7 @@ describe("BookingApproval", () => {
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 
-  it("a saved error is not an alert", async () => {
+  it("an error has no alert or status role (the chat log announces it, #317)", async () => {
     render(<BookingApproval widget={await sampleOf("booking_approval", "error")} />);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
@@ -178,21 +178,16 @@ describe("BookingApproval", () => {
     ).toBeInTheDocument();
   });
 
-  it("a live error is an alert", async () => {
-    renderLive(<BookingApproval widget={await sampleOf("booking_approval", "error")} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Unavailable");
-  });
-
-  it("error: the alert wraps only the message, not the source label", async () => {
+  it("error: the error box wraps only the message, not the source label", async () => {
     const widget = await sampleOf("booking_approval", "error");
-    renderLive(<BookingApproval widget={widget} />);
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent(
+    render(<BookingApproval widget={widget} />);
+    const box = errorBox();
+    expect(box).toHaveTextContent(
       "UnavailableLayover could not reach the Duffel sandbox just now. Nothing was ordered.",
     );
-    expect(within(alert).queryByRole("button")).toBeNull();
+    expect(within(box).queryByRole("button")).toBeNull();
     for (const label of widget.sources) {
-      expect(within(alert).queryByText(label.source)).toBeNull();
+      expect(within(box).queryByText(label.source)).toBeNull();
     }
   });
 

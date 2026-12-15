@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
-import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 import { WebResults } from "./WebResults";
 
 beforeAll(() => {
@@ -101,13 +101,11 @@ describe("WebResults", () => {
   });
 
   it("error: Unavailable, the chat line, no results", async () => {
-    renderLive(<WebResults widget={await sampleOf("web_results", "error")} />);
-    const alert = screen.getByRole("alert");
-    expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
+    render(<WebResults widget={await sampleOf("web_results", "error")} />);
+    const box = errorBox();
+    expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(alert).getByText(
-        "I can’t help with that yet. The web search did not answer just now.",
-      ),
+      within(box).getByText("I can’t help with that yet. The web search did not answer just now."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { FareCard } from "./FareCard";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -62,15 +62,15 @@ describe("FareCard", () => {
     expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
   });
 
-  it("error: the alert wraps only the message, not the source label or link", async () => {
+  it("error: the error box wraps only the message, not the source label or link", async () => {
     const widget = await sampleOf("fare_card", "error");
-    renderLive(<FareCard widget={widget} />);
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent(/^UnavailableLayover could not check fares/);
-    expect(within(alert).queryByRole("button")).toBeNull();
-    expect(within(alert).queryByRole("link")).toBeNull();
+    render(<FareCard widget={widget} />);
+    const box = errorBox();
+    expect(box).toHaveTextContent(/^UnavailableLayover could not check fares/);
+    expect(within(box).queryByRole("button")).toBeNull();
+    expect(within(box).queryByRole("link")).toBeNull();
     for (const label of widget.sources) {
-      expect(within(alert).queryByText(label.source)).toBeNull();
+      expect(within(box).queryByText(label.source)).toBeNull();
     }
   });
 
@@ -93,8 +93,8 @@ describe("FareCard", () => {
   });
 
   it("error body says Unavailable, as the board shows", async () => {
-    renderLive(<FareCard widget={await sampleOf("fare_card", "error")} />);
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    render(<FareCard widget={await sampleOf("fare_card", "error")} />);
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
   });
 
   it("drops a non-http search link", async () => {

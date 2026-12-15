@@ -35,7 +35,8 @@ export function canAddToTrip(widget: ChatWidget, place: string | undefined): boo
 // goes. It shows only on a working trip with a chosen place (a provider), for a card about that
 // place with a saved position (`seq`). Once pinned, or after a reload, it is "Already in your
 // trip · View": View brings the card into view in the panel. A failed pin keeps the button, with
-// focus on it, and says so.
+// focus on it, and says so. The message is a plain line, not an alert: it sits inside the chat
+// log, a polite live region, which reads it once when it appears (#317).
 export function AddToTrip({
   seq,
   index,
@@ -105,7 +106,7 @@ export function AddToTrip({
         Adds this card to {place}, under &apos;Added from the chat&apos;.
       </p>
       {failed ? (
-        <p role="alert" className="text-status-warning text-sm">
+        <p className="text-status-warning text-sm">
           Couldn&apos;t add this to your trip. Try again.
         </p>
       ) : null}

@@ -2,7 +2,6 @@
 
 import { RefreshCw, WifiOff } from "lucide-react";
 
-import { AnnounceErrors } from "@/components/widgets/announce";
 import { AddToTrip } from "@/components/widgets/AddToTrip";
 import { CardSlot } from "@/components/widgets/CardSlot";
 import { Widget } from "@/components/widgets/Widget";
@@ -53,14 +52,12 @@ export function ChatLog({
           superseded: index < lastBrief,
         }}
       >
-        <AnnounceErrors live={message.live === true}>
-          {/* The newest reply is still being written while Layover is busy: no trace row yet. */}
-          <LayoverMessage
-            seq={message.seq}
-            parts={message.parts}
-            finished={!(busy && index === messages.length - 1)}
-          />
-        </AnnounceErrors>
+        {/* The newest reply is still being written while Layover is busy: no trace row yet. */}
+        <LayoverMessage
+          seq={message.seq}
+          parts={message.parts}
+          finished={!(busy && index === messages.length - 1)}
+        />
       </ChatActions>
     );
   });
