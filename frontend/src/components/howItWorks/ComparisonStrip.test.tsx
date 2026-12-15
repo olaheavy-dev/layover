@@ -20,7 +20,7 @@ describe("ComparisonStrip", () => {
     // Lisbon: shown 78000 minor GBP = £780, an estimate, captured 14 Nov = 4 days. Valencia: 39000 = £390,
     // 16 Nov = 2 days, its stay has no amount. Valletta: 90000 = £900, 9 Nov = 9 days.
     const { container } = strip(await getSampleTrip());
-    const pills = screen.getAllByRole("listitem");
+    const pills = screen.getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement];
     expect(pills.map((pill) => within(pill).getByRole("heading").textContent)).toEqual([
       "Lisbon",
       "Valencia",
@@ -38,7 +38,7 @@ describe("ComparisonStrip", () => {
 
   it("a place with no stay figure says Stay Not known", async () => {
     strip(await getSampleTrip());
-    const pills = screen.getAllByRole("listitem");
+    const pills = screen.getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement];
     expect(within(pills[1]).getByText("Stay")).toBeInTheDocument();
     expect(within(pills[1]).getByText("Not known")).toBeInTheDocument();
     expect(within(pills[0]).queryByText("Not known")).not.toBeInTheDocument();

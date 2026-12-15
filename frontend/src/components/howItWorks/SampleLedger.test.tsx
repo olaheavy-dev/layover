@@ -21,7 +21,7 @@ describe("SampleLedger", () => {
     // Weather: the climate chart carries April, May and June; its highlight month 5 (May) has high_c 22,
     // Open-Meteo, live.
     const { container } = ledger(await getSampleTrip());
-    const rows = screen.getAllByRole("listitem");
+    const rows = screen.getAllByRole("listitem") as [HTMLElement, HTMLElement];
     expect(rows).toHaveLength(2);
     const flights = within(rows[0]);
     expect(flights.getByRole("heading", { name: "Flights" })).toBeInTheDocument();

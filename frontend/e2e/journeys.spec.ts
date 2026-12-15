@@ -236,10 +236,25 @@ test.describe("links that do not work", () => {
   }
 });
 
-test("/how-it-works shows its six parts and says there are no results yet", async ({ page }) => {
+test("/how-it-works shows the two rows, the promises, the drawer and no results", async ({
+  page,
+}) => {
   await page.goto("/how-it-works");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
-  await expect(page.getByText("No evaluation results yet")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Plan a trip with figures you can actually check.",
+  );
+  await expect(page.getByRole("region", { name: "A sample fare and weather" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "A sample comparison of three places" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "The six promises" }).getByRole("listitem"),
+  ).toHaveCount(6);
+  const drawer = page.locator("details");
+  await expect(drawer).not.toHaveAttribute("open", "");
+  await drawer.locator("summary").click();
+  await expect(drawer.getByRole("heading", { level: 3 }).first()).toBeVisible();
+  await expect(page.getByText(/No evaluation results yet/)).toBeVisible();
 });
 
 // Replaces "the welcome screen has the chat and the empty canvas": the v2 welcome page has the
