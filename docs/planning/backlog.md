@@ -31,15 +31,12 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 187 | #360 | The FSA page size is capped by the system: compare `meta.totalCount` with the rows returned | Build 3 | `noticed` while building #304 |
 | 188 | #361 | Dining must not be wired to the agent before #350 settles the production Overpass host | Build 3 | `noticed` while building #304 |
 | 189 | #362 | `make record-overpass` runs every Overpass live test (`-k overpass`): P6a's recordings must match it | Build 3 | `noticed` while building #304 |
-| 190 | #365 | Small tap targets inside the trip panel's widgets: source links, Stay, brief chips (left by G2b: its files, `WidgetParts.tsx` and `SourceLabel.tsx`, are not G2b's) | Build 3 | `noticed` in the G2a visual review (#93) |
 | 191 | #366 | Explore's place index adds about 109 MB at start-up, beside the chat's own index | Build 3 | `noticed` while building P6a |
 | 192 | #367 | Explore needs the database: with none, the routes fail instead of showing Unavailable | Build 3 | `noticed` while building P6a |
 | 190 | #365 | Small tap targets inside the trip panel's widgets: source links, Stay, brief chips (left by G2b; G2c made the source links inside rows 44 px, so what is left is the Stay control, the brief chips and the source links inside cards) | Build 3 | `noticed` in the G2a visual review (#93) |
 | 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
-| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 open (refs it), PR 3 closes it |
-| 174 | #302 | Page 2 redesign: the working trip (closed by G2d (PR open); scope in G2a to G2d) | Build 3 | Batch H, slot 1 |
-| 164 | #341 | Restyle the inline chat widgets (3b) | Build 3 | Batch H, slot 1; PR open, #375 |
+| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it |
 | 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026; PR to open (`feat/3c-add-to-trip`) |
 | 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1 |
 | 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
@@ -92,7 +89,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
 | 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a (merged as #368; refs it) and G2b (merged as #370; closes it) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
-| 131 | #241 | Map marks: the flight arc and plane, Compare arcs, numbered day routes, "Not on the map" lines | Build 3 | Batch H, slot 1: batch G's G2d (PR open (`feat/g2d-map-marks`); closes it) |
 | 132 | #242 | Fact rows: restyle the fact widgets as rows in the trip panel | Build 3 | Batch H, slot 1: batch G's G2c (merged as #371) |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
