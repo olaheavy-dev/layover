@@ -60,3 +60,17 @@ class TripBrief(Base):
     state: Mapped[str | None] = mapped_column(String(16))
     departure: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TripPin(Base):
+    """A side answer pinned to the trip: the stored widget's place, never a copy of it."""
+
+    __tablename__ = "trip_pins"
+
+    trip_id: Mapped[str] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True
+    )
+    message_seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    widget_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(64))
+    pinned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

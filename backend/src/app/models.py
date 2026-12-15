@@ -21,7 +21,7 @@ from app.explore.models import SourceCacheRow, SourceCallDay
 from app.llm.core.budget import LlmCall, LlmSpendDay, LlmSpendUserDay
 from app.llm.core.checkpoints import WorkflowCheckpointRow
 from app.llm.core.sessions import AgentSessionRow
-from app.trips.models import Trip, TripBrief, TripMessage
+from app.trips.models import Trip, TripBrief, TripMessage, TripPin
 
 __all__ = [
     "AgentSessionRow",
@@ -34,5 +34,6 @@ __all__ = [
     "Trip",
     "TripBrief",
     "TripMessage",
+    "TripPin",
     "WorkflowCheckpointRow",
 ]

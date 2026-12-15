@@ -2219,6 +2219,39 @@
       "title": "NotKnown",
       "type": "object"
     },
+    "Pin": {
+      "additionalProperties": false,
+      "description": "A side answer pinned to the trip's place. It points at a stored widget (the message's\nposition and the widget's index in it) and never copies it, so the card keeps its own source\nlabel and age. `kind` is the widget's kind when it was pinned.",
+      "properties": {
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "message_seq": {
+          "minimum": 1,
+          "title": "Message Seq",
+          "type": "integer"
+        },
+        "pinned_at": {
+          "format": "date-time",
+          "title": "Pinned At",
+          "type": "string"
+        },
+        "widget_index": {
+          "minimum": 0,
+          "title": "Widget Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "message_seq",
+        "widget_index",
+        "kind",
+        "pinned_at"
+      ],
+      "title": "Pin",
+      "type": "object"
+    },
     "PlaceCard": {
       "additionalProperties": false,
       "properties": {
@@ -3395,101 +3428,7 @@
     "pinned": {
       "default": [],
       "items": {
-        "discriminator": {
-          "mapping": {
-            "advice_card": "#/$defs/AdviceCard",
-            "booking_approval": "#/$defs/BookingApproval",
-            "brief_summary": "#/$defs/BriefSummary",
-            "choices": "#/$defs/Choices",
-            "climate_chart": "#/$defs/ClimateChart",
-            "comparison_table": "#/$defs/ComparisonTable",
-            "cost_estimate": "#/$defs/CostEstimate",
-            "daylight": "#/$defs/Daylight",
-            "fare_card": "#/$defs/FareCard",
-            "fare_list": "#/$defs/FareList",
-            "hotel_list": "#/$defs/HotelList",
-            "itinerary_day": "#/$defs/ItineraryDay",
-            "map": "#/$defs/Map",
-            "money": "#/$defs/Money",
-            "not_known": "#/$defs/NotKnown",
-            "place_intro": "#/$defs/PlaceIntro",
-            "public_holidays": "#/$defs/PublicHolidays",
-            "sea_conditions": "#/$defs/SeaConditions",
-            "time_difference": "#/$defs/TimeDifference",
-            "transport_route": "#/$defs/TransportRoute",
-            "unloadable": "#/$defs/Unloadable",
-            "web_results": "#/$defs/WebResults"
-          },
-          "propertyName": "kind"
-        },
-        "oneOf": [
-          {
-            "$ref": "#/$defs/BriefSummary"
-          },
-          {
-            "$ref": "#/$defs/ComparisonTable"
-          },
-          {
-            "$ref": "#/$defs/FareCard"
-          },
-          {
-            "$ref": "#/$defs/ClimateChart"
-          },
-          {
-            "$ref": "#/$defs/SeaConditions"
-          },
-          {
-            "$ref": "#/$defs/Daylight"
-          },
-          {
-            "$ref": "#/$defs/Money"
-          },
-          {
-            "$ref": "#/$defs/AdviceCard"
-          },
-          {
-            "$ref": "#/$defs/PlaceIntro"
-          },
-          {
-            "$ref": "#/$defs/Map"
-          },
-          {
-            "$ref": "#/$defs/ItineraryDay"
-          },
-          {
-            "$ref": "#/$defs/HotelList"
-          },
-          {
-            "$ref": "#/$defs/CostEstimate"
-          },
-          {
-            "$ref": "#/$defs/BookingApproval"
-          },
-          {
-            "$ref": "#/$defs/WebResults"
-          },
-          {
-            "$ref": "#/$defs/NotKnown"
-          },
-          {
-            "$ref": "#/$defs/PublicHolidays"
-          },
-          {
-            "$ref": "#/$defs/TimeDifference"
-          },
-          {
-            "$ref": "#/$defs/FareList"
-          },
-          {
-            "$ref": "#/$defs/TransportRoute"
-          },
-          {
-            "$ref": "#/$defs/Choices"
-          },
-          {
-            "$ref": "#/$defs/Unloadable"
-          }
-        ]
+        "$ref": "#/$defs/Pin"
       },
       "title": "Pinned",
       "type": "array"
