@@ -26,7 +26,11 @@ export function HeroMap({ trip, children }: { trip: Trip; children: React.ReactN
           />
         </div>
       </div>
-      <div className="relative z-10 p-4 xl:pb-28">{children}</div>
+      {/* The ledger's box spans the card and its padding is see-through, so it lets clicks through
+          to the map's credit below it; only the ledger itself takes them. */}
+      <div className="pointer-events-none relative z-10 p-4 *:pointer-events-auto xl:pb-28">
+        {children}
+      </div>
     </div>
   );
 }

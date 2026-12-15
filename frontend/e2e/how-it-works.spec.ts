@@ -78,6 +78,21 @@ test.describe("how it works", () => {
     expect(await durations()).toEqual([]);
   });
 
+  test("the map credit can be clicked where the ledger floats over the map", async ({ page }) => {
+    // At 1280 px and wider the ledger floats over the lower part of the map: nothing on top of the
+    // credit may catch its clicks (OpenFreeMap's terms require the credit; the review keeps it unobstructed).
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE);
+    const credit = page.locator("[data-map-card]").getByRole("link", { name: "OpenFreeMap" });
+    await expect(credit).toBeVisible();
+    const onTop = await credit.evaluate((link) => {
+      const box = link.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit !== null && (hit === link || link.contains(hit));
+    });
+    expect(onTop).toBe(true);
+  });
+
   test("keeps the ledger and the credit when the map style is refused", async ({ page }) => {
     await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
     await page.setViewportSize({ width: 1440, height: 900 });
