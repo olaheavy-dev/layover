@@ -27,6 +27,19 @@ OUT = ROOT / "frontend" / "src" / "lib" / "nearMe" / "towns.json"
 # [south, west, north, east], in degrees.
 BOX = (49.0, -11.0, 61.5, 2.5)
 UK_NAME = "United Kingdom"  # the country key of the UK entries in places.json (decision 0023)
+# Rows that are not towns (agent's call, 15 Dec 2026, #297 review). Wikidata lists an urban area, a
+# metropolitan area and the like on the same point as its city, so they would win "nearest" there
+# ("Greater London Urban Area" at Trafalgar Square); they are matched by the end of the name, in lower
+# case. "Mainland" (Shetland, Orkney) is a bare island name that means nothing in a message. Real island
+# names such as "Lewis and Harris", and districts such as "City of Westminster", stay.
+NOT_TOWN_ENDINGS = (
+    "urban area",
+    "metropolitan area",
+    "built-up area",
+    "county borough",
+    "city region",
+)
+NOT_TOWN_NAMES = ("mainland",)
 FROM = "backend/src/app/data/places.json"
 
 
@@ -36,6 +49,9 @@ def build(places_doc: dict) -> dict:
     for country, entries in places_doc["places"].items():
         for entry in entries:
             if entry[2] != "place" or len(entry) < 5:
+                continue
+            lowered = entry[1].lower()
+            if lowered in NOT_TOWN_NAMES or lowered.endswith(NOT_TOWN_ENDINGS):
                 continue
             lat, lon = entry[4]
             if south <= lat <= north and west <= lon <= east:
