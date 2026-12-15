@@ -37,6 +37,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 195 | #376 | A saved "Live" card still says Live, with no age, when read back later | Build 3 | `noticed` in 3c (#343) |
+| 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
+| 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
+| 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
 | 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it; PR 3 (`feat/page1-near-me-privacy`) PR to open |
 | 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026; merged as #377 on 15 Dec 2026 |
 | 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1; merged as #380 on 15 Dec 2026 |
