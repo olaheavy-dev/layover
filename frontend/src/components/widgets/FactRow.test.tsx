@@ -114,5 +114,11 @@ describe("FactRow loading", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading Flights");
     expect(screen.queryByText("Not known")).not.toBeInTheDocument();
     expect(document.querySelector("[data-fact-row]")).toHaveAttribute("aria-busy", "true");
+    // The place of the "Show details" button is kept, as a hidden bar, never a button.
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-fact-row] > span.min-h-11")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
   });
 });

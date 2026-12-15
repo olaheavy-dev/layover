@@ -30,6 +30,7 @@ export function LoadingSpecimens({ comparison, source }: { comparison: Table; so
             detail="return, per person"
             figure="£96"
             source={<RowSources labels={[source]} />}
+            more={<p>The fare in full.</p>}
           />
         </ul>
       </Specimen>

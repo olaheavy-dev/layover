@@ -9,7 +9,7 @@ import { HIDE_WIDGET_TITLE } from "@/components/trip/FoldedStrip";
 
 import { NotKnownValue } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
-import { Skeleton, SourceBars } from "./WidgetParts";
+import { Skeleton, SourceBars, TextBar } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 
@@ -60,7 +60,8 @@ export function FactRow({
   // The row is still loading: the label stays, the figure and source are placeholders, each the
   // height of what replaces it (a 28 px figure line, a source label of the usual length), so the row does not move
   // when it fills (#324). A source that is a link is 44 px tall in a row; no source label in the
-  // contract's samples has an address yet. A loading row has no `extra` or `more`.
+  // contract's samples has an address yet. A loading row has no `extra` or `more`, but keeps the
+  // place of the "Show details" button.
   loading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -103,6 +104,21 @@ export function FactRow({
         </div>
       </div>
       {loading ? null : extra}
+      {loading ? (
+        // Where a filled row has its 44 px "Show details" button and the (empty) box its details
+        // open in: every row kind but a climate row with no months has them, so the row does not
+        // grow when it fills (#324).
+        <>
+          <span
+            className="inline-flex min-h-11 items-center gap-1 self-start text-sm"
+            aria-hidden="true"
+          >
+            <TextBar>Show details</TextBar>
+            <span className="size-4" />
+          </span>
+          <div />
+        </>
+      ) : null}
       {more && !loading ? (
         <>
           <button
