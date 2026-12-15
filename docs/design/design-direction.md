@@ -89,7 +89,7 @@ Self-hosted variable WOFF2 files (zero external font requests; committed in `fro
   - Ticketmaster Discovery events show price range only when present (otherwise `Price: Not known`), OpenStreetMap dining/sights show `Not known` for untagged hours or diet with zero star ratings, UK venues show text-only Food Standards Agency ratings (`FHRS` / `FHIS`) strictly via `fhrs:id` with separate provenance lines and Open Government Licence attribution, and partial-source failures show a calm warning banner while keeping working sources visible.
 - **Icons & illustrations (locked in with Page 1):**
   - Keep **Lucide** (`lucide-react` 1.77.0) as the sole icon set (`Sun`, `ShieldAlert`, `MapPin`, `Plane`, `LocateFixed`, `CircleHelp`, `ArrowUp`).
-  - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`).
+  - Do not place competing illustrations on map-hero screens (`/` and `/trip/[tripId]`); reserve bespoke transparent editorial illustrations for map-free recovery and edge states (Page 5: `404`, `error`, `global-error`, `LimitReached`). The one exception is the limit-reached notice: once build step 7 wires it in, it shows its small spot art on `/` and `/trip/[tripId]` (owner's approval of Page 5, 13 Dec 2026).
 - **Motion (locked in with Page 1):**
   - Calm, CSS-only micro-motion (`150 ms`–`250 ms`, `cubic-bezier(0.2, 0.8, 0.2, 1)`): composer focus elevation (`200 ms`), prompt pill hover and circular send-button press (`scale(0.97)`, `150 ms`), and floating map card settle (`250 ms` fade + `6 px` rise).
   - Strictly disabled under `prefers-reduced-motion: reduce`.
