@@ -137,17 +137,34 @@ const SKELETON_SHAPES = {
 // What every placeholder bar is painted with (the surface colour and the shimmer).
 export const SKELETON_FILL = `bg-bg-tertiary bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite]`;
 
-// A placeholder for a run of text: a bar of invisible letters with the same length and spaces as
-// the text it stands for (given only so the length can be copied: every letter becomes an "n", so
-// no figure or word is in the page), so it wraps and measures about as that text would at any
-// width. Hidden from screen readers.
+// A placeholder for a run of text: a bar of invisible text, so it wraps and measures about as the
+// real text would at any width. The text only gives the bar its length and its spaces: every digit, pound sign and
+// degree sign becomes an "o", so no figure is in the page. Hidden from screen readers.
 export function TextBar({ children }: { children: string }) {
   return (
     <span
       className={`${SKELETON_FILL} rounded-sm box-decoration-clone text-transparent select-none`}
       aria-hidden="true"
     >
-      {children.replace(/\S/g, "n")}
+      {children.replace(/[\d£°]/g, "o")}
+    </span>
+  );
+}
+
+// A source label as bars, built like `SourceLabel` (a status with its icon, then the source's name,
+// side by side) so it wraps as the label will.
+export function SourceBars({ status, name }: { status: string; name: string }) {
+  return (
+    <span className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs" aria-hidden="true">
+      <span className="inline-flex min-h-6 items-start gap-1 py-1">
+        <span className="size-4 shrink-0" />
+        <span>
+          <TextBar>{status}</TextBar>
+        </span>
+      </span>
+      <span className="min-h-6 py-1">
+        <TextBar>{name}</TextBar>
+      </span>
     </span>
   );
 }

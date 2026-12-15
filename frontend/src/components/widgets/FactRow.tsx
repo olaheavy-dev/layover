@@ -9,7 +9,7 @@ import { HIDE_WIDGET_TITLE } from "@/components/trip/FoldedStrip";
 
 import { NotKnownValue } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
-import { Skeleton } from "./WidgetParts";
+import { Skeleton, SourceBars } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 
@@ -58,8 +58,9 @@ export function FactRow({
   extra?: React.ReactNode;
   more?: React.ReactNode;
   // The row is still loading: the label stays, the figure and source are placeholders, each the
-  // height of what replaces it, so the row does not move when it fills (#324). A loading row has no
-  // `extra` or `more`.
+  // height of what replaces it (a 28 px figure line, a source label of the usual length), so the row does not move
+  // when it fills (#324). A source that is a link is 44 px tall in a row; no source label in the
+  // contract's samples has an address yet. A loading row has no `extra` or `more`.
   loading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -97,7 +98,7 @@ export function FactRow({
             )}
           </div>
           <div className="flex flex-col items-end gap-0.5">
-            {loading ? <Skeleton className="h-11 w-28" /> : source}
+            {loading ? <SourceBars status="Cached, 3 days old" name="Travelpayouts" /> : source}
           </div>
         </div>
       </div>

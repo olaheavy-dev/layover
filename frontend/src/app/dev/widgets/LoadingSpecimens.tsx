@@ -27,7 +27,7 @@ export function LoadingSpecimens({ comparison, source }: { comparison: Table; so
         <ul data-specimen="fact-row-filled">
           <FactRow
             label="Flights"
-            detail="return, per person, from London"
+            detail="return, per person"
             figure="£96"
             source={<RowSources labels={[source]} />}
           />

@@ -10,7 +10,7 @@ import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions, CHIP, Skeleton, TextBar } from "./WidgetParts";
+import { ActionButton, Actions, CHIP, SourceBars, TextBar } from "./WidgetParts";
 
 type Table = components["schemas"]["ComparisonTable"];
 type PlaceCard = components["schemas"]["PlaceCard"];
@@ -191,14 +191,13 @@ function Ready({ card }: { card: PlaceCard }) {
 // filled row has, so the bars wrap like the words will and the card keeps its height when it fills
 // (#324). The lengths are those of the sample card, the typical one.
 function LoadingRows() {
-  const source = <Skeleton className="w-44" shape="pill" />;
   return (
     <dl className="flex flex-col gap-2 text-sm" aria-hidden="true">
       <Row
         name="Flights"
         value={<TextBar>£192</TextBar>}
         meta={<TextBar>£96 each</TextBar>}
-        source={source}
+        source={<SourceBars status="Cached, 3 days old" name="Travelpayouts" />}
       />
       <Row
         name="Stay"
@@ -208,23 +207,19 @@ function LoadingRows() {
             £70 a night, an estimate from 6 Wikivoyage listings, page edited March 2026
           </TextBar>
         }
-        source={source}
+        source={<SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />}
       />
       <Row
         name="Meals"
         value={<TextBar>about £240</TextBar>}
-        meta={
-          <TextBar>
-            £30 a meal, an estimate from 6 Wikivoyage listings, page edited March 2026
-          </TextBar>
-        }
-        source={source}
+        meta={<TextBar>£12 a meal, an estimate from Wikivoyage, page edited March 2026</TextBar>}
+        source={<SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />}
       />
       <Row
         name="Known costs"
         value={<TextBar>about £780</TextBar>}
         meta={<TextBar>Partial: some costs are not known</TextBar>}
-        source={source}
+        source={<SourceBars status="Cached, 4 days old" name="Travelpayouts, Wikivoyage, Lisbon" />}
       />
       <Row
         name="Against your budget"
@@ -238,9 +233,25 @@ function LoadingRows() {
       <Row
         name="Weather"
         meta={<TextBar>Typically 22°C high, 14°C low, 5 rainy days, averages 1991 to 2020</TextBar>}
-        source={source}
+        source={<SourceBars status="Live" name="Open-Meteo" />}
       />
     </dl>
+  );
+}
+
+// The two actions of a filled card as bars: a 44 px button and a 44 px link, with their words'
+// length, so they wrap as the buttons will.
+function LoadingActions({ place }: { place: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm font-medium" aria-hidden="true">
+      <span className="inline-flex min-h-11 items-center px-5">
+        <TextBar>{`Choose ${place}`}</TextBar>
+      </span>
+      <span className="inline-flex min-h-11 items-center gap-1.5 px-1">
+        <TextBar>Swap place</TextBar>
+        <span className="size-4" />
+      </span>
+    </div>
   );
 }
 
@@ -252,9 +263,8 @@ function CardBody({ card }: { card: PlaceCard }) {
           Checking {card.place}
         </p>
         <LoadingRows />
-        <p className="text-text-secondary flex min-h-11 items-center text-sm">
-          Checking fares, costs and weather
-        </p>
+        <p className="sr-only">Checking fares, costs and weather</p>
+        <LoadingActions place={card.place} />
       </>
     );
   }
