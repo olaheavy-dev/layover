@@ -1,197 +1,244 @@
-import { ExternalLink } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { TopBar } from "@/components/layout/TopBar";
+import { ComparisonStrip } from "@/components/howItWorks/ComparisonStrip";
+import { PromisePills } from "@/components/howItWorks/PromisePills";
+import { SampleLedger } from "@/components/howItWorks/SampleLedger";
+import { SourcesDrawer } from "@/components/howItWorks/SourcesDrawer";
+import { CONTAINER } from "@/components/layout/SectionIndex";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { dayRoutes, shownRoute } from "@/components/map/marks/routes";
+import { pinsOf } from "@/components/map/pins";
+import { TripMap } from "@/components/map/TripMap";
+import { NotKnownValue } from "@/components/widgets/NotKnown";
+import { TimeProvider } from "@/components/widgets/TimeContext";
+import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
 
-import { RULES, SOURCES, SUPERVISOR, TEAM_STEPS } from "./content";
+import { PROMISES, SOURCES, SOURCES_CHECKED } from "./content";
 
 export const metadata: Metadata = { title: "How Layover works" };
 
-const REPO = "https://github.com/olaheavy-dev/layover";
-const DATA_SOURCES_LIST = `${REPO}/blob/main/docs/references/data-sources.md`;
+// The page reads the sample trip through the API, which is not there at build, so it renders on
+// each request (as the shared trip's page does).
+export const instant = false;
 
-const PARTS = [
-  { id: "what", label: "What it does" },
-  { id: "team", label: "Agent team" },
-  { id: "rules", label: "Rules" },
-  { id: "sources", label: "Data sources" },
-  { id: "evaluation", label: "Evaluation" },
-  { id: "code", label: "Code" },
-];
+const EYEBROW = "text-text-secondary text-xs font-semibold tracking-widest uppercase";
+const PILL =
+  "inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors duration-(--duration-fast) ease-(--easing-studio) motion-reduce:transition-none";
+const DOT = (
+  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--color-highlight)" />
+);
 
-function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-16 flex-col gap-3">
-      <h2 id={`${id}-title`} className="font-display text-2xl font-semibold">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
+// An unreadable sample is not an error page: the figures say "Not known" and the rest of the page
+// stays (decision 0011, rule 4; plan Review Focus 1).
+async function readSample(): Promise<Trip | null> {
+  try {
+    return await getSampleTrip();
+  } catch {
+    return null;
+  }
 }
 
-const LINK = "text-text-link underline";
+// "How Layover works" (Page 4 review v7, approved 13 Dec 2026): a hero with a live map and a sample
+// ledger, a row that shows how a comparison is labelled, the six promises, the sources drawer and
+// an honest footer line. Every figure on it is the sample trip's, labelled "Sample trip" (owner's
+// answer C1); the number of sources is the length of the list. No trip has been scored yet, so the
+// footer says so and shows no result (AGENTS.md, "Evaluations at each gate").
+export default async function HowItWorks() {
+  const trip = await readSample();
+  const intro = trip?.place_widgets.find((widget) => widget.kind === "place_intro");
+  const photo = trip?.is_sample && intro?.state === "filled" ? (intro.photo ?? null) : null;
+  // The map shows only where the sample has a position: nothing is drawn at a made-up place.
+  const hasMap =
+    trip !== null &&
+    (pinsOf(trip).some((pin) => pin.kind === "hotel") || shownRoute(dayRoutes(trip.days)) !== null);
+  const sourceCount = SOURCES.length;
 
-// "How Layover works": one page for every visitor and for recruiters. The words are the approved
-// board's (docs/design/boards/screens/how-it-works.html). No trip has been scored yet (the build-1 report
-// has schema checks only), so part 5 says so and shows no result (AGENTS.md, "Evaluations at each gate").
-export default function HowItWorks() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <TopBar action="plan-a-trip" hideHowItWorks />
-      <nav
-        aria-label="Sections of this page"
-        className="bg-bg-primary border-border-primary sticky top-0 z-10 shrink-0 overflow-x-auto border-b"
-      >
-        <ul className="mx-auto flex max-w-3xl gap-1 px-4">
-          {PARTS.map((part) => (
-            <li key={part.id} className="shrink-0">
-              <a
-                href={`#${part.id}`}
-                className="text-text-link inline-flex min-h-11 items-center px-2 text-sm"
-              >
-                {part.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-6">
-        <header className="flex flex-col gap-3">
-          <h1 className="font-display text-3xl font-semibold">How Layover works</h1>
-          <p className="text-base">
-            Layover is an AI travel planner for people in the UK. Tell it about a trip in your own
-            words, and it compares places and plans your days.
-          </p>
-          <p className="text-base">
-            Every figure shows its source and how old it is. Booking is a sandbox demo: no real
-            booking or payment.
-          </p>
-        </header>
-
-        <Part id="what" title="1. What Layover does">
-          <p>
-            You describe a trip, for example “somewhere warm in May, about £800 for two”. Layover
-            asks for what is missing and shows your brief for you to confirm. It then compares three
-            places side by side, and plans the days for the place you choose.
-          </p>
-          <p>
-            The figures come from real travel sources. Each one is labelled Live, Cached with its
-            age, Fallback or Unavailable, so you can judge it yourself.
-          </p>
-        </Part>
-
-        <Part id="team" title="2. The agent team">
-          <p>
-            Layover uses a team of agents. An agent is a program that uses an AI model for one
-            narrow job. A supervisor passes work between them and keeps the shared trip.
-          </p>
-          <figure aria-labelledby="team-cap" className="flex flex-col gap-3">
-            <div className="bg-bg-tertiary border-border-primary flex flex-col rounded-md border p-3">
-              <strong>{SUPERVISOR.name}</strong>
-              <span className="text-text-secondary text-sm">{SUPERVISOR.text}</span>
-            </div>
-            <ol className="flex flex-col gap-3">
-              {TEAM_STEPS.map((step, index) => (
-                <li
-                  key={step.name}
-                  className="bg-bg-secondary border-border-primary flex gap-3 rounded-md border p-3"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="bg-accent-primary text-text-on-accent grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold"
-                  >
-                    {index + 1}
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    <h3 className="font-semibold">{step.name}</h3>
-                    <p className="text-sm">{step.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <figcaption id="team-cap" className="text-text-secondary text-sm">
-              Diagram: the supervisor passes work in order to the brief agent, the research agents
-              (one for each place, at the same time), the itinerary agent and the booking steps. The
-              same list is written out above.
-            </figcaption>
-          </figure>
-        </Part>
-
-        <Part id="rules" title="3. The rules Layover keeps">
-          <p>
-            Six rules apply to everything Layover shows. They were agreed on 19 Nov 2026 (decision
-            0011).
-          </p>
-          <ol className="flex flex-col gap-3">
-            {RULES.map((rule) => (
-              <li
-                key={rule.name}
-                className="bg-bg-secondary border-border-primary flex flex-col gap-1 rounded-md border p-3"
-              >
-                <h3 className="font-semibold">{rule.name}</h3>
-                <p className="text-sm">{rule.text}</p>
-              </li>
-            ))}
-          </ol>
-        </Part>
-
-        <Part id="sources" title="4. Where the data comes from">
-          <p>
-            Layover uses these sources, under their own terms. The terms were checked on 19 Nov 2026
-            and are kept in{" "}
-            <a href={DATA_SOURCES_LIST} className={LINK}>
-              the data sources list
-            </a>
-            .
-          </p>
-          <ul className="flex flex-col gap-3">
-            {SOURCES.map((source) => (
-              <li
-                key={source.href}
-                className="bg-bg-secondary border-border-primary flex flex-col gap-1 rounded-md border p-3"
-              >
-                <h3 className="font-semibold">
-                  <a href={source.href} className={`${LINK} inline-flex items-center gap-1.5`}>
-                    {source.name}
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                  </a>
-                </h3>
-                <p className="text-sm">
-                  <span className="font-medium">Gives</span> {source.gives}
-                </p>
-                <p className="text-sm">
-                  <span className="font-medium">Terms</span> {source.terms}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Part>
-
-        <Part id="evaluation" title="5. How well it works">
-          <p className="text-status-not-known text-sm font-medium italic">
-            No evaluation results yet
-          </p>
-          <p>
-            Layover has not been scored yet. When it has, this page will show the quality score with
-            the number of trips in the test set. It will also show the team of agents against a
-            single agent doing the same trips, on quality, speed and cost.
-          </p>
-        </Part>
-
-        <Part id="code" title="6. Read the code">
-          <p>Layover is a portfolio project, and its code and decisions are public.</p>
-          <p>
-            <a
-              href={REPO}
-              className="border-border-control text-text-primary inline-flex min-h-11 items-center gap-1.5 rounded-md border px-4 text-sm font-medium"
+    <TimeProvider now={SAMPLE_TODAY}>
+      <div className="flex min-h-dvh flex-col">
+        <SiteHeader
+          current={null}
+          className={`mx-auto w-full ${CONTAINER}`}
+          end={
+            <Link
+              href="/"
+              className={`${PILL} bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active`}
             >
-              Layover on GitHub
-              <ExternalLink className="size-4" aria-hidden="true" />
-            </a>
-          </p>
-        </Part>
-      </main>
-    </div>
+              <Plus className="size-4" aria-hidden="true" />
+              Plan a trip
+            </Link>
+          }
+        />
+        <main className="flex flex-1 flex-col">
+          <div className={`mx-auto flex w-full flex-col gap-12 py-8 lg:gap-16 ${CONTAINER}`}>
+            <section className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
+              <div className="flex flex-col gap-5">
+                <p className={EYEBROW}>How Layover works</p>
+                <h1 className="font-display text-[2.125rem] leading-tight font-medium lg:text-[3.25rem]">
+                  Plan a trip with figures you can actually check.
+                </h1>
+                <p className="text-text-secondary max-w-[34rem] text-lg">
+                  Describe a UK break or trip abroad in your own words. Layover pulls fares,
+                  weather, travel advice, and day plans from licensed travel sources, always
+                  labelled with where they came from.
+                </p>
+                <ul className="text-text-secondary flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <li className="inline-flex min-h-6 items-center gap-2">
+                    {DOT}UK breaks &amp; abroad
+                  </li>
+                  <li className="inline-flex min-h-6 items-center gap-2">
+                    {DOT}
+                    {sourceCount} licensed sources
+                  </li>
+                  <li className="inline-flex min-h-6 items-center gap-2">
+                    {DOT}Sandbox booking only
+                  </li>
+                </ul>
+              </div>
+              {hasMap && trip ? (
+                <div
+                  data-map-card
+                  className="border-border-primary relative flex min-h-[34rem] flex-col justify-end overflow-hidden rounded-[22px] border lg:min-h-[30rem]"
+                >
+                  <div className="absolute inset-0">
+                    <TripMap
+                      trip={trip}
+                      padding={{ top: 16, bottom: 56 }}
+                      variant="banner"
+                      className="size-full"
+                    />
+                  </div>
+                  <div className="relative z-10 p-4 pb-16">
+                    <SampleLedger trip={trip} />
+                  </div>
+                </div>
+              ) : (
+                <SampleLedger trip={trip} />
+              )}
+            </section>
+
+            <hr className="border-border-primary" />
+
+            <section className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
+              <div
+                className={`border-border-primary relative flex min-h-[26rem] flex-col justify-end overflow-hidden rounded-[22px] border ${
+                  photo ? "" : "bg-bg-tertiary"
+                }`}
+              >
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- the photo is one fixed file of the sample trip; next/image would resize it through the image optimiser for no gain.
+                  <img
+                    src={photo.url}
+                    alt={photo.alt}
+                    className="absolute inset-0 size-full object-cover"
+                  />
+                ) : null}
+                <div className="relative z-10 flex flex-col gap-2 p-4">
+                  <ComparisonStrip trip={trip} />
+                  {photo ? (
+                    <p className="text-text-on-photo self-end rounded-full bg-black/55 px-3 text-xs">
+                      Photo:{" "}
+                      <a
+                        href={photo.credit_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-11 items-center underline"
+                      >
+                        {photo.credit}
+                      </a>
+                      ,{" "}
+                      <a
+                        href={photo.licence_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-11 items-center underline"
+                      >
+                        {photo.licence}
+                      </a>
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex flex-col gap-5">
+                <p className={EYEBROW}>How it checks your trip</p>
+                <h2 className="font-display text-[1.75rem] leading-tight font-medium lg:text-4xl">
+                  Real places side by side, never guessed by AI.
+                </h2>
+                <p className="text-text-secondary max-w-[34rem] text-lg">
+                  Tell Layover what you want in plain words and confirm your brief before anything
+                  is searched. Totals, currency conversions, and budget checks run in tested code.
+                  When a source has no answer, Layover says “Not known” instead of £0.
+                </p>
+                <ul aria-label="What a figure's label can say" className="flex flex-wrap gap-2">
+                  {["Live", "Cached, with age", "Not known (never £0)"].map((word) => (
+                    <li
+                      key={word}
+                      className="border-border-primary bg-bg-tertiary inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium"
+                    >
+                      {word}
+                    </li>
+                  ))}
+                </ul>
+                {trip ? null : (
+                  <p className="text-sm">
+                    <NotKnownValue label="The sample trip" />
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <hr className="border-border-primary" />
+
+            <section aria-labelledby="promises-title" className="flex flex-col gap-4">
+              <h2 id="promises-title" className={EYEBROW}>
+                Six promises · {sourceCount} licensed sources (checked {SOURCES_CHECKED})
+              </h2>
+              <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-start">
+                <PromisePills promises={PROMISES} />
+                <div className="w-full lg:w-auto lg:shrink-0">
+                  <SourcesDrawer sources={SOURCES} />
+                </div>
+              </div>
+            </section>
+
+            <hr className="border-border-primary" />
+
+            <section aria-labelledby="ready-title" className="flex flex-col gap-6">
+              <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+                <h2
+                  id="ready-title"
+                  className="font-display text-[1.75rem] leading-tight font-medium lg:text-4xl"
+                >
+                  Ready for your next break?
+                </h2>
+                <div className="flex flex-wrap gap-3">
+                  <Link
+                    href="/explore"
+                    className={`${PILL} border-border-control text-text-primary hover:bg-bg-tertiary border`}
+                  >
+                    Explore places
+                  </Link>
+                  <Link
+                    href="/"
+                    className={`${PILL} bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active`}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Start planning
+                  </Link>
+                </div>
+              </div>
+              <p className="text-text-secondary text-sm">
+                No evaluation results yet. Booking runs in sandbox mode only (no real booking or
+                payment).
+              </p>
+            </section>
+          </div>
+        </main>
+        <SiteFooter className={`mx-auto w-full justify-start ${CONTAINER}`} flush />
+      </div>
+    </TimeProvider>
   );
 }

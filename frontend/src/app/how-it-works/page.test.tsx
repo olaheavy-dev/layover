@@ -1,57 +1,143 @@
 import { render, screen, within } from "@testing-library/react";
 
+import { getSampleTrip } from "@/lib/samples";
+import { expectNoEmDash } from "@/test/copy";
+
+import { SOURCES } from "./content";
 import HowItWorks from "./page";
 
+vi.mock("@/lib/samples", async (original) => ({
+  ...(await original<object>()),
+  getSampleTrip: vi.fn((await original<typeof import("@/lib/samples")>()).getSampleTrip),
+}));
+// maplibre-gl draws with WebGL, which jsdom does not have: the map's own tests are TripMap.test.tsx.
+vi.mock("@/components/map/TripMap", () => ({
+  TripMap: ({ variant }: { variant?: string }) => (
+    <div data-testid="trip-map" data-variant={variant} />
+  ),
+}));
+
+async function open() {
+  return render(await HowItWorks());
+}
+
 describe("/how-it-works", () => {
-  it("has one h1 and the six parts in order", () => {
-    render(<HowItWorks />);
+  it("has one h1, the approved headline", async () => {
+    await open();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("How Layover works");
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "1. What Layover does",
-      "2. The agent team",
-      "3. The rules Layover keeps",
-      "4. Where the data comes from",
-      "5. How well it works",
-      "6. Read the code",
-    ]);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Plan a trip with figures you can actually check.",
+    );
+    expect(screen.getByTestId("trip-map")).toHaveAttribute("data-variant", "banner");
   });
 
-  it("does not link to itself in the top bar, and still offers Plan a trip", () => {
-    render(<HowItWorks />);
-    const bar = within(screen.getByRole("navigation", { name: "Layover" }));
+  it("does not link to itself in the top bar, and still offers Plan a trip", async () => {
+    await open();
+    const bar = within(screen.getByRole("banner"));
     expect(bar.queryByRole("link", { name: "How it works" })).not.toBeInTheDocument();
     expect(bar.getByRole("link", { name: "Plan a trip" })).toHaveAttribute("href", "/");
   });
 
-  it("says there are no evaluation results yet and invents none", () => {
-    render(<HowItWorks />);
-    expect(screen.getByText("No evaluation results yet")).toBeInTheDocument();
-    expect(screen.queryByText(/\d+(\.\d+)?\s*%/)).not.toBeInTheDocument();
+  it("explains the brief, the comparison and Not known", async () => {
+    await open();
+    expect(screen.getByText(/confirm your brief before anything is searched/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Totals, currency conversions, and budget checks run in tested code/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Layover says “Not known” instead of £0/)).toBeInTheDocument();
+    const states = within(screen.getByRole("list", { name: "What a figure's label can say" }));
+    expect(states.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Live",
+      "Cached, with age",
+      "Not known (never £0)",
+    ]);
   });
 
-  it("lists the agent team, the six rules and each data source with its terms", () => {
-    render(<HowItWorks />);
-    expect(screen.getByRole("heading", { name: "Brief agent" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Booking" })).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 3 }).length).toBe(4 + 6 + 17);
-    expect(screen.getByRole("link", { name: /Travelpayouts: Aviasales Data API/ })).toHaveAttribute(
+  it("shows the six promises and no explanation lines", async () => {
+    await open();
+    expect(
+      within(screen.getByRole("list", { name: "The six promises" })).getAllByRole("listitem"),
+    ).toHaveLength(6);
+    expect(screen.queryByText(/comes from a named source/)).not.toBeInTheDocument();
+  });
+
+  it("lists every source with its link, Gives and Terms in the drawer", async () => {
+    const { container } = await open();
+    const drawer = container.querySelector("details")!;
+    expect(drawer).not.toHaveAttribute("open");
+    expect(within(drawer).getAllByRole("heading", { level: 3 })).toHaveLength(SOURCES.length);
+    expect(
+      within(drawer).getByRole("link", { name: /Travelpayouts: Aviasales Data API/ }),
+    ).toHaveAttribute("href", "https://support.travelpayouts.com/hc/en-us/articles/203956163");
+    expect(
+      screen.getByText(`See all ${SOURCES.length} data sources & licences`),
+    ).toBeInTheDocument();
+    expect(screen.getByText(`${SOURCES.length} licensed sources`)).toBeInTheDocument();
+  });
+
+  it("labels every sample figure Sample trip", async () => {
+    // The ledger and the comparison strip each carry the shipped label (owner's answer C1).
+    await open();
+    for (const name of ["A sample fare and weather", "A sample comparison of three places"]) {
+      const section = screen.getByRole("region", { name });
+      expect(within(section).getByText("Sample trip")).toBeInTheDocument();
+      expect(within(section).getAllByText(/£|°C/).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("still renders when the sample trip can't be read", async () => {
+    vi.mocked(getSampleTrip).mockRejectedValueOnce(new Error("The API is down"));
+    const { container } = await open();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByTestId("trip-map")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Not known").length).toBeGreaterThanOrEqual(3);
+    expect(container.textContent).not.toMatch(/£[1-9]|\d°C/);
+    expect(screen.getByText(/No evaluation results yet/)).toBeInTheDocument();
+  });
+
+  it("has no link to Layover's GitHub", async () => {
+    const { container } = await open();
+    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs.filter((href) => /github\.com/i.test(href))).toEqual([]);
+    expect(screen.queryByRole("link", { name: /GitHub/ })).not.toBeInTheDocument();
+  });
+
+  it("has no em-dash and never says a destination is safe", async () => {
+    const { container } = await open();
+    expectNoEmDash(container);
+    expect(container.textContent).not.toMatch(/\b(safe|safer|safest|safely|unsafe)\b/i);
+  });
+
+  it("the closing links go to Explore and planning", async () => {
+    await open();
+    expect(screen.getByRole("link", { name: "Explore places" })).toHaveAttribute(
       "href",
-      "https://support.travelpayouts.com/hc/en-us/articles/203956163",
+      "/explore",
     );
+    expect(screen.getByRole("link", { name: "Start planning" })).toHaveAttribute("href", "/");
   });
 
-  it("links to the code on GitHub and to the section index anchors", () => {
-    render(<HowItWorks />);
-    expect(screen.getByRole("link", { name: /Layover on GitHub/ })).toHaveAttribute(
+  it("says there are no evaluation results yet and invents none", async () => {
+    const { container } = await open();
+    expect(screen.getByText(/No evaluation results yet/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\d+(\.\d+)?\s*%/);
+  });
+
+  it("says booking is sandbox only", async () => {
+    await open();
+    expect(screen.getByText("Sandbox booking only")).toBeInTheDocument();
+    expect(screen.getByText(/Booking runs in sandbox mode only/)).toBeInTheDocument();
+  });
+
+  it("credits the Lisbon photo from the sample", async () => {
+    await open();
+    expect(screen.getByRole("img", { name: /Red roofs of Alfama/ })).toHaveAttribute(
+      "src",
+      "/samples/lisbon.jpg",
+    );
+    expect(screen.getByRole("link", { name: "João Reguengos" })).toHaveAttribute(
       "href",
-      "https://github.com/olaheavy-dev/layover",
+      "https://unsplash.com/@yey_eye",
     );
-    expect(screen.getByRole("link", { name: "Evaluation" })).toHaveAttribute("href", "#evaluation");
-  });
-
-  it("holds no Sample trip label, because it shows no sample trip", () => {
-    render(<HowItWorks />);
-    expect(screen.queryByText("Sample trip")).not.toBeInTheDocument();
   });
 });
