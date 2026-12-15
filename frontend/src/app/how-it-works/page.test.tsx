@@ -159,7 +159,11 @@ describe("/how-it-works", () => {
   it("has no link to Layover's GitHub", async () => {
     const { container } = await open();
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href") ?? "");
-    expect(hrefs.filter((href) => /github\.com/i.test(href))).toEqual([]);
+    // Compare each link's host, not a substring of its text (CodeQL: an unanchored URL pattern).
+    const hosts = hrefs.map((href) => new URL(href, "https://layover.invalid").hostname);
+    expect(hosts.filter((host) => host === "github.com" || host.endsWith(".github.com"))).toEqual(
+      [],
+    );
     expect(screen.queryByRole("link", { name: /GitHub/ })).not.toBeInTheDocument();
   });
 
