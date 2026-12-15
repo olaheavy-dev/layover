@@ -26,6 +26,10 @@ test.describe("security headers", () => {
       expect(headers["x-content-type-options"]).toBe("nosniff");
       expect(headers["x-frame-options"]).toBe("DENY");
       expect(headers["referrer-policy"]).toBe("no-referrer");
+      // Location for this site's own pages only (Near me); camera, microphone and topics stay off.
+      expect(headers["permissions-policy"]).toBe(
+        "camera=(), microphone=(), geolocation=(self), browsing-topics=()",
+      );
       expect(headers["strict-transport-security"]).toBe("max-age=31536000");
       expect(headers["x-powered-by"]).toBeUndefined();
     });

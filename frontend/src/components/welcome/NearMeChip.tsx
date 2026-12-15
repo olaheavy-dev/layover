@@ -1,0 +1,86 @@
+"use client";
+
+import { LocateFixed } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+import { useNearMe, type NearMeFailure } from "@/lib/nearMe/useNearMe";
+
+// The "Near me" pill in the message box's footer. It asks the browser for the position only when
+// tapped; the position becomes the nearest town's name on this device, and only that name goes into
+// the box (as if typed). Nothing is sent until the traveller presses Send. The words are a draft for
+// the owner's copy review.
+const PRIVACY = "/privacy#near-me";
+
+const FAILURES: Record<NearMeFailure, string> = {
+  denied: "Location is turned off for Layover. You can type a town instead.",
+  unavailable: "Your device could not find where you are. You can type a town instead.",
+  timeout: "Finding where you are took too long. Try again, or type a town.",
+  none: "There is no town on Layover's list near you. You can type a place instead.",
+  abroad: "Near me works only in the UK for now. You can type a place instead.",
+  unsupported: "This browser cannot share a location. You can type a town instead.",
+};
+const NO_ROOM = "There is no room in your message for a town. Remove some text and try again.";
+
+export function NearMeChip({
+  onTown,
+  disabled,
+}: {
+  // Puts the town in the box; false means it did not fit.
+  onTown: (name: string) => boolean | void;
+  disabled: boolean;
+}) {
+  const { state, locate } = useNearMe();
+  const [noRoom, setNoRoom] = useState(false);
+  const locating = state.status === "locating";
+
+  async function tap() {
+    setNoRoom(false);
+    const town = await locate();
+    if (town !== null && onTown(town) === false) setNoRoom(true);
+  }
+
+  let line: React.ReactNode = null;
+  if (locating) line = "Finding the nearest town…";
+  else if (noRoom) line = NO_ROOM;
+  else if (state.status === "found")
+    line = `Added ${state.town}, the nearest town on Layover's list.`;
+  else if (state.status === "failed") {
+    line = (
+      <>
+        {FAILURES[state.reason]}{" "}
+        <Link href={PRIVACY} className="text-text-primary underline underline-offset-2">
+          How Near me works
+        </Link>
+      </>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          disabled={disabled}
+          aria-disabled={locating || undefined}
+          onClick={() => {
+            if (!locating) void tap();
+          }}
+          className="border-border-primary text-text-primary hover:bg-bg-tertiary motion-ok:active:scale-[0.97] inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-[background-color,transform] duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60"
+        >
+          <LocateFixed className="size-4 shrink-0" aria-hidden="true" />
+          Near me
+        </button>
+        <Link
+          href={PRIVACY}
+          className="text-text-secondary hover:text-text-primary hidden min-h-11 items-center text-sm underline underline-offset-2 md:inline-flex"
+        >
+          Nearest town only, on tap
+        </Link>
+      </div>
+      <p role="status" className="text-text-secondary text-sm empty:hidden">
+        {line}
+      </p>
+    </div>
+  );
+}

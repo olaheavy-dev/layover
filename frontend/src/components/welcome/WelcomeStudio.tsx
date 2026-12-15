@@ -13,7 +13,8 @@ import { WelcomeMap } from "@/components/map/WelcomeMap";
 import { EXAMPLE_PROMPTS, type ExamplePrompt } from "@/lib/chat/examples";
 import { tripPath } from "@/lib/links";
 
-import { Composer } from "./Composer";
+import { Composer, type InsertWord } from "./Composer";
+import { NearMeChip } from "./NearMeChip";
 
 const ICONS = { sun: Sun, "map-pin": MapPin, "shield-alert": ShieldAlert, plane: Plane } as const;
 
@@ -39,6 +40,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
   const promptsId = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const insertWord = useRef<InsertWord>(null);
 
   useEffect(() => {
     const element = scroller.current;
@@ -140,6 +142,13 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
               onStop={chat.stop}
               busy={chat.busy}
               inputRef={chat.composerRef}
+              insertRef={insertWord}
+              footer={
+                <NearMeChip
+                  onTown={(town) => insertWord.current?.(town) ?? false}
+                  disabled={chat.busy}
+                />
+              }
             />
             <p className="text-text-secondary text-center text-sm">
               <span

@@ -1,10 +1,4 @@
-import {
-  distanceKm,
-  EARTH_RADIUS_KM,
-  NEAR_ME_MAX_KM,
-  nearestTown,
-  type Town,
-} from "./nearestTown";
+import { distanceKm, EARTH_RADIUS_KM, NEAR_ME_MAX_KM, nearestTown, type Town } from "./nearestTown";
 
 // A box that holds the equator test points below (south, west, north, east).
 const BOX = [-1, -1, 1, 1] as const;
