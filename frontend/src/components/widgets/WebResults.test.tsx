@@ -105,9 +105,7 @@ describe("WebResults", () => {
     const box = errorBox();
     expect(within(box).getByText("Unavailable")).toBeInTheDocument();
     expect(
-      within(box).getByText(
-        "I can’t help with that yet. The web search did not answer just now.",
-      ),
+      within(box).getByText("I can’t help with that yet. The web search did not answer just now."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
