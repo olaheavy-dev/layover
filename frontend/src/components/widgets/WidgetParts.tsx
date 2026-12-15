@@ -138,8 +138,9 @@ const SKELETON_SHAPES = {
 export const SKELETON_FILL = `bg-bg-tertiary bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite]`;
 
 // A placeholder for a run of text: a bar of invisible text, so it wraps and measures about as the
-// real text would at any width. The text only gives the bar its length and its spaces: every digit, pound sign and
-// degree sign becomes an "o", so no figure is in the page. Hidden from screen readers.
+// real text would at any width. The text only gives the bar its length and its spaces: every
+// digit, pound sign and degree sign becomes an "o", so no figure is in the page. Hidden from
+// screen readers.
 export function TextBar({ children }: { children: string }) {
   return (
     <span
