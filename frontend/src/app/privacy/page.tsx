@@ -36,6 +36,13 @@ export const metadata: Metadata = { title: "Privacy" };
 // 9. Maps send the IP address and the map area to OpenFreeMap: register 9 Dec 2026 ("Accept, name it
 //    in notice"); frontend/src/lib/csp.ts (OPENFREEMAP_ORIGIN); the welcome map, the trip map and the
 //    shared-trip map all use it (WelcomeMap.tsx, TripMap.tsx).
+// 11. Explore: the browser asks Layover only (src/lib/explore.ts calls /api/v1/places and
+//    /api/v1/explore/{slug}); Layover's backend then asks Overpass, the FSA ratings service and
+//    Wikivoyage, with the place's name or position from Layover's own list and never the visitor's
+//    position or IP address: backend/src/app/explore/service.py, backend/src/app/sources/ (osm_dining,
+//    osm_sights, fsa_ratings, wikivoyage_see), data-sources.md rows for each. Each answer is kept 24 hours
+//    in `source_cache` (backend/src/app/explore/cache.py). The search text is matched against the
+//    place list in the backend (backend/src/app/explore/places.py) and goes to no outside service.
 // 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
 const LINK = "text-text-link underline";
 
@@ -113,6 +120,15 @@ export default function Privacy() {
               OpenFreeMap&apos;s privacy page
             </a>{" "}
             for what it does with that.
+          </p>
+          <p id="explore">
+            <strong>Explore.</strong> When you open a place in Explore, Layover&apos;s own servers
+            ask OpenStreetMap (through the Overpass service), the Food Standards Agency and
+            Wikivoyage what they hold about it. They receive the place&apos;s name or map position
+            from Layover&apos;s list, and the dates. They do not receive your IP address or your
+            position. What you type in the search box is matched against Layover&apos;s own list of
+            places and goes to no outside service. Layover keeps each answer for 24 hours so that a
+            second visit is quick, and labels it Cached with its age.
           </p>
           <p>
             <strong>Fonts.</strong> Layover&apos;s fonts are served from its own site, not from a
