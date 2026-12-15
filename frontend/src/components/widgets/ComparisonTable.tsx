@@ -10,7 +10,7 @@ import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions, CHIP, Skeleton } from "./WidgetParts";
+import { ActionButton, Actions, CHIP, Skeleton, TextBar } from "./WidgetParts";
 
 type Table = components["schemas"]["ComparisonTable"];
 type PlaceCard = components["schemas"]["PlaceCard"];
@@ -23,7 +23,7 @@ function Row({
   source,
 }: {
   name: string;
-  value?: string;
+  value?: React.ReactNode;
   estimate?: boolean;
   meta?: React.ReactNode;
   source?: React.ReactNode;
@@ -186,23 +186,61 @@ function Ready({ card }: { card: PlaceCard }) {
   );
 }
 
-// The six rows of a filled card (flights, stay, meals, known costs, against your budget, weather)
-// as bars, each the height of a filled row: its name (a 16 px line), a 4 px gap and its figure
-// line (20 px), with the row's 8 px padding and 1 px rule, so the card keeps its height when it
-// fills (#324).
+// The six rows of a filled card (flights, stay, meals, known costs, against your budget, weather):
+// each keeps its real name and has bars for the rest, drawn as invisible text of the length a
+// filled row has, so the bars wrap like the words will and the card keeps its height when it fills
+// (#324). The lengths are those of the sample card, the typical one.
 function LoadingRows() {
+  const source = <Skeleton className="w-44" shape="pill" />;
   return (
-    <div className="flex flex-col gap-2" aria-hidden="true">
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <div
-          key={i}
-          className="border-border-primary flex flex-col gap-1 border-b pb-2 last:border-b-0"
-        >
-          <Skeleton className="w-1/3" />
-          <Skeleton className="h-5 w-3/4" />
-        </div>
-      ))}
-    </div>
+    <dl className="flex flex-col gap-2 text-sm" aria-hidden="true">
+      <Row
+        name="Flights"
+        value={<TextBar>£192</TextBar>}
+        meta={<TextBar>£96 each</TextBar>}
+        source={source}
+      />
+      <Row
+        name="Stay"
+        value={<TextBar>about £350</TextBar>}
+        meta={
+          <TextBar>
+            £70 a night, an estimate from 6 Wikivoyage listings, page edited March 2026
+          </TextBar>
+        }
+        source={source}
+      />
+      <Row
+        name="Meals"
+        value={<TextBar>about £240</TextBar>}
+        meta={
+          <TextBar>
+            £30 a meal, an estimate from 6 Wikivoyage listings, page edited March 2026
+          </TextBar>
+        }
+        source={source}
+      />
+      <Row
+        name="Known costs"
+        value={<TextBar>about £780</TextBar>}
+        meta={<TextBar>Partial: some costs are not known</TextBar>}
+        source={source}
+      />
+      <Row
+        name="Against your budget"
+        meta={
+          <TextBar>
+            About £20 under your budget on the known costs. The costs that are not known could take
+            it over.
+          </TextBar>
+        }
+      />
+      <Row
+        name="Weather"
+        meta={<TextBar>Typically 22°C high, 14°C low, 5 rainy days, averages 1991 to 2020</TextBar>}
+        source={source}
+      />
+    </dl>
   );
 }
 

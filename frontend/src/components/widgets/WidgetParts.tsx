@@ -134,6 +134,24 @@ const SKELETON_SHAPES = {
 // shimmer is a slow sweep of the surface colours, run only through `motion-ok:` (see `@keyframes
 // skeleton-shimmer` in globals.css), so with reduced motion it stands still (WCAG 2.3.3). The sweep
 // takes four times the slow motion token.
+// What every placeholder bar is painted with (the surface colour and the shimmer).
+export const SKELETON_FILL = `bg-bg-tertiary bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite]`;
+
+// A placeholder for a run of text: a bar of invisible letters with the same length and spaces as
+// the text it stands for (given only so the length can be copied: every letter becomes an "n", so
+// no figure or word is in the page), so it wraps and measures about as that text would at any
+// width. Hidden from screen readers.
+export function TextBar({ children }: { children: string }) {
+  return (
+    <span
+      className={`${SKELETON_FILL} rounded-sm box-decoration-clone text-transparent select-none`}
+      aria-hidden="true"
+    >
+      {children.replace(/\S/g, "n")}
+    </span>
+  );
+}
+
 export function Skeleton({
   shape = "line",
   className = "",
