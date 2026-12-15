@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
+import { ErrorMessage } from "@/app/error-message";
 import { LimitReached } from "@/components/LimitReached";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { Widget } from "@/components/widgets/Widget";
@@ -43,6 +44,16 @@ export default async function WidgetGallery() {
             <LimitReached />
           </Example>
         </Kind>
+        <Kind name="recovery">
+          <Example title="error page · with a reference">
+            {/* A made-up reference, to show the layout; the error's message is never shown. */}
+            <ErrorMessage
+              error={Object.assign(new Error("never shown"), { digest: "err-4a9c2f" })}
+              retry={() => {}}
+              embedded
+            />
+          </Example>
+        </Kind>
       </main>
     </TimeProvider>
   );
@@ -50,7 +61,7 @@ export default async function WidgetGallery() {
 
 function Kind({ name, children }: { name: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={`kind-${name}`} className="flex flex-col gap-6">
+    <section id={name} aria-labelledby={`kind-${name}`} className="flex flex-col gap-6">
       <h2 id={`kind-${name}`} className="font-display text-2xl font-semibold">
         {name}
       </h2>

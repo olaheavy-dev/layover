@@ -1,42 +1,45 @@
-import { Link2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { TopBar } from "@/components/layout/TopBar";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import {
+  PRIMARY_PILL,
+  RecoveryShell,
+  RecoveryStage,
+  SECONDARY_PILL,
+} from "@/components/recovery/RecoveryStage";
 
 export const metadata: Metadata = { title: "Link not found" };
 
 // Shown at the requested address when a trip or share link does not work, and for any address that
 // matches no page. It never says whether a trip ever existed (information architecture, "Limits and
-// errors"). The words are the approved board's (docs/design/boards/screens/link-not-found.html).
+// errors"). The words are the approved board's (docs/design/boards/screens/link-not-found.html);
+// the look is Page 5 review v1 (docs/design/reviews/recovery/review.md).
 export default function NotFound() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <TopBar action="none" />
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-3 px-4 py-10">
-        <p className="text-text-secondary inline-flex items-center gap-2 text-sm font-medium">
-          <Link2 className="size-4" aria-hidden="true" />
-          Link not found
-        </p>
-        <h1 className="font-display text-3xl font-semibold">This link does not work</h1>
-        <p className="text-base">
+    <RecoveryShell header={<SiteHeader current={null} />}>
+      <RecoveryStage
+        art="lost-link"
+        kicker="Link not found"
+        title="This link does not work"
+        titleAs="h1"
+        actions={
+          <>
+            <Link href="/" className={PRIMARY_PILL}>
+              <Plus className="size-4" aria-hidden="true" />
+              Plan a new trip
+            </Link>
+            <Link href="/how-it-works" className={SECONDARY_PILL}>
+              How Layover works
+            </Link>
+          </>
+        }
+      >
+        <p>
           The address may be wrong, or the link may no longer work. Check that you copied all of it.
         </p>
-        <p className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/"
-            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex min-h-11 items-center gap-1.5 rounded-md px-4 text-sm font-medium"
-          >
-            Plan a new trip
-          </Link>
-          <Link
-            href="/how-it-works"
-            className="text-text-link inline-flex min-h-11 items-center px-1 text-sm underline"
-          >
-            How Layover works
-          </Link>
-        </p>
-      </main>
-    </div>
+      </RecoveryStage>
+    </RecoveryShell>
   );
 }

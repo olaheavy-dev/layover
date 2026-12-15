@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
+import { expectNoEmDash } from "@/test/copy";
+
 import { LimitReached } from "./LimitReached";
 
 describe("LimitReached", () => {
@@ -19,5 +21,21 @@ describe("LimitReached", () => {
     expect(screen.getByRole("status")).toHaveAccessibleName(
       "You have reached the limit for planning",
     );
+  });
+
+  it("states no number", () => {
+    const { container } = render(<LimitReached />);
+    // The quota is not set yet (decision 0011, rule 1): no figure of any kind in the notice.
+    expect(container.textContent ?? "").not.toMatch(/\d/);
+    expectNoEmDash(container);
+  });
+
+  it("shows the spot art with its alt text", () => {
+    render(<LimitReached />);
+    expect(
+      screen.getByRole("img", {
+        name: "A vintage amber suitcase resting beside a steaming cup of coffee.",
+      }),
+    ).toHaveAttribute("src", "/illustrations/paused-journey.webp");
   });
 });

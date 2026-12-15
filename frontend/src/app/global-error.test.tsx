@@ -15,4 +15,17 @@ describe("GlobalError", () => {
     expect(retry).toHaveBeenCalledOnce();
     vi.restoreAllMocks();
   });
+
+  it("shows the illustration with its alt text", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<GlobalError error={new Error("x")} retry={() => {}} />, {
+      container: document.documentElement,
+    });
+    expect(
+      screen.getByRole("img", {
+        name: "A vintage amber suitcase resting beside a steaming cup of coffee.",
+      }),
+    ).toHaveAttribute("src", "/illustrations/paused-journey.webp");
+    vi.restoreAllMocks();
+  });
 });
