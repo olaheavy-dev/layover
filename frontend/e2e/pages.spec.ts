@@ -2,7 +2,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 
-import { newTrip } from "./chat";
+import { LONDON_BRIEF, newTrip } from "./chat";
 
 // Every page of the product, so each is checked for accessibility, CSP violations and errors in
 // light, dark and mobile, and compared with its screenshot. Add each new page here (with real ids
@@ -198,4 +198,21 @@ test("/trip/{id}, a working trip, is accessible, runs within its CSP and fits th
   const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scroll).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
   await expect(page).toHaveScreenshot("trip-working.png", { fullPage: true });
+});
+
+test("the London choices card passes axe's target-size rule with two source links", async ({
+  page,
+}) => {
+  // Two stacked source labels (OurAirports and Wikidata) once overlapped their 24 px targets.
+  await newTrip(page, LONDON_BRIEF);
+  const choices = page.getByRole("group", { name: "Which airport would you fly from?" });
+  await expect(choices.getByRole("button")).toHaveCount(7);
+  await choices.scrollIntoViewIfNeeded();
+  const { violations } = await new AxeBuilder({ page })
+    .withRules(["target-size"])
+    .include("[data-widget]")
+    .analyze();
+  expect(
+    violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((n) => n.html.slice(0, 80)) })),
+  ).toEqual([]);
 });

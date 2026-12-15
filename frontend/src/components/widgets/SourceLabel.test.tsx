@@ -36,7 +36,7 @@ describe("SourceLabel", () => {
     expect(screen.getByText("Cached, 3 days old")).toBeInTheDocument();
   });
 
-  it("lets the source name wrap under the status and keeps the icon its size", () => {
+  it("keeps the source name beside the status (its words wrap in place) and the icon its size", () => {
     const label: Label = {
       status: "cached",
       source: "Travelpayouts",
@@ -44,8 +44,37 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-15T09:00:00Z",
     };
     const { container } = render(<SourceLabel label={label} now={NOW} />);
-    expect(container.firstElementChild).toHaveClass("flex-wrap");
+    // 3b: the source name no longer drops under the status; each part's words wrap in place, so
+    // the dot stays on the first line (see the next test).
+    expect(container.firstElementChild).not.toHaveClass("flex-wrap");
     expect(container.querySelector("svg")).toHaveClass("shrink-0");
+  });
+
+  it("aligns the dot to the first line", () => {
+    const label: Label = {
+      status: "cached",
+      source: "Travelpayouts",
+      date_kind: "released" as const,
+      captured_at: "2026-11-15T09:00:00Z",
+    };
+    const { container } = render(<SourceLabel label={label} now={NOW} />);
+    expect(container.firstElementChild).toHaveClass("items-start", "flex-nowrap");
+    expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
+  });
+
+  it("in a touch row, centres the status on the 44 px source link", () => {
+    const label: Label = {
+      status: "cached",
+      source: "Wikidata",
+      source_url: "https://www.wikidata.org/",
+      date_kind: "downloaded" as const,
+      data_date: "2026-12-13",
+    };
+    const { container } = render(<SourceLabel label={label} now={NOW} touch />);
+    expect(screen.getByRole("link", { name: "Wikidata" })).toHaveClass("min-h-11", "items-center");
+    expect(container.firstElementChild).toHaveClass("items-center");
+    expect(container.firstElementChild).not.toHaveClass("items-start");
+    expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
   });
 
   it("shows a cached data_date given as a full timestamp the same as a plain date", () => {
@@ -271,6 +300,20 @@ describe("SourceLabel", () => {
       />,
     );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});
+
+describe("SourceLabel target size", () => {
+  it("a stacked label is a 24 px target, so two stacked links never overlap", () => {
+    const label: Label = {
+      status: "cached",
+      source: "OurAirports",
+      source_url: "https://ourairports.com/",
+      date_kind: "released" as const,
+      captured_at: "2026-11-15T09:00:00Z",
+    };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByRole("link", { name: "OurAirports" })).toHaveClass("min-h-6");
   });
 });
 

@@ -205,3 +205,23 @@ describe("BookingApproval", () => {
     expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
   });
 });
+
+describe("BookingApproval order (3b)", () => {
+  it("the sandbox pill follows the title", async () => {
+    render(<BookingApproval widget={await sampleOf("booking_approval", "waiting")} />);
+    const kicker = screen.getByText("Waiting for your approval");
+    const title = screen.getByRole("heading", { name: "Try booking" });
+    const pill = screen.getByText(SANDBOX).closest("p") as HTMLElement;
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(kicker, title)).toBe(true);
+    expect(follows(title, pill)).toBe(true);
+    expect(pill).toHaveClass("rounded-full");
+  });
+
+  it("the summary figures use tabular numerals", async () => {
+    render(<BookingApproval widget={await sampleOf("booking_approval", "waiting")} />);
+    const price = screen.getByText(/Sandbox price, not the real fare/).closest("dd");
+    expect(price).toHaveClass("tabular-nums");
+  });
+});

@@ -181,7 +181,7 @@
 
   /* ---------- Shape ---------- */
   --border-radius-sm: 3px;    /* chips, labels */
-  --border-radius-md: 6px;    /* cards, widgets, inputs */
+  --border-radius-md: 6px;    /* cards and inputs; widget cards use --border-radius-card (3b) */
   --border-radius-lg: 12px;   /* app frame, dialogs */
   --border-radius-full: 999px;
   --border-radius-map: 18px;       /* the map frame; Pages 1, 2 and 3 all draw 18px (owner, 14 Dec 2026: "Page reviews") */

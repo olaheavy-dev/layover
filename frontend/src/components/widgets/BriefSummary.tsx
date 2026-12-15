@@ -9,7 +9,7 @@ import type { components } from "@/lib/api/schema";
 import { chipsOf } from "./briefChips";
 import { formatMoney } from "./format";
 import { PreviewForm } from "./PreviewForm";
-import { ActionButton, Actions, CHIP, Chips } from "./WidgetParts";
+import { ActionButton, Actions, CHIP, CHIP_BUTTON, Chips } from "./WidgetParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type Brief = components["schemas"]["BriefSummary"];
@@ -51,15 +51,13 @@ export function BriefSummary({ widget }: { widget: Brief }) {
     return (
       <WidgetFrame
         title="Your brief"
+        kicker="Earlier version"
         state={widget.state}
         sources={widget.sources}
         skipSourceCheck
         missing={widget.missing}
       >
         <div className="flex flex-col gap-3">
-          <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">
-            Earlier version
-          </p>
           <Chips label="An earlier version of your brief">
             {chips.map((chip) => (
               <li key={chip.key} className={CHIP}>
@@ -75,15 +73,13 @@ export function BriefSummary({ widget }: { widget: Brief }) {
   return (
     <WidgetFrame
       title="Your brief"
+      kicker={EYEBROW[briefState]}
       state={widget.state}
       sources={widget.sources}
       skipSourceCheck
       missing={widget.missing}
     >
       <div className="flex flex-col gap-3">
-        <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">
-          {EYEBROW[briefState]}
-        </p>
         {briefState === "confirmed" ? (
           <>
             <Chips label="Your confirmed brief">
@@ -137,12 +133,7 @@ export function BriefSummary({ widget }: { widget: Brief }) {
                   </li>
                 ) : (
                   <li key={chip.key}>
-                    <button
-                      type="button"
-                      className={`${CHIP} gap-1.5 disabled:cursor-default disabled:opacity-60`}
-                      onClick={edit}
-                      disabled={locked}
-                    >
+                    <button type="button" className={CHIP_BUTTON} onClick={edit} disabled={locked}>
                       {chip.text} <Pencil className="size-3" aria-hidden="true" />
                       <span className="sr-only">(edit)</span>
                     </button>

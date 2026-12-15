@@ -131,3 +131,31 @@ describe("WidgetFrame notice", () => {
     expect(screen.queryByText("Source: Not known")).toBeNull();
   });
 });
+
+describe("WidgetFrame look (3b)", () => {
+  it("is a card with the card radius and a kicker above the title", () => {
+    const { container } = render(
+      <WidgetFrame
+        title="Try booking"
+        kicker="Waiting for your approval"
+        state="filled"
+        sources={[live]}
+        now={NOW}
+      />,
+    );
+    expect(container.querySelector("section")).toHaveClass("rounded-card", "border");
+    const kicker = screen.getByText("Waiting for your approval");
+    const title = screen.getByRole("heading", { name: "Try booking" });
+    expect(kicker.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(kicker).toHaveClass("uppercase");
+  });
+
+  it("the error body is the plain amber look: icon, Unavailable, the sentence, no pill", () => {
+    const { container } = render(<WidgetFrame title="Money" state="error" sources={[]} />);
+    expect(screen.getByText("This part of the trip couldn't load.")).toBeInTheDocument();
+    const heading = screen.getByText("Unavailable");
+    expect(heading).toHaveClass("text-status-warning");
+    expect(heading.querySelector("svg")).toBeInTheDocument();
+    expect(container.querySelector(".rounded-full")).toBeNull();
+  });
+});

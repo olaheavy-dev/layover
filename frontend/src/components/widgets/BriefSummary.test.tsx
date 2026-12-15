@@ -114,3 +114,42 @@ describe("BriefSummary children", () => {
     expect(screen.getByText("1 child")).toBeInTheDocument();
   });
 });
+
+describe("BriefSummary look (3b)", () => {
+  it("the editable chips are 44 px pills with a pencil", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "waiting")} />);
+    const chip = screen.getAllByRole("button", { name: /\(edit\)/ })[0] as HTMLElement;
+    expect(chip).toHaveClass("min-h-11", "rounded-full");
+    expect(chip.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("Confirm brief is the primary pill and Edit brief the outline pill", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "waiting")} />);
+    expect(screen.getByRole("button", { name: "Confirm brief" })).toHaveClass(
+      "rounded-full",
+      "bg-bg-inverse",
+    );
+    expect(screen.getByRole("button", { name: "Edit brief" })).toHaveClass(
+      "rounded-full",
+      "border",
+    );
+  });
+});
+
+describe("BriefSummary kicker (3b)", () => {
+  it("the state line is the kicker, above the title", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "waiting")} />);
+    const kicker = screen.getByText("Waiting for your OK");
+    const title = screen.getByRole("heading", { name: "Your brief" });
+    expect(kicker.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(kicker).toHaveClass("uppercase");
+  });
+
+  it("an editable chip has a visible outline and its own hover, not the card's", async () => {
+    render(<BriefSummary widget={await sampleOf("brief_summary", "waiting")} />);
+    const chip = screen.getAllByRole("button", { name: /\(edit\)/ })[0] as HTMLElement;
+    expect(chip).toHaveClass("border-border-control", "min-h-11", "px-4");
+    expect(chip.className).not.toMatch(/\bmin-h-9\b|\bpx-3\b|hover:bg-bg-secondary/);
+    expect(chip.className).toContain("hover:bg-(--tint-surface-chip)");
+  });
+});

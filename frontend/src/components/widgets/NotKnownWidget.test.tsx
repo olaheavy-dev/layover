@@ -65,3 +65,22 @@ describe("NotKnownWidget", () => {
     expect(screen.getByRole("heading", { name: "Not known" })).toBeInTheDocument();
   });
 });
+
+describe("NotKnownWidget look (3b)", () => {
+  it("Not known is a pill and the rows keep their names", async () => {
+    render(<NotKnownWidget widget={await sampleOf("not_known", "not_known")} />);
+    expect(screen.getByText("Not known").closest("p")).toHaveClass("rounded-full");
+    expect(screen.getByText("Why").tagName).toBe("DT");
+  });
+
+  it("the pill is plain words, and the rows are two columns from 640 px, in sentence case", async () => {
+    const { container } = render(
+      <NotKnownWidget widget={await sampleOf("not_known", "not_known")} />,
+    );
+    const pill = screen.getByText("Not known").closest("p") as HTMLElement;
+    expect(pill.querySelector("svg")).toBeNull();
+    expect(pill.className).not.toContain("italic");
+    expect(container.querySelector("dl")).toHaveClass("sm:grid", "sm:grid-cols-[auto_1fr]");
+    expect(screen.getByText("What Layover can do")).not.toHaveClass("uppercase");
+  });
+});

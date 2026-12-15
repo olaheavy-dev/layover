@@ -4,12 +4,13 @@ import type { ReactNode } from "react";
 // In the chat, some send the traveller's answer (components/chat/actions.tsx); the rest are not
 // wired to the backend yet.
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2 disabled:cursor-default disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2 disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
 const VARIANTS = {
   primary:
-    "bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active rounded-md px-4",
-  secondary: "border-border-control text-text-primary rounded-md border px-4",
+    "bg-bg-inverse text-text-inverse enabled:hover:opacity-90 disabled:bg-bg-tertiary disabled:text-text-secondary rounded-full px-5",
+  secondary:
+    "border-border-control text-text-primary enabled:hover:bg-bg-tertiary rounded-full border px-5",
   link: "text-text-link px-1 underline",
 } as const;
 
@@ -34,7 +35,7 @@ export function ActionButton({
   return (
     <button
       type="button"
-      className={`${BASE} ${iconOnlyOnPhone ? `min-w-11 ${VARIANTS[variant].replace("px-4", "px-0 sm:px-4")}` : VARIANTS[variant]}`}
+      className={`${BASE} ${iconOnlyOnPhone ? `min-w-11 ${VARIANTS[variant].replace("px-5", "px-0 sm:px-5")}` : VARIANTS[variant]}`}
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
@@ -104,6 +105,16 @@ export function Chips({ label, children }: { label: string; children: ReactNode 
 
 export const CHIP =
   "bg-bg-tertiary text-text-primary border-border-primary inline-flex min-h-9 items-center rounded-full border px-3 text-sm";
+
+// A calm notice pill: a sandbox label, the web-search notice, "Not known". The tint is the design
+// token --tint-surface-pill (docs/design/tokens.css).
+export const NOTICE_PILL =
+  "bg-(--tint-surface-pill) text-text-primary border-border-primary inline-flex items-center gap-1.5 self-start rounded-full border px-3 py-1.5 text-sm font-medium";
+
+// An editable chip (a button): a 44 px pill with an outline strong enough to see (3:1, WCAG 1.4.11)
+// and its own hover tint, so it never matches the card it sits on.
+export const CHIP_BUTTON =
+  "bg-bg-tertiary text-text-primary border-border-control inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm enabled:hover:bg-(--tint-surface-chip) disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
 export function Skeleton({ className }: { className: string }) {
   return (
