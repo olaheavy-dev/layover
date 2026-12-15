@@ -7,7 +7,7 @@ import { RecoveryStage } from "./RecoveryStage";
 describe("RecoveryStage", () => {
   it("shows the lost-link art with its alt text and a fixed size", () => {
     render(
-      <RecoveryStage art="lost-link" title="A title" titleAs="h1" actions={<a href="/">Go</a>}>
+      <RecoveryStage art="lost-link" title="A title" titleAs="h1" actions={<a href="/go">Go</a>}>
         <p>Body</p>
       </RecoveryStage>,
     );
@@ -40,7 +40,7 @@ describe("RecoveryStage", () => {
         kicker="Link not found"
         title="This link does not work"
         titleAs="h1"
-        actions={<a href="/">Go</a>}
+        actions={<a href="/go">Go</a>}
       >
         <p>Body words</p>
       </RecoveryStage>,

@@ -37,7 +37,7 @@ test.describe("recovery pages", () => {
       for (const [path, scope] of [
         [NOT_FOUND, "body"],
         [GALLERY, "section#recovery"],
-      ]) {
+      ] as const) {
         await page.goto(path);
         await expect(page.locator(scope)).toBeVisible();
         const small = await page.evaluate((selector) => {

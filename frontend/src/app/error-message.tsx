@@ -48,6 +48,7 @@ export function ErrorMessage({
             Try again
           </button>
           {plain ? (
+            // eslint-disable-next-line @next/next/no-html-link-for-pages -- global-error has no layout or router; a plain link reloads the page, which is what it needs
             <a href="/" className={SECONDARY_PILL}>
               Back to Layover
             </a>

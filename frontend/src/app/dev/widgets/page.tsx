@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
-import { ErrorMessage } from "@/app/error-message";
 import { LimitReached } from "@/components/LimitReached";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { Widget } from "@/components/widgets/Widget";
 import { galleryEnabled } from "@/lib/gallery";
 import { getSampleWidgets, SAMPLE_TODAY, type SampleWidget } from "@/lib/samples";
+
+import { ErrorSpecimen } from "./ErrorSpecimen";
 
 export const metadata: Metadata = { title: "Widget gallery", robots: { index: false } };
 
@@ -46,12 +47,7 @@ export default async function WidgetGallery() {
         </Kind>
         <Kind name="recovery">
           <Example title="error page · with a reference">
-            {/* A made-up reference, to show the layout; the error's message is never shown. */}
-            <ErrorMessage
-              error={Object.assign(new Error("never shown"), { digest: "err-4a9c2f" })}
-              retry={() => {}}
-              embedded
-            />
+            <ErrorSpecimen />
           </Example>
         </Kind>
       </main>
