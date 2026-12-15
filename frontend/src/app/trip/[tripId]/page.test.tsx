@@ -160,7 +160,7 @@ describe("/trip/{trip_id} for a working trip", () => {
     expect(screen.queryByText("Sample trip")).not.toBeInTheDocument();
   });
 
-  it("shows a pinned card in the panel and Already in your trip in the chat, and offers the rest", async () => {
+  it("shows a pinned card in the panel, and offers nothing in the chat while no place is chosen", async () => {
     const { sampleOf } = await import("@/components/widgets/testing");
     const daylight = await sampleOf("daylight", "filled");
     vi.mocked(getWorkingTrip).mockResolvedValue({
@@ -189,9 +189,9 @@ describe("/trip/{trip_id} for a working trip", () => {
     });
     await open(ID);
     const log = screen.getByRole("log", { name: "Conversation with Layover" });
-    // The first card is pinned (nothing to press); the second can still be added.
-    expect(within(log).getAllByText("Already in your trip")).toHaveLength(1);
-    expect(within(log).getAllByRole("button", { name: "Add to trip" })).toHaveLength(1);
+    // A working trip has no chosen place yet (#369): the chat offers nothing, whatever is pinned.
+    expect(within(log).queryByText("Already in your trip")).not.toBeInTheDocument();
+    expect(within(log).queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
     const panel = screen.getByRole("region", { name: "Your trip" });
     expect(within(panel).getByRole("heading", { name: "Added from the chat" })).toBeInTheDocument();
     expect(panel.querySelectorAll("[data-pinned-cards] [data-widget]")).toHaveLength(1);

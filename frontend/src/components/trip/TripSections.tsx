@@ -4,7 +4,6 @@ import { placesOf, PlaceList } from "@/components/widgets/MapWidget";
 import { SourceLabel, SourceNotKnown } from "@/components/widgets/SourceLabel";
 import { ROW_KINDS, Widget } from "@/components/widgets/Widget";
 import type { Trip } from "@/lib/samples";
-import type { PinnedCard } from "@/lib/trips";
 
 import { arcsOf } from "@/components/map/marks/arcs";
 import { MAP_CAPTIONS } from "@/components/map/marks/captions";
@@ -12,7 +11,6 @@ import { dayRoutes, shownRoute } from "@/components/map/marks/routes";
 
 import { ExploreBridge } from "./ExploreBridge";
 import { FoldedStrip } from "./FoldedStrip";
-import { PinnedCards } from "./PinnedCards";
 import { PlaceHero } from "./PlaceHero";
 import { placeParts, Section, SECTION_TITLES } from "./sections";
 
@@ -119,11 +117,10 @@ function RoutesText({ days }: { days: Trip["days"] }) {
   );
 }
 
-// The working trip's panel sections, in journey order. `pinned` is the side answers added from the
-// chat: they sit in the place section, after its own cards. Each section appears only when it has
+// The working trip's panel sections, in journey order. Each section appears only when it has
 // content. The Brief and Compare fold into strips (Page 2 review); the place section opens with
 // its hero and ends with the map's places and the link to Explore.
-export function TripSections({ trip, pinned = [] }: { trip: Trip; pinned?: PinnedCard[] }) {
+export function TripSections({ trip }: { trip: Trip }) {
   const parts = placeParts(trip);
   const places = parts.map?.state === "filled" ? placesOf(parts.map) : [];
   // The one-figure facts are rows; the rest of the place's widgets stay cards, after the rows.
@@ -184,12 +181,6 @@ export function TripSections({ trip, pinned = [] }: { trip: Trip; pinned?: Pinne
           ) : parts.map ? (
             // Loading, error or not known: the card says so, as it always did.
             <Widget widget={parts.map} />
-          ) : null}
-          {pinned.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              <h3 className="font-display text-lg font-semibold">Added from the chat</h3>
-              <PinnedCards cards={pinned} />
-            </div>
           ) : null}
           <ArcsText trip={trip} />
           <ExploreBridge place={trip.chosen_place} />

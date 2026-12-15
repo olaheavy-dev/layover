@@ -9,7 +9,11 @@ import { pinWidget, type PinnedCard } from "@/lib/trips";
 // has a provider: the sample trip, a shared trip and the widget gallery have none, so no card there
 // offers "Add to trip".
 export type PinsValue = {
+  // The trip's chosen place, by name. Without one, no card offers "Add to trip" (owner, 15 Dec 2026).
+  place: string | undefined;
   cards: PinnedCard[];
+  // Brings the pinned card at (seq, index) into view in the trip panel.
+  view: (seq: number, index: number) => void;
   isPinned: (seq: number, index: number) => boolean;
   // Pins the stored widget at (seq, index). True once it is in the trip, false when it could not
   // be added.
@@ -21,11 +25,15 @@ const Context = createContext<PinsValue | null>(null);
 export function PinsProvider({
   tripId,
   initial,
+  place,
+  onView,
   send,
   children,
 }: {
   tripId: string;
   initial: PinnedCard[];
+  place?: string;
+  onView?: (seq: number, index: number) => void;
   // Tests pass their own fetch; the website uses the browser's.
   send?: Parameters<typeof pinWidget>[2];
   children: React.ReactNode;
@@ -56,7 +64,11 @@ export function PinsProvider({
     },
     [tripId, send],
   );
-  const value = useMemo(() => ({ cards, isPinned, pin }), [cards, isPinned, pin]);
+  const view = useCallback((seq: number, index: number) => onView?.(seq, index), [onView]);
+  const value = useMemo(
+    () => ({ place, cards, isPinned, pin, view }),
+    [place, cards, isPinned, pin, view],
+  );
   return <Context value={value}>{children}</Context>;
 }
 

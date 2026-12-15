@@ -412,7 +412,7 @@ Tasks 1.1 to 1.7 are in [the Page 1 plan](2026-12-13-page1-welcome-v2.md#pr-1-lo
 
 Added by the owner's answer to N4 ("Build inside batch G", 14 Dec 2026). Built as its own PR straight after 3b, so the backend endpoint and contract change are reviewed apart from the restyle (agent's call, register 14 Dec 2026).
 
-**Goal:** a side answer in the chat (a place fact card that is not already in the trip's place section) has an "Add to trip" button that pins it to the trip's place; once pinned, the button becomes "Already in your trip" with nothing to press, and the card shows in the place section. Web results never have the button (WIDGET-15, decision 0017).
+**Goal:** a side answer in the chat (a place fact card that is not already in the trip's place section) has an "Add to trip" button that pins it to the trip's place, offered only when the trip has a chosen place and the card is about it (owner, 15 Dec 2026); once pinned, the button becomes "Already in your trip · View" (owner, 15 Dec 2026), and the card shows in the place section. Web results never have the button (WIDGET-15, decision 0017).
 
 **Data contract first:**
 - `schemas/trip.schema.json`: `pinned` is today an always-empty list. It becomes a list of `{ message_seq: integer; widget_index: integer; kind: string; pinned_at: string (date-time) }`, pointing at a stored widget, never copying it, so the card keeps its own source label and age.
@@ -427,18 +427,18 @@ Added by the owner's answer to N4 ("Build inside batch G", 14 Dec 2026). Built a
 
 | Criterion | Test |
 |---|---|
-| Pinning a side answer adds it to `pinned` and to the place section, with its own source label | `test_trips_pinned.py::test_pinning_a_fact_card_adds_it_once`; `TripSections.test.tsx`, "shows a pinned card in the place section with its label" |
+| Pinning a side answer adds it to `pinned` and to the place section, with its own source label | `test_trips_pinned.py::test_pinning_a_fact_card_adds_it_once`; `page.test.tsx`, "shows a pinned card in the panel, and offers nothing in the chat while no place is chosen" (the panel shows pins in their own section until #369 builds the place section; `TripSections` takes no `pinned` prop) |
 | Pinning twice is harmless | `test_trips_pinned.py::test_pinning_twice_returns_the_same_list` |
 | Web results, unloadable, choices, brief, booking and error cards can't be pinned | `test_trips_pinned.py::test_unpinnable_kinds_answer_409` (parametrised); `ConnectedChat.test.tsx`, "a web_results reply has no Add to trip button (WIDGET-15)" (kept) |
 | Unknown trip, message or widget answers 404 with no hint | `test_trips_pinned.py::test_unknown_trip_message_or_widget_is_404` |
 | The sample trip is read-only | `test_trips_pinned.py::test_the_sample_trip_cannot_be_pinned` |
 | Only a `TripId`-shaped id is accepted | `test_trips_pinned.py::test_a_malformed_id_is_rejected` |
 | The log line holds no message text | `test_trips_pinned.py::test_the_log_line_has_kind_only` |
-| The button becomes "Already in your trip" (nothing to press) after a pin and after a reload; a failed pin shows an error and leaves the button | `AddToTrip.test.tsx`, "becomes Already in your trip", "a failed pin keeps the button and says so"; `journeys.spec.ts`, "add a side answer to the trip" |
+| The button becomes "Already in your trip · View" (owner, 15 Dec 2026; View brings the card into view) after a pin and after a reload; a failed pin shows an error and leaves the button | `AddToTrip.test.tsx`, "becomes Already in your trip", "a failed pin keeps the button and says so"; `journeys.spec.ts`, "add a side answer to the trip" |
 | A shared trip never shows the button | `SharedTrip.test.tsx`, new "shows no Add to trip" |
 | 44 px target, Lucide icon, motion-ok only | `AddToTrip.test.tsx`, "is at least 44 px" |
 
-**Screenshots:** `make screenshots-frontend`, alone; review against `chat-widgets/assets/after-*.webp`. **Visual review:** a working trip at 390 and 1440 px, light and dark: before and after a pin, a failed pin, the place section with a pinned card.
+**Screenshots:** none new (agent's call, 15 Dec 2026): a working trip has no chosen place yet (#369), so no browser journey can show the button or a pin; the pin flow is tested in `AddToTrip.test.tsx` and `Workspace.test.tsx`. A screenshot is added when #369 gives a working trip its place. **Visual review:** a working trip at 390 and 1440 px, light and dark: before and after a pin, a failed pin, the place section with a pinned card.
 
 **Dependencies:** 3b merged (the frame and `ActionButton`). **Owner-only:** no (a migration is not on the list; no new dependency). **New traveller wording** ("Add to trip", "Already in your trip", the failed pin message) goes to the owner's copy review.
 

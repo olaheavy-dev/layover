@@ -387,12 +387,13 @@ test.describe("the chat", () => {
     await expect(log.getByText("I read that as:")).toHaveCount(1);
   });
 
-  test("add a side answer to the trip", async ({ page }) => {
-    // The scripted backend has no reply that holds a fact card, so the page is a real trip (made
-    // through the real routes) and the follow-up's three calls are answered here: the stream with a
-    // daylight card (the shared sample), the trip read again for the reply's position, and the pin.
-    // A reload comes from the server-rendered page, which the browser cannot intercept: that is
-    // covered by page.test.tsx ("shows a pinned card in the panel and Already in your trip").
+  test("a working trip with no chosen place offers no Add to trip", async ({ page }) => {
+    // Owner, 15 Dec 2026: "Add to trip" shows only when the trip has a chosen place and the card is
+    // about it. A working trip has no chosen place yet (#369), so a fact card in the chat has no
+    // button. The scripted backend has no reply that holds a fact card, so the page is a real trip
+    // and the follow-up's stream is answered here with a daylight card (the shared sample). The pin
+    // flow itself (button, helper line, View, focus) is in AddToTrip.test.tsx and Workspace.test.tsx
+    // with a chosen place, because no browser journey can give a working trip one yet.
     const tripId = await newTrip(page);
     const daylight = JSON.parse(
       readFileSync(
@@ -408,12 +409,6 @@ test.describe("the chat", () => {
         "utf8",
       ),
     );
-    const pin = {
-      message_seq: 4,
-      widget_index: 0,
-      kind: "daylight",
-      pinned_at: "2026-12-15T09:00:00Z",
-    };
     const events = [
       { type: "RUN_STARTED", threadId: tripId, runId: "r1" },
       { type: "ACTIVITY_SNAPSHOT", messageId: "m1", activityType: "daylight", content: daylight },
@@ -426,59 +421,17 @@ test.describe("the chat", () => {
         body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
       }),
     );
-    await page.route(`**/api/v1/trips/${tripId}`, (route) =>
-      route.fulfill({
-        json: {
-          id: tripId,
-          brief: null,
-          departure: null,
-          pinned: [],
-          messages: [
-            {
-              seq: 3,
-              role: "traveller",
-              text: "x",
-              widgets: [],
-              created_at: "2026-12-15T09:00:00Z",
-            },
-            {
-              seq: 4,
-              role: "layover",
-              text: "",
-              widgets: [daylight],
-              created_at: "2026-12-15T09:00:01Z",
-            },
-          ],
-        },
-      }),
-    );
-    let pinned = 0;
+    let pinCalls = 0;
     await page.route(`**/api/v1/trips/${tripId}/pinned`, (route) => {
-      pinned += 1;
-      // The first press fails, the second works: a failed pin keeps the button.
-      return pinned === 1
-        ? route.fulfill({ status: 409, json: { status: 409, title: "Conflict" } })
-        : route.fulfill({ json: [pin] });
+      pinCalls += 1;
+      return route.fulfill({ status: 409, json: { status: 409, title: "Conflict" } });
     });
     await page.getByLabel("Message to Layover").fill("When does it get dark in Lisbon?");
     await page.getByRole("button", { name: "Send" }).click();
     const log = conversation(page);
-    const add = log.getByRole("button", { name: "Add to trip" });
-    await expect(add).toBeVisible();
-    expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await add.click();
-    await expect(log.getByRole("alert")).toHaveText("Couldn't add this to your trip. Try again.");
-    await add.click();
-    await expect(log.getByText("Already in your trip")).toBeVisible();
+    await expect(log.getByRole("heading", { name: "Daylight" })).toBeVisible();
     await expect(log.getByRole("button", { name: "Add to trip" })).toHaveCount(0);
-    // The card is in the trip panel, with its own source label (on the Trip tab on a phone).
-    const panel = page.locator("#panel-trip");
-    await expect(panel.locator("#place-title")).toHaveText("Added from the chat");
-    await expect(
-      panel
-        .locator("[data-pinned-cards]")
-        .getByText(/sunrise-sunset\.org/)
-        .first(),
-    ).toBeAttached();
+    await expect(log.getByText("Already in your trip")).toHaveCount(0);
+    expect(pinCalls).toBe(0);
   });
 });

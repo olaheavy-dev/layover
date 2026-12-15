@@ -1,10 +1,10 @@
 "use client";
 
 import { RefreshCw, WifiOff } from "lucide-react";
-import { Fragment } from "react";
 
 import { AnnounceErrors } from "@/components/widgets/announce";
 import { AddToTrip } from "@/components/widgets/AddToTrip";
+import { CardSlot } from "@/components/widgets/CardSlot";
 import { Widget } from "@/components/widgets/Widget";
 import { ActionButton } from "@/components/widgets/WidgetParts";
 import type { ChatFailure, ChatMessage, ChatStatus } from "@/lib/chat/client";
@@ -135,16 +135,21 @@ function LayoverMessage({
             </p>
           </div>
         ) : (
-          // A side answer on a working trip can be added to the trip's place (a reply that is
-          // still being written has no position yet, so no button).
-          <Fragment key={part.id}>
+          // A side answer on a working trip with a chosen place can be added to it: the button
+          // sits inside the card, above its source footer (a reply still being written has no
+          // position yet, so no button).
+          <CardSlot
+            key={part.id}
+            value={
+              <AddToTrip
+                seq={finished ? seq : undefined}
+                index={indexOf(part.id)}
+                widget={part.widget}
+              />
+            }
+          >
             <Widget widget={part.widget} />
-            <AddToTrip
-              seq={finished ? seq : undefined}
-              index={indexOf(part.id)}
-              widget={part.widget}
-            />
-          </Fragment>
+          </CardSlot>
         ),
       )}
     </div>

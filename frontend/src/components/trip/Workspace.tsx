@@ -31,7 +31,7 @@ import { Section, SECTION_TITLES } from "./sections";
 import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
-import { PinnedCards } from "./PinnedCards";
+import { PinnedCards, pinnedCardId } from "./PinnedCards";
 import { PeekBar, type SheetHeight } from "./TripSheet";
 
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
@@ -149,6 +149,22 @@ export function Workspace({
     };
   }, [wide, panelOpen, sheetHeight]);
 
+  // "View" beside "Already in your trip": show the trip (the Trip tab on a phone, the sheet at
+  // half if it is at peek, the panel if it was hidden), then bring the pinned card into view.
+  const [viewing, setViewing] = useState<{ id: string; n: number } | null>(null);
+  const viewPinned = useCallback((seq: number, index: number) => {
+    setView("trip");
+    setPanelOpen(true);
+    setSheetHeight((height) => (height === "peek" ? "half" : height));
+    setViewing((last) => ({ id: pinnedCardId(seq, index), n: (last?.n ?? 0) + 1 }));
+  }, []);
+  useEffect(() => {
+    if (!viewing) return;
+    const card = document.getElementById(viewing.id);
+    card?.scrollIntoView?.({ block: "nearest" });
+    card?.focus({ preventScroll: true });
+  }, [viewing]);
+
   const page = (
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
       {/* The header carries the sample label below 1280 px, outside the tab panels, so it shows on
@@ -251,7 +267,12 @@ export function Workspace({
   );
   // A working trip can pin side answers; the sample trip has no chat and no pins.
   return chat?.tripId ? (
-    <PinsProvider tripId={chat.tripId} initial={initialPinned ?? []}>
+    <PinsProvider
+      tripId={chat.tripId}
+      initial={initialPinned ?? []}
+      place={place}
+      onView={viewPinned}
+    >
       {page}
     </PinsProvider>
   ) : (

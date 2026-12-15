@@ -92,6 +92,7 @@ class PinRequest(BaseModel):
     "/{trip_id}/pinned",
     responses={
         404: {"description": "No such trip, message or widget (the answer never says which)."},
+        422: {"description": "The trip ID is not a working trip ID, or the body is bad."},
         409: {
             "description": "That card cannot be pinned: web results, choices, a brief, "
             "a booking or a card that failed."
@@ -102,6 +103,9 @@ class PinRequest(BaseModel):
     "ID may pin; the sample trip and share IDs are never accepted.",
 )
 async def pin(trip_id: str, body: PinRequest, session: SessionDep) -> list[Pin]:
+    # `trip_id` is a plain string checked by hand, not the `TripId` path type: `sample-lisbon` is
+    # not 22 characters, so the path type would answer it 422, but the plan says the read-only
+    # sample answers 404 like an unknown trip. So the sample is refused first, then the shape.
     if trip_id == SAMPLE_TRIP_ID:
         raise Problem(404, detail="No such trip.")
     if not _TRIP_ID.fullmatch(trip_id):

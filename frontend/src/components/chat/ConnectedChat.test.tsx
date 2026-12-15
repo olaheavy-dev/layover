@@ -501,7 +501,7 @@ describe("Add to trip in the chat", () => {
   ) {
     const fake = fakeFetch([{ events }]);
     render(
-      <PinsProvider tripId={TRIP} initial={[]} send={send}>
+      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
         <ChatColumn
           chat={{
             tripId: TRIP,
@@ -533,6 +533,15 @@ describe("Add to trip in the chat", () => {
     expect(await screen.findByText("Already in your trip")).toBeInTheDocument();
   });
 
+  it("puts the button inside the card, above its source footer", async () => {
+    renderPinning(savedReply(2, ["daylight"]));
+    await type("When does it get dark in Lisbon?");
+    const add = await screen.findByRole("button", { name: "Add to trip" });
+    const card = add.closest("[data-widget]")!;
+    const footer = card.querySelector("footer")!;
+    expect(add.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("offers nothing when the saved reply is not this reply", async () => {
     renderPinning(savedReply(2, ["money"]));
     await type("When does it get dark in Lisbon?");
@@ -561,7 +570,7 @@ describe("Add to trip in the chat", () => {
     );
     const fake = fakeFetch([{ events: factRun }, { events: factRun }]);
     render(
-      <PinsProvider tripId={TRIP} initial={[]} send={send}>
+      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
         <ChatColumn
           chat={{
             tripId: TRIP,

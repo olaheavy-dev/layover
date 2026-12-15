@@ -60,7 +60,7 @@ The canvas is the map with the trip panel over it. The panel holds these section
 5. Days: one `itinerary_day` widget for each day, built from the chosen hotel (spec §5, step 5).
 6. Booking: the `booking_approval` widget, with the sandbox label.
 
-Pinned answers: side answers that the traveller adds with "Add to trip" go at the end of the chosen place section, under the heading "Added from the chat". They have no index entry of their own, because they belong to the place **(agent's call, 20 Nov 2026, #31)**. Built in 3c (#343): a working trip has no place section yet (#369), so its panel shows them in a section with the same heading, indexed as "Place"; once the place section is built they move into it.
+Pinned answers: side answers that the traveller adds with "Add to trip" go at the end of the chosen place section, under the heading "Added from the chat". They have no index entry of their own, because they belong to the place **(agent's call, 20 Nov 2026, #31)**.
 
 One-figure facts are rows in the panel (owner: "Rows (Recommended)"): `cost_estimate`, `advice_card`, `money`, `daylight` and the weather headline. Rich widgets keep their structure without the card frame (agent's call).
 
@@ -134,7 +134,7 @@ The owner chose "Yes, one page (Recommended)":
 
 1. The traveller asks a question in the chat, for example "Do I need a visa for Turkey?".
 2. The answer widget appears inline in the chat, with its source and age. The owner chose "Chat, with 'Add to trip' (Recommended)".
-3. If the answer is about the trip's place, the widget offers "Add to trip". The widget then also appears in the canvas, under that place. If the trip has no place yet, the widget does not offer "Add to trip". If the canvas already holds that widget, the answer says "Already in your trip" instead, so nothing shows twice (owner, 20 Nov 2026; built in 3c with nothing to press: the "View" link is not built). Today (3c) a working trip offers the button on every place fact card, as it does not yet know a chosen place (#369).
+3. If the answer is about the trip's place, the widget offers "Add to trip". The widget then also appears in the canvas, under that place. If the trip has no place yet, the widget does not offer "Add to trip". If the canvas already holds that widget, the answer says "Already in your trip · View" instead, so nothing shows twice (owner, 20 Nov 2026).
 
 ### Itinerary only (`itinerary`)
 
