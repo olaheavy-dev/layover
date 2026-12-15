@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 
 import { LONDON_BRIEF, newTrip } from "./chat";
+import { mockExplore } from "./explore";
 
 // Every page of the product, so each is checked for accessibility, CSP violations and errors in
 // light, dark and mobile, and compared with its screenshot. Add each new page here (with real ids
@@ -13,6 +14,7 @@ const PAGES = [
   "/s/sample-lisbon",
   "/how-it-works",
   "/explore",
+  "/explore/lisbon",
   "/privacy",
   "/trip/abc",
   "/dev/widgets",
@@ -28,6 +30,8 @@ declare global {
 }
 
 test.beforeEach(async ({ page }) => {
+  // Explore asks the backend from the browser: a recorded answer stands in (e2e/explore.ts).
+  await mockExplore(page);
   // Injected by the browser's debugger, so the page's own policy doesn't block it.
   await page.addInitScript(() => {
     window.cspViolations = [];
@@ -157,6 +161,7 @@ const TITLES: Record<string, string> = {
   "/s/sample-lisbon": "Shared trip: Lisbon, May · Layover",
   "/how-it-works": "How Layover works · Layover",
   "/explore": "Explore · Layover",
+  "/explore/lisbon": "Explore · Layover",
   "/privacy": "Privacy · Layover",
   "/trip/abc": "Link not found · Layover",
   "/dev/widgets": "Widget gallery · Layover",

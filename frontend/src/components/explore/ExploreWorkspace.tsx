@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChevronUp } from "lucide-react";
+import { ArrowRight, ChevronUp, CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +36,20 @@ type Phase =
 
 const PILL =
   "inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors duration-(--duration-fast) ease-(--easing-studio)";
+
+// "How it works" as the question-mark pill the review draws: words from 640 px, only the mark on a
+// phone and again in the 472 px rail from 1280 px, where there is no room for the words.
+function HelpLink() {
+  return (
+    <Link
+      href="/how-it-works"
+      className="border-border-primary text-text-primary hover:bg-bg-tertiary trip:size-11 trip:px-0 inline-flex size-11 items-center justify-center gap-2 rounded-full border text-sm font-medium transition-colors duration-(--duration-fast) ease-(--easing-studio) sm:w-auto sm:px-4"
+    >
+      <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
+      <span className="trip:sr-only sr-only whitespace-nowrap sm:not-sr-only">How it works</span>
+    </Link>
+  );
+}
 
 function PlacePeek({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
@@ -298,6 +312,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-explore-rail)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
       <SiteHeader
         current="explore"
+        end={<HelpLink />}
         className="trip:col-start-1 trip:row-start-1 trip:px-7 relative z-10 px-4 sm:px-6"
       />
       <main className="trip:col-span-2 trip:col-start-1 trip:row-span-2 trip:row-start-1 trip:grid trip:grid-cols-subgrid trip:grid-rows-subgrid flex min-h-0 flex-1 flex-col">
@@ -314,7 +329,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
             height={sheet}
             onHeightChange={setSheet}
             peek={<PlacePeek name={name} onOpen={() => setSheet("half")} />}
-            className="bg-bg-primary! trip:static trip:col-start-1 trip:row-start-2 trip:rounded-none trip:shadow-none"
+            className="bg-bg-primary! trip:relative trip:col-start-1 trip:row-start-2 trip:rounded-none trip:shadow-none"
           >
             {rail}
           </BottomSheet>

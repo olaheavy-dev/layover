@@ -12,7 +12,7 @@ The owner's answers here come from prompt windows on 19 Nov 2026. They are quote
 | Working trip | `/trip/{trip_id}` | Only the traveller who has the link. Chat and canvas |
 | Shared trip | `/s/{share_id}` | Anyone with the link. The canvas only, as a frozen, read-only copy |
 | How Layover works | `/how-it-works` | Every visitor, and recruiters in particular |
-| Explore | `/explore` | Every visitor. A "coming soon" page until Page 6 is built |
+| Explore | `/explore`, `/explore/{place}` | Every visitor. The landing (search, Near me, four places) and a place page: dining and sights on a map, with each source labelled (Page 6, P6b; events follow in P6c) |
 | Privacy | `/privacy` | Every visitor. What Layover keeps and sends, as the code does today (#48, #297). Linked from the footer of `/`, `/explore` and `/privacy` and from "Near me" |
 | Link not found or expired | Shown at the requested URL | A visitor whose link is wrong, or whose link has passed its time limit |
 | Limit reached | A state of `/` and `/trip/{trip_id}`, not a page | A visitor who has reached the limit per visitor or the cost cap (spec §5c) |
