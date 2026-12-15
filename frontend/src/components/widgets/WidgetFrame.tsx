@@ -3,7 +3,7 @@ import { CircleAlert } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { ErrorText } from "./announce";
-import { useCardSlot } from "./CardSlot";
+import { CardSlotOutlet } from "./CardSlot";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 
@@ -79,7 +79,6 @@ export function WidgetFrame({
       body = children;
       break;
   }
-  const slot = useCardSlot();
   // A filled widget with no source label says so, once, here: no widget keeps its own note.
   const noSource = state === "filled" && sources.length === 0 && !skipSourceCheck;
   return (
@@ -98,7 +97,7 @@ export function WidgetFrame({
       </h3>
       {notice}
       {body}
-      {slot}
+      <CardSlotOutlet />
       {sources.length > 0 || footerNote || noSource ? (
         <footer className="border-border-primary flex flex-col gap-1 border-t pt-2">
           {sources.length > 0 || noSource ? (

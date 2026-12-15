@@ -9,6 +9,8 @@ const Slot = createContext<React.ReactNode>(null);
 
 export const CardSlot = Slot.Provider;
 
-export function useCardSlot(): React.ReactNode {
+// Where a card draws what the screen put in its slot. A client component, so a card drawn on the
+// server (the sample trip) can hold it: the frame is a server component and cannot read context.
+export function CardSlotOutlet() {
   return useContext(Slot);
 }
