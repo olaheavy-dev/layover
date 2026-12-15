@@ -64,6 +64,9 @@ describe("NearMeChip", () => {
     renderBox();
     expect(geo.getCurrentPosition).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    // Hidden only visually while empty, never with display: none, so its first line is announced.
+    expect(screen.getByRole("status")).toHaveClass("empty:sr-only");
+    expect(screen.getByRole("status")).not.toHaveClass("empty:hidden");
   });
 
   it("has a 44 px chip and a helper that links to the privacy page", () => {

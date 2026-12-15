@@ -78,7 +78,9 @@ export function NearMeChip({
           Nearest town only, on tap
         </Link>
       </div>
-      <p role="status" className="text-text-secondary text-sm empty:hidden">
+      {/* Empty, it is visually hidden but stays in the accessibility tree, so screen readers announce
+          the first line put in it (a live region with `display: none` is often not announced). */}
+      <p role="status" className="text-text-secondary text-sm empty:sr-only">
         {line}
       </p>
     </div>
