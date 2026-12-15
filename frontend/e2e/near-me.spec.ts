@@ -113,3 +113,20 @@ test.describe("Near me, with no permission", () => {
     await expect(box(page)).toHaveValue("");
   });
 });
+
+// The city, not an urban or metropolitan area on the same point (those rows are left out of the list).
+for (const [where, latitude, longitude, town] of [
+  ["Trafalgar Square", 51.508, -0.128, "London"],
+  ["Cardiff's own position", 51.4817, -3.1792, "Cardiff"],
+  ["Belfast's own position", 54.5973, -5.9301, "Belfast"],
+] as const) {
+  test.describe(`Near me at ${where}`, () => {
+    test.use({ permissions: ["geolocation"], geolocation: { latitude, longitude } });
+
+    test(`gives ${town}`, async ({ page }) => {
+      await page.goto("/");
+      await chip(page).click();
+      await expect(box(page)).toHaveValue(town);
+    });
+  });
+}

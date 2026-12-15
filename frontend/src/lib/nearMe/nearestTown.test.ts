@@ -1,3 +1,4 @@
+import file from "./towns.json";
 import { distanceKm, EARTH_RADIUS_KM, NEAR_ME_MAX_KM, nearestTown, type Town } from "./nearestTown";
 
 // A box that holds the equator test points below (south, west, north, east).
@@ -73,5 +74,32 @@ describe("nearestTown", () => {
       kind: "town",
       name: "Edge",
     });
+  });
+});
+
+describe("nearestTown on the real list (towns.json)", () => {
+  const towns: Town[] = file.towns.map(([name, lat, lon, flag]) => ({
+    name: name as string,
+    lat: lat as number,
+    lon: lon as number,
+    uk: flag === 1,
+  }));
+  const box = file.box as [number, number, number, number];
+
+  // Source: the positions are those of the cities' own rows or of well-known points near them; the
+  // city must win over an urban or metropolitan area on the same point (they are left out of the list).
+  it.each([
+    ["Trafalgar Square, London", 51.508, -0.128, "London"],
+    ["Cardiff's own position", 51.4817, -3.1792, "Cardiff"],
+    ["Belfast's own position", 54.5973, -5.9301, "Belfast"],
+  ])("%s gives %s", (_where, lat, lon, expected) => {
+    expect(nearestTown(lat, lon, towns, box)).toEqual({ kind: "town", name: expected });
+  });
+
+  it("holds no urban area, metropolitan area or county borough row", () => {
+    const bad = file.towns.filter(([name]) =>
+      /urban area|metropolitan area|built-up area|county borough|city region/i.test(name as string),
+    );
+    expect(bad).toEqual([]);
   });
 });

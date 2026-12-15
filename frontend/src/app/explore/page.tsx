@@ -25,7 +25,7 @@ export default function Explore() {
           Plan a trip
         </Link>
       </main>
-      <SiteFooter className="mx-auto w-full max-w-2xl justify-start" />
+      <SiteFooter className="mx-auto w-full max-w-2xl justify-start" flush />
     </div>
   );
 }

@@ -178,4 +178,33 @@ describe("NearMeChip", () => {
     await waitFor(() => expect(box()).toHaveValue("Edinburgh"));
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+  it("drops the result when a message is sent while the position is pending", async () => {
+    const geo = fakeGeolocation();
+    const insertWord = createRef<InsertWord>();
+    const chip = (busy: boolean) => (
+      <Composer
+        onSend={vi.fn()}
+        busy={busy}
+        insertRef={insertWord}
+        footer={
+          <NearMeChip onTown={(town) => insertWord.current?.(town) ?? false} disabled={busy} />
+        }
+      />
+    );
+    const { rerender } = render(chip(false));
+    await tap();
+    rerender(chip(true)); // a message was sent: Layover is answering
+    await act(async () => geo.request(0).ok(position(55.95, -3.19)));
+    rerender(chip(false));
+    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+    expect(box()).toHaveValue("");
+  });
+
+  it("is a filled pill with no border, at least 44 px high", () => {
+    fakeGeolocation();
+    renderBox();
+    const button = screen.getByRole("button", { name: "Near me" });
+    expect(button).toHaveClass("bg-bg-tertiary", "min-h-11");
+    expect(button).not.toHaveClass("border");
+  });
 });

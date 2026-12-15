@@ -2,7 +2,7 @@
 
 import { LocateFixed } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useNearMe, type NearMeFailure } from "@/lib/nearMe/useNearMe";
 
@@ -15,6 +15,7 @@ const PRIVACY = "/privacy#near-me";
 const FAILURES: Record<NearMeFailure, string> = {
   denied: "Location is turned off for Layover. You can type a town instead.",
   unavailable: "Your device could not find where you are. You can type a town instead.",
+  list: "Layover could not load its town list. Check your connection, or type a town.",
   timeout: "Finding where you are took too long. Try again, or type a town.",
   none: "There is no town on Layover's list near you. You can type a place instead.",
   abroad: "Near me works only in the UK for now. You can type a place instead.",
@@ -30,13 +31,25 @@ export function NearMeChip({
   onTown: (name: string) => boolean | void;
   disabled: boolean;
 }) {
-  const { state, locate } = useNearMe();
+  const { state, locate, reset } = useNearMe();
   const [noRoom, setNoRoom] = useState(false);
   const locating = state.status === "locating";
 
+  // A message sent while the position is pending (Layover starts answering) makes the result stale:
+  // it is dropped, with no town inserted and no "Added" line.
+  const stale = useRef(false);
+  useEffect(() => {
+    if (disabled) stale.current = true;
+  }, [disabled]);
+
   async function tap() {
     setNoRoom(false);
+    stale.current = false;
     const town = await locate();
+    if (stale.current) {
+      reset();
+      return;
+    }
     if (town !== null && onTown(town) === false) setNoRoom(true);
   }
 
@@ -66,7 +79,7 @@ export function NearMeChip({
           onClick={() => {
             if (!locating) void tap();
           }}
-          className="border-border-primary text-text-primary hover:bg-bg-tertiary motion-ok:active:scale-[0.97] inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-[background-color,transform] duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60"
+          className="bg-bg-tertiary text-text-primary hover:bg-border-primary motion-ok:active:scale-[0.97] inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-[background-color,transform] duration-(--duration-fast) ease-(--easing-studio) disabled:opacity-60"
         >
           <LocateFixed className="size-4 shrink-0" aria-hidden="true" />
           Near me

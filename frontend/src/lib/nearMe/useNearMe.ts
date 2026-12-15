@@ -12,8 +12,13 @@ export const GEOLOCATION_OPTIONS: PositionOptions = {
   maximumAge: 300_000,
 };
 
+// Some browsers never call back after the permission prompt is dismissed, so the page stops waiting
+// itself, a little after the browser's own 10 seconds plus the time to answer the prompt (agent's
+// call, #297 review).
+export const GEOLOCATION_GUARD_MS = 30_000;
+
 export type NearMeFailure =
-  "denied" | "unavailable" | "timeout" | "none" | "abroad" | "unsupported";
+  "denied" | "unavailable" | "list" | "timeout" | "none" | "abroad" | "unsupported";
 
 // Only a status and a town name: the position is never part of the state.
 export type NearMeState =
@@ -39,7 +44,11 @@ type TownsFile = {
 // device and returns the name. The position lives in one function call: it is not put in state,
 // storage, a log or a request. The town list (a file Layover serves, the same for everyone) is
 // asked for at the same moment as the position, so no request is made once the position is known.
-export function useNearMe(): { state: NearMeState; locate: () => Promise<string | null> } {
+export function useNearMe(): {
+  state: NearMeState;
+  locate: () => Promise<string | null>;
+  reset: () => void;
+} {
   const [state, setState] = useState<NearMeState>({ status: "idle" });
   const busy = useRef(false);
 
@@ -61,9 +70,21 @@ export function useNearMe(): { state: NearMeState; locate: () => Promise<string 
       townsFile.catch(() => undefined); // answered below; no unhandled rejection meanwhile
       let position: GeolocationPosition;
       try {
-        position = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, GEOLOCATION_OPTIONS),
-        );
+        position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          // The first answer wins: a late one from the browser is ignored by the promise.
+          const guard = setTimeout(() => reject({ code: 3 }), GEOLOCATION_GUARD_MS);
+          navigator.geolocation.getCurrentPosition(
+            (found) => {
+              clearTimeout(guard);
+              resolve(found);
+            },
+            (failed) => {
+              clearTimeout(guard);
+              reject(failed);
+            },
+            GEOLOCATION_OPTIONS,
+          );
+        });
       } catch (caught) {
         const code = (caught as Partial<GeolocationPositionError> | null)?.code ?? 0;
         return fail(ERROR_REASONS[code] ?? "unavailable");
@@ -72,7 +93,7 @@ export function useNearMe(): { state: NearMeState; locate: () => Promise<string 
       try {
         file = await townsFile;
       } catch {
-        return fail("unavailable");
+        return fail("list");
       }
       const towns: Town[] = file.towns.map(([name, lat, lon, uk]) => ({
         name,
@@ -96,5 +117,7 @@ export function useNearMe(): { state: NearMeState; locate: () => Promise<string 
     }
   }, []);
 
-  return { state, locate };
+  const reset = useCallback(() => setState({ status: "idle" }), []);
+
+  return { state, locate, reset };
 }

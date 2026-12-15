@@ -54,7 +54,7 @@ export default function Privacy() {
   return (
     <div className="trip:px-7 flex min-h-dvh flex-col px-4 sm:px-6">
       <SiteHeader current={null} />
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 py-10 text-base">
+      <main className="mx-auto flex w-full max-w-prose flex-1 flex-col gap-8 py-10 text-base">
         <div className="flex flex-col gap-3">
           <h1 className="font-display text-3xl font-semibold">Privacy</h1>
           <p className="text-text-secondary">
@@ -120,7 +120,7 @@ export default function Privacy() {
           </p>
         </Part>
       </main>
-      <SiteFooter className="mx-auto w-full max-w-2xl justify-start" />
+      <SiteFooter className="mx-auto w-full max-w-prose justify-start" flush />
     </div>
   );
 }

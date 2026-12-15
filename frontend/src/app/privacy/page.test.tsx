@@ -69,6 +69,11 @@ describe("Privacy", () => {
     expect(text()).not.toMatch(/\bsafe\b|\bsafely\b|anonymous|anonymised|never store/i);
   });
 
+  it("keeps the text column to a readable line length", () => {
+    render(<Privacy />);
+    expect(screen.getByRole("main")).toHaveClass("max-w-prose");
+  });
+
   it("has a footer with one Privacy link", () => {
     render(<Privacy />);
     const footer = screen.getByRole("contentinfo");

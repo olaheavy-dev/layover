@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 
-import { GEOLOCATION_OPTIONS, useNearMe } from "./useNearMe";
+import { GEOLOCATION_GUARD_MS, GEOLOCATION_OPTIONS, useNearMe } from "./useNearMe";
 
 // A short town list, in the shape of towns.json: Edinburgh (UK) and Calais (France, flag 0).
 vi.mock("@/lib/nearMe/towns.json", () => ({
@@ -161,5 +161,37 @@ describe("useNearMe", () => {
     expect(json).not.toContain("55.912345");
     expect(json).not.toContain("3.198765");
     expect(json).toBe('{"status":"found","town":"Edinburgh"}');
+  });
+  it("gives up after 30 seconds when the browser never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const geo = fakeGeolocation();
+      const { result } = renderHook(() => useNearMe());
+      const { promise } = await start(result);
+      expect(GEOLOCATION_GUARD_MS).toBe(30_000);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(29_999);
+      });
+      expect(result.current.state).toEqual({ status: "locating" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+        await promise;
+      });
+      expect(result.current.state).toEqual({ status: "failed", reason: "timeout" });
+      // A late answer from the browser changes nothing.
+      await act(async () => geo.request(0).ok(position(55.95, -3.19)));
+      expect(result.current.state).toEqual({ status: "failed", reason: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reset puts it back to idle", async () => {
+    const geo = fakeGeolocation();
+    const { result } = renderHook(() => useNearMe());
+    const { promise } = await start(result);
+    await answer(promise, () => geo.request(0).ok(position(55.95, -3.19)));
+    act(() => result.current.reset());
+    expect(result.current.state).toEqual({ status: "idle" });
   });
 });
