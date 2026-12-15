@@ -158,6 +158,9 @@ async def test_a_malformed_id_is_rejected(db_client: httpx.AsyncClient, trip_id:
         {"message_seq": 0, "widget_index": 0},
         {"message_seq": 1, "widget_index": -1},
         {"message_seq": 1, "widget_index": 0, "extra": True},
+        # Past the database's integer range: refused here, never a database error (a 500).
+        {"message_seq": 2**31, "widget_index": 0},
+        {"message_seq": 1, "widget_index": 2**31},
     ],
 )
 async def test_a_bad_body_is_rejected(

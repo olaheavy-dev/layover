@@ -547,6 +547,47 @@ describe("Add to trip in the chat", () => {
     expect(screen.queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
   });
 
+  it("drops a saved-messages read that comes back after the next run has started", async () => {
+    // Two quick runs with the same cards: the first run's read is slow, and by the time it comes
+    // back the newest saved reply is the second run's (seq 4). It must not give the first reply
+    // that position; the second run's own read does give it to the second reply.
+    let releaseFirst: (value: unknown) => void = () => {};
+    const firstRead = new Promise((resolve) => {
+      releaseFirst = resolve;
+    });
+    const reads = [firstRead, Promise.resolve(savedReply(4, ["daylight"]))];
+    const send = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () => new Response(JSON.stringify([{ ...PIN, message_seq: 4 }]), { status: 200 }),
+    );
+    const fake = fakeFetch([{ events: factRun }, { events: factRun }]);
+    render(
+      <PinsProvider tripId={TRIP} initial={[]} send={send}>
+        <ChatColumn
+          chat={{
+            tripId: TRIP,
+            fetch: fake.fetch,
+            readSaved: async () => (await reads.shift()) as never,
+          }}
+        />
+      </PinsProvider>,
+    );
+    await type("When does it get dark in Lisbon?");
+    await within(log()).findByText("Daylight");
+    await type("And in Porto?");
+    const [add] = await screen.findAllByRole("button", { name: "Add to trip" });
+    await act(async () => {
+      releaseFirst(savedReply(4, ["daylight"]));
+    });
+    expect(screen.getAllByRole("button", { name: "Add to trip" })).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(add!);
+    });
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({
+      message_seq: 4,
+      widget_index: 0,
+    });
+  });
+
   it("never offers it on web results, even on a working trip (WIDGET-15)", async () => {
     renderPinning(savedReply(2, ["web_results"]), sampleRun("web-results"));
     await type("Can I take a pushchair on Lisbon trams?");

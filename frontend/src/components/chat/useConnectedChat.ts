@@ -46,9 +46,13 @@ export function useConnectedChat<E extends HTMLElement = HTMLInputElement>(chat:
   // Layover's and has the same cards in the same order.
   const [seqs, setSeqs] = useState<Record<string, number>>({});
   const wasBusy = useRef(false);
+  // Counts runs: a read that comes back after the next run has started is dropped, because the
+  // newest saved message may then be that run's reply (same cards, a different position).
+  const runs = useRef(0);
   const { readSaved } = chat;
   useEffect(() => {
     if (busy) {
+      if (!wasBusy.current) runs.current += 1;
       wasBusy.current = true;
       return;
     }
@@ -59,7 +63,9 @@ export function useConnectedChat<E extends HTMLElement = HTMLInputElement>(chat:
     if (reply.seq !== undefined || !reply.live) return;
     const kinds = reply.parts.flatMap((p) => (p.type === "widget" ? [p.widget.kind] : []));
     if (kinds.length === 0) return;
+    const run = runs.current;
     void readSaved(tripId).then((saved) => {
+      if (runs.current !== run) return;
       const last = saved?.at(-1);
       if (!last || last.role !== "layover") return;
       if (last.widgets.map((w) => w.kind).join() !== kinds.join()) return;

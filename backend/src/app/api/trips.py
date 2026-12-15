@@ -75,6 +75,8 @@ async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
 # to it answers 404, as for any trip that does not exist.
 SAMPLE_TRIP_ID = "sample-lisbon"
 _TRIP_ID = re.compile(r"[A-Za-z0-9_-]{22}")
+# The largest value the database's integer columns hold: a bigger position is a 422, not a 500.
+_INT32_MAX = 2**31 - 1
 
 
 class PinRequest(BaseModel):
@@ -82,8 +84,8 @@ class PinRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    message_seq: int = Field(ge=1)
-    widget_index: int = Field(ge=0)
+    message_seq: int = Field(ge=1, le=_INT32_MAX)
+    widget_index: int = Field(ge=0, le=_INT32_MAX)
 
 
 @router.post(
