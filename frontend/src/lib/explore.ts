@@ -1,4 +1,5 @@
 import descriptors from "@/data/fsa-descriptors.json";
+import { api } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 
 export type ExploreResult = components["schemas"]["ExploreResult"];
@@ -13,7 +14,7 @@ export const DEFAULT_RANGE_DAYS = 30;
 
 // Letters NFKD does not split into a base letter and an accent, folded as the backend's `fold`
 // does (backend/src/app/tools/folding.py, `_FOLD`). Keep the two tables the same.
-const FOLD: Record<string, string> = {
+export const FOLD: Record<string, string> = {
   ł: "l",
   Ł: "L",
   ø: "o",
@@ -25,20 +26,31 @@ const FOLD: Record<string, string> = {
   Æ: "AE",
   œ: "oe",
   Œ: "OE",
-  "ı": "i",
-  "Ð": "D",
-  "ð": "d",
-  "Þ": "Th",
-  "þ": "th",
+  ı: "i",
+  Ð: "D",
+  ð: "d",
+  Þ: "Th",
+  þ: "th",
 };
 
-/** The slug the backend gives a plain name: lower-case ASCII words joined by "-" (places.py `slug_stem`). */
+// Typographic apostrophes the backend's `fold` writes as "'" before it splits words (`_APOSTROPHES`).
+const APOSTROPHES = /[\u2019\u2018\u201b\u02bc\u02bb\u2032\u00b4\u0060\uff07]/gu;
+
+/**
+ * The slug the backend gives a plain name: lower-case ASCII words joined by "-" (places.py
+ * `slug_stem`, which folds with `fold` in folding.py). Same steps: drop invisible format
+ * characters, fold the letters NFKD does not split, split into accent and letter and drop the
+ * accent, make every character that is not a letter or digit a word break, then keep only the
+ * ASCII of each word.
+ */
 export function slugStem(name: string): string {
-  const folded = [...name].map((c) => FOLD[c] ?? c).join("");
-  const ascii = folded.normalize("NFKD").replace(/[^\x00-\x7f]/g, "");
-  return ascii
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
+  const folded = [...name.replace(/\p{Cf}/gu, "").replace(APOSTROPHES, "'")]
+    .map((c) => FOLD[c] ?? c)
+    .join("");
+  const letters = folded.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  return letters
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((word) => word.replace(/[^\x00-\x7f]/g, ""))
     .filter(Boolean)
     .join("-");
 }
@@ -112,8 +124,6 @@ export function fhrsDescriptor(value: string): string | null {
   return Object.hasOwn(FHRS, value) ? (FHRS[value] ?? null) : null;
 }
 
-export const FSA_SOURCE = { url: descriptors.source_url, checked: descriptors.checked };
-
 export type FetchOutcome =
   | { kind: "ok"; result: ExploreResult }
   | { kind: "not_found" }
@@ -121,30 +131,35 @@ export type FetchOutcome =
   | { kind: "bad_dates" }
   | { kind: "failed" };
 
+// The typed client of `@/lib/api/browser`, which calls the site's own /api proxy. Two details: the
+// base address is given whole (the page's origin plus /api), which also works where a request
+// cannot take a relative address (the unit tests), and `fetch` is read when the call is made, so a
+// test or Playwright's route sees it.
+const send = (request: Request) => globalThis.fetch(request);
+const base = () => `${window.location.origin}/api`;
+
 /** One answer from the backend, through the site's own /api proxy. Never throws. */
 export async function fetchExplore(
   slug: string,
   range: Partial<Range>,
   signal?: AbortSignal,
 ): Promise<FetchOutcome> {
-  const query = new URLSearchParams();
-  if (range.from) query.set("from", range.from);
-  if (range.to) query.set("to", range.to);
-  const text = query.toString();
   try {
-    const response = await fetch(
-      `/api/v1/explore/${encodeURIComponent(slug)}${text ? `?${text}` : ""}`,
-      { signal, headers: { accept: "application/json" } },
-    );
-    if (response.ok) return { kind: "ok", result: (await response.json()) as ExploreResult };
+    const { data, error, response } = await api.GET("/v1/explore/{slug}", {
+      params: { path: { slug }, query: { from: range.from, to: range.to } },
+      baseUrl: base(),
+      fetch: send,
+      signal,
+    });
+    if (data) return { kind: "ok", result: data };
     if (response.status === 404) return { kind: "not_found" };
     if (response.status === 422) return { kind: "bad_dates" };
     if (response.status === 409) {
-      const body = (await response.json()) as { detail?: string; choices?: ExplorePlace[] };
+      const body = error as { detail?: string | null; choices?: ExplorePlace[] } | undefined;
       return {
         kind: "choices",
-        detail: body.detail ?? "Which place do you mean?",
-        choices: body.choices ?? [],
+        detail: body?.detail ?? "Which place do you mean?",
+        choices: body?.choices ?? [],
       };
     }
     return { kind: "failed" };
@@ -156,11 +171,13 @@ export async function fetchExplore(
 /** Places whose name starts with the text (GET /v1/places); an empty list when the call fails. */
 export async function searchPlaces(text: string, signal?: AbortSignal): Promise<ExplorePlace[]> {
   try {
-    const response = await fetch(`/api/v1/places?q=${encodeURIComponent(text)}`, {
+    const { data } = await api.GET("/v1/places", {
+      params: { query: { q: text } },
+      baseUrl: base(),
+      fetch: send,
       signal,
-      headers: { accept: "application/json" },
     });
-    return response.ok ? ((await response.json()) as ExplorePlace[]) : [];
+    return data ?? [];
   } catch {
     return [];
   }

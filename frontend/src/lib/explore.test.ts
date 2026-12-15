@@ -1,7 +1,12 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_RANGE_DAYS,
+  FOLD,
   addToTripHref,
   defaultRange,
   exploreHref,
@@ -12,7 +17,50 @@ import {
   slugStem,
 } from "./explore";
 
+// The backend's folding table, read from its own file, so the two can't drift apart.
+const FOLDING = readFileSync(
+  path.join(process.cwd(), "..", "backend", "src", "app", "tools", "folding.py"),
+  "utf8",
+);
+// A Python string literal of plain characters or \uXXXX escapes is also a JSON string.
+const PY_STRING = String.raw`"(?:[^"\\]|\\.)*"`;
+
+describe("slugStem against the backend's folding.py", () => {
+  it("has the same fold table as `_FOLD`", () => {
+    const block = /_FOLD = str\.maketrans\(\s*\{([\s\S]*?)\}\s*\)/.exec(FOLDING)?.[1] ?? "";
+    const pair = new RegExp(`^\\s*(${PY_STRING}):\\s*(${PY_STRING}),`, "gm");
+    const backend: Record<string, string> = {};
+    for (const [, from, to] of block.matchAll(pair)) {
+      backend[JSON.parse(from as string) as string] = JSON.parse(to as string) as string;
+    }
+    expect(Object.keys(backend).length).toBeGreaterThan(10);
+    expect(FOLD).toEqual(backend);
+  });
+
+  it("treats every character of `_APOSTROPHES` as a word break, as the backend does", () => {
+    const literal =
+      /_APOSTROPHES = str\.maketrans\(\s*dict\.fromkeys\(\s*(${PY_STRING})/.source.replace(
+        "${PY_STRING}",
+        PY_STRING,
+      );
+    const chars = JSON.parse(new RegExp(literal).exec(FOLDING)?.[1] ?? '""') as string;
+    expect(chars.length).toBeGreaterThan(5);
+    for (const c of chars) expect(slugStem(`N${c}Dali`)).toBe("n-dali");
+  });
+});
+
 describe("slugStem", () => {
+  it("breaks words at punctuation the way the backend's fold does", () => {
+    // places.json (read 15 Dec 2026): N’Dali is "n-dali", Saint-Lin–Laurentides (en dash) is
+    // "saint-lin-laurentides" and Bo’ao is "bo-ao".
+    expect(slugStem("N’Dali")).toBe("n-dali");
+    expect(slugStem("Saint-Lin–Laurentides")).toBe("saint-lin-laurentides");
+    expect(slugStem("Bo’ao")).toBe("bo-ao");
+    expect(slugStem("Sorel\u2010Tracy")).toBe("sorel-tracy");
+  });
+  it("is empty for a name with no ASCII letters or digits", () => {
+    expect(slugStem("البرلس")).toBe("");
+  });
   it("folds accents and punctuation to lower-case ASCII words joined by a dash", () => {
     expect(slugStem("Zürich")).toBe("zurich");
     expect(slugStem("Lisbon")).toBe("lisbon");
