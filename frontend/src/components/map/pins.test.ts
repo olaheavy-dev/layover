@@ -1,6 +1,6 @@
 import type { Trip } from "@/lib/samples";
 
-import { boundsOf, pinsOf } from "./pins";
+import { boundsOf, boundsWithMarks, pinsOf, withRoom, type Pin } from "./pins";
 
 type Place = { name: string; lat: number; lon: number; url: null };
 function trip(map?: { centre?: Place | null; hotel?: Place | null; stops?: Place[] }) {
@@ -64,5 +64,40 @@ describe("boundsOf", () => {
       [20, 10],
       [20, 10],
     ]);
+  });
+});
+
+describe("withRoom and boundsWithMarks", () => {
+  // Working: a box 10 wide (lon 0 to 10) and 20 tall (lat 0 to 20) gets a tenth of each on every
+  // side: 1 degree of longitude and 2 of latitude. West -1, south -2, east 11, north 22.
+  it("adds a tenth of the width and height on each side", () => {
+    expect(
+      withRoom([
+        [0, 0],
+        [10, 20],
+      ]),
+    ).toEqual([
+      [-1, -2],
+      [11, 22],
+    ]);
+  });
+
+  it("gives room only when a mark is in the box, so the place and hotel frame as before", () => {
+    const pin = (kind: Pin["kind"], lat: number, lon: number): Pin => ({
+      id: kind,
+      kind,
+      name: kind,
+      lat,
+      lon,
+    });
+    expect(boundsWithMarks([pin("centre", 0, 0), pin("hotel", 20, 10)])).toEqual([
+      [0, 0],
+      [10, 20],
+    ]);
+    expect(boundsWithMarks([pin("centre", 0, 0), pin("airport", 20, 10)])).toEqual([
+      [-1, -2],
+      [11, 22],
+    ]);
+    expect(boundsWithMarks([])).toBeNull();
   });
 });

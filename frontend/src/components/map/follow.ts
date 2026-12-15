@@ -1,27 +1,54 @@
 import { createContext } from "react";
 
 import type { SectionId } from "@/components/layout/SectionIndex";
-import type { Trip } from "@/lib/samples";
 
 import type { Padding } from "./camera";
-import { pinsOf, type Pin } from "./pins";
+import { arcEndPins, arcsOf } from "./marks/arcs";
+import { comparePinsOf } from "./marks/compare";
+import { dayRoutes, dayStopPins, shownRoute } from "./marks/routes";
+import { pinsOf, type MapTrip, type Pin } from "./pins";
 
 export type FollowEvent = "scroll" | "select" | "content" | "pan";
 
 /**
- * The pins the camera frames for the section the traveller is reading: the place frames the chosen
- * place, the stay frames the hotel, and every other section (or none) frames all of them. A
- * section with no pin of its own falls back to all of them, so the map never empties.
+ * The pins the camera frames for the section the traveller is reading. The place frames the chosen
+ * place and the ends of its flight arc (so the arc and the plane are in view), the stay frames the
+ * hotel, Compare frames the compared places and their arcs, and the days frame their pinned
+ * stops. Every other section (or none) frames all the pins and arcs. A section with nothing of its
+ * own falls back to all of them, so the map never empties.
  */
-export function followTarget(section: SectionId | null, trip: Pick<Trip, "place_widgets">): Pin[] {
+export function followTarget(section: SectionId | null, trip: MapTrip): Pin[] {
   const pins = pinsOf(trip);
-  const own =
-    section === "place"
-      ? pins.filter((pin) => pin.kind === "centre")
-      : section === "stay"
-        ? pins.filter((pin) => pin.kind === "hotel")
-        : [];
-  return own.length > 0 ? own : pins;
+  const arcs = arcsOf(trip);
+  const centre = pins.filter((pin) => pin.kind === "centre");
+  const own = (() => {
+    switch (section) {
+      case "place":
+        // The place, its arc, and the faint arcs and compared places beside it, so every mark that
+        // is drawn is inside the framed area and none falls under the caption or the credit.
+        return centre.length > 0
+          ? [...centre, ...arcEndPins(arcs), ...comparePinsOf(trip, true)]
+          : [];
+      case "stay":
+        return pins.filter((pin) => pin.kind === "hotel");
+      case "compare": {
+        // Every compared place is framed, the chosen one too, whether or not it has a centre pin.
+        const compared = comparePinsOf(trip, false);
+        return compared.length > 0 ? [...compared, ...arcEndPins(arcs)] : [];
+      }
+      case "days": {
+        // The stops of the one day the map draws, with the place and hotel pins beside them, so
+        // none of those falls under the caption or the credit.
+        const shown = shownRoute(dayRoutes(trip.days ?? []));
+        return shown ? [...dayStopPins([shown]), ...pins] : [];
+      }
+      default:
+        return [];
+    }
+  })();
+  return own.length > 0
+    ? own
+    : [...pins, ...arcEndPins(arcs), ...comparePinsOf(trip, centre.length > 0)];
 }
 
 /** Only the traveller's own reading moves the map: a scroll or a choice. New content never does. */

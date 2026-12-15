@@ -15,16 +15,37 @@ const PEEK_REM = 6.5;
 const HALF_SHARE = 0.58;
 const STRIP_REM = 5;
 
+/**
+ * The lowest and highest height of the sheet for this frame, in px. The highest is the resting
+ * full height: the strip above the sheet is the larger of 5 rem and the height of the caption and
+ * credit (`overlay`, the page's `--map-overlay-h`) plus 1 rem, as globals.css has it, so a drag
+ * never lifts the sheet over the caption.
+ */
+export function dragLimits(frame: number, rem: number, overlay = 0) {
+  return {
+    lowest: PEEK_REM * rem,
+    highest: frame - Math.max(STRIP_REM * rem, overlay + rem),
+  };
+}
+
 /** The height a drag released at `px` snaps to: the nearest of the three, for this frame. */
-export function snapHeight(px: number, frame: number, rem: number): SheetHeight {
+export function snapHeight(px: number, frame: number, rem: number, overlay = 0): SheetHeight {
   const at: Record<SheetHeight, number> = {
     peek: PEEK_REM * rem,
     half: HALF_SHARE * frame,
-    full: frame - STRIP_REM * rem,
+    full: dragLimits(frame, rem, overlay).highest,
   };
   return HEIGHTS.reduce((best, next) =>
     Math.abs(at[next] - px) < Math.abs(at[best] - px) ? next : best,
   );
+}
+
+// The height the page measured for the caption and the credit, from the frame's `--map-overlay-h`.
+function overlayOf(element: HTMLElement | null): number {
+  const value = element
+    ?.closest<HTMLElement>("[data-sheet-frame]")
+    ?.style.getPropertyValue("--map-overlay-h");
+  return parseFloat(value ?? "") || 0;
 }
 
 // What shows when the sheet is at peek: the trip's name, how many facts are ready (never a count of
@@ -135,8 +156,7 @@ export function TripSheet({
     const state = drag.current;
     if (!state) return null;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const lowest = PEEK_REM * rem;
-    const highest = state.frame - STRIP_REM * rem;
+    const { lowest, highest } = dragLimits(state.frame, rem, overlayOf(root.current));
     return Math.min(highest, Math.max(lowest, state.startHeight + state.startY - event.clientY));
   }
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -159,7 +179,7 @@ export function TripSheet({
     frame?.style.removeProperty("--sheet-h");
     frame?.removeAttribute("data-sheet-dragging");
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    change(snapHeight(next, state.frame, rem));
+    change(snapHeight(next, state.frame, rem, overlayOf(element)));
   }
 
   return (

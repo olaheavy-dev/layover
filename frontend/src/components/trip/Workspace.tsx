@@ -18,13 +18,12 @@ import {
   type FollowEvent,
 } from "@/components/map/follow";
 import { MapControls } from "@/components/map/MapControls";
-import type { Pin } from "@/components/map/pins";
+import type { MapTrip, Pin } from "@/components/map/pins";
 import { TripMap } from "@/components/map/TripMap";
 import { useIsWide } from "@/components/map/useIsWide";
 import { Widget } from "@/components/widgets/Widget";
 import type { ChatConnection } from "@/components/chat/useConnectedChat";
 import { tripPath } from "@/lib/links";
-import type { Trip } from "@/lib/samples";
 
 import { Section, SECTION_TITLES } from "./sections";
 import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
@@ -59,7 +58,7 @@ export function Workspace({
 }: {
   name: string;
   sample: boolean;
-  mapTrip: Pick<Trip, "place_widgets">;
+  mapTrip: MapTrip;
   // The panel's content, made on the server (the sample trip). A working trip gives `initialBrief`
   // instead: its panel is the Brief, which follows the chat, so a brief confirmed there is
   // confirmed here too.
@@ -85,6 +84,9 @@ export function Workspace({
   // The pins the camera frames for the section the traveller reads; null until they read one.
   const [frameTarget, setFrameTarget] = useState<{ pins: Pin[]; seq: number } | null>(null);
   const paused = useRef(false);
+  // The height of the caption and credit in the map's bottom right: the phone sheet's full height
+  // leaves room for it (`--map-overlay-h`, globals.css), so neither is ever cut off.
+  const [overlayPx, setOverlayPx] = useState(0);
 
   const report = useCallback(
     (section: SectionId, event: FollowEvent) => {
@@ -192,6 +194,7 @@ export function Workspace({
             data-map-frame
             data-sheet-frame
             data-sheet={sheetHeight}
+            style={{ "--map-overlay-h": `${overlayPx}px` } as React.CSSProperties}
             className="border-border-primary trip:rounded-(--border-radius-map) trip:border relative flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             {/* The panel comes first in the page's order, so the keyboard reaches it before the
@@ -222,6 +225,7 @@ export function Workspace({
                 padding={wide ? paddingFor("panel", clearance) : paddingFor("sheet", sheetPx)}
                 frame={frameTarget}
                 onPan={onPan}
+                onOverlayHeight={setOverlayPx}
                 className="size-full"
               />
               <MapControls sample={sample} actions={wide} />

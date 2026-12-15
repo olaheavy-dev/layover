@@ -31,8 +31,60 @@ class FakeMap {
   getCanvasContainer() {
     return this.options.container as HTMLElement;
   }
-  getLayer() {
-    return undefined;
+  // What the marks added (G2d): the style's own layers are not in this stand-in.
+  sources = new Map<string, unknown>();
+  layers = new Map<string, Record<string, unknown>>();
+  controls: { control: { onAdd: () => HTMLElement; onRemove: () => void }; position: string }[] =
+    [];
+  // MapLibre throws on an id that is already there, so a double draw fails here as it would there.
+  addSource(id: string, source: unknown) {
+    if (this.sources.has(id)) throw new Error(`Source "${id}" already exists.`);
+    this.sources.set(id, source);
+  }
+  addLayer(layer: Record<string, unknown>) {
+    if (this.layers.has(layer.id as string)) {
+      throw new Error(`Layer with id "${String(layer.id)}" already exists on this map`);
+    }
+    this.layers.set(layer.id as string, layer);
+  }
+  // The camera: `moving` is true while a move runs, and `moveend` is emitted by the test.
+  moving = false;
+  isMoving() {
+    return this.moving;
+  }
+  once(name: string, handler: Handler) {
+    const wrapped: Handler = (event) => {
+      this.off(name, wrapped);
+      handler(event);
+    };
+    return this.on(name, wrapped);
+  }
+  off(name: string, handler: Handler) {
+    this.handlers.set(
+      name,
+      (this.handlers.get(name) ?? []).filter((candidate) => candidate !== handler),
+    );
+    return this;
+  }
+  getSource(id: string) {
+    return this.sources.get(id);
+  }
+  getLayer(id: string) {
+    return this.layers.get(id);
+  }
+  removeLayer(id: string) {
+    this.layers.delete(id);
+  }
+  removeSource(id: string) {
+    this.sources.delete(id);
+  }
+  addControl(control: { onAdd: () => HTMLElement; onRemove: () => void }, position: string) {
+    this.controls.push({ control, position });
+    this.getCanvasContainer().appendChild(control.onAdd());
+  }
+  removeControl(control: { onRemove: () => void }) {
+    control.onRemove();
+    this.controls = this.controls.filter((entry) => entry.control !== control);
   }
   setLayoutProperty() {}
   getLayoutProperty() {
@@ -56,11 +108,16 @@ class FakeMarker {
   static instances: FakeMarker[] = [];
   removed = false;
   position: [number, number] | null = null;
+  rotation: number | null = null;
   constructor(public options: { element: HTMLElement }) {
     FakeMarker.instances.push(this);
   }
   setLngLat(position: [number, number]) {
     this.position = position;
+    return this;
+  }
+  setRotation(degrees: number) {
+    this.rotation = degrees;
     return this;
   }
   addTo(map: FakeMap) {
@@ -295,5 +352,214 @@ describe("TripMap", () => {
     const message = await screen.findByText("The map could not load.");
     expect(message).toHaveAttribute("data-map-failure");
     expect(document.querySelector("[data-map-fallback] a")).not.toBeNull();
+  });
+});
+
+// The marks (G2d). Positions: schemas/samples/trip/sample-lisbon.json (Manchester and Lisbon
+// airports from OurAirports, Valencia from the comparison, two stops of Day 1).
+describe("TripMap marks", () => {
+  const route = (to: [number, number]) => ({
+    origin: { iata: "MAN", name: "Manchester Airport", position: { lat: 53.3494, lon: -2.2795 } },
+    destination: { iata: "LIS", name: "Lisbon Airport", position: { lat: to[0], lon: to[1] } },
+  });
+  const marked = (extra: object = {}) =>
+    ({
+      ...(lisbon as object),
+      chosen_place: "Lisbon",
+      comparison: {
+        cards: [
+          {
+            place: "Lisbon",
+            position: { lat: 38.708, lon: -9.139 },
+            route: route([38.7813, -9.1359]),
+          },
+          {
+            place: "Valencia",
+            position: { lat: 39.47, lon: -0.376 },
+            route: route([39.4893, -0.4816]),
+          },
+          { place: "Valletta", route: null },
+        ],
+      },
+      days: [
+        {
+          day_number: 1,
+          stops: [
+            { name: "Castelo", position: { lat: 38.71389, lon: -9.13333 } },
+            { name: "Santa Luzia", position: { lat: 38.71169, lon: -9.13021 } },
+            { name: "A walk", kind: "walk" },
+          ],
+        },
+        { day_number: 2, stops: [{ name: "Belem", position: { lat: 38.69139, lon: -9.21583 } }] },
+      ],
+      ...extra,
+    }) as never;
+
+  beforeEach(() => {
+    FakeMap.instances = [];
+    FakeMarker.instances = [];
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function loaded(trip: never) {
+    const view = render(<TripMap trip={trip} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    return { ...view, map };
+  }
+  const marks = (kind: string) =>
+    FakeMarker.instances.filter((m) => m.options.element.dataset.mark === kind && !m.removed);
+
+  it("draws the arcs: one solid, the others faint, and none for a null route", async () => {
+    const { map } = await loaded(marked());
+    await waitFor(() => expect(map.layers.size).toBeGreaterThan(0));
+    const features = (
+      map.sources.get("layover-arcs") as { data: { features: { properties: { style: string } }[] } }
+    ).data.features;
+    expect(features.map((f) => f.properties.style)).toEqual(["solid", "faint"]);
+    expect(
+      document.querySelector("[data-mark-layers]")?.getAttribute("data-mark-layers"),
+    ).toContain("layover-arcs-solid");
+  });
+
+  it("draws round pins for the compared places that have a position, not the chosen one twice", async () => {
+    await loaded(marked());
+    await waitFor(() => expect(marks("compare")).toHaveLength(1));
+    expect(marks("compare")[0]!.position).toEqual([-0.376, 39.47]);
+  });
+
+  it("draws one day's route, numbering its stops, so no two days share numbers", async () => {
+    const { map } = await loaded(marked());
+    await waitFor(() => expect(marks("stop")).toHaveLength(2));
+    // Day 1 only: its two pinned stops, 1 and 2 (the walk has no position); Day 2 is in the panel.
+    expect(marks("stop").map((m) => m.options.element.textContent)).toEqual(["1", "2"]);
+    const lines = (map.sources.get("layover-routes") as { data: { features: unknown[] } }).data
+      .features;
+    // Day 1's two pinned stops are joined by a line.
+    expect(lines).toHaveLength(1);
+  });
+
+  it("every mark is hidden from screen readers", async () => {
+    await loaded(marked());
+    await waitFor(() => expect(marks("plane")).toHaveLength(1));
+    for (const marker of FakeMarker.instances) {
+      expect(marker.options.element).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
+  it("reduced motion puts the plane at the end of the arc at once", async () => {
+    await loaded(marked());
+    await waitFor(() => expect(marks("plane")).toHaveLength(1));
+    expect(marks("plane")[0]!.position).toEqual([-9.1359, 38.7813]);
+  });
+
+  it("the plane flies once: a redraw of the same arc puts it at the end", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+      frames.push(callback),
+    );
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const { rerender } = await loaded(marked());
+    await waitFor(() => expect(marks("plane")).toHaveLength(1));
+    // The first time, it starts at Manchester and a frame is waiting.
+    expect(marks("plane")[0]!.position).toEqual([-2.2795, 53.3494]);
+    expect(frames.length).toBeGreaterThan(0);
+    const waiting = frames.length;
+    rerender(<TripMap trip={marked()} padding={{}} />);
+    await waitFor(() => expect(marks("plane")[0]!.position).toEqual([-9.1359, 38.7813]));
+    expect(frames).toHaveLength(waiting);
+  });
+
+  it("puts the captions in a control beside the credit, only for what is drawn", async () => {
+    const { map, unmount } = await loaded(marked());
+    await waitFor(() => expect(map.controls).toHaveLength(1));
+    expect(map.controls[0]!.position).toBe("bottom-right");
+    expect(document.querySelector("[data-map-caption]")?.textContent).toBe(
+      "Arc is a symbol, not the flight path · Order of stops, not a walking route",
+    );
+    unmount();
+    const { map: plain } = await loaded(lisbon);
+    expect(plain.controls).toHaveLength(0);
+  });
+
+  it("takes the marks down when the trip no longer has them", async () => {
+    const { map, rerender } = await loaded(marked());
+    await waitFor(() => expect(map.layers.size).toBeGreaterThan(0));
+    rerender(<TripMap trip={lisbon} padding={{}} />);
+    await waitFor(() => expect(map.layers.size).toBe(0));
+    expect(map.sources.size).toBe(0);
+    expect(marks("stop")).toHaveLength(0);
+    expect(document.querySelector("[data-map-caption]")).toBeNull();
+  });
+
+  it("a trip with no marks draws none and adds no control", async () => {
+    const { map } = await loaded(lisbon);
+    expect(map.layers.size).toBe(0);
+    expect(map.controls).toHaveLength(0);
+  });
+
+  const flying = async (moving = false) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const requests: FrameRequestCallback[] = [];
+    const cancel = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      requests.push(callback);
+      return requests.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    const view = render(<TripMap trip={marked()} padding={{}} />);
+    const map = await mapOf();
+    map.moving = moving;
+    act(() => map.emit("load"));
+    await waitFor(() => expect(marks("plane")).toHaveLength(1));
+    return { ...view, map, requests, cancel };
+  };
+
+  it("the plane waits for the camera to stop before it flies", async () => {
+    const { map, requests } = await flying(true);
+    expect(requests).toHaveLength(0);
+    expect(marks("plane")[0]!.position).toEqual([-2.2795, 53.3494]);
+    act(() => map.emit("moveend"));
+    expect(requests).toHaveLength(1);
+  });
+
+  it("the plane is lifted above the point it flies to, so the pin stays visible", async () => {
+    await flying();
+    expect(marks("plane")[0]!.options).toMatchObject({ offset: [0, -22] });
+  });
+
+  it("leaving the page mid-flight cancels the next frame", async () => {
+    const { unmount, cancel, requests } = await flying();
+    expect(requests).toHaveLength(1);
+    unmount();
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("a flight that runs to the end asks for no more frames and rests at the destination", async () => {
+    const { requests } = await flying();
+    // Four seconds on (the flight lasts 4 s, under WCAG 2.2.2's 5 s).
+    act(() => requests[0]!(1000 + 4000));
+    expect(requests).toHaveLength(1);
+    expect(marks("plane")[0]!.position).toEqual([-9.1359, 38.7813]);
+  });
+
+  it("keeps the camera clear of the caption and the credit in the bottom right", async () => {
+    const onOverlayHeight = vi.fn();
+    render(<TripMap trip={lisbon} padding={{ bottom: 300 }} onOverlayHeight={onOverlayHeight} />);
+    const map = await mapOf();
+    const controls = document.createElement("div");
+    controls.className = "maplibregl-ctrl-bottom-right";
+    Object.defineProperty(controls, "offsetHeight", { value: 96 });
+    map.getCanvasContainer().parentElement!.appendChild(controls);
+    act(() => map.emit("load"));
+    await waitFor(() => expect(onOverlayHeight).toHaveBeenCalledWith(96));
+    // The sheet's 300 px plus the controls' 96 px.
+    await waitFor(() => expect(map.fits.at(-1)?.[1]).toMatchObject({ padding: { bottom: 396 } }));
   });
 });

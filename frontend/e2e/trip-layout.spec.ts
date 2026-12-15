@@ -122,6 +122,134 @@ test.describe("the trip layout", () => {
     await expect(page.locator("[data-pin][aria-hidden='true']")).toHaveCount(2);
   });
 
+  // The captions beside the credit follow it above the sheet, at every height (OpenFreeMap's terms,
+  // owner's answer to Question 7). Both must sit whole inside the strip of map above the sheet: the
+  // caption's two lines at 390 px need more than the strip's 5 rem, so the strip grows to fit
+  // (`--map-overlay-h`), and neither is cut off by the header or the sheet.
+  test("the map caption and credit are visible above the sheet", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    await expect(page.locator("[data-map-caption]")).toBeVisible();
+    await expect(page.locator(".maplibregl-ctrl-attrib a").first()).toBeVisible();
+    for (const height of ["half", "peek", "full"]) {
+      if (height === "peek") await page.getByRole("button", { name: "Show less" }).click();
+      if (height === "full") {
+        await page.getByRole("button", { name: "Show more" }).click();
+        await page.getByRole("button", { name: "Show more" }).click();
+      }
+      await expect(page.locator("[data-sheet-frame]")).toHaveAttribute("data-sheet", height);
+      // The sheet finishes moving in 250 ms. Then the caption and the credit's pill are each
+      // wholly inside the map's frame and wholly above the sheet's top edge, and the topmost
+      // element at the middle of each is theirs, never the sheet's.
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const frame = document.querySelector("[data-sheet-frame]")!.getBoundingClientRect();
+            const sheet = document.querySelector("[data-panel-body]")!.getBoundingClientRect();
+            const check = (element: Element | null) => {
+              if (!element) return false;
+              const box = element.getBoundingClientRect();
+              const inside = box.top >= frame.top - 0.5 && box.bottom <= sheet.top + 0.5;
+              const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+              return inside && !!hit && element.contains(hit);
+            };
+            return {
+              caption: check(document.querySelector("[data-map-caption]")),
+              credit: check(document.querySelector(".maplibregl-ctrl-attrib")),
+            };
+          }),
+        )
+        .toEqual({ caption: true, credit: true });
+    }
+  });
+
+  // Dragging the handle past full never lifts the sheet over the caption: mid-drag, before release,
+  // the caption and the credit stay whole inside the map's frame and above the sheet's top edge.
+  test("a drag past full keeps the caption whole while the handle is held", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the sheet is for phones and tablets");
+    await page.goto(TRIP);
+    await expect(page.locator("[data-map-caption]")).toBeVisible();
+    const handle = await page.locator("[data-sheet-handle]").boundingBox();
+    expect(handle).not.toBeNull();
+    const x = handle!.x + handle!.width / 2;
+    await page.mouse.move(x, handle!.y + handle!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 0, { steps: 12 });
+    const whole = await page.evaluate(() => {
+      const frame = document.querySelector("[data-sheet-frame]")!.getBoundingClientRect();
+      const sheet = document.querySelector("[data-panel-body]")!.getBoundingClientRect();
+      return ["[data-map-caption]", ".maplibregl-ctrl-attrib"].map((selector) => {
+        const box = document.querySelector(selector)!.getBoundingClientRect();
+        return box.top >= frame.top - 0.5 && box.bottom <= sheet.top + 0.5;
+      });
+    });
+    await page.mouse.up();
+    expect(whole).toEqual([true, true]);
+  });
+
+  // The camera keeps the chosen place's pin, the plane and the compared pins clear of the caption
+  // and the credit, after picking the place and then Days in the index.
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`the marks stay clear of the caption and credit at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      // Reduced motion: the plane rests at the end and the camera jumps, so the marks hold still.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(TRIP);
+      await expect(page.locator("[data-map-caption]")).toBeVisible();
+      for (const section of ["Lisbon", "Days"]) {
+        await page
+          .getByRole("navigation", { name: /sections/i })
+          .getByRole("link", { name: section })
+          .click();
+        // The camera glides; wait until the marks stop moving.
+        let last = "";
+        await expect
+          .poll(
+            async () => {
+              const now = await page.evaluate(() =>
+                [...document.querySelectorAll("[data-pin], [data-mark]")]
+                  .map((element) => {
+                    const box = element.getBoundingClientRect();
+                    return `${Math.round(box.x)},${Math.round(box.y)}`;
+                  })
+                  .join(" "),
+              );
+              const settled = now === last;
+              last = now;
+              return settled;
+            },
+            { intervals: [400] },
+          )
+          .toBe(true);
+        const overlaps = await page.evaluate(() => {
+          const covers = [
+            document.querySelector("[data-map-caption]"),
+            document.querySelector(".maplibregl-ctrl-attrib"),
+          ].map((element) => element!.getBoundingClientRect());
+          const hit = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          return [...document.querySelectorAll("[data-pin], [data-mark]")]
+            .filter((element) => {
+              const box = element.getBoundingClientRect();
+              return covers.some((cover) => hit(box, cover));
+            })
+            .map(
+              (element) =>
+                (element as HTMLElement).dataset.pin ?? (element as HTMLElement).dataset.mark,
+            );
+        });
+        expect(overlaps, `${section} at ${width}`).toEqual([]);
+      }
+    });
+  }
+
   for (const { width, height, gutter } of [
     { width: 1440, height: 900, gutter: 20 },
     { width: 768, height: 1024, gutter: 24 },

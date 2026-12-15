@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 
-import { PeekBar, snapHeight, TripSheet, type SheetHeight } from "./TripSheet";
+import { dragLimits, PeekBar, snapHeight, TripSheet, type SheetHeight } from "./TripSheet";
 
 function Harness({ factsReady }: { factsReady?: number }) {
   const [height, setHeight] = useState<SheetHeight>("half");
@@ -186,6 +186,27 @@ describe("snapHeight", () => {
     [720, "full"],
   ] as const)("a drag released at %i px snaps to %s", (px, expected) => {
     expect(snapHeight(px, frame, rem)).toBe(expected);
+  });
+});
+
+describe("dragLimits", () => {
+  // Working: with an 800 px frame and 16 px text, the lowest is peek, 6.5 rem = 104 px. The strip
+  // above the sheet is the larger of 5 rem (80 px) and the caption and credit's height plus 1 rem
+  // (the CSS: max(var(--sheet-strip), var(--map-overlay-h) + 1rem)). With nothing measured it is
+  // 80 px, so the highest is 720 px. With 120 px measured it is 120 + 16 = 136 px, so 664 px.
+  it("with no caption measured, the highest is the old 5 rem strip", () => {
+    expect(dragLimits(800, 16, 0)).toEqual({ lowest: 104, highest: 720 });
+  });
+
+  it("the highest leaves room for the caption and the credit, as the resting full height does", () => {
+    expect(dragLimits(800, 16, 120)).toEqual({ lowest: 104, highest: 664 });
+    // A small overlay never shrinks the strip below 5 rem: 40 + 16 = 56 is under 80.
+    expect(dragLimits(800, 16, 40).highest).toBe(720);
+  });
+
+  it("snaps full to the same height the sheet rests at", () => {
+    expect(snapHeight(664, 800, 16, 120)).toBe("full");
+    expect(snapHeight(600, 800, 16, 120)).toBe("full");
   });
 });
 

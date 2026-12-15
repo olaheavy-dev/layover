@@ -1,28 +1,47 @@
 "use client";
 
-import type { Map, Marker } from "maplibre-gl";
+import type { IControl, Map, Marker } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
-
-import type { Trip } from "@/lib/samples";
 
 import { BaseMap } from "./BaseMap";
 import { cameraTo, type Padding } from "./camera";
-import { WELCOME_BOUNDS } from "./mapConfig";
+import { arcEndPins, arcPoints, arcsOf } from "./marks/arcs";
+import { captionsFor } from "./marks/captions";
+import { comparePinsOf } from "./marks/compare";
+import {
+  comparePinElement,
+  planeElement,
+  PLANE_LIFT_PX,
+  PLANE_NOSE_DEGREES,
+  stopPinElement,
+} from "./marks/elements";
+import { planeFrames, shouldFly, type Frame } from "./marks/plane";
+import { dayRoutes, shownRoute } from "./marks/routes";
+import { FAINT_ARC_OPACITY, MARK_INK, MARK_PAPER, WELCOME_BOUNDS } from "./mapConfig";
 import type { MapStatus } from "./mapStatus";
-import { boundsOf, pinsOf, type Pin } from "./pins";
+import { boundsWithMarks, pinsOf, type MapTrip, type Pin } from "./pins";
 
 // The trip page's live map (Page 2 review): the Liberty core from `BaseMap`, the chosen place and
 // the hotel as pins, and the camera framed on them, kept clear of the floating panel or the sheet
 // through `padding`. A trip with no positions shows the Europe view and no pins. The pins are
 // decorative (`aria-hidden`): the places are listed in the trip panel, and if the map cannot load
 // they are listed here too, so nothing is lost.
-// Docs: https://maplibre.org/maplibre-gl-js/docs/API/classes/Marker/
+//
+// The marks (G2d) come from the contract's own positions and are drawn once the map has loaded: the
+// flight arcs (a symbol, with the plane flying once on the chosen one), round pins for the compared
+// places, and each day's numbered stops joined by a line, with the captions beside the credit. The
+// same facts are given as text in the trip panel, so the map never holds anything the panel does not.
+// Docs: https://maplibre.org/maplibre-gl-js/docs/API/classes/Marker/ (markers),
+// https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/#addsource (GeoJSON lines),
+// https://maplibre.org/maplibre-gl-js/docs/API/interfaces/IControl/ (the captions)
 function pinElement(pin: Pin): HTMLElement {
   const element = document.createElement("div");
   element.setAttribute("aria-hidden", "true");
   element.dataset.pin = pin.kind;
-  element.className =
-    "bg-accent-primary border-bg-secondary size-4 rounded-full border-2 shadow-(--shadow-md)";
+  element.className = "size-4 rounded-full border-2 shadow-(--shadow-md)";
+  // The map is Liberty in both themes, so the pin's ink does not follow the theme (mapConfig.ts).
+  element.style.background = MARK_INK;
+  element.style.borderColor = MARK_PAPER;
   return element;
 }
 
@@ -31,9 +50,10 @@ export function TripMap({
   padding,
   frame,
   onPan,
+  onOverlayHeight,
   className = "",
 }: {
-  trip: Pick<Trip, "place_widgets">;
+  trip: MapTrip;
   padding: Padding;
   // The pins to frame, chosen by the traveller's reading (`followTarget`). Without it the camera
   // frames every pin. Once given, new places in `trip` do not move the camera.
@@ -42,13 +62,35 @@ export function TripMap({
   frame?: { pins: Pin[]; seq: number } | null;
   // Called when the traveller drags the map by hand.
   onPan?: () => void;
+  // Called with the height of the controls in the bottom right (the caption and the credit), so the
+  // page can keep room for them above the phone sheet. The camera keeps clear of them too.
+  onOverlayHeight?: (height: number) => void;
   className?: string;
 }) {
   const pins = useMemo(() => pinsOf(trip), [trip]);
-  const allBounds = useMemo(() => boundsOf(pins), [pins]);
+  const arcs = useMemo(() => arcsOf(trip), [trip]);
+  // The map draws one day's route (the first with a pinned stop), so no two days share numbers on
+  // it; the panel lists every day as text.
+  const routes = useMemo(() => {
+    const shown = shownRoute(dayRoutes(trip.days ?? []));
+    return shown ? [shown] : [];
+  }, [trip]);
+  const comparePins = useMemo(
+    () =>
+      comparePinsOf(
+        trip,
+        pins.some((pin) => pin.kind === "centre"),
+      ),
+    [trip, pins],
+  );
+  // With no section chosen the camera frames the places and the ends of the arcs, so the arc is in view.
+  const allBounds = useMemo(
+    () => boundsWithMarks([...pins, ...arcEndPins(arcs), ...comparePins]),
+    [pins, arcs, comparePins],
+  );
   // What the camera frames: the followed pins when there are some, otherwise every pin.
   const framed = useMemo(
-    () => (frame && frame.pins.length > 0 ? boundsOf(frame.pins) : null),
+    () => (frame && frame.pins.length > 0 ? boundsWithMarks(frame.pins) : null),
     [frame],
   );
   const seq = frame?.seq ?? 0;
@@ -56,11 +98,36 @@ export function TripMap({
   const boundsKey = JSON.stringify(bounds);
   const [status, setStatus] = useState<MapStatus>("loading");
   const mapRef = useRef<Map | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const latest = useRef({ bounds, padding, onPan });
+  // The height of the caption and the credit in the bottom right. The camera keeps clear of them
+  // as well as of the panel or the sheet, so a pin or the plane is never under them.
+  const [overlay, setOverlay] = useState(0);
+  const framing = useMemo(
+    () => (overlay > 0 ? { ...padding, bottom: (padding.bottom ?? 0) + overlay } : padding),
+    [padding, overlay],
+  );
+  const latest = useRef({ bounds, padding: framing, onPan });
   useEffect(() => {
-    latest.current = { bounds, padding, onPan };
+    latest.current = { bounds, padding: framing, onPan };
   });
+  const overlayCallback = useRef(onOverlayHeight);
+  useEffect(() => {
+    overlayCallback.current = onOverlayHeight;
+  });
+  useEffect(() => {
+    const controls = rootRef.current?.querySelector<HTMLElement>(".maplibregl-ctrl-bottom-right");
+    if (!ready || !controls) return;
+    const measure = () => {
+      setOverlay(controls.offsetHeight);
+      overlayCallback.current?.(controls.offsetHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(controls);
+    return () => observer.disconnect();
+  }, [ready]);
 
   // The pins, drawn once the map has loaded and redrawn when the places change.
   useEffect(() => {
@@ -82,10 +149,27 @@ export function TripMap({
     };
   }, [ready, pins]);
 
+  // The marks, drawn once the map has loaded and redrawn when the trip's marks change.
+  useEffect(() => {
+    const map = mapRef.current;
+    const root = rootRef.current;
+    if (!ready || !map || !root) return;
+    let cancelled = false;
+    let cleanup = () => {};
+    void import("maplibre-gl").then(({ Marker: MapMarker }) => {
+      if (cancelled) return;
+      cleanup = drawMarks(map, MapMarker, { arcs, routes, comparePins }, root);
+    });
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [ready, arcs, routes, comparePins]);
+
   // The camera follows the panel: a new padding or new places frame the pins again, and so does
   // each new request from the traveller (`seq`). After a pan by hand the view is the traveller's:
   // a new padding is applied without moving it, until the next request.
-  const padKey = JSON.stringify(padding);
+  const padKey = JSON.stringify(framing);
   const panned = useRef(false);
   const lastSeq = useRef(seq);
   useEffect(() => {
@@ -107,7 +191,7 @@ export function TripMap({
   }, [ready, padKey, boundsKey, seq]);
 
   return (
-    <div className={`relative ${className}`}>
+    <div ref={rootRef} className={`relative ${className}`}>
       <BaseMap
         className="size-full"
         label="Map of your trip. The places are listed in the trip panel."
@@ -154,4 +238,203 @@ export function TripMap({
       ) : null}
     </div>
   );
+}
+
+type Marks = {
+  arcs: ReturnType<typeof arcsOf>;
+  routes: ReturnType<typeof dayRoutes>;
+  comparePins: ReturnType<typeof comparePinsOf>;
+};
+
+const reducedMotion = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// One flight for each arc over the map's life, however often the marks are redrawn.
+const flownArcs = new WeakMap<Map, Set<string>>();
+
+// The caption beside the credit: a MapLibre control in the bottom right, placed above MapLibre's
+// own credit (a bottom control is added before the ones already there), so it follows the credit
+// above the phone sheet and is never covered.
+class CaptionControl implements IControl {
+  private element: HTMLElement | null = null;
+  constructor(private readonly captions: string[]) {}
+  onAdd(): HTMLElement {
+    const element = document.createElement("p");
+    element.className = "maplibregl-ctrl";
+    element.dataset.mapCaption = "";
+    element.textContent = this.captions.join(" · ");
+    this.element = element;
+    return element;
+  }
+  onRemove(): void {
+    this.element?.remove();
+    this.element = null;
+  }
+}
+
+// Draws the marks and returns the function that takes them down. A map that failed has already been
+// removed by then, so taking the marks off it is allowed to find nothing there.
+function drawMarks(
+  map: Map,
+  MapMarker: typeof Marker,
+  { arcs, routes, comparePins }: Marks,
+  root: HTMLElement,
+): () => void {
+  const markers: Marker[] = [];
+  const layers: string[] = [];
+  const sources: string[] = [];
+  let frameRequest = 0;
+  let stopWaiting = () => {};
+  let caption: CaptionControl | null = null;
+
+  const addLine = (
+    source: string,
+    features: { coordinates: [number, number][]; style: string }[],
+    layer: string,
+    paint: Record<string, unknown>,
+    filterStyle?: string,
+  ) => {
+    if (!map.getSource(source)) {
+      map.addSource(source, {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: features.map((feature) => ({
+            type: "Feature",
+            properties: { style: feature.style },
+            geometry: { type: "LineString", coordinates: feature.coordinates },
+          })),
+        },
+      });
+      sources.push(source);
+    }
+    map.addLayer({
+      id: layer,
+      type: "line",
+      source,
+      ...(filterStyle ? { filter: ["==", ["get", "style"], filterStyle] } : {}),
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": MARK_INK, ...paint },
+    });
+    layers.push(layer);
+  };
+
+  const arcFeatures = arcs.map((arc) => ({
+    style: arc.style,
+    coordinates: arcPoints(arc).map((point): [number, number] => [point.lon, point.lat]),
+  }));
+  if (arcs.length > 0) {
+    addLine("layover-arcs", arcFeatures, "layover-arcs-solid", { "line-width": 3 }, "solid");
+    addLine(
+      "layover-arcs",
+      arcFeatures,
+      "layover-arcs-faint",
+      { "line-width": 2, "line-opacity": FAINT_ARC_OPACITY },
+      "faint",
+    );
+    addLine(
+      "layover-arcs",
+      arcFeatures,
+      "layover-arcs-dashed",
+      { "line-width": 2, "line-dasharray": [2, 2] },
+      "dashed",
+    );
+  }
+  const lines = routes.flatMap((route) =>
+    route.line
+      ? [{ style: "route", coordinates: route.line.map((p): [number, number] => [p.lon, p.lat]) }]
+      : [],
+  );
+  if (lines.length > 0)
+    addLine("layover-routes", lines, "layover-routes-line", { "line-width": 2.5 });
+
+  for (const pin of comparePins) {
+    markers.push(
+      new MapMarker({ element: comparePinElement(pin) }).setLngLat([pin.lon, pin.lat]).addTo(map),
+    );
+  }
+  for (const route of routes) {
+    for (const stop of route.stops) {
+      markers.push(
+        new MapMarker({ element: stopPinElement(stop.number) })
+          .setLngLat([stop.lon, stop.lat])
+          .addTo(map),
+      );
+    }
+  }
+
+  // The plane flies once along the chosen arc, then rests at its end. Under reduced motion, or on a
+  // redraw, it is simply at the end.
+  const chosen = arcs.find((arc) => arc.style === "solid");
+  if (chosen) {
+    const flown = flownArcs.get(map) ?? new Set<string>();
+    flownArcs.set(map, flown);
+    const reduce = reducedMotion();
+    const frames = planeFrames(chosen, reduce);
+    // `planeFrames` always gives at least the end frame.
+    const first = frames[0] as Frame;
+    const last = frames[frames.length - 1] as Frame;
+    // Lifted above the point it flies to, so the chosen place's pin stays visible under it.
+    const plane = new MapMarker({
+      element: planeElement(),
+      rotationAlignment: "map",
+      offset: [0, -PLANE_LIFT_PX],
+    });
+    const place = (frame: Frame) =>
+      plane
+        .setLngLat([frame.position.lon, frame.position.lat])
+        .setRotation(frame.bearing - PLANE_NOSE_DEGREES);
+    markers.push(plane);
+    // Each arc's plane flies the first time it is drawn on this map and never again (`shouldFly`
+    // records that it has); a redraw puts it at the end.
+    const flies = shouldFly(flown, chosen.id) && !reduce;
+    if (flies) {
+      place(first).addTo(map);
+      const started = { at: 0 };
+      const step = (now: number) => {
+        const elapsed = now - started.at;
+        const frame = frames.findLast((candidate) => candidate.atMs <= elapsed) ?? first;
+        place(frame);
+        if (frame !== last) frameRequest = requestAnimationFrame(step);
+      };
+      // The flight starts when the camera has stopped, so the plane is not carried off by the map
+      // moving under it.
+      const start = () => {
+        started.at = performance.now();
+        frameRequest = requestAnimationFrame(step);
+      };
+      if (map.isMoving()) {
+        stopWaiting = () => map.off("moveend", start);
+        map.once("moveend", start);
+      } else {
+        start();
+      }
+    } else {
+      place(last).addTo(map);
+    }
+  }
+
+  const captions = captionsFor(arcs, routes);
+  if (captions.length > 0) {
+    caption = new CaptionControl(captions);
+    map.addControl(caption, "bottom-right");
+  }
+
+  // What the map really holds, read back from it, so a test can check the real map.
+  root.dataset.markLayers = layers.filter((id) => map.getLayer(id)).join(" ");
+
+  return () => {
+    stopWaiting();
+    cancelAnimationFrame(frameRequest);
+    for (const marker of markers) marker.remove();
+    delete root.dataset.markLayers;
+    try {
+      if (caption) map.removeControl(caption);
+      for (const id of layers) if (map.getLayer(id)) map.removeLayer(id);
+      for (const id of sources) if (map.getSource(id)) map.removeSource(id);
+    } catch {
+      // The map was taken down (it failed to load); there is nothing left to remove.
+    }
+  };
 }

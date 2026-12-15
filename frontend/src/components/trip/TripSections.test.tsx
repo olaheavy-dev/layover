@@ -165,4 +165,132 @@ describe("TripSections, cards that stay cards", () => {
     expect(facts.querySelector("[data-fact-row]")).not.toBeNull();
     expect(within(facts).queryByRole("heading", { name: /time/i })).not.toBeInTheDocument();
   });
+
+  // Source: schemas/samples/trip/sample-lisbon.json: the Manchester to Lisbon route, the two
+  // comparison arcs and Day 1's stops (a walk with no single position).
+  it("the arc and routes are in the panel as text", async () => {
+    await renderSample();
+    const arcs = screen.getByRole("list", { name: "Flights on the map" });
+    expect(
+      within(arcs)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Lisbon (chosen): Manchester Airport (MAN) to Lisbon Humberto Delgado Airport (LIS)",
+      expect.stringMatching(/^Valencia: Manchester Airport \(MAN\) to /),
+      expect.stringMatching(/^Valletta: Manchester Airport \(MAN\) to /),
+    ]);
+    // The caption says the arc is a symbol, and the airports keep their source label.
+    expect(screen.getAllByText("Arc is a symbol, not the flight path.").length).toBeGreaterThan(0);
+    const place = document.getElementById("place")!;
+    expect(within(place).getAllByText(/OurAirports/).length).toBeGreaterThan(0);
+
+    const routes = screen.getByRole("list", { name: "Day routes on the map" });
+    const lines = within(routes)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(lines).toContain("Day 1: stops 1 and 2 are joined by a line on the map.");
+    expect(lines).toContain(
+      "Day 1: A walk through Alfama. Not on the map: this stop has no single position",
+    );
+    // The map draws Day 1 only (two days would share numbers), so Day 2 says it is not drawn.
+    expect(lines).toContain(
+      "Day 2: stops 1 and 2 are in this order. This day is not drawn on the map.",
+    );
+    expect(screen.getByText("Order of stops, not a walking route.")).toBeInTheDocument();
+  });
+
+  // Fix 1: the labels come from the widgets the arcs came from, not from the whole section.
+  it("the flights block labels the arcs' airports from the comparison when the flight card failed", async () => {
+    const trip = await getSampleTrip();
+    const failed = trip.place_widgets.map((widget) =>
+      widget.kind === "fare_card"
+        ? { ...widget, state: "error" as const, route: null, fare: null, sources: [] }
+        : widget,
+    );
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections trip={{ ...trip, place_widgets: failed }} />
+      </TimeProvider>,
+    );
+    const block = document.querySelector<HTMLElement>("[data-arcs-text]")!;
+    // The arcs came from the comparison cards: its OurAirports label, once; no price source.
+    expect(within(block).getAllByText(/OurAirports/)).toHaveLength(1);
+    expect(within(block).queryByText(/Travelpayouts/)).not.toBeInTheDocument();
+    expect(within(block).queryByText("Source: Not known")).not.toBeInTheDocument();
+  });
+
+  it("the flights block says Source: Not known when the widget has no airport source", async () => {
+    const trip = await getSampleTrip();
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections
+          trip={{
+            ...trip,
+            comparison: trip.comparison ? { ...trip.comparison, sources: [] } : null,
+            place_widgets: trip.place_widgets.map((widget) =>
+              widget.kind === "fare_card" ? { ...widget, sources: [] } : widget,
+            ),
+          }}
+        />
+      </TimeProvider>,
+    );
+    const block = document.querySelector<HTMLElement>("[data-arcs-text]")!;
+    expect(within(block).getByText("Source: Not known")).toBeInTheDocument();
+  });
+
+  // Codex P1: before a place is chosen the map draws dashed comparison arcs, and the panel must
+  // say so in words (the marks are hidden from assistive technology).
+  it("with no place chosen, the comparison's flights are text beside Compare, with their labels", async () => {
+    const trip = await getSampleTrip();
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections
+          trip={{
+            ...trip,
+            chosen_place: null,
+            comparison: trip.comparison ? { ...trip.comparison, chosen_place: null } : null,
+            place_widgets: [],
+          }}
+        />
+      </TimeProvider>,
+    );
+    const lists = screen.getAllByRole("list", { name: "Flights on the map" });
+    expect(lists).toHaveLength(1);
+    const items = within(lists[0]!)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    // Three compared places, none "(chosen)".
+    expect(items).toHaveLength(3);
+    expect(items.some((text) => text?.includes("(chosen)"))).toBe(false);
+    const block = document.querySelector<HTMLElement>("[data-arcs-text]")!;
+    expect(within(block).getAllByText(/OurAirports/)).toHaveLength(1);
+    // It is outside the place section, which does not exist yet.
+    expect(document.getElementById("place")).toBeNull();
+  });
+
+  it("after the pick, the flights text is in the place section, once", async () => {
+    await renderSample();
+    expect(screen.getAllByRole("list", { name: "Flights on the map" })).toHaveLength(1);
+    const place = document.getElementById("place")!;
+    expect(within(place).getByRole("list", { name: "Flights on the map" })).toBeInTheDocument();
+  });
+
+  it("a trip with no arcs and no positioned stops adds no map text", async () => {
+    const trip = await getSampleTrip();
+    render(
+      <TimeProvider now={SAMPLE_TODAY}>
+        <TripSections
+          trip={{
+            ...trip,
+            comparison: null,
+            place_widgets: trip.place_widgets.filter((widget) => widget.kind !== "fare_card"),
+            days: [],
+          }}
+        />
+      </TimeProvider>,
+    );
+    expect(screen.queryByRole("list", { name: "Flights on the map" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Day routes on the map" })).not.toBeInTheDocument();
+  });
 });

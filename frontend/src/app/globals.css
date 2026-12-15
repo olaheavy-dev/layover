@@ -102,6 +102,21 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/*
+ * The captions that keep the marks honest ("Arc is a symbol, not the flight path", "Order of stops,
+ * not a walking route"), a MapLibre control in the bottom right. MapLibre puts a bottom control
+ * above the ones already there, so it sits just over the credit and follows it above the sheet.
+ */
+.maplibregl-map .maplibregl-ctrl[data-map-caption] {
+  margin: 0 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-full);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-xs);
+}
 /* A map with a card over its bottom edge (the phone preview) puts the credit at the top. */
 [data-credit-at="top"] .maplibregl-ctrl-bottom-right {
   top: 0;
@@ -126,6 +141,11 @@
 }
 [data-sheet-frame][data-sheet="full"] {
   --sheet-h: calc(100% - var(--sheet-strip));
+}
+/* The strip is at least 5rem, and taller when the caption and the credit need more (the page
+   measures them into `--map-overlay-h`), so at full height both stay whole above the sheet. */
+[data-sheet-frame][data-sheet="full"] {
+  --sheet-h: calc(100% - max(var(--sheet-strip), var(--map-overlay-h, 0px) + 1rem));
 }
 @media not all and (min-width: 1280px) {
   /* While the handle is dragged the credit keeps pace with the finger: no animation. */

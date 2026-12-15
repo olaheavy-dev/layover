@@ -16,6 +16,21 @@ export const WELCOME_BOUNDS: [[number, number], [number, number]] = [
   [16, 59],
 ];
 
+// The ink and paper of everything Layover draws on the map (lines, pins, the plane). The map is
+// Liberty in both themes, so these do not change with the theme: they are the light theme's
+// `--color-accent-primary` and `--color-bg-secondary`-like white (tokens.css).
+// Working (WCAG relative luminance, read 14 Dec 2026): Liberty's land #F8F4F0 is 0.9095; the ink
+// #141416 is 0.0071; the contrast is (0.9095 + 0.05) / (0.0071 + 0.05) = 16.8:1.
+export const MARK_INK = "#141416";
+export const MARK_PAPER = "#FFFFFF";
+
+// The faint arcs (every arc but the chosen one) are the ink at this opacity. Working: blending the
+// ink over the land per channel at 0.5 gives #868483 (134, 132, 131), whose luminance is 0.2308,
+// so (0.9095 + 0.05) / (0.2308 + 0.05) = 3.4:1, above the 3:1 the plan sets for map marks
+// (WCAG 1.4.11), and still lighter than the solid arc (16.8:1) and thinner (2 px against 3 px).
+// At 0.3 it was 1.95:1.
+export const FAINT_ARC_OPACITY = 0.5;
+
 // A map that has not loaded after this long counts as failed (batch C register line, 9 Dec 2026).
 export const MAP_LOAD_TIMEOUT_MS = 10_000;
 
