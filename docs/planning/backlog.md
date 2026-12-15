@@ -37,7 +37,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 195 | #376 | A saved "Live" card still says Live, with no age, when read back later | Build 3 | `noticed` in 3c (#343) |
-| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it |
+| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it; PR 3 (`feat/page1-near-me-privacy`) PR to open |
 | 166 | #343 | "Add to trip": pin a side answer to the trip's place (3c) | Build 3 | Batch H, slot 1; the owner's answer to N4, 14 Dec 2026; PR open, #377 |
 | 175 | #313 | Page 3 redesign: the shared trip dossier | Build 3 | Batch H, slot 1; PR open, #380 |
 | 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
@@ -100,7 +100,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 36 | #65 | No contract state for the booking widget asking for dates | Build 6 | `noticed` in PR B |
 | 44 | #78 | Booking idempotency: key the order on Layover's own booking-attempt ID, not MAF's `request_id` | Build 6 | `noticed` in PR C's final review |
-| 27 | #48 | No privacy notice page in the site map | Build 7 | `noticed` in the build step 1 brainstorm |
+| 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version in Page 1 PR 3 (PR to open) |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
 | 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |
