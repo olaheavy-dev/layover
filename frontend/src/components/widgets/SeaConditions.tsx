@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { monthName } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
@@ -58,13 +58,7 @@ function SeaRow({ widget }: { widget: Sea }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <SeaConditions widget={widget} />;
   if (widget.state === "loading") {
-    return (
-      <FactRow
-        label="Sea temperature"
-        figure={<LoadingFigure name="Sea temperature" />}
-        source={null}
-      />
-    );
+    return <FactRow label="Sea temperature" loading figure={null} source={null} />;
   }
   if (widget.state === "error") {
     return (

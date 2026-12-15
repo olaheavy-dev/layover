@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
+import { expectNoEmDash } from "@/test/copy";
+
 import { TraceRow } from "./TraceRow";
 
 const source = (name: string, status = "live") => ({
@@ -88,5 +90,17 @@ describe("TraceRow", () => {
     expect(
       within(screen.getByRole("list")).getByText(/From a web search, not checked by Layover/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("TraceRow pending pill", () => {
+  it("the pending pill shows while streaming and goes at the end", () => {
+    const { container, rerender } = render(<TraceRow sources={[]} pending />);
+    expect(screen.getByRole("status")).toHaveTextContent("Layover is answering…");
+    expect(container.textContent).not.toContain("Checking fares");
+    expectNoEmDash(container);
+    rerender(<TraceRow sources={[]} pending={false} />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 });

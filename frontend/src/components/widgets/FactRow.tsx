@@ -9,6 +9,7 @@ import { HIDE_WIDGET_TITLE } from "@/components/trip/FoldedStrip";
 
 import { NotKnownValue } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
+import { Skeleton } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 
@@ -19,16 +20,6 @@ export function UnavailableFigure() {
     <span className="text-status-warning inline-flex items-center gap-1.5 font-sans text-sm font-medium">
       <CircleAlert className="size-4" aria-hidden="true" />
       <span>Unavailable</span>
-    </span>
-  );
-}
-
-// The placeholder for a row still loading, with its name for a screen reader.
-export function LoadingFigure({ name }: { name: string }) {
-  return (
-    <span role="status" className="inline-flex">
-      <span className="sr-only">Loading {name}</span>
-      <span className="bg-bg-tertiary h-5 w-16 rounded-sm" aria-hidden="true" />
     </span>
   );
 }
@@ -58,6 +49,7 @@ export function FactRow({
   source,
   extra,
   more,
+  loading = false,
 }: {
   label: React.ReactNode;
   detail?: React.ReactNode;
@@ -65,6 +57,10 @@ export function FactRow({
   source: React.ReactNode;
   extra?: React.ReactNode;
   more?: React.ReactNode;
+  // The row is still loading: the label stays, the figure and source are placeholders, each the
+  // height of what replaces it, so the row does not move when it fills (#324). A loading row has no
+  // `extra` or `more`.
+  loading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const labelId = useId();
@@ -74,23 +70,39 @@ export function FactRow({
     <li
       data-fact-row
       className="border-border-primary flex flex-col gap-2 border-b py-3 first:pt-0 last:border-b-0"
+      aria-busy={loading || undefined}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
           <h3 id={labelId} className="text-base font-semibold">
             {label}
           </h3>
-          {detail ? <div className="text-text-secondary text-sm">{detail}</div> : null}
+          {detail ? (
+            <div className="text-text-secondary text-sm">{detail}</div>
+          ) : loading ? (
+            <Skeleton className="my-0.5 h-4 w-40" />
+          ) : null}
         </div>
         <div className="ml-auto flex max-w-full flex-col items-end gap-0.5 text-right">
           <div className="font-display text-xl font-semibold tabular-nums">
-            {figure ?? <NotKnownValue />}
+            {loading ? (
+              <div role="status">
+                <span className="sr-only">
+                  Loading {typeof label === "string" ? label : "this row"}
+                </span>
+                <Skeleton className="h-7 w-20" />
+              </div>
+            ) : (
+              (figure ?? <NotKnownValue />)
+            )}
           </div>
-          <div className="flex flex-col items-end gap-0.5">{source}</div>
+          <div className="flex flex-col items-end gap-0.5">
+            {loading ? <Skeleton className="h-11 w-28" /> : source}
+          </div>
         </div>
       </div>
-      {extra}
-      {more ? (
+      {loading ? null : extra}
+      {more && !loading ? (
         <>
           <button
             type="button"

@@ -186,6 +186,26 @@ function Ready({ card }: { card: PlaceCard }) {
   );
 }
 
+// The six rows of a filled card (flights, stay, meals, known costs, against your budget, weather)
+// as bars, each the height of a filled row: its name (a 16 px line), a 4 px gap and its figure
+// line (20 px), with the row's 8 px padding and 1 px rule, so the card keeps its height when it
+// fills (#324).
+function LoadingRows() {
+  return (
+    <div className="flex flex-col gap-2" aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div
+          key={i}
+          className="border-border-primary flex flex-col gap-1 border-b pb-2 last:border-b-0"
+        >
+          <Skeleton className="w-1/3" />
+          <Skeleton className="h-5 w-3/4" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function CardBody({ card }: { card: PlaceCard }) {
   if (card.card_state === "loading") {
     return (
@@ -193,15 +213,10 @@ function CardBody({ card }: { card: PlaceCard }) {
         <p className="sr-only" role="status">
           Checking {card.place}
         </p>
-        <div className="flex flex-col gap-3" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <Skeleton className="h-3 w-1/3" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          ))}
-        </div>
-        <p className="text-text-secondary text-sm">Checking fares, costs and weather</p>
+        <LoadingRows />
+        <p className="text-text-secondary flex min-h-11 items-center text-sm">
+          Checking fares, costs and weather
+        </p>
       </>
     );
   }
@@ -230,14 +245,7 @@ function CardBody({ card }: { card: PlaceCard }) {
         <p className="sr-only" role="status">
           Researching {card.place}
         </p>
-        <div className="flex flex-col gap-3" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <Skeleton className="h-3 w-1/3" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          ))}
-        </div>
+        <LoadingRows />
         <Actions>
           <ActionButton variant="link" icon={<Repeat2 className="size-4" aria-hidden="true" />}>
             Swap back

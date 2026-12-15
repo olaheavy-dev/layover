@@ -16,9 +16,34 @@ const NAMES_SHOWN = 3;
 // that was Unavailable says so. A web search is counted apart ("1 web search"), never as a check
 // (owner, 14 Dec 2026: "Count it, labelled"), and keeps its own label in the list. With no sources
 // the row is not drawn: never "0 checks".
-export function TraceRow({ sources }: { sources: TraceSource[] }) {
+export function TraceRow({
+  sources,
+  pending = false,
+}: {
+  sources: TraceSource[];
+  // A reply is still being written: a pill in the row's place says so, the same size as the row so
+  // the log does not move when the row replaces it (#324). The words are the owner's answer Q2 of
+  // 14 Dec 2026; they never name what is being checked.
+  pending?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const listId = useId();
+  if (pending) {
+    return (
+      <div
+        role="status"
+        className="border-border-primary bg-bg-secondary text-text-secondary self-start rounded-2xl border px-3 py-2 text-sm"
+      >
+        <span className="inline-flex min-h-11 items-center gap-x-1.5">
+          <span
+            aria-hidden="true"
+            className="bg-highlight motion-ok:animate-pulse size-2 shrink-0 rounded-full"
+          />
+          Layover is answering…
+        </span>
+      </div>
+    );
+  }
   if (sources.length === 0) return null;
   const searches = sources.filter((source) => source.label.status === "web_search").length;
   const checks = sources.length - searches;

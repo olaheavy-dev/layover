@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { ActionButton, ActionLink, httpUrl } from "./WidgetParts";
+import { ActionButton, ActionLink, httpUrl, Skeleton } from "./WidgetParts";
 
 describe("httpUrl", () => {
   it("keeps http and https addresses and drops everything else", () => {
@@ -66,5 +66,29 @@ describe("ActionButton look (3b)", () => {
     expect(classes).toContain("motion-ok:duration-200");
     expect(classes).not.toContain("transition");
     expect(classes).not.toContain("transition-colors");
+  });
+});
+
+describe("Skeleton", () => {
+  it("Skeleton is hidden from screen readers and static under reduced motion", () => {
+    const { container } = render(
+      <>
+        <Skeleton shape="line" />
+        <Skeleton shape="row" />
+        <Skeleton shape="card" />
+        <Skeleton shape="pill" />
+      </>,
+    );
+    const bars = [...container.children];
+    expect(bars).toHaveLength(4);
+    for (const bar of bars) {
+      expect(bar).toHaveAttribute("aria-hidden", "true");
+      // The shimmer runs only when the visitor has not asked for less motion (`motion-ok:`), so
+      // under reduced motion there is no animation at all; none is set without the variant.
+      expect(bar.className).toContain("motion-ok:animate-[skeleton-shimmer_");
+      expect(bar.className).not.toMatch(/(^|\s)animate-/);
+    }
+    expect(bars[0]).toHaveClass("h-4");
+    expect(bars[3]).toHaveClass("rounded-full");
   });
 });

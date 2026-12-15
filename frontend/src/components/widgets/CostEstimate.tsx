@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { listingSource, pageEdited, unavailableLabel, type CostLine, type Part } from "./costLines";
 import { NotKnown } from "./NotKnown";
@@ -271,13 +271,7 @@ function CostRow({ widget }: { widget: Cost }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <CostEstimate widget={widget} />;
   if (widget.state === "loading") {
-    return (
-      <FactRow
-        label="Cost estimate"
-        figure={<LoadingFigure name="Cost estimate" />}
-        source={null}
-      />
-    );
+    return <FactRow label="Cost estimate" loading figure={null} source={null} />;
   }
   if (widget.state === "error") {
     return (

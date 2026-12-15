@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
@@ -104,13 +104,7 @@ function AdviceRow({ widget }: { widget: Advice }) {
   );
   const more = <AdviceCard widget={widget} />;
   if (widget.state === "loading") {
-    return (
-      <FactRow
-        label="Travel advice"
-        figure={<LoadingFigure name="Travel advice" />}
-        source={null}
-      />
-    );
+    return <FactRow label="Travel advice" loading figure={null} source={null} />;
   }
   if (widget.state === "error") {
     return (

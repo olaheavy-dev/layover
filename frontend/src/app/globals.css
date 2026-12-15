@@ -179,6 +179,17 @@
   }
 }
 
+/* The loading placeholder's shimmer: the light band sweeps left to right across the bar. Used only
+ * through `motion-ok:` (components/widgets/WidgetParts.tsx), so reduced motion shows a still bar. */
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
 /*
  * MapLibre's own stylesheet gives every marker a 0.2 s fade (`transition: opacity .2s`). Reduced
  * motion turns it off (WCAG 2.3.3). It is plain CSS, not a Tailwind class, because a class in the

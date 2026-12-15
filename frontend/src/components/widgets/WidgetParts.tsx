@@ -121,10 +121,29 @@ export const NOTICE_PILL =
 export const CHIP_BUTTON =
   "bg-bg-tertiary text-text-primary border-border-control inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm enabled:hover:bg-(--tint-surface-chip) disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
-export function Skeleton({ className }: { className: string }) {
+// The shapes a loading placeholder takes, each a fixed height so the filled content replaces it
+// without moving the page (#324): a text line, a 44 px row, a card and a pill.
+const SKELETON_SHAPES = {
+  line: "h-4 rounded-sm",
+  row: "h-11 rounded-choice",
+  card: "h-32 rounded-md",
+  pill: "h-6 rounded-full",
+} as const;
+
+// A loading placeholder bar. Hidden from screen readers (the widget says "Loading ..." once). The
+// shimmer is a slow sweep of the surface colours, run only through `motion-ok:` (see `@keyframes
+// skeleton-shimmer` in globals.css), so with reduced motion it stands still (WCAG 2.3.3). The sweep
+// takes four times the slow motion token.
+export function Skeleton({
+  shape = "line",
+  className = "",
+}: {
+  shape?: keyof typeof SKELETON_SHAPES;
+  className?: string;
+}) {
   return (
     <div
-      className={`bg-bg-tertiary animate-pulse rounded-sm motion-reduce:animate-none ${className}`}
+      className={`bg-bg-tertiary motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite] bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] ${SKELETON_SHAPES[shape]} ${className}`}
       aria-hidden="true"
     />
   );

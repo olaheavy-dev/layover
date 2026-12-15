@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { currencySymbol, formatMoney, shortDate } from "./format";
 import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
@@ -130,7 +130,7 @@ function MoneyRow({ widget }: { widget: MoneyWidget }) {
       </span>
     ) : null;
   if (widget.state === "loading") {
-    return <FactRow label="Money" figure={<LoadingFigure name="Money" />} source={null} />;
+    return <FactRow label="Money" loading figure={null} source={null} />;
   }
   if (widget.state === "error") {
     return (

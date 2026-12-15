@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { joinNames, monthName, plural } from "./format";
 import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
@@ -237,7 +237,7 @@ function ClimateRow({ widget }: { widget: Climate }) {
   const source = <RowSources labels={widget.sources} />;
   const more = <ClimateChart widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label={label} figure={<LoadingFigure name={label} />} source={null} />;
+    return <FactRow label={label} loading figure={null} source={null} />;
   }
   if (widget.state === "error") {
     return (

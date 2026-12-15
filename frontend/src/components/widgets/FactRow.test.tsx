@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { FactRow, LoadingFigure, UnavailableFigure } from "./FactRow";
+import { FactRow, UnavailableFigure } from "./FactRow";
 
 function inList(ui: React.ReactElement) {
   return render(<ul>{ui}</ul>);
@@ -96,11 +96,23 @@ describe("FactRow", () => {
   it("the loading and unavailable figures say so in words", () => {
     inList(
       <>
-        <FactRow label="Flights" figure={<LoadingFigure name="Flights" />} source={null} />
+        <FactRow label="Flights" loading figure={null} source={null} />
         <FactRow label="Money" figure={<UnavailableFigure />} source={null} />
       </>,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Loading Flights");
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
+  });
+});
+
+describe("FactRow loading", () => {
+  it("a loading row keeps its label, hides its placeholders and says it is loading", () => {
+    inList(
+      <FactRow label="Flights" detail="London to Lisbon" loading figure={null} source={null} />,
+    );
+    expect(screen.getByRole("heading", { level: 3, name: "Flights" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Flights");
+    expect(screen.queryByText("Not known")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-fact-row]")).toHaveAttribute("aria-busy", "true");
   });
 });
