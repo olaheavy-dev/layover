@@ -140,7 +140,7 @@ async def test_plan_trip_creates_a_trip_and_starts_the_brief(
 ) -> None:
     use(app, Scripted("plan_trip", Extracted(when="May 2027")))
     events = parse((await db_client.post("/v1/chat", json=body("A trip in May 2027"))).text)
-    [created] = [e for e in events if e.type == "CUSTOM"]
+    [created] = [e for e in events if e.type == "CUSTOM" and e.name == "trip_created"]
     assert created.value.trip_id == events[0].thread_id
     names = [e.name for e in events if e.type == "SUBAGENT_STARTED"]
     assert names == ["classify", "brief"]
@@ -378,6 +378,7 @@ async def test_retrying_an_overtaken_message_runs_nothing_and_saves_nothing(
         events = parse(response.text)
         assert events[-1].type == "RUN_FINISHED"
         assert said(events) == OVERTAKEN_TEXT
+        assert saved_seqs(events) == []
     assert retry.calls == []
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert [m["role"] for m in trip["messages"]] == ["traveller", "traveller", "layover"]
@@ -1161,3 +1162,62 @@ def test_pending_choices_reads_choices_beside_a_bad_card() -> None:
     }
     found = pending_choices([_layover_message([STALE_CARD, "oops", choices])])
     assert found == (man.departure, lhr.departure)
+
+
+def saved_seqs(events: list[Any]) -> list[int]:
+    return [e.value.message_seq for e in events if e.type == "CUSTOM" and e.name == "reply_saved"]
+
+
+async def test_a_run_streams_the_saved_replys_position(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    """3c: a pin points at the saved position, so the stream says which saved reply it is,
+    before the reply's text and cards."""
+    use(app, Scripted("plan_trip", Extracted(when="June")))
+    events = parse((await db_client.post("/v1/chat", json=body("June please", UUID_6))).text)
+    [seq] = saved_seqs(events)
+    trip_id = next(
+        e.value.trip_id for e in events if e.type == "CUSTOM" and e.name == "trip_created"
+    )
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert [(m["seq"], m["role"]) for m in trip["messages"]] == [(1, "traveller"), (seq, "layover")]
+    saved_at = next(
+        i for i, e in enumerate(events) if e.type == "CUSTOM" and e.name == "reply_saved"
+    )
+    first_reply_event = next(
+        i for i, e in enumerate(events) if e.type.startswith(("TEXT_", "ACTIVITY"))
+    )
+    assert saved_at < first_reply_event
+
+
+async def test_a_retry_replay_streams_the_original_saved_position(
+    app: FastAPI, db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """A replayed reply carries its own original position, not the newest reply's: another tab can
+    have added newer replies in between."""
+    trip_id = await create_trip(db_session)
+    use(app, Scripted("plan_trip", Extracted(when="June")))
+    first = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June", UUID_7))).text
+    )
+    [original] = saved_seqs(first)
+    # A newer message and reply from "another tab".
+    await db_client.post(
+        f"/v1/trips/{trip_id}/chat",
+        json={"runId": "run-2", "message": {"id": UUID_1, "content": "More"}},
+    )
+    again = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("June", UUID_7))).text
+    )
+    assert saved_seqs(again) == [original]
+    assert said(again) == said(first)
+
+
+async def test_a_run_with_no_kept_reply_streams_no_position(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    use(app, Scripted("not_travel"))
+    events = parse(
+        (await db_client.post("/v1/chat", json=body("Should I buy shares?", UUID_2))).text
+    )
+    assert saved_seqs(events) == []

@@ -368,3 +368,55 @@ describe("chatReducer", () => {
     });
   });
 });
+
+describe("a streamed reply's saved position (reply_saved)", () => {
+  const reply = (...events: unknown[]) =>
+    [
+      { type: "RUN_STARTED", threadId: TRIP, runId: "r1" },
+      ...events,
+      { type: "TEXT_MESSAGE_START", messageId: "t1", role: "assistant" },
+      { type: "TEXT_MESSAGE_CONTENT", messageId: "t1", delta: "Here." },
+      { type: "RUN_FINISHED", threadId: TRIP, runId: "r1" },
+    ] as BaseEvent[];
+  const saved = (seq: number) => ({
+    type: "CUSTOM",
+    name: "reply_saved",
+    value: { messageSeq: seq },
+  });
+
+  it("sets the reply's position from the streamed seq", async () => {
+    const { result } = await sendWith([{ events: reply(saved(4)) }], TRIP);
+    const last = result.current.messages.at(-1);
+    expect(last?.role === "layover" && last.seq).toBe(4);
+  });
+
+  it("leaves the position unset when the stream sends none (fail closed)", async () => {
+    const { result } = await sendWith([{ events: reply() }], TRIP);
+    const last = result.current.messages.at(-1);
+    expect(last?.role === "layover" && last.seq).toBeUndefined();
+  });
+
+  it.each([0, -1, 1.5, "3", null])(
+    "ignores a seq that is not a whole position: %s",
+    async (bad) => {
+      const { result } = await sendWith(
+        [{ events: reply({ type: "CUSTOM", name: "reply_saved", value: { messageSeq: bad } }) }],
+        TRIP,
+      );
+      const last = result.current.messages.at(-1);
+      expect(last?.role === "layover" && last.seq).toBeUndefined();
+    },
+  );
+
+  it("a newer reply saved elsewhere changes nothing: each reply keeps its own streamed position", async () => {
+    const { result } = await sendWith(
+      [{ events: reply(saved(2)) }, { events: reply(saved(6)) }],
+      TRIP,
+    );
+    await act(async () => {
+      await result.current.send("And Porto?");
+    });
+    const replies = result.current.messages.filter((m) => m.role === "layover");
+    expect(replies.map((m) => m.role === "layover" && m.seq)).toEqual([2, 6]);
+  });
+});

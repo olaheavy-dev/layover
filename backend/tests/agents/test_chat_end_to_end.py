@@ -41,7 +41,7 @@ async def test_a_trip_request_starts_a_trip_and_asks_what_is_missing(
     frames = [f for f in response.text.split("\n\n") if f]
     events = [EVENTS.validate_json(f.removeprefix("data: ")) for f in frames]
     assert events[-1].type == "RUN_FINISHED", events[-1]
-    [created] = [e for e in events if e.type == "CUSTOM"]
+    [created] = [e for e in events if e.type == "CUSTOM" and e.name == "trip_created"]
     trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
     assert trip["departure"]["codes"] == ["MAN"]
     assert trip["brief"]["budget"] == {"amount_minor": 80_000, "currency": "GBP"}

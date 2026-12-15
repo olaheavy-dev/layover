@@ -475,52 +475,43 @@ describe("Add to trip in the chat", () => {
       "utf8",
     ),
   ) as { kind: string };
-  const factRun = [
-    { type: "RUN_STARTED", threadId: TRIP, runId: "r1" },
-    {
-      type: "ACTIVITY_SNAPSHOT",
-      messageId: "m1",
-      activityType: "daylight",
-      content: daylight,
-    },
-    { type: "RUN_FINISHED", threadId: TRIP, runId: "r1" },
-  ] as never;
-  const PIN = {
-    message_seq: 2,
+  // A reply as the backend streams it: its saved position first (when it has one), then the card.
+  const factRun = (seq: number | null, run = "r1") =>
+    [
+      { type: "RUN_STARTED", threadId: TRIP, runId: run },
+      ...(seq === null
+        ? []
+        : [{ type: "CUSTOM", name: "reply_saved", value: { messageSeq: seq } }]),
+      { type: "ACTIVITY_SNAPSHOT", messageId: "m1", activityType: "daylight", content: daylight },
+      { type: "RUN_FINISHED", threadId: TRIP, runId: run },
+    ] as never as ReturnType<typeof sampleRun>;
+  const pinAt = (seq: number) => ({
+    message_seq: seq,
     widget_index: 0,
     kind: "daylight",
     pinned_at: "2026-12-15T09:00:00Z",
-  };
+  });
 
   function renderPinning(
-    saved: unknown,
-    events: ReturnType<typeof sampleRun> = factRun,
+    replies: Parameters<typeof fakeFetch>[0],
     send = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-      async () => new Response(JSON.stringify([PIN]), { status: 200 }),
+      async (_url, init) =>
+        new Response(JSON.stringify([pinAt(JSON.parse(String(init?.body)).message_seq)]), {
+          status: 200,
+        }),
     ),
   ) {
-    const fake = fakeFetch([{ events }]);
+    const fake = fakeFetch(replies);
     render(
       <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
-        <ChatColumn
-          chat={{
-            tripId: TRIP,
-            fetch: fake.fetch,
-            readSaved: async () => saved as never,
-          }}
-        />
+        <ChatColumn chat={{ tripId: TRIP, fetch: fake.fetch }} />
       </PinsProvider>,
     );
     return send;
   }
 
-  const savedReply = (seq: number, kinds: string[]) => [
-    { seq: seq - 1, role: "traveller", text: "x", widgets: [], created_at: "" },
-    { seq, role: "layover", text: "", widgets: kinds.map((kind) => ({ kind })), created_at: "" },
-  ];
-
-  it("offers Add to trip on a live fact card once its saved position is known, and pins that position", async () => {
-    const send = renderPinning(savedReply(2, ["daylight"]));
+  it("offers Add to trip on a live fact card, and pins the position the stream gave", async () => {
+    const send = renderPinning([{ events: factRun(2) }]);
     await type("When does it get dark in Lisbon?");
     const add = await screen.findByRole("button", { name: "Add to trip" });
     await act(async () => {
@@ -534,7 +525,7 @@ describe("Add to trip in the chat", () => {
   });
 
   it("puts the button inside the card, above its source footer", async () => {
-    renderPinning(savedReply(2, ["daylight"]));
+    renderPinning([{ events: factRun(2) }]);
     await type("When does it get dark in Lisbon?");
     const add = await screen.findByRole("button", { name: "Add to trip" });
     const card = add.closest("[data-widget]")!;
@@ -542,63 +533,37 @@ describe("Add to trip in the chat", () => {
     expect(add.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("offers nothing when the saved reply is not this reply", async () => {
-    renderPinning(savedReply(2, ["money"]));
+  it("offers nothing when the stream sends no saved position (fail closed)", async () => {
+    renderPinning([{ events: factRun(null) }]);
     await type("When does it get dark in Lisbon?");
     await within(log()).findByText("Daylight");
     expect(screen.queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
   });
 
-  it("offers nothing when the trip cannot be read again", async () => {
-    renderPinning(null);
+  it("each reply keeps the position its own run streamed, whatever is saved elsewhere", async () => {
+    // A second tab can save newer replies (positions 4 and 5 here) between these two runs; the
+    // chat never reads the trip again, so the second run's position is the one it streamed.
+    const send = renderPinning([{ events: factRun(2) }, { events: factRun(6, "r2") }]);
     await type("When does it get dark in Lisbon?");
     await within(log()).findByText("Daylight");
-    expect(screen.queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
-  });
-
-  it("drops a saved-messages read that comes back after the next run has started", async () => {
-    // Two quick runs with the same cards: the first run's read is slow, and by the time it comes
-    // back the newest saved reply is the second run's (seq 4). It must not give the first reply
-    // that position; the second run's own read does give it to the second reply.
-    let releaseFirst: (value: unknown) => void = () => {};
-    const firstRead = new Promise((resolve) => {
-      releaseFirst = resolve;
-    });
-    const reads = [firstRead, Promise.resolve(savedReply(4, ["daylight"]))];
-    const send = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-      async () => new Response(JSON.stringify([{ ...PIN, message_seq: 4 }]), { status: 200 }),
-    );
-    const fake = fakeFetch([{ events: factRun }, { events: factRun }]);
-    render(
-      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
-        <ChatColumn
-          chat={{
-            tripId: TRIP,
-            fetch: fake.fetch,
-            readSaved: async () => (await reads.shift()) as never,
-          }}
-        />
-      </PinsProvider>,
-    );
-    await type("When does it get dark in Lisbon?");
-    await within(log()).findByText("Daylight");
-    await type("And in Porto?");
-    const [add] = await screen.findAllByRole("button", { name: "Add to trip" });
+    await type("And again?");
+    const [first] = await screen.findAllByRole("button", { name: "Add to trip" });
     await act(async () => {
-      releaseFirst(savedReply(4, ["daylight"]));
-    });
-    expect(screen.getAllByRole("button", { name: "Add to trip" })).toHaveLength(1);
-    await act(async () => {
-      fireEvent.click(add!);
+      fireEvent.click(first!);
     });
     expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({
-      message_seq: 4,
+      message_seq: 2,
       widget_index: 0,
     });
   });
 
   it("never offers it on web results, even on a working trip (WIDGET-15)", async () => {
-    renderPinning(savedReply(2, ["web_results"]), sampleRun("web-results"));
+    const events = [
+      ...sampleRun("web-results").slice(0, 1),
+      { type: "CUSTOM", name: "reply_saved", value: { messageSeq: 2 } },
+      ...sampleRun("web-results").slice(1),
+    ] as ReturnType<typeof sampleRun>;
+    renderPinning([{ events }]);
     await type("Can I take a pushchair on Lisbon trams?");
     expect(await within(log()).findByText(/From a web search/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /add to trip/i })).not.toBeInTheDocument();

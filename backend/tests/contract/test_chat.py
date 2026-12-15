@@ -14,6 +14,8 @@ from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
     ChatInput,
+    ReplySaved,
+    ReplySavedValue,
     RunError,
     RunFinished,
     RunStarted,
@@ -292,3 +294,29 @@ def test_message_with_a_nul_character_rejected() -> None:
         ChatInput.model_validate(body)
     ok = {"runId": "r1", "message": {"id": "u1", "content": "Lisbon\nin May \U0001f600"}}
     assert ChatInput.model_validate(ok).message.content == "Lisbon\nin May \U0001f600"
+
+
+def test_reply_saved_is_an_ag_ui_custom_event_with_the_saved_position() -> None:
+    """3c: AG-UI's CUSTOM event, named reply_saved, with the saved reply's position."""
+    event = ReplySaved(name="reply_saved", value=ReplySavedValue(message_seq=4))
+    assert event.model_dump(by_alias=True) == {
+        "type": "CUSTOM",
+        "name": "reply_saved",
+        "value": {"messageSeq": 4},
+    }
+    for bad in (0, -1):
+        with pytest.raises(ValidationError):
+            ReplySavedValue(message_seq=bad)
+
+
+def test_the_two_custom_events_are_told_apart_by_name() -> None:
+    parsed = TypeAdapter(ChatEvent).validate_python
+    assert isinstance(
+        parsed({"type": "CUSTOM", "name": "reply_saved", "value": {"messageSeq": 2}}), ReplySaved
+    )
+    assert isinstance(
+        parsed({"type": "CUSTOM", "name": "trip_created", "value": {"tripId": "A" * 22}}),
+        TripCreated,
+    )
+    with pytest.raises(ValidationError):
+        parsed({"type": "CUSTOM", "name": "something_else", "value": {}})

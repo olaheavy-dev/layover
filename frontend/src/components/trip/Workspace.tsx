@@ -25,7 +25,7 @@ import { useIsWide } from "@/components/map/useIsWide";
 import { Widget } from "@/components/widgets/Widget";
 import type { ChatConnection } from "@/components/chat/useConnectedChat";
 import { tripPath } from "@/lib/links";
-import { readSavedMessages, type PinnedCard } from "@/lib/trips";
+import type { PinnedCard } from "@/lib/trips";
 
 import { Section, SECTION_TITLES } from "./sections";
 import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
@@ -200,7 +200,6 @@ export function Workspace({
                 ? {
                     ...chat,
                     onTripCreated: openTrip,
-                    readSaved: chat.tripId ? readSavedMessages : undefined,
                   }
                 : undefined
             }

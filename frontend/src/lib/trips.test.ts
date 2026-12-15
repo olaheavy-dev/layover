@@ -1,12 +1,5 @@
 // @vitest-environment node
-import {
-  pinnedCardsOf,
-  pinWidget,
-  readSavedMessages,
-  tripIsMissing,
-  toChatMessages,
-  tripNameOf,
-} from "./trips";
+import { pinnedCardsOf, pinWidget, tripIsMissing, toChatMessages, tripNameOf } from "./trips";
 
 const ID = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -208,14 +201,5 @@ describe("pinWidget", () => {
       throw new TypeError("network");
     });
     expect(await pinWidget(ID, { message_seq: 2, widget_index: 0 }, failing)).toBeNull();
-  });
-});
-
-describe("readSavedMessages", () => {
-  it("returns the trip's messages, or null when they cannot be read", async () => {
-    const ok = vi.fn(async () => new Response(JSON.stringify({ messages: [{ seq: 1 }] })));
-    expect(await readSavedMessages(ID, ok as never)).toEqual([{ seq: 1 }]);
-    const missing = vi.fn(async () => new Response("{}", { status: 404 }));
-    expect(await readSavedMessages(ID, missing as never)).toBeNull();
   });
 });

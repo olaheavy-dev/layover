@@ -115,20 +115,3 @@ export async function pinWidget(
     return null;
   }
 }
-
-/** The trip's saved messages, read again after a reply so each new reply's position is known (a
- * pin points at it). Null when they cannot be read. */
-export async function readSavedMessages(
-  tripId: string,
-  send: Send = (url, init) => fetch(url, init),
-): Promise<WorkingMessage[] | null> {
-  try {
-    const response = await send(`/api/v1/trips/${encodeURIComponent(tripId)}`, {
-      headers: { accept: "application/json" },
-    });
-    if (!response.ok) return null;
-    return ((await response.json()) as WorkingTrip).messages;
-  } catch {
-    return null;
-  }
-}
