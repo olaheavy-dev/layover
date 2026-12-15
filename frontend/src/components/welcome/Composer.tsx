@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowUp, Square } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
+import { insertAtCaret } from "@/lib/nearMe/insertAtCaret";
 
 // The message box: a card with a multi-line text area, a footer slot (the "Near me" chip goes there)
 // and a round Send button. Enter sends; Shift+Enter starts a new line; Enter that confirms an input
@@ -11,12 +12,17 @@ import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
 // takes Send's place (boards: chat-stop.html). Page 2's follow-up box reuses it with its own `placeholder`.
 const MAX_LINES = 8; // the box grows with its text up to 8 lines, then scrolls (agent's call, register 14 Dec 2026)
 
+// What `insertRef` holds: puts a word into the box where the caret is, as if typed (the "Near me" chip
+// uses it). It returns false, and changes nothing, when the word would not fit in MAX_MESSAGE_LENGTH.
+export type InsertWord = (word: string) => boolean;
+
 export function Composer({
   onSend,
   onStop,
   busy,
   inputRef,
   footer,
+  insertRef,
   placeholder = "Describe a trip in the UK or abroad — month, budget, starting point…",
 }: {
   onSend: (text: string) => void;
@@ -24,6 +30,7 @@ export function Composer({
   busy: boolean;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
   footer?: React.ReactNode;
+  insertRef?: React.Ref<InsertWord>;
   placeholder?: string;
 }) {
   const [draft, setDraft] = useState("");
@@ -32,6 +39,8 @@ export function Composer({
   // Whether the traveller was typing when the reply started: a disabled box drops its focus, so it
   // is given back when the reply ends.
   const refocus = useRef(false);
+  // Where the caret goes after an insert: set with the new text, applied once it is drawn.
+  const nextCaret = useRef<number | null>(null);
 
   // Grow with the text.
   useLayoutEffect(() => {
@@ -40,6 +49,34 @@ export function Composer({
     element.style.height = "auto";
     element.style.height = `${element.scrollHeight}px`;
   }, [draft, input]);
+
+  // After an insert, put the caret just after the word.
+  useLayoutEffect(() => {
+    const caret = nextCaret.current;
+    if (caret === null) return;
+    nextCaret.current = null;
+    input.current?.setSelectionRange(caret, caret);
+  }, [draft, input]);
+
+  useImperativeHandle(
+    insertRef,
+    () => (word: string) => {
+      const element = input.current;
+      if (!element) return false;
+      const result = insertAtCaret(
+        element.value,
+        element.selectionStart,
+        element.selectionEnd,
+        word,
+      );
+      if (result.text.length > MAX_MESSAGE_LENGTH) return false;
+      nextCaret.current = result.caret;
+      setDraft(result.text);
+      element.focus();
+      return true;
+    },
+    [input],
+  );
 
   useEffect(() => {
     if (!busy && refocus.current) {
@@ -86,7 +123,7 @@ export function Composer({
         style={{ maxHeight: `${MAX_LINES * 1.5}em` }}
         className="placeholder:text-text-secondary min-h-[3.25rem] w-full resize-none bg-transparent px-2 py-1 text-base leading-normal outline-none disabled:opacity-60"
       />
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">{footer}</div>
         {busy && onStop ? (
           <button

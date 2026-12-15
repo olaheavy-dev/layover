@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createRef } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
 
-import { Composer } from "./Composer";
+import { Composer, type InsertWord } from "./Composer";
 
 const box = () => screen.getByLabelText("Message to Layover");
 
@@ -124,5 +125,22 @@ describe("Composer", () => {
     rerender(<Composer onSend={onSend} busy={false} />);
     expect(focus).not.toHaveBeenCalled();
     focus.mockRestore();
+  });
+
+  it("gives insertRef a function that puts a word at the caret and refuses when full", () => {
+    const insertRef = createRef<InsertWord>();
+    render(<Composer onSend={vi.fn()} busy={false} insertRef={insertRef} />);
+    const insert = (word: string) => insertRef.current?.(word);
+    fireEvent.change(box(), { target: { value: "Trip from " } });
+    (box() as HTMLTextAreaElement).setSelectionRange(10, 10);
+    act(() => {
+      expect(insert("Leeds")).toBe(true);
+    });
+    expect(box()).toHaveValue("Trip from Leeds");
+    fireEvent.change(box(), { target: { value: "a".repeat(MAX_MESSAGE_LENGTH) } });
+    act(() => {
+      expect(insert("Leeds")).toBe(false);
+    });
+    expect(box()).toHaveValue("a".repeat(MAX_MESSAGE_LENGTH));
   });
 });

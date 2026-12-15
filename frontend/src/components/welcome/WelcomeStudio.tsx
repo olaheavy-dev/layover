@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { TripMapCard } from "@/components/map/TripMapCard";
 import { useIsWide } from "@/components/map/useIsWide";
@@ -13,7 +14,8 @@ import { WelcomeMap } from "@/components/map/WelcomeMap";
 import { EXAMPLE_PROMPTS, type ExamplePrompt } from "@/lib/chat/examples";
 import { tripPath } from "@/lib/links";
 
-import { Composer } from "./Composer";
+import { Composer, type InsertWord } from "./Composer";
+import { NearMeChip } from "./NearMeChip";
 
 const ICONS = { sun: Sun, "map-pin": MapPin, "shield-alert": ShieldAlert, plane: Plane } as const;
 
@@ -39,6 +41,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
   const promptsId = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const insertWord = useRef<InsertWord>(null);
 
   useEffect(() => {
     const element = scroller.current;
@@ -140,6 +143,13 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
               onStop={chat.stop}
               busy={chat.busy}
               inputRef={chat.composerRef}
+              insertRef={insertWord}
+              footer={
+                <NearMeChip
+                  onTown={(town) => insertWord.current?.(town) ?? false}
+                  disabled={chat.busy}
+                />
+              }
             />
             <p className="text-text-secondary text-center text-sm">
               <span
@@ -151,6 +161,8 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
           </div>
           {started ? null : prompts}
         </main>
+        {/* The privacy link: here from a wide screen (and during a conversation), below the map card otherwise. */}
+        <SiteFooter className={started ? "justify-center" : "trip:flex hidden justify-center"} />
       </div>
       <section
         aria-label="Trip map"
@@ -174,6 +186,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
           )}
         </div>
       </section>
+      {started ? null : <SiteFooter className="trip:hidden justify-center pb-2" />}
     </div>
   );
 }

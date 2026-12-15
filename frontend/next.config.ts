@@ -10,7 +10,7 @@ export const SECURITY_HEADERS = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+    value: "camera=(), microphone=(), geolocation=(self), browsing-topics=()",
   },
   // HTTPS only, for a year, once a browser has seen the site over HTTPS (ignored over plain HTTP).
   // Production builds only, so local HTTP on another port is never pinned.

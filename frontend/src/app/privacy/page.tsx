@@ -1,0 +1,126 @@
+import type { Metadata } from "next";
+
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+
+export const metadata: Metadata = { title: "Privacy" };
+
+// The first version of Layover's privacy notice (#48, #297). Every sentence is a claim the code or a
+// decision makes true; the table is checked again on the day the page changes, and a claim that no
+// longer holds is dropped. The words are a draft for the owner's copy review.
+//
+// Claim -> what makes it true
+// 1. No accounts: frontend/src/lib/auth.ts signs nobody in in production; there is no sign-in page in
+//    frontend/src/app/; backend/src/app/api/chat.py ("Layover has no accounts").
+// 2. A trip is kept by its link: backend/src/app/trips/models.py (trips, trip_messages, trip_briefs and
+//    trip_pins); GET /v1/trips/{id} and POST /v1/trips/{id}/pinned in backend/src/app/api/trips.py check
+//    the trip's ID and nothing else ("Only the holder of the working trip's ID may pin").
+// 3. How long a trip is kept is not decided: no expiry or retention code in backend/src/app/trips/; #48.
+// 4. No cookies: nothing in frontend/src or backend/src sets one (searched 15 Dec 2026), and
+//    frontend/src/lib/api/proxy.ts drops the backend's `set-cookie`.
+// 5. Near me asks only on a tap; the position becomes the nearest town on the device and is never sent
+//    or kept; only the town name goes in the box: frontend/src/lib/nearMe/useNearMe.ts, nearestTown.ts,
+//    and the tests useNearMe.test.ts ("keeps no position in its state"), NearMeChip.test.tsx ("puts only
+//    the town name in the composer", "makes no network request while resolving") and e2e/near-me.spec.ts
+//    ("no request carries the position"). The browser's own location service is the browser's: MDN,
+//    https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API.
+// 6. A sent message holds the town like any typed text, and is saved with the trip (claim 2) and sent to
+//    the model provider (claim 7).
+// 7. Messages go to Anthropic after common contact, bank and ID formats are replaced: backend/src/app/
+//    settings.py (`llm_model` "anthropic:...", `llm_redaction` "on", `llm_redact_kinds`),
+//    backend/src/app/llm/redaction_rules.py, backend/src/app/llm/maf/redaction.py; the owner's choice to
+//    name Anthropic (register, 14 Dec 2026, Question 9b). Not complete: its own docstrings say so.
+// 8. Web search holds only a place from the fixed list and a topic: decision 0019, decision 0023 (the
+//    owner's "Allow it", 13 Dec 2026), backend/src/app/tools/search_query.py; Tavily keeps queries:
+//    docs/references/data-sources.md, Tavily row (its terms).
+// 9. Maps send the IP address and the map area to OpenFreeMap: register 9 Dec 2026 ("Accept, name it
+//    in notice"); frontend/src/lib/csp.ts (OPENFREEMAP_ORIGIN); the welcome map, the trip map and the
+//    shared-trip map all use it (WelcomeMap.tsx, TripMap.tsx).
+// 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
+const LINK = "text-text-link underline";
+
+function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-6 flex-col gap-3">
+      <h2 id={`${id}-title`} className="font-display text-2xl font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+export default function Privacy() {
+  return (
+    <div className="trip:px-7 flex min-h-dvh flex-col px-4 sm:px-6">
+      <SiteHeader current={null} />
+      <main className="mx-auto flex w-full max-w-prose flex-1 flex-col gap-8 py-10 text-base">
+        <div className="flex flex-col gap-3">
+          <h1 className="font-display text-3xl font-semibold">Privacy</h1>
+          <p className="text-text-secondary">
+            This is the first version of this page. It says what Layover keeps and what it sends to
+            other services, as the code does today. It will change as Layover is built.
+          </p>
+        </div>
+
+        <Part id="kept" title="What Layover keeps">
+          <p>Layover has no accounts and no sign-in. It does not set cookies.</p>
+          <p>
+            Each trip is saved under its own link: your messages, Layover&apos;s answers, a summary
+            of what you asked for and any cards you add to the trip. Anyone who has the link can
+            open the trip.
+          </p>
+          <p>Layover has not decided yet how long a saved trip is kept.</p>
+        </Part>
+
+        <Part id="near-me" title="Near me">
+          <p>
+            Near me asks your device for your location only when you tap it. Your device works out
+            the nearest town on Layover&apos;s list. Layover does not send your position to anyone
+            and does not save it.
+          </p>
+          <p>
+            Only the town&apos;s name goes into your message box, as if you had typed it. Nothing is
+            sent until you press Send. After that, the town is part of your message like anything
+            else you type: it is saved with the trip and sent as described below.
+          </p>
+          <p>
+            Your browser or device may use its own location service to find your position. That
+            service is outside Layover&apos;s control.
+          </p>
+        </Part>
+
+        <Part id="services" title="Other services">
+          <p>
+            <strong>AI model.</strong> Your messages go to Anthropic, which runs the AI model that
+            writes Layover&apos;s answers. Before they are sent, Layover replaces email addresses,
+            phone numbers, bank and card numbers, National Insurance and NHS numbers and dates of
+            birth with placeholders. This does not find everything, so please leave personal details
+            out of your messages.
+          </p>
+          <p>
+            <strong>Web search.</strong> For some travel questions Layover searches the web through
+            Tavily. The search holds only a place from Layover&apos;s own list and a topic, for
+            example &ldquo;Lisbon, Portugal mobile data and eSIMs for visitors&rdquo;, never your
+            words. The place is the one you ask about, which may be your home or departure city.
+            Tavily keeps the searches it receives.
+          </p>
+          <p>
+            <strong>Maps.</strong> The maps come from OpenFreeMap. When a map shows, your browser
+            asks OpenFreeMap for it, so OpenFreeMap receives your IP address and the area of the map
+            you are looking at. It may use Cloudflare to deliver the map. Read{" "}
+            <a href="https://openfreemap.org/privacy/" className={LINK}>
+              OpenFreeMap&apos;s privacy page
+            </a>{" "}
+            for what it does with that.
+          </p>
+          <p>
+            <strong>Fonts.</strong> Layover&apos;s fonts are served from its own site, not from a
+            font service.
+          </p>
+        </Part>
+      </main>
+      <SiteFooter className="mx-auto w-full max-w-prose justify-start" flush />
+    </div>
+  );
+}

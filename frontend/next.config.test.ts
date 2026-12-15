@@ -25,6 +25,16 @@ describe("the security headers", () => {
     },
   );
 
+  it("allows location for this site only", async () => {
+    // Source: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy:
+    // `geolocation=(self)` allows the page's own origin and no frame from another site; the camera,
+    // the microphone and topics stay off for everyone.
+    const headers = await headersFor("/", "production");
+    expect(headers.get("permissions-policy")).toBe(
+      "camera=(), microphone=(), geolocation=(self), browsing-topics=()",
+    );
+  });
+
   it("pin HTTPS in production builds only", async () => {
     expect((await headersFor("/", "development")).get("strict-transport-security")).toBeNull();
   });

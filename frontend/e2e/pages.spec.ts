@@ -13,6 +13,7 @@ const PAGES = [
   "/s/sample-lisbon",
   "/how-it-works",
   "/explore",
+  "/privacy",
   "/trip/abc",
   "/dev/widgets",
 ];
@@ -154,6 +155,7 @@ const TITLES: Record<string, string> = {
   "/s/sample-lisbon": "Shared trip: Lisbon, May · Layover",
   "/how-it-works": "How Layover works · Layover",
   "/explore": "Explore · Layover",
+  "/privacy": "Privacy · Layover",
   "/trip/abc": "Link not found · Layover",
   "/dev/widgets": "Widget gallery · Layover",
 };

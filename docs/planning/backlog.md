@@ -38,7 +38,11 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 195 | #376 | A saved "Live" card still says Live, with no age, when read back later | Build 3 | `noticed` in 3c (#343) |
 | 196 | #378 | Loading placeholders are live regions inside the chat log | Build 3 | `noticed` in #317 |
-| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it |
+| 200 | #385 | Final screen-reader check before going public (VoiceOver) | Build 7 | the owner, 15 Dec 2026: "Push the checks to final checks for the site not now" |
+| 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
+| 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
+| 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
+| 173 | #297 | Page 1 redesign: Welcome and the Studio & Map tokens (batch G PR 1 and PR 3) | Build 3 | Batch H, slot 1; PR 1 merged as #349 (refs it), PR 3 closes it; PR 3 (`feat/page1-near-me-privacy`) PR open, #384 |
 | 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G |
 | 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; the owner named the illustrations' tool on 15 Dec 2026 (Google Antigravity), registered in P5a |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6c waits for the owner's Ticketmaster key after P6b |
@@ -51,7 +55,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 185 | #358 | The UK alias rule drops an alias abroad even when the traveller names that country | Build 3 | After #308; `noticed` in #308's build |
 | 186 | #359 | Review the 21 three-letter `mul` codes that now ask which country | Build 3 | After #308; `noticed` in #308's build; low priority |
 | 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
-| 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); PR open, waits for the owner's VoiceOver check before merge; was: `noticed` in #290's review; needs a screen reader check |
 | 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | Merged as #351 on 14 Dec 2026; batch H: rides in #309's PR; was: `noticed` in #311's review |
 | 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | Merged as #353 on 14 Dec 2026; batch H, slot 2 (noticed plan, H5; every template test, owner 14 Dec 2026); was: `noticed` in #271's review |
 | 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | Merged as #355 on 14 Dec 2026; batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
@@ -99,7 +102,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 36 | #65 | No contract state for the booking widget asking for dates | Build 6 | `noticed` in PR B |
 | 44 | #78 | Booking idempotency: key the order on Layover's own booking-attempt ID, not MAF's `request_id` | Build 6 | `noticed` in PR C's final review |
-| 27 | #48 | No privacy notice page in the site map | Build 7 | `noticed` in the build step 1 brainstorm |
+| 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version in Page 1 PR 3 (PR open, #384) |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
 | 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |
