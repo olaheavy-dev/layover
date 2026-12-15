@@ -95,9 +95,13 @@ export function SharedDossier({ trip }: { trip: Trip }) {
                 <h3 className="font-display text-lg font-semibold">Places on the map</h3>
                 <PlaceList places={places} />
                 <div className="text-text-secondary flex flex-col gap-1 text-xs">
-                  {parts.map.sources.map((label, index) => (
-                    <SourceLabel key={index} label={label} />
-                  ))}
+                  {parts.map.sources.length > 0 ? (
+                    parts.map.sources.map((label, index) => (
+                      <SourceLabel key={index} label={label} />
+                    ))
+                  ) : (
+                    <SourceNotKnown />
+                  )}
                 </div>
               </div>
             ) : parts.map && parts.map.state !== "filled" ? (

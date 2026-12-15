@@ -60,6 +60,22 @@ describe("SharedDossier", () => {
     expect(chosen[0]).toHaveClass("border-accent-primary");
   });
 
+  it("the places on the map with no source labels say Source: Not known", async () => {
+    await open((trip) => ({
+      ...trip,
+      place_widgets: trip.place_widgets.map((widget) =>
+        widget.kind === "map" ? { ...widget, sources: [] } : widget,
+      ),
+    }));
+    expect(screen.getByRole("list", { name: "Places on the map" })).toBeInTheDocument();
+    expect(screen.getByText("Source: Not known")).toBeInTheDocument();
+  });
+
+  it("a stay with no source labels says Source: Not known", async () => {
+    await open((trip) => ({ ...trip, stay: { ...trip.stay!, sources: [] } }));
+    expect(screen.getByText("Source: Not known")).toBeInTheDocument();
+  });
+
   it("orders the sections place, Stay, Days, Compare", async () => {
     const { container } = await open();
     const ids = [...container.querySelectorAll("section[id]")].map((node) => node.id);

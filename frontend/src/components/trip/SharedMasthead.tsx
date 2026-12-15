@@ -4,7 +4,7 @@ import Link from "next/link";
 import { dayRoutes, shownRoute } from "@/components/map/marks/routes";
 import { pinsOf } from "@/components/map/pins";
 import { TripMap } from "@/components/map/TripMap";
-import { SourceLabel } from "@/components/widgets/SourceLabel";
+import { SourceLabel, SourceNotKnown } from "@/components/widgets/SourceLabel";
 import type { Trip } from "@/lib/samples";
 
 import { CREDIT_LINK, SCRIM } from "./PlaceHero";
@@ -63,7 +63,7 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
         ) : null}
         <h1 className={`font-display relative text-4xl font-semibold ${on}`}>{trip.name}</h1>
         {hero ? <p className={`font-display relative text-lg ${on}`}>{hero}</p> : null}
-        {sources.length > 0 ? (
+        {sources.length > 0 || filled ? (
           <div
             className={`relative flex flex-col gap-1 text-xs ${
               photo
@@ -71,9 +71,12 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
                 : "text-text-secondary"
             }`}
           >
-            {sources.map((label, index) => (
-              <SourceLabel key={index} label={label} />
-            ))}
+            {sources.length > 0 ? (
+              sources.map((label, index) => <SourceLabel key={index} label={label} />)
+            ) : (
+              // A filled introduction with no label still says so (decision 0011, rule 2).
+              <SourceNotKnown />
+            )}
           </div>
         ) : null}
         {photo ? (

@@ -147,6 +147,18 @@ describe("SharedMasthead", () => {
     expect(band).not.toHaveClass("justify-end");
   });
 
+  it("a filled introduction with no source labels says Source: Not known, never nothing", async () => {
+    await open((trip) => ({
+      ...trip,
+      place_widgets: trip.place_widgets.map((widget) =>
+        widget.kind === "place_intro" ? { ...widget, sources: [] } : widget,
+      ),
+    }));
+    expect(screen.getByText("Portugal’s capital, on the river Tagus.")).toBeInTheDocument();
+    expect(screen.getByText("Source: Not known")).toBeInTheDocument();
+    expect(screen.queryByText(/Wikivoyage/)).not.toBeInTheDocument();
+  });
+
   it("a real trip never shows the photo, even if its intro carries one", async () => {
     expect(intro(await getSampleTrip())).toBeTruthy();
     await open((trip) => ({ ...trip, is_sample: false }));
