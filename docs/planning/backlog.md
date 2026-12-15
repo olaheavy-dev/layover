@@ -52,7 +52,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 185 | #358 | The UK alias rule drops an alias abroad even when the traveller names that country | Build 3 | After #308; `noticed` in #308's build |
 | 186 | #359 | Review the 21 three-letter `mul` codes that now ask which country | Build 3 | After #308; `noticed` in #308's build; low priority |
 | 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
-| 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); the owner checks with VoiceOver before merge; was: `noticed` in #290's review; needs a screen reader check |
+| 162 | #317 | A streamed error card may be announced twice: as an alert and by the chat log | Build 3 | Batch H, slot 2 (noticed plan, H7); PR to open (`fix/317-error-announcement`), waits for the owner's VoiceOver check before merge; was: `noticed` in #290's review; needs a screen reader check |
 | 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | Merged as #351 on 14 Dec 2026; batch H: rides in #309's PR; was: `noticed` in #311's review |
 | 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | Merged as #353 on 14 Dec 2026; batch H, slot 2 (noticed plan, H5; every template test, owner 14 Dec 2026); was: `noticed` in #271's review |
 | 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | Merged as #355 on 14 Dec 2026; batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |

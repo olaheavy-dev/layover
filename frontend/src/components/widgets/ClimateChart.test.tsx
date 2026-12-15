@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ClimateChart } from "./ClimateChart";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -150,7 +150,7 @@ describe("ClimateChart", () => {
   });
 
   it("error: says what could not be checked, shows no figure", async () => {
-    const { container } = renderLive(
+    const { container } = render(
       <ClimateChart widget={await sampleOf("climate_chart", "error")} />,
     );
     expect(
@@ -159,7 +159,7 @@ describe("ClimateChart", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/°C/);
   });
 

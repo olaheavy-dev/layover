@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { ItineraryDay } from "./ItineraryDay";
-import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -160,8 +160,8 @@ describe("ItineraryDay", () => {
   });
 
   it("error: Unavailable, what failed, and no stops", async () => {
-    renderLive(<ItineraryDay widget={await sampleOf("itinerary_day", "error")} />);
-    const alert = screen.getByRole("alert");
+    render(<ItineraryDay widget={await sampleOf("itinerary_day", "error")} />);
+    const alert = errorBox();
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
     expect(
       within(alert).getByText(

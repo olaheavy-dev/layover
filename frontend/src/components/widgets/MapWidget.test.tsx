@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { MapWidget } from "./MapWidget";
-import { sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -64,7 +64,7 @@ describe("MapWidget", () => {
   });
 
   it("error: the map could not load, so the places show as a list and nothing is missing", async () => {
-    renderLive(<MapWidget widget={await sampleOf("map", "error")} />);
+    render(<MapWidget widget={await sampleOf("map", "error")} />);
     expect(
       screen.getByText(
         "The map could not load. The places are listed here instead, so nothing is missing.",
@@ -76,7 +76,7 @@ describe("MapWidget", () => {
     expect(items).toHaveLength(2);
     expect(items[1]).toHaveTextContent("Sample Hotel Alfama");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(within(screen.getByRole("alert")).getByText("Unavailable")).toBeInTheDocument();
+    expect(within(errorBox()).getByText("Unavailable")).toBeInTheDocument();
   });
 
   it("loading: a busy status and no places", async () => {

@@ -91,9 +91,9 @@ describe("AddToTrip", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
     });
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn't add this to your trip. Try again.",
-    );
+    // The chat log announces it as it appears; it is not an alert of its own (#317).
+    expect(screen.getByText("Couldn't add this to your trip. Try again.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add to trip" })).toBeEnabled();
     expect(screen.queryByText("Already in your trip")).not.toBeInTheDocument();
   });
@@ -106,7 +106,7 @@ describe("AddToTrip", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
     });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't add this to your trip. Try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add to trip" })).toBeEnabled();
   });
 
@@ -180,7 +180,7 @@ describe("AddToTrip", () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't add this to your trip. Try again.")).toBeInTheDocument();
     expect(button).toHaveFocus();
     expect(button).not.toHaveAttribute("aria-disabled");
   });

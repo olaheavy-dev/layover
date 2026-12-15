@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
-import { renderLive } from "./testing";
+import { errorBox } from "./testing";
 import { WidgetFrame } from "./WidgetFrame";
 
 const NOW = new Date("2026-11-18T09:00:00Z");
@@ -44,16 +44,16 @@ describe("WidgetFrame", () => {
     expect(screen.getByText("No fares yet")).toBeInTheDocument();
   });
 
-  it("a saved error is not an alert", () => {
+  it("an error has no alert or status role (the chat log announces it, #317)", () => {
     render(<WidgetFrame title="Money" state="error" sources={[]} />);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByText("This part of the trip couldn't load.")).toBeInTheDocument();
   });
 
-  it("a live error is an alert", () => {
-    renderLive(<WidgetFrame title="Money" state="error" sources={[]} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("This part of the trip couldn't load.");
+  it("an error's text is in its own box", () => {
+    render(<WidgetFrame title="Money" state="error" sources={[]} />);
+    expect(errorBox()).toHaveTextContent("This part of the trip couldn't load.");
     expect(screen.queryByText(/Try again in a moment/)).toBeNull();
   });
 

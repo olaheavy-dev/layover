@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { HotelList } from "./HotelList";
-import { nth, sampleOf, sampleStates, TEST_NOW, renderLive } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -121,8 +121,8 @@ describe("HotelList", () => {
   });
 
   it("error: Unavailable, what failed, Skip, and no hotels", async () => {
-    renderLive(<HotelList widget={await sampleOf("hotel_list", "error")} />);
-    const alert = screen.getByRole("alert");
+    render(<HotelList widget={await sampleOf("hotel_list", "error")} />);
+    const alert = errorBox();
     expect(within(alert).getByText("Unavailable")).toBeInTheDocument();
     expect(
       within(alert).getByText("Layover could not read the hotel list from OpenStreetMap just now."),

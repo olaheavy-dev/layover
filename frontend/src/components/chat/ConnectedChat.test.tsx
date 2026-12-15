@@ -449,7 +449,7 @@ describe("the connected chat", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("an error card that arrives in the stream is an alert", async () => {
+    it("an error card that arrives in the stream is read by the chat log, not as an alert", async () => {
       const run = [
         { type: "RUN_STARTED", threadId: TRIP, runId: "run-1" },
         {
@@ -462,8 +462,10 @@ describe("the connected chat", () => {
       ] as never;
       renderChat([{ events: run }]);
       await type("Show my trip");
-      const alert = await within(log()).findByRole("alert");
-      expect(alert).toHaveTextContent("Unavailable");
+      // The card is in the log, which is the polite live region that reads it once.
+      expect(await within(log()).findAllByText("Unavailable")).not.toHaveLength(0);
+      expect(log()).toHaveAttribute("aria-live", "polite");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
 });

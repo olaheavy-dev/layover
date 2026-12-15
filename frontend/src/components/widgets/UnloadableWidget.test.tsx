@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { sampleOf, sampleStates, renderLive } from "./testing";
+import { sampleOf, sampleStates, errorBox } from "./testing";
 import { TITLES, UnloadableWidget } from "./UnloadableWidget";
 import { Widget } from "./Widget";
 
@@ -14,10 +14,10 @@ describe("UnloadableWidget", () => {
   });
 
   it("says the card could not be shown, and the rest is unchanged", async () => {
-    renderLive(<UnloadableWidget widget={await sampleOf("unloadable", "error")} />);
+    render(<UnloadableWidget widget={await sampleOf("unloadable", "error")} />);
     // The sample is a stored daylight card.
     expect(screen.getByRole("heading", { name: "Daylight" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Unavailable");
+    expect(errorBox()).toHaveTextContent("Unavailable");
     expect(screen.getByText(LINE)).toBeInTheDocument();
   });
 
