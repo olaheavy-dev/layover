@@ -222,12 +222,11 @@ describe("the sheet's heights in globals.css", () => {
     );
   });
 
-  it("lifts the fallback credit and the failure message above the sheet, as the live credit is", () => {
+  it("lifts the fallback credit, with the failure message in its column, above the sheet, as the live credit is", () => {
     expect(css).toMatch(
       /\[data-sheet-frame\] \[data-map-fallback\]\s*\{\s*bottom: var\(--sheet-h\);/,
     );
-    expect(css).toMatch(
-      /\[data-sheet-frame\] \[data-map-failure\]\s*\{\s*bottom: calc\(var\(--sheet-h\) \+ 4rem\);/,
-    );
+    // The message is in the fallback's column (BaseMap), so it needs no lift of its own.
+    expect(css).not.toMatch(/\[data-sheet-frame\] \[data-map-failure\]\s*\{/);
   });
 });

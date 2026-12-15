@@ -70,6 +70,65 @@ describe("Canvas", () => {
     }
   });
 
+  it("a leading section beside the others stays current while it crosses the line", () => {
+    // The shared trip at 1024 px and wider: the place is the left column, Stay and Days the right
+    // one. Both cross the reading line together while the reader is in the left column.
+    type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
+    let notify: Callback = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: Callback) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const rect = (left: number, right: number) => ({ left, right }) as DOMRectReadOnly;
+    try {
+      render(
+        <Canvas
+          sections={["place", "stay", "days"]}
+          order={["place", "stay", "days"]}
+          leading="place"
+        >
+          <section id="place">Place content</section>
+          <section id="stay">Stay content</section>
+          <section id="days">Days content</section>
+        </Canvas>,
+      );
+      const target = (id: string) => document.getElementById(id) as Element;
+      const current = () =>
+        screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current"));
+      // Place (left, 0 to 560) and Stay (right, 576 to 1136) cross together: Place stays current.
+      act(() =>
+        notify([
+          { target: target("place"), isIntersecting: true, boundingClientRect: rect(0, 560) },
+          { target: target("stay"), isIntersecting: true, boundingClientRect: rect(576, 1136) },
+        ]),
+      );
+      expect(current().map((l) => l.textContent)).toEqual(["Place"]);
+      // Place has scrolled past: the right column's Stay is current.
+      act(() =>
+        notify([
+          { target: target("place"), isIntersecting: false, boundingClientRect: rect(0, 560) },
+        ]),
+      );
+      expect(current().map((l) => l.textContent)).toEqual(["Stay"]);
+      // One column (a phone): the sections are stacked, so the later one still wins over Place.
+      act(() =>
+        notify([
+          { target: target("place"), isIntersecting: true, boundingClientRect: rect(0, 358) },
+          { target: target("days"), isIntersecting: true, boundingClientRect: rect(0, 358) },
+        ]),
+      );
+      expect(current().map((l) => l.textContent)).toEqual(["Days"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("an explicit current section wins over the scroll position", () => {
     render(
       <Canvas sections={["brief", "compare"]} current="compare">
@@ -169,6 +228,116 @@ describe("Canvas index links", () => {
   it("leaves a middle-button click to the browser", () => {
     const link = setup();
     expect(fireEvent.click(link, { button: 1 })).toBe(true);
+  });
+});
+
+describe("Canvas in two columns (a leading section)", () => {
+  // The shared trip from 1024 px: the place is the left column, Stay and Days the right one.
+  // jsdom has no layout, so each box is given: the canvas is 600 px high, the place is tall.
+  type Box = { top: number; bottom: number; left: number; right: number };
+  const box = (top: number, bottom: number, left: number, right: number): Box => ({
+    top,
+    bottom,
+    left,
+    right,
+  });
+  let boxes: Record<string, Box>;
+
+  function layout() {
+    boxes = {
+      "Your trip": box(0, 600, 0, 1136),
+      place: box(-200, 1400, 0, 560),
+      stay: box(120, 300, 576, 1136),
+      days: box(320, 900, 576, 1136),
+    };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const b = boxes[this.id] ?? boxes[this.getAttribute("aria-label") ?? ""] ?? box(0, 0, 0, 0);
+      return {
+        ...b,
+        x: b.left,
+        y: b.top,
+        width: b.right - b.left,
+        height: b.bottom - b.top,
+      } as DOMRect;
+    });
+    HTMLElement.prototype.scrollTo = vi.fn();
+  }
+  function show() {
+    return render(
+      <Canvas
+        sections={["place", "stay", "days"]}
+        order={["place", "stay", "days"]}
+        leading="place"
+      >
+        <section id="place">
+          <h2 id="place-title">Place</h2>
+        </section>
+        <section id="stay">
+          <h2 id="stay-title">Stay</h2>
+        </section>
+        <section id="days">
+          <h2 id="days-title">Days</h2>
+        </section>
+      </Canvas>,
+    );
+  }
+  const current = () =>
+    screen
+      .getAllByRole("link")
+      .filter((l) => l.hasAttribute("aria-current"))
+      .map((l) => l.textContent);
+  const scrollBy = (top: number) => {
+    const root = screen.getByRole("region", { name: "Your trip" });
+    Object.defineProperty(root, "scrollTop", { value: top, writable: true, configurable: true });
+    act(() => {
+      root.dispatchEvent(new Event("scroll"));
+    });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("an index click pins that section while any part of it is in view", () => {
+    layout();
+    show();
+    expect(current()).toEqual(["Place"]);
+    fireEvent.click(screen.getByRole("link", { name: "Stay" }));
+    expect(current()).toEqual(["Stay"]);
+    // A nudge of 60 px: the place column is still on the line, but Stay is still in view.
+    boxes.stay = box(60, 240, 576, 1136);
+    scrollBy(60);
+    expect(current()).toEqual(["Stay"]);
+  });
+
+  it("releases the pin once the section has left the view", () => {
+    layout();
+    show();
+    fireEvent.click(screen.getByRole("link", { name: "Stay" }));
+    expect(current()).toEqual(["Stay"]);
+    boxes.stay = box(-400, -100, 576, 1136);
+    scrollBy(500);
+    expect(current()).toEqual(["Place"]);
+  });
+
+  it("a section named in the URL hash on load is pinned the same way", () => {
+    layout();
+    window.history.replaceState(null, "", "/#days");
+    show();
+    expect(current()).toEqual(["Days"]);
+    boxes.days = box(260, 840, 576, 1136);
+    scrollBy(60);
+    expect(current()).toEqual(["Days"]);
+  });
+
+  it("a hash that names no section pins nothing", () => {
+    layout();
+    window.history.replaceState(null, "", "/#nowhere");
+    show();
+    expect(current()).toEqual(["Place"]);
   });
 });
 

@@ -29,11 +29,14 @@ export function SiteHeader({
   current,
   nav = true,
   end = <HowItWorksLink />,
+  after,
   className = "",
 }: {
   current: "plan" | "explore" | null;
   nav?: boolean;
   end?: React.ReactNode;
+  // Beside the logo (Page 3's "Shared trip" badge); the caller sets its own spacing.
+  after?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -45,6 +48,7 @@ export function SiteHeader({
       >
         <Logo />
       </Link>
+      {after}
       {nav ? (
         <nav
           aria-label="Main"

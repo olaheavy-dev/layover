@@ -5,7 +5,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 
-import { ORDER, SectionIndex, type SectionId } from "./SectionIndex";
+import { CONTAINER, ORDER, SectionIndex, type SectionId } from "./SectionIndex";
 
 // The right-hand side on desktop, the Trip tab on a phone. One canvas that scrolls, with the
 // section index sticky at the top. With no children it shows the empty state from the welcome
@@ -37,15 +37,54 @@ export function readingBand(height: number): string {
   return `-48px 0px ${bottom === 0 ? "0px" : `-${bottom}px`} 0px`;
 }
 
+// Scrolls the canvas so a section's top sits just under the sticky index.
+function scrollToSection(root: HTMLElement, target: HTMLElement) {
+  const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
+  const top =
+    root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
+  root.scrollTo({ top });
+}
+
+// Any part of the element is inside the canvas's visible box.
+function inView(root: HTMLElement, element: HTMLElement): boolean {
+  const box = element.getBoundingClientRect();
+  const view = root.getBoundingClientRect();
+  return box.bottom > view.top && box.top < view.bottom;
+}
+
+// The leading section is the left column of a two-column layout: another section sits to its right.
+function sideBySide(root: HTMLElement, leading: SectionId, ids: SectionId[]): boolean {
+  const lead = root.querySelector<HTMLElement>(`#${leading}`)?.getBoundingClientRect();
+  if (!lead) return false;
+  return ids.some((id) => {
+    if (id === leading) return false;
+    const box = root.querySelector<HTMLElement>(`#${id}`)?.getBoundingClientRect();
+    return box !== undefined && box.left >= lead.right - 1;
+  });
+}
+
 export function Canvas({
   sections = [],
   place,
   current,
+  order = ORDER,
+  leading,
+  top,
+  contained = false,
   children,
 }: {
   sections?: SectionId[];
   place?: string;
   current?: SectionId;
+  // The index's order, when the page lists the sections in its own order (the shared trip).
+  order?: SectionId[];
+  // A section that is the left column of a two-column layout. While it crosses the reading line it
+  // stays current, though the right column's sections cross it too (they are beside it, not after it).
+  leading?: SectionId;
+  // What scrolls above the sticky index (the shared trip's masthead).
+  top?: React.ReactNode;
+  // The shared trip's centred container, in place of the panel's padding.
+  contained?: boolean;
   children?: React.ReactNode;
 }) {
   const scroller = useRef<HTMLElement>(null);
@@ -53,9 +92,14 @@ export function Canvas({
   const [atEnd, setAtEnd] = useState(false);
   const [pinned, setPinned] = useState<SectionId | null>(null);
   const pinnedTop = useRef(0);
+  const pinnedId = useRef<SectionId | null>(null);
+  const pin = (id: SectionId | null) => {
+    pinnedId.current = id;
+    setPinned(id);
+  };
   const report = useContext(SectionReportContext);
   // The sections as the index lists them, in journey order.
-  const shown = ORDER.filter((id) => sections.includes(id));
+  const shown = order.filter((id) => sections.includes(id));
   const key = shown.join(",");
 
   useEffect(() => {
@@ -69,16 +113,24 @@ export function Canvas({
       observer?.disconnect();
       height = root.clientHeight;
       const onLine = new Set<SectionId>();
+      const rects = new Map<SectionId, { left: number; right: number }>();
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
             const id = ids.find((candidate) => candidate === entry.target.id);
             if (!id) continue;
+            if (entry.boundingClientRect) rects.set(id, entry.boundingClientRect);
             if (entry.isIntersecting) onLine.add(id);
             else onLine.delete(id);
           }
           // Both on the line at once: the later section is the one the traveller has scrolled to.
-          const latest = ids.filter((id) => onLine.has(id)).at(-1);
+          let latest = ids.filter((id) => onLine.has(id)).at(-1);
+          // Unless it is beside the leading section, which then stays current while it is on the line.
+          const lead = leading ? rects.get(leading) : undefined;
+          const beside = latest ? rects.get(latest) : undefined;
+          if (leading && latest && latest !== leading && onLine.has(leading) && lead && beside) {
+            if (beside.left >= lead.right - 1) latest = leading;
+          }
           if (latest) setSeen(latest);
         },
         { root, rootMargin: readingBand(height) },
@@ -100,7 +152,21 @@ export function Canvas({
       resize?.disconnect();
       observer?.disconnect();
     };
-  }, [key]);
+  }, [key, leading]);
+
+  // A section named in the URL hash is pinned on load, in two columns (the same rule as a click).
+  useEffect(() => {
+    const root = scroller.current;
+    const id = shown.find((candidate) => `#${candidate}` === window.location.hash);
+    if (!root || !leading || !id || !sideBySide(root, leading, shown)) return;
+    const target = root.querySelector<HTMLElement>(`#${id}`);
+    if (!target) return;
+    // The browser's own jump may not have happened (the section can arrive after the page loads).
+    if (!inView(root, target)) scrollToSection(root, target);
+    pinnedTop.current = root.scrollTop;
+    pin(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, leading]);
 
   useEffect(() => {
     const root = scroller.current;
@@ -111,13 +177,21 @@ export function Canvas({
         root.scrollHeight > root.clientHeight &&
           root.scrollTop + root.clientHeight >= root.scrollHeight - 1,
       );
-      // A scroll that is not the one our own click made releases the clicked section.
-      if (Math.abs(root.scrollTop - pinnedTop.current) > 1) setPinned(null);
+      // A scroll that is not the one our own click made releases the clicked section, except in two
+      // columns, where it stays current while any part of it is in view.
+      const id = pinnedId.current;
+      if (id && Math.abs(root.scrollTop - pinnedTop.current) > 1) {
+        const target = root.querySelector<HTMLElement>(`#${id}`);
+        const keep = leading && target && sideBySide(root, leading, shown) && inView(root, target);
+        if (!keep) pin(null);
+      }
     };
     onScroll();
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => root.removeEventListener("scroll", onScroll);
-  }, [key]);
+    // `shown` is made from `key`; the effect rebuilds when the sections or the leading one change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, leading]);
 
   // The map follows the section the traveller scrolls to; a click is reported as a choice, below.
   useEffect(() => {
@@ -138,12 +212,9 @@ export function Canvas({
     const target = id ? root.querySelector<HTMLElement>(`#${id}`) : null;
     if (!id || !target) return;
     event.preventDefault();
-    const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
-    const top =
-      root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
-    root.scrollTo({ top });
+    scrollToSection(root, target);
     pinnedTop.current = root.scrollTop;
-    setPinned(id);
+    pin(id);
     report?.(id, "select");
     // The anchor jump would have moved focus to the section; do it here without scrolling again.
     root.querySelector<HTMLElement>(`#${id}-title`)?.focus({ preventScroll: true });
@@ -160,8 +231,21 @@ export function Canvas({
       onClick={onIndexClick}
       className="bg-bg-primary flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
-      <SectionIndex sections={sections} place={place} current={marked} />
-      <div className="flex flex-col gap-6 p-4 lg:p-6">
+      {top}
+      <SectionIndex
+        sections={sections}
+        place={place}
+        current={marked}
+        order={order}
+        contained={contained}
+      />
+      <div
+        className={
+          contained
+            ? `mx-auto flex w-full flex-col gap-6 py-6 ${CONTAINER}`
+            : "flex flex-col gap-6 p-4 lg:p-6"
+        }
+      >
         {children ?? (
           <div className="flex flex-col items-start gap-2">
             <h2 className="font-display text-xl font-semibold">Your trip</h2>

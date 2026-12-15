@@ -353,6 +353,20 @@ describe("TripMap", () => {
     expect(message).toHaveAttribute("data-map-failure");
     expect(document.querySelector("[data-map-fallback] a")).not.toBeNull();
   });
+
+  it("puts the failure message in the fallback's own flow above the credit, so no credit is covered", async () => {
+    render(<TripMap trip={lisbon} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("error", { error: new Error("style blocked") }));
+    const message = await screen.findByText("The map could not load.");
+    const fallback = message.closest("[data-map-fallback]")!;
+    expect(fallback).not.toBeNull();
+    const credit = fallback.querySelector("a")!;
+    // The message comes before the credit in the same column; it is not positioned over it.
+    expect(message.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message).not.toHaveClass("absolute");
+    // And it stays one element that a screen reader hears change: it is mounted while loading too.
+  });
 });
 
 // The marks (G2d). Positions: schemas/samples/trip/sample-lisbon.json (Manchester and Lisbon
@@ -485,6 +499,57 @@ describe("TripMap marks", () => {
     unmount();
     const { map: plain } = await loaded(lisbon);
     expect(plain.controls).toHaveLength(0);
+  });
+
+  it("the banner variant is a fixed map framed on the hotel and Day 1, with the chosen flight arc and no compared places", async () => {
+    // Source: schemas/samples/trip/sample-lisbon.json: the hotel (38.71177, -9.12838) and Day 1's
+    // two pinned stops (38.71389, -9.13333) and (38.71169, -9.13021).
+    render(<TripMap trip={marked()} padding={{}} variant="banner" />);
+    const map = await mapOf();
+    expect(map.options.interactive).toBe(false);
+    expect(map.options.cooperativeGestures).toBeUndefined();
+    const [[west, south], [east, north]] = map.options.bounds as [
+      [number, number],
+      [number, number],
+    ];
+    // The hotel, Day 1's two stops and the arrival airport (the arc's near end, Lisbon, 38.7813,
+    // -9.1359) are inside the fitted box. The Lisbon centre pin and the far end (Manchester, 53.3494,
+    // -2.2795) are not asked for: the box stays at city scale (owner's answer, 15 Dec 2026: "Arc,
+    // framed on the city"), and the arc enters from its top edge.
+    for (const [lon, lat] of [
+      [-9.12838, 38.71177],
+      [-9.13333, 38.71389],
+      [-9.13021, 38.71169],
+      [-9.1359, 38.7813],
+    ] as const) {
+      expect(lon).toBeGreaterThanOrEqual(west);
+      expect(lon).toBeLessThanOrEqual(east);
+      expect(lat).toBeGreaterThanOrEqual(south);
+      expect(lat).toBeLessThanOrEqual(north);
+    }
+    expect(west).toBeGreaterThan(-9.14);
+    expect(east).toBeLessThan(-9.12);
+    // City scale: about 8 km from the hotel to the airport, nowhere near Manchester.
+    expect(north).toBeLessThan(38.8);
+    act(() => map.emit("load"));
+    await waitFor(() => expect(marks("stop")).toHaveLength(2));
+    // Only the chosen arc is drawn (the compared places' faint arcs are not), and no plane flies.
+    const features = (
+      map.sources.get("layover-arcs") as { data: { features: { properties: { style: string } }[] } }
+    ).data.features;
+    expect(features.map((f) => f.properties.style)).toEqual(["solid"]);
+    expect(marks("compare")).toHaveLength(0);
+    expect(marks("plane")).toHaveLength(0);
+    expect(document.querySelector("[data-map-caption]")?.textContent).toBe(
+      "Arc is a symbol, not the flight path · Order of stops, not a walking route",
+    );
+    // The hotel pin carries its name, as the render does (the panel's map leaves its pins bare).
+    const hotels = FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "hotel");
+    expect(hotels).toHaveLength(1);
+    expect(hotels[0]!.options.element.textContent).toBe("Sample Hotel Alfama");
+    expect(
+      FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "centre"),
+    ).toHaveLength(0);
   });
 
   it("takes the marks down when the trip no longer has them", async () => {

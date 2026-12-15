@@ -1,26 +1,21 @@
 import { Canvas } from "@/components/layout/Canvas";
+import type { SectionId } from "@/components/layout/SectionIndex";
 import { chipsOf } from "@/components/widgets/briefChips";
-import { plural, shortDate } from "@/components/widgets/format";
+import { shortDate } from "@/components/widgets/format";
 import { TimeProvider } from "@/components/widgets/TimeContext";
-import { Widget } from "@/components/widgets/Widget";
 import { CHIP, Chips } from "@/components/widgets/WidgetParts";
 import type { Trip } from "@/lib/samples";
-import Link from "next/link";
 
-import { placeWidgetsInOrder, Section, SECTION_TITLES, sectionsOf, stayShown } from "./sections";
+import { CONTAINER } from "@/components/layout/SectionIndex";
 
-type Stay = NonNullable<Trip["stay"]>;
+import { SharedDossier } from "./SharedDossier";
+import { SharedHeader } from "./SharedHeader";
+import { SharedMasthead } from "./SharedMasthead";
+import { sectionsOf } from "./sections";
 
-// What the copy says about the hotel. "Skipped" only when the traveller skipped it; a chosen or
-// changed hotel is named from the contract's `chosen_hotel`, with its area when a listed row matches.
-function stayText(stay: Stay): string {
-  if (stay.selection === "skipped") {
-    return `You skipped the hotel. Days start from the centre of ${stay.place}.`;
-  }
-  if (!stay.chosen_hotel) return "A hotel was chosen. Its name is not known.";
-  const row = stay.hotels?.find((hotel) => hotel.name === stay.chosen_hotel);
-  return `${stay.chosen_hotel}${row?.area ? `, ${row.area}` : ""}. The base for the days.`;
-}
+// The shared page's index: the place, Stay, Days and Compare, with no Brief entry because the
+// brief's chips are in the frozen strip at the top (owner's answer to Question S1).
+const SHARED_ORDER: SectionId[] = ["place", "stay", "days", "compare"];
 
 function readDate(value: Date | string | null | undefined): Date | null {
   if (!value) return null;
@@ -28,12 +23,13 @@ function readDate(value: Date | string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// The frozen, read-only copy of a trip (information architecture, "Shared trip"). It has no chat,
-// no input and no Edit, Choose or Add actions, so it never renders the widgets that carry them
-// (the brief, the comparison and the hotel list); it shows the plain facts instead. Booking is a
+// The frozen, read-only copy of a trip (information architecture, "Shared trip"; Page 3 review):
+// the header with its one "Plan your own trip", the photo-and-map masthead, the frozen notice with
+// the brief's chips, the sticky index and the two-column dossier. It has no chat, no input and no
+// Edit, Choose or Add actions, so it never renders the widgets that carry them. Booking is a
 // sandbox order for the traveller, so it is not part of the copy. Without the tick box
-// "Include my budget and who's travelling", the copy leaves out the budget and traveller chips and
-// every under or over budget line.
+// "Include my budget and who's travelling", the copy leaves out the budget and traveller chips,
+// the budget on the cost row and every under or over budget line.
 //
 // `asOf` is the date the copy was frozen. The page passes the sample's own day for the sample trip
 // and the share settings' `as_of` for any other trip. With no date, or one that cannot be read,
@@ -48,100 +44,58 @@ export function SharedTrip({ trip, asOf: given }: { trip: Trip; asOf?: Date | st
         (chip) => includeBudget || (chip.key !== "adults" && chip.key !== "budget"),
       )
     : [];
-  // A day that is empty offers an action ("Look in a wider area"), which a read-only copy cannot
-  // have, so the copy leaves it out; a failed day is left out too, as it has nothing to show.
+  // Privacy first: the cost row's budget lines are removed before anything is drawn.
+  const shared: Trip = {
+    ...trip,
+    place_widgets: includeBudget
+      ? trip.place_widgets
+      : trip.place_widgets.map((widget) =>
+          widget.kind === "cost_estimate"
+            ? { ...widget, budget: null, budget_gap: null, budget_position: null }
+            : widget,
+        ),
+  };
   const days = trip.days.filter((day) => day.state !== "empty" && day.state !== "error");
-  const comparison = trip.comparison;
-  const places = comparison?.cards?.map((card) => card.place) ?? [];
+  const sections = sectionsOf({ ...shared, days, brief: null }, { shared: true });
 
   return (
     <TimeProvider now={asOf} asOf={asOf !== null}>
-      <Canvas
-        sections={sectionsOf({ ...trip, days }, { shared: true })}
-        place={trip.chosen_place ?? undefined}
-      >
-        <section aria-labelledby="shared-title" className="flex flex-col items-start gap-2">
-          <p id="shared-title" className="text-text-secondary text-sm font-medium">
-            {asOfText ? `Shared trip, as of ${asOfText}` : "Shared trip"}
-          </p>
-          <p className="text-sm">
-            {asOfText
-              ? `This is a copy of a trip, frozen on ${asOfText}. Fares and advice can change after that date, so check each source before you plan around it.`
-              : "This is a copy of a trip. Fares and advice can change, so check each source before you plan around it."}
-          </p>
-          <Link
-            href="/"
-            className="bg-accent-primary text-text-on-accent hover:bg-accent-primary-hover active:bg-accent-primary-active inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium"
-          >
-            Plan your own trip
-          </Link>
-        </section>
-
-        {brief ? (
-          <Section id="brief" title={SECTION_TITLES.brief}>
-            <Chips label="Your confirmed brief">
-              {chips.map((chip) => (
-                <li key={chip.key} className={CHIP}>
-                  {chip.text}
-                </li>
-              ))}
-            </Chips>
-          </Section>
-        ) : null}
-
-        {comparison ? (
-          <Section id="compare" title={SECTION_TITLES.compare}>
-            <p className="text-sm">
-              {comparison.chosen_place
-                ? `Compared ${plural(places.length, "place")}: you chose ${comparison.chosen_place}`
-                : `Compared ${plural(places.length, "place")}`}
-            </p>
-            <ul aria-label="The places compared" className="flex flex-col gap-1 text-sm">
-              {places.map((place) => (
-                <li key={place}>
-                  <strong>{place}</strong>{" "}
-                  <span className="text-text-secondary">
-                    {place === comparison.chosen_place ? "You chose this" : "Also compared"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        ) : null}
-
-        {trip.chosen_place && trip.place_widgets.length > 0 ? (
-          <Section id="place" title={trip.chosen_place} kicker="The place you chose">
-            <div className="flex flex-col gap-4">
-              {placeWidgetsInOrder(trip).map((widget, index) => (
-                <Widget
-                  key={`${widget.kind}-${index}`}
-                  widget={
-                    widget.kind === "cost_estimate" && !includeBudget
-                      ? { ...widget, budget: null, budget_gap: null, budget_position: null }
-                      : widget
-                  }
-                />
-              ))}
+      <SharedHeader asOf={asOfText} sample={trip.is_sample} />
+      <main className="flex min-h-0 flex-1 flex-col">
+        <Canvas
+          sections={sections}
+          order={SHARED_ORDER}
+          leading="place"
+          place={trip.chosen_place ?? undefined}
+          contained
+          top={
+            <div className={`mx-auto flex w-full flex-col gap-4 ${CONTAINER}`}>
+              <SharedMasthead trip={shared} />
+              <section
+                aria-label="About this copy"
+                className="bg-bg-secondary border-border-primary flex flex-col gap-3 rounded-2xl border p-5 lg:flex-row lg:items-center lg:justify-between"
+              >
+                <p className="text-sm lg:max-w-[48ch]">
+                  {asOfText
+                    ? `This is a copy of a trip, frozen on ${asOfText}. Fares and advice can change after that date, so check each source before you plan around it.`
+                    : "This is a copy of a trip. Fares and advice can change, so check each source before you plan around it."}
+                </p>
+                {chips.length > 0 ? (
+                  <Chips label="Your confirmed brief">
+                    {chips.map((chip) => (
+                      <li key={chip.key} className={CHIP}>
+                        {chip.text}
+                      </li>
+                    ))}
+                  </Chips>
+                ) : null}
+              </section>
             </div>
-          </Section>
-        ) : null}
-
-        {trip.stay && stayShown(trip) ? (
-          <Section id="stay" title={SECTION_TITLES.stay}>
-            <p className="text-sm">{stayText(trip.stay)}</p>
-          </Section>
-        ) : null}
-
-        {days.length > 0 ? (
-          <Section id="days" title={SECTION_TITLES.days}>
-            <div className="flex flex-col gap-4">
-              {days.map((day) => (
-                <Widget key={day.day_number} widget={day} />
-              ))}
-            </div>
-          </Section>
-        ) : null}
-      </Canvas>
+          }
+        >
+          <SharedDossier trip={{ ...shared, days }} />
+        </Canvas>
+      </main>
     </TimeProvider>
   );
 }
