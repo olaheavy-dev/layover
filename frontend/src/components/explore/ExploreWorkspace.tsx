@@ -53,6 +53,32 @@ function PlacePeek({ name, onOpen }: { name: string; onOpen: () => void }) {
   );
 }
 
+// The selected item's card over the map: what it is, its name, its website and its source labels.
+function selectedOf(result: ExploreResult | null, id: string | null) {
+  if (!result || !id) return null;
+  for (const venue of result.dining.venues) {
+    if (diningId(venue.osm_id) === id) {
+      return {
+        eyebrow: "Selected place to eat",
+        name: venue.name,
+        website: venue.website,
+        labels: result.dining.sources,
+      };
+    }
+  }
+  for (const sight of result.sights.sights) {
+    if (sightId(sight.osm_id) === id) {
+      return {
+        eyebrow: "Selected sight",
+        name: sight.name,
+        website: sight.website,
+        labels: result.sights.sources,
+      };
+    }
+  }
+  return null;
+}
+
 // Explore's place page (Page 6 review): from 1280 px the browse rail (search, Near me, filters,
 // dates, source-labelled cards) beside an inset map; below it the map with the Peek / Half / Full
 // sheet over it. One tree serves every width, so the map is never rebuilt on a resize. The answer
@@ -63,12 +89,24 @@ function PlacePeek({ name, onOpen }: { name: string; onOpen: () => void }) {
 export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: string; to?: string }) {
   const router = useRouter();
   const wide = useIsWide();
-  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  // The answer belongs to the address and attempt it was asked for; any other is "loading", with no
+  // state to reset in an effect.
+  const [attempt, setAttempt] = useState(0);
+  const asked = `${slug}|${from ?? ""}|${to ?? ""}|${attempt}`;
+  const [answer, setAnswer] = useState<{ asked: string; phase: Phase } | null>(null);
+  const phase: Phase = answer?.asked === asked ? answer.phase : { kind: "loading" };
+  const setPhase = useCallback(
+    (next: Phase | ((current: Phase) => Phase)) =>
+      setAnswer((current) => {
+        const before: Phase = current?.asked === asked ? current.phase : { kind: "loading" };
+        return { asked, phase: typeof next === "function" ? next(before) : next };
+      }),
+    [asked],
+  );
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>("half");
   const [retrying, setRetrying] = useState<SectionName[]>([]);
-  const [attempt, setAttempt] = useState(0);
   const [missing, setMissing] = useState(false);
   const [mapStatus, setMapStatus] = useState<MapStatus>("loading");
   const [sheetPx, setSheetPx] = useState(0);
@@ -77,8 +115,6 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
 
   useEffect(() => {
     const controller = new AbortController();
-    setPhase({ kind: "loading" });
-    setSelectedId(null);
     void fetchExplore(slug, { from, to }, controller.signal).then((outcome: FetchOutcome) => {
       if (controller.signal.aborted) return;
       if (outcome.kind === "ok") setPhase({ kind: "ok", result: outcome.result });
@@ -88,11 +124,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
       else setPhase({ kind: "failed" });
     });
     return () => controller.abort();
-  }, [slug, from, to, attempt]);
-
-  // The not-found page, as for any unknown address (Next.js: notFound() renders the segment's
-  // not-found boundary). https://nextjs.org/docs/app/api-reference/functions/not-found
-  if (missing) notFound();
+  }, [slug, from, to, setPhase]);
 
   const result = phase.kind === "ok" ? phase.result : null;
   const pins = useMemo(() => (result ? explorePins(result, filter) : []), [result, filter]);
@@ -111,7 +143,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
       }
       setRetrying((list) => list.filter((name) => name !== section));
     },
-    [slug, from, to],
+    [slug, from, to, setPhase],
   );
 
   // A pin or a card chosen: the card comes into view in the list.
@@ -128,10 +160,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
   useEffect(() => {
     const element = frame.current?.querySelector("[data-sheet]");
     if (!element) return;
-    if (wide) {
-      setSheetPx(0);
-      return;
-    }
+    if (wide) return;
     const measure = () => setSheetPx(Math.round(element.getBoundingClientRect().height));
     const timer = setTimeout(measure, 300);
     return () => clearTimeout(timer);
@@ -153,30 +182,11 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
 
   const place = result?.place ?? null;
   const name = place ? placeLabel(place) : "Explore a place";
-  const selected = useMemo(() => {
-    if (!result || !selectedId) return null;
-    for (const venue of result.dining.venues) {
-      if (diningId(venue.osm_id) === selectedId) {
-        return {
-          eyebrow: "Selected place to eat",
-          name: venue.name,
-          website: venue.website,
-          labels: result.dining.sources,
-        };
-      }
-    }
-    for (const sight of result.sights.sights) {
-      if (sightId(sight.osm_id) === selectedId) {
-        return {
-          eyebrow: "Selected sight",
-          name: sight.name,
-          website: sight.website,
-          labels: result.sights.sources,
-        };
-      }
-    }
-    return null;
-  }, [result, selectedId]);
+  const selected = selectedOf(result, selectedId);
+
+  // The not-found page, as for any unknown address (Next.js: notFound() renders the segment's
+  // not-found boundary). https://nextjs.org/docs/app/api-reference/functions/not-found
+  if (missing) notFound();
 
   const range = result ? { from: result.date_from, to: result.date_to } : { from, to };
 

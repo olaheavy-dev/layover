@@ -52,7 +52,7 @@ function Hygiene({ venue }: { venue: DiningVenue }) {
         {date ? (
           <span>{rating.scheme === "FHIS" ? `Checked ${date}` : `Inspected ${date}`}</span>
         ) : null}
-        <SourceLabel label={rating.source} />
+        <SourceLabel touch label={rating.source} />
       </p>
       <p className="text-text-secondary text-xs">{OGL_LINE}</p>
     </div>
@@ -124,7 +124,7 @@ export function DiningCard({
       ) : null}
       <div className="border-border-primary flex flex-col border-t pt-2">
         {labels.map((label) => (
-          <SourceLabel key={`${label.status}-${label.source}`} label={label} />
+          <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
         ))}
       </div>
     </CardShell>

@@ -82,12 +82,16 @@ export function Composer({
     [input],
   );
 
+  // New words from outside arrive as a change of `initialText`: the draft is set while drawing (React's
+  // documented way to adjust state to a changed prop), and the focus and caret follow in an effect.
+  const [applied, setApplied] = useState<string | undefined>(undefined);
+  if (initialText !== applied) {
+    setApplied(initialText);
+    if (initialText) setDraft(initialText.slice(0, MAX_MESSAGE_LENGTH));
+  }
   useEffect(() => {
     if (!initialText) return;
-    const text = initialText.slice(0, MAX_MESSAGE_LENGTH);
-    nextCaret.current = text.length;
-    setDraft(text);
-    input.current?.focus();
+    input.current?.focus(); // a value set from outside puts the caret at its end
   }, [initialText, input]);
 
   useEffect(() => {

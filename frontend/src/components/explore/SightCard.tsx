@@ -81,9 +81,9 @@ export function SightCard({
       ) : null}
       <div className="border-border-primary flex flex-col border-t pt-2">
         {labels.map((label) => (
-          <SourceLabel key={`${label.status}-${label.source}`} label={label} />
+          <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
         ))}
-        {sight.summary_source ? <SourceLabel label={sight.summary_source} /> : null}
+        {sight.summary_source ? <SourceLabel touch label={sight.summary_source} /> : null}
       </div>
     </CardShell>
   );

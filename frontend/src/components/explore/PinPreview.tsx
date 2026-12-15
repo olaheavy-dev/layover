@@ -49,7 +49,7 @@ export function PinPreview({
         </button>
       </div>
       {labels.map((label) => (
-        <SourceLabel key={`${label.status}-${label.source}`} label={label} />
+        <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
       ))}
       <div className="flex flex-wrap items-center gap-2">
         <Link

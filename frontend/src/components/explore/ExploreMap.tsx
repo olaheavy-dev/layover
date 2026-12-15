@@ -23,6 +23,9 @@ import { boundsOf, type Pin } from "@/components/map/pins";
 // there are none, or Europe when the place has no position. It is kept clear of the sheet by
 // `padding`. Nothing here knows where the traveller is.
 // Docs: https://maplibre.org/maplibre-gl-js/docs/API/classes/Marker/
+const ZOOM_BUTTON =
+  "bg-bg-secondary border-border-primary text-text-primary hover:bg-bg-tertiary inline-flex size-11 items-center justify-center rounded-full border shadow-(--shadow-md)";
+
 export function pinElement(
   pin: Pin,
   selected: boolean,
@@ -118,6 +121,13 @@ export function ExploreMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, boundsKey, padKey, center?.lat, center?.lon]);
 
+  function zoomIn() {
+    mapRef.current?.zoomIn();
+  }
+  function zoomOut() {
+    mapRef.current?.zoomOut();
+  }
+
   return (
     <div className={`relative ${className}`}>
       <BaseMap
@@ -143,24 +153,14 @@ export function ExploreMap({
           }
         }}
       />
-      {/* Zoom, 44 px each. They are in the page's order after the list, and the keyboard can also use the map's own keys. */}
+      {/* Zoom, 44 px each. They come after the list in the page's order, and the keyboard can also use the map's own keys. */}
       <div className="trip:top-auto trip:bottom-14 absolute top-3 right-3 z-10 flex flex-col gap-2">
-        {(
-          [
-            ["Zoom in", Plus, () => mapRef.current?.zoomIn()],
-            ["Zoom out", Minus, () => mapRef.current?.zoomOut()],
-          ] as const
-        ).map(([name, Icon, act]) => (
-          <button
-            key={name}
-            type="button"
-            aria-label={name}
-            onClick={() => act()}
-            className="bg-bg-secondary border-border-primary text-text-primary hover:bg-bg-tertiary inline-flex size-11 items-center justify-center rounded-full border shadow-(--shadow-md)"
-          >
-            <Icon className="size-5" aria-hidden="true" />
-          </button>
-        ))}
+        <button type="button" aria-label="Zoom in" onClick={zoomIn} className={ZOOM_BUTTON}>
+          <Plus className="size-5" aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Zoom out" onClick={zoomOut} className={ZOOM_BUTTON}>
+          <Minus className="size-5" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

@@ -17,11 +17,11 @@ const replaceSpy = vi.fn();
 
 // What Next.js's not-found boundary catches: an error whose digest says 404.
 class Boundary extends Component<{ children: ReactNode }, { digest: string | null }> {
-  state = { digest: null as string | null };
+  override state = { digest: null as string | null };
   static getDerivedStateFromError(error: { digest?: string }) {
     return { digest: error.digest ?? "error" };
   }
-  render() {
+  override render() {
     return this.state.digest ? <p>caught {this.state.digest}</p> : this.props.children;
   }
 }

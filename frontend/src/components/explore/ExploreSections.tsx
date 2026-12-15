@@ -40,7 +40,7 @@ function Banner({
           {reason ?? `${name} did not answer. The other sections are still shown.`}
         </p>
         {sources.map((label) => (
-          <SourceLabel key={`${label.status}-${label.source}`} label={label} />
+          <SourceLabel touch key={`${label.status}-${label.source}`} label={label} />
         ))}
       </div>
       {/* With no map position for the place, asking again cannot help, so there is no button. */}

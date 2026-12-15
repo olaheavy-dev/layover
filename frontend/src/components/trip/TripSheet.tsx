@@ -2,7 +2,7 @@
 
 import { ChevronUp } from "lucide-react";
 
-import { BottomSheet, type SheetHeight } from "@/components/layout/BottomSheet";
+import { BottomSheet } from "@/components/layout/BottomSheet";
 
 export { dragLimits, snapHeight, type SheetHeight } from "@/components/layout/BottomSheet";
 
