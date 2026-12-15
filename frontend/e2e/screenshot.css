@@ -1,4 +1,13 @@
-/* Added to every page screenshot: hides only the map's drawing, which differs between runs. */
+/* Added to every page screenshot: hides only what differs between runs. */
+/* The map's drawing: tiles load at their own pace. */
 .maplibregl-canvas {
+  visibility: hidden !important;
+}
+/* The map's markers (the place and hotel pins, the compared places, the day stops and the plane):
+   their position follows the camera and the plane's flight, which finish at their own pace, so a
+   shot taken while either is still moving differs by a few pixels (CI, #374). The e2e tests
+   check them in the page ("the sample trip draws its arc and day routes"). The credit, the
+   captions and the panel stay in the picture. */
+.maplibregl-marker {
   visibility: hidden !important;
 }
