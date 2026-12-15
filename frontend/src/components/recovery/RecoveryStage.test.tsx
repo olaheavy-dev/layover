@@ -67,6 +67,18 @@ describe("RecoveryStage", () => {
         <p>Body</p>
       </RecoveryStage>,
     );
-    expect(screen.getByRole("img")).toHaveAttribute("src", "/illustrations/paused-journey.webp");
+    const img = screen.getByRole("img");
+    expect(img).toHaveAttribute("src", "/illustrations/paused-journey.webp");
+    // next/image marks its own <img> with data-nimg; the plain one must not come from it.
+    expect(img).not.toHaveAttribute("data-nimg");
+  });
+
+  it("uses next/image by default", () => {
+    render(
+      <RecoveryStage art="paused-journey" title="T" titleAs="h1" actions={null}>
+        <p>Body</p>
+      </RecoveryStage>,
+    );
+    expect(screen.getByRole("img")).toHaveAttribute("data-nimg");
   });
 });

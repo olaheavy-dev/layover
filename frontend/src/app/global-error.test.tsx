@@ -28,4 +28,16 @@ describe("GlobalError", () => {
     ).toHaveAttribute("src", "/illustrations/paused-journey.webp");
     vi.restoreAllMocks();
   });
+
+  it("has no header and depends on no next/image, so a broken layout cannot break it again", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<GlobalError error={new Error("x")} retry={() => {}} />, {
+      container: document.documentElement,
+    });
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Layover, home" })).not.toBeInTheDocument();
+    expect(screen.getByRole("img")).not.toHaveAttribute("data-nimg");
+    expect(screen.getByRole("link", { name: "Back to Layover" })).toHaveAttribute("href", "/");
+    vi.restoreAllMocks();
+  });
 });
