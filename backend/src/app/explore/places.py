@@ -123,8 +123,33 @@ def _shared_names() -> dict[str, tuple[Entry, ...]]:
     return {k: tuple(v) for k, v in groups.items() if len(v) > 1 and k not in _by_slug()}
 
 
+@cache
+def _town_names() -> dict[str, tuple[Entry, ...]]:
+    """A stem or "stem-country" -> every town or city with that name, however many. A bare name
+    is not always a slug: a region or country elsewhere can take it (Paraná, Argentina, takes
+    "parana" from the town in Brazil), and then the town's own slug is "parana-brazil"."""
+    groups: dict[str, list[Entry]] = defaultdict(list)
+    for entry in all_places():
+        stem = slug_stem(entry.place.name)
+        if not stem or entry.kind != "place":
+            continue
+        groups[stem].append(entry)
+        groups[f"{stem}-{slug_stem(entry.place.country)}"].append(entry)
+    return {k: tuple(v) for k, v in groups.items()}
+
+
 def find(slug: str) -> Entry | None:
     return _by_slug().get(slug)
+
+
+def resolve(slug: str) -> Entry | None:
+    """The place a slug means: an exact slug, else the one town or city of that name (or name and
+    country) when exactly one has it. None when there is none, or several (see `choices`)."""
+    exact = _by_slug().get(slug)
+    if exact is not None:
+        return exact
+    named = _town_names().get(slug, ())
+    return named[0] if len(named) == 1 else None
 
 
 def towns_for(entry: Entry, limit: int = MAX_RESULTS) -> tuple[Entry, ...]:
@@ -199,4 +224,5 @@ def warm() -> None:
     all_places()
     _by_slug()
     _shared_names()
+    _town_names()
     _index()
