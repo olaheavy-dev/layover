@@ -9,3 +9,5 @@ AGENTS.md
 src/lib/api/schema.d.ts
 # A copy of docs/design/tokens.css, kept as written there (hex colours in capitals, aligned comments).
 src/styles/tokens.css
+# Made by tools/build_near_me_towns.py, one town per line; `--check` keeps it equal to a fresh build.
+src/lib/nearMe/towns.json
