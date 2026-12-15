@@ -10,6 +10,13 @@ import { httpUrl } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 
+// The Live dot and the Cached icon, shared with the labels on pages that explain them (Page 4's
+// three status pills), so the marks are drawn in one place.
+export const LIVE_MARK = (
+  <Circle className="mt-0.5 size-3 shrink-0 fill-current" aria-hidden="true" />
+);
+export const CACHED_MARK = <Contrast className="mt-0.5 size-3 shrink-0" aria-hidden="true" />;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // A capture time up to this far ahead of "now" is clock skew between two machines, not a fault: it
@@ -68,12 +75,12 @@ export function SourceLabel({
   switch (label.status) {
     case "live":
       text = "Live";
-      icon = <Circle className="mt-0.5 size-3 shrink-0 fill-current" aria-hidden="true" />;
+      icon = LIVE_MARK;
       colour = "text-status-live";
       break;
     case "cached":
       text = cachedText(label, now);
-      icon = <Contrast className="mt-0.5 size-3 shrink-0" aria-hidden="true" />;
+      icon = CACHED_MARK;
       colour = "text-status-cached";
       break;
     case "fallback":

@@ -32,8 +32,19 @@ describe("ComparisonStrip", () => {
     expect(within(pills[1]).getByText("Cached, 2 days old")).toBeInTheDocument();
     expect(within(pills[2]).getByText("about £900")).toBeInTheDocument();
     expect(within(pills[2]).getByText("Cached, 9 days old")).toBeInTheDocument();
-    expect(screen.getByText("Sample trip")).toBeInTheDocument();
+    // Three columns at every width, so a phone still shows the photo above the strip.
+    expect(screen.getByRole("list")).toHaveClass("grid-cols-3");
     expectNoEmDash(container);
+  });
+
+  it("has a hidden h2 above its h3 places", async () => {
+    strip(await getSampleTrip());
+    expect(
+      screen.getByRole("heading", { level: 2, name: "A sample comparison of places" }),
+    ).toHaveClass("sr-only");
+    expect(
+      screen.getByRole("region", { name: "A sample comparison of places" }),
+    ).toBeInTheDocument();
   });
 
   it("a place with no stay figure says Stay Not known", async () => {

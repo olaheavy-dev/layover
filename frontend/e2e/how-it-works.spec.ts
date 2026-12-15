@@ -83,14 +83,21 @@ test.describe("how it works", () => {
     // credit may catch its clicks (OpenFreeMap's terms require the credit; the review keeps it unobstructed).
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(PAGE);
+    // Wait for the map to be ready: until then the page shows a plain copy of the credit, which the
+    // map's own credit replaces.
+    await expect(page.locator("[data-map-card] [data-map-fallback]")).toHaveCount(0);
     const credit = page.locator("[data-map-card]").getByRole("link", { name: "OpenFreeMap" });
     await expect(credit).toBeVisible();
     const onTop = await credit.evaluate((link) => {
       const box = link.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return hit !== null && (hit === link || link.contains(hit));
+      return {
+        ok: hit !== null && (hit === link || link.contains(hit)),
+        hit: hit?.outerHTML.slice(0, 200),
+        box: box.toJSON(),
+      };
     });
-    expect(onTop).toBe(true);
+    expect(onTop.ok, JSON.stringify(onTop)).toBe(true);
   });
 
   test("keeps the ledger and the credit when the map style is refused", async ({ page }) => {
@@ -104,10 +111,77 @@ test.describe("how it works", () => {
     await expect(map.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
     const ledger = page.getByRole("region", { name: "A sample fare and weather" });
     await expect(ledger).toBeVisible();
-    await expect(ledger.getByText("Sample trip")).toBeVisible();
+    await expect(page.locator("[data-map-card]").getByText("Sample trip")).toBeVisible();
     await expect(page.getByRole("img", { name: /Red roofs of Alfama/ })).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "A sample comparison of three places" }),
-    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "A sample comparison of places" })).toBeVisible();
+  });
+
+  // Page 4 review v7: the ledger is compact and the pins are in the clear area on its right.
+  // The hotel's marker (its pin and its name) must not sit under the ledger.
+  for (const width of [1280, 1440]) {
+    test(`the hotel marker is clear of the ledger at ${width}`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "the ledger floats over the map only on wide screens");
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(PAGE);
+      const marker = page.locator("[data-map-card] [data-pin='hotel'].maplibregl-marker");
+      await expect(marker).toBeVisible();
+      const boxes = async () =>
+        page.evaluate(() => {
+          const box = (el: Element | null) => el?.getBoundingClientRect().toJSON();
+          const card = document.querySelector("[data-map-card]")!;
+          return {
+            marker: box(card.querySelector("[data-pin='hotel'].maplibregl-marker")),
+            ledger: box(card.querySelector("section[aria-labelledby='ledger-title']")),
+            card: box(card),
+          };
+        });
+      // The camera glides to its padding; wait until the marker stops moving.
+      let last = "";
+      await expect
+        .poll(async () => {
+          const now = JSON.stringify((await boxes()).marker);
+          const settled = now === last;
+          last = now;
+          return settled;
+        })
+        .toBe(true);
+      const { marker: m, ledger: l, card } = await boxes();
+      const apart =
+        m!.right <= l!.left || m!.left >= l!.right || m!.bottom <= l!.top || m!.top >= l!.bottom;
+      expect(apart, `marker ${JSON.stringify(m)} against ledger ${JSON.stringify(l)}`).toBe(true);
+      // The marker is inside the card, and the ledger is about 60% of the card's width.
+      expect(m!.left).toBeGreaterThanOrEqual(card!.left);
+      expect(m!.right).toBeLessThanOrEqual(card!.right);
+      expect(l!.width / card!.width).toBeGreaterThan(0.5);
+      expect(l!.width / card!.width).toBeLessThan(0.7);
+    });
+  }
+
+  test("the comparison strip keeps three columns at 390 and the photo shows above it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(PAGE);
+    const tops = await page
+      .getByRole("region", { name: "A sample comparison of places" })
+      .getByRole("listitem")
+      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(3);
+    expect(new Set(tops).size).toBe(1);
+    const gap = await page.evaluate(() => {
+      const card = document.querySelectorAll("[data-sample-card]")[1]!;
+      const strip = card.querySelector("section")!;
+      return strip.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    });
+    // At least 150 px of bare photo above the strip (the badge sits in its first 44 px).
+    expect(gap).toBeGreaterThanOrEqual(150);
+  });
+
+  test("the markers' fade stops under reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(PAGE);
+    const marker = page.locator("[data-map-card] .maplibregl-marker").first();
+    await expect(marker).toBeAttached();
+    expect(await marker.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
   });
 });

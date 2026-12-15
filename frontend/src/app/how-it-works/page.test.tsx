@@ -82,11 +82,15 @@ describe("/how-it-works", () => {
   });
 
   it("labels every sample figure Sample trip", async () => {
-    // The ledger and the comparison strip each carry the shipped label (owner's answer C1).
+    // The ledger and the comparison strip each sit in a card with the shipped label as its corner
+    // badge (owner's answer C1).
     await open();
-    for (const name of ["A sample fare and weather", "A sample comparison of three places"]) {
+    expect(screen.getAllByText("Sample trip")).toHaveLength(2);
+    for (const name of ["A sample fare and weather", "A sample comparison of places"]) {
       const section = screen.getByRole("region", { name });
-      expect(within(section).getByText("Sample trip")).toBeInTheDocument();
+      expect(
+        within(section.closest("[data-sample-card]") as HTMLElement).getByText("Sample trip"),
+      ).toBeInTheDocument();
       expect(within(section).getAllByText(/£|°C/).length).toBeGreaterThan(0);
     }
   });
@@ -98,6 +102,9 @@ describe("/how-it-works", () => {
     expect(screen.queryByTestId("trip-map")).not.toBeInTheDocument();
     expect(screen.getAllByText("Not known").length).toBeGreaterThanOrEqual(3);
     expect(container.textContent).not.toMatch(/£[1-9]|\d°C/);
+    // One "Not known" message is enough: no empty photo box and no extra line under the status pills.
+    expect(screen.queryByText(/The sample trip/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText(/No evaluation results yet/)).toBeInTheDocument();
   });
 
@@ -111,6 +118,42 @@ describe("/how-it-works", () => {
     expect(vi.mocked(connection).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(getSampleTrip).mock.invocationCallOrder[0]!,
     );
+  });
+
+  it("goes h1, then h2, then h3, with no level skipped", async () => {
+    const { container } = await open();
+    const levels = [...container.querySelectorAll("h1, h2, h3, h4")].map((h) =>
+      Number(h.tagName[1]),
+    );
+    expect(levels[0]).toBe(1);
+    levels.forEach((level, index) => {
+      if (index > 0) expect(level - levels[index - 1]!).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it("shows no photo without its credit", async () => {
+    const trip = await getSampleTrip();
+    const widgets = trip.place_widgets.map((widget) =>
+      widget.kind === "place_intro" && widget.photo
+        ? { ...widget, photo: { ...widget.photo, credit_url: "" } }
+        : widget,
+    );
+    vi.mocked(getSampleTrip).mockResolvedValueOnce({ ...trip, place_widgets: widgets });
+    await open();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "A sample comparison of places" }),
+    ).toBeInTheDocument();
+  });
+
+  it("marks the status pills with the marks the labels use", async () => {
+    await open();
+    const pills = within(
+      screen.getByRole("list", { name: "What a figure's label can say" }),
+    ).getAllByRole("listitem");
+    expect(pills[0]!.querySelector("svg.lucide-circle")).not.toBeNull();
+    expect(pills[1]!.querySelector("svg.lucide-contrast")).not.toBeNull();
+    expect(pills[2]!.querySelector("svg")).toBeNull();
   });
 
   it("has no link to Layover's GitHub", async () => {

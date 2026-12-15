@@ -244,9 +244,7 @@ test("/how-it-works shows the two rows, the promises, the drawer and no results"
     "Plan a trip with figures you can actually check.",
   );
   await expect(page.getByRole("region", { name: "A sample fare and weather" })).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "A sample comparison of three places" }),
-  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "A sample comparison of places" })).toBeVisible();
   await expect(
     page.getByRole("list", { name: "The six promises" }).getByRole("listitem"),
   ).toHaveCount(6);

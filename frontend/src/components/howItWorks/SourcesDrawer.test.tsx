@@ -24,7 +24,7 @@ describe("SourcesDrawer", () => {
   });
 
   it("the count is the number of sources", () => {
-    // Two made-up entries: the summary counts the list it is given, so no number is typed in the page.
+    // The first two of SOURCES: the summary counts the list it is given, so no number is typed in the page.
     const two = SOURCES.slice(0, 2);
     render(<SourcesDrawer sources={two} />);
     expect(screen.getByText("See all 2 data sources & licences")).toBeInTheDocument();

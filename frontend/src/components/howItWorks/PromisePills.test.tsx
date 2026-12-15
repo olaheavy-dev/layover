@@ -21,12 +21,19 @@ describe("PromisePills", () => {
     ]);
   });
 
+  it("gives each pill its amber dot", () => {
+    const { container } = render(<PromisePills promises={PROMISES} />);
+    expect(container.querySelectorAll("[data-promise-dot]")).toHaveLength(PROMISES.length);
+  });
+
   it("shows no explanation lines", () => {
     // Owner's answer to Q1, 14 Dec 2026: "Drop them". A pill holds its name and nothing else.
     const { container } = render(<PromisePills promises={PROMISES} />);
     expect(container.querySelectorAll("p")).toHaveLength(0);
     for (const item of screen.getAllByRole("listitem")) {
-      expect(item.children).toHaveLength(0);
+      // The only child is the amber dot, a picture hidden from assistive technology.
+      expect(item.children).toHaveLength(1);
+      expect(item.children[0]).toHaveAttribute("aria-hidden", "true");
     }
     expectNoEmDash(container);
   });

@@ -177,3 +177,14 @@
     transform: none;
   }
 }
+
+/*
+ * MapLibre's own stylesheet gives every marker a 0.2 s fade (`transition: opacity .2s`). Reduced
+ * motion turns it off (WCAG 2.3.3). It is plain CSS, not a Tailwind class, because a class in the
+ * utilities layer loses to MapLibre's unlayered rule.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .maplibregl-map .maplibregl-marker {
+    transition: none;
+  }
+}
