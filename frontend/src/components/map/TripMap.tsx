@@ -16,7 +16,7 @@ import {
   stopPinElement,
 } from "./marks/elements";
 import { planeFrames, shouldFly, type Frame } from "./marks/plane";
-import { dayRoutes, shownRoute } from "./marks/routes";
+import { dayRoutes, dayStopPins, shownRoute } from "./marks/routes";
 import { FAINT_ARC_OPACITY, MARK_INK, MARK_PAPER, WELCOME_BOUNDS } from "./mapConfig";
 import type { MapStatus } from "./mapStatus";
 import { boundsWithMarks, pinsOf, type MapTrip, type Pin } from "./pins";
@@ -51,6 +51,7 @@ export function TripMap({
   frame,
   onPan,
   onOverlayHeight,
+  variant = "panel",
   className = "",
 }: {
   trip: MapTrip;
@@ -65,10 +66,18 @@ export function TripMap({
   // Called with the height of the controls in the bottom right (the caption and the credit), so the
   // page can keep room for them above the phone sheet. The camera keeps clear of them too.
   onOverlayHeight?: (height: number) => void;
+  // "banner" is the shared trip's masthead map (Page 3): fixed, not for moving, fitted to the hotel
+  // and the stops of the day that is drawn, with no flight arcs and no compared places. Its places
+  // are listed in the page's Stay and Days sections.
+  variant?: "panel" | "banner";
   className?: string;
 }) {
-  const pins = useMemo(() => pinsOf(trip), [trip]);
-  const arcs = useMemo(() => arcsOf(trip), [trip]);
+  const banner = variant === "banner";
+  const pins = useMemo(
+    () => (banner ? pinsOf(trip).filter((pin) => pin.kind === "hotel") : pinsOf(trip)),
+    [trip, banner],
+  );
+  const arcs = useMemo(() => (banner ? [] : arcsOf(trip)), [trip, banner]);
   // The map draws one day's route (the first with a pinned stop), so no two days share numbers on
   // it; the panel lists every day as text.
   const routes = useMemo(() => {
@@ -77,16 +86,20 @@ export function TripMap({
   }, [trip]);
   const comparePins = useMemo(
     () =>
-      comparePinsOf(
-        trip,
-        pins.some((pin) => pin.kind === "centre"),
-      ),
-    [trip, pins],
+      banner
+        ? []
+        : comparePinsOf(
+            trip,
+            pins.some((pin) => pin.kind === "centre"),
+          ),
+    [trip, pins, banner],
   );
+  // The banner's camera frames the hotel and the drawn day's stops.
+  const stopPins = useMemo(() => (banner ? dayStopPins(routes) : []), [banner, routes]);
   // With no section chosen the camera frames the places and the ends of the arcs, so the arc is in view.
   const allBounds = useMemo(
-    () => boundsWithMarks([...pins, ...arcEndPins(arcs), ...comparePins]),
-    [pins, arcs, comparePins],
+    () => boundsWithMarks([...pins, ...arcEndPins(arcs), ...comparePins, ...stopPins]),
+    [pins, arcs, comparePins, stopPins],
   );
   // What the camera frames: the followed pins when there are some, otherwise every pin.
   const framed = useMemo(
@@ -194,18 +207,27 @@ export function TripMap({
     <div ref={rootRef} className={`relative ${className}`}>
       <BaseMap
         className="size-full"
-        label="Map of your trip. The places are listed in the trip panel."
+        label={
+          banner
+            ? "Map of the hotel and the first day's stops. The places are listed below."
+            : "Map of your trip. The places are listed in the trip panel."
+        }
+        decorative={banner}
         options={{
           bounds: bounds ?? WELCOME_BOUNDS,
           fitBoundsOptions: {
             padding: { top: 0, right: 0, bottom: 0, left: 0, ...padding },
             maxZoom: 14,
           },
-          interactive: true,
-          cooperativeGestures: true,
-          keyboard: true,
-          dragRotate: false,
-          pitchWithRotate: false,
+          ...(banner
+            ? { interactive: false }
+            : {
+                interactive: true,
+                cooperativeGestures: true,
+                keyboard: true,
+                dragRotate: false,
+                pitchWithRotate: false,
+              }),
         }}
         onReady={(map) => {
           mapRef.current = map;

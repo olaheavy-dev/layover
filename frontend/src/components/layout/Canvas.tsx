@@ -5,7 +5,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 
-import { ORDER, SectionIndex, type SectionId } from "./SectionIndex";
+import { CONTAINER, ORDER, SectionIndex, type SectionId } from "./SectionIndex";
 
 // The right-hand side on desktop, the Trip tab on a phone. One canvas that scrolls, with the
 // section index sticky at the top. With no children it shows the empty state from the welcome
@@ -41,11 +41,20 @@ export function Canvas({
   sections = [],
   place,
   current,
+  order = ORDER,
+  top,
+  contained = false,
   children,
 }: {
   sections?: SectionId[];
   place?: string;
   current?: SectionId;
+  // The index's order, when the page lists the sections in its own order (the shared trip).
+  order?: SectionId[];
+  // What scrolls above the sticky index (the shared trip's masthead).
+  top?: React.ReactNode;
+  // The shared trip's centred container, in place of the panel's padding.
+  contained?: boolean;
   children?: React.ReactNode;
 }) {
   const scroller = useRef<HTMLElement>(null);
@@ -55,7 +64,7 @@ export function Canvas({
   const pinnedTop = useRef(0);
   const report = useContext(SectionReportContext);
   // The sections as the index lists them, in journey order.
-  const shown = ORDER.filter((id) => sections.includes(id));
+  const shown = order.filter((id) => sections.includes(id));
   const key = shown.join(",");
 
   useEffect(() => {
@@ -160,8 +169,21 @@ export function Canvas({
       onClick={onIndexClick}
       className="bg-bg-primary flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
-      <SectionIndex sections={sections} place={place} current={marked} />
-      <div className="flex flex-col gap-6 p-4 lg:p-6">
+      {top}
+      <SectionIndex
+        sections={sections}
+        place={place}
+        current={marked}
+        order={order}
+        contained={contained}
+      />
+      <div
+        className={
+          contained
+            ? `mx-auto flex w-full flex-col gap-6 py-6 ${CONTAINER}`
+            : "flex flex-col gap-6 p-4 lg:p-6"
+        }
+      >
         {children ?? (
           <div className="flex flex-col items-start gap-2">
             <h2 className="font-display text-xl font-semibold">Your trip</h2>

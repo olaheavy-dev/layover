@@ -487,6 +487,47 @@ describe("TripMap marks", () => {
     expect(plain.controls).toHaveLength(0);
   });
 
+  it("the banner variant is a fixed map of the hotel and Day 1, with no arcs or compared places", async () => {
+    // Source: schemas/samples/trip/sample-lisbon.json: the hotel (38.71177, -9.12838) and Day 1's
+    // two pinned stops (38.71389, -9.13333) and (38.71169, -9.13021).
+    render(<TripMap trip={marked()} padding={{}} variant="banner" />);
+    const map = await mapOf();
+    expect(map.options.interactive).toBe(false);
+    expect(map.options.cooperativeGestures).toBeUndefined();
+    const [[west, south], [east, north]] = map.options.bounds as [
+      [number, number],
+      [number, number],
+    ];
+    // Every one of the three positions is inside the fitted box, and the Lisbon centre pin is not
+    // asked for: the box is the three places with room round them, no wider.
+    for (const [lon, lat] of [
+      [-9.12838, 38.71177],
+      [-9.13333, 38.71389],
+      [-9.13021, 38.71169],
+    ] as const) {
+      expect(lon).toBeGreaterThanOrEqual(west);
+      expect(lon).toBeLessThanOrEqual(east);
+      expect(lat).toBeGreaterThanOrEqual(south);
+      expect(lat).toBeLessThanOrEqual(north);
+    }
+    expect(west).toBeGreaterThan(-9.14);
+    expect(east).toBeLessThan(-9.12);
+    act(() => map.emit("load"));
+    await waitFor(() => expect(marks("stop")).toHaveLength(2));
+    expect(map.sources.has("layover-arcs")).toBe(false);
+    expect(marks("compare")).toHaveLength(0);
+    expect(marks("plane")).toHaveLength(0);
+    expect(document.querySelector("[data-map-caption]")?.textContent).toBe(
+      "Order of stops, not a walking route",
+    );
+    expect(
+      FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "hotel"),
+    ).toHaveLength(1);
+    expect(
+      FakeMarker.instances.filter((m) => m.options.element.dataset.pin === "centre"),
+    ).toHaveLength(0);
+  });
+
   it("takes the marks down when the trip no longer has them", async () => {
     const { map, rerender } = await loaded(marked());
     await waitFor(() => expect(map.layers.size).toBeGreaterThan(0));

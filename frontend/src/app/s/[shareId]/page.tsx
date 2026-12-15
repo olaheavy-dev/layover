@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { SampleBanner } from "@/components/layout/SampleBanner";
-import { TopBar } from "@/components/layout/TopBar";
 import { SharedTrip } from "@/components/trip/SharedTrip";
 import { getSampleTrip, SAMPLE_TODAY, SAMPLE_TRIP_ID } from "@/lib/samples";
 
@@ -31,13 +29,8 @@ export default async function SharedPage({ params }: { params: Promise<{ shareId
   if (shareId !== SAMPLE_TRIP_ID) notFound();
   const trip = await sampleTrip();
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden">
-      <TopBar tripName={trip.name} nameAs="h1" shared action="plan-your-own-trip">
-        <SampleBanner />
-      </TopBar>
-      <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-        <SharedTrip trip={trip} asOf={trip.is_sample ? SAMPLE_TODAY : trip.share.as_of} />
-      </main>
+    <div className="bg-bg-primary relative flex h-dvh flex-col overflow-hidden">
+      <SharedTrip trip={trip} asOf={trip.is_sample ? SAMPLE_TODAY : trip.share.as_of} />
     </div>
   );
 }

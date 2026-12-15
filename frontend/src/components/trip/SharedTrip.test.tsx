@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
 
@@ -94,6 +94,33 @@ describe("SharedTrip", () => {
     const comparison = { ...trip.comparison!, cards, chosen_place: null };
     render(<SharedTrip trip={{ ...trip, comparison }} asOf={SAMPLE_TODAY} />);
     expect(screen.getByText("Compared 1 place")).toBeInTheDocument();
+  });
+
+  it("shows no date anywhere when asOf is missing", async () => {
+    // The strip, the masthead's labels, the key facts, the stay and the days add no share date. (A
+    // source's own date, such as "Updated 12 Nov 2026" on the FCDO row, is that source's, not ours.)
+    const { container } = render(<SharedTrip trip={await getSampleTrip()} asOf={null} />);
+    expect(container.textContent).not.toMatch(/as of|frozen on/i);
+  });
+
+  it("leaves budget and travellers out of every part of the dossier", async () => {
+    // Without the opt-in: the strip, the key facts rows (and their details), the stay and the days.
+    const { container } = render(<SharedTrip trip={await getSampleTrip()} asOf={SAMPLE_TODAY} />);
+    expect(container.textContent).not.toMatch(/budget|adults?\b|travellers|£800|2 people/i);
+  });
+
+  it("puts the brief in the frozen strip, not in the index", async () => {
+    render(<SharedTrip trip={await getSampleTrip()} asOf={SAMPLE_TODAY} />);
+    expect(screen.getByRole("list", { name: "Your confirmed brief" })).toHaveTextContent(
+      "From Manchester (MAN)",
+    );
+    const index = screen.getByRole("navigation", { name: "Sections of the trip" });
+    expect(within(index).queryByRole("link", { name: "Brief" })).not.toBeInTheDocument();
+    expect(
+      within(index)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Lisbon", "Stay", "Days", "Compare"]);
   });
 
   it("shows no Add to trip", async () => {

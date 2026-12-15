@@ -10,13 +10,13 @@ import { SourceLabel } from "../widgets/SourceLabel";
 type Intro = Extract<Trip["place_widgets"][number], { kind: "place_intro" }>;
 
 // The text of a link in the credit line: a 44 px hit area, as every link is.
-const CREDIT_LINK = "inline-flex min-h-11 items-center underline";
+export const CREDIT_LINK = "inline-flex min-h-11 items-center underline";
 
 // The darkening behind the name and hero line. Every stop that reaches the text is at least 50%
 // of the scrim colour, so white text over even a pure white photo pixel is about 3.6:1 (WCAG
 // 1.4.3, large text 3:1): about (132, 134, 140) has relative luminance 0.24, and 1.05 / 0.29 = 3.6.
 // PlaceHero.test.tsx pins the stops.
-const SCRIM =
+export const SCRIM =
   "linear-gradient(to top, color-mix(in srgb, var(--color-scrim) 88%, transparent) 0%, color-mix(in srgb, var(--color-scrim) 70%, transparent) 40%, color-mix(in srgb, var(--color-scrim) 50%, transparent) 70%, color-mix(in srgb, var(--color-scrim) 0%, transparent) 100%)";
 
 // The top of the place section (Page 2 review): the place's name in the serif face, the intro's

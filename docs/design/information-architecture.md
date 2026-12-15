@@ -88,6 +88,8 @@ The order of the key facts is the agent's call. Cost and fares come first becaus
 3. Each fare and advice date stays as it was when the trip was shared, with its "as of" date.
 4. A "Plan your own trip" link to `/`.
 
+Page 3 redesign (batch G, #313): the header holds the one "Plan your own trip" and the "Shared trip, as of" badge; the masthead is the photo (sample trip only) with the trip name and a fixed map of the hotel and Day 1; the frozen notice carries the brief's chips; the sticky index lists the place, Stay, Days and Compare (owner's answer to S1). See [the review](reviews/shared-trip/review.md).
+
 Budget and travellers on a shared trip: the "Share trip" step has a tick box "Include my budget and who's travelling", off by default. Without it, the shared copy leaves out the budget and traveller chips and every "under/over your budget" line (owner: "Ask when sharing", 20 Nov 2026).
 
 The shared map: the owner first chose "Hide them by default (Recommended)" and then reversed it on 29 Nov 2026: "we should not be hiding this they are sharing for a purpose", choosing "Show on map and in text (Recommended)". The shared trip shows the home airport arc and the hotel pin, and names the airport and the hotel in the text, like the traveller's own view. The tick box covers only the budget and who is travelling.

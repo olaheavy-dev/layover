@@ -30,7 +30,9 @@ test.describe("the sample trip", () => {
       const index = page.getByRole("navigation", { name: "Sections of the trip" });
       const current = index.locator('a[aria-current="true"]');
       await expect(current).toHaveCount(1);
-      await expect(current).toHaveText("Brief");
+      // The shared trip's index starts with the place: its brief is in the frozen strip (owner's
+      // answer to Question S1).
+      await expect(current).toHaveText(path.startsWith("/s/") ? "Lisbon" : "Brief");
       await page.evaluate(() => {
         document.getElementById("days")?.scrollIntoView();
       });
@@ -83,14 +85,22 @@ test.describe("the sample trip", () => {
       await page.setViewportSize({ width: 1920, height: 560 });
       await page.goto(path);
       const index = page.getByRole("navigation", { name: "Sections of the trip" });
-      // Scroll the "place" section's top to just under the sticky index, as a reader would.
-      await page.evaluate(() => {
-        const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
-        const target = document.getElementById("place") as HTMLElement;
-        canvas.scrollTop +=
-          target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 50;
-      });
-      await expect(index.locator('a[aria-current="true"]')).toHaveText(/Lisbon|Place/);
+      // Scroll a section's top to just under the sticky index, as a reader would. The shared
+      // trip's place and Stay sit side by side from 1024 px, on the same line, so it scrolls to
+      // Days, which is alone on the line (Page 3 review).
+      const shared = path.startsWith("/s/");
+      await page.evaluate(
+        (id) => {
+          const canvas = document.querySelector('section[aria-label="Your trip"]') as HTMLElement;
+          const target = document.getElementById(id) as HTMLElement;
+          canvas.scrollTop +=
+            target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 50;
+        },
+        shared ? "days" : "place",
+      );
+      await expect(index.locator('a[aria-current="true"]')).toHaveText(
+        shared ? "Days" : /Lisbon|Place/,
+      );
     });
   }
 
