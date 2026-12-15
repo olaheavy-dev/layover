@@ -62,6 +62,21 @@ describe("SourceLabel", () => {
     expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
   });
 
+  it("in a touch row, centres the status on the 44 px source link", () => {
+    const label: Label = {
+      status: "cached",
+      source: "Wikidata",
+      source_url: "https://www.wikidata.org/",
+      date_kind: "downloaded" as const,
+      data_date: "2026-12-13",
+    };
+    const { container } = render(<SourceLabel label={label} now={NOW} touch />);
+    expect(screen.getByRole("link", { name: "Wikidata" })).toHaveClass("min-h-11", "items-center");
+    expect(container.firstElementChild).toHaveClass("items-center");
+    expect(container.firstElementChild).not.toHaveClass("items-start");
+    expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
+  });
+
   it("shows a cached data_date given as a full timestamp the same as a plain date", () => {
     // Working: both forms name 18 Nov 2026 (UTC); the time of day is dropped.
     const plain: Label = {

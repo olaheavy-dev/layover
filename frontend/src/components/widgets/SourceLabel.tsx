@@ -98,7 +98,12 @@ export function SourceLabel({
   // The source name links to the provider's page when the label has an http(s) address.
   const href = httpUrl(label.source_url);
   return (
-    <span className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs">
+    // The dot sits on the status's first line (items-start inside). In a touch row the source link is
+    // a 44 px box with its words in the middle, so the status is centred on it too: from the top, it
+    // would sit 14 px above the source name.
+    <span
+      className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${touch ? "items-center" : "items-start"}`}
+    >
       <span className={`inline-flex items-start gap-1 ${colour}`}>
         {icon}
         <span>{text}</span>
