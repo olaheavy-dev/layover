@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 
 import { ComparisonStrip } from "@/components/howItWorks/ComparisonStrip";
 import { PromisePills } from "@/components/howItWorks/PromisePills";
@@ -33,7 +34,12 @@ const DOT = (
 
 // An unreadable sample is not an error page: the figures say "Not known" and the rest of the page
 // stays (decision 0011, rule 4; plan Review Focus 1).
+//
+// `connection()` comes first and outside the `try`: it makes the page a request-time page. Without
+// it, a failed read at build time would be caught here and the "Not known" page would be baked in
+// for every visitor. Docs: https://nextjs.org/docs/app/api-reference/functions/connection
 async function readSample(): Promise<Trip | null> {
+  await connection();
   try {
     return await getSampleTrip();
   } catch {

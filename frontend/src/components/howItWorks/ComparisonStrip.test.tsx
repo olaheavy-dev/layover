@@ -47,7 +47,7 @@ describe("ComparisonStrip", () => {
 
   it("a place with no known costs shows Not known, never a figure", async () => {
     const trip = await getSampleTrip();
-    const cards = trip.comparison!.cards.map((card) => ({ ...card, known_costs: null }));
+    const cards = (trip.comparison?.cards ?? []).map((card) => ({ ...card, known_costs: null }));
     strip({ ...trip, comparison: { ...trip.comparison!, cards } });
     expect(screen.queryByText(/£/)).not.toBeInTheDocument();
     expect(screen.getAllByText("Not known").length).toBeGreaterThanOrEqual(3);

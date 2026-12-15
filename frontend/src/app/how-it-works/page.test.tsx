@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { connection } from "next/server";
 
 import { getSampleTrip } from "@/lib/samples";
 import { expectNoEmDash } from "@/test/copy";
@@ -9,6 +10,11 @@ import HowItWorks from "./page";
 vi.mock("@/lib/samples", async (original) => ({
   ...(await original<object>()),
   getSampleTrip: vi.fn((await original<typeof import("@/lib/samples")>()).getSampleTrip),
+}));
+// `connection()` needs a real request; the test only checks that the page asks for one.
+vi.mock("next/server", async (original) => ({
+  ...(await original<object>()),
+  connection: vi.fn(async () => {}),
 }));
 // maplibre-gl draws with WebGL, which jsdom does not have: the map's own tests are TripMap.test.tsx.
 vi.mock("@/components/map/TripMap", () => ({
@@ -93,6 +99,18 @@ describe("/how-it-works", () => {
     expect(screen.getAllByText("Not known").length).toBeGreaterThanOrEqual(3);
     expect(container.textContent).not.toMatch(/£[1-9]|\d°C/);
     expect(screen.getByText(/No evaluation results yet/)).toBeInTheDocument();
+  });
+
+  it("is read at request time, before the sample, and not baked in at build", async () => {
+    // A failed read is caught (the page then shows Not known), so the request-time mark must come
+    // first, or a failed read during `next build` would be kept for every visitor.
+    vi.mocked(connection).mockClear();
+    vi.mocked(getSampleTrip).mockClear();
+    await open();
+    expect(connection).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(connection).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(getSampleTrip).mock.invocationCallOrder[0]!,
+    );
   });
 
   it("has no link to Layover's GitHub", async () => {
