@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -21,9 +21,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contract.intent import Departure
+from app.contract.trip import Pin
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.web_results import upgrade_stored_widget
-from app.trips.models import Trip, TripBrief, TripMessage
+from app.trips.models import Trip, TripBrief, TripMessage, TripPin
+from app.trips.stored_widgets import read_stored_widget
 
 Role = Literal["traveller", "layover"]
 
@@ -44,6 +46,23 @@ class StoredTrip:
     messages: list[StoredMessage]
     brief: BriefSummary | None
     departure: Departure | None
+    pinned: list[Pin] = field(default_factory=list)
+
+
+class Unpinnable(Exception):
+    """The widget exists but is not a side answer that can be pinned. Carries its kind only."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__(kind)
+        self.kind = kind
+
+
+# Kinds that never go to the trip's place: web results stay in the chat (decision 0011, 0017), a
+# card that failed to load has nothing to show, and the rest are the chat's own questions and the
+# trip's own sections rather than facts about the place.
+UNPINNABLE_KINDS = frozenset(
+    {"web_results", "unloadable", "choices", "brief_summary", "booking_approval"}
+)
 
 
 def new_trip_id() -> str:
@@ -219,6 +238,7 @@ async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:
     stored = await session.get(TripBrief, trip_id)
     brief = BriefSummary.model_validate(stored.brief) if stored else None
     departure = Departure.model_validate(stored.departure) if stored and stored.departure else None
+    pins = await _pins(session, trip_id)
     return StoredTrip(
         id=trip_id,
         messages=[
@@ -234,7 +254,57 @@ async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:
         ],
         brief=brief,
         departure=departure,
+        pinned=pins,
     )
+
+
+async def _pins(session: AsyncSession, trip_id: str) -> list[Pin]:
+    rows = (
+        await session.scalars(
+            select(TripPin)
+            .where(TripPin.trip_id == trip_id)
+            .order_by(TripPin.pinned_at, TripPin.message_seq, TripPin.widget_index)
+        )
+    ).all()
+    return [
+        Pin(
+            message_seq=r.message_seq,
+            widget_index=r.widget_index,
+            kind=r.kind,
+            pinned_at=r.pinned_at,
+        )
+        for r in rows
+    ]
+
+
+async def pin_widget(
+    session: AsyncSession, trip_id: str, message_seq: int, widget_index: int
+) -> list[Pin]:
+    """Pin the stored widget at (`message_seq`, `widget_index`) and return the trip's pins.
+
+    It points at the stored widget and never copies it. Pinning the same widget again changes
+    nothing. Raises LookupError for an unknown trip, message or widget (the caller must not say
+    which), and `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, or
+    a card in the `error` state. The caller commits."""
+    await _lock_trip(session, trip_id)
+    stored = await session.scalar(
+        select(TripMessage.widgets).where(
+            TripMessage.trip_id == trip_id, TripMessage.seq == message_seq
+        )
+    )
+    if stored is None or not 0 <= widget_index < len(stored):
+        raise LookupError("unknown widget")
+    widget = read_stored_widget(stored[widget_index])
+    if widget.kind in UNPINNABLE_KINDS or widget.state == "error":
+        raise Unpinnable(widget.kind)
+    await session.execute(
+        insert(TripPin)
+        .values(
+            trip_id=trip_id, message_seq=message_seq, widget_index=widget_index, kind=widget.kind
+        )
+        .on_conflict_do_nothing(index_elements=["trip_id", "message_seq", "widget_index"])
+    )
+    return await _pins(session, trip_id)
 
 
 async def save_brief(

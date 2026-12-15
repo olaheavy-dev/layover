@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+import { PinsProvider } from "@/components/chat/pins";
 import { ChatColumn } from "@/components/layout/ChatColumn";
 import type { ChatMessage } from "@/lib/chat/client";
 import { fakeFetch, sampleRun, withTripCreated } from "@/lib/chat/testing";
@@ -464,5 +465,107 @@ describe("the connected chat", () => {
       const alert = await within(log()).findByRole("alert");
       expect(alert).toHaveTextContent("Unavailable");
     });
+  });
+});
+
+describe("Add to trip in the chat", () => {
+  const daylight = JSON.parse(
+    readFileSync(
+      path.resolve(process.cwd(), "..", "schemas", "samples", "widgets", "daylight", "filled.json"),
+      "utf8",
+    ),
+  ) as { kind: string };
+  // A reply as the backend streams it: its saved position first (when it has one), then the card.
+  const factRun = (seq: number | null, run = "r1") =>
+    [
+      { type: "RUN_STARTED", threadId: TRIP, runId: run },
+      ...(seq === null
+        ? []
+        : [{ type: "CUSTOM", name: "reply_saved", value: { messageSeq: seq } }]),
+      { type: "ACTIVITY_SNAPSHOT", messageId: "m1", activityType: "daylight", content: daylight },
+      { type: "RUN_FINISHED", threadId: TRIP, runId: run },
+    ] as never as ReturnType<typeof sampleRun>;
+  const pinAt = (seq: number) => ({
+    message_seq: seq,
+    widget_index: 0,
+    kind: "daylight",
+    pinned_at: "2026-12-15T09:00:00Z",
+  });
+
+  function renderPinning(
+    replies: Parameters<typeof fakeFetch>[0],
+    send = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async (_url, init) =>
+        new Response(JSON.stringify([pinAt(JSON.parse(String(init?.body)).message_seq)]), {
+          status: 200,
+        }),
+    ),
+  ) {
+    const fake = fakeFetch(replies);
+    render(
+      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
+        <ChatColumn chat={{ tripId: TRIP, fetch: fake.fetch }} />
+      </PinsProvider>,
+    );
+    return send;
+  }
+
+  it("offers Add to trip on a live fact card, and pins the position the stream gave", async () => {
+    const send = renderPinning([{ events: factRun(2) }]);
+    await type("When does it get dark in Lisbon?");
+    const add = await screen.findByRole("button", { name: "Add to trip" });
+    await act(async () => {
+      fireEvent.click(add);
+    });
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({
+      message_seq: 2,
+      widget_index: 0,
+    });
+    expect(await screen.findByText("Already in your trip")).toBeInTheDocument();
+  });
+
+  it("puts the button inside the card, above its source footer", async () => {
+    renderPinning([{ events: factRun(2) }]);
+    await type("When does it get dark in Lisbon?");
+    const add = await screen.findByRole("button", { name: "Add to trip" });
+    const card = add.closest("[data-widget]")!;
+    const footer = card.querySelector("footer")!;
+    expect(add.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("offers nothing when the stream sends no saved position (fail closed)", async () => {
+    renderPinning([{ events: factRun(null) }]);
+    await type("When does it get dark in Lisbon?");
+    await within(log()).findByText("Daylight");
+    expect(screen.queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
+  });
+
+  it("each reply keeps the position its own run streamed, whatever is saved elsewhere", async () => {
+    // A second tab can save newer replies (positions 4 and 5 here) between these two runs; the
+    // chat never reads the trip again, so the second run's position is the one it streamed.
+    const send = renderPinning([{ events: factRun(2) }, { events: factRun(6, "r2") }]);
+    await type("When does it get dark in Lisbon?");
+    await within(log()).findByText("Daylight");
+    await type("And again?");
+    const [first] = await screen.findAllByRole("button", { name: "Add to trip" });
+    await act(async () => {
+      fireEvent.click(first!);
+    });
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({
+      message_seq: 2,
+      widget_index: 0,
+    });
+  });
+
+  it("never offers it on web results, even on a working trip (WIDGET-15)", async () => {
+    const events = [
+      ...sampleRun("web-results").slice(0, 1),
+      { type: "CUSTOM", name: "reply_saved", value: { messageSeq: 2 } },
+      ...sampleRun("web-results").slice(1),
+    ] as ReturnType<typeof sampleRun>;
+    renderPinning([{ events }]);
+    await type("Can I take a pushchair on Lisbon trams?");
+    expect(await within(log()).findByText(/From a web search/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add to trip/i })).not.toBeInTheDocument();
   });
 });

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 // In the chat, some send the traveller's answer (components/chat/actions.tsx); the rest are not
 // wired to the backend yet.
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2 disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
+  "aria-disabled:cursor-default aria-disabled:opacity-60 inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2 disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
 const VARIANTS = {
   primary:
@@ -20,6 +20,7 @@ export function ActionButton({
   icon,
   onClick,
   disabled = false,
+  busy = false,
   iconOnlyOnPhone = false,
   children,
 }: {
@@ -28,6 +29,9 @@ export function ActionButton({
   icon?: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
+  // Working: the button looks dimmed and ignores presses but stays a button the keyboard is on
+  // (`aria-disabled`, not `disabled`), so focus is not lost while it works.
+  busy?: boolean;
   // Below `sm` only the icon shows, in a 44 px square; the words stay as the accessible name.
   iconOnlyOnPhone?: boolean;
   children: ReactNode;
@@ -37,7 +41,8 @@ export function ActionButton({
       type="button"
       className={`${BASE} ${iconOnlyOnPhone ? `min-w-11 ${VARIANTS[variant].replace("px-5", "px-0 sm:px-5")}` : VARIANTS[variant]}`}
       aria-label={label}
-      onClick={onClick}
+      onClick={busy ? undefined : onClick}
+      aria-disabled={busy || undefined}
       disabled={disabled}
     >
       {icon}

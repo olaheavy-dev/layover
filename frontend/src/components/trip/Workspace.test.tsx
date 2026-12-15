@@ -364,3 +364,95 @@ describe("Workspace: the map follows the panel", () => {
     expect(framed()).toBe("Sample Hotel Alfama");
   });
 });
+
+describe("Workspace: Add to trip", () => {
+  const TRIP_ID = "AbCdEfGhIjKlMnOpQrStUv";
+  const daylight = {
+    kind: "daylight",
+    state: "filled",
+    place: "Lisbon",
+    day: "2027-05-15",
+    dates_set: false,
+    sunrise: "06:20:00",
+    sunset: "20:40:00",
+    day_length_minutes: 860,
+    sources: [{ status: "live", source: "sunrise-sunset.org" }],
+  } as never;
+
+  function renderPinned(
+    place: string | undefined,
+    pinned = [{ message_seq: 2, widget_index: 0, widget: daylight }],
+  ) {
+    render(
+      <Workspace
+        name="Lisbon, May"
+        sample={false}
+        mapTrip={trip}
+        readyCount={0}
+        place={place}
+        initialView="chat"
+        initialPinned={pinned}
+        chat={{
+          tripId: TRIP_ID,
+          initialMessages: [
+            {
+              id: "saved-2",
+              role: "layover",
+              seq: 2,
+              parts: [{ type: "widget", id: "saved-2-0", widget: daylight }],
+            },
+          ],
+        }}
+      />,
+    );
+  }
+
+  it("with no place chosen, the chat offers nothing", () => {
+    renderPinned(undefined);
+    expect(screen.queryByText("Already in your trip")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View" })).not.toBeInTheDocument();
+  });
+
+  it("View on a phone opens the Trip tab and focuses the pinned card", () => {
+    stubWide(false);
+    renderPinned("Lisbon");
+    expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("pinned-2-0")).toHaveFocus();
+  });
+
+  it("View on a wide screen focuses the pinned card in the panel, opening the panel if hidden", () => {
+    stubWide(true);
+    renderPinned("Lisbon");
+    fireEvent.click(screen.getByRole("button", { name: "Hide trip details" }));
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(screen.getByRole("button", { name: "Hide trip details" })).toBeInTheDocument();
+    expect(document.getElementById("pinned-2-0")).toHaveFocus();
+  });
+
+  it("a card added from the chat shows in the panel at once, and View focuses it", async () => {
+    stubWide(true);
+    const pin = {
+      message_seq: 2,
+      widget_index: 0,
+      kind: "daylight",
+      pinned_at: "2026-12-15T09:00:00Z",
+    };
+    const send = vi.fn(async () => new Response(JSON.stringify([pin]), { status: 200 }));
+    vi.stubGlobal("fetch", send);
+    renderPinned("Lisbon", []);
+    const panel = screen.getByRole("region", { name: "Your trip" });
+    expect(
+      within(panel).queryByRole("heading", { name: "Added from the chat" }),
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
+    });
+    expect(send).toHaveBeenCalledWith(`/api/v1/trips/${TRIP_ID}/pinned`, expect.anything());
+    expect(within(panel).getByRole("heading", { name: "Added from the chat" })).toBeInTheDocument();
+    expect(document.getElementById("pinned-2-0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(document.getElementById("pinned-2-0")).toHaveFocus();
+  });
+});

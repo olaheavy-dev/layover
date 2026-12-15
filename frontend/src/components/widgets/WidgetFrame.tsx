@@ -3,6 +3,7 @@ import { CircleAlert } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { ErrorText } from "./announce";
+import { CardSlotOutlet } from "./CardSlot";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 
@@ -96,6 +97,7 @@ export function WidgetFrame({
       </h3>
       {notice}
       {body}
+      <CardSlotOutlet />
       {sources.length > 0 || footerNote || noSource ? (
         <footer className="border-border-primary flex flex-col gap-1 border-t pt-2">
           {sources.length > 0 || noSource ? (

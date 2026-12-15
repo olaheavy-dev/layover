@@ -148,6 +148,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       ],
       brief: brief as never,
       departure: null,
+      pinned: [],
     });
     await open(ID);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -157,6 +158,43 @@ describe("/trip/{trip_id} for a working trip", () => {
     expect(within(log).getByText("Is that right?")).toBeInTheDocument();
     expect(within(log).getByRole("button", { name: "Confirm brief" })).toBeEnabled();
     expect(screen.queryByText("Sample trip")).not.toBeInTheDocument();
+  });
+
+  it("shows a pinned card in the panel, and offers nothing in the chat while no place is chosen", async () => {
+    const { sampleOf } = await import("@/components/widgets/testing");
+    const daylight = await sampleOf("daylight", "filled");
+    vi.mocked(getWorkingTrip).mockResolvedValue({
+      id: ID,
+      messages: [
+        {
+          seq: 1,
+          role: "traveller",
+          text: "Daylight and the weather?",
+          widgets: [],
+          created_at: "2026-11-30T09:00:00Z",
+        },
+        {
+          seq: 2,
+          role: "layover",
+          text: "Here you go.",
+          widgets: [daylight, daylight],
+          created_at: "2026-11-30T09:00:01Z",
+        },
+      ],
+      brief: null,
+      departure: null,
+      pinned: [
+        { message_seq: 2, widget_index: 0, kind: "daylight", pinned_at: "2026-12-15T09:00:00Z" },
+      ],
+    });
+    await open(ID);
+    const log = screen.getByRole("log", { name: "Conversation with Layover" });
+    // A working trip has no chosen place yet (#369): the chat offers nothing, whatever is pinned.
+    expect(within(log).queryByText("Already in your trip")).not.toBeInTheDocument();
+    expect(within(log).queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "Your trip" });
+    expect(within(panel).getByRole("heading", { name: "Added from the chat" })).toBeInTheDocument();
+    expect(panel.querySelectorAll("[data-pinned-cards] [data-widget]")).toHaveLength(1);
   });
 
   it("shows an unloadable widget from the API with the owner's line, and the rest of the reply", async () => {
@@ -180,6 +218,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       ],
       brief: null,
       departure: null,
+      pinned: [],
     });
     await open(ID);
     const log = screen.getByRole("log", { name: "Conversation with Layover" });
@@ -198,6 +237,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       messages: [],
       brief: brief as never,
       departure: null,
+      pinned: [],
     });
     await open(ID);
     const canvas = screen.getByRole("region", { name: "Your trip" });
@@ -219,6 +259,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       messages: [],
       brief: null,
       departure: null,
+      pinned: [],
     });
     await open(ID);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A new trip");

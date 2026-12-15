@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.contract.trip import ShareSettings, Trip
+from app.contract.trip import Pin, ShareSettings, Trip
 from app.contract.widgets import FareCard
 
 
@@ -29,3 +29,23 @@ def test_days_are_itinerary_days() -> None:
     )
     with pytest.raises(ValidationError):
         Trip(trip_id="t1", is_sample=True, name="Bad", share=ShareSettings(), days=[card])
+
+
+def test_a_pin_points_at_a_stored_widget_and_copies_nothing() -> None:
+    pin = Pin(message_seq=2, widget_index=0, kind="daylight", pinned_at="2026-12-15T09:00:00Z")
+    assert set(Pin.model_fields) == {"message_seq", "widget_index", "kind", "pinned_at"}
+    trip = Trip(trip_id="t1", is_sample=False, name="A trip", share=ShareSettings(), pinned=[pin])
+    assert trip.pinned == [pin]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"message_seq": 0, "widget_index": 0},
+        {"message_seq": 1, "widget_index": -1},
+        {"message_seq": 1, "widget_index": 0, "widget": {"kind": "daylight"}},
+    ],
+)
+def test_a_pin_refuses_a_bad_position_or_a_copy(fields: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Pin(kind="daylight", pinned_at="2026-12-15T09:00:00Z", **fields)

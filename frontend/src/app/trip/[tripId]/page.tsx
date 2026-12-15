@@ -9,7 +9,7 @@ import { Workspace } from "@/components/trip/Workspace";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { workingTripId } from "@/lib/links";
 import { getSampleTrip, SAMPLE_TODAY, SAMPLE_TRIP_ID } from "@/lib/samples";
-import { toChatMessages, tripNameOf } from "@/lib/trips";
+import { pinnedCardsOf, toChatMessages, tripNameOf } from "@/lib/trips";
 import { getWorkingTrip } from "@/lib/workingTrip";
 
 // One API call per request, shared by the title and the page.
@@ -53,6 +53,7 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
       readyCount={0}
       initialView="chat"
       initialBrief={trip.brief}
+      initialPinned={pinnedCardsOf(trip)}
       chat={{ tripId: trip.id, initialMessages: toChatMessages(trip.messages) }}
     />
   );

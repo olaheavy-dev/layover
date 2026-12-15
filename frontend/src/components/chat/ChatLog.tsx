@@ -3,6 +3,8 @@
 import { RefreshCw, WifiOff } from "lucide-react";
 
 import { AnnounceErrors } from "@/components/widgets/announce";
+import { AddToTrip } from "@/components/widgets/AddToTrip";
+import { CardSlot } from "@/components/widgets/CardSlot";
 import { Widget } from "@/components/widgets/Widget";
 import { ActionButton } from "@/components/widgets/WidgetParts";
 import type { ChatFailure, ChatMessage, ChatStatus } from "@/lib/chat/client";
@@ -54,6 +56,7 @@ export function ChatLog({
         <AnnounceErrors live={message.live === true}>
           {/* The newest reply is still being written while Layover is busy: no trace row yet. */}
           <LayoverMessage
+            seq={message.seq}
             parts={message.parts}
             finished={!(busy && index === messages.length - 1)}
           />
@@ -100,12 +103,17 @@ function TravellerMessage({ text, unsent }: { text: string; unsent?: boolean }) 
 }
 
 function LayoverMessage({
+  seq,
   parts,
   finished,
 }: {
+  seq?: number;
   parts: Extract<ChatMessage, { role: "layover" }>["parts"];
   finished: boolean;
 }) {
+  // A widget's index in the saved message counts the widgets only, in the order they arrived.
+  const indexOf = (id: string) =>
+    parts.filter((part) => part.type === "widget").findIndex((part) => part.id === id);
   const sources = finished
     ? traceSources(parts.flatMap((part) => (part.type === "widget" ? [part.widget] : [])))
     : [];
@@ -127,7 +135,21 @@ function LayoverMessage({
             </p>
           </div>
         ) : (
-          <Widget key={part.id} widget={part.widget} />
+          // A side answer on a working trip with a chosen place can be added to it: the button
+          // sits inside the card, above its source footer (a reply still being written has no
+          // position yet, so no button).
+          <CardSlot
+            key={part.id}
+            value={
+              <AddToTrip
+                seq={finished ? seq : undefined}
+                index={indexOf(part.id)}
+                widget={part.widget}
+              />
+            }
+          >
+            <Widget widget={part.widget} />
+          </CardSlot>
         ),
       )}
     </div>

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { tripIsMissing, toChatMessages, tripNameOf } from "./trips";
+import { pinnedCardsOf, pinWidget, tripIsMissing, toChatMessages, tripNameOf } from "./trips";
 
 const ID = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -65,12 +65,18 @@ describe("toChatMessages", () => {
       {
         id: "saved-2",
         role: "layover",
+        seq: 2,
         parts: [
           { type: "text", id: "saved-2-text", text: "Here it is" },
           { type: "widget", id: "saved-2-0", widget },
         ],
       },
-      { id: "saved-3", role: "layover", parts: [{ type: "widget", id: "saved-3-0", widget }] },
+      {
+        id: "saved-3",
+        role: "layover",
+        seq: 3,
+        parts: [{ type: "widget", id: "saved-3-0", widget }],
+      },
     ]);
   });
 });
@@ -107,6 +113,7 @@ describe("tripNameOf", () => {
         id: "x",
         brief: brief("Saved") as never,
         departure: null,
+        pinned: [],
         messages: [at(1, [brief("Shown")])],
       }),
     ).toBe("Saved");
@@ -118,12 +125,81 @@ describe("tripNameOf", () => {
         id: "x",
         brief: null,
         departure: null,
+        pinned: [],
         messages: [at(1, [brief("Older")]), at(2, [brief("Newer")])],
       }),
     ).toBe("Newer");
   });
 
   it("is 'A new trip' with no brief at all", () => {
-    expect(tripNameOf({ id: "x", brief: null, departure: null, messages: [] })).toBe("A new trip");
+    expect(tripNameOf({ id: "x", brief: null, departure: null, pinned: [], messages: [] })).toBe(
+      "A new trip",
+    );
+  });
+});
+
+describe("pinnedCardsOf", () => {
+  const daylight = { kind: "daylight", state: "filled", sources: [] };
+  const message = (seq: number, widgets: unknown[]) => ({
+    seq,
+    role: "layover" as const,
+    text: "",
+    widgets: widgets as never,
+    created_at: "2026-12-15T09:00:00Z",
+  });
+  const pin = (message_seq: number, widget_index: number) => ({
+    message_seq,
+    widget_index,
+    kind: "daylight",
+    pinned_at: "2026-12-15T09:00:00Z",
+  });
+
+  it("finds each pin's widget in its message, in the order pinned", () => {
+    const cards = pinnedCardsOf({
+      messages: [message(2, [{ kind: "money" }, daylight]), message(4, [daylight])],
+      pinned: [pin(4, 0), pin(2, 1)],
+    });
+    expect(cards.map((c) => [c.message_seq, c.widget_index])).toEqual([
+      [4, 0],
+      [2, 1],
+    ]);
+    expect(cards[1]?.widget).toBe(daylight);
+  });
+
+  it("leaves out a pin whose widget is gone or no longer loads", () => {
+    const cards = pinnedCardsOf({
+      messages: [message(2, [{ kind: "unloadable", state: "error" }])],
+      pinned: [pin(2, 0), pin(2, 5), pin(9, 0)],
+    });
+    expect(cards).toEqual([]);
+  });
+});
+
+describe("pinWidget", () => {
+  const reply = (status: number, body: unknown) =>
+    vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () => new Response(JSON.stringify(body), { status }),
+    );
+
+  it("posts the position to the trip's pinned route and returns the list", async () => {
+    const send = reply(200, [{ message_seq: 2, widget_index: 0 }]);
+    const pins = await pinWidget(ID, { message_seq: 2, widget_index: 0 }, send);
+    expect(pins).toEqual([{ message_seq: 2, widget_index: 0 }]);
+    expect(send.mock.calls[0]?.[0]).toBe(`/api/v1/trips/${ID}/pinned`);
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({
+      message_seq: 2,
+      widget_index: 0,
+    });
+  });
+
+  it.each([404, 409, 422, 500])("is null for a %s", async (status) => {
+    expect(await pinWidget(ID, { message_seq: 2, widget_index: 0 }, reply(status, {}))).toBeNull();
+  });
+
+  it("is null when the network fails", async () => {
+    const failing = vi.fn(async () => {
+      throw new TypeError("network");
+    });
+    expect(await pinWidget(ID, { message_seq: 2, widget_index: 0 }, failing)).toBeNull();
   });
 });

@@ -304,7 +304,7 @@ async def test_new_trip_message_streams_the_workflow_and_saves_the_trip(
     assert events[-1].type == "RUN_FINISHED"
     assert (events[-1].thread_id, events[-1].run_id) == (trip_id, "run-1")
     assert [e.name for e in events if e.type == "SUBAGENT_STARTED"] == ["classify", "brief"]
-    [created] = [e for e in events if e.type == "CUSTOM"]
+    [created] = [e for e in events if e.type == "CUSTOM" and e.name == "trip_created"]
     assert created.value.trip_id == trip_id
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert [(m["role"], m["seq"]) for m in trip["messages"]] == [("traveller", 1), ("layover", 2)]
@@ -392,13 +392,16 @@ async def test_no_transaction_is_open_while_streaming(
     before_reply = [
         count
         for kind, count in seen
-        if not kind.startswith("TEXT_MESSAGE") and kind not in ("RUN_FINISHED", "RUN_STARTED")
+        if not kind.startswith("TEXT_MESSAGE")
+        and kind not in ("RUN_FINISHED", "RUN_STARTED", "CUSTOM")
     ]
     assert before_reply
     assert set(before_reply) == {1}
     text_events = [count for kind, count in seen if kind.startswith("TEXT_MESSAGE")]
     assert text_events
     assert set(text_events) == {2}
+    # `reply_saved` is sent once the reply is saved, so the trip already holds both messages.
+    assert {count for kind, count in seen if kind == "CUSTOM"} == {2}
 
 
 async def test_a_message_with_a_nul_character_is_a_422_problem(

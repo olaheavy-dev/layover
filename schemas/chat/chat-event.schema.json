@@ -2773,6 +2773,48 @@
       "title": "PublicHolidays",
       "type": "object"
     },
+    "ReplySaved": {
+      "additionalProperties": false,
+      "description": "AG-UI's `CUSTOM` event, used for one thing: the reply that follows is the one saved at\n`messageSeq` in the trip (a pin points at that position). It is sent only when the streamed\nreply is the saved one: a fresh reply that was kept, or a replay of the reply kept earlier\n(which carries its original position). A reply that was not kept sends none.",
+      "properties": {
+        "name": {
+          "const": "reply_saved",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "CUSTOM",
+          "default": "CUSTOM",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ReplySavedValue"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "value"
+      ],
+      "title": "ReplySaved",
+      "type": "object"
+    },
+    "ReplySavedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "messageSeq": {
+          "minimum": 1,
+          "title": "Messageseq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "messageSeq"
+      ],
+      "title": "ReplySavedValue",
+      "type": "object"
+    },
     "RunError": {
       "additionalProperties": false,
       "properties": {
@@ -3703,7 +3745,23 @@
   "discriminator": {
     "mapping": {
       "ACTIVITY_SNAPSHOT": "#/$defs/ActivitySnapshot",
-      "CUSTOM": "#/$defs/TripCreated",
+      "CUSTOM": {
+        "discriminator": {
+          "mapping": {
+            "reply_saved": "#/$defs/ReplySaved",
+            "trip_created": "#/$defs/TripCreated"
+          },
+          "propertyName": "name"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/TripCreated"
+          },
+          {
+            "$ref": "#/$defs/ReplySaved"
+          }
+        ]
+      },
       "RUN_ERROR": "#/$defs/RunError",
       "RUN_FINISHED": "#/$defs/RunFinished",
       "RUN_STARTED": "#/$defs/RunStarted",
@@ -3744,7 +3802,21 @@
       "$ref": "#/$defs/SubagentFinished"
     },
     {
-      "$ref": "#/$defs/TripCreated"
+      "discriminator": {
+        "mapping": {
+          "reply_saved": "#/$defs/ReplySaved",
+          "trip_created": "#/$defs/TripCreated"
+        },
+        "propertyName": "name"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TripCreated"
+        },
+        {
+          "$ref": "#/$defs/ReplySaved"
+        }
+      ]
     }
   ]
 }

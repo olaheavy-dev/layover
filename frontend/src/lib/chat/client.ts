@@ -31,7 +31,9 @@ export type ChatMessage =
   | { id: string; role: "traveller"; text: string; unsent?: boolean }
   // `live` is set only on a reply that arrived in the chat stream. A saved reply has none, so its
   // error cards are not announced when a trip opens (#290).
-  | { id: string; role: "layover"; parts: ChatPart[]; live?: true };
+  // `seq` is the reply's position in the saved trip (what a pin points at): set on a saved reply,
+  // and on a live one from the stream's `reply_saved` event. Unset means no "Add to trip".
+  | { id: string; role: "layover"; parts: ChatPart[]; live?: true; seq?: number };
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
@@ -176,6 +178,20 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
       const value = e.value as { tripId?: unknown } | undefined;
       if (e.name === "trip_created" && state.tripId === null && isTripId(value?.tripId)) {
         return { ...state, tripId: value.tripId };
+      }
+      // The reply that follows is the saved one at this position (a pin points at it). A position
+      // that is not a whole number from 1 is ignored: the reply then has none, and no button.
+      if (e.name === "reply_saved") {
+        const seq = (e.value as { messageSeq?: unknown } | undefined)?.messageSeq;
+        if (typeof seq !== "number" || !Number.isInteger(seq) || seq < 1) return state;
+        const next = withReply(state, (parts) => parts);
+        const last = next.messages.length - 1;
+        return {
+          ...next,
+          messages: next.messages.map((m, i) =>
+            i === last && m.role === "layover" ? { ...m, seq } : m,
+          ),
+        };
       }
       return state;
     }

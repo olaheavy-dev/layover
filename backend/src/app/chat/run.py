@@ -41,6 +41,8 @@ from app.brief.state import BriefState
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
+    ReplySaved,
+    ReplySavedValue,
     RunError,
     RunFinished,
     RunStarted,
@@ -173,6 +175,8 @@ async def run_chat(
                 yield RunFinished(thread_id=thread_id, run_id=run_id)
                 return
             if saved is not None:
+                # The replayed reply is the one kept earlier: it carries its original position.
+                yield ReplySaved(name="reply_saved", value=ReplySavedValue(message_seq=saved.seq))
                 for event in reply_events(
                     f"{run_id}-reply", saved.text, read_widgets(saved.widgets)
                 ):
@@ -228,6 +232,7 @@ async def run_chat(
         if reply is None:
             raise RuntimeError("the graph gave no reply")
 
+        kept_seq: int | None = None
         if trip_id is not None or created:
             async with sessions() as session:
                 saved_now = await append_reply(
@@ -253,7 +258,15 @@ async def run_chat(
                         )
                     else:
                         await delete_brief(session, thread_id)
+                # The streamed reply is the saved one only when this run saved it. If another
+                # request saved a reply for this message first, the streamed reply is a different
+                # one, and no position is sent (the website then offers no "Add to trip").
+                if saved_now:
+                    kept = await reply_to(session, thread_id, message.id)
+                    kept_seq = kept.seq if kept is not None else None
                 await session.commit()
+        if kept_seq is not None:
+            yield ReplySaved(name="reply_saved", value=ReplySavedValue(message_seq=kept_seq))
         for event in reply_events(f"{run_id}-{uuid.uuid4().hex[:8]}", reply.text, reply.widgets):
             yield event
         yield RunFinished(thread_id=thread_id, run_id=run_id)

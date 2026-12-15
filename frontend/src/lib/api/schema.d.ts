@@ -155,6 +155,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{trip_id}/pinned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin
+         * @description Pins a stored widget to the trip's place and returns the trip's pinned list. Pinning the same widget again returns the same list. Only the holder of the working trip's ID may pin; the sample trip and share IDs are never accepted.
+         */
+        post: operations["pin_v1_trips__trip_id__pinned_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/places": {
         parameters: {
             query?: never;
@@ -993,6 +1013,35 @@ export interface components {
             /** Instead */
             instead?: string | null;
         };
+        /**
+         * Pin
+         * @description A side answer pinned to the trip's place. It points at a stored widget (the message's
+         *     position and the widget's index in it) and never copies it, so the card keeps its own source
+         *     label and age. `kind` is the widget's kind when it was pinned.
+         */
+        Pin: {
+            /** Message Seq */
+            message_seq: number;
+            /** Widget Index */
+            widget_index: number;
+            /** Kind */
+            kind: string;
+            /**
+             * Pinned At
+             * Format: date-time
+             */
+            pinned_at: string;
+        };
+        /**
+         * PinRequest
+         * @description Which stored widget to pin: the reply's position in the trip and the widget's index in it.
+         */
+        PinRequest: {
+            /** Message Seq */
+            message_seq: number;
+            /** Widget Index */
+            widget_index: number;
+        };
         /** PlaceCard */
         PlaceCard: {
             /** Place */
@@ -1362,7 +1411,7 @@ export interface components {
              * Pinned
              * @default []
              */
-            pinned: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["Unloadable"])[];
+            pinned: components["schemas"]["Pin"][];
             share: components["schemas"]["ShareSettings"];
         };
         /** Unloadable */
@@ -1481,6 +1530,8 @@ export interface components {
             messages: components["schemas"]["WorkingMessage"][];
             brief: components["schemas"]["BriefSummary"] | null;
             departure: components["schemas"]["Departure"] | null;
+            /** Pinned */
+            pinned: components["schemas"]["Pin"][];
         };
     };
     responses: never;
@@ -1759,6 +1810,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    pin_v1_trips__trip_id__pinned_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pin"][];
+                };
+            };
+            /** @description No such trip, message or widget (the answer never says which). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That card cannot be pinned: web results, choices, a brief, a booking or a card that failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The trip ID is not a working trip ID, or the body is bad. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

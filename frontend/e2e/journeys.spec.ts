@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { FULL_BRIEF, LONDON_BRIEF, NOT_TRAVEL, WEB_QUESTION, newTrip } from "./chat";
@@ -382,5 +385,53 @@ test.describe("the chat", () => {
     expect(new URL(page.url()).pathname).toBe(`/trip/${tripId}`);
     await expect(log.getByText(FULL_BRIEF)).toHaveCount(1);
     await expect(log.getByText("I read that as:")).toHaveCount(1);
+  });
+
+  test("a working trip with no chosen place offers no Add to trip", async ({ page }) => {
+    // Owner, 15 Dec 2026: "Add to trip" shows only when the trip has a chosen place and the card is
+    // about it. A working trip has no chosen place yet (#369), so a fact card in the chat has no
+    // button. The scripted backend has no reply that holds a fact card, so the page is a real trip
+    // and the follow-up's stream is answered here with a daylight card (the shared sample). The pin
+    // flow itself (button, helper line, View, focus) is in AddToTrip.test.tsx and Workspace.test.tsx
+    // with a chosen place, because no browser journey can give a working trip one yet.
+    const tripId = await newTrip(page);
+    const daylight = JSON.parse(
+      readFileSync(
+        path.resolve(
+          process.cwd(),
+          "..",
+          "schemas",
+          "samples",
+          "widgets",
+          "daylight",
+          "filled.json",
+        ),
+        "utf8",
+      ),
+    );
+    const events = [
+      { type: "RUN_STARTED", threadId: tripId, runId: "r1" },
+      { type: "ACTIVITY_SNAPSHOT", messageId: "m1", activityType: "daylight", content: daylight },
+      { type: "RUN_FINISHED", threadId: tripId, runId: "r1" },
+    ];
+    await page.route(`**/api/v1/trips/${tripId}/chat`, (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+        body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+      }),
+    );
+    let pinCalls = 0;
+    await page.route(`**/api/v1/trips/${tripId}/pinned`, (route) => {
+      pinCalls += 1;
+      return route.fulfill({ status: 409, json: { status: 409, title: "Conflict" } });
+    });
+    await page.getByLabel("Message to Layover").fill("When does it get dark in Lisbon?");
+    await page.getByRole("button", { name: "Send" }).click();
+    const log = conversation(page);
+    await expect(log.getByRole("heading", { name: "Daylight" })).toBeVisible();
+    await expect(log.getByRole("button", { name: "Add to trip" })).toHaveCount(0);
+    await expect(log.getByText("Already in your trip")).toHaveCount(0);
+    expect(pinCalls).toBe(0);
   });
 });
