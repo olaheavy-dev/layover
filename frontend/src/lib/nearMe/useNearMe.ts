@@ -17,6 +17,10 @@ export const GEOLOCATION_OPTIONS: PositionOptions = {
 // call, #297 review).
 export const GEOLOCATION_GUARD_MS = 30_000;
 
+// How long the page waits for the town list once it has the position, so a stalled connection never
+// leaves the chip locked (agent's call, Codex review of #384).
+export const LIST_GUARD_MS = 10_000;
+
 export type NearMeFailure =
   "denied" | "unavailable" | "list" | "timeout" | "none" | "abroad" | "unsupported";
 
@@ -91,7 +95,15 @@ export function useNearMe(): {
       }
       let file: TownsFile;
       try {
-        file = await townsFile;
+        let listGuard: ReturnType<typeof setTimeout> | undefined;
+        const deadline = new Promise<never>((_, reject) => {
+          listGuard = setTimeout(() => reject(new Error("town list timeout")), LIST_GUARD_MS);
+        });
+        try {
+          file = await Promise.race([townsFile, deadline]);
+        } finally {
+          clearTimeout(listGuard);
+        }
       } catch {
         return fail("list");
       }
