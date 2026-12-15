@@ -7,7 +7,8 @@ const BASE =
   "inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium focus-visible:outline-2 disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
 const VARIANTS = {
-  primary: "bg-bg-inverse text-text-inverse enabled:hover:opacity-90 rounded-full px-5",
+  primary:
+    "bg-bg-inverse text-text-inverse enabled:hover:opacity-90 disabled:bg-bg-tertiary disabled:text-text-secondary rounded-full px-5",
   secondary:
     "border-border-control text-text-primary enabled:hover:bg-bg-tertiary rounded-full border px-5",
   link: "text-text-link px-1 underline",
@@ -109,6 +110,11 @@ export const CHIP =
 // token --tint-surface-pill (docs/design/tokens.css).
 export const NOTICE_PILL =
   "bg-(--tint-surface-pill) text-text-primary border-border-primary inline-flex items-center gap-1.5 self-start rounded-full border px-3 py-1.5 text-sm font-medium";
+
+// An editable chip (a button): a 44 px pill with an outline strong enough to see (3:1, WCAG 1.4.11)
+// and its own hover tint, so it never matches the card it sits on.
+export const CHIP_BUTTON =
+  "bg-bg-tertiary text-text-primary border-border-control inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm enabled:hover:bg-(--tint-surface-chip) disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
 export function Skeleton({ className }: { className: string }) {
   return (

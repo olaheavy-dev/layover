@@ -40,6 +40,18 @@ describe("ActionButton look (3b)", () => {
     expect(button).toHaveClass("min-h-11", "rounded-full", "bg-bg-inverse", "text-text-inverse");
   });
 
+  it("a disabled primary pill looks neutral, not pressable", () => {
+    render(
+      <ActionButton variant="primary" disabled>
+        Confirm brief
+      </ActionButton>,
+    );
+    expect(screen.getByRole("button", { name: "Confirm brief" })).toHaveClass(
+      "disabled:bg-bg-tertiary",
+      "disabled:text-text-secondary",
+    );
+  });
+
   it("the secondary action is an outline pill at 44 px", () => {
     render(<ActionButton variant="secondary">Edit brief</ActionButton>);
     const button = screen.getByRole("button", { name: "Edit brief" });

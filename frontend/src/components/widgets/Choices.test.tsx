@@ -87,6 +87,18 @@ describe("Choices look (3b)", () => {
     expect(container.querySelector("section")).toHaveClass("rounded-card");
   });
 
+  it("each state has one border colour class, and the group's is strong in dark too", async () => {
+    render(<Choices widget={await sampleOf("choices", "filled")} />);
+    const buttons = screen.getAllByRole("button");
+    const group = buttons.find((b) => b.className.includes("shadow-sm")) as HTMLElement;
+    const plain = buttons.find((b) => !b.className.includes("shadow-sm")) as HTMLElement;
+    const base = (el: HTMLElement) =>
+      el.className.split(/\s+/).filter((c) => /^border-(border|text)-/.test(c));
+    expect(base(group)).toEqual(["border-text-secondary"]);
+    expect(group).toHaveClass("dark:border-text-primary");
+    expect(base(plain)).toEqual(["border-border-control"]);
+  });
+
   it("a list of single airports singles none out", async () => {
     // airports.py find_departure: several matched airports outside one group give airports only.
     const filled = await sampleOf("choices", "filled");

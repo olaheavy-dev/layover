@@ -13,11 +13,12 @@ import { WidgetFrame } from "./WidgetFrame";
 type ChoicesContract = components["schemas"]["Choices"];
 
 const OPTION =
-  "border-border-control bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-choice border px-3.5 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
+  "bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-choice border px-3.5 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 // A group option ("Any London airport", a `city_group` departure) has a stronger border and a lift.
 // It is marked by its kind, never by its place in the list: a list of single airports has no group,
 // and none of them is singled out.
-const GROUP = "border-text-secondary shadow-sm";
+const GROUP = "border-text-secondary dark:border-text-primary shadow-sm";
+const PLAIN = "border-border-control";
 
 // "Which one?": every option comes from cited data (an airport, or a group from a cited source),
 // never one typed by hand. In the chat, a pick is sent as the traveller's message (its label), and
@@ -61,7 +62,7 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
             <button
               key={option.value}
               type="button"
-              className={option.departure?.kind === "city_group" ? `${OPTION} ${GROUP}` : OPTION}
+              className={`${OPTION} ${option.departure?.kind === "city_group" ? GROUP : PLAIN}`}
               aria-pressed={pressed(option)}
               disabled={disabled}
               onClick={actions ? () => actions.send(option.label) : undefined}

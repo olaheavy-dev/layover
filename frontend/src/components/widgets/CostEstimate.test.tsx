@@ -155,7 +155,9 @@ describe("CostEstimate", () => {
       <CostEstimate widget={await sampleOf("cost_estimate", "error")} />,
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getAllByText("Unavailable")).toHaveLength(2);
+    // Both source labels, in the footer (the error body's own "Unavailable" heading is not one).
+    const footer = container.querySelector("footer") as HTMLElement;
+    expect(within(footer).getAllByText("Unavailable")).toHaveLength(2);
     expect(container.textContent).not.toMatch(/£\d/);
   });
 

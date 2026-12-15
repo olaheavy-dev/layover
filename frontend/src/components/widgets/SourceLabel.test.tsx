@@ -303,6 +303,20 @@ describe("SourceLabel", () => {
   });
 });
 
+describe("SourceLabel target size", () => {
+  it("a stacked label is a 24 px target, so two stacked links never overlap", () => {
+    const label: Label = {
+      status: "cached",
+      source: "OurAirports",
+      source_url: "https://ourairports.com/",
+      date_kind: "released" as const,
+      captured_at: "2026-11-15T09:00:00Z",
+    };
+    render(<SourceLabel label={label} now={NOW} />);
+    expect(screen.getByRole("link", { name: "OurAirports" })).toHaveClass("min-h-6");
+  });
+});
+
 describe("SourceLabel touch", () => {
   const label: Label = {
     status: "live",

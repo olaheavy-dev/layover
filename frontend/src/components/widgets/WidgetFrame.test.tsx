@@ -150,12 +150,12 @@ describe("WidgetFrame look (3b)", () => {
     expect(kicker).toHaveClass("uppercase");
   });
 
-  it("the error body is a calm warning with an icon and the words", () => {
+  it("the error body is the plain amber look: icon, Unavailable, the sentence, no pill", () => {
     const { container } = render(<WidgetFrame title="Money" state="error" sources={[]} />);
     expect(screen.getByText("This part of the trip couldn't load.")).toBeInTheDocument();
-    expect(container.querySelector("svg")).toBeInTheDocument();
-    expect(screen.getByText("This part of the trip couldn't load.").parentElement).toHaveClass(
-      "text-status-warning",
-    );
+    const heading = screen.getByText("Unavailable");
+    expect(heading).toHaveClass("text-status-warning");
+    expect(heading.querySelector("svg")).toBeInTheDocument();
+    expect(container.querySelector(".rounded-full")).toBeNull();
   });
 });

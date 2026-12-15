@@ -62,12 +62,12 @@ export function WidgetFrame({
       break;
     case "error":
       body = (
-        <ErrorText
-          as="p"
-          className="text-status-warning border-border-primary inline-flex items-center gap-1.5 self-start rounded-full border bg-(--tint-surface-pill) px-3 py-1.5 text-sm"
-        >
-          <CircleAlert className="size-4" aria-hidden="true" />
-          <span>This part of the trip couldn&apos;t load.</span>
+        <ErrorText className="flex flex-col items-start gap-1.5 text-sm">
+          <p className="text-status-warning inline-flex items-center gap-1.5 font-medium">
+            <CircleAlert className="size-4" aria-hidden="true" />
+            Unavailable
+          </p>
+          <p>This part of the trip couldn&apos;t load.</p>
         </ErrorText>
       );
       break;

@@ -104,7 +104,7 @@ export function SourceLabel({
     <span
       className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${touch ? "items-center" : "items-start"}`}
     >
-      <span className={`inline-flex items-start gap-1 ${colour}`}>
+      <span className={`inline-flex min-h-6 items-start gap-1 py-1 ${colour}`}>
         {icon}
         <span>{text}</span>
       </span>
@@ -116,7 +116,7 @@ export function SourceLabel({
           className={
             touch
               ? "text-text-link inline-flex min-h-11 items-center underline"
-              : "text-text-link underline"
+              : "text-text-link inline-flex min-h-6 items-center underline"
           }
         >
           {label.source}
