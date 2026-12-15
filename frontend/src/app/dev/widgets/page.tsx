@@ -9,6 +9,7 @@ import { galleryEnabled } from "@/lib/gallery";
 import { getSampleWidgets, SAMPLE_TODAY, type SampleWidget } from "@/lib/samples";
 
 import { ErrorSpecimen } from "./ErrorSpecimen";
+import { LoadingSpecimens } from "./LoadingSpecimens";
 
 export const metadata: Metadata = { title: "Widget gallery", robots: { index: false } };
 
@@ -27,6 +28,10 @@ export default async function WidgetGallery() {
   const byKind = new Map<string, SampleWidget[]>();
   for (const sample of samples)
     byKind.set(sample.kind, [...(byKind.get(sample.kind) ?? []), sample]);
+  // The loading specimens borrow the sample's filled comparison and its first source label.
+  const comparison = samples.find((s) => s.kind === "comparison_table" && s.state === "filled")
+    ?.widget as Extract<SampleWidget["widget"], { kind: "comparison_table" }> | undefined;
+  const source = comparison?.cards?.[0]?.flights?.source;
   return (
     <TimeProvider now={SAMPLE_TODAY}>
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-4 py-8">
@@ -45,6 +50,11 @@ export default async function WidgetGallery() {
             <LimitReached />
           </Example>
         </Kind>
+        {comparison && source ? (
+          <Kind name="loading">
+            <LoadingSpecimens comparison={comparison} source={source} samples={samples} />
+          </Kind>
+        ) : null}
         <Kind name="recovery">
           <Example title="error page · with a reference">
             <ErrorSpecimen />

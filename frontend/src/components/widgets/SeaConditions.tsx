@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { monthName } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
@@ -61,8 +61,14 @@ function SeaRow({ widget }: { widget: Sea }) {
     return (
       <FactRow
         label="Sea temperature"
-        figure={<LoadingFigure name="Sea temperature" />}
+        loading
+        figure={null}
         source={null}
+        placeholder={{
+          detail: ["the sea off Lisbon in May"],
+          figure: "17°C",
+          sources: [["Live", "Open-Meteo Marine"]],
+        }}
       />
     );
   }

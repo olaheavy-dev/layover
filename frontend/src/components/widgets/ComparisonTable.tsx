@@ -10,7 +10,7 @@ import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions, CHIP, Skeleton } from "./WidgetParts";
+import { ActionButton, Actions, CHIP, SourceBars, TextBar } from "./WidgetParts";
 
 type Table = components["schemas"]["ComparisonTable"];
 type PlaceCard = components["schemas"]["PlaceCard"];
@@ -23,7 +23,7 @@ function Row({
   source,
 }: {
   name: string;
-  value?: string;
+  value?: React.ReactNode;
   estimate?: boolean;
   meta?: React.ReactNode;
   source?: React.ReactNode;
@@ -186,6 +186,86 @@ function Ready({ card }: { card: PlaceCard }) {
   );
 }
 
+// The six rows of a filled card (flights, stay, meals, known costs, against your budget, weather):
+// each keeps its real name and has bars for the rest, drawn as invisible text of the length a
+// filled row has, so the bars wrap like the words will and the card keeps its height when it fills
+// (#324). The lengths are those of the sample card, the typical one. The strings given to
+// `TextBar` ("£192", "1991 to 2020" and the others) are length samples only: they are masked, never
+// shown, and are not product figures. They must follow the wording of the filled card above.
+function LoadingRows() {
+  return (
+    <dl className="flex flex-col gap-2 text-sm" aria-hidden="true">
+      <Row
+        name="Flights"
+        value={<TextBar>£192</TextBar>}
+        meta={<TextBar>£96 each</TextBar>}
+        source={<SourceBars status="Cached, 3 days old" name="Travelpayouts" />}
+      />
+      <Row
+        name="Stay"
+        value={<TextBar>about £350</TextBar>}
+        meta={
+          <TextBar>
+            £70 a night, an estimate from 6 Wikivoyage listings, page edited March 2026
+          </TextBar>
+        }
+        source={<SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />}
+      />
+      <Row
+        name="Meals"
+        value={<TextBar>about £240</TextBar>}
+        meta={<TextBar>£12 a meal, an estimate from Wikivoyage, page edited March 2026</TextBar>}
+        source={<SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />}
+      />
+      <Row
+        name="Known costs"
+        value={<TextBar>about £780</TextBar>}
+        meta={<TextBar>Partial: some costs are not known</TextBar>}
+        source={<SourceBars status="Cached, 4 days old" name="Travelpayouts, Wikivoyage, Lisbon" />}
+      />
+      <Row
+        name="Against your budget"
+        meta={
+          <TextBar>
+            About £20 under your budget on the known costs. The costs that are not known could take
+            it over.
+          </TextBar>
+        }
+      />
+      <Row
+        name="Weather"
+        meta={<TextBar>Typically 22°C high, 14°C low, 5 rainy days, averages 1991 to 2020</TextBar>}
+        source={<SourceBars status="Live" name="Open-Meteo" />}
+      />
+    </dl>
+  );
+}
+
+// The action row of a filled card while it loads. The two actions (a 44 px button and a 44 px
+// link) are kept as invisible text of their length, so the row wraps and measures as the buttons
+// will; the words "Checking fares, costs and weather" are drawn over it, visible, in its first 44 px.
+function LoadingActions({ place }: { place: string }) {
+  return (
+    <div className="relative">
+      <div
+        className="invisible flex flex-wrap items-center gap-2 text-sm font-medium"
+        aria-hidden="true"
+      >
+        <span className="inline-flex min-h-11 items-center px-5">
+          <TextBar>{`Choose ${place}`}</TextBar>
+        </span>
+        <span className="inline-flex min-h-11 items-center gap-1.5 px-1">
+          <TextBar>Swap place</TextBar>
+          <span className="size-4" />
+        </span>
+      </div>
+      <p className="text-text-secondary absolute inset-x-0 top-0 flex min-h-11 items-center text-sm">
+        Checking fares, costs and weather
+      </p>
+    </div>
+  );
+}
+
 function CardBody({ card }: { card: PlaceCard }) {
   if (card.card_state === "loading") {
     return (
@@ -193,15 +273,8 @@ function CardBody({ card }: { card: PlaceCard }) {
         <p className="sr-only" role="status">
           Checking {card.place}
         </p>
-        <div className="flex flex-col gap-3" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <Skeleton className="h-3 w-1/3" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          ))}
-        </div>
-        <p className="text-text-secondary text-sm">Checking fares, costs and weather</p>
+        <LoadingRows />
+        <LoadingActions place={card.place} />
       </>
     );
   }
@@ -230,14 +303,7 @@ function CardBody({ card }: { card: PlaceCard }) {
         <p className="sr-only" role="status">
           Researching {card.place}
         </p>
-        <div className="flex flex-col gap-3" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <Skeleton className="h-3 w-1/3" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          ))}
-        </div>
+        <LoadingRows />
         <Actions>
           <ActionButton variant="link" icon={<Repeat2 className="size-4" aria-hidden="true" />}>
             Swap back
@@ -338,6 +404,9 @@ export function ComparisonTable({ widget }: { widget: Table }) {
           Scroll sideways to see the other places.
         </p>
         <ul
+          // With no button or link in any card (all are still loading) the sideways scroller has
+          // nothing to focus, so the keyboard could not scroll it: it takes focus itself (WCAG 2.1.1).
+          tabIndex={cards.every((card) => card.card_state === "loading") ? 0 : undefined}
           className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 @[34rem]:grid @[34rem]:grid-cols-3 @[34rem]:overflow-visible"
           aria-label="The places, scroll sideways on a phone"
         >

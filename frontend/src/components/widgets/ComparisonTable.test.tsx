@@ -87,10 +87,23 @@ describe("ComparisonTable", () => {
     expect(within(card("Lisbon")).getByText("£192")).toBeInTheDocument();
     for (const place of ["Valencia", "Valletta"]) {
       const c = within(card(place));
-      expect(c.getByText("Checking fares, costs and weather")).toBeInTheDocument();
+      const line = c.getByText("Checking fares, costs and weather");
+      expect(line).toBeInTheDocument();
+      // Visible, not screen-reader-only text: no sr-only on the line or on any parent.
+      expect(line.closest(".sr-only")).toBeNull();
+      expect(line.closest(".invisible")).toBeNull();
       expect(c.getByRole("status")).toHaveTextContent(`Checking ${place}`);
       expect(c.queryByText(/£/)).not.toBeInTheDocument();
     }
+  });
+
+  it("loading: a table with every place still loading can be focused to scroll it sideways", async () => {
+    const widget = await sampleOf("comparison_table", "loading");
+    const cards = (widget.cards ?? []).map((c) => ({ ...c, card_state: "loading" as const }));
+    render(<ComparisonTable widget={{ ...widget, cards }} />);
+    expect(
+      screen.getByRole("list", { name: "The places, scroll sideways on a phone" }),
+    ).toHaveAttribute("tabindex", "0");
   });
 
   it("empty: says what rules places out and offers Edit brief", async () => {

@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { listingSource, pageEdited, unavailableLabel, type CostLine, type Part } from "./costLines";
 import { NotKnown } from "./NotKnown";
@@ -274,8 +274,21 @@ function CostRow({ widget }: { widget: Cost }) {
     return (
       <FactRow
         label="Cost estimate"
-        figure={<LoadingFigure name="Cost estimate" />}
+        loading
+        figure={null}
         source={null}
+        placeholder={{
+          detail: [
+            "estimate of the known costs, partial: local transport and activities are not known",
+          ],
+          figure: "about £780",
+          sources: [
+            ["Cached, 3 days old", "Travelpayouts"],
+            ["Cached, 4 days old", "Wikivoyage, Lisbon"],
+          ],
+          extra:
+            "About £20 under your £800 budget on the known costs. The costs that are not known could take it over.",
+        }}
       />
     );
   }

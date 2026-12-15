@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { formatMoney } from "./format";
 import { NotKnown } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
@@ -81,7 +81,22 @@ function FareRow({ widget }: { widget: Fare }) {
   const sources = widget.sources.length > 0 || !widget.fare ? widget.sources : [widget.fare.source];
   const more = <FareCard widget={widget} />;
   if (widget.state === "loading") {
-    return <FactRow label="Flights" figure={<LoadingFigure name="Flights" />} source={null} />;
+    return (
+      <FactRow
+        label="Flights"
+        loading
+        figure={null}
+        source={null}
+        placeholder={{
+          detail: ["return, per person, from Manchester (MAN)"],
+          figure: "£96",
+          sources: [
+            ["Cached, 3 days old", "Travelpayouts"],
+            ["Cached, downloaded 11 Dec 2026", "OurAirports"],
+          ],
+        }}
+      />
+    );
   }
   if (widget.state === "error") {
     return (

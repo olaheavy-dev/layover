@@ -75,11 +75,7 @@ export function ChatNow({
   onRetry: () => void;
 }) {
   if (status === "sending" || status === "streaming") {
-    return (
-      <p role="status" className="text-text-secondary text-sm">
-        Layover is answering…
-      </p>
-    );
+    return <TraceRow sources={[]} pending />;
   }
   if (status === "error" && failure) return <FailureNotice failure={failure} onRetry={onRetry} />;
   return null;

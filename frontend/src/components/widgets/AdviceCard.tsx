@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, LoadingFigure, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
 import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
@@ -107,8 +107,16 @@ function AdviceRow({ widget }: { widget: Advice }) {
     return (
       <FactRow
         label="Travel advice"
-        figure={<LoadingFigure name="Travel advice" />}
+        loading
+        figure={null}
         source={null}
+        placeholder={{
+          detail: ["FCDO travel advice: Portugal"],
+          figure: "Updated 12 Nov 2026",
+          sources: [["Cached, 1 day old", "FCDO, gov.uk", "link"]],
+          sourceNote: "Layover’s copy",
+          link: true,
+        }}
       />
     );
   }

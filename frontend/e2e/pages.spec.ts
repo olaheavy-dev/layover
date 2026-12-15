@@ -100,6 +100,8 @@ test("/dev/widgets: each section matches its screenshot", async ({ page }) => {
   // One screenshot per widget kind: this took 33 s against the 30 s limit in two runs on a busy
   // sandbox (6 Dec 2026, #180), so its limit is tripled.
   test.slow(true, "one screenshot per widget kind (#180)");
+  // Reduced motion freezes the loading placeholders' shimmer, so the images are the same each run (#324).
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dev/widgets");
   await page.waitForLoadState("networkidle");
   const sections = page.locator('section[aria-labelledby^="kind-"]');

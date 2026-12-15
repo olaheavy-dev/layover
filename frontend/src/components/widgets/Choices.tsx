@@ -48,7 +48,7 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
         <div className="flex flex-col gap-2" role="status">
           <span className="sr-only">Layover is looking up the choices</span>
           {[0, 1, 2].map((n) => (
-            <Skeleton key={n} className="rounded-choice h-11 w-full" />
+            <Skeleton key={n} shape="row" className="w-full" />
           ))}
         </div>
       }

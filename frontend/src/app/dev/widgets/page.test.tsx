@@ -34,9 +34,9 @@ describe("/dev/widgets", () => {
       expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
       const kinds = new Set((await getSampleWidgets()).map((s) => s.kind));
       expect(kinds.size).toBe(22);
-      // One h2 per kind, then one for the notices and one for the recovery pages.
+      // One h2 per kind, then one each for the notices, the loading specimens and the recovery pages.
       const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-      expect(h2s).toEqual([...kinds, "notices", "recovery"]);
+      expect(h2s).toEqual([...kinds, "notices", "loading", "recovery"]);
       for (const kind of kinds) {
         expect(screen.getByRole("heading", { level: 2, name: kind })).toBeInTheDocument();
       }

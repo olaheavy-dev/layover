@@ -88,7 +88,7 @@ Owner, 13 Dec 2026: "be careful that the redesigns are not dropping any features
 |---|---|---|---|---|
 | P4, How Layover works | #322 (closes) | `feat/how-it-works-studio` | M | `how-it-works-*` |
 | P5a, recovery pages | #324 (refs) | `feat/recovery-pages` | M | `trip-abc-*`, `dev-widgets-notices-*`, new `dev-widgets-recovery-*` |
-| P5b, loading skeletons | #324 (closes) | `feat/zero-cls-skeletons` | M | every `dev-widgets-*` with a loading state |
+| P5b, loading skeletons | #324 (closes) | `feat/p5b-loading-skeletons` | M | every `dev-widgets-*` with a loading state |
 | P6a, Explore data | #326 (refs) | `feat/explore-data` | L (backend only) | none |
 | P6b, Explore pages | #326 (refs) | `feat/explore-pages` | L | `explore-*`, new `explore-lisbon-*` |
 | P6c, events | #326 (closes) | `feat/explore-events` | M | `explore-lisbon-*` |

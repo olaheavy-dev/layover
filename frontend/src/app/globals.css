@@ -179,6 +179,25 @@
   }
 }
 
+/* The loading placeholder's shimmer: a band of the page colour sweeps across the bar. Used only
+ * through `motion-ok:` (components/widgets/WidgetParts.tsx), so reduced motion shows a still bar. */
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* The chat's "Layover is answering" dot fades in and out. Used only through `motion-ok:`
+ * (components/chat/TraceRow.tsx), so reduced motion shows a steady dot. */
+@keyframes pending-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
 /*
  * MapLibre's own stylesheet gives every marker a 0.2 s fade (`transition: opacity .2s`). Reduced
  * motion turns it off (WCAG 2.3.3). It is plain CSS, not a Tailwind class, because a class in the

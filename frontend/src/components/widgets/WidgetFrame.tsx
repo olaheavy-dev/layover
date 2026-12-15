@@ -5,6 +5,7 @@ import type { components } from "@/lib/api/schema";
 import { CardSlotOutlet } from "./CardSlot";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
+import { Skeleton } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 // The states every widget of the generated contract shares.
@@ -52,8 +53,8 @@ export function WidgetFrame({
       body = loadingBody ?? (
         <div className="flex flex-col gap-2" role="status">
           <span className="sr-only">Loading {title}</span>
-          <div className="bg-bg-tertiary h-4 w-2/3 rounded-sm" aria-hidden="true" />
-          <div className="bg-bg-tertiary h-4 w-1/2 rounded-sm" aria-hidden="true" />
+          <Skeleton className="w-2/3" />
+          <Skeleton className="w-1/2" />
         </div>
       );
       break;

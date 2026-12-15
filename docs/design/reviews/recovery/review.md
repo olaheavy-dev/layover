@@ -30,6 +30,7 @@ Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), primary na
   - Calm inline status card on `/` and `/trip/[tripId]` pairing `paused-journey.webp` spot art with exact approved copy (*"You have reached the limit for planning. Layover limits how much each visitor can plan. You can plan again when the limit resets, later on. Your trip is still here. You can read it and share it."*), never blocking read/share actions and never stating an unset quota number.
 - **Unified zero-CLS loading skeletons:**
   - Exact-height shimmer placeholders for trip fact rows, comparison place cards, and chat tool-trace pills (`Checking fares and weather...`), switching to calm static tones under `prefers-reduced-motion: reduce`.
+  - Build note: the chat pill says "Layover is answering…", not "Checking fares and weather...", per the owner's answer to Q2 on 14 Dec 2026 (pages 4 to 6 plan, "Questions for the owner").
 
 ## 3. Matched Before vs. Proposed (v1) renders
 

@@ -121,11 +121,74 @@ export const NOTICE_PILL =
 export const CHIP_BUTTON =
   "bg-bg-tertiary text-text-primary border-border-control inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm enabled:hover:bg-(--tint-surface-chip) disabled:cursor-default disabled:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 
-export function Skeleton({ className }: { className: string }) {
+// The shapes a loading placeholder takes, each a fixed height so the filled content replaces it
+// without moving the page (#324): a text line, a 44 px row, a card and a pill.
+const SKELETON_SHAPES = {
+  line: "h-4 rounded-sm",
+  row: "h-11 rounded-choice",
+  card: "h-32 rounded-md",
+  pill: "h-6 rounded-full",
+} as const;
+
+// What every placeholder bar is painted with: the surface colour and the shimmer, a slow sweep of
+// the surface colours run only through `motion-ok:` (see `@keyframes skeleton-shimmer` in
+// globals.css), so with reduced motion it stands still (WCAG 2.3.3). The sweep takes four times
+// the slow motion token.
+export const SKELETON_FILL = `bg-bg-tertiary bg-[linear-gradient(90deg,var(--color-bg-tertiary)_25%,var(--color-bg-primary)_50%,var(--color-bg-tertiary)_75%)] bg-[length:200%_100%] motion-ok:animate-[skeleton-shimmer_calc(var(--duration-slow)*4)_var(--easing-default)_infinite]`;
+
+// A placeholder for a run of text: a bar of invisible text, so it wraps and measures about as the
+// real text would at any width. The text only gives the bar its length and its spaces: every
+// digit, pound sign and degree sign becomes an "o", so no figure is in the page. Hidden from
+// screen readers.
+export function TextBar({ children }: { children: string }) {
   return (
-    <div
-      className={`bg-bg-tertiary animate-pulse rounded-sm motion-reduce:animate-none ${className}`}
+    <span
+      className={`${SKELETON_FILL} rounded-sm box-decoration-clone text-transparent select-none`}
       aria-hidden="true"
-    />
+    >
+      {children.replace(/[\d£°]/g, "o")}
+    </span>
+  );
+}
+
+// A source label as bars, built like `SourceLabel` (a status with its icon, then the source's name,
+// side by side) so it wraps as the label will.
+export function SourceBars({
+  status,
+  name,
+  link = false,
+}: {
+  status: string;
+  name: string;
+  // The source is a link: in a row its box is 44 px tall (`SourceLabel` with `touch`).
+  link?: boolean;
+}) {
+  return (
+    <span
+      className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${link ? "items-center" : "items-start"}`}
+      aria-hidden="true"
+    >
+      <span className="inline-flex min-h-6 items-start gap-1 py-1">
+        <span className="size-4 shrink-0" />
+        <span>
+          <TextBar>{status}</TextBar>
+        </span>
+      </span>
+      <span className={link ? "inline-flex min-h-11 items-center" : "min-h-6 py-1"}>
+        <TextBar>{name}</TextBar>
+      </span>
+    </span>
+  );
+}
+
+export function Skeleton({
+  shape = "line",
+  className = "",
+}: {
+  shape?: keyof typeof SKELETON_SHAPES;
+  className?: string;
+}) {
+  return (
+    <div className={`${SKELETON_FILL} ${SKELETON_SHAPES[shape]} ${className}`} aria-hidden="true" />
   );
 }
