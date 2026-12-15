@@ -3,9 +3,13 @@ import { Component, type ReactNode } from "react";
 import { vi } from "vitest";
 
 import { result, UNAVAILABLE } from "@/components/explore/fixtures";
+import { getExplorePlace, type PlaceLookup } from "@/lib/explorePlace";
 import { expectNoEmDash } from "@/test/copy";
+import { pathOf } from "@/test/requests";
 
 import ExplorePlace from "./page";
+
+vi.mock("@/lib/explorePlace", () => ({ getExplorePlace: vi.fn() }));
 
 vi.mock("next/navigation", async (original) => ({
   ...(await original<object>()),
@@ -42,6 +46,13 @@ async function open(place: string, query: { from?: string; to?: string } = {}) {
   return render(<Boundary>{page}</Boundary>);
 }
 
+// The place list says the place is Lisbon unless a test says otherwise.
+function listSays(lookup?: PlaceLookup) {
+  vi.mocked(getExplorePlace).mockResolvedValue(lookup ?? { kind: "place", place: result().place });
+}
+
+beforeEach(() => listSays());
+
 afterEach(() => {
   vi.restoreAllMocks();
   replaceSpy.mockReset();
@@ -54,7 +65,7 @@ describe("/explore/{place}", () => {
     await screen.findByRole("heading", { level: 3, name: "Sample Taberna" });
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lisbon, Portugal");
-    expect(spy.mock.calls[0]?.[0]).toBe("/api/v1/explore/lisbon");
+    expect(pathOf(spy.mock.calls[0]?.[0])).toBe("/api/v1/explore/lisbon");
     expect(screen.getByRole("link", { name: /Plan a trip/ })).toHaveAttribute(
       "href",
       "/?q=" + encodeURIComponent("A trip to Lisbon"),
@@ -66,10 +77,14 @@ describe("/explore/{place}", () => {
     expect(container.textContent).not.toMatch(/\bsafe\b/i);
   });
 
-  it("an unknown place is not found", async () => {
-    answer(404);
-    await open("nowhere");
-    expect(await screen.findByText(/NEXT_HTTP_ERROR_FALLBACK;404/)).toBeInTheDocument();
+  it("an unknown place is not found, and the dining is never asked for", async () => {
+    listSays({ kind: "missing" });
+    const spy = answer(200, result());
+    await expect(open("nowhere")).rejects.toMatchObject({
+      digest: "NEXT_HTTP_ERROR_FALLBACK;404",
+    });
+    expect(getExplorePlace).toHaveBeenCalledWith("nowhere");
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("a malformed address is not found and never reaches the API", async () => {
@@ -78,10 +93,29 @@ describe("/explore/{place}", () => {
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",
     });
     expect(spy).not.toHaveBeenCalled();
+    expect(getExplorePlace).not.toHaveBeenCalled();
   });
 
-  it("a shared name offers its countries", async () => {
-    answer(409, {
+  it("shows the place's name and the search box's text before the answer arrives", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
+    await open("lisbon");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lisbon, Portugal");
+    expect(screen.queryByText("Loading the place")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveValue("Lisbon, Portugal");
+  });
+
+  it("a bare name opens the one place the list has, under that place's own slug", async () => {
+    listSays({ kind: "place", place: { ...result().place, slug: "parana-argentina" } });
+    const spy = answer(200, result());
+    await open("parana");
+    await screen.findByRole("heading", { level: 3, name: "Sample Taberna" });
+    expect(pathOf(spy.mock.calls[0]?.[0])).toBe("/api/v1/explore/parana-argentina");
+  });
+
+  it("a shared name offers its countries, under a neutral title, and asks nothing else", async () => {
+    const spy = answer(200, result());
+    listSays({
+      kind: "choices",
       detail: "Which country is Valencia in?",
       choices: [
         {
@@ -104,6 +138,8 @@ describe("/explore/{place}", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "Which country is Valencia in?" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Choose a place");
+    expect(screen.queryByText("Loading the place")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Valencia, Spain" })).toHaveAttribute(
       "href",
       "/explore/valencia-spain",
@@ -112,17 +148,20 @@ describe("/explore/{place}", () => {
       "href",
       "/explore/valencia-venezuela",
     );
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("sends the dates from the address, and only when both are real dates", async () => {
     const spy = answer(200, result());
     await open("lisbon", { from: "2027-05-10", to: "2027-05-14" });
     await screen.findByRole("heading", { level: 3, name: "Sample Taberna" });
-    expect(spy.mock.calls[0]?.[0]).toBe("/api/v1/explore/lisbon?from=2027-05-10&to=2027-05-14");
+    expect(pathOf(spy.mock.calls[0]?.[0])).toBe(
+      "/api/v1/explore/lisbon?from=2027-05-10&to=2027-05-14",
+    );
     spy.mockClear();
     await open("lisbon", { from: "2027-05-10", to: "soon" });
     await waitFor(() => expect(spy).toHaveBeenCalled());
-    expect(spy.mock.calls[0]?.[0]).toBe("/api/v1/explore/lisbon");
+    expect(pathOf(spy.mock.calls[0]?.[0])).toBe("/api/v1/explore/lisbon");
   });
 
   it("changing the dates puts them in the address", async () => {

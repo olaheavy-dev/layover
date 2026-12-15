@@ -101,7 +101,21 @@ function selectedOf(result: ExploreResult | null, id: string | null) {
 // slug and the dates, never a position), so "Try again" asks again without leaving the page and
 // each source keeps its own state. An unknown place shows the not-found page; a shared name asks
 // which one; no section is ever "0 places" for a failure.
-export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: string; to?: string }) {
+export function ExploreWorkspace({
+  slug,
+  from,
+  to,
+  place: known,
+  choices,
+}: {
+  slug: string;
+  from?: string;
+  to?: string;
+  /** The place the page already found on the list: its name shows before the answer arrives. */
+  place?: ExplorePlace;
+  /** A shared name, a country or a region: the page asks which place, and asks nothing else. */
+  choices?: { detail: string; choices: ExplorePlace[] };
+}) {
   const router = useRouter();
   const wide = useIsWide();
   // The answer belongs to the address and attempt it was asked for; any other is "loading", with no
@@ -109,7 +123,11 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
   const [attempt, setAttempt] = useState(0);
   const asked = `${slug}|${from ?? ""}|${to ?? ""}|${attempt}`;
   const [answer, setAnswer] = useState<{ asked: string; phase: Phase } | null>(null);
-  const phase: Phase = answer?.asked === asked ? answer.phase : { kind: "loading" };
+  const phase: Phase = choices
+    ? { kind: "choices", ...choices }
+    : answer?.asked === asked
+      ? answer.phase
+      : { kind: "loading" };
   const setPhase = useCallback(
     (next: Phase | ((current: Phase) => Phase)) =>
       setAnswer((current) => {
@@ -133,6 +151,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
   const frame = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (choices) return; // nothing to load: the page asks which place
     const controller = new AbortController();
     void fetchExplore(slug, { from, to }, controller.signal).then((outcome: FetchOutcome) => {
       if (controller.signal.aborted) return;
@@ -143,7 +162,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
       else setPhase({ kind: "failed" });
     });
     return () => controller.abort();
-  }, [slug, from, to, setPhase]);
+  }, [slug, from, to, setPhase, choices]);
 
   const result = phase.kind === "ok" ? phase.result : null;
   const pins = useMemo(() => (result ? explorePins(result, filter) : []), [result, filter]);
@@ -199,8 +218,9 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
     return () => observer.disconnect();
   }, [mapStatus]);
 
-  const place = result?.place ?? null;
-  const name = place ? placeLabel(place) : "Explore a place";
+  const place = result?.place ?? known ?? null;
+  const choosing = phase.kind === "choices";
+  const name = place ? placeLabel(place) : choosing ? "Choose a place" : "Explore a place";
   const selected = selectedOf(result, selectedId);
 
   // The not-found page, as for any unknown address (Next.js: notFound() renders the segment's
@@ -213,8 +233,10 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
     <div className="trip:px-7 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6 sm:px-6">
       <div className="bg-bg-secondary border-border-primary flex items-center justify-between gap-3 rounded-2xl border p-4">
         <div className="min-w-0">
-          <p className="font-display text-3xl leading-tight font-semibold">
-            {result ? name : "Loading the place"}
+          <p
+            className={`font-display text-3xl leading-tight font-semibold ${place || choosing ? "" : "min-h-[2lh]"}`}
+          >
+            {place ? name : choosing ? "Choose a place" : "Loading the place"}
           </p>
           <p className="text-text-secondary text-sm">Dining and sights</p>
         </div>
@@ -228,7 +250,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
           </Link>
         ) : null}
       </div>
-      <PlaceSearch initial={place ? placeLabel(place) : ""} />
+      <PlaceSearch key={place?.slug ?? ""} initial={place ? placeLabel(place) : ""} />
       <DateRange
         from={range.from}
         to={range.to}
@@ -348,6 +370,7 @@ export function ExploreWorkspace({ slug, from, to }: { slug: string; from?: stri
                 center={place?.position ?? null}
                 padding={wide ? {} : { bottom: sheetPx }}
                 onStatus={setMapStatus}
+                zoomControls={wide || sheet !== "full"}
               />
               {selected && place ? (
                 <div className="trip:top-auto trip:bottom-14 absolute top-3 left-3 z-10 w-[calc(100%-5rem)] max-w-sm">
