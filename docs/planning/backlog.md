@@ -18,11 +18,10 @@ The repository held documents and their checks only until the design was approve
 
 The build order is approved ([01 §4](../product/01-research-and-direction.md#4-build-order), 20 Nov 2026). Each step is a milestone named "Build N: …" and ends with a gate. Issues for each step's own work are opened when its plan is written.
 
-**Batch H** ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md), agreed 14 Dec 2026) builds everything below that names it: #334 and #304, the noticed issues, batch G's nine PRs and Pages 4 to 6, in two lanes. Batch F ([2026-12-13-batch-f.md](../superpowers/plans/2026-12-13-batch-f.md)) is merged apart from #304 `[156]`. Batch G's questions were answered on 14 Dec 2026 ([2026-12-13-batch-g-redesign.md](../superpowers/plans/2026-12-13-batch-g-redesign.md)).
+**Batch H** ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md), agreed 14 Dec 2026) is merged apart from P6c (events, #326), which waits for the owner's Ticketmaster key. Its closed issues (#334, #304, #307, #308, #309, #320, #329, #330, #339, #166, #242, #322, #324, #390 and others) have left this list. Batches F and G are merged.
 
 | # | Issue | Item | Milestone | Notes |
 |---|---|---|---|---|
-| 169 | #334 | `make check-fast` skips the test suites a change can't affect | Build 3 | Merged as #348 on 14 Dec 2026; batch H, slot 2 first ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)); the owner chose "Yes, next session (Recommended)", 13 Dec 2026 |
 | 179 | #345 | A fresh worktree has no dependencies: `make check-fast` fails until `make install` runs | Build 3 | `noticed` while building #334 |
 | 180 | #346 | A symlinked `backend/.venv` shows as untracked | Build 3 | `noticed` while building #334 |
 | 181 | #347 | `test_exit_codes` prints stray `x` lines in the tools test output | Build 3 | `noticed` while building #334 |
@@ -43,27 +42,16 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 202 | #387 | The failed-map place list says "Places from your trip" on the sample and shared pages | Build 3 | `noticed` in #322 |
 | 203 | #388 | The "Plan a trip" pill's focus outline is faint against the page | Build 3 | `noticed` in #322 |
 | 204 | #389 | The header shows the Plan \| Explore switcher at 390 px; the v7 design hides it below 640 px | Build 3 | `noticed` in #322 |
-| 205 | #390 | TopBar's hideHowItWorks prop is no longer used by any page | Build 3 | `noticed` in #322; P5a removes `TopBar` (its last page, the 404, moved to `SiteHeader`), so P5a's PR closes it |
 | 206 | #393 | Widgets other than fact rows and compared-place cards still grow when they fill | Build 3 | `noticed` in #324 (P5b review) |
 | 207 | #395 | Valletta is missing from the Explore place list | Build 3 | `noticed` in #326 (P6b review); the landing's fourth chip is York until it is fixed |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
-| 176 | #322 | Page 4 redesign: How Layover works | Build 3 | Batch H, slot 1, after batch G; P4 merged as #391 on 15 Dec 2026, closed it |
-| 177 | #324 | Page 5 redesign: recovery, edge and loading states (P5a, P5b) | Build 3 | Batch H, slot 1; the owner named the illustrations' tool on 15 Dec 2026 (Google Antigravity), registered in P5a; P5a merged as #392, P5b PR open (#394, `feat/p5b-loading-skeletons`), which closes it |
-| 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6b PR open (#396, `feat/explore-pages`: `/explore`, `/explore/{place}`, dining and sights, no events); P6c waits for the owner's Ticketmaster key after P6b |
+| 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6b merged as #396 on 15 Dec 2026 (`/explore`, `/explore/{place}`, dining and sights, no events); P6c (events) waits for the owner's Ticketmaster key and terms re-check |
 | 165 | #342 | Place photo: choose the photo source | Build 3 | After batch H; G2b fills the sample trip's photo only |
-| 172 | #339 | Make 3.81 runs recipes without `-e` and `pipefail` | Build 3 | Merged as #356 on 14 Dec 2026; batch H, slot 2; here now and upstream (owner, 14 Dec 2026) |
 | 170 | #336 | Before going public: every promise on the welcome card and every Explore link works | Build 7 | The owner's batch G answers to Q6 and N2, 14 Dec 2026 |
-| 156 | #304 | Dining data: OpenStreetMap venues and Food Standards Agency hygiene ratings, with the data contract | Build 3 | Merged as #363 on 14 Dec 2026; batch H, slot 2 (batch F plan, F6); was: Batch F, round 4; sources in `docs/references/discovery-sources.md` (#292) |
-| 158 | #307 | The currency refresh adds the UK by hand, which #305 makes unnecessary | Build 3 | Merged as #357 on 14 Dec 2026; batch H, slot 2 (noticed plan, H2); was: `noticed` in #305's build |
-| 159 | #308 | Some common place names search the wrong place: City of London, Westminster, Newcastle, US | Build 3 | PR #364 open; batch H, slot 2 (noticed plan, H3; recorded alias list, owner 14 Dec 2026); was: `noticed` in #305's review |
 | 185 | #358 | The UK alias rule drops an alias abroad even when the traveller names that country | Build 3 | After #308; `noticed` in #308's build |
 | 186 | #359 | Review the 21 three-letter `mul` codes that now ask which country | Build 3 | After #308; `noticed` in #308's build; low priority |
-| 160 | #309 | Kowloon Walled City is listed under the United Kingdom | Build 3 | PR open; batch H, slot 2 (noticed plan, H1, with #320); was: `noticed` in #305's review; fix at the next place refresh |
-| 163 | #320 | A comment in main.py says the place list is about 2 MB; it is now 2.8 MB | Build 3 | Merged as #351 on 14 Dec 2026; batch H: rides in #309's PR; was: `noticed` in #311's review |
-| 167 | #329 | The template-owned file list misses the redaction tests the FastAPI template ships | Build 3 | Merged as #353 on 14 Dec 2026; batch H, slot 2 (noticed plan, H5; every template test, owner 14 Dec 2026); was: `noticed` in #271's review |
-| 168 | #330 | Other tests use fixed wall-clock limits that may fail under load | Build 3 | Merged as #355 on 14 Dec 2026; batch H, slot 2 (noticed plan, H4); was: `noticed` in #271's review |
 | 20 | #35 | Mood scenes for the welcome and How Layover works pages | Build 7 | Waits for the owner's images |
 | 24 | #41 | How Layover works board leaves out Nuitee Connect | Build 6 | `noticed` in the Design gate audit |
 | 34 | #56 | Remove the minimatch override once typescript-eslint uses minimatch 11 | Build 3 | `noticed` in PR A's final review |
@@ -96,9 +84,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
 | 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
-| 92 | #166 | Build the map-first trip layout in the website (Page 2 panel and sheet) | Build 3 | Batch H, slot 1: batch G's G2a (merged as #368; refs it) and G2b (merged as #370; closes it) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
-| 132 | #242 | Fact rows: restyle the fact widgets as rows in the trip panel | Build 3 | Batch H, slot 1: batch G's G2c (merged as #371) |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |

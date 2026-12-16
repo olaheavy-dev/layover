@@ -2,6 +2,8 @@
 
 Status: Accepted (8 Dec 2026). Supersedes in part [0015](0015-unattended-ticket-batches.md): its rule to build one issue at a time. The rest of 0015 stands.
 
+Superseded in part by [0024](0024-three-builds-on-the-mac.md) on 14 Dec 2026: on the owner's Mac a batch may build three tickets at once, and practical rule 2 (wait for the same files) applies to code files only.
+
 ## Context
 
 [0015](0015-unattended-ticket-batches.md) lets the agent sandbox plan a list of issues with the owner, then build, review and merge them without prompting. It builds one issue at a time. `AGENTS.md` says so in "Ticket batches".
