@@ -15,3 +15,29 @@ allowBuilds:
 # Remove this when typescript-eslint moves to minimatch 11. The 3.x and 5.x copies are unaffected.
 overrides:
   "minimatch@10": "11.0.10"
+
+# Vite 8.4.4 fixes Dependabot alert #4 (critical: the development server lets the network run code).
+# It brings rolldown 1.5.1, whose files were published on 16 Dec 2026 between 12:37 and 12:49 UTC,
+# so the one-day minimumReleaseAge refused them. The owner chose to skip the wait for these exact
+# versions on 17 Dec 2026 ("Override anyway"; register). From 17 Dec 2026 at 12:49 UTC they pass the
+# check on their own: remove this list then, in its own PR.
+# https://pnpm.io/settings/dependency-resolution#minimumreleaseageexclude (pnpm 12.15 refuses a
+# name pattern with a version, so each binding is listed by name).
+minimumReleaseAgeExclude:
+  - "rolldown@1.5.1"
+  - "@rolldown/binding-android-arm-eabi@1.5.1"
+  - "@rolldown/binding-android-arm64@1.5.1"
+  - "@rolldown/binding-darwin-arm64@1.5.1"
+  - "@rolldown/binding-darwin-x64@1.5.1"
+  - "@rolldown/binding-freebsd-x64@1.5.1"
+  - "@rolldown/binding-linux-arm-gnueabihf@1.5.1"
+  - "@rolldown/binding-linux-arm64-gnu@1.5.1"
+  - "@rolldown/binding-linux-arm64-musl@1.5.1"
+  - "@rolldown/binding-linux-ppc64-gnu@1.5.1"
+  - "@rolldown/binding-linux-s390x-gnu@1.5.1"
+  - "@rolldown/binding-linux-x64-gnu@1.5.1"
+  - "@rolldown/binding-linux-x64-musl@1.5.1"
+  - "@rolldown/binding-openharmony-arm64@1.5.1"
+  - "@rolldown/binding-wasm32-wasi@1.5.1"
+  - "@rolldown/binding-win32-arm64-msvc@1.5.1"
+  - "@rolldown/binding-win32-x64-msvc@1.5.1"
