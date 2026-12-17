@@ -20,7 +20,7 @@ overrides:
 # It brings rolldown 1.5.1, whose files were published on 16 Dec 2026 between 12:37 and 12:49 UTC,
 # so the one-day minimumReleaseAge refused them. The owner chose to skip the wait for these exact
 # versions on 17 Dec 2026 ("Override anyway"; register). From 17 Dec 2026 at 12:49 UTC they pass the
-# check on their own: remove this list then, in its own PR.
+# check on their own: remove this list then, in its own PR (#403).
 # https://pnpm.io/settings/dependency-resolution#minimumreleaseageexclude (pnpm 12.15 refuses a
 # name pattern with a version, so each binding is listed by name).
 minimumReleaseAgeExclude:

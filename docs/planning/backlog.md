@@ -44,6 +44,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 204 | #389 | The header shows the Plan \| Explore switcher at 390 px; the v7 design hides it below 640 px | Build 3 | `noticed` in #322 |
 | 206 | #393 | Widgets other than fact rows and compared-place cards still grow when they fill | Build 3 | `noticed` in #324 (P5b review) |
 | 207 | #395 | Valletta is missing from the Explore place list | Build 3 | `noticed` in #326 (P6b review); the landing's fourth chip is York until it is fixed |
+| 208 | #403 | Remove the rolldown 1.5.1 `minimumReleaseAgeExclude` list added by #398 | Build 3 | After #398 merges and after 12:49 UTC on 17 Dec 2026 (register, 17 Dec 2026) |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
