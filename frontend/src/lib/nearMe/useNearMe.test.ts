@@ -107,7 +107,7 @@ describe("useNearMe", () => {
     expect(result.current.state).toEqual({ status: "failed", reason });
   });
 
-  it("says none when the nearest UK town is farther than 25 km", async () => {
+  it("says none when the nearest UK town is farther than 50 km", async () => {
     const geo = fakeGeolocation();
     const { result } = renderHook(() => useNearMe());
     const { promise } = await start(result);
