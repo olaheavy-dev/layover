@@ -21,6 +21,7 @@ Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), and guardr
 
 - **What changed from v1 → v2:**
   1. **Primary navigation (`Plan | Explore`):** Adds a calm 2-item segmented pill switcher (`Plan` active | `Explore` → `/explore`) in the top header across `390`, `768`, and `1440 px` (`>= 44 px` targets, zero overlapping bottom dock). On `390 px`, `How it works` compacts to a `44 × 44 px` circular `?` pill so the header stays balanced.
+  - **Owner, 20 Dec 2026:** the Plan | Explore switcher is hidden below 640 px on every page, so it is not drawn at 390 px as this note shows; a phone reaches Explore from a link in the page (#389).
   2. **On-tap `Near me` composer chip:** Adds a tactile `Near me` pill (`LocateFixed` icon, `>= 44 px` target) inside the composer's bottom bar with `"Nearest town only, on tap"` helper text on tablet/desktop (asks for location only on tap, resolves nearest town on-device, sends only the town name; requires allowing geolocation in `Permissions-Policy` in `frontend/next.config.ts` and a privacy notice line per #48). Moves the honesty caption (`Every figure shows its source and age · No account needed`) directly beneath the composer.
   3. **UK-inclusive copy & prompt (decision 0022):** Updates the subline and placeholder to `"Describe a trip in the UK or abroad…"` (making no promise of UK trains or coaches), swaps `"Three days in Porto"` for `"A weekend in Edinburgh, food and sights"`, and updates the map card copy to mention UK and abroad trips plus events and Explore.
 

@@ -85,10 +85,14 @@ describe("Privacy", () => {
     expect(screen.getByRole("main")).toHaveClass("max-w-prose");
   });
 
-  it("has a footer with one Privacy link", () => {
+  it("has a footer with the Privacy link and, on a phone, an Explore places link", () => {
     render(<Privacy />);
     const footer = screen.getByRole("contentinfo");
-    expect(within(footer).getAllByRole("link")).toHaveLength(1);
+    expect(within(footer).getAllByRole("link")).toHaveLength(2);
+    expect(within(footer).getByRole("link", { name: "Explore places" })).toHaveAttribute(
+      "href",
+      "/explore",
+    );
     expect(within(footer).getByRole("link", { name: "Privacy" })).toHaveAttribute(
       "href",
       "/privacy",

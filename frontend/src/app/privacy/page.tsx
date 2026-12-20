@@ -136,7 +136,7 @@ export default function Privacy() {
           </p>
         </Part>
       </main>
-      <SiteFooter className="mx-auto w-full max-w-prose justify-start" flush />
+      <SiteFooter className="mx-auto w-full max-w-prose justify-start" flush explore />
     </div>
   );
 }
