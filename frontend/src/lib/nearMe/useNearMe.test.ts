@@ -111,7 +111,12 @@ describe("useNearMe", () => {
     const geo = fakeGeolocation();
     const { result } = renderHook(() => useNearMe());
     const { promise } = await start(result);
-    // 57.0, -4.0 is in the box and about 135 km from Edinburgh.
+    // Working (haversine, R = 6371.0088 km): the point (57.0, -4.0) is in the box, and the nearest row
+    // in this test's list is Edinburgh (55.9533, -3.1883). Δφ = -0.018268 rad, Δλ = 0.014167 rad;
+    // sin²(Δφ/2) = 8.343e-5; cos 57° × cos 55.9533° = 0.54464 × 0.55987 = 0.30494; sin²(Δλ/2) =
+    // 5.017e-5; h = 8.343e-5 + 0.30494 × 5.017e-5 = 9.873e-5; d = 12742.0176 × asin(0.0099363) =
+    // 126.6 km, far over 50 km (Calais is 773.7 km away).
+    // Source: the haversine formula and the rows mocked at the top of this file.
     await answer(promise, () => geo.request(0).ok(position(57.0, -4.0)));
     await expect(promise).resolves.toBeNull();
     expect(result.current.state).toEqual({ status: "failed", reason: "none" });

@@ -59,6 +59,19 @@ describe("nearestTown", () => {
     expect(nearestTown(point.lat, point.lon, [uk("Listed", 0)], BOX)).toEqual({ kind: "none" });
   });
 
+  it("the limit is inclusive: a town exactly at the limit is found, one just over is not", () => {
+    // nearestTown refuses a town only when its distance is greater than the limit (km > maxKm), so a
+    // distance equal to the limit is found.
+    // Working (equator, d = R × Δλ): 0.449° east is 6371.0088 × 0.449 × π / 180 = 49.9266 km, under
+    // 50, so found; 0.45° east is 6371.0088 × 0.45 × π / 180 = 50.0378 km, over 50, so none. For the
+    // equal case the limit is passed as the town's own distance, which must still be found.
+    // Source: the haversine formula on the equator, as above; the owner's limit of 50 km (#383).
+    expect(nearestTown(0, 0, [uk("Inside", 0.449)], BOX)).toEqual({ kind: "town", name: "Inside" });
+    expect(nearestTown(0, 0, [uk("Outside", 0.45)], BOX)).toEqual({ kind: "none" });
+    const edge = distanceKm({ lat: 0, lon: 0 }, { lat: 0, lon: 0.45 });
+    expect(nearestTown(0, 0, [uk("Edge", 0.45)], BOX, edge)).toEqual({ kind: "town", name: "Edge" });
+  });
+
   it("picks the closer of two UK towns", () => {
     // Working: from (0, 0), a town 0.1° east is 6371.0088 × 0.1 × π / 180 = 11.1195 km away and one
     // 0.2° east is 22.2390 km away; both are within 50 km, so the nearer one wins.
