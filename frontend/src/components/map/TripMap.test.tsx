@@ -226,6 +226,15 @@ describe("TripMap", () => {
     ).toEqual(["Lisbon centre", "Sample Hotel Alfama"]);
   });
 
+  it("names the failed-map list after its caller", async () => {
+    render(<TripMap trip={lisbon} padding={{}} placesLabel="Places in the sample trip" />);
+    const map = await mapOf();
+    act(() => map.emit("error", { error: new Error("style blocked") }));
+    const list = await screen.findByRole("list", { name: "Places in the sample trip" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("list", { name: "Places from your trip" })).not.toBeInTheDocument();
+  });
+
   it("treats a lost WebGL context as a failure and keeps the places list", async () => {
     render(<TripMap trip={lisbon} padding={{}} />);
     const map = await mapOf();

@@ -81,6 +81,30 @@ describe("/how-it-works", () => {
     expect(screen.getByText(`${SOURCES.length} licensed sources`)).toBeInTheDocument();
   });
 
+  it("lists every source whose data travellers see", async () => {
+    // Checked against docs/references/data-sources.md (20 Dec 2026). Wikidata is the second half
+    // of the "Wikipedia and Wikidata" row. Not listed, because travellers never see their data:
+    // Overpass.ch (development recordings only) and the ISO 4217 minor-unit list (it sets how many
+    // decimals money has; none of its content is shown).
+    const { container } = await open();
+    const drawer = container.querySelector("details")!;
+    const headings = within(drawer)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent ?? "");
+    for (const shown of [
+      "OpenStreetMap, through Overpass",
+      "Food Standards Agency food hygiene ratings",
+      "Wikipedia and Wikidata",
+    ]) {
+      expect(headings.some((text) => text.includes(shown))).toBe(true);
+    }
+    for (const hidden of ["Overpass.ch", "ISO 4217"]) {
+      expect(headings.some((text) => text.includes(hidden))).toBe(false);
+    }
+    expect(headings).toHaveLength(SOURCES.length);
+    expect(screen.getByText(`${SOURCES.length} licensed sources`)).toBeInTheDocument();
+  });
+
   it("labels every sample figure Sample trip", async () => {
     // The ledger and the comparison strip each sit in a card with the shipped label as its corner
     // badge (owner's answer C1).

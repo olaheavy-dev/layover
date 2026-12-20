@@ -106,6 +106,7 @@ export function SharedMasthead({ trip }: { trip: Trip }) {
               trip={trip}
               padding={{ top: 16, bottom: 56 }}
               variant="banner"
+              placesLabel="Places in this trip"
               className="size-full"
             />
           </div>
