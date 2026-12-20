@@ -15,4 +15,16 @@ describe("SiteFooter", () => {
     render(<SiteFooter flush />);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveClass("-ml-2");
   });
+
+  it("adds an Explore link that shows only below 640 px when asked", () => {
+    render(<SiteFooter explore />);
+    const link = screen.getByRole("link", { name: "Explore places" });
+    expect(link).toHaveAttribute("href", "/explore");
+    expect(link).toHaveClass("sm:hidden", "min-h-11");
+  });
+
+  it("has no Explore link by default", () => {
+    render(<SiteFooter />);
+    expect(screen.queryByRole("link", { name: "Explore places" })).toBeNull();
+  });
 });

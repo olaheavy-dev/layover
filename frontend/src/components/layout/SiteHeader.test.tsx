@@ -23,6 +23,13 @@ describe("SiteHeader", () => {
     expect(within(nav).getByRole("link", { name: "Plan" })).not.toHaveAttribute("aria-current");
   });
 
+  it("hides the switcher below 640 px and shows it from there", () => {
+    render(<SiteHeader current="plan" />);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav).toHaveClass("hidden");
+    expect(nav).toHaveClass("sm:flex");
+  });
+
   it("marks neither when current is null", () => {
     render(<SiteHeader current={null} />);
     expect(document.querySelector('[aria-current="page"]')).toBeNull();

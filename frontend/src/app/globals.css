@@ -71,6 +71,13 @@
     font-family: var(--font-family-body);
   }
 
+  /* Focusable things carry the ring colour all the time, so a pill with `transition-colors` has no
+     colour to fade from when it gains focus: the outline would start from the text colour (white
+     on the accent pill) and read as faint (#388). `:where` keeps it below any utility class. */
+  :where(a, button, summary, [tabindex]) {
+    outline-color: var(--color-border-focus);
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
