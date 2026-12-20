@@ -19,6 +19,8 @@ const WITH_SWITCHER = [
   "/trip/abc",
 ];
 const WITHOUT_SWITCHER = ["/s/sample-lisbon", "/dev/widgets"];
+// The trip page shows its studio header, switcher included, only from 1280 px.
+const TRIP = "/trip/sample-lisbon";
 
 // WCAG 1.4.11: a focus indicator needs 3:1 against what it sits on.
 type Rgb = [number, number, number];
@@ -88,6 +90,19 @@ test("the Plan | Explore switcher is hidden below 640 px on every page", async (
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("navigation", { name: "Main" }), `${path} at 390`).toBeHidden();
   }
+  for (const width of [390, 640]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(TRIP);
+    await page.waitForLoadState("networkidle");
+    await expect(
+      page.getByRole("navigation", { name: "Main" }),
+      `${TRIP} at ${width}`,
+    ).toBeHidden();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(TRIP);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("navigation", { name: "Main" }), `${TRIP} at 1280`).toBeVisible();
   for (const path of WITH_SWITCHER) {
     await page.setViewportSize({ width: 640, height: 844 });
     await page.goto(path);
