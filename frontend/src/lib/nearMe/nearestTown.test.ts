@@ -44,7 +44,10 @@ describe("nearestTown", () => {
     const town = uk("Listed", 0);
     const point = { lat: 0.2, lon: 0.3 };
     expect(distanceKm(point, { lat: 0, lon: 0 })).toBeCloseTo(40.09, 1);
-    expect(nearestTown(point.lat, point.lon, [town], BOX)).toEqual({ kind: "town", name: "Listed" });
+    expect(nearestTown(point.lat, point.lon, [town], BOX)).toEqual({
+      kind: "town",
+      name: "Listed",
+    });
   });
 
   it("finds none about 91 km away", () => {
@@ -69,7 +72,10 @@ describe("nearestTown", () => {
     expect(nearestTown(0, 0, [uk("Inside", 0.449)], BOX)).toEqual({ kind: "town", name: "Inside" });
     expect(nearestTown(0, 0, [uk("Outside", 0.45)], BOX)).toEqual({ kind: "none" });
     const edge = distanceKm({ lat: 0, lon: 0 }, { lat: 0, lon: 0.45 });
-    expect(nearestTown(0, 0, [uk("Edge", 0.45)], BOX, edge)).toEqual({ kind: "town", name: "Edge" });
+    expect(nearestTown(0, 0, [uk("Edge", 0.45)], BOX, edge)).toEqual({
+      kind: "town",
+      name: "Edge",
+    });
   });
 
   it("picks the closer of two UK towns", () => {
