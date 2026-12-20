@@ -10,8 +10,9 @@ export type Nearest = { kind: "town"; name: string } | { kind: "none" } | { kind
 export const EARTH_RADIUS_KM = 6371.0088;
 
 // How far away the nearest UK town may be, in kilometres.
-// Source: the owner's answer to batch G Question 8, "25 km (Recommended)", 14 Dec 2026.
-export const NEAR_ME_MAX_KM = 25;
+// Source: the owner's answer on #383, "Widen to 50 km (Recommended)", 20 Dec 2026 (decisions
+// register); it replaced the 25 km of batch G Question 8.
+export const NEAR_ME_MAX_KM = 50;
 
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
