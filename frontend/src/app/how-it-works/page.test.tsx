@@ -18,8 +18,8 @@ vi.mock("next/server", async (original) => ({
 }));
 // maplibre-gl draws with WebGL, which jsdom does not have: the map's own tests are TripMap.test.tsx.
 vi.mock("@/components/map/TripMap", () => ({
-  TripMap: ({ variant }: { variant?: string }) => (
-    <div data-testid="trip-map" data-variant={variant} />
+  TripMap: ({ variant, placesLabel }: { variant?: string; placesLabel?: string }) => (
+    <div data-testid="trip-map" data-variant={variant} data-places-label={placesLabel} />
   ),
 }));
 
@@ -81,11 +81,20 @@ describe("/how-it-works", () => {
     expect(screen.getByText(`${SOURCES.length} licensed sources`)).toBeInTheDocument();
   });
 
+  it("names the sample map's failure list after the sample trip", async () => {
+    await open();
+    expect(screen.getByTestId("trip-map")).toHaveAttribute(
+      "data-places-label",
+      "Places in the sample trip",
+    );
+  });
+
   it("lists every source whose data travellers see", async () => {
     // Checked against docs/references/data-sources.md (20 Dec 2026). Wikidata is the second half
     // of the "Wikipedia and Wikidata" row. Not listed, because travellers never see their data:
-    // Overpass.ch (development recordings only) and the ISO 4217 minor-unit list (it sets how many
-    // decimals money has; none of its content is shown).
+    // Overpass.ch (development recordings only, never the running app) and ISO 4217 (the SIX terms
+    // in data-sources.md are an unconfirmed summary until the owner's browser check, so there is no
+    // licence line to quote yet; add the row once the owner confirms the wording).
     const { container } = await open();
     const drawer = container.querySelector("details")!;
     const headings = within(drawer)
