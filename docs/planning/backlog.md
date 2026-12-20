@@ -44,6 +44,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 204 | #389 | The header shows the Plan \| Explore switcher at 390 px; the v7 design hides it below 640 px | Build 3 | `noticed` in #322 |
 | 206 | #393 | Widgets other than fact rows and compared-place cards still grow when they fill | Build 3 | `noticed` in #324 (P5b review) |
 | 207 | #395 | Valletta is missing from the Explore place list | Build 3 | `noticed` in #326 (P6b review); the landing's fourth chip is York until it is fixed |
+| 209 | #404 | Update `semver` to 6.3.2 and 7.8.6 in the website's lock file (Dependabot alerts #5 and #6) | Build 3 | Opened 17 Dec 2026; blocks feature work while the alerts are open |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 199 | #383 | Near me finds no town in much of the remote UK (25 km, towns of 15,000+) | Build 3 | `noticed` in #297 |
