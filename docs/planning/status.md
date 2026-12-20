@@ -106,7 +106,7 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 
 Built with subagent-driven development: five tasks, each with a task review and fix rounds, then a whole-branch review and one fix wave, then Codex.
 
-- The backend uses the template's `llm: maf` answer: the model gateway (`app/llm/`, budget and redaction), MAF core 1.26.0 and `mcp` 2.3.0, with Claude prices from Anthropic's pricing page (read 29 Nov 2026). No model call is made yet.
+- The backend uses the template's `llm: maf` answer: the model gateway (`app/llm/`, budget and redaction), MAF core 1.27.0 and `mcp` 2.3.0, with Claude prices from Anthropic's pricing page (read 29 Nov 2026). No model call is made yet.
 - The contract holds the chat routes and AG-UI events (written by Layover; widgets as `ACTIVITY_SNAPSHOT`, `SUBAGENT_*` for which agent works), the intent result, the departure (UK airport or city group), the `choices` widget (`WIDGET-21`), children in the brief, the brief's state (#79) and the traveller's answer keys (#82), plus `BRIEF-04`.
 - Working trips, their messages and the brief are stored in PostgreSQL (migration `7dbf93c86567`). The chat routes run the real agent workflow under real trips (on a scripted model outside production, [register](../decisions/README.md#register), 7 Dec 2026), closed in production until step 7, JSON only, one run per trip; trip IDs stay out of logs, error bodies and spans; database errors hide their values.
 - LangSmith is refused in code (tests, `make eval`, and the app's settings) until decision 0016's check.
