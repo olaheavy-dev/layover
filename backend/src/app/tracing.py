@@ -22,11 +22,21 @@ def export_requested(env: Mapping[str, str]) -> bool:
     return env.get("FASTAPI_OTEL_AUTO_CONFIGURE", "").lower() == "true" and bool(endpoint)
 
 
-def instrument_database(tracer_provider: Any | None = None) -> Callable[[], None]:
-    """Trace the database queries; returns the function that switches the tracing off again."""
+def psycopg_instrumentor() -> Any:
+    """The (single) psycopg instrumentor. Typed `Any` because opentelemetry-instrumentation
+    0.67b1 ships `py.typed` but leaves `BaseInstrumentor.__new__` unannotated, so mypy strict
+    reports `no-untyped-call`. Fixed upstream in 0.67b2 (python-contrib PR 5441, changelog
+    https://github.com/open-telemetry/opentelemetry-python-contrib/blob/main/CHANGELOG.md);
+    `unused-ignore` keeps the lock bump to 0.67b2 from failing on a now-needless ignore.
+    Remove the ignore once the lock file is at 0.67b2 or later."""
     from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
 
-    instrumentor = PsycopgInstrumentor()
+    return PsycopgInstrumentor()  # type: ignore[no-untyped-call, unused-ignore]
+
+
+def instrument_database(tracer_provider: Any | None = None) -> Callable[[], None]:
+    """Trace the database queries; returns the function that switches the tracing off again."""
+    instrumentor = psycopg_instrumentor()
     instrumentor.instrument(tracer_provider=tracer_provider)
 
     def switch_off() -> None:

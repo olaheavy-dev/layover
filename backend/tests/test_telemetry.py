@@ -6,7 +6,6 @@ from __future__ import annotations
 import httpx
 import pytest
 from opentelemetry import trace
-from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -15,7 +14,7 @@ from pydantic import SecretStr
 from app import db
 from app.main import create_app
 from app.settings import Settings
-from app.tracing import export_requested
+from app.tracing import export_requested, psycopg_instrumentor
 from tests.app_start import app_started
 
 pytestmark = pytest.mark.anyio
@@ -55,7 +54,7 @@ async def test_no_export_without_endpoint(monkeypatch: pytest.MonkeyPatch) -> No
         assert trace.get_tracer_provider() is before
         # Not asserted to be the proxy: a model-gateway test may already have installed a global
         # tracer provider, and what this test shows is that start-up leaves the provider alone.
-        assert not PsycopgInstrumentor().is_instrumented_by_opentelemetry
+        assert not psycopg_instrumentor().is_instrumented_by_opentelemetry
 
 
 def test_export_requested_only_when_fastapi_will_export() -> None:
@@ -94,7 +93,7 @@ async def test_database_queries_create_spans(database_url: str) -> None:
         if s.attributes and s.attributes.get("db.system") == "postgresql"
     ]
     assert any(s.name == "SELECT" for s in selects)
-    assert not PsycopgInstrumentor().is_instrumented_by_opentelemetry
+    assert not psycopg_instrumentor().is_instrumented_by_opentelemetry
 
 
 async def test_a_request_that_matched_no_route_has_no_raw_path_in_its_span() -> None:
