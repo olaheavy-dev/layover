@@ -194,7 +194,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 ## Next steps
 
-**First (20 Dec 2026):** merge #405, the `semver` fix (6.3.1 to 6.3.2 and 7.8.5 to 7.8.6 in `frontend/pnpm-lock.yaml`, issue #404, backlog `[209]`), once Codex has reviewed its latest commit and its checks pass. It closes Dependabot alerts #5 and #6, the last open alerts on `main`, and with them the block on feature work.
+**First (20 Dec 2026):** build batch I wave 1 ([design](../superpowers/specs/2026-12-20-batch-i-wave-1-design.md), [plan](../superpowers/plans/2026-12-20-batch-i-wave-1.md)): seven PRs for #388 with #389, #386 with #387, #395, #383, #393, #378 and #376, unattended on the owner's Mac. Wave 2 (#369) gets its own design after it. #400 (Python updates, with a typing fix and FastAPI 0.165.2) waits for Codex. P6c waits for Ticketmaster: the owner's access request was received on 20 Dec 2026 and is pending review.
 
 **Start here:** P6c waits on the owner (item 1). Otherwise plan the next batch with the owner (item 3). Batch H ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md)) ran unattended on the owner's Mac on 14 and 15 Dec 2026.
 1. **P6c, events from Ticketmaster** (#326, closes it; [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md), P6c): starts when the owner has the Ticketmaster key, has re-checked its terms, has put the key in the secrets, and has let the sandbox proxy reach `app.ticketmaster.com` (if it runs there). Everything else in batch H is merged: batch G's nine PRs (#349, #368, #370, #371, #374, #375, #377, #380, #384), P4 #391, P5a #392, P5b #394 and P6b #396.
