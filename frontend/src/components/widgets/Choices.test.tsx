@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 
 import { Choices } from "./Choices";
 import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { cachedAges } from "@/components/widgets/testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -30,7 +31,7 @@ describe("Choices", () => {
       "London Luton (LTN)",
       "London City (LCY)",
     ]);
-    expect(screen.getByText(/Cached, 3 days old/)).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("3 days old");
     expect(screen.getByText(/OurAirports/)).toBeInTheDocument();
     expect(screen.getByText(/Nothing is searched until you pick one/)).toBeInTheDocument();
     expect(screen.getByText("Or type your own answer.")).toBeInTheDocument();

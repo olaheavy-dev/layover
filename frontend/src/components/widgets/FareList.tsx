@@ -75,7 +75,7 @@ function LoadingFares({ head, title }: { head: React.ReactNode; title: string })
                   </span>
                 </span>
               </div>
-              <SourceBars status="Cached, 3 days old" name="Travelpayouts" />
+              <SourceBars status="Cached" name="Travelpayouts" />
               <span className="block min-h-11" />
             </li>
           ))}
@@ -159,7 +159,7 @@ export function FareList({ widget }: { widget: FareListWidget }) {
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
       loadingBody={<LoadingFares head={head} title={`Lowest cached fares from ${place}`} />}
-      loadingFooter={{ sources: [["Cached, 3 days old", "Travelpayouts"]] }}
+      loadingFooter={{ sources: [["Cached", "Travelpayouts"]] }}
     >
       {body}
     </WidgetFrame>

@@ -177,7 +177,7 @@ export function SourceBars({
           <TextBar>{status}</TextBar>
         </span>
       </span>
-      <span className={link ? "inline-flex min-h-11 items-center" : "min-h-6 py-1"}>
+      <span className={link ? "inline-flex min-h-11 items-center" : "min-h-6"}>
         <TextBar>{name}</TextBar>
       </span>
     </span>

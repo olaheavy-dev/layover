@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { ItineraryDay } from "./ItineraryDay";
-import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -40,7 +40,7 @@ describe("ItineraryDay", () => {
     expect(within(nth(stops, 1)).getByText("Opening times: Not known")).toBeInTheDocument();
     expect(within(nth(stops, 1)).queryByText(/Open \d/)).toBeNull();
     expect(within(nth(stops, 2)).getByText("A walk through Alfama")).toBeInTheDocument();
-    expect(within(nth(stops, 2)).getByText("Cached, 4 days old")).toBeInTheDocument();
+    expect(cachedAges(within(nth(stops, 2)))).toContain("4 days old");
     expect(within(nth(stops, 2)).getByText("Wikivoyage, Lisbon")).toBeInTheDocument();
     expect(within(nth(stops, 2)).queryByText(/Open|Opening/)).toBeNull();
     // The footer carries the widget's own sources.

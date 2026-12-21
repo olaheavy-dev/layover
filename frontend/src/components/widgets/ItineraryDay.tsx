@@ -142,7 +142,7 @@ function LoadingStops({ title }: { title: string }) {
         {stop(
           "A walk through Alfama",
           <p className="flex">
-            <SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />
+            <SourceBars status="Cached" name="Wikivoyage, Lisbon" />
           </p>,
         )}
       </ol>
@@ -216,8 +216,8 @@ export function ItineraryDay({ widget }: { widget: Day }) {
       loadingFooter={{
         sources: [
           ["Live", "OpenStreetMap, through Overpass"],
-          ["Cached, 4 days old", "Wikivoyage, Lisbon"],
-          ["Cached, downloaded 11 Dec 2026", "Wikidata"],
+          ["Cached", "Wikivoyage, Lisbon"],
+          ["Cached", "Wikidata"],
         ],
       }}
     >

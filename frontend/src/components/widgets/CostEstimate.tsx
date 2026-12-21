@@ -260,7 +260,7 @@ function LoadingCost() {
           </div>
         )
       }
-      source={source ? <SourceBars status="Cached, 4 days old" name={source} /> : null}
+      source={source ? <SourceBars status="Cached" name={source} /> : null}
     />
   );
   return (
@@ -322,8 +322,8 @@ export function CostEstimate({
       loadingBody={<LoadingCost />}
       loadingFooter={{
         sources: [
-          ["Cached, 3 days old", "Travelpayouts"],
-          ["Cached, 4 days old", "Wikivoyage, Lisbon"],
+          ["Cached", "Travelpayouts"],
+          ["Cached", "Wikivoyage, Lisbon"],
         ],
       }}
     >
@@ -371,8 +371,8 @@ function CostRow({ widget }: { widget: Cost }) {
           ],
           figure: "about £780",
           sources: [
-            ["Cached, 3 days old", "Travelpayouts"],
-            ["Cached, 4 days old", "Wikivoyage, Lisbon"],
+            ["Cached", "Travelpayouts"],
+            ["Cached", "Wikivoyage, Lisbon"],
           ],
           extra:
             "About £20 under your £800 budget on the known costs. The costs that are not known could take it over.",

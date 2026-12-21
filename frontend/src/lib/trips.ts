@@ -1,6 +1,7 @@
 // Working trips: whether one exists (asked by the proxy before a /trip/{id} page streams) and its
 // saved messages as the chat's. Not server-only: the proxy (src/proxy.ts) reads it too.
 import type { components } from "@/lib/api/schema";
+import { readBackAll } from "@/lib/readBack";
 import { SERVER_API_TIMEOUT_MS } from "@/lib/api/timeout";
 import type { ChatMessage, ChatWidget } from "@/lib/chat/client";
 
@@ -72,7 +73,8 @@ export function toChatMessages(messages: WorkingMessage[]): ChatMessage[] {
         ...message.widgets.map((widget, index) => ({
           type: "widget" as const,
           id: `${id}-${index}`,
-          widget,
+          // A value that was Live when saved is a stored copy now: Cached (decision 0025).
+          widget: readBackAll(widget),
         })),
       ],
     };
@@ -87,7 +89,9 @@ export function pinnedCardsOf(trip: Pick<WorkingTrip, "messages" | "pinned">): P
   return trip.pinned.flatMap((pin) => {
     const widget = trip.messages.find((m) => m.seq === pin.message_seq)?.widgets[pin.widget_index];
     if (!widget || widget.kind === "unloadable") return [];
-    return [{ message_seq: pin.message_seq, widget_index: pin.widget_index, widget }];
+    return [
+      { message_seq: pin.message_seq, widget_index: pin.widget_index, widget: readBackAll(widget) },
+    ];
   });
 }
 

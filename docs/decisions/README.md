@@ -16,7 +16,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0008](0008-retrieval-no-knowledge-graph.md) | Retrieval over official advice and guides; no knowledge graph | Accepted |
 | [0009](0009-tools-as-mcp-servers.md) | Tools become MCP servers from build step 2 | Accepted |
 | [0010](0010-repository-and-stages.md) | Repository: code name Layover, public, design before code | Accepted |
-| [0011](0011-product-integrity-rules.md) | Product integrity rules | Accepted; rule 2 amended by 0017 |
+| [0011](0011-product-integrity-rules.md) | Product integrity rules | Accepted; rule 2 amended by 0017 and [0025](0025-cached-age-in-a-tooltip.md) |
 | [0012](0012-agent-team.md) | Agent design: a team of agents, measured against a single-agent baseline | Accepted; built with MAF (0013) |
 | [0013](0013-microsoft-agent-framework.md) | Agent framework: Microsoft Agent Framework, in Python | Accepted |
 | [0014](0014-hosting-and-database.md) | Hosting: a shared DigitalOcean server in London, with the database in Neon | Accepted |
@@ -30,6 +30,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0022](0022-trips-within-the-uk.md) | Layover also plans trips within the UK | Accepted; amends point 3 of 0003 |
 | [0023](0023-uk-places-searchable.md) | UK places are on the web search's place list | Accepted; amends point 2 of 0019 and the alias line of 0020 |
 | [0024](0024-three-builds-on-the-mac.md) | Batches on the owner's Mac may build three tickets at once | Accepted; supersedes in part 0021 (rules 1 and 2) |
+| [0025](0025-cached-age-in-a-tooltip.md) | A Cached label shows the word, with its age in a tooltip | Accepted; amends 0011 rule 2 |
 
 ## Register
 
@@ -349,7 +350,7 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | 2026-12-20 | Layover does not set up a Claude backup code reviewer; this reverses the line of 17 Dec 2026. Code PRs wait for Codex, and the documentation-only fallback review stays as it is. Default: no `claude-review.yml` in Layover | The owner, 20 Dec 2026, once Codex reviews were available again: "codex is back no need for claude review setup" |
 | 2026-12-20 | Batch I: its goal is to finish what is already shown (the noticed gaps from batches G and H, #383 and #376) before step 3 adds new capability; #381 waits for step 7 and P6c for Ticketmaster | Owner chose "Finish what's shown (Recommended)" in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | Batch I runs in two waves: wave 1 (seven PRs, [plan](../superpowers/plans/2026-12-20-batch-i-wave-1.md)) unattended on the owner's Mac; #369 in wave 2 with its own design and data contract | Owner chose "Two waves (Recommended)", told it keeps each wave to about seven Codex reviews in a prompt window on 20 Dec 2026 |
-| 2026-12-20 | #376: every Cached label shows the word "Cached" only, with its age in a tooltip that opens on hover, tap and keyboard focus; saved Live values read back show as Cached. Built with decision record 0025 amending 0011 rule 2. Default until it merges: today's inline age | Owner chose "Your answer: tooltip only" (their 15 Dec 2026 answer: "Just live and cached maybe a tooltip over it to then say the days"), then "Every Cached label (Recommended)", after being told the brief says a label is never only in a tooltip in a prompt window on 20 Dec 2026 |
+| 2026-12-20 | #376: every Cached label shows the word "Cached" only, with its age in a tooltip that opens on hover, tap and keyboard focus; saved Live values read back show as Cached. Recorded in [0025](0025-cached-age-in-a-tooltip.md), which amends 0011 rule 2 and names the brief's "never only in a tooltip" line as the one it departs from. Default: the word with its age in a tooltip | Owner chose "Your answer: tooltip only" (their 15 Dec 2026 answer: "Just live and cached maybe a tooltip over it to then say the days"), then "Every Cached label (Recommended)", after being told the brief says a label is never only in a tooltip in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | #383: Near me's limit widens from 25 km to 50 km | Owner chose "Widen to 50 km (Recommended)" in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | #395: a national capital stays on the place list whatever its population, with decision record 0026 amending 0020 and 0023; Valletta returns as the fourth Explore chip | Owner chose "Keep capitals (Recommended)" in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | #389: the Plan | Explore switcher is hidden below 640 px on every page, departing from the Welcome and Explore designs | Owner chose "Hide everywhere on phones" over hiding it on How it works only in a prompt window on 20 Dec 2026 |

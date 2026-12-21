@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { getSampleTrip } from "@/lib/samples";
 
 import SharedPage, { generateMetadata } from "./page";
+import { cachedAges } from "@/components/widgets/testing";
 
 vi.mock("@/lib/samples", async (original) => ({
   ...(await original<object>()),
@@ -56,7 +57,7 @@ describe("/s/{share_id}", () => {
 
   it("shows each age as of the share date", async () => {
     await open("sample-lisbon");
-    expect(screen.getAllByText("Cached, 3 days old, as of 18 Nov 2026").length).toBeGreaterThan(0);
+    expect(cachedAges(screen)).toContain("3 days old, as of 18 Nov 2026");
   });
 
   it("shows the sections but not Booking, and no Compare choice", async () => {

@@ -4,7 +4,7 @@ import path from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { Money } from "./Money";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -44,7 +44,7 @@ describe("Money", () => {
     render(<Money widget={await sampleOf("money", "filled")} />);
     expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
     // The label says it is cached data from the file's download date, and names its source.
-    expect(screen.getByText("Cached, downloaded 13 Dec 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("downloaded 13 Dec 2026");
     const link = screen.getByRole("link", { name: "Wikidata" });
     expect(link).toHaveAttribute("href", "https://www.wikidata.org/wiki/Property:P38");
   });
@@ -179,7 +179,7 @@ describe("Money", () => {
     // repeated on this card.
     expect(screen.queryByText(`${country} uses the ${currency}`)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
-    expect(screen.getByText("Cached, downloaded 13 Dec 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("downloaded 13 Dec 2026");
     expect(screen.queryByText("Not known")).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/=/);
   });

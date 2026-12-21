@@ -199,7 +199,7 @@ function LoadingRows() {
         name="Flights"
         value={<TextBar>£192</TextBar>}
         meta={<TextBar>£96 each</TextBar>}
-        source={<SourceBars status="Cached, 3 days old" name="Travelpayouts" />}
+        source={<SourceBars status="Cached" name="Travelpayouts" />}
       />
       <Row
         name="Stay"
@@ -209,19 +209,19 @@ function LoadingRows() {
             £70 a night, an estimate from 6 Wikivoyage listings, page edited March 2026
           </TextBar>
         }
-        source={<SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />}
+        source={<SourceBars status="Cached" name="Wikivoyage, Lisbon" />}
       />
       <Row
         name="Meals"
         value={<TextBar>about £240</TextBar>}
         meta={<TextBar>£12 a meal, an estimate from Wikivoyage, page edited March 2026</TextBar>}
-        source={<SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />}
+        source={<SourceBars status="Cached" name="Wikivoyage, Lisbon" />}
       />
       <Row
         name="Known costs"
         value={<TextBar>about £780</TextBar>}
         meta={<TextBar>Partial: some costs are not known</TextBar>}
-        source={<SourceBars status="Cached, 4 days old" name="Travelpayouts, Wikivoyage, Lisbon" />}
+        source={<SourceBars status="Cached" name="Travelpayouts, Wikivoyage, Lisbon" />}
       />
       <Row
         name="Against your budget"

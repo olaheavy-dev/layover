@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { PlaceIntro } from "./PlaceIntro";
-import { sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -32,7 +32,7 @@ describe("PlaceIntro", () => {
     expect(
       screen.getByText("Alfama is one of its old quarters, above the river."),
     ).toBeInTheDocument();
-    expect(screen.getByText("Cached, 4 days old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("4 days old");
     expect(screen.getByText("Wikivoyage, Lisbon")).toBeInTheDocument();
     expect(screen.queryByText(/so Layover used Wikipedia/)).not.toBeInTheDocument();
   });

@@ -47,3 +47,15 @@ export function renderRow(ui: ReactElement) {
   }
   return result;
 }
+
+// The ages in the tooltips of the Cached labels a query scope (`screen` or `within(...)`) holds.
+// A Cached label shows only the word; its age is the tooltip text its trigger points at with
+// aria-describedby (decision 0025), so a test reads the age from there, as a screen reader does.
+export function cachedAges(scope: { queryAllByText: (text: string) => HTMLElement[] }): string[] {
+  return scope
+    .queryAllByText("Cached")
+    .map(
+      (word) => document.getElementById(word.getAttribute("aria-describedby") ?? "")?.textContent,
+    )
+    .filter((age): age is string => typeof age === "string");
+}

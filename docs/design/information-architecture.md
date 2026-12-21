@@ -182,7 +182,7 @@ The owner chose "Yes, one page (Recommended)":
 | The day plan | Days | Each day is "Day 1", "Day 2" and so on |
 | A hotel chosen as the base | Where you're staying | |
 | The sandbox booking | Try booking | Always with the label "Sandbox: no real booking or payment" |
-| A cached fare | Cached, with its age | For example "Cached, 3 days old" (decision 0011, rule 2). This is the interface wording; "found 2 days ago" in decision 0004 is the earlier form. The label for each source is in the [brief](brief.md#source-labels) |
+| A cached fare | Cached, with its age | The word "Cached" with its age in a tooltip, for example "3 days old" (decision 0011, rule 2, as amended by 0025). This is the interface wording; "found 2 days ago" in decision 0004 is the earlier form. The label for each source is in the [brief](brief.md#source-labels) |
 | Missing data | Not known | Never "N/A", "0", "TBC" or a dash |
 | A web search answer | From a web search, not checked by Layover | Spec §5a wording |
 | The shared copy | Shared trip | With "as of" and a date |

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
 
+import { cachedAges } from "@/components/widgets/testing";
+
 import { SharedTrip } from "./SharedTrip";
 
 // Opens every key fact's full card, so an assertion on the page's text covers the details too.
@@ -35,7 +37,26 @@ describe("SharedTrip", () => {
   it("shows the date it is given in the header and on the labels", async () => {
     render(<SharedTrip trip={await getSampleTrip()} asOf={SAMPLE_TODAY} />);
     expect(screen.getByText("Shared trip, as of 18 Nov 2026")).toBeInTheDocument();
-    expect(screen.getAllByText(/, as of 18 Nov 2026/).length).toBeGreaterThan(1);
+    const words = screen.getAllByText(/^(Live|Cached)$/);
+    expect(words.length).toBeGreaterThan(1);
+    for (const word of words) expect(word).toHaveAccessibleDescription(/as of 18 Nov 2026/);
+  });
+
+  it("reads every saved Live value as Cached, with its age, never Live", async () => {
+    const live = { status: "live" as const, source: "Frankfurter", date_kind: "released" as const };
+    const trip = await ownTrip();
+    // Two labels saved as Live, one with a capture time from before the share date.
+    const widgets = trip.place_widgets.map((widget) =>
+      widget.kind === "fare_card"
+        ? {
+            ...widget,
+            sources: [{ ...live, captured_at: "2026-11-15T09:00:00Z" }],
+          }
+        : widget,
+    );
+    render(<SharedTrip trip={{ ...trip, place_widgets: widgets }} asOf={SAMPLE_TODAY} />);
+    expect(screen.queryByText("Live")).not.toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("3 days old, as of 18 Nov 2026");
   });
 
   it.each([
