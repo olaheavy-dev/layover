@@ -63,8 +63,9 @@ def test_towns_near_a_country_or_region_are_its_choices() -> None:
 
 
 def test_a_country_with_no_towns_has_no_choices() -> None:
-    """Vatican City lists no place of its own (counted in places.json, 21 Dec 2026). Liechtenstein had none until
-    national capitals were kept (decision 0026): Vaduz is now a place."""
+    """Vatican City lists no place of its own (counted in places.json, 21 Dec 2026).
+
+    Liechtenstein had none until national capitals were kept (decision 0026): Vaduz is now a place."""
     entry = next(e for e in places.all_places() if e.place.country == "Vatican City")
     assert places.towns_for(entry) == ()
 

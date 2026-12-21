@@ -526,8 +526,9 @@ def test_the_uk_as_the_place_with_a_uk_country_finds_the_uk(name: str, country: 
 
 
 def test_uk_with_india_as_the_country_is_still_uttarakhand() -> None:
-    # Real file: an explicit India keeps Uttarakhand through its alias "IN-UK" (its ISO 3166-2 code). Wikidata
-    # dropped the alias "UK" from Uttarakhand between 14 and 21 Dec 2026, so "UK" no longer finds it.
+    # Real file: an explicit India keeps Uttarakhand through its alias "IN-UK" (its ISO 3166-2 code).
+    # Wikidata dropped the alias "UK" from Uttarakhand between 14 and 21 Dec 2026, so "UK" no longer
+    # finds it.
     assert _place(build_query([PlaceAsk(name="IN-UK", country="India")], "food")).id == "Q1499"
 
 
