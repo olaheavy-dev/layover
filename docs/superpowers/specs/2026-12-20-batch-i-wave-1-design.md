@@ -68,7 +68,7 @@ Each PR follows "How work flows" in `AGENTS.md`: an issue, test first, `make che
 
 - First confirm the cause: Valletta's population on Wikidata against `MIN_POPULATION = 15000` in `tools/refresh_places.py` (decisions 0020 and 0023). If the cause is something else, stop and report.
 - The owner's rule: a national capital (Wikidata "capital of" a sovereign state) stays on the list whatever its population. A decision record (0026) amends 0020 and 0023 with the owner's words. The refreshed `backend/src/app/data/places.json` keeps its source and date, and the PR lists every capital the rule adds.
-- The same list drives web search queries (decision [0019](../../decisions/0019-web-search-place-and-topic.md)), so the added capitals become searchable too; "Near me" is not affected (`tools/build_near_me_towns.py` takes UK entries only).
+- The same list drives web search queries (decision [0019](../../decisions/0019-web-search-place-and-topic.md)), so the added capitals become searchable too; "Near me" reads every place inside its British Isles box (`tools/build_near_me_towns.py`), so its town list is rebuilt, but a non-UK row only means "abroad" and nothing changes in effect (corrected 21 Dec 2026, decision 0026).
 - The Explore landing's fourth chip goes back to Valletta, as the design review shows, if `/explore/valletta` now opens.
 - Tests: `tools/test_refresh_places.py` with a capital under 15,000 kept and a non-capital under 15,000 still dropped; the Explore page test for the chip.
 - Media and data: no new source; the refreshed list keeps its source and date.

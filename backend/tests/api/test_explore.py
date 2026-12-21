@@ -105,6 +105,16 @@ async def test_unknown_place_is_404(db_client: httpx.AsyncClient, outside: Outsi
     assert outside.calls == []
 
 
+async def test_valletta_opens_because_a_capital_stays_on_the_list(
+    db_client: httpx.AsyncClient, outside: Outside
+) -> None:
+    """Valletta (Q23800, 5,197 people on Wikidata, read 20 Dec 2026) is Malta's capital, so decision
+    0026 keeps it below the 15,000 floor; the Explore landing's fourth chip opens it (#395)."""
+    response = await get(db_client, "valletta")
+    assert response.status_code == 200
+    assert response.json()["place"]["slug"] == "valletta"
+
+
 async def test_a_shared_name_offers_choices(db_client: httpx.AsyncClient, outside: Outside) -> None:
     """York is England's (Q42462) and Pennsylvania's (Q821105): the bare name asks which."""
     response = await get(db_client, "york")

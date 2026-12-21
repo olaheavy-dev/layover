@@ -67,3 +67,22 @@ def test_a_name_with_no_ascii_letters_has_no_stem() -> None:
     assert slug_stem("東京") == ""
     tokyo = [e for e in places.all_places() if e.place.name == "東京"]
     assert all(e.place.slug == e.place.qid.lower() for e in tokyo)
+
+
+def test_valletta_is_on_the_list_as_malta_s_capital() -> None:
+    """Valletta (Q23800) has 5,197 people (Wikidata P1082, 31 Dec 2021, read 20 Dec 2026).
+
+    That is under the 15,000 floor, and Valletta is the capital of Malta (P1376, Q233), so
+    decision 0026 keeps it (#395). Source: places.json, the refresh of 21 Dec 2026. Without the
+    capital rule `resolve` gives None."""
+    found = places.resolve("valletta")
+    assert found is not None
+    assert (found.place.qid, found.place.country, found.kind) == ("Q23800", "Malta", "place")
+    assert found.place.position is not None
+
+
+def test_every_quick_place_on_the_explore_landing_resolves() -> None:
+    """The four slugs in QUICK_PLACES (frontend/src/lib/explore.ts, 21 Dec 2026) must open a page.
+    Source: places.json, the refresh of 21 Dec 2026."""
+    for slug in ("lisbon", "edinburgh", "valencia-spain", "valletta"):
+        assert places.resolve(slug) is not None, slug

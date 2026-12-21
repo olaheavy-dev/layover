@@ -113,3 +113,15 @@ def test_a_place_with_a_current_country_keeps_it() -> None:
 def test_places_file_is_under_the_size_limit() -> None:
     """The pre-commit hook allows 3 MiB (`--maxkb=3072` in .pre-commit-config.yaml)."""
     assert DATA_FILE.stat().st_size <= 3 * 1024 * 1024
+
+
+def test_no_entry_shares_the_id_of_a_country_entry() -> None:
+    """A country is listed once, as a country.
+
+    Ireland (Q27): Wikidata labels it "Republic of Ireland" and also reaches it as an island, which
+    listed it again as a town in the first refresh of 21 Dec 2026.
+
+    Source: places.json, the refresh of 21 Dec 2026."""
+    rows = [row for group in _places().values() for row in group]
+    country_ids = {row[0] for row in rows if row[2] == "country"}
+    assert [row[:3] for row in rows if row[2] != "country" and row[0] in country_ids] == []

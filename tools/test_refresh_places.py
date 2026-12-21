@@ -291,6 +291,19 @@ class Parse(unittest.TestCase):
         )
         self.assertEqual({(p["name"], p["country"], p["kind"]) for p in found}, {("Ireland", "Ireland", "country")})
 
+    def test_an_item_that_is_a_country_entry_is_not_also_listed_as_a_place(self) -> None:
+        # Q27 comes back from the countries query and again from the islands query (it is also an island).
+        # Wikidata labels it "Republic of Ireland", so the place row's name would differ from the country
+        # entry's short name "Ireland" and both would survive (21 Dec 2026). A row whose item ID is a
+        # country entry's ID is the country itself, whatever its label.
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q27", "Republic of Ireland", "Q27", "Republic of Ireland", aliases="Ireland|Irish Republic")],
+                islands=[b("Q27", "Republic of Ireland", "Q27", "Republic of Ireland", population="5000000")],
+            )
+        )
+        self.assertEqual([(p["id"], p["name"], p["kind"]) for p in found], [("Q27", "Ireland", "country")])
+
     def test_a_capital_with_no_population_is_kept(self) -> None:
         # Wikidata has no P1082 for some capitals: the service then returns a blank-node ID in ?population
         # (seen in the refresh of 20 Dec 2026). The row is kept, and the value only ranks duplicates.
@@ -309,6 +322,9 @@ class Parse(unittest.TestCase):
             # Only a current capital: the state's own P36 statement for it has no end date (P582).
             self.assertIn("?capitalOf p:P36 ?capitalStatement . ?capitalStatement ps:P36 ?item", query)
             self.assertIn("FILTER NOT EXISTS { ?capitalStatement pq:P582 [] }", query)
+            # A deprecated P36 statement does not count (Wikidata marks a wrong or replaced capital so).
+            self.assertIn("?capitalStatement wikibase:rank ?capitalRank", query)
+            self.assertIn("FILTER(?capitalRank != wikibase:DeprecatedRank)", query)
 
     def test_a_non_capital_under_the_floor_is_still_dropped(self) -> None:
         # The only other way through the query is the floor itself: the population pattern is exactly
