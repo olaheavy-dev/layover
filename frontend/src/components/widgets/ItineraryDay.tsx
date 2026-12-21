@@ -3,11 +3,11 @@ import { CalendarPlus, MapPinned, RefreshCw } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { clockTime, weekdayDate } from "./format";
-import { NotKnown, NotKnownValue } from "./NotKnown";
+import { NOT_KNOWN_LINE, NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions } from "./WidgetParts";
+import { ActionButton, Actions, LoadingBody, SourceBars, TextBar } from "./WidgetParts";
 
 type Day = components["schemas"]["ItineraryDay"];
 type Stop = components["schemas"]["Stop"];
@@ -95,6 +95,61 @@ function StopRow({ stop, number }: { stop: Stop; number: number }) {
   );
 }
 
+// A loading day keeps the height of a typical filled one: the line about where it starts and three
+// stops (a name, opening times and a source line each; the last is a walk with no opening times
+// and a cached source label) (#393). The words only give the bars their lengths.
+function LoadingStops({ title }: { title: string }) {
+  const stop = (name: string, children: React.ReactNode) => (
+    <li key={name} className="flex gap-3">
+      <span className="bg-bg-tertiary border-border-primary size-7 shrink-0 rounded-full border" />
+      <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+        <strong className="font-medium">
+          <TextBar>{name}</TextBar>
+        </strong>
+        {children}
+      </div>
+    </li>
+  );
+  const liveSource = (
+    <p className="text-xs">
+      <TextBar>Source: OpenStreetMap</TextBar>
+    </p>
+  );
+  return (
+    <LoadingBody announce={`Loading ${title}`}>
+      <p className="text-sm">
+        <TextBar>Starts from Sample Hotel Alfama.</TextBar>
+      </p>
+      <ol className="flex flex-col gap-3">
+        {stop(
+          "Castelo de São Jorge",
+          <>
+            <p>
+              <TextBar>Open 10:00 to 18:00</TextBar>
+            </p>
+            {liveSource}
+          </>,
+        )}
+        {stop(
+          "Miradouro de Santa Luzia",
+          <>
+            <p className={NOT_KNOWN_LINE}>
+              <TextBar>Opening times: Not known</TextBar>
+            </p>
+            {liveSource}
+          </>,
+        )}
+        {stop(
+          "A walk through Alfama",
+          <p className="flex">
+            <SourceBars status="Cached, 4 days old" name="Wikivoyage, Lisbon" />
+          </p>,
+        )}
+      </ol>
+    </LoadingBody>
+  );
+}
+
 // One day's stops. Each stop carries its own source; the card's sources sit in the footer.
 export function ItineraryDay({ widget }: { widget: Day }) {
   const dayText = widget.day ? weekdayDate(widget.day) : null;
@@ -157,6 +212,14 @@ export function ItineraryDay({ widget }: { widget: Day }) {
       title={title}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
+      loadingBody={<LoadingStops title={title} />}
+      loadingFooter={{
+        sources: [
+          ["Live", "OpenStreetMap, through Overpass"],
+          ["Cached, 4 days old", "Wikivoyage, Lisbon"],
+          ["Cached, downloaded 11 Dec 2026", "Wikidata"],
+        ],
+      }}
     >
       {body}
     </WidgetFrame>

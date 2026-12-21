@@ -5,7 +5,7 @@ import type { components } from "@/lib/api/schema";
 import { CardSlotOutlet } from "./CardSlot";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
-import { Skeleton } from "./WidgetParts";
+import { Skeleton, SourceBars } from "./WidgetParts";
 
 type Label = components["schemas"]["SourceLabel"];
 // The states every widget of the generated contract shares.
@@ -26,6 +26,7 @@ export function WidgetFrame({
   footerNote,
   skipSourceCheck = false,
   loadingBody,
+  loadingFooter,
   children,
 }: {
   title: string;
@@ -45,6 +46,9 @@ export function WidgetFrame({
   skipSourceCheck?: boolean;
   // Replaces the two grey bars shown while loading, for a widget with its own placeholder shapes.
   loadingBody?: React.ReactNode;
+  // What the filled footer has, so a loading card keeps its height (#393): the source labels as
+  // bars (status and name, each a length sample only, never a real label) and a footer note.
+  loadingFooter?: { sources?: [status: string, name: string][]; note?: React.ReactNode };
   children?: React.ReactNode;
 }) {
   let body: React.ReactNode;
@@ -98,7 +102,22 @@ export function WidgetFrame({
       {notice}
       {body}
       <CardSlotOutlet />
-      {sources.length > 0 || footerNote || noSource ? (
+      {state === "loading" && loadingFooter ? (
+        <footer className="border-border-primary flex flex-col gap-1 border-t pt-2">
+          {loadingFooter.sources ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {loadingFooter.sources.map(([status, name]) => (
+                <SourceBars key={name} status={status} name={name} />
+              ))}
+            </div>
+          ) : null}
+          {loadingFooter.note ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1" aria-hidden="true">
+              {loadingFooter.note}
+            </div>
+          ) : null}
+        </footer>
+      ) : sources.length > 0 || footerNote || noSource ? (
         <footer className="border-border-primary flex flex-col gap-1 border-t pt-2">
           {sources.length > 0 || noSource ? (
             <div className="flex flex-wrap gap-x-4 gap-y-1">

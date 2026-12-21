@@ -3,10 +3,10 @@ import { MapPinned, Star } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { plural } from "./format";
-import { NotKnown, NotKnownValue } from "./NotKnown";
+import { NOT_KNOWN_LINE, NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions, httpUrl } from "./WidgetParts";
+import { ActionButton, Actions, httpUrl, LoadingBody, Skeleton, TextBar } from "./WidgetParts";
 
 type HotelListWidget = components["schemas"]["HotelList"];
 type Hotel = components["schemas"]["Hotel"];
@@ -75,6 +75,51 @@ function Row({
 }
 
 const SKIP = <ActionButton variant="link">Skip, start from the centre</ActionButton>;
+
+// A loading hotel list keeps the height of a typical filled one: the line about prices, three
+// hotels (a name, an area, the stars and website line, a 44 px button) and the skip link (#393).
+// The words only give the bars their lengths.
+// The first two have a "Not known" in their stars or website line, which is 2 px taller than plain
+// text, as in the sample.
+const LOADING_HOTELS: [name: string, notKnown: boolean][] = [
+  ["Sample Hotel Alfama", true],
+  ["Sample Guesthouse Baixa", true],
+  ["Sample Hotel Belém", false],
+];
+
+function LoadingHotels() {
+  return (
+    <LoadingBody announce={`Loading ${TITLE}`}>
+      <p className="text-sm">
+        <TextBar>
+          No prices: Layover’s sources have none. Choose one as the base for your days, or skip.
+        </TextBar>
+      </p>
+      <ul className="flex flex-col gap-2">
+        {LOADING_HOTELS.map(([name, notKnown]) => (
+          <li
+            key={name}
+            className="border-border-primary flex flex-wrap items-start justify-between gap-3 rounded-md border p-3"
+          >
+            <div className="flex min-w-0 flex-col gap-1 text-sm">
+              <strong className="font-medium">
+                <TextBar>{name}</TextBar>
+              </strong>
+              <p>
+                <TextBar>Alfama</TextBar>
+              </p>
+              <p className={notKnown ? NOT_KNOWN_LINE : undefined}>
+                <TextBar>Stars 4 stars Website sample.example</TextBar>
+              </p>
+            </div>
+            <Skeleton shape="button" className="w-28" />
+          </li>
+        ))}
+      </ul>
+      <Skeleton shape="button" className="w-48" />
+    </LoadingBody>
+  );
+}
 
 // Hotels from OpenStreetMap with names, areas, stars and websites. The contract carries no prices,
 // so none is shown. The traveller chooses one as the base for the days, or skips.
@@ -151,6 +196,8 @@ export function HotelList({ widget }: { widget: HotelListWidget }) {
       title={TITLE}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
+      loadingBody={<LoadingHotels />}
+      loadingFooter={{ sources: [["Live", "OpenStreetMap, through Overpass"]] }}
     >
       {body}
     </WidgetFrame>

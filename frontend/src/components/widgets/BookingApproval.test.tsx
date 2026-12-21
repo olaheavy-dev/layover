@@ -219,4 +219,10 @@ describe("BookingApproval order (3b)", () => {
     const price = screen.getByText(/Sandbox price, not the real fare/).closest("dd");
     expect(price).toHaveClass("tabular-nums");
   });
+
+  it("the price and its sandbox note are one value, in one summary line", async () => {
+    render(<BookingApproval widget={await sampleOf("booking_approval", "waiting")} />);
+    const price = screen.getByText(/Sandbox price, not the real fare/).closest("dd");
+    expect(price).toHaveTextContent("£192 for 2 (Sandbox price, not the real fare)");
+  });
 });

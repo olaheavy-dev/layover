@@ -128,6 +128,8 @@ const SKELETON_SHAPES = {
   row: "h-11 rounded-choice",
   card: "h-32 rounded-md",
   pill: "h-6 rounded-full",
+  // A 44 px button (`ActionButton`), its width set by the caller.
+  button: "h-11 rounded-full",
 } as const;
 
 // What every placeholder bar is painted with: the surface colour and the shimmer, a slow sweep of
@@ -169,7 +171,8 @@ export function SourceBars({
       aria-hidden="true"
     >
       <span className="inline-flex min-h-6 items-start gap-1 py-1">
-        <span className="size-4 shrink-0" />
+        {/* The size of the status icon in `SourceLabel` (`size-3`), so the label wraps as it will. */}
+        <span className="size-3 shrink-0" />
         <span>
           <TextBar>{status}</TextBar>
         </span>
@@ -178,6 +181,29 @@ export function SourceBars({
         <TextBar>{name}</TextBar>
       </span>
     </span>
+  );
+}
+
+// The body of a loading card (#393): the shape of the filled body made of `TextBar`s and boxes, so
+// the card keeps its height. `announce` is what screen readers hear (the same "Loading {title}"
+// the plain loading card says); the shape itself is hidden from them. No figure is in it: the
+// bars only give lengths.
+export function LoadingBody({
+  announce,
+  className = "flex flex-col gap-3",
+  children,
+}: {
+  announce: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div role="status">
+      <span className="sr-only">{announce}</span>
+      <div className={className} aria-hidden="true">
+        {children}
+      </div>
+    </div>
   );
 }
 

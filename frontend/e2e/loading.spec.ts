@@ -22,6 +22,27 @@ const ROW_KINDS = [
   "climate_chart",
 ] as const;
 
+// The nine widgets that load as a whole card (#393), each measured loading against filled.
+const CARD_KINDS = [
+  "cost_estimate",
+  "fare_list",
+  "climate_chart",
+  "hotel_list",
+  "transport_route",
+  "itinerary_day",
+  "web_results",
+  "choices",
+  "booking_approval",
+] as const;
+
+// "Same height" for a card: within 1 px. The placeholder is built from invisible text in the same
+// fonts and the same boxes as the filled card, so the two should match to the pixel; the 1 px
+// allows for the browser rounding a line of text up or down to a whole pixel (a fractional line
+// height such as 20.4 px) when the text is laid out, and nothing more. A card with no placeholder
+// is about 114 px against 340 to 710 px filled, so it fails by a wide margin.
+const CARD_TOLERANCE_PX = 1;
+const CARD_WIDTHS = [390, 1440];
+
 // The heights of every element matching `selector` inside a specimen, in order.
 async function heights(page: Page, specimen: string, selector: string) {
   const targets = page.locator(`[data-specimen="${specimen}"] ${selector}`);
@@ -71,12 +92,29 @@ for (const width of WIDTHS) {
   });
 }
 
+for (const width of CARD_WIDTHS) {
+  test(`each widget keeps its filled height while loading (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(GALLERY);
+    const gaps: string[] = [];
+    for (const kind of CARD_KINDS) {
+      const [before = 0] = await heights(page, `card-${kind}-loading`, "section[data-widget]");
+      const [after = 0] = await heights(page, `card-${kind}-filled`, "section[data-widget]");
+      if (Math.abs(before - after) > CARD_TOLERANCE_PX) {
+        gaps.push(`${kind}: loading ${before} px, filled ${after} px`);
+      }
+    }
+    // Every widget is checked, then all the gaps are listed at once.
+    expect(gaps).toEqual([]);
+  });
+}
+
 test("reduced motion shows no animation", async ({ page }) => {
   const names = () =>
     page.evaluate(() =>
       [
         ...document.querySelectorAll(
-          '[data-specimen="fact-row-loading"] [aria-hidden="true"], [data-specimen="card-loading"] [aria-hidden="true"], [data-specimen="trace-row-loading"] [aria-hidden="true"]',
+          '[data-specimen="fact-row-loading"] [aria-hidden="true"], [data-specimen^="card-"][data-specimen$="-loading"] [aria-hidden="true"], [data-specimen="trace-row-loading"] [aria-hidden="true"]',
         ),
       ].map((el) => getComputedStyle(el).animationName),
     );

@@ -6,7 +6,7 @@ import { ErrorNote } from "./PlaceParts";
 import { OutLink } from "./ProposedParts";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, Actions } from "./WidgetParts";
+import { ActionButton, Actions, LoadingBody, SourceBars, TextBar } from "./WidgetParts";
 
 type FareListWidget = components["schemas"]["FareList"];
 type Row = components["schemas"]["FareRow"];
@@ -41,6 +41,53 @@ function FareRow({ row }: { row: Row }) {
       )}
       <OutLink href={row.search_url}>Check live price for {row.destination}</OutLink>
     </li>
+  );
+}
+
+// A loading fare list keeps the height of a typical filled one: four fares, each a destination,
+// a price line, a source label and the 44 px "Check live price" link, then the note under the list
+// (#393). The words only give the bars their lengths; no price is in it.
+const LOADING_FARES = ["Valencia", "Faro", "Lisbon", "Naples"];
+
+function LoadingFares({ head, title }: { head: React.ReactNode; title: string }) {
+  return (
+    // The line about the airport and month is real text from the brief, so it stays outside the
+    // hidden shape and screen readers read it.
+    <div className="flex flex-col gap-2">
+      {head}
+      <LoadingBody announce={`Loading ${title}`} className="flex flex-col gap-2">
+        <ul className="flex flex-col">
+          {LOADING_FARES.map((name) => (
+            <li
+              key={name}
+              className="border-border-primary flex flex-col gap-1 border-t py-3 first:border-t-0"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <strong className="font-medium">
+                  <TextBar>{name}</TextBar>
+                </strong>
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-display text-xl font-semibold">
+                    <TextBar>£64</TextBar>
+                  </span>
+                  <span className="text-text-secondary text-sm">
+                    <TextBar>return, per person</TextBar>
+                  </span>
+                </span>
+              </div>
+              <SourceBars status="Cached, 3 days old" name="Travelpayouts" />
+              <span className="block min-h-11" />
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm">
+          <TextBar>
+            Lowest fare first. A cached fare can have changed since. No comparison with usual prices
+            is made.
+          </TextBar>
+        </p>
+      </LoadingBody>
+    </div>
   );
 }
 
@@ -111,6 +158,8 @@ export function FareList({ widget }: { widget: FareListWidget }) {
       title={`Lowest cached fares from ${place}`}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
+      loadingBody={<LoadingFares head={head} title={`Lowest cached fares from ${place}`} />}
+      loadingFooter={{ sources: [["Cached, 3 days old", "Travelpayouts"]] }}
     >
       {body}
     </WidgetFrame>
