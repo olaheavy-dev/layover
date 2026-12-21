@@ -7,6 +7,7 @@ import type { components } from "@/lib/api/schema";
 
 import { HIDE_WIDGET_TITLE } from "@/components/trip/FoldedStrip";
 
+import { useLoadingRole } from "./InChatLog";
 import { NotKnownValue } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 import { Skeleton, SourceBars, TextBar } from "./WidgetParts";
@@ -131,6 +132,7 @@ export function FactRow({
   placeholder?: LoadingShape;
 }) {
   const [open, setOpen] = useState(false);
+  const loadingRole = useLoadingRole();
   const labelId = useId();
   const buttonId = useId();
   const moreId = useId();
@@ -162,7 +164,7 @@ export function FactRow({
         <div className="ml-auto flex max-w-full flex-col items-end gap-0.5 text-right">
           <div className="font-display text-xl font-semibold tabular-nums">
             {loading ? (
-              <div role="status">
+              <div role={loadingRole}>
                 <span className="sr-only">
                   Loading {typeof label === "string" ? label : "this row"}
                 </span>

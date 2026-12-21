@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
+import { InChatLog } from "./InChatLog";
 import { errorBox } from "./testing";
 import { WidgetFrame } from "./WidgetFrame";
 
@@ -31,6 +32,22 @@ describe("WidgetFrame", () => {
       <WidgetFrame title="Money" state="filled" sources={[]} skipSourceCheck />,
     );
     expect(container.querySelector("footer")).toBeNull();
+  });
+
+  it("is not its own live region inside the chat log", () => {
+    render(
+      <InChatLog.Provider value>
+        <WidgetFrame title="Money" state="loading" sources={[]} />
+      </InChatLog.Provider>,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    // The words stay, so the log still reads them once when the card arrives.
+    expect(screen.getByText("Loading Money")).toBeInTheDocument();
+  });
+
+  it("still announces itself in the trip panel", () => {
+    render(<WidgetFrame title="Money" state="loading" sources={[]} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Money");
   });
 
   it("shows a loading status and marks the card busy", () => {

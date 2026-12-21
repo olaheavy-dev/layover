@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { LoadingRegion } from "./InChatLog";
+
 // Buttons and links shared by the widgets. They are plain controls over Layover's tokens.
 // In the chat, some send the traveller's answer (components/chat/actions.tsx); the rest are not
 // wired to the backend yet.
@@ -198,12 +200,12 @@ export function LoadingBody({
   children: ReactNode;
 }) {
   return (
-    <div role="status">
+    <LoadingRegion>
       <span className="sr-only">{announce}</span>
       <div className={className} aria-hidden="true">
         {children}
       </div>
-    </div>
+    </LoadingRegion>
   );
 }
 

@@ -4,6 +4,7 @@ import { RefreshCw, WifiOff } from "lucide-react";
 
 import { AddToTrip } from "@/components/widgets/AddToTrip";
 import { CardSlot } from "@/components/widgets/CardSlot";
+import { InChatLog } from "@/components/widgets/InChatLog";
 import { Widget } from "@/components/widgets/Widget";
 import { ActionButton } from "@/components/widgets/WidgetParts";
 import type { ChatFailure, ChatMessage, ChatStatus } from "@/lib/chat/client";
@@ -33,34 +34,40 @@ export function ChatLog({
       m.role === "layover" &&
       m.parts.some((p) => p.type === "widget" && p.widget.kind === "brief_summary"),
   );
-  return messages.map((message, index) => {
-    if (message.role === "traveller") {
-      return <TravellerMessage key={message.id} text={message.text} unsent={message.unsent} />;
-    }
-    // The traveller's next message that reached Layover answers this reply's question, if there
-    // is one; a message marked "Not sent" answers nothing, so the buttons stay usable.
-    const next = messages.slice(index + 1).find((m) => m.role === "traveller" && !m.unsent);
-    const answer = next && next.role === "traveller" ? next.text : null;
-    return (
-      <ChatActions
-        key={message.id}
-        value={{
-          send: onSend,
-          locked: busy || answer !== null,
-          answer,
-          focusComposer,
-          superseded: index < lastBrief,
-        }}
-      >
-        {/* The newest reply is still being written while Layover is busy: no trace row yet. */}
-        <LayoverMessage
-          seq={message.seq}
-          parts={message.parts}
-          finished={!(busy && index === messages.length - 1)}
-        />
-      </ChatActions>
-    );
-  });
+  // The log is already a live region (`role="log"`), so a loading placeholder in it drops its own
+  // `role="status"` and is read once (#378). The trip panel is outside, and keeps it.
+  return (
+    <InChatLog.Provider value>
+      {messages.map((message, index) => {
+        if (message.role === "traveller") {
+          return <TravellerMessage key={message.id} text={message.text} unsent={message.unsent} />;
+        }
+        // The traveller's next message that reached Layover answers this reply's question, if there
+        // is one; a message marked "Not sent" answers nothing, so the buttons stay usable.
+        const next = messages.slice(index + 1).find((m) => m.role === "traveller" && !m.unsent);
+        const answer = next && next.role === "traveller" ? next.text : null;
+        return (
+          <ChatActions
+            key={message.id}
+            value={{
+              send: onSend,
+              locked: busy || answer !== null,
+              answer,
+              focusComposer,
+              superseded: index < lastBrief,
+            }}
+          >
+            {/* The newest reply is still being written while Layover is busy: no trace row yet. */}
+            <LayoverMessage
+              seq={message.seq}
+              parts={message.parts}
+              finished={!(busy && index === messages.length - 1)}
+            />
+          </ChatActions>
+        );
+      })}
+    </InChatLog.Provider>
+  );
 }
 
 // What is happening now, below the log: Layover answering, or why the last reply failed, with a

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ComparisonTable } from "./ComparisonTable";
-import { sampleOf, sampleStates, TEST_NOW, cachedAges } from "./testing";
+import { InChatLog } from "./InChatLog";
+import { cachedAges, sampleOf, sampleStates, TEST_NOW } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -95,6 +96,25 @@ describe("ComparisonTable", () => {
       expect(c.getByRole("status")).toHaveTextContent(`Checking ${place}`);
       expect(c.queryByText(/£/)).not.toBeInTheDocument();
     }
+  });
+
+  it("loading and swapped cards are not their own live regions inside the chat log", async () => {
+    for (const state of ["loading", "swapped"] as const) {
+      const { unmount } = render(
+        <InChatLog.Provider value>
+          <ComparisonTable widget={await sampleOf("comparison_table", state)} />
+        </InChatLog.Provider>,
+      );
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      unmount();
+    }
+    // The words stay, so the log still reads them once.
+    render(
+      <InChatLog.Provider value>
+        <ComparisonTable widget={await sampleOf("comparison_table", "loading")} />
+      </InChatLog.Provider>,
+    );
+    expect(screen.getByText("Checking Valencia")).toBeInTheDocument();
   });
 
   it("loading: a table with every place still loading can be focused to scroll it sideways", async () => {
