@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { FactRow, UnavailableFigure } from "./FactRow";
+import { InChatLog } from "./InChatLog";
 
 function inList(ui: React.ReactElement) {
   return render(<ul>{ui}</ul>);
@@ -102,6 +103,25 @@ describe("FactRow", () => {
     );
     expect(screen.getByRole("status")).toHaveTextContent("Loading Flights");
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
+  });
+});
+
+describe("FactRow loading and the chat log", () => {
+  it("is not its own live region inside the chat log", () => {
+    render(
+      <InChatLog.Provider value>
+        <ul>
+          <FactRow label="Flights" loading figure={null} source={null} />
+        </ul>
+      </InChatLog.Provider>,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading Flights")).toBeInTheDocument();
+  });
+
+  it("still announces itself in the trip panel", () => {
+    inList(<FactRow label="Flights" loading figure={null} source={null} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Flights");
   });
 });
 

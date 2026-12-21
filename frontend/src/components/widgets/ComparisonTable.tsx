@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { components } from "@/lib/api/schema";
 
+import { useLoadingRole } from "./InChatLog";
 import { listingSource, pageEdited, type CostLine, type Part } from "./costLines";
 import { capitalise, formatMoney, plural, shownMoney } from "./format";
 import { NotKnown } from "./NotKnown";
@@ -267,10 +268,11 @@ function LoadingActions({ place }: { place: string }) {
 }
 
 function CardBody({ card }: { card: PlaceCard }) {
+  const loadingRole = useLoadingRole();
   if (card.card_state === "loading") {
     return (
       <>
-        <p className="sr-only" role="status">
+        <p className="sr-only" role={loadingRole}>
           Checking {card.place}
         </p>
         <LoadingRows />
@@ -300,7 +302,7 @@ function CardBody({ card }: { card: PlaceCard }) {
           <br />
           Checking fares, costs and weather for {card.place}.
         </p>
-        <p className="sr-only" role="status">
+        <p className="sr-only" role={loadingRole}>
           Researching {card.place}
         </p>
         <LoadingRows />

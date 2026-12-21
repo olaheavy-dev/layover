@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { Choices } from "./Choices";
+import { InChatLog } from "./InChatLog";
 import { sampleOf, sampleStates, TEST_NOW } from "./testing";
 
 beforeAll(() => {
@@ -71,6 +72,23 @@ describe("Choices", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the choices");
     expect(document.querySelector("section")).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("Choices loading and the chat log", () => {
+  it("is not its own live region inside the chat log", async () => {
+    render(
+      <InChatLog.Provider value>
+        <Choices widget={await sampleOf("choices", "loading")} />
+      </InChatLog.Provider>,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("Layover is looking up the choices")).toBeInTheDocument();
+  });
+
+  it("still announces itself in the trip panel", async () => {
+    render(<Choices widget={await sampleOf("choices", "loading")} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Layover is looking up the choices");
   });
 });
 

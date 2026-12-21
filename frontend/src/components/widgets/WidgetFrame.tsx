@@ -3,6 +3,7 @@ import { CircleAlert } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { CardSlotOutlet } from "./CardSlot";
+import { LoadingRegion } from "./InChatLog";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 import { Skeleton, SourceBars } from "./WidgetParts";
@@ -55,11 +56,11 @@ export function WidgetFrame({
   switch (state) {
     case "loading":
       body = loadingBody ?? (
-        <div className="flex flex-col gap-2" role="status">
+        <LoadingRegion className="flex flex-col gap-2">
           <span className="sr-only">Loading {title}</span>
           <Skeleton className="w-2/3" />
           <Skeleton className="w-1/2" />
-        </div>
+        </LoadingRegion>
       );
       break;
     case "empty":
