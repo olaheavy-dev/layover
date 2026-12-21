@@ -116,11 +116,10 @@ export function TransportRoute({ widget }: { widget: TransportRouteWidget }) {
           </li>
         ))}
       </ol>
-      {plan ? (
-        <p className="text-sm">
-          <TextBar>{plan}</TextBar>
-        </p>
-      ) : null}
+      {/* The plan line is reserved even when the widget has no date yet: a filled route has one. */}
+      <p className="text-sm">
+        <TextBar>{plan ?? "TfL plan for Saturday 15 May, leaving 09:00"}</TextBar>
+      </p>
     </LoadingBody>
   );
   return (

@@ -81,6 +81,27 @@ describe.each(CASES)("%s loading card", (kind, Component, announcement, asked) =
   });
 });
 
+describe("loading lines that carry real text or may be missing", () => {
+  it("the fare list's line about the airport and month is readable by screen readers", async () => {
+    render(<FareList widget={await sampleOf("fare_list", "loading")} />);
+    const line = screen.getByText("From Bristol (BRS), leaving in March 2027");
+    expect(line.closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it("a loading route with no date still reserves the plan line", async () => {
+    const dated = await sampleOf("transport_route", "loading");
+    const undated = { ...dated, planned_for: null, leaves_at: null };
+    const lines = (widget: typeof dated) => {
+      const { container, unmount } = render(<TransportRoute widget={widget} />);
+      const count = container.querySelectorAll('[role="status"] > div > p.text-sm').length;
+      unmount();
+      return count;
+    };
+    expect(lines(dated)).toBe(1);
+    expect(lines(undated)).toBe(1);
+  });
+});
+
 describe("WidgetFrame loading footer", () => {
   it("is hidden from screen readers and shown only while loading", () => {
     const { container, rerender } = render(

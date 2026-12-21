@@ -3,7 +3,7 @@ import { MapPinned, Star } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { plural } from "./format";
-import { NotKnown, NotKnownValue } from "./NotKnown";
+import { NOT_KNOWN_LINE, NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
 import { ActionButton, Actions, httpUrl, LoadingBody, Skeleton, TextBar } from "./WidgetParts";
@@ -108,7 +108,7 @@ function LoadingHotels() {
               <p>
                 <TextBar>Alfama</TextBar>
               </p>
-              <p className={notKnown ? "min-h-[22px]" : undefined}>
+              <p className={notKnown ? NOT_KNOWN_LINE : undefined}>
                 <TextBar>Stars 4 stars Website sample.example</TextBar>
               </p>
             </div>

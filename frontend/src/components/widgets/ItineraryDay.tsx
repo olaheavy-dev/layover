@@ -3,7 +3,7 @@ import { CalendarPlus, MapPinned, RefreshCw } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 import { clockTime, weekdayDate } from "./format";
-import { NotKnown, NotKnownValue } from "./NotKnown";
+import { NOT_KNOWN_LINE, NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
@@ -133,7 +133,7 @@ function LoadingStops({ title }: { title: string }) {
         {stop(
           "Miradouro de Santa Luzia",
           <>
-            <p className="min-h-[22px]">
+            <p className={NOT_KNOWN_LINE}>
               <TextBar>Opening times: Not known</TextBar>
             </p>
             {liveSource}
