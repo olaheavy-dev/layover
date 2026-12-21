@@ -9,7 +9,9 @@ Standard library only. Needs the network, so it is never part of `make check`.
 What goes in the list: every sovereign state (Q3624078); each state's first-level regions
 ("contains the administrative territorial entity", P150); and every city, town, other human
 settlement (Q486972 and its subclasses) and island (Q23442) with a population (P1082) of 15,000
-or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality), and only when it has an
+or more (municipalities, Q15284, too: Wikidata calls Valencia, Spain only a municipality), or that is the current
+capital of a sovereign state (P1376, with the state's P36 statement for it not ended or deprecated) whatever its
+population (decision 0026, #395: Valletta), and only when it has an
 English Wikipedia article (owner's choice, 6 Dec 2026, #210; countries and regions always stay). For the Crown
 Dependencies and Overseas Territories there is no population floor, but the article is still needed (#214). Each entry has
 Wikidata's English label as its name (or its "mul" label when it has no English one: Angola, Q916; owner's choice, 11 Dec 2026, #270), the English aliases and the "mul" (multiple languages) aliases of 3 or more folded letters that a UK traveller could type (Latin script, at most 60
@@ -21,7 +23,8 @@ settlements and islands are listed, although Wikidata gives them P17 = the Unite
 name (P1813, for example "USA") is added to its aliases. Any alias that folds to fewer than 3 characters is dropped
 unless it is an English alias that is exactly 2 ASCII capitals ("US", "DC"; not "by", "oz" or "Am"; #226); a "mul" alias has no such exception (#308, owner, 14 Dec 2026). The United Kingdom (Q145) follows the same rule as every other country (decision 0023, 13 Dec 2026): a
 country entry, its first-level regions (England, Scotland, Wales, Northern Ireland), and its cities, towns and islands
-of 15,000 people or more with an English Wikipedia article; an item Wikidata also reaches under another country (Saint Helier
+of 15,000 people or more (or a national capital, decision 0026) with an English Wikipedia article; an item Wikidata
+also reaches under another country (Saint Helier
 under Jersey, Suakin under Sudan) is listed only there. The tool never types a place or a position: the list is only
 what Wikidata returns. The one hand-kept input is the recorded alias list, tools/data/place-aliases.json (#308, owner's
 choice, 14 Dec 2026): each row names a Wikidata ID that is already in the list and an alias to add to it or take off it,
@@ -127,6 +130,7 @@ _PREFIXES = (
     "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n"
     "PREFIX p: <http://www.wikidata.org/prop/>\n"
     "PREFIX ps: <http://www.wikidata.org/prop/statement/>\n"
+    "PREFIX pq: <http://www.wikidata.org/prop/qualifier/>\n"
     "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n"
     "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n"
     "PREFIX schema: <http://schema.org/>\n"
@@ -196,7 +200,20 @@ def _country_set(var: str) -> str:
 
 
 _SOVEREIGN = _country_set("country")
-_POPULATION = f"  ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION})\n"
+# A national capital stays whatever its population (decision 0026, owner's choice, 20 Dec 2026, #395): the item is
+# "capital of" (P1376) a sovereign state that still exists, and that state's capital statement (P36) for it has no
+# end date and is not deprecated. The end-date test leaves out former capitals (Memphis, Edo) and the odd P1376 on a
+# Burundi commune; the rank test leaves out a deprecated P36 statement (a wrong or replaced capital).
+# Valletta has 5,197 people on Wikidata, under the floor.
+_CAPITAL = (
+    "?item wdt:P1376 ?capitalOf . ?capitalOf wdt:P31 wd:Q3624078 . "
+    "FILTER NOT EXISTS { ?capitalOf wdt:P576 [] } "
+    "?capitalOf p:P36 ?capitalStatement . ?capitalStatement ps:P36 ?item . "
+    "FILTER NOT EXISTS { ?capitalStatement pq:P582 [] } "
+    "?capitalStatement wikibase:rank ?capitalRank . FILTER(?capitalRank != wikibase:DeprecatedRank) "
+    "OPTIONAL { ?item wdt:P1082 ?pop }"
+)
+_POPULATION = f"  {{ ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION}) }} UNION {{ {_CAPITAL} }}\n"
 
 
 _ARTICLE = "?article schema:about ?item . ?article schema:isPartOf <https://en.wikipedia.org/> ."
@@ -402,7 +419,7 @@ def _position(positions: str) -> list[float] | None:
 _KINDS = {"countries": "country", "regions": "region", "settlements": "place", "islands": "place"}
 
 
-_LONG_PREFIXES = ("Kingdom of the ", "Kingdom of ", "People's Republic of ")
+_LONG_PREFIXES = ("Kingdom of the ", "Kingdom of ", "People's Republic of ", "Republic of ")
 
 
 def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
@@ -416,6 +433,15 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
                 short[label] = label[len(prefix) :]
                 break
     return short
+
+
+def _population_value(b: dict[str, Any]) -> float:
+    """The row's population as a number, used only to rank duplicates. A capital with no P1082 comes back from the
+    service with a blank-node ID in ?population (MAX of nothing), which counts as 0.0 here: it is never shown."""
+    try:
+        return float(b["population"]["value"])
+    except (KeyError, ValueError):
+        return 0.0
 
 
 def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = None) -> list[Row]:
@@ -433,9 +459,16 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
         if _qid(b["country"]["value"]) != UK
     }
     best: dict[tuple[str, str], tuple[tuple[int, float, float], Row]] = {}
+    # A country is listed once, as a country: a region, settlement or island row with a country entry's own item ID
+    # is that country again under another label (Ireland, Q27: Wikidata calls it "Republic of Ireland" and also
+    # reaches it as an island), so it is left out whatever its name.
+    country_rows = payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]
+    country_ids = {_qid(b["item"]["value"]) for b in country_rows}
     for query_name, kind in _KINDS.items():
         for b in payloads.get(query_name, {"results": {"bindings": []}})["results"]["bindings"]:
             item = _qid(b["item"]["value"])
+            if kind != "country" and item in country_ids:
+                continue
             name = _label(b, "item")
             country_id = _qid(b["country"]["value"])
             country = _label(b, "country")
@@ -459,7 +492,7 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
                 aliases = sorted(set(aliases) | extra)
             if kind == "place" and int(b.get("articles", {}).get("value", "0")) < 1:
                 continue  # no English Wikipedia article (#210): a place a traveller would not ask about
-            population = float(b["population"]["value"]) if "population" in b else 0.0
+            population = _population_value(b)
             # Wikipedia links first: Wikidata records a second, near-empty item for some places (Lisbon,
             # Q33690701, 1 link) with an older, higher population than the real one (Q597, 267 links).
             links = float(b["sitelinks"]["value"]) if "sitelinks" in b else 0.0

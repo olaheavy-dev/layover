@@ -25,11 +25,12 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0017](0017-web-search-label.md) | A fifth source label, Web search, for web search results | Accepted |
 | [0018](0018-sandbox-bypass-mode.md) | Bypass mode allowed, and only `gh api` deletes ask | Accepted; amends 0015 point 1 |
 | [0019](0019-web-search-place-and-topic.md) | Web search queries are built from a checked place and a fixed topic | Accepted, point 2 amended by [0020](0020-place-list-rules.md) and [0023](0023-uk-places-searchable.md); supersedes the web-search privacy check of PR D |
-| [0020](0020-place-list-rules.md) | Which places the web search's place list keeps | Accepted; amends point 2 of 0019; its alias line amended by [0023](0023-uk-places-searchable.md) |
+| [0020](0020-place-list-rules.md) | Which places the web search's place list keeps | Accepted; amends point 2 of 0019; its alias line amended by [0023](0023-uk-places-searchable.md) and its population floor by [0026](0026-capitals-in-the-place-list.md) |
 | [0021](0021-batches-two-in-parallel.md) | Unattended ticket batches may build two tickets at once | Accepted; supersedes in part 0015; rules 1 and 2 superseded in part by [0024](0024-three-builds-on-the-mac.md) |
 | [0022](0022-trips-within-the-uk.md) | Layover also plans trips within the UK | Accepted; amends point 3 of 0003 |
-| [0023](0023-uk-places-searchable.md) | UK places are on the web search's place list | Accepted; amends point 2 of 0019 and the alias line of 0020 |
+| [0023](0023-uk-places-searchable.md) | UK places are on the web search's place list | Accepted; amends point 2 of 0019 and the alias line of 0020; its population floor amended by [0026](0026-capitals-in-the-place-list.md) |
 | [0024](0024-three-builds-on-the-mac.md) | Batches on the owner's Mac may build three tickets at once | Accepted; supersedes in part 0021 (rules 1 and 2) |
+| [0026](0026-capitals-in-the-place-list.md) | National capitals stay on the place list | Accepted; amends 0020 and 0023 (population floor) |
 
 ## Register
 
@@ -352,5 +353,6 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | 2026-12-20 | #376: every Cached label shows the word "Cached" only, with its age in a tooltip that opens on hover, tap and keyboard focus; saved Live values read back show as Cached. Built with decision record 0025 amending 0011 rule 2. Default until it merges: today's inline age | Owner chose "Your answer: tooltip only" (their 15 Dec 2026 answer: "Just live and cached maybe a tooltip over it to then say the days"), then "Every Cached label (Recommended)", after being told the brief says a label is never only in a tooltip in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | #383: Near me's limit widens from 25 km to 50 km | Owner chose "Widen to 50 km (Recommended)" in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | #395: a national capital stays on the place list whatever its population, with decision record 0026 amending 0020 and 0023; Valletta returns as the fourth Explore chip | Owner chose "Keep capitals (Recommended)" in a prompt window on 20 Dec 2026 |
+| 2026-12-21 | #395 (decision 0026): a capital under the floor must also be the state's current capital, meaning the state's P36 statement for it has no end date and is not deprecated; and the tool's short-name rule also takes "Republic of " off a country label when Wikidata lists the short form as an alias (Ireland). Default: as built | Agent's calls, not asked: the first refresh with P1376 alone let in 26 Burundi communes, Memphis and Edo, and Wikidata relabelled Ireland "Republic of Ireland" on 21 Dec 2026. Easily reversible in `tools/refresh_places.py`. |
 | 2026-12-20 | #389: the Plan | Explore switcher is hidden below 640 px on every page, departing from the Welcome and Explore designs | Owner chose "Hide everywhere on phones" over hiding it on How it works only in a prompt window on 20 Dec 2026 |
 | 2026-12-20 | #369 (wave 2): once a place is confirmed, the agent's cards about it fill the panel automatically; side answers stay in the chat unless pinned; "Add to trip" offers travel advice when the chosen place is in that country | Owner chose "Automatic for the trip (Recommended)" and "Yes, match on country (Recommended)" in a prompt window on 20 Dec 2026 |
