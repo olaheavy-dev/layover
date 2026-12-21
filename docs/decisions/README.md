@@ -25,11 +25,12 @@ Hard-to-reverse decisions get a numbered record in this folder (template: [0001]
 | [0017](0017-web-search-label.md) | A fifth source label, Web search, for web search results | Accepted |
 | [0018](0018-sandbox-bypass-mode.md) | Bypass mode allowed, and only `gh api` deletes ask | Accepted; amends 0015 point 1 |
 | [0019](0019-web-search-place-and-topic.md) | Web search queries are built from a checked place and a fixed topic | Accepted, point 2 amended by [0020](0020-place-list-rules.md) and [0023](0023-uk-places-searchable.md); supersedes the web-search privacy check of PR D |
-| [0020](0020-place-list-rules.md) | Which places the web search's place list keeps | Accepted; amends point 2 of 0019; its alias line amended by [0023](0023-uk-places-searchable.md) |
+| [0020](0020-place-list-rules.md) | Which places the web search's place list keeps | Accepted; amends point 2 of 0019; its alias line amended by [0023](0023-uk-places-searchable.md) and its population floor by [0026](0026-capitals-in-the-place-list.md) |
 | [0021](0021-batches-two-in-parallel.md) | Unattended ticket batches may build two tickets at once | Accepted; supersedes in part 0015; rules 1 and 2 superseded in part by [0024](0024-three-builds-on-the-mac.md) |
 | [0022](0022-trips-within-the-uk.md) | Layover also plans trips within the UK | Accepted; amends point 3 of 0003 |
-| [0023](0023-uk-places-searchable.md) | UK places are on the web search's place list | Accepted; amends point 2 of 0019 and the alias line of 0020 |
+| [0023](0023-uk-places-searchable.md) | UK places are on the web search's place list | Accepted; amends point 2 of 0019 and the alias line of 0020; its population floor amended by [0026](0026-capitals-in-the-place-list.md) |
 | [0024](0024-three-builds-on-the-mac.md) | Batches on the owner's Mac may build three tickets at once | Accepted; supersedes in part 0021 (rules 1 and 2) |
+| [0026](0026-capitals-in-the-place-list.md) | National capitals stay on the place list | Accepted; amends 0020 and 0023 (population floor) |
 
 ## Register
 

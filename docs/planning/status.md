@@ -26,6 +26,8 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
+**Batch I wave 1, PR 3 (20 Dec 2026, `feat/capitals-in-the-place-list`, closes #395, not yet pushed):** a national capital stays on the place list whatever its population (decision 0026), so Valletta returns and is the Explore landing's fourth chip again; `places.json` is refreshed.
+
 **Batch I wave 1, PR 4 (20 Dec 2026, `feat/near-me-50-km`, closes #383, not yet pushed):** Near me's limit widens from 25 km to 50 km (`NEAR_ME_MAX_KM`).
 
 **Open now (17 Dec 2026):** #405 (the `semver` fix for Dependabot alerts #5 and #6, issue #404), which waits for Codex (usage limit reached on 17 Dec 2026), and Dependabot #400 (11 Python updates; the type check fails on the now untyped `PsycopgInstrumentor`), #401 (FastAPI `<0.167`, needs a review) and #123 (seven major npm updates, failing `make check`). While alerts #5 and #6 are open, feature work waits (AGENTS.md, "When merging"). Merged on 17 Dec 2026: #402 (`types-pyyaml`), #399 (CodeQL action pins to 4.39.6; 4.39.7 fixes GHSA-r4rr-x8p7-qv2x, which does not affect Layover because `codeql.yml` gives `init` no tokens, and Dependabot should offer it from 21 Dec 2026) and #398 (Vite 8.4.4, fixing critical alert #4). Codex reviews were available again on 20 Dec 2026, and the owner dropped the Claude backup reviewer (register, 20 Dec 2026). Nothing from batch H is open. **#326** (Explore) stays open for P6c. The entries below are the record of 11 to 15 Dec 2026; all have merged.

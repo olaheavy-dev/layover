@@ -1,6 +1,6 @@
 # 0020. Which places the web search's place list keeps
 
-Status: Accepted (6 Dec 2026). Amends point 2 of [0019](0019-web-search-place-and-topic.md) (which places are listed) and its note on the file's size. The rest of 0019 stands. Its alias line is amended by [0023](0023-uk-places-searchable.md) (13 Dec 2026): the alias rule now checks the UK entries on the list.
+Status: Accepted (6 Dec 2026). Amends point 2 of [0019](0019-web-search-place-and-topic.md) (which places are listed) and its note on the file's size. The rest of 0019 stands. Its alias line is amended by [0023](0023-uk-places-searchable.md) (13 Dec 2026): the alias rule now checks the UK entries on the list. Amended by [0026](0026-capitals-in-the-place-list.md) (20 Dec 2026): a national capital stays on the list whatever its population.
 
 ## Context
 

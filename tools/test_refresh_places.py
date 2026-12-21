@@ -268,6 +268,63 @@ class Parse(unittest.TestCase):
         )
         self.assertEqual([(p["id"], p["kind"]) for p in found], [("Q17", "country")])
 
+    # Decision 0026 (owner, 20 Dec 2026, #395): a national capital stays whatever its population.
+    # Valletta (Q23800): P1082 is 5,197 at 31 Dec 2021 on Wikidata, checked 20 Dec 2026; P1376 (capital of) Malta (Q233).
+    def test_a_capital_under_the_floor_is_kept(self) -> None:
+        # Working: 5,197 < MIN_POPULATION (15,000), so the old query dropped it; the capital branch returns the row
+        # and parse_results keeps it as a place of Malta.
+        # Source: Wikidata Q23800 P1082 and P1376, read 20 Dec 2026.
+        self.assertLess(5197, r.MIN_POPULATION)
+        found = r.parse_results(
+            payloads(
+                countries=[b("Q233", "Malta", "Q233", "Malta")],
+                settlements=[b("Q23800", "Valletta", "Q233", "Malta", population="5197")],
+            )
+        )
+        self.assertIn(("Valletta", "Malta"), [(p["name"], p["country"]) for p in found])
+
+    def test_ireland_keeps_its_short_name_when_wikidata_labels_it_republic_of_ireland(self) -> None:
+        # Wikidata's English label of Q27 became "Republic of Ireland" (seen 20 Dec 2026) and lists "Ireland" as an
+        # alias; without the "Republic of " prefix the list would lose its "Ireland" country entry.
+        found = r.parse_results(
+            payloads(countries=[b("Q27", "Republic of Ireland", "Q27", "Republic of Ireland", aliases="Ireland|Irish Republic")])
+        )
+        self.assertEqual({(p["name"], p["country"], p["kind"]) for p in found}, {("Ireland", "Ireland", "country")})
+
+    def test_a_capital_with_no_population_is_kept(self) -> None:
+        # Wikidata has no P1082 for some capitals: the service then returns a blank-node ID in ?population
+        # (seen in the refresh of 20 Dec 2026). The row is kept, and the value only ranks duplicates.
+        row = b("Q1", "Capitalia", "Q233", "Malta", population="http://www.wikidata.org/.well-known/genid/abc")
+        found = r.parse_results(payloads(countries=[b("Q233", "Malta", "Q233", "Malta")], settlements=[row]))
+        self.assertIn("Capitalia", [p["name"] for p in found])
+
+    def test_the_population_query_keeps_capitals(self) -> None:
+        # The built query lets an item through when it is "capital of" (P1376) a sovereign state (Q3624078)
+        # that still exists, whatever its population; settlements and islands both.
+        for name in ("settlements", "islands"):
+            query = r.build_queries()[name]
+            self.assertIn("?item wdt:P1376 ?capitalOf", query)
+            self.assertIn("?capitalOf wdt:P31 wd:Q3624078", query)
+            self.assertIn("FILTER NOT EXISTS { ?capitalOf wdt:P576 [] }", query)
+            # Only a current capital: the state's own P36 statement for it has no end date (P582).
+            self.assertIn("?capitalOf p:P36 ?capitalStatement . ?capitalStatement ps:P36 ?item", query)
+            self.assertIn("FILTER NOT EXISTS { ?capitalStatement pq:P582 [] }", query)
+
+    def test_a_non_capital_under_the_floor_is_still_dropped(self) -> None:
+        # The only other way through the query is the floor itself: the population pattern is exactly
+        # "population of 15,000 or more" or "capital", and the capital branch needs P1376. Territories keep
+        # their own rule (no floor, article required) and are not touched.
+        query = r.build_queries()["settlements"]
+        self.assertEqual(query.count(f"FILTER(?pop >= {r.MIN_POPULATION})"), 1)
+        branch = query.split("UNION {", 1)[1].split("}", 1)[0]
+        self.assertIn("wdt:P1376", branch)
+        self.assertNotIn("FILTER(?pop", branch)
+        # Each population band keeps the capital branch and narrows only the floor.
+        banded = r._band_query(query, 30000, 100000)
+        self.assertIn("FILTER(?pop >= 30000 && ?pop < 100000)", banded)
+        self.assertIn("wdt:P1376", banded)
+        self.assertNotIn("wdt:P1376", r.build_territory_queries()["settlements"])
+
     def test_a_municipality_of_spain_with_a_population_is_kept(self) -> None:
         # Valencia (Q8818) is a "municipality of Spain" and not a human settlement in Wikidata's classes;
         # the settlements query must ask for municipalities too, and the row it returns is kept.
