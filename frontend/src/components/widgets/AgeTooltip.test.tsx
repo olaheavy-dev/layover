@@ -58,6 +58,20 @@ describe("AgeTooltip", () => {
     vi.useRealTimers();
   });
 
+  it("a pending close from the mouse never closes a tooltip just opened by focus", () => {
+    vi.useFakeTimers();
+    const { trigger, tip } = setup();
+    fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
+    fireEvent.pointerLeave(trigger, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(100));
+    fireEvent.focus(trigger);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(tip()).toBeVisible();
+    fireEvent.blur(trigger);
+    expect(tip()).not.toBeVisible();
+    vi.useRealTimers();
+  });
+
   it("opens on a tap (pointer down, focus, click) and closes on the second tap", () => {
     const { trigger, tip } = setup();
     // A first tap: the browser sends pointerdown, then focus, then click.

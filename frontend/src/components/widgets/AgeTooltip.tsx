@@ -67,9 +67,15 @@ export function AgeTooltip({
         onPointerDown={() => {
           wasOpen.current = open;
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          cancelClose();
+          setOpen(true);
+        }}
         onBlur={() => setOpen(false)}
-        onClick={() => setOpen(!wasOpen.current)}
+        onClick={() => {
+          cancelClose();
+          setOpen(!wasOpen.current);
+        }}
       >
         {word}
       </span>
