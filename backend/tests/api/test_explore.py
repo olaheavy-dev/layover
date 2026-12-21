@@ -150,11 +150,11 @@ async def test_a_country_or_region_offers_towns_instead(
 async def test_a_country_with_no_towns_is_404(
     db_client: httpx.AsyncClient, outside: Outside
 ) -> None:
-    response = await get(db_client, "liechtenstein")
+    response = await get(db_client, "vatican-city")
     assert response.status_code == 404
     assert (
         response.json()["detail"]
-        == "Explore opens for towns and cities, and the list has none for Liechtenstein."
+        == "Explore opens for towns and cities, and the list has none for Vatican City."
     )
 
 
