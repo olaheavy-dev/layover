@@ -99,13 +99,25 @@ function LoadingApproval() {
             ["Out", "Friday 14 May 2027"],
             ["Back", "Wednesday 19 May 2027"],
             ["Travellers", "2 adults"],
-            ["Price", "£192 for 2 (Sandbox price, not real fare)"],
+            ["Price", ""],
           ] as [string, string][]
         ).map(([name, value]) => (
           <div key={name} className="contents">
             <dt>{name}</dt>
             <dd>
-              <TextBar>{value}</TextBar>
+              {/* The price and its note are two lines in the filled card, whatever the font. */}
+              {name === "Price" ? (
+                <>
+                  <span className="block">
+                    <TextBar>£192 for 2</TextBar>
+                  </span>
+                  <span className="block">
+                    <TextBar>(Sandbox price, not the real fare)</TextBar>
+                  </span>
+                </>
+              ) : (
+                <TextBar>{value}</TextBar>
+              )}
             </dd>
           </div>
         ))}
@@ -214,8 +226,8 @@ export function BookingApproval({ widget }: { widget: Booking }) {
           name: "Price",
           value: price ? (
             <>
-              <span className="font-medium">{price}</span>
-              <span className="text-text-secondary"> (Sandbox price, not the real fare)</span>
+              <span className="block font-medium">{price}</span>{" "}
+              <span className="text-text-secondary block">(Sandbox price, not the real fare)</span>
             </>
           ) : null,
           missing: "The sandbox price",
