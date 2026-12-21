@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 21 Dec 2026, end of session. **Batch I wave 1 is built and merged** (7 PRs, #411 to #423; list below). Batch H is merged except P6c (Ticketmaster events), which waits for Ticketmaster to approve the owner's access request (see "Blockers"). Batch I wave 2 (#369) needs a design session with the owner first (see "Next steps"). Open pull requests on 21 Dec 2026: see "Open pull requests" below.
+Last updated: 21 Dec 2026, end of session; the owner's answers on #416, #418, decision 0025 point 4, the wave 1 copy and the Ticketmaster name added the same day. **Batch I wave 1 is built and merged** (7 PRs, #411 to #423; list below). Batch H is merged except P6c (Ticketmaster events), which waits for Ticketmaster to approve the owner's access request (see "Blockers"). Batch I wave 2 (#369) needs a design session with the owner first (see "Next steps"). Open pull requests on 21 Dec 2026: see "Open pull requests" below.
 
 ## Stage
 
@@ -159,7 +159,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 **Start of the next session:**
 1. **Batch I wave 2:** a design session and the data contract for #369 (a working trip's panel fills from the chat), with the owner present (AGENTS.md, ticket batches, plan phase).
 2. **Step 3's own build** ("Facts about one place", the research agent): its design session.
-3. **Triage the new `noticed` issues:** #412, #414, #416, #418, #420 and #422.
+3. **Triage the new `noticed` issues:** #412, #414, #420 and #422. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 4. **Review Dependabot #401 and #123** (see "Open pull requests").
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
@@ -213,13 +213,12 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 
 ## Owner to-dos
 
-- **Copy review of batch I wave 1's new traveller text:** "Explore places"; "Places in the sample trip"; "Places in this trip"; the Cached age wording in the tooltip; the "as of" date moved into the tooltip; `/how-it-works` sample now shows no Live label. Also decision [0025](../decisions/0025-cached-age-in-a-tooltip.md) point 4, marked the agent's call: confirm or change it.
 - **Check the SIX ISO 4217 terms** so the currency list can be named on "How it works" (see also "Confirm SIX Group's terms" below).
 - **One VoiceOver check before going public (#385)**, including the Tab stops on Cached labels.
 - **Overpass.ch key (#304):** the key lives in the git-ignored `backend/.env` as `OVERPASS_CH_KEY`. Run `make record-overpass` when a refresh of the Overpass recordings is due. **Replace the key now** (#304 merged as #363 on 14 Dec 2026), because it appeared in chat; then put the new key in `backend/.env` yourself.
 - **Copy review of the batch G wording questions** (C1 in the plan): the renders' words against the shipped ones.
-- **P6c (events) needs you:** when Ticketmaster approves the access request, re-check its terms for Layover's use (commercial use later included), put the key into the secrets, and allow `app.ticketmaster.com` through the sandbox proxy if P6c builds there. Keep the key out of chat and out of git. Then say "start P6c". The request was submitted under the name "vestagraph": check that is acceptable, or resubmit as Layover.
-- **Decisions waiting for you:** #416 (climate row height) and #418 (San Marino and Luxembourg capitals); and whether to close #41 (Nuitee is not in the sources drawer), #35 (P4 uses the Lisbon photo) and #48 (the privacy page is live at `/privacy`). #369 gets its design session in wave 2.
+- **P6c (events) needs you:** when Ticketmaster approves the access request, re-check its terms for Layover's use (commercial use later included), put the key into the secrets, and allow `app.ticketmaster.com` through the sandbox proxy if P6c builds there. Keep the key out of chat and out of git. Then say "start P6c". The request keeps the name "vestagraph" (owner, 21 Dec 2026).
+- **Decisions waiting for you:** whether to close #41 (Nuitee is not in the sources drawer), #35 (P4 uses the Lisbon photo) and #48 (the privacy page is live at `/privacy`). #369 gets its design session in wave 2.
 - **Copy review of batch H's new wording** (each PR lists it): 3b, 3c, Page 3, Near me and `/privacy` (#384), P4's sources drawer line and screen-reader names (#391), "Sample trip", P5a's alt texts, "Back to Layover" and the grey kicker (#392), P5b's "Checking fares, costs and weather" and the pill (#394), and P6b's landing, search, card, section and error lines (#396), including "Layover could not search its place list just now."
 - **Illustrations (optional):** a dark-theme export of the two recovery illustrations; the steam stays faint on the dark page.
 - **Batch H owner steps done:** the illustrations' tool (Google Antigravity, 15 Dec 2026); the VoiceOver check moved to #385. Still to do: merge the template PRs for #329 and #339 once they are opened upstream.
