@@ -46,6 +46,33 @@ test.describe("Cached label tooltip", () => {
     await expect(tooltip).toBeHidden();
   });
 
+  test("a Cached word at the right edge of a key-facts row keeps its tooltip inside the screen", async ({
+    page,
+  }) => {
+    await page.goto(PAGE);
+    // Key-facts rows right-align their labels, so the rightmost Cached word on the page is the one
+    // whose tooltip would run past the edge if it always grew to the right.
+    const words = await page.locator(WORD).locator("visible=true").all();
+    let rightmost = words[0]!;
+    let best = -1;
+    for (const candidate of words) {
+      const box = (await candidate.boundingBox())!;
+      if (box.x > best) {
+        best = box.x;
+        rightmost = candidate;
+      }
+    }
+    // Close to the right edge of the 390 px phone, so the test would catch a tooltip that spills.
+    expect(best).toBeGreaterThan(390 / 2);
+    await rightmost.scrollIntoViewIfNeeded();
+    await rightmost.tap();
+    const tooltip = page.getByRole("tooltip").locator("visible=true");
+    await expect(tooltip).toBeVisible();
+    const tip = (await tooltip.boundingBox())!;
+    expect(tip.x, JSON.stringify(tip)).toBeGreaterThanOrEqual(8);
+    expect(tip.x + tip.width, JSON.stringify(tip)).toBeLessThanOrEqual(390 - 8);
+  });
+
   test("Escape closes it, and a keyboard user reaches it with Tab", async ({ page }) => {
     await page.goto(PAGE);
     let reached = false;
