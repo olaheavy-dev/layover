@@ -15,7 +15,15 @@ import type { components } from "@/lib/api/schema";
 import { dateRange, formatMoney, longDate, plural } from "./format";
 import { NotKnown } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionButton, ActionLink, Actions, NOTICE_PILL } from "./WidgetParts";
+import {
+  ActionButton,
+  ActionLink,
+  Actions,
+  LoadingBody,
+  NOTICE_PILL,
+  Skeleton,
+  TextBar,
+} from "./WidgetParts";
 
 type Booking = components["schemas"]["BookingApproval"];
 
@@ -76,20 +84,59 @@ const Decline = (
   </ActionButton>
 );
 
+// A loading approval keeps the height of a typical waiting one: the line above the title, the five
+// summary lines, the line about ordering, and the two 44 px buttons (#393). The words only give the
+// bars their lengths. The names of the summary lines are fixed words, not figures.
+const LOADING_KICKER = <TextBar>Waiting for your approval</TextBar>;
+
+function LoadingApproval() {
+  return (
+    <LoadingBody announce="Loading Try booking">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {(
+          [
+            ["Flights", "MAN to LIS"],
+            ["Out", "Friday 14 May 2027"],
+            ["Back", "Wednesday 19 May 2027"],
+            ["Travellers", "2 adults"],
+            ["Price", "£192 for 2 (Sandbox price, not real fare)"],
+          ] as [string, string][]
+        ).map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt>{name}</dt>
+            <dd>
+              <TextBar>{value}</TextBar>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm">
+        <TextBar>Nothing is ordered until you press Approve.</TextBar>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Skeleton shape="button" className="w-28" />
+        <Skeleton shape="button" className="w-28" />
+      </div>
+    </LoadingBody>
+  );
+}
+
 export function BookingApproval({ widget }: { widget: Booking }) {
-  const frame = (state: "loading" | "filled", body?: React.ReactNode, kicker?: string) => (
+  const frame = (state: "loading" | "filled", body?: React.ReactNode, kicker?: React.ReactNode) => (
     <WidgetFrame
       title="Try booking"
       kicker={kicker}
       state={state}
       sources={widget.sources}
       notice={SANDBOX}
+      loadingBody={<LoadingApproval />}
+      loadingFooter={{ sources: [["Live", "Duffel sandbox"]] }}
     >
       {body}
     </WidgetFrame>
   );
 
-  if (widget.state === "loading") return frame("loading");
+  if (widget.state === "loading") return frame("loading", undefined, LOADING_KICKER);
 
   const route =
     widget.origin && widget.destination ? `${widget.origin} to ${widget.destination}` : null;

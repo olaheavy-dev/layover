@@ -7,6 +7,7 @@ import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { OutLink } from "./ProposedParts";
 import { WidgetFrame } from "./WidgetFrame";
+import { LoadingBody, TextBar } from "./WidgetParts";
 
 type TransportRouteWidget = components["schemas"]["TransportRoute"];
 
@@ -85,12 +86,59 @@ export function TransportRoute({ widget }: { widget: TransportRouteWidget }) {
       </div>
     );
   }
+  // A loading route keeps the height of a typical filled one: the total, three steps, the line
+  // about the plan and the credits (#393). The words only give the bars their lengths.
+  const loadingBody = (
+    <LoadingBody announce={`Loading To ${widget.destination}`}>
+      <p className="font-display flex flex-col text-2xl font-semibold">
+        <TextBar>About 43 min</TextBar>
+        <span className="text-text-secondary font-sans text-sm font-normal">
+          <TextBar>{`from ${widget.origin}`}</TextBar>
+        </span>
+      </p>
+      <ol className="flex flex-col">
+        {[
+          `Walk to the platform at ${widget.origin}`,
+          `Rail service from ${widget.origin.replace(/ station$/, "")} to ${widget.destination}`,
+          "Walk to departures",
+        ].map((text) => (
+          <li
+            key={text}
+            className="border-border-primary grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-t py-3 text-sm first:border-t-0"
+          >
+            <span className="bg-bg-tertiary grid size-8 place-items-center rounded-full" />
+            <span>
+              <TextBar>{text}</TextBar>
+            </span>
+            <span className="font-semibold whitespace-nowrap">
+              <TextBar>32 min</TextBar>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {plan ? (
+        <p className="text-sm">
+          <TextBar>{plan}</TextBar>
+        </p>
+      ) : null}
+    </LoadingBody>
+  );
   return (
     <WidgetFrame
       title={`To ${widget.destination}`}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
       footerNote={widget.state === "loading" ? undefined : CREDITS}
+      loadingBody={loadingBody}
+      loadingFooter={{
+        sources: [["Live", "TfL Unified API (Journey Planner)"]],
+        note: (
+          <span className="flex flex-col text-xs">
+            <TextBar>Powered by TfL Open Data</TextBar>
+            <TextBar>Contains OS data © Crown copyright and database rights 2016</TextBar>
+          </span>
+        ),
+      }}
     >
       {body}
     </WidgetFrame>

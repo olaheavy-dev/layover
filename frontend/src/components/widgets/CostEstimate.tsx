@@ -6,6 +6,7 @@ import { listingSource, pageEdited, unavailableLabel, type CostLine, type Part }
 import { NotKnown } from "./NotKnown";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
+import { LoadingBody, SourceBars, TextBar } from "./WidgetParts";
 
 type Cost = components["schemas"]["CostEstimate"];
 
@@ -28,7 +29,7 @@ function Row({
   meta,
   source,
 }: {
-  name: string;
+  name: React.ReactNode;
   value: React.ReactNode | null;
   meta?: React.ReactNode;
   source?: React.ReactNode;
@@ -220,6 +221,86 @@ function Verdict({ cost }: { cost: Cost }) {
   return null;
 }
 
+// A loading estimate keeps the height of a typical filled one: the total with its line under it,
+// the budget sentence, and four lines (flights, stay, meals, and local transport with activities
+// sharing one line) (#393). The words only give the bars their lengths; no figure is in it.
+function LoadingCost() {
+  const line = (name: string, meta: string, source: string, value?: string, estimate = true) => (
+    <Row
+      key={name}
+      name={<TextBar>{name}</TextBar>}
+      value={
+        value ? (
+          <span className="flex flex-col items-end text-right font-medium">
+            <span>
+              <TextBar>{value}</TextBar>
+            </span>
+            {estimate ? (
+              <small className="text-xs font-normal">
+                <TextBar>estimate</TextBar>
+              </small>
+            ) : null}
+          </span>
+        ) : null
+      }
+      meta={
+        // "Not known" and its reason, as two lines (the filled line has a box of the same shape).
+        value ? (
+          <span>
+            <TextBar>{meta}</TextBar>
+          </span>
+        ) : (
+          <div className="flex flex-col gap-1 text-sm">
+            <p>
+              <TextBar>Not known</TextBar>
+            </p>
+            <p>
+              <TextBar>{meta}</TextBar>
+            </p>
+          </div>
+        )
+      }
+      source={source ? <SourceBars status="Cached, 4 days old" name={source} /> : null}
+    />
+  );
+  return (
+    <LoadingBody announce="Loading Cost estimate">
+      <p className="font-display flex flex-col text-3xl font-semibold">
+        <span>
+          <TextBar>£780</TextBar>
+        </span>
+        <span className="font-sans text-sm font-normal">
+          <TextBar>
+            estimate of the known costs, partial: local transport and activities are not known
+          </TextBar>
+        </span>
+      </p>
+      <p className="text-sm">
+        <TextBar>
+          About £20 under your £800 budget on the known costs. The costs that are not known could
+          take it over.
+        </TextBar>
+      </p>
+      <ul className="flex flex-col gap-3">
+        {line("Flights", "£96 each", "Travelpayouts", "£192", false)}
+        {line(
+          "Stay, 5 nights",
+          "About £70 a night, from 6 Wikivoyage listings (page edited March 2026)",
+          "Wikivoyage, Lisbon",
+          "£350",
+        )}
+        {line(
+          "Meals",
+          "About £12 a meal, from Wikivoyage (page edited March 2026)",
+          "Wikivoyage, Lisbon",
+          "£240",
+        )}
+        {line("Local transport and activities", "no source Layover uses has it", "")}
+      </ul>
+    </LoadingBody>
+  );
+}
+
 export function CostEstimate({
   widget,
   variant = "card",
@@ -238,6 +319,13 @@ export function CostEstimate({
       state={hasBody ? "filled" : widget.state}
       sources={widget.sources}
       missing={widget.missing}
+      loadingBody={<LoadingCost />}
+      loadingFooter={{
+        sources: [
+          ["Cached, 3 days old", "Travelpayouts"],
+          ["Cached, 4 days old", "Wikivoyage, Lisbon"],
+        ],
+      }}
     >
       <div className="flex flex-col gap-3">
         {total ? (

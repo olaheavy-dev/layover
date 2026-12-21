@@ -17,8 +17,38 @@ const ROW_KINDS = [
   "climate_chart",
 ] as const;
 
+// The widgets that load as a whole card, each measured loading against filled (#393).
+const CARD_KINDS = [
+  "cost_estimate",
+  "fare_list",
+  "climate_chart",
+  "hotel_list",
+  "transport_route",
+  "itinerary_day",
+  "web_results",
+  "choices",
+  "booking_approval",
+] as const;
+
 // A widget's row from the shared samples, loading and then filled: the real data, so no figure is
 // typed here.
+function CardPair({ kind, samples }: { kind: string; samples: SampleWidget[] }) {
+  const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
+  const loading = pick("loading");
+  const filled = pick("filled");
+  if (!loading || !filled) return null;
+  return (
+    <>
+      <div data-specimen={`card-${kind}-loading`}>
+        <Widget widget={loading} />
+      </div>
+      <div data-specimen={`card-${kind}-filled`}>
+        <Widget widget={filled} />
+      </div>
+    </>
+  );
+}
+
 function RowPair({ kind, name, samples }: { kind: string; name: string; samples: SampleWidget[] }) {
   const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
   const loading = pick("loading");
@@ -68,6 +98,11 @@ export function LoadingSpecimens({
       {ROW_KINDS.map((kind) => (
         <Specimen key={kind} name={`${kind} row`} title={`${kind} row · loading, then filled`}>
           <RowPair kind={kind} name={`row-${kind}`} samples={samples} />
+        </Specimen>
+      ))}
+      {CARD_KINDS.map((kind) => (
+        <Specimen key={kind} name={`${kind} card`} title={`${kind} card · loading, then filled`}>
+          <CardPair kind={kind} samples={samples} />
         </Specimen>
       ))}
       <Specimen

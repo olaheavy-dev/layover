@@ -7,7 +7,7 @@ import { useChatActions } from "@/components/chat/actions";
 
 import type { components } from "@/lib/api/schema";
 
-import { Skeleton } from "./WidgetParts";
+import { LoadingBody, Skeleton, TextBar } from "./WidgetParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type ChoicesContract = components["schemas"]["Choices"];
@@ -43,14 +43,26 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
       state={widget.state}
       sources={widget.sources}
       skipSourceCheck
+      loadingFooter={{ sources: [["Cached, 3 days old", "OurAirports"]] }}
       missing={widget.missing}
       loadingBody={
-        <div className="flex flex-col gap-2" role="status">
-          <span className="sr-only">Layover is looking up the choices</span>
-          {[0, 1, 2].map((n) => (
-            <Skeleton key={n} shape="row" className="w-full" />
-          ))}
-        </div>
+        // A typical question: the question, six options, and the two lines under them (#393).
+        <LoadingBody announce="Layover is looking up the choices" className="flex flex-col gap-3">
+          <p className="text-sm font-medium">
+            <TextBar>Which London airport would you fly from?</TextBar>
+          </p>
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2, 3, 4, 5].map((n) => (
+              <Skeleton key={n} shape="row" className="w-full" />
+            ))}
+          </div>
+          <p className="text-sm">
+            <TextBar>Nothing is searched until you pick one.</TextBar>
+          </p>
+          <p className="text-sm">
+            <TextBar>Or type your own answer.</TextBar>
+          </p>
+        </LoadingBody>
       }
     >
       <div className="flex flex-col gap-3">
