@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
-import { ActionButton, ActionLink, httpUrl, Skeleton } from "./WidgetParts";
+import { InChatLog } from "./InChatLog";
+import { ActionButton, ActionLink, httpUrl, LoadingBody, Skeleton } from "./WidgetParts";
 
 describe("httpUrl", () => {
   it("keeps http and https addresses and drops everything else", () => {
@@ -90,5 +91,28 @@ describe("Skeleton", () => {
     }
     expect(bars[0]).toHaveClass("h-4");
     expect(bars[3]).toHaveClass("rounded-full");
+  });
+});
+
+describe("LoadingBody and the chat log", () => {
+  it("is not its own live region inside the chat log", () => {
+    render(
+      <InChatLog.Provider value>
+        <LoadingBody announce="Loading Hotels">
+          <span>bar</span>
+        </LoadingBody>
+      </InChatLog.Provider>,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading Hotels")).toBeInTheDocument();
+  });
+
+  it("still announces itself in the trip panel", () => {
+    render(
+      <LoadingBody announce="Loading Hotels">
+        <span>bar</span>
+      </LoadingBody>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Hotels");
   });
 });
