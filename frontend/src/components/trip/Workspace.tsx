@@ -253,6 +253,7 @@ export function Workspace({
                 trip={mapTrip}
                 padding={wide ? paddingFor("panel", clearance) : paddingFor("sheet", sheetPx)}
                 frame={frameTarget}
+                placesLabel={sample ? "Places in the sample trip" : undefined}
                 onPan={onPan}
                 onOverlayHeight={setOverlayPx}
                 className="size-full"

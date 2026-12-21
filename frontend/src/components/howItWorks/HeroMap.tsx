@@ -57,6 +57,7 @@ export function HeroMap({ trip, children }: { trip: Trip; children: React.ReactN
             trip={trip}
             padding={{ top: 16, bottom: 56, left }}
             variant="banner"
+            placesLabel="Places in the sample trip"
             className="size-full"
           />
         </div>

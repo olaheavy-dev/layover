@@ -13,13 +13,16 @@ vi.mock("@/components/map/TripMap", () => ({
     padding,
     frame,
     onPan,
+    placesLabel,
   }: {
     padding: { left?: number; bottom?: number };
     frame?: { pins: { name: string }[] } | null;
     onPan?: () => void;
+    placesLabel?: string;
   }) => (
     <div
       data-testid="trip-map"
+      data-places-label={placesLabel}
       data-padding-left={padding.left ?? 0}
       data-padding-bottom={padding.bottom ?? 0}
       data-frame={(frame?.pins ?? []).map((pin) => pin.name).join("|")}
@@ -75,6 +78,17 @@ function mockBoxes(panelLeft: number, panelRight: number) {
 }
 
 describe("Workspace", () => {
+  it("names the sample map's failure list after the sample trip, and a working trip's after the visitor", () => {
+    const { unmount } = renderWorkspace(0, true);
+    expect(screen.getByTestId("trip-map")).toHaveAttribute(
+      "data-places-label",
+      "Places in the sample trip",
+    );
+    unmount();
+    renderWorkspace(0, false);
+    expect(screen.getByTestId("trip-map")).not.toHaveAttribute("data-places-label");
+  });
+
   it("renders the panel over the map", () => {
     renderWorkspace(8, true);
     expect(screen.getByTestId("trip-map")).toBeInTheDocument();

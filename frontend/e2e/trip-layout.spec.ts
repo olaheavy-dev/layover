@@ -77,7 +77,7 @@ test.describe("the trip layout", () => {
     await expect(page.getByText("The map could not load.")).toBeVisible();
     // The credit stays, the places are still listed, and the panel still works.
     await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Places from your trip" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Places in the sample trip" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeVisible();
   });
 

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
@@ -193,6 +193,14 @@ describe("SharedMasthead", () => {
     expect(screen.getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
     expect(screen.getByText("Castelo de São Jorge")).toBeInTheDocument();
     expect(screen.getAllByText(/Sample Hotel Alfama/).length).toBeGreaterThan(0);
+  });
+
+  it("names the failed-map list after the shared trip", async () => {
+    await open();
+    await waitFor(() => expect(FakeMap.instances).toHaveLength(1));
+    act(() => FakeMap.instances[0]!.emit("error", { error: new Error("style blocked") }));
+    const list = await screen.findByRole("list", { name: "Places in this trip" });
+    expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
   });
 
   it("with no position for the hotel or a stop, draws no map and keeps the title", async () => {
