@@ -1,6 +1,6 @@
 # 0023. UK places are on the web search's place list
 
-Status: Accepted (13 Dec 2026). Amends point 2 of [0019](0019-web-search-place-and-topic.md) (no UK place is searchable), the line in [0020](0020-place-list-rules.md) about alias names, and three register lines of 5 Dec 2026 and one of 6 Dec 2026. It supersedes no record.
+Status: Accepted (13 Dec 2026). Amends point 2 of [0019](0019-web-search-place-and-topic.md) (no UK place is searchable), the line in [0020](0020-place-list-rules.md) about alias names, and three register lines of 5 Dec 2026 and one of 6 Dec 2026. It supersedes no record. Amended by [0026](0026-capitals-in-the-place-list.md) (20 Dec 2026): a national capital stays on the list whatever its population, the UK included.
 
 ## Context
 
