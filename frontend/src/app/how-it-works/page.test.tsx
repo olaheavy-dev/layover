@@ -91,8 +91,8 @@ describe("/how-it-works", () => {
 
   it("lists every source whose data travellers see", async () => {
     // Checked against docs/references/data-sources.md (20 Dec 2026). Wikidata is the second half
-    // of the "Wikipedia and Wikidata" row. Not listed, because travellers never see their data:
-    // Overpass.ch (development recordings only, never the running app) and ISO 4217 (the SIX terms
+    // of the "Wikipedia and Wikidata" row. Every shown source is listed except ISO 4217. Not listed:
+    // Overpass.ch (not shown: development recordings only, never the running app) and ISO 4217 (the SIX terms
     // in data-sources.md are an unconfirmed summary until the owner's browser check, so there is no
     // licence line to quote yet; add the row once the owner confirms the wording).
     const { container } = await open();
