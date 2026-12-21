@@ -53,7 +53,8 @@ FIXTURE = (
         "country",
         ("Britain", "G B", "Great Britain", "U K", "the UK", "the United Kingdom"),
     ),
-    # "UK" is an alias of India's Uttarakhand in the real file, and not of the UK entry.
+    # "UK" is an alias of India's Uttarakhand here, and not of the UK entry. The refresh of 14 Dec
+    # 2026 had this alias; Wikidata dropped it by 21 Dec 2026, so the fixture keeps it.
     Place("Q1499", "Uttarakhand", "India", "region", ("UK",)),
     Place("Q18125", "Manchester", "United Kingdom", "place"),
     Place("Q23436", "Edinburgh", "United Kingdom", "place"),
@@ -505,8 +506,9 @@ def test_the_committed_positions_are_valid_and_the_matcher_ignores_them() -> Non
     "name", ["UK", "U.K.", "United Kingdom", "Britain", "Great Britain", "uk", "the UK"]
 )
 def test_the_uk_given_as_the_place_finds_the_uk_country_entry(name: str) -> None:
-    # Real file: "UK" is an alias of India's Uttarakhand (Q1499) and not of the UK entry (Q145),
-    # so without a rule "What's on in the UK?" searched Uttarakhand, India.
+    # Real file: "UK" is not an alias of any entry since 21 Dec 2026 (Wikidata dropped it from
+    # India's Uttarakhand, Q1499, which had it on 14 Dec 2026). The UK rule is still tested against
+    # the fixture, which keeps the alias: without it "What's on in the UK?" searched Uttarakhand.
     result = build_query([PlaceAsk(name=name)], "food")
     assert _place(result).id == "Q145"
 
@@ -520,14 +522,23 @@ def test_uk_as_the_place_is_the_uk_not_uttarakhand_in_the_fixture() -> None:
 @pytest.mark.parametrize("name", ["UK", "U.K.", "Britain"])
 def test_the_uk_as_the_place_with_a_uk_country_finds_the_uk(name: str, country: str) -> None:
     # Codex on #312: with a country given, the country branch ran first and found only
-    # Uttarakhand ("UK" is its alias), which is not in the UK, so nothing was searched.
+    # Uttarakhand ("UK" was its alias), which is not in the UK, so nothing was searched.
     result = build_query([PlaceAsk(name=name, country=country)], "food")
     assert _place(result).id == "Q145"
 
 
-def test_uk_with_india_as_the_country_is_still_uttarakhand() -> None:
-    # Real file: an explicit India keeps Uttarakhand, whose alias "UK" really is.
+@pytest.mark.usefixtures("fixture_places")
+def test_uk_with_india_as_the_country_is_uttarakhand_in_the_fixture() -> None:
+    # The fixture keeps the alias "UK" on Uttarakhand (the 14 Dec 2026 list), so this still proves
+    # the country branch: an explicit India keeps Uttarakhand when the traveller types "UK".
     assert _place(build_query([PlaceAsk(name="UK", country="India")], "food")).id == "Q1499"
+
+
+def test_uk_with_india_as_the_country_is_still_uttarakhand() -> None:
+    # Real file: an explicit India keeps Uttarakhand through its alias "IN-UK" (its ISO code).
+    # Wikidata dropped the alias "UK" from Uttarakhand between 14 and 21 Dec 2026, so "UK" no
+    # longer finds it.
+    assert _place(build_query([PlaceAsk(name="IN-UK", country="India")], "food")).id == "Q1499"
 
 
 def test_frankfurt_is_only_in_germany() -> None:

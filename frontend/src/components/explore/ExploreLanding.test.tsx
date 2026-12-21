@@ -26,6 +26,15 @@ describe("ExploreLanding", () => {
     expectNoEmDash(container);
   });
 
+  it("offers Valletta as the fourth place, opening /explore/valletta (#395)", () => {
+    render(<ExploreLanding />);
+    const links = within(
+      screen.getByRole("navigation", { name: "Places to start from" }),
+    ).getAllByRole("link");
+    expect(links[3]).toHaveTextContent("Valletta");
+    expect(links[3]).toHaveAttribute("href", "/explore/valletta");
+  });
+
   it("explains Near me and never says safe", () => {
     const { container } = render(<ExploreLanding />);
     expect(screen.getByText(/only the nearest town/i)).toBeInTheDocument();
