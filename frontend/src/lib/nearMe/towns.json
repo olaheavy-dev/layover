@@ -1,5 +1,5 @@
 {
-  "source": {"from": "backend/src/app/data/places.json", "downloaded": "2026-12-14", "licence": "CC0"},
+  "source": {"from": "backend/src/app/data/places.json", "downloaded": "2026-12-21", "licence": "CC0"},
   "box": [49.0, -11.0, 61.5, 2.5],
   "towns": [
     ["Abbeville", 50.1053, 1.8353, 0],
@@ -89,6 +89,7 @@
     ["Limerick", 52.6653, -8.6238, 0],
     ["Mullingar", 53.5224, -7.3378, 0],
     ["Naas", 53.2158, -6.6669, 0],
+    ["Republic of Ireland", 53.0, -8.0, 0],
     ["Sligo", 54.2667, -8.4833, 0],
     ["Swords", 53.4597, -6.2181, 0],
     ["Tralee", 52.2721, -9.7026, 0],
