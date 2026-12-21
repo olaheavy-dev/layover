@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { AgeTooltip } from "./AgeTooltip";
 
@@ -31,20 +31,31 @@ describe("AgeTooltip", () => {
     expect(tip()).not.toBeVisible();
   });
 
-  it("opens on mouse hover and closes when the pointer moves away", () => {
+  it("opens on mouse hover and closes a moment after the pointer moves away", () => {
+    vi.useFakeTimers();
     const { trigger, tip } = setup();
     fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
     expect(tip()).toBeVisible();
     fireEvent.pointerLeave(trigger, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(299));
+    expect(tip()).toBeVisible();
+    act(() => vi.advanceTimersByTime(1));
     expect(tip()).not.toBeVisible();
+    vi.useRealTimers();
   });
 
-  it("stays open while the pointer is on the tooltip itself (WCAG 1.4.13, hoverable)", () => {
+  it("stays open when the pointer reaches the tooltip before the close delay ends", () => {
+    // The real browser sends a leave from the word before the enter on the tooltip. The browser
+    // test (e2e/cached-age.spec.ts) moves a real mouse across the gap.
+    vi.useFakeTimers();
     const { trigger, tip } = setup();
     fireEvent.pointerEnter(trigger, { pointerType: "mouse" });
-    // Moving from the trigger onto the tooltip stays inside the same wrapper: no leave event.
-    fireEvent.pointerEnter(tip(), { pointerType: "mouse" });
+    fireEvent.pointerLeave(trigger, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(100));
+    fireEvent.pointerEnter(trigger.parentElement!, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(1000));
     expect(tip()).toBeVisible();
+    vi.useRealTimers();
   });
 
   it("opens on a tap (pointer down, focus, click) and closes on the second tap", () => {

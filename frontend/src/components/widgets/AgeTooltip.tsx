@@ -2,6 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+// How long the tooltip stays open after the mouse leaves, so the pointer can cross the gap between
+// the word and the tooltip (WCAG 1.4.13, hoverable). Entering either one cancels the close.
+const CLOSE_DELAY_MS = 300;
+
 // The word of a source label ("Cached") with its age in a tooltip (decision 0025). The trigger can
 // be reached with Tab (it is the word; the icon beside it is only a mark), and the tooltip's text is its accessible description, so a screen reader
 // reads it whether or not it is open (aria-describedby). It follows WCAG 1.4.13, Content on Hover
@@ -24,6 +28,12 @@ export function AgeTooltip({
   // Whether the tooltip was already open when the pointer went down: a tap focuses the trigger
   // (which opens it) before its click, so the click needs this to know a second tap from a first.
   const wasOpen = useRef(false);
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = () => {
+    if (closing.current) clearTimeout(closing.current);
+    closing.current = null;
+  };
+  useEffect(() => cancelClose, []);
 
   useEffect(() => {
     if (!open) return;
@@ -37,8 +47,13 @@ export function AgeTooltip({
   return (
     <span
       className="relative inline-flex items-start gap-1"
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") cancelClose();
+      }}
       onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") setOpen(false);
+        if (event.pointerType !== "mouse") return;
+        cancelClose();
+        closing.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
       }}
     >
       {children}

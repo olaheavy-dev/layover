@@ -11,10 +11,10 @@ Two things were open in issue #376. A trip saved with a Live label still said Li
 ## Decision
 
 1. **Every Cached label shows the word "Cached" only.** Its age sits in a tooltip on the word, in today's phrases without the word "Cached": "less than a day old", "{n} day(s) old", "downloaded {date}", "data released {date}" or "age not known". The age is still given for every Cached label, so rule 2's "with its age" is met. A capture time that is missing, unparseable or in the future (beyond a 5 minute clock-skew allowance) never produces an age: the label falls back to the release date, then to "age not known" (rule 4).
-2. **The tooltip is accessible** (WCAG 2.2 success criterion 1.4.13, Content on Hover or Focus). It opens on hover, on keyboard focus and on a tap. Escape, a second tap, tapping elsewhere or moving the pointer away closes it. The pointer can move onto it without it closing. Its text is also the word's accessible description (`aria-describedby`), so a screen reader reads the age whether or not it is open. It opens above the label and never covers the label's own source link.
+2. **The tooltip is accessible** (WCAG 2.2 success criterion 1.4.13, Content on Hover or Focus). It opens on hover, on keyboard focus and on a tap. Escape, a second tap, tapping elsewhere or moving the pointer away closes it. The pointer can move onto it without it closing: the tooltip waits 300 ms after the mouse leaves before it closes, and entering the word or the tooltip cancels the wait. Its text is also the word's accessible description (`aria-describedby`), so a screen reader reads the age whether or not it is open. It opens above the label and never covers the label's own source link.
 3. **A saved Live value read back later is Cached.** A trip read back from storage (the chat's saved messages, the pinned cards, a shared trip and the sample trip) shows each value that was saved as Live as Cached, with its real capture time. Only Live changes: Cached, Fallback, Unavailable and Web search labels are read as they are.
-4. **A shared trip keeps its "as of" date**, now in the tooltip ("3 days old, as of 18 Nov 2026") instead of in the printed label.
-5. **Exception to the brief.** The brief's rule that the label is never only in a tooltip stays: the label itself, the word, is always visible text. Only its age moves into the tooltip, so this decision names that line of the brief as the one it departs from.
+4. **A shared trip keeps its "as of" date**, now in the tooltip ("3 days old, as of 18 Nov 2026") instead of in the printed label. *Agent's call, not asked; for the owner's copy review.* The owner's answers do not cover it. Default: the date in the tooltip (register, 21 Dec 2026).
+5. **What changes in the brief.** Price rule 1 of the brief said the label and its age are visible text next to the figure. This decision moves the age into the tooltip. The rest of that line stays: the label, the word, is never only in a tooltip.
 
 The owner's words: on 15 Dec 2026, "Just live and cached maybe a tooltip over it to then say the days". On 20 Dec 2026, told that the brief says a label is never only in a tooltip, they chose "Your answer: tooltip only", and then "Every Cached label (Recommended)" for how widely it applies.
 
@@ -22,7 +22,7 @@ The owner's words: on 15 Dec 2026, "Just live and cached maybe a tooltip over it
 
 - `.claude/rules/product-integrity.md` rule 2 reads "Cached (its age in a tooltip on the word, [0025])", and its checks add `SourceLabel.test.tsx` (the age text, worked by hand), `AgeTooltip.test.tsx`, `readBack.test.ts` and the end-to-end test `frontend/e2e/cached-age.spec.ts`.
 - The "How it works" page's rule card and the privacy page's line "labels it Cached with its age" stay: they are approved wording, and they are still true (the age is in the tooltip). Whether they change is left to the owner's copy review.
-- Static loading placeholders in widget footers that print "Cached, 3 days old" are not data: they are masked bars while a card loads.
+- The masked loading placeholders in widget footers now read "Cached" (they printed "Cached, 3 days old"), so a loading card keeps the width and height of the filled one.
 - Explore's server already turns stored Live values into Cached (`backend/src/app/explore/cache.py`), so Explore needed no read-back change.
 
 ## Alternatives considered

@@ -65,3 +65,30 @@ test.describe("Cached label tooltip", () => {
     await expect(tooltip).toBeHidden();
   });
 });
+
+// WCAG 1.4.13, hoverable: the pointer can travel from the word to the tooltip, across the gap
+// between them, without the tooltip closing; it closes when the pointer leaves both.
+test.describe("Cached label tooltip with a mouse", () => {
+  test.use({ hasTouch: false, isMobile: false, viewport: { width: 1440, height: 900 } });
+
+  test("stays open while the mouse moves from the word onto it, and closes when it leaves", async ({
+    page,
+  }) => {
+    await page.goto(PAGE);
+    const label = page.locator(WITH_LINK).locator("visible=true").first();
+    const word = label.locator(WORD);
+    const tooltip = label.getByRole("tooltip");
+    await word.scrollIntoViewIfNeeded();
+    const from = (await word.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await expect(tooltip).toBeVisible();
+    const to = (await tooltip.boundingBox())!;
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 40 });
+    // Longer than the close delay, so a tooltip that closed on the way would be gone by now.
+    await page.waitForTimeout(600);
+    await expect(tooltip).toBeVisible();
+    // Away from both: it closes.
+    await page.mouse.move(to.x + to.width / 2, Math.max(0, to.y - 150), { steps: 5 });
+    await expect(tooltip).toBeHidden();
+  });
+});
