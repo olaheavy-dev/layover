@@ -65,6 +65,7 @@ export function TripMap({
   onPan,
   onOverlayHeight,
   variant = "panel",
+  placesLabel = "Places from your trip",
   className = "",
 }: {
   trip: MapTrip;
@@ -83,6 +84,9 @@ export function TripMap({
   // and the stops of the day that is drawn, with no flight arcs and no compared places. Its places
   // are listed in the page's Stay and Days sections.
   variant?: "panel" | "banner";
+  // The accessible name of the list of places shown when the map fails. The caller says whose trip
+  // it is: the visitor's own by default, the sample trip or someone else's trip otherwise.
+  placesLabel?: string;
   className?: string;
 }) {
   const banner = variant === "banner";
@@ -290,7 +294,7 @@ export function TripMap({
       />
       {status === "failed" && pins.length > 0 ? (
         <ul
-          aria-label="Places from your trip"
+          aria-label={placesLabel}
           // Beyond the panel's clearance, so the floating panel never covers it.
           style={{ left: `${(padding.left ?? 0) + 12}px` }}
           className="bg-bg-secondary text-text-primary border-border-primary absolute top-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md border px-3 py-2 text-sm"

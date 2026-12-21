@@ -16,6 +16,7 @@ Explore extends the **Studio & Map** frame locked in across Pages 1 to 5 to a ma
   - Right inset rounded (`16 px` radius, `12 px` outer studio margin) sunlit **OpenFreeMap Liberty** map with category pins, active `--color-highlight` amber/gold ring, frosted floating selected-pin preview card (`×` close, `Add to a new trip`, external source link), zoom controls (`44 × 44 px`), and unobstructed `© OpenMapTiles · © OpenStreetMap contributors` attribution.
 - **Tablet (`768 px`) and Mobile (`390 px`, `< 1280 px`):**
   - Frameless top bar (`Plan | Explore` switcher + `How it works` pill on `768 px` / `?` pill on `390 px`), compact search + `Near me` row (`16 px` gutters on `390 px`, `24 px` on `768 px`).
+  - **Owner, 20 Dec 2026:** the Plan | Explore switcher is hidden below 640 px on every page, so it is not drawn at 390 px as this note shows; a phone reaches Explore from a link in the page (#389).
   - Map-first canvas above a draggable **Peek / Half / Full** bottom sheet (reusing Page 2's sheet gesture grammar) with `© OpenMapTiles · © OpenStreetMap` always unobstructed above the sheet rim.
   - `768 px` uses a two-column card grid inside the sheet; `390 px` uses a single-column stack.
 - **Explore landing route (`/explore`):**

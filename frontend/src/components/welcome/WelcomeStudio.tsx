@@ -172,7 +172,10 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
           {started ? null : prompts}
         </main>
         {/* The privacy link: here from a wide screen (and during a conversation), below the map card otherwise. */}
-        <SiteFooter className={started ? "justify-center" : "trip:flex hidden justify-center"} />
+        <SiteFooter
+          className={started ? "justify-center" : "trip:flex hidden justify-center"}
+          explore
+        />
       </div>
       <section
         aria-label="Trip map"
@@ -196,7 +199,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
           )}
         </div>
       </section>
-      {started ? null : <SiteFooter className="trip:hidden justify-center pb-2" />}
+      {started ? null : <SiteFooter className="trip:hidden justify-center pb-2" explore />}
     </div>
   );
 }

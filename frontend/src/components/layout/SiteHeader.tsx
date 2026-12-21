@@ -10,6 +10,8 @@ import { Logo } from "./Logo";
 // `nav` and `end` let other pages reuse it: Page 2 puts New trip at the end, Page 3 drops the
 // switcher and adds its own actions. `current` marks the page you are on with `aria-current`,
 // and the switcher's current item is also drawn raised and bolder, so colour is never the only cue.
+// The switcher shows from 640 px (`sm`) and is hidden below it on every page (owner, 20 Dec 2026,
+// #389); a phone reaches Explore from the page (the footer's "Explore places", or a link in the page).
 const SWITCH_LINK =
   "inline-flex min-h-11 items-center rounded-full px-4 text-sm transition-colors duration-(--duration-fast) ease-(--easing-studio)";
 
@@ -52,7 +54,7 @@ export function SiteHeader({
       {nav ? (
         <nav
           aria-label="Main"
-          className="bg-bg-tertiary border-border-primary flex items-center gap-1 rounded-full border p-1"
+          className="bg-bg-tertiary border-border-primary hidden items-center gap-1 rounded-full border p-1 sm:flex"
         >
           {(
             [
