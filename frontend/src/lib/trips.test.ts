@@ -41,6 +41,24 @@ describe("tripIsMissing", () => {
 });
 
 describe("toChatMessages", () => {
+  it("reads a saved Live label back as Cached with its capture time (decision 0025)", () => {
+    const live = { status: "live", source: "Frankfurter", captured_at: "2026-11-18T09:00:00Z" };
+    const [message] = toChatMessages([
+      {
+        seq: 2,
+        role: "layover",
+        text: "",
+        widgets: [{ kind: "money", sources: [live] } as never],
+        created_at: "2026-11-18T09:00:01Z",
+      },
+    ]);
+    const part = message?.role === "layover" ? message.parts[0] : null;
+    expect(part).toMatchObject({
+      type: "widget",
+      widget: { sources: [{ status: "cached", captured_at: live.captured_at }] },
+    });
+  });
+
   it("turns the saved messages into the chat's, text first, then the widgets", () => {
     const widget = { kind: "not_known", state: "not_known", missing: "x", sources: [] };
     const messages = toChatMessages([
@@ -138,6 +156,18 @@ describe("pinnedCardsOf", () => {
     pinned_at: "2026-12-15T09:00:00Z",
   });
 
+  it("reads a saved Live label back as Cached (decision 0025)", () => {
+    const live = { status: "live", source: "Frankfurter", captured_at: "2026-11-18T09:00:00Z" };
+    const cards = pinnedCardsOf({
+      messages: [message(2, [{ kind: "money", sources: [live] }])],
+      pinned: [pin(2, 0)],
+    });
+    expect(cards[0]?.widget).toEqual({
+      kind: "money",
+      sources: [{ ...live, status: "cached" }],
+    });
+  });
+
   it("finds each pin's widget in its message, in the order pinned", () => {
     const cards = pinnedCardsOf({
       messages: [message(2, [{ kind: "money" }, daylight]), message(4, [daylight])],
@@ -147,7 +177,7 @@ describe("pinnedCardsOf", () => {
       [4, 0],
       [2, 1],
     ]);
-    expect(cards[1]?.widget).toBe(daylight);
+    expect(cards[1]?.widget).toEqual(daylight);
   });
 
   it("leaves out a pin whose widget is gone or no longer loads", () => {

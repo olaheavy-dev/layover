@@ -15,10 +15,21 @@ describe("the sample loaders", () => {
 
   it("read the sample trip from GET /v1/sample/trip, and not from disk", async () => {
     GET.mockResolvedValue({ data: TRIP });
-    await expect(getSampleTrip()).resolves.toBe(TRIP);
+    await expect(getSampleTrip()).resolves.toEqual(TRIP);
     expect(GET).toHaveBeenCalledWith("/v1/sample/trip");
     expect(fs.readFile).not.toHaveBeenCalled();
     expect(fs.readdir).not.toHaveBeenCalled();
+  });
+
+  it("read the sample trip's saved Live values back as Cached, keeping their capture time", async () => {
+    // The sample was saved with Live labels (captured 18 Nov 2026); a sample read later is a stored
+    // copy, so it never says Live (decision 0025).
+    const live = { status: "live", source: "Frankfurter", captured_at: "2026-11-18T09:00:00Z" };
+    GET.mockResolvedValue({
+      data: { ...TRIP, place_widgets: [{ kind: "money", sources: [live] }] },
+    });
+    const trip = (await getSampleTrip()) as unknown as { place_widgets: { sources: unknown[] }[] };
+    expect(trip.place_widgets[0]?.sources).toEqual([{ ...live, status: "cached" }]);
   });
 
   it("read the widget samples from GET /v1/sample/widgets, and not from disk", async () => {

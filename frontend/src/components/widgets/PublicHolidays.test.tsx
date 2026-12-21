@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { PublicHolidays } from "./PublicHolidays";
-import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { nth, sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -44,7 +44,7 @@ describe("PublicHolidays", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(LOCAL_NOTE)).toBeInTheDocument();
     const footer = container.querySelector("footer") as HTMLElement;
-    expect(within(footer).getByText("Cached, data released 1 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(within(footer))).toContain("data released 1 Nov 2026");
     expect(within(footer).getByText("Python holidays library")).toBeInTheDocument();
   });
 

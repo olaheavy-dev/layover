@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { FareList } from "./FareList";
-import { nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { cachedAges, nth, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -37,17 +37,17 @@ describe("FareList", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(4);
     const expected = [
-      ["Faro", "£59", "Cached, 3 days old"],
-      ["Valencia", "£64", "Cached, 1 day old"],
-      ["Lisbon", "£71", "Cached, 2 days old"],
-      ["Valletta", "£98", "Cached, 5 days old"],
+      ["Faro", "£59", "3 days old"],
+      ["Valencia", "£64", "1 day old"],
+      ["Lisbon", "£71", "2 days old"],
+      ["Valletta", "£98", "5 days old"],
     ];
     expected.forEach(([place, price, age], index) => {
       const row = nth(rows, index);
       expect(within(row).getByText(place as string)).toBeInTheDocument();
       expect(within(row).getByText(price as string)).toBeInTheDocument();
       expect(within(row).getByText("return, per person")).toBeInTheDocument();
-      expect(within(row).getByText(age as string)).toBeInTheDocument();
+      expect(cachedAges(within(row))).toContain(age);
       const link = within(row).getByRole("link", { name: `Check live price for ${place}` });
       expect(link).toHaveAttribute("href", "https://www.aviasales.com/");
     });

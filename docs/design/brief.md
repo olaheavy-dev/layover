@@ -68,7 +68,7 @@ Each observation cites its source. The agent's research checked all sources on 1
 
 The boards and the design review test these rules:
 
-1. Every price shows its label and age as visible text next to the figure, for example "Cached, 2 days old". The label is never only in a tooltip. Estimates are called estimates.
+1. Every price shows its label as visible text next to the figure, for example "Cached", and its age is one tap, hover or focus away in the label's tooltip ([0025](../decisions/0025-cached-age-in-a-tooltip.md), which amends this line from "Cached, 2 days old" printed beside the figure). The label word is never only in a tooltip: it is always visible. Estimates are called estimates.
 2. A price judgement uses words, with colour as an extra only.
 3. Layover makes a "cheaper than usual" claim only when it can name the comparison: the period and the data source. Layover never shows crossed-out prices or discount badges.
 4. A total includes every known cost and lists the unknown parts as "not known". The breakdown is one tap away.

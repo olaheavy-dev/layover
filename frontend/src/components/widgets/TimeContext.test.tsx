@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 
 import { SourceLabel } from "./SourceLabel";
 import { TimeProvider } from "./TimeContext";
+import { cachedAges } from "@/components/widgets/testing";
 
 // The sample's own "today" (schemas/samples/README.md: 18 Nov 2026, 09:00 UTC).
 const SAMPLE_TODAY = new Date("2026-11-18T09:00:00Z");
@@ -22,7 +23,7 @@ describe("TimeProvider", () => {
         />
       </TimeProvider>,
     );
-    expect(screen.getByText("Cached, 3 days old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("3 days old");
   });
 
   it("adds ', as of' and the date to a Live or Cached label on a shared trip", () => {
@@ -42,8 +43,8 @@ describe("TimeProvider", () => {
         />
       </TimeProvider>,
     );
-    expect(screen.getByText("Cached, 3 days old, as of 18 Nov 2026")).toBeInTheDocument();
-    expect(screen.getByText("Live, as of 18 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("3 days old, as of 18 Nov 2026");
+    expect(screen.getByText("Live")).toHaveAccessibleDescription("as of 18 Nov 2026");
   });
 
   it("leaves Fallback and Unavailable labels as they are on a shared trip", () => {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { AdviceCard } from "./AdviceCard";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -30,7 +30,7 @@ describe("AdviceCard", () => {
       "href",
       "https://www.gov.uk/foreign-travel-advice/portugal",
     );
-    expect(screen.getByText("Cached, 1 day old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("1 day old");
     expect(screen.getByText("Layover’s copy")).toBeInTheDocument();
     expect(screen.getByText("FCDO, gov.uk")).toBeInTheDocument();
   });

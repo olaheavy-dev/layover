@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ComparisonTable } from "./ComparisonTable";
 import { InChatLog } from "./InChatLog";
-import { sampleOf, sampleStates, TEST_NOW } from "./testing";
+import { cachedAges, sampleOf, sampleStates, TEST_NOW } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -50,7 +50,7 @@ describe("ComparisonTable", () => {
     expect(
       lisbon.getByText(/22°C high, 14°C low, 5 rainy days, averages 1991 to 2020/),
     ).toBeInTheDocument();
-    expect(lisbon.getByText("Cached, 3 days old")).toBeInTheDocument();
+    expect(cachedAges(lisbon)).toContain("3 days old");
     expect(lisbon.getByText("Live")).toBeInTheDocument();
     expect(lisbon.getByRole("button", { name: "Choose Lisbon" })).toBeInTheDocument();
     expect(lisbon.getByRole("button", { name: "Swap place (Lisbon)" })).toBeInTheDocument();

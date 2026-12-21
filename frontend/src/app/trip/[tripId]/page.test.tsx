@@ -4,6 +4,7 @@ import { getSampleTrip } from "@/lib/samples";
 import { getWorkingTrip } from "@/lib/workingTrip";
 
 import TripPage, { generateMetadata } from "./page";
+import { cachedAges } from "@/components/widgets/testing";
 
 vi.mock("@/lib/workingTrip", () => ({ getWorkingTrip: vi.fn() }));
 
@@ -79,7 +80,7 @@ describe("/trip/{trip_id}", () => {
   it("the sample trip measures ages from the sample date", async () => {
     await open("sample-lisbon");
     // The fare is cached from 15 Nov 2026; the sample's own date is 18 Nov 2026: 3 days, whatever the clock says.
-    expect(screen.getAllByText(/Cached, 3 days old/).length).toBeGreaterThan(0);
+    expect(cachedAges(screen)).toContain("3 days old");
   });
 
   it("rejects any other id as not found", async () => {

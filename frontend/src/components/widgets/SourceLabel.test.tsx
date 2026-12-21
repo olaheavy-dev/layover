@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 
 import type { components } from "@/lib/api/schema";
 
-import { SourceLabel } from "./SourceLabel";
+import { cachedAges } from "./testing";
+import { cachedAge, SourceLabel } from "./SourceLabel";
 import { TimeProvider } from "./TimeContext";
 
 type Label = components["schemas"]["SourceLabel"];
@@ -20,7 +21,7 @@ describe("SourceLabel", () => {
         />
       </TimeProvider>,
     );
-    expect(screen.getByText("Live, as of 18 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("Live")).toHaveAccessibleDescription("as of 18 Nov 2026");
   });
 
   it("shows the age of a cached label", () => {
@@ -33,7 +34,7 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-15T09:00:00Z",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, 3 days old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["3 days old"]);
   });
 
   it("keeps the source name beside the status (its words wrap in place) and the icon its size", () => {
@@ -96,7 +97,7 @@ describe("SourceLabel", () => {
     first.unmount();
     const second = render(<SourceLabel label={full} now={NOW} />);
     expect(second.container.textContent).toBe(plainText);
-    expect(screen.getByText("Cached, data released 18 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["data released 18 Nov 2026"]);
   });
 
   it("a downloaded file says downloaded", () => {
@@ -109,7 +110,7 @@ describe("SourceLabel", () => {
       date_kind: "downloaded",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, downloaded 9 Dec 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["downloaded 9 Dec 2026"]);
   });
 
   it("a publisher's date still says released", () => {
@@ -120,7 +121,7 @@ describe("SourceLabel", () => {
       date_kind: "released",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, data released 18 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["data released 18 Nov 2026"]);
   });
 
   it("says 1 day old, not 1 days old", () => {
@@ -131,7 +132,7 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-17T09:00:00Z",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, 1 day old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["1 day old"]);
   });
 
   it("shows the release date when a cached label has only a data date", () => {
@@ -142,14 +143,14 @@ describe("SourceLabel", () => {
       data_date: "2026-11-04",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, data released 4 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["data released 4 Nov 2026"]);
   });
 
   it("a saved label without date_kind still says released", () => {
     // An older saved trip has no date_kind: it reads as before (#263).
     const label = { status: "cached", source: "S", data_date: "2026-11-04" } as unknown as Label;
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, data released 4 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["data released 4 Nov 2026"]);
   });
 
   it("never invents an age when a cached label has neither", () => {
@@ -159,7 +160,7 @@ describe("SourceLabel", () => {
         now={NOW}
       />,
     );
-    expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["age not known"]);
   });
 
   it.each([
@@ -217,7 +218,7 @@ describe("SourceLabel", () => {
       data_date: "bad",
     };
     expect(() => render(<SourceLabel label={bad} now={NOW} />)).not.toThrow();
-    expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["age not known"]);
   });
 
   it("falls back to a valid data_date when captured_at is unparseable", () => {
@@ -229,7 +230,7 @@ describe("SourceLabel", () => {
       data_date: "2026-11-04",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, data released 4 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["data released 4 Nov 2026"]);
   });
 
   it("does not claim freshness for a captured_at in the future", () => {
@@ -240,7 +241,7 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-19T09:00:00Z",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["age not known"]);
   });
 
   it("small clock skew: a captured_at 2 minutes ahead counts as age 0", () => {
@@ -252,7 +253,7 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-18T09:02:00Z",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, less than a day old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["less than a day old"]);
   });
 
   it("large clock skew: a captured_at 2 hours ahead says age not known", () => {
@@ -264,7 +265,7 @@ describe("SourceLabel", () => {
       captured_at: "2026-11-18T11:00:00Z",
     };
     render(<SourceLabel label={label} now={NOW} />);
-    expect(screen.getByText("Cached, age not known")).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual(["age not known"]);
   });
 
   it("links the source name", () => {
@@ -300,6 +301,100 @@ describe("SourceLabel", () => {
       />,
     );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});
+
+// cachedAge (decision 0025): the age phrase that sits in the tooltip, without the word "Cached".
+// Rounding rule: whole days, rounded down (Math.floor), as the old inline text did (decision 0011
+// rule 2, "with its age"). Every case is worked by hand from the fixed NOW, 18 Nov 2026 09:00 UTC.
+describe("cachedAge", () => {
+  const base = { status: "cached", source: "S", date_kind: "released" } as const;
+  const at = (captured_at: string): Label => ({ ...base, captured_at });
+
+  it.each([
+    // Working: 09:00 on 17 Nov to 09:00 on 18 Nov is 24 h = exactly 1 day.
+    ["exactly 24 hours", "2026-11-17T09:00:00Z", "1 day old"],
+    // Working: 17 Nov 09:01 to 18 Nov 09:00 is 23 h 59 min, under a day, so floor gives 0.
+    ["one minute short of a day", "2026-11-17T09:01:00Z", "less than a day old"],
+    // Working: 16 Nov 09:01 to 18 Nov 09:00 is 47 h 59 min, so floor(1.99..) = 1 day.
+    ["one minute short of two days", "2026-11-16T09:01:00Z", "1 day old"],
+    // Working: 16 Nov 09:00 to 18 Nov 09:00 is 48 h = 2 days.
+    ["exactly 48 hours", "2026-11-16T09:00:00Z", "2 days old"],
+    // Working: 15 Nov 09:00 to 18 Nov 09:00 is 72 h = 3 days.
+    ["three days", "2026-11-15T09:00:00Z", "3 days old"],
+    // Working: 18 Nov 09:00 is now, so 0 days.
+    ["captured now", "2026-11-18T09:00:00Z", "less than a day old"],
+    // Working: 5 minutes ahead is the allowance edge (CLOCK_SKEW_MS), counted as age 0.
+    ["exactly on the skew allowance", "2026-11-18T09:05:00Z", "less than a day old"],
+  ])("%s", (_name, captured, expected) => {
+    // Source: the rounding rule in the comment above and CLOCK_SKEW_MS (5 minutes) in SourceLabel.tsx.
+    expect(cachedAge(at(captured), NOW)).toBe(expected);
+  });
+
+  it("a capture time one second past the skew allowance is never turned into an age", () => {
+    // Working: 09:05:01 is 5 min 1 s ahead, past the 5 minute allowance; no data_date, so unknown.
+    expect(cachedAge(at("2026-11-18T09:05:01Z"), NOW)).toBe("age not known");
+  });
+
+  it("an unparseable capture time falls to the release date, then to age not known", () => {
+    // Working: "bad" does not parse, so the next value is used: data_date 4 Nov 2026.
+    expect(cachedAge({ ...base, captured_at: "bad", data_date: "2026-11-04" }, NOW)).toBe(
+      "data released 4 Nov 2026",
+    );
+    expect(cachedAge({ ...base, captured_at: "bad", data_date: "bad" }, NOW)).toBe("age not known");
+  });
+
+  it("a future capture time falls to the download date", () => {
+    // Working: 19 Nov is a day ahead, past the allowance; data_date 9 Dec 2026, downloaded.
+    expect(
+      cachedAge(
+        {
+          ...base,
+          date_kind: "downloaded",
+          captured_at: "2026-11-19T09:00:00Z",
+          data_date: "2026-12-09",
+        },
+        NOW,
+      ),
+    ).toBe("downloaded 9 Dec 2026");
+  });
+});
+
+describe("SourceLabel Cached word and tooltip", () => {
+  it("shows only the word Cached, with the age as its description", () => {
+    // Working: 18 Nov 09:00 minus 15 Nov 09:00 = 3 whole days.
+    // Source: schemas/samples/README.md ("3 days old" is a captured_at of 15 Nov 2026 at 09:00 UTC).
+    render(
+      <SourceLabel
+        label={{
+          status: "cached",
+          source: "Travelpayouts",
+          date_kind: "released",
+          captured_at: "2026-11-15T09:00:00Z",
+        }}
+        now={NOW}
+      />,
+    );
+    const word = screen.getByText("Cached");
+    expect(word).toBeVisible();
+    expect(word).toHaveAccessibleDescription("3 days old");
+    // The age is not printed beside the word: its only text is in the (closed) tooltip.
+    expect(screen.getByText("3 days old")).not.toBeVisible();
+  });
+
+  it("a future capture time gives a description with no age", () => {
+    render(
+      <SourceLabel
+        label={{
+          status: "cached",
+          source: "S",
+          date_kind: "released",
+          captured_at: "2027-01-01T00:00:00Z",
+        }}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByText("Cached")).toHaveAccessibleDescription("age not known");
   });
 });
 

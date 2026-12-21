@@ -1,6 +1,7 @@
 import "server-only";
 
 import { serverApi } from "@/lib/api/server";
+import { readBackAll } from "@/lib/readBack";
 import type { components } from "@/lib/api/schema";
 
 export type Trip = components["schemas"]["Trip"];
@@ -19,7 +20,8 @@ export const SAMPLE_TODAY = new Date("2026-11-18T09:00:00Z");
 export async function getSampleTrip(): Promise<Trip> {
   const { data } = await (await serverApi()).GET("/v1/sample/trip");
   if (!data) throw new Error("The sample trip could not be read from the API.");
-  return data;
+  // A saved trip read later is a stored copy: its Live values read Cached (decision 0025).
+  return readBackAll(data);
 }
 
 // One entry per kind and state, in kind then state order (the API sorts them).

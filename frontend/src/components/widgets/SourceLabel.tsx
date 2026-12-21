@@ -5,6 +5,7 @@ import { Circle, Contrast, Globe, OctagonAlert, TriangleAlert } from "lucide-rea
 import type { components } from "@/lib/api/schema";
 
 import { shortDate } from "./format";
+import { AgeTooltip } from "./AgeTooltip";
 import { useTime } from "./TimeContext";
 import { httpUrl } from "./WidgetParts";
 
@@ -23,25 +24,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // counts as age 0. This is a tolerance in code, not a product figure.
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-// "Cached, 3 days old" (decision 0011 rule 2). The age is whole days between `captured_at` and
-// `now`. With no capture time, the release date is shown; with neither, no age is invented.
-function cachedText(label: Label, now: Date): string {
+// The age of a Cached value, for its tooltip (decision 0025; decision 0011 rule 2). The age is
+// whole days between `captured_at` and `now`, rounded down. With no usable capture time, the
+// release date is shown; with neither, no age is invented.
+export function cachedAge(label: Label, now: Date): string {
   // An unparseable time, or one further ahead than the skew allowance, is never turned into an
   // age: fall through to the next value.
   const captured = label.captured_at ? new Date(label.captured_at).getTime() : Number.NaN;
   if (!Number.isNaN(captured) && captured <= now.getTime() + CLOCK_SKEW_MS) {
     const days = Math.max(0, Math.floor((now.getTime() - captured) / DAY_MS));
-    if (days === 0) return "Cached, less than a day old";
-    return `Cached, ${days} ${days === 1 ? "day" : "days"} old`;
+    if (days === 0) return "less than a day old";
+    return `${days} ${days === 1 ? "day" : "days"} old`;
   }
   // A data file Layover downloaded says "downloaded"; a publisher's own date says "released".
   const date = label.data_date ? shortDate(label.data_date.slice(0, 10)) : null;
   if (date) {
-    return label.date_kind === "downloaded"
-      ? `Cached, downloaded ${date}`
-      : `Cached, data released ${date}`;
+    return label.date_kind === "downloaded" ? `downloaded ${date}` : `data released ${date}`;
   }
-  return "Cached, age not known";
+  return "age not known";
 }
 
 // "From a web search, not checked by Layover, retrieved 18 Nov 2026" (decision 0017). A missing or
@@ -73,7 +73,9 @@ export function SourceLabel({
   // The `now` prop wins, then the page's TimeProvider, then the clock.
   const time = useTime();
   const now = given ?? time.now ?? new Date();
+  // The words shown, and the text of the tooltip on them (none for most labels).
   let text: string;
+  let tip: string | null = null;
   let icon: React.ReactNode;
   let colour: string;
   switch (label.status) {
@@ -83,7 +85,8 @@ export function SourceLabel({
       colour = "text-status-live";
       break;
     case "cached":
-      text = cachedText(label, now);
+      text = "Cached";
+      tip = cachedAge(label, now);
       icon = CACHED_MARK;
       colour = "text-status-cached";
       break;
@@ -103,8 +106,10 @@ export function SourceLabel({
       colour = "text-text-primary";
       break;
   }
+  // A shared trip is frozen: its Live and Cached labels also say the date they are "as of".
   if (time.asOf && (label.status === "live" || label.status === "cached")) {
-    text = `${text}, as of ${shortDate(now.toISOString().slice(0, 10))}`;
+    const asOf = `as of ${shortDate(now.toISOString().slice(0, 10))}`;
+    tip = tip ? `${tip}, ${asOf}` : asOf;
   }
   // The source name links to the provider's page when the label has an http(s) address.
   const href = httpUrl(label.source_url);
@@ -116,8 +121,16 @@ export function SourceLabel({
       className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${touch ? "items-center" : "items-start"}`}
     >
       <span className={`inline-flex min-h-6 items-start gap-1 py-1 ${colour}`}>
-        {icon}
-        <span>{text}</span>
+        {tip ? (
+          <AgeTooltip word={text} age={tip}>
+            {icon}
+          </AgeTooltip>
+        ) : (
+          <>
+            {icon}
+            <span>{text}</span>
+          </>
+        )}
       </span>
       {href ? (
         <a

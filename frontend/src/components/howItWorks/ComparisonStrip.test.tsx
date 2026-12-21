@@ -5,6 +5,7 @@ import { getSampleTrip, SAMPLE_TODAY, type Trip } from "@/lib/samples";
 import { expectNoEmDash } from "@/test/copy";
 
 import { ComparisonStrip } from "./ComparisonStrip";
+import { cachedAges } from "@/components/widgets/testing";
 
 function strip(trip: Trip | null) {
   return render(
@@ -27,11 +28,11 @@ describe("ComparisonStrip", () => {
       "Valletta",
     ]);
     expect(within(pills[0]).getByText("about £780")).toBeInTheDocument();
-    expect(within(pills[0]).getByText("Cached, 4 days old")).toBeInTheDocument();
+    expect(cachedAges(within(pills[0]))).toContain("4 days old");
     expect(within(pills[1]).getByText("about £390")).toBeInTheDocument();
-    expect(within(pills[1]).getByText("Cached, 2 days old")).toBeInTheDocument();
+    expect(cachedAges(within(pills[1]))).toContain("2 days old");
     expect(within(pills[2]).getByText("about £900")).toBeInTheDocument();
-    expect(within(pills[2]).getByText("Cached, 9 days old")).toBeInTheDocument();
+    expect(cachedAges(within(pills[2]))).toContain("9 days old");
     // Three columns at every width, so a phone still shows the photo above the strip.
     expect(screen.getByRole("list")).toHaveClass("grid-cols-3");
     expectNoEmDash(container);

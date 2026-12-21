@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 
 import { sampleOf, TEST_NOW } from "../widgets/testing";
 import { PlaceHero } from "./PlaceHero";
+import { cachedAges } from "@/components/widgets/testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -17,7 +18,7 @@ describe("PlaceHero", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Lisbon" })).toBeInTheDocument();
     expect(screen.getByText("Portugal’s capital, on the river Tagus.")).toBeInTheDocument();
     expect(screen.getByText("Wikivoyage, Lisbon")).toBeInTheDocument();
-    expect(screen.getByText("Cached, 4 days old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("4 days old");
   });
 
   it("with no intro shows the name only", () => {

@@ -22,8 +22,11 @@ describe("SharedDossier", () => {
     const rows = within(facts).getAllByRole("listitem");
     expect(rows.length).toBeGreaterThanOrEqual(5);
     expect(within(facts).getByText("Updated 12 Nov 2026")).toBeInTheDocument();
-    for (const label of within(facts).getAllByText(/^(Live|Cached)/)) {
-      expect(label.textContent).toMatch(/as of 18 Nov 2026/);
+    // A label shows its word; the "as of" date is in its tooltip, which is its description.
+    const words = within(facts).getAllByText(/^(Live|Cached)$/);
+    expect(words.length).toBeGreaterThan(0);
+    for (const label of words) {
+      expect(label).toHaveAccessibleDescription(/as of 18 Nov 2026/);
     }
   });
 

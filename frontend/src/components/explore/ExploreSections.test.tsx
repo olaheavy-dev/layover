@@ -5,6 +5,7 @@ import { expectNoEmDash } from "@/test/copy";
 
 import { ExploreSections } from "./ExploreSections";
 import { UNAVAILABLE, result } from "./fixtures";
+import { cachedAges } from "@/components/widgets/testing";
 
 const noop = () => {};
 function view(data = result(), extra: Partial<React.ComponentProps<typeof ExploreSections>> = {}) {
@@ -70,9 +71,9 @@ describe("ExploreSections", () => {
     expect(screen.getByText("OpenStreetMap lists no places to eat here.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
     // Captured on 12 Dec 2026 and read later, so SourceLabel gives a whole number of days.
-    expect(
-      screen.getByText(/^Cached, \d+ days? old$|^Cached, less than a day old$/),
-    ).toBeInTheDocument();
+    expect(cachedAges(screen)).toEqual([
+      expect.stringMatching(/^(\d+ days? old|less than a day old)$/),
+    ]);
   });
 
   it("an empty sights section shows its source label", () => {

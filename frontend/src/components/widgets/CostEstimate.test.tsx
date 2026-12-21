@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CostEstimate } from "./CostEstimate";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -46,7 +46,7 @@ describe("CostEstimate", () => {
     const flights = within(line("Flights"));
     expect(flights.getByText("£192")).toBeInTheDocument();
     expect(flights.getByText("£96 each")).toBeInTheDocument();
-    expect(flights.getByText("Cached, 3 days old")).toBeInTheDocument();
+    expect(cachedAges(flights)).toContain("3 days old");
 
     const stay = within(line("Stay, 5 nights"));
     expect(stay.getByText("about £350")).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe("CostEstimate", () => {
     expect(
       stay.getByText("About £70 a night, from 6 Wikivoyage listings (page edited March 2026)"),
     ).toBeInTheDocument();
-    expect(stay.getByText("Cached, 4 days old")).toBeInTheDocument();
+    expect(cachedAges(stay)).toContain("4 days old");
 
     const meals = within(line("Meals"));
     expect(meals.getByText("about £240")).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("CostEstimate as a fact row", () => {
     expect(
       screen.getByText("About £20 under your £800 budget on the known costs."),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/^Cached, \d+ days? old$/).length).toBeGreaterThan(0);
+    expect(cachedAges(screen).length).toBeGreaterThan(0);
     // The exact total is never shown.
     expect(container.textContent).not.toContain("782");
   });

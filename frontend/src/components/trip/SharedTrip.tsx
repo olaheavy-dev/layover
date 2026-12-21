@@ -2,6 +2,7 @@ import { Canvas } from "@/components/layout/Canvas";
 import type { SectionId } from "@/components/layout/SectionIndex";
 import { chipsOf } from "@/components/widgets/briefChips";
 import { shortDate } from "@/components/widgets/format";
+import { readBackAll } from "@/lib/readBack";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { CHIP, Chips } from "@/components/widgets/WidgetParts";
 import type { Trip } from "@/lib/samples";
@@ -34,7 +35,15 @@ function readDate(value: Date | string | null | undefined): Date | null {
 // `asOf` is the date the copy was frozen. The page passes the sample's own day for the sample trip
 // and the share settings' `as_of` for any other trip. With no date, or one that cannot be read,
 // the copy says "Shared trip" and shows no date: Layover never invents one.
-export function SharedTrip({ trip, asOf: given }: { trip: Trip; asOf?: Date | string | null }) {
+export function SharedTrip({
+  trip: saved,
+  asOf: given,
+}: {
+  trip: Trip;
+  asOf?: Date | string | null;
+}) {
+  // A frozen copy is a stored copy: every value saved as Live reads Cached (decision 0025).
+  const trip = readBackAll(saved);
   const includeBudget = trip.share.include_budget_and_travellers;
   const asOf = readDate(given);
   const asOfText = asOf ? shortDate(asOf.toISOString().slice(0, 10)) : null;

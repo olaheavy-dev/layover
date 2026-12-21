@@ -113,7 +113,7 @@ function AdviceRow({ widget }: { widget: Advice }) {
         placeholder={{
           detail: ["FCDO travel advice: Portugal"],
           figure: "Updated 12 Nov 2026",
-          sources: [["Cached, 1 day old", "FCDO, gov.uk", "link"]],
+          sources: [["Cached", "FCDO, gov.uk", "link"]],
           sourceNote: "Layover’s copy",
           link: true,
         }}

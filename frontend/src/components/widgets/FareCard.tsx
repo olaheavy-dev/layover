@@ -91,8 +91,8 @@ function FareRow({ widget }: { widget: Fare }) {
           detail: ["return, per person, from Manchester (MAN)"],
           figure: "£96",
           sources: [
-            ["Cached, 3 days old", "Travelpayouts"],
-            ["Cached, downloaded 11 Dec 2026", "OurAirports"],
+            ["Cached", "Travelpayouts"],
+            ["Cached", "OurAirports"],
           ],
         }}
       />

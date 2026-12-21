@@ -183,7 +183,7 @@ export function FactRow({
           <div className="flex flex-col items-end gap-0.5">
             {loading ? (
               <>
-                {(placeholder?.sources ?? [["Cached, 3 days old", "Travelpayouts"]]).map(
+                {(placeholder?.sources ?? [["Cached", "Travelpayouts"]]).map(
                   ([status, name, link]) => (
                     <SourceBars key={name} status={status} name={name} link={link === "link"} />
                   ),

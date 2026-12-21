@@ -43,7 +43,7 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
       state={widget.state}
       sources={widget.sources}
       skipSourceCheck
-      loadingFooter={{ sources: [["Cached, 3 days old", "OurAirports"]] }}
+      loadingFooter={{ sources: [["Cached", "OurAirports"]] }}
       missing={widget.missing}
       loadingBody={
         // A typical question: the question, six options, and the two lines under them (#393).

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
 import { TimeDifference } from "./TimeDifference";
-import { sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -36,7 +36,7 @@ describe("TimeDifference", () => {
     expect(screen.getByText("UK").nextSibling).toHaveTextContent("UTC+1");
     expect(screen.getByText("Lisbon", { selector: "dt" }).nextSibling).toHaveTextContent("UTC+1");
     const footer = container.querySelector("footer") as HTMLElement;
-    expect(within(footer).getByText("Cached, data released 1 Nov 2026")).toBeInTheDocument();
+    expect(cachedAges(within(footer))).toContain("data released 1 Nov 2026");
     expect(within(footer).getByText("IANA time zone database")).toBeInTheDocument();
   });
 

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { FareCard } from "./FareCard";
-import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox } from "./testing";
+import { renderRow, sampleOf, sampleStates, TEST_NOW, errorBox, cachedAges } from "./testing";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -25,7 +25,7 @@ describe("FareCard", () => {
     expect(screen.getByRole("heading", { name: "Flights" })).toBeInTheDocument();
     expect(screen.getByText("£96")).toBeInTheDocument();
     expect(screen.getByText("return, per person, from Manchester (MAN)")).toBeInTheDocument();
-    expect(screen.getAllByText("Cached, 3 days old").length).toBeGreaterThan(0);
+    expect(cachedAges(screen)).toContain("3 days old");
     expect(screen.getByText("A cached fare can have changed since.")).toBeInTheDocument();
     expect(screen.getByText("Travelpayouts")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Check the live price on Aviasales/ })).toHaveAttribute(
@@ -37,7 +37,7 @@ describe("FareCard", () => {
   it("older_fare: the older figure with its own age", async () => {
     render(<FareCard widget={await sampleOf("fare_card", "older_fare")} />);
     expect(screen.getByText("£121")).toBeInTheDocument();
-    expect(screen.getAllByText("Cached, 6 days old").length).toBeGreaterThan(0);
+    expect(cachedAges(screen)).toContain("6 days old");
   });
 
   it("loading: a busy status and no figure", async () => {
@@ -123,7 +123,7 @@ describe("FareCard as a fact row", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Flights" })).toBeInTheDocument();
     expect(screen.getByText("£96")).toBeInTheDocument();
     expect(screen.getByText("return, per person, from Manchester (MAN)")).toBeInTheDocument();
-    expect(screen.getByText("Cached, 3 days old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("3 days old");
     expect(screen.getAllByText("Travelpayouts").length).toBeGreaterThan(0);
   });
 
@@ -131,7 +131,7 @@ describe("FareCard as a fact row", () => {
     // Working: captured 12 Nov 2026, now 18 Nov 2026 09:00 = 6 days; 12100 / 100 = £121.
     renderRow(<FareCard variant="row" widget={await sampleOf("fare_card", "older_fare")} />);
     expect(screen.getByText("£121")).toBeInTheDocument();
-    expect(screen.getByText("Cached, 6 days old")).toBeInTheDocument();
+    expect(cachedAges(screen)).toContain("6 days old");
   });
 
   it("opens the full card in place, with the Aviasales link", async () => {
