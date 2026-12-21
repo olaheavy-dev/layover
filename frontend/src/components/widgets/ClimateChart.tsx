@@ -5,6 +5,7 @@ import { joinNames, monthName, plural } from "./format";
 import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
+import { LoadingBody, SKELETON_FILL, TextBar } from "./WidgetParts";
 
 type Climate = components["schemas"]["ClimateChart"];
 type Month = components["schemas"]["ClimateMonth"];
@@ -106,6 +107,36 @@ function summary(month: Month, name: string): string | null {
 
 function Cell({ value, unit = "" }: { value: number | null | undefined; unit?: string }) {
   return <td className="py-1.5 pr-3">{value != null ? `${value}${unit}` : "Not known"}</td>;
+}
+
+// A loading weather card keeps the height of a typical filled one: the month's sentence, the
+// chart (a box of the chart's own shape, 300 by 140), its three legend lines, the averages line and
+// the 44 px "Show as table" line (#393). The words only give the bars their lengths.
+function LoadingChart() {
+  return (
+    <LoadingBody announce="Loading Weather">
+      <p>
+        <TextBar>May: highs of 22°C, lows of 14°C and 5 rainy days, typically.</TextBar>
+      </p>
+      <div className={`${SKELETON_FILL} aspect-[300/140] w-full rounded-md`} />
+      <ul className="flex flex-col gap-1 text-xs">
+        {["Typical high (line)", "Typical low (dashed line)", "Rainy days in the month (bars)"].map(
+          (text) => (
+            <li key={text} className="flex items-center gap-2">
+              <span className="inline-block h-0 w-5" />
+              <TextBar>{text}</TextBar>
+            </li>
+          ),
+        )}
+      </ul>
+      <p className="text-xs">
+        <TextBar>Averages for 1991–2020</TextBar>
+      </p>
+      <span className="inline-flex min-h-11 items-center text-sm">
+        <TextBar>Show as table</TextBar>
+      </span>
+    </LoadingBody>
+  );
 }
 
 export function ClimateChart({
@@ -222,6 +253,8 @@ export function ClimateChart({
       )}
       sources={widget.sources}
       missing={widget.missing}
+      loadingBody={<LoadingChart />}
+      loadingFooter={{ sources: [["Live", "Open-Meteo"]] }}
     >
       {body}
     </WidgetFrame>

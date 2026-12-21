@@ -6,11 +6,51 @@ import { shortDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { httpUrl, NOTICE_PILL } from "./WidgetParts";
+import { httpUrl, LoadingBody, NOTICE_PILL, TextBar } from "./WidgetParts";
 
 type Web = components["schemas"]["WebResults"];
 
 const LABEL = "From a web search, not checked by Layover";
+
+// A loading web search keeps the height of a typical filled one: the notice, two results (a title,
+// a quote and a line with the site and date) and the footer line (#393). The words only give the
+// bars their lengths.
+function LoadingResults() {
+  return (
+    <LoadingBody announce="Loading Web results" className="flex flex-col gap-4">
+      <p className={NOTICE_PILL}>
+        <span className="size-4" />
+        <TextBar>{LABEL}</TextBar>
+      </p>
+      <ul className="flex flex-col gap-5">
+        {(
+          [
+            [
+              "Trams with a pushchair (sample page one)",
+              "Fold the pushchair before you board if the tram is busy.",
+            ],
+            [
+              "Getting around with children (sample page two)",
+              "Ask the driver where to stand with a pushchair.",
+            ],
+          ] as [title: string, quote: string][]
+        ).map(([title, quote]) => (
+          <li key={title} className="flex flex-col gap-1.5 text-sm">
+            <p className="font-medium">
+              <TextBar>{title}</TextBar>
+            </p>
+            <blockquote className="border-border-control border-l-2 py-0.5 pl-3">
+              <TextBar>{`“${quote}”`}</TextBar>
+            </blockquote>
+            <p className="text-xs">
+              <TextBar>example.org · Retrieved 18 Nov 2026</TextBar>
+            </p>
+          </li>
+        ))}
+      </ul>
+    </LoadingBody>
+  );
+}
 
 // Web results: short quotes with links and the retrieval date. They are never Live or Cached
 // facts, so they carry their own label, and the widget has no "Add to trip" action (decision 0011
@@ -82,6 +122,19 @@ export function WebResults({ widget }: { widget: Web }) {
       // Web search label for results only). Results name their source in the footer note below.
       sources={widget.state === "error" ? widget.sources : []}
       skipSourceCheck={widget.sources.length > 0}
+      loadingBody={<LoadingResults />}
+      loadingFooter={{
+        note: (
+          <>
+            <span className="text-xs">
+              <TextBar>Retrieved 18 Nov 2026</TextBar>
+            </span>
+            <span className="text-xs">
+              <TextBar>Source: Tavily web search</TextBar>
+            </span>
+          </>
+        ),
+      }}
       footerNote={
         showFooter ? (
           <>

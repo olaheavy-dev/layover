@@ -3,6 +3,11 @@ import { Circle } from "lucide-react";
 // The words shown for a value Layover does not have, and the fallback when no reason is given.
 export const NOT_KNOWN_TEXT = "Not known";
 
+// The height of a line that holds a `NotKnownValue` (the dot makes it 2 px taller than plain
+// text). A loading placeholder that stands for a line which may hold one reserves this much, so the
+// two stay coupled here (#393).
+export const NOT_KNOWN_LINE = "min-h-[22px]";
+
 // An inline "Not known" for one missing value, for example inside a row (decision 0011 rule 4).
 // The one place the words, the dot and the colour are written. With a `label`, it reads
 // "Opening times: Not known".
