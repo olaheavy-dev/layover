@@ -20,12 +20,17 @@ service (QLever), with these rules:
 Places with their own code: every other entry of places.json whose code is not its country's, keyed
 by its ID (Hong Kong is HK although listed under China).
 
-4. Its own current P297 code (rules 1 and 2).
+4. Its own current P297 code (rules 1 and 2), if it has an ISO 3166-1 numeric code (P299): the
+   reserved codes of Sark (CQ), Diego Garcia (DG) and Clipperton (CP) have none.
 5. Else the one code of the territories it lies in (P131, at any depth): San Juan and the listed
    "Puerto Rico" island have no code and lie in Puerto Rico (PR). A territory is an item with a
    current code and an ISO 3166-1 numeric code (P299, which the reserved codes such as AC lack),
    not dissolved (P576), that is not a listed country and whose code is no listed country's. A
    place in two territories with different codes gets none.
+
+6. Last, the reviewed exceptions in tools/data/country-code-overrides.json, hand-kept, each with its
+   source: a code Wikidata states only on a wider item (Svalbard is SJ), or null for a place that
+   takes its country's code (El Marsa: disputed status, waits for #287).
 
 XK (Kosovo) is a user-assigned code that Wikidata records, not an official ISO 3166-1 one.
 
@@ -60,6 +65,7 @@ PAGE = "https://www.wikidata.org/wiki/Property:P297"
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = ROOT / "backend" / "src" / "app" / "data" / "country_codes.json"
 DEFAULT_PLACES = ROOT / "backend" / "src" / "app" / "data" / "places.json"
+DEFAULT_OVERRIDES = ROOT / "tools" / "data" / "country-code-overrides.json"
 DEFAULT_USER_AGENT = "layover-data-refresh/1.0"
 TIMEOUT_SECONDS = 120
 MIN_SHARE_WITH_CODE = 0.9
@@ -201,9 +207,15 @@ def territories(rows: list[Row], country_ids: list[str], today: date) -> dict[st
 
 
 def own_codes(
-    rows: list[Row], places_doc: Row, codes: dict[str, str], located: dict[str, set[str]], today: date
+    rows: list[Row],
+    places_doc: Row,
+    codes: dict[str, str],
+    located: dict[str, set[str]],
+    today: date,
+    overrides: list[Row] | None = None,
 ) -> dict[str, str]:
-    """Entry ID to code, for the places whose code is not their country's (rules 4 and 5)."""
+    """Entry ID to code, for the places whose code is not their country's (rules 4 to 6)."""
+    reviewed = {o["wikidata"]: o["code"] for o in overrides or []}
     by_item = _rows_by_item(rows)
     lies_in = territories(rows, list(countries(places_doc)), today)
     found: dict[str, str] = {}
@@ -213,10 +225,12 @@ def own_codes(
             qid, kind = entry[0], entry[2]
             if kind == "country":
                 continue
-            code = _one_code(by_item.get(qid, []), today)
+            code = _one_code([r for r in by_item.get(qid, []) if r["numeric"]], today)
             if code is None:
                 around = {lies_in[t] for t in located.get(qid, ()) if t in lies_in}
                 code = around.pop() if len(around) == 1 else None
+            if qid in reviewed:
+                code = reviewed[qid]
             if code and code != country_code:
                 found[qid] = code
     return dict(sorted(found.items()))
@@ -244,6 +258,7 @@ def main(
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--places", type=Path, default=DEFAULT_PLACES)
+    parser.add_argument("--overrides", type=Path, default=DEFAULT_OVERRIDES)
     args = parser.parse_args(argv)
 
     now = today or datetime.now(timezone.utc).date()
@@ -260,7 +275,8 @@ def main(
     if not located:
         print("No place lies in any territory, so nothing was written.", file=sys.stderr)
         return 1
-    own = own_codes(rows, places_doc, codes, located, now)
+    overrides = json.loads(args.overrides.read_text(encoding="utf-8"))["overrides"]
+    own = own_codes(rows, places_doc, codes, located, now, overrides)
     without = [{"wikidata": q, "name": names[q]} for q in sorted(names) if q not in codes]
     document: Row = {
         "source": {

@@ -73,6 +73,56 @@ def test_a_place_takes_its_own_code_first(place_id: str, country: str, code: str
     assert country_code_for(place_id, country) == code
 
 
+@pytest.mark.parametrize(
+    ("place_id", "country", "code"),
+    [
+        ("Q944273", "Denmark", "FO"),  # Tórshavn Municipality
+        ("Q192540", "Denmark", "FO"),  # Streymoy
+        ("Q25396", "Netherlands", "BQ"),  # Bonaire
+        ("Q25528", "Netherlands", "BQ"),  # Saba
+        ("Q26180", "Netherlands", "BQ"),  # Sint Eustatius
+        ("Q25231", "Norway", "SJ"),  # Svalbard
+        ("Q14056", "Norway", "SJ"),  # Jan Mayen
+    ],
+)
+def test_a_reviewed_override_gives_the_code(place_id: str, country: str, code: str) -> None:
+    """Source: tools/data/country-code-overrides.json, each with its Wikidata item (P297)."""
+    assert country_code_for(place_id, country) == code
+
+
+@pytest.mark.parametrize(
+    ("place_id", "country", "code"),
+    [
+        ("Q3405693", "Guernsey", "GG"),  # Sark: CQ is reserved
+        ("Q184851", "British Indian Ocean Territory", "IO"),  # Diego Garcia: DG is reserved
+        ("Q161258", "France", "FR"),  # Clipperton: CP is reserved
+    ],
+)
+def test_a_reserved_code_is_not_used(place_id: str, country: str, code: str) -> None:
+    """These codes are reserved, not official ISO 3166-1 ones: they have no numeric code (P299)."""
+    assert country_code_for(place_id, country) == code
+
+
+@pytest.mark.parametrize(
+    "place_id",
+    ["Q3544425", "Q47837", "Q345204", "Q842810", "Q599897"],
+    ids=["El Marsa", "Laayoune", "Dakhla", "Smara", "Boujdour"],
+)
+def test_places_of_disputed_status_keep_the_listed_country(place_id: str) -> None:
+    """Until the owner decides #287, each keeps the country the place list gives it: Morocco."""
+    assert country_code_for(place_id, "Morocco") == "MA"
+
+
+def test_every_override_is_a_listed_place_with_a_source() -> None:
+    listed = {e[0]: e[1] for es in _json(DATA / "places.json")["places"].values() for e in es}
+    overrides = _json(REPO / "tools/data/country-code-overrides.json")["overrides"]
+    for row in overrides:
+        assert listed[row["wikidata"]] == row["name"]
+        assert row["source"].startswith("https://")
+        assert row["code"] is None or re.fullmatch(r"[A-Z]{2}", row["code"])
+        assert row["code"] is not None or row["reason"]
+
+
 def test_a_place_in_no_listed_country_has_no_code() -> None:
     assert country_code_for("Q0", "Nowhere") is None
 

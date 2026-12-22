@@ -91,6 +91,19 @@ class Codes(unittest.TestCase):
         self.assertEqual(found, {"Q223": "GL", "Q2076337": "PR", "Q25279": "CW", "Q41211": "PR", "Q8646": "HK"})
 
 
+class Overrides(unittest.TestCase):
+    PLACES = {"places": {"Denmark": [["Q1", "Denmark", "country"], ["Q2", "Town", "place"], ["Q3", "Other", "place"]]}}
+
+    def test_an_override_adds_a_code_or_takes_one_away(self) -> None:
+        rows = [row("Q3", "GL", numeric="304")]
+        overrides = [{"wikidata": "Q2", "code": "FO"}, {"wikidata": "Q3", "code": None}]
+        found = r.own_codes(rows, self.PLACES, {"Q1": "DK"}, {}, TODAY, overrides)
+        self.assertEqual(found, {"Q2": "FO"})
+
+    def test_an_entrys_own_reserved_code_is_not_used(self) -> None:
+        self.assertEqual(r.own_codes([row("Q2", "CQ")], self.PLACES, {"Q1": "DK"}, {}, TODAY), {})
+
+
 class Territories(unittest.TestCase):
     PLACES = {"places": {"China": [["Q1", "China", "country"], ["Q2", "Town", "place"]]}}
 
@@ -98,7 +111,7 @@ class Territories(unittest.TestCase):
         return r.own_codes(rows, self.PLACES, {"Q1": "CN"}, located, TODAY)
 
     def test_a_code_the_same_as_the_countrys_is_not_recorded(self) -> None:
-        self.assertEqual(self.own([row("Q2", "CN")], {}), {})
+        self.assertEqual(self.own([row("Q2", "CN", numeric="156")], {}), {})
 
     def test_a_place_takes_the_one_code_of_the_territory_it_lies_in(self) -> None:
         territory = row("Q3", "HK", numeric="344")
