@@ -13,6 +13,7 @@ import re
 
 import pytest
 
+from app.agents.brief import QUESTIONS
 from app.agents.classifier import (
     Classified,
     ClassifierError,
@@ -302,7 +303,7 @@ async def test_a_currency_question_is_still_destination_facts(models: AgentModel
     """#236 guard: money and currency are a fact Layover answers itself, not a web search."""
     got = await classify("What currency do they use in Portugal?", [], models=models)
     assert got.result.intent == "destination_facts"
-    assert got.places == ()
+    assert [ask.name for ask in got.places] == ["Portugal"]
     assert got.topic is None
 
 
@@ -315,3 +316,39 @@ async def test_a_beach_holiday_with_the_kids_is_still_a_trip_plan(models: AgentM
     assert got.result.intent == "plan_trip"
     assert got.places == ()
     assert got.topic is None
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_trip_request_lists_the_destination_and_not_the_departure(
+    models: AgentModels,
+) -> None:
+    """Step 3, spec 6a.5: the departure is never a place."""
+    got = await classify("A holiday in Lisbon in May from Manchester", [], models=models)
+    assert got.result.intent == "plan_trip"
+    assert [ask.name for ask in got.places] == ["Lisbon"]
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_day_plan_request_lists_its_place(models: AgentModels) -> None:
+    """Step 3, spec 6a.1: an itinerary request can bring the offer."""
+    got = await classify("Four days in Rome, please", [], models=models)
+    assert got.result.intent == "itinerary"
+    assert [ask.name for ask in got.places] == ["Rome"]
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_an_airport_answer_is_not_a_place(models: AgentModels) -> None:
+    """Step 3, spec 6a.5: a place name answering the airport question is where they leave from."""
+    history = [
+        TurnSummary("traveller", "I'd like a beach holiday in June"),
+        TurnSummary("layover", QUESTIONS["origin"]),
+    ]
+    got = await classify("Manchester", history, models=models)
+    assert got.result.intent == "plan_trip"
+    assert got.places == ()

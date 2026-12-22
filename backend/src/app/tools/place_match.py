@@ -152,11 +152,21 @@ class TooManyPlaces:
 
 
 @dataclass(frozen=True)
+class WhichTown:
+    names: tuple[str, ...]  # countries or regions, none of which can be a trip's place
+
+
+@dataclass(frozen=True)
+class MorePlaces:
+    """More places than one question holds, though no single name has too many."""
+
+
+@dataclass(frozen=True)
 class NoPlace:
     reason: Literal["none", "unknown"]
 
 
-Matched = OnePlace | SeveralPlaces | TooManyPlaces | NoPlace
+Matched = OnePlace | SeveralPlaces | TooManyPlaces | WhichTown | MorePlaces | NoPlace
 
 
 @dataclass(frozen=True)
@@ -272,24 +282,29 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
     return matches
 
 
+def _offerable(found: Sequence[Place]) -> list[Place]:
+    """Only a town or an island can be offered, so others give way when there is one."""
+    return [place for place in found if _choosable(place)] or list(found)
+
+
 def match(asks: Sequence[PlaceAsk]) -> Matched:
     """The place or places the traveller named. Two named places give `SeveralPlaces`."""
     named = [ask for ask in asks if fold(ask.name)]
     if not named:
         return NoPlace(reason="none")
-    found: dict[str, Place] = {}
-    for ask in named:
-        for place in _candidates(ask):
-            found[place.id] = place
-    # Only a town or an island can be offered, so others give way when there is one.
-    pool = [place for place in found.values() if _choosable(place)] or list(found.values())
+    each = [(fold(ask.name), _candidates(ask)) for ask in named]
+    pool = _offerable(list({place.id: place for _, found in each for place in found}.values()))
     if not pool:
         return NoPlace(reason="unknown")
     if len(pool) == 1:
         return OnePlace(pool[0])
-    if len(pool) > MAX_PLACES or not _choosable(pool[0]):
-        first = fold(named[0].name)
-        return TooManyPlaces(
-            name=next((p.name for p in pool if fold(p.name) == first), pool[0].name)
-        )
+    for name, found in each:
+        matches = _offerable(found)
+        if len(matches) > MAX_PLACES:
+            own = next((p.name for p in matches if fold(p.name) == name), matches[0].name)
+            return TooManyPlaces(name=own)
+    if len(pool) > MAX_PLACES:
+        return MorePlaces()
+    if not _choosable(pool[0]):
+        return WhichTown(tuple(dict.fromkeys(place.name for place in pool)))
     return SeveralPlaces(tuple(sorted(pool, key=lambda p: (p.country, p.name, p.id))))

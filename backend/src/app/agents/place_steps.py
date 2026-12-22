@@ -37,11 +37,13 @@ from app.tools.airports import Choose, Found, NoMatch, NotUK, find_departure
 from app.tools.folding import fold
 from app.tools.place_match import (
     Matched,
+    MorePlaces,
     NoPlace,
     OnePlace,
     PlaceAsk,
     SeveralPlaces,
     TooManyPlaces,
+    WhichTown,
     about_place,
     match,
     trip_place,
@@ -61,6 +63,7 @@ CARRY_ON_TEXT = "Carrying on without a place."
 CARRY_ON = "carry on without a place"
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
 UNKNOWN_TEXT = "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+MORE_PLACES_TEXT = "Name one place at a time, or say “{out}”."
 TOO_MANY_TEXT = (
     "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
 )
@@ -85,7 +88,8 @@ class Reply:
 class PlaceAnswer:
     """A message code can read by itself as being about the place."""
 
-    kind: Literal["yes", "no", "name", "carry_on", "town"]
+    # "again": not a clear yes, so the offer for `place` is shown and nothing is written.
+    kind: Literal["yes", "no", "name", "again", "carry_on", "town"]
     place: TripPlace | None = None
     rest: str | None = None
     refused: tuple[TripPlace, ...] = ()  # "no": the places not wanted
@@ -113,15 +117,16 @@ def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | Non
     return None if isinstance(found, NoPlace) else PlaceAnswer("town", town=found)
 
 
-def destinations(asks: Sequence[PlaceAsk], text: str, state: BriefState) -> list[PlaceAsk]:
+def destinations(asks: Sequence[PlaceAsk], text: str, asked_airport: bool) -> list[PlaceAsk]:
     """The places asked about, without where the traveller leaves from: a UK airport's place
-    written after "from", or given alone when Layover asked for the airport."""
-    words = fold(text)
-    asked_origin = state.missing[:1] == ["origin"] and state.has_fields
+    written after "from", or any one in the answer to Layover's airport question unless the
+    words say they go there."""
+    words = f" {fold(text)} "
     kept = []
     for ask in asks:
         name = fold(ask.name)
-        leaves = f" from {name} " in f" {words} " or (asked_origin and words == name)
+        goes_there = any(f" {verb} {name} " in words for verb in ("to", "visit", "visiting"))
+        leaves = f" from {name} " in words or (asked_airport and not goes_there)
         if leaves and not isinstance(find_departure(ask.name), NoMatch | NotUK):
             continue
         kept.append(ask)
@@ -184,6 +189,11 @@ def _ask(template: str, places: PlaceState, name: str = "") -> _Question:
     return _Question(text=template.format(name=name, out=out), ask_town=True)
 
 
+def _either(names: Sequence[str]) -> str:
+    """ "Spain", "Spain or Portugal", "Spain, Portugal or France"."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
+
+
 def _question_for(found: Matched, places: PlaceState, intent: Intent) -> _Question | None:
     current = places.current
     # A trip that has its place is not asked for a town by a question about somewhere else.
@@ -203,6 +213,12 @@ def _question_for(found: Matched, places: PlaceState, intent: Intent) -> _Questi
             if not any(should_offer(p, current, places.declined, intent) for p in asked):
                 return None
             return _Question([which_place(asked, sets_place=intent in PLANNING)])
+        case WhichTown(names=names):
+            if just_asking or (current and current.country in names):
+                return None
+            return _ask(WHICH_TOWN_TEXT, places, _either(names))
+        case MorePlaces():
+            return None if just_asking else _ask(MORE_PLACES_TEXT, places)
         case TooManyPlaces(name=name):
             return None if just_asking else _ask(TOO_MANY_TEXT, places, name)
         case NoPlace(reason="unknown"):
@@ -280,7 +296,7 @@ async def answer_reply(
     current = places.current
     if answer.kind == "carry_on":
         lead = STAYS_TEXT.format(name=current.name) if current else CARRY_ON_TEXT
-        return brief_reply(brief, _departure_said(places.asked_about), current, today, lead=lead)
+        return brief_reply(brief, _departure(brief, places), current, today, lead=lead)
     if answer.kind == "town" and answer.town is not None:
         found = answer.town
         place = trip_place(found.place) if isinstance(found, OnePlace) else None
@@ -293,17 +309,14 @@ async def answer_reply(
             return brief_reply(brief, Extracted(), current, today)
         return with_brief(question, brief, Extracted(), today, places)
     if answer.kind == "no":
-        reply = brief_reply(
-            brief,
-            _departure_said(places.asked_about) if _needs_origin(brief) else Extracted(),
-            current,
-            today,
-            lead=_not_wanted(places, answer.refused),
-        )
+        lead = _not_wanted(places, answer.refused)
+        reply = brief_reply(brief, _departure(brief, places), current, today, lead=lead)
         return replace(reply, declined=tuple(place.id for place in answer.refused))
     place = answer.place
     if place is None:
         raise ValueError(f"an answer of kind {answer.kind} names no place")
+    if answer.kind == "again":
+        return with_answer(Reply(""), _Question([offer_for(place, current)]), brief)
     if answer.kind == "name":
         # A pick after a side question only names the place: the offer follows the answer.
         if not should_offer(place, current, places.declined, "destination_facts"):
@@ -312,8 +325,11 @@ async def answer_reply(
     return await _yes(answer, place, brief, places, today, extract)
 
 
-def _needs_origin(brief: BriefState) -> bool:
-    return brief.origin is None and not brief.pending_choices
+def _departure(brief: BriefState, places: PlaceState) -> Extracted:
+    """The departure from the planning message, only while the brief has none."""
+    if brief.origin is not None or brief.pending_choices:
+        return Extracted()
+    return _departure_said(places.planned_in)
 
 
 async def _yes(
@@ -329,8 +345,8 @@ async def _yes(
     if answer.rest:
         asked = places.offer.question if places.offer else None
         extracted = await extract(answer.rest, brief, asked)
-    if extracted.origin is None and _needs_origin(brief):
-        extracted = replace(extracted, origin=_departure_said(places.asked_about).origin)
+    if extracted.origin is None:
+        extracted = replace(extracted, origin=_departure(brief, places).origin)
     if current is not None and current.id == place.id:
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)

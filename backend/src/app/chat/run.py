@@ -202,8 +202,9 @@ async def run_chat(
             if saved is not None:
                 # The replayed reply is the one kept earlier: it carries its original position.
                 yield ReplySaved(name="reply_saved", value=ReplySavedValue(message_seq=saved.seq))
-                if stored is not None and stored.place is not None:
-                    yield TripUpdate(name="trip_update", value=trip_state(stored, _today()))
+                now = trip_state(stored, _today())
+                if now.place or now.name or now.month_key:
+                    yield TripUpdate(name="trip_update", value=now)
                 for event in reply_events(
                     f"{run_id}-reply", saved.text, read_widgets(saved.widgets)
                 ):

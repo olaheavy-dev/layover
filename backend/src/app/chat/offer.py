@@ -16,13 +16,15 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from app.brief.travel_time import TravelTime, month_key, travel_time
+from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
 from app.contract.chat import TripUpdateValue
 from app.contract.intent import Intent
 from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import NOT_YET, ChoiceOption, Choices
+from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.place_offer import PlaceOffer
+from app.tools.airports import Choose, Found, find_departure
 from app.tools.folding import fold
 from app.tools.place_match import list_label
 from app.trips.store import StoredMessage, StoredTrip
@@ -50,8 +52,31 @@ PLANNING: frozenset[Intent] = frozenset({"plan_trip", "itinerary"})
 # The brief's yes forms, without "confirm": that is the summary's button, never a yes to a place.
 _YES = ("yes please", "yes", "that's right", "that is right", "correct")
 _NO = ("no", "no thanks", "no thank you", "not yet")
-# After "yes", words like these are not a plain yes to this offer: the classifier reads them.
-_NOT_THIS = re.compile(r"(use|change to) |(but )?not\b|.*\binstead\b", re.IGNORECASE)
+
+# What may follow "yes" and still be a clear yes: polite words, a month or dates, nights, people,
+# a budget, and "from" a UK airport or its city. Anything else is not understood, so it is not a
+# yes (the owner: a clear yes).
+_MONTH = "(?:" + "|".join(sorted(MONTHS, key=len, reverse=True)) + ")"
+_DAY = r"(?:the )?\d{1,2}(?:st|nd|rd|th)?"
+_PART = r"(?:(?:early|mid|late)[ -]?)?"
+_SINGLE = rf"(?:{_DAY} (?:of )?{_PART}{_MONTH}|{_PART}{_MONTH}(?: {_DAY})?)(?: 20\d\d)?"
+_TO = r" ?(?:to|until|and|-) ?"
+_NUM = r"(?:\d{1,2}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)"
+_DETAILS = (
+    r"(?:(?:in|on|from|around|about|during|for|next|this|between|sometime) )*"
+    rf"(?:{_DAY}{_TO})?{_SINGLE}(?:{_TO}(?:{_SINGLE}|{_DAY}))?",
+    rf"(?:for )?{_NUM} (?:nights?|weeks?)|(?:for )?a (?:weekend|fortnight)",
+    rf"(?:for )?(?:the )?(?:{_NUM} )?(?:adults?|children|child|kids?|people|of us)",
+    rf"for {_NUM}|just me",
+    r"(?:(?:with )?(?:a |our )?(?:total )?budget (?:is |of )?)?(?:about |around |under |up to )?"
+    r"(?:£ ?\d[\d,]*k?|\d[\d,]* pounds)(?: (?:in total|total|budget|for (?:both|all|us)))?",
+)
+_DETAIL = re.compile(rf"(?:{'|'.join(_DETAILS)})(?![\w'])")
+_POLITE = re.compile(
+    r"(?:please|thanks|thank you|that's great|that is great|great|perfect|lovely|sounds good"
+    r"|okay|ok|sure|and|but|also|we are|we're)(?![\w'])"
+)
+_FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 _WORD = re.compile(r"[\w'\u2019]+")
 
 
@@ -138,8 +163,10 @@ class PlaceState:
     choices: Choices | None = None  # an open "which place?"
     asked_town: bool = False  # Layover's last reply asked for a town
     offered: tuple[TripPlace, ...] = ()
-    # The traveller's message that the open offer, "which place?" or "which town?" answered.
+    # The traveller's message that the open offer, "which place?" or "which town?" answered,
+    # and the same message when it was about planning (only then is a departure read from it).
     asked_about: str | None = None
+    planned_in: str | None = None
 
     @classmethod
     def from_stored(
@@ -151,6 +178,9 @@ class PlaceState:
     ) -> PlaceState:
         offer = pending_offer(messages)
         choices = pending_places(messages)
+        asked_about, planning = (
+            _asked_about(messages) if offer or choices or asked_town else (None, False)
+        )
         return cls(
             current=current,
             declined=declined,
@@ -158,22 +188,32 @@ class PlaceState:
             choices=choices,
             asked_town=asked_town,
             offered=offered_places(messages),
-            asked_about=_asked_about(messages) if offer or choices or asked_town else None,
+            asked_about=asked_about,
+            planned_in=asked_about if planning else None,
         )
 
 
-def _asked_about(messages: Sequence[StoredMessage]) -> str | None:
-    """The traveller's message the latest reply answered; where that message only picked a
-    place from "which place?", the question before it."""
+def _asked_about(messages: Sequence[StoredMessage]) -> tuple[str | None, bool]:
+    """The traveller's message the latest reply answered, and whether it was about planning.
+    Where it only picked from "which place?", or the same offer was shown again, this is the
+    question that first brought it. A reply to a question holds a `not_known` card; a reply to a
+    planning message never does."""
     replies = [i for i, m in enumerate(messages) if m.role == "layover"]
     if not replies:
-        return None
-    end = replies[-1]
-    if len(replies) > 1:
-        before = messages[: replies[-2] + 1]
-        if pending_places(before) is not None:
-            end = replies[-2]
-    return next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
+        return None, False
+    first = len(replies) - 1
+    offer = pending_offer(messages)
+    while first > 0:
+        before = messages[: replies[first - 1] + 1]
+        earlier = pending_offer(before)
+        same = offer is not None and earlier is not None and earlier.place == offer.place
+        if not same and pending_places(before) is None:
+            break
+        first -= 1
+    end = replies[first]
+    text = next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
+    planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
+    return text, planning
 
 
 def which_place(places: Sequence[TripPlace], sets_place: bool) -> Choices:
@@ -214,9 +254,48 @@ def pick_place(text: str, choices: Choices) -> ChoiceOption | None:
     return None
 
 
+def _understood(rest: str) -> bool | None:
+    """Whether what follows a "yes" is all safe: None when it is not, else whether it says
+    anything for the brief (polite words alone say nothing)."""
+    words = " ".join(re.sub(r"[,.!;:\u2013\u2014]", " ", rest.casefold()).split())
+    words = words.replace("\u2019", "'")
+    if words.endswith("but"):
+        return None
+    at, detail = 0, False
+    while at < len(words):
+        if words[at] == " ":
+            at += 1
+        elif found := _DETAIL.match(words, at):
+            at, detail = found.end(), True
+        elif found := _POLITE.match(words, at):
+            at = found.end()
+        elif (end := _departure_end(words, at)) is not None:
+            at, detail = end, True
+        else:
+            return None
+    return detail
+
+
+def _departure_end(words: str, at: int) -> int | None:
+    """Where "from <UK airport or its city>" starting at `at` ends; None when it isn't one."""
+    start = _FROM.match(words, at)
+    if start is None:
+        return None
+    named = words[start.end() :].split()[:3]
+    for length in range(len(named), 0, -1):
+        phrase = " ".join(named[:length])
+        if isinstance(find_departure(phrase), Found | Choose):
+            return start.end() + len(phrase)
+    return None
+
+
+def leads_with_yes(text: str) -> bool:
+    return _said(text).split(" ")[0] == "yes"
+
+
 def read_answer(text: str, offer: PlaceOffer) -> Answer | None:
-    """Yes, no, or None when the message does not answer the offer. "Yes" followed by more words
-    is a yes, and the words go to the brief."""
+    """Yes, no, or None when the message does not clearly answer the offer. "Yes" followed by
+    more words is a yes only when all of them are understood; they then go to the brief."""
     words = [(m.group().casefold().replace("\u2019", "'"), m.end()) for m in _WORD.finditer(text)]
     said = " ".join(word for word, _ in words)
     if said in _NO or said == _said(offer.no_label or ""):
@@ -228,9 +307,10 @@ def read_answer(text: str, offer: PlaceOffer) -> Answer | None:
         # Only "yes" may be followed by more words.
         if yes.startswith("yes") and said.startswith(f"{yes} "):
             rest = text[words[count - 1][1] :].lstrip(" ,.!:;-\u2013\u2014").strip()
-            if _NOT_THIS.match(rest):
+            says_something = _understood(rest)
+            if says_something is None:
                 return None
-            return Answer("yes", rest or None)
+            return Answer("yes", rest if says_something else None)
     return None
 
 
@@ -238,13 +318,24 @@ def _said(text: str) -> str:
     return " ".join(m.group().casefold().replace("\u2019", "'") for m in _WORD.finditer(text))
 
 
-def named_place(text: str, places: Sequence[TripPlace]) -> TripPlace | None:
-    """ "use Lisbon" or "change to Porto", naming exactly one place Layover has offered."""
-    found = re.fullmatch(r"(?:yes )?(?:use|change to) (.+)", fold(text))
+@dataclass(frozen=True)
+class Named:
+    """ "use Lisbon" or "change to Porto" typed, naming a place Layover has offered."""
+
+    place: TripPlace
+    said_yes: bool  # "Yes, use Lisbon": the label of an offer's button
+    use: bool  # "use", not "change to"
+
+
+def named_place(text: str, places: Sequence[TripPlace]) -> Named | None:
+    """The one offered place a message names that way, or None."""
+    found = re.fullmatch(r"(yes )?(use|change to) (.+)", fold(text))
     if found is None:
         return None
-    named = [place for place in places if fold(place.name) == found[1]]
-    return named[0] if len(named) == 1 else None
+    named = [place for place in places if fold(place.name) == found[3]]
+    if len(named) != 1:
+        return None
+    return Named(named[0], found[1] is not None, found[2] == "use")
 
 
 def month_text(when: TravelTime) -> str:

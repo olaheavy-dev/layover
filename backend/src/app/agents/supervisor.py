@@ -59,7 +59,14 @@ from app.agents.place_steps import (
     with_brief,
 )
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
-from app.chat.offer import PLANNING, PlaceState, named_place, pick_place, read_answer
+from app.chat.offer import (
+    PLANNING,
+    PlaceState,
+    leads_with_yes,
+    named_place,
+    pick_place,
+    read_answer,
+)
 from app.contract.intent import Departure, Intent
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
@@ -190,6 +197,12 @@ STEP_NAMES: dict[str, str] = {
 }
 
 
+def _asked_airport(turn: Turn) -> bool:
+    """Whether Layover's last reply asked which airport the traveller leaves from."""
+    last = next((t.text for t in reversed(turn.history) if t.role == "layover"), "")
+    return bool(turn.brief.pending_choices) or brief_agent.QUESTIONS["origin"] in last
+
+
 def not_known(intent: Intent) -> Reply:
     text, missing, reason = NOT_YET[intent]
     widget = NotKnown(
@@ -253,7 +266,15 @@ class Supervisor:
                 return PlaceAnswer("yes" if places.choices.sets_place else "name", option.place)
         named = named_place(turn.text, places.offered)
         if named is not None:
-            return PlaceAnswer("yes", named)
+            current = places.current
+            if current is not None and current.id == named.place.id:
+                return PlaceAnswer("yes", named.place)  # "already about", nothing written
+            # Only "use <place>", on a trip with no place, sets it without a new offer.
+            direct = named.use and not named.said_yes and current is None
+            return PlaceAnswer("yes" if direct else "again", named.place)
+        open_place = places.offer.place if places.offer is not None else None
+        if open_place is not None and leads_with_yes(turn.text):
+            return PlaceAnswer("again", open_place)
         if places.asked_town:
             return town_answer(turn.text, places, turn.today)
         return None
@@ -282,7 +303,7 @@ class Supervisor:
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
-        asks = destinations(routed.places, turn.text, turn.brief)
+        asks = destinations(routed.places, turn.text, _asked_airport(turn))
         # A bare name after "which town?" is that town, never a departure airport.
         a_town = turn.places.asked_town and any(fold(a.name) == fold(turn.text) for a in asks)
         if routed.picked is not None:
@@ -349,7 +370,7 @@ class Supervisor:
         reply = not_known(intent)
         if intent != "destination_facts" and intent not in PLANNING:
             return reply
-        asks = destinations(routed.places, turn.text, turn.brief)
+        asks = destinations(routed.places, turn.text, _asked_airport(turn))
         question = question_about(asks, turn.places, intent)
         return reply if question is None else with_answer(reply, question, turn.brief)
 

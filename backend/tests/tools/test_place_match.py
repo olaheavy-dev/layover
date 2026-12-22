@@ -11,11 +11,13 @@ import pytest
 from app.contract.place import TripPlace
 from app.tools import place_match
 from app.tools.place_match import (
+    MorePlaces,
     NoPlace,
     OnePlace,
     PlaceAsk,
     SeveralPlaces,
     TooManyPlaces,
+    WhichTown,
     about_place,
     match,
     trip_place,
@@ -153,3 +155,17 @@ def test_an_island_the_list_gives_no_position_takes_the_island_lists() -> None:
     place = chosen("Kos")
     assert place.position is not None
     assert (place.position.lat, place.position.lon) == (36.8153, 27.1103)
+
+
+def test_several_countries_ask_which_town_and_are_not_one_name() -> None:
+    found = match([PlaceAsk(name="Spain"), PlaceAsk(name="Portugal")])
+    assert found == WhichTown(("Spain", "Portugal"))
+
+
+def test_more_places_than_one_question_holds_asks_for_one() -> None:
+    names = ("Lisbon", "Barcelona", "Rome", "Paris")
+    assert match([PlaceAsk(name=n) for n in names]) == MorePlaces()
+
+
+def test_one_name_with_eight_matches_is_still_said_by_name() -> None:
+    assert match([PlaceAsk(name="Porto"), PlaceAsk(name="Victoria")]) == TooManyPlaces("Victoria")

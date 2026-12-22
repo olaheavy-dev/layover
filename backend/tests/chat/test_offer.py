@@ -9,6 +9,7 @@ import pytest
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
     Answer,
+    Named,
     named_place,
     offer_for,
     pending_offer,
@@ -103,6 +104,26 @@ def test_should_offer(
         ("yes, use Porto", None),
         ("yes, Porto instead", None),
         ("What's the weather like?", None),
+        # A yes counts only when all the rest is understood (the owner: a clear yes).
+        ("yes please thanks, that's great", Answer("yes")),
+        ("Yes, from 12 to 17 May", Answer("yes", "from 12 to 17 May")),
+        ("Yes, mid June 2027", Answer("yes", "mid June 2027")),
+        ("yes, flying from Manchester", Answer("yes", "flying from Manchester")),
+        (
+            "Yes, four nights for two adults and two children",
+            Answer("yes", "four nights for two adults and two children"),
+        ),
+        ("Yes, about £800 in total", Answer("yes", "about £800 in total")),
+        ("Yes, keep Lisbon", None),
+        ("Yes, but I'd rather go to Porto", None),
+        ("yes, actually no", None),
+        ("Yes, Porto", None),
+        ("yes or no?", None),
+        ("yes, no change", None),
+        ("yes, never mind", None),
+        ("yes, but let me think about it first", None),
+        ("yes, from Porto", None),
+        ("yes, may I ask something", None),
         ("use Porto", None),
         # The brief summary's button: never a yes to a place.
         ("Confirm", None),
@@ -183,18 +204,22 @@ def test_pick_place(text: str, label: str | None) -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "found"),
+    ("text", "said_yes", "verb"),
     [
-        ("use Lisbon", True),
-        ("Yes, use Lisbon.", True),
-        ("change to Lisbon", True),
-        ("use Porto", False),
-        ("use the tram", False),
-        ("Lisbon", False),
+        ("use Lisbon", False, "use"),
+        ("Yes, use Lisbon.", True, "use"),
+        ("change to Lisbon", False, "change to"),
+        ("Yes, change to Lisbon", True, "change to"),
+        ("use Porto", None, None),
+        ("use the tram", None, None),
+        ("Lisbon", None, None),
     ],
 )
-def test_use_names_a_place_layover_has_offered(text: str, found: bool) -> None:
-    assert named_place(text, [LISBON]) == (LISBON if found else None)
+def test_use_names_a_place_layover_has_offered(
+    text: str, said_yes: bool | None, verb: str | None
+) -> None:
+    expected = None if verb is None else Named(LISBON, bool(said_yes), verb == "use")
+    assert named_place(text, [LISBON]) == expected
 
 
 def test_trip_name_is_the_place_then_the_month() -> None:
