@@ -43,6 +43,10 @@ export const metadata: Metadata = { title: "Privacy" };
 //    osm_sights, fsa_ratings, wikivoyage_see), data-sources.md rows for each. Each answer is kept 24 hours
 //    in `source_cache` (backend/src/app/explore/cache.py). The search text is matched against the
 //    place list in the backend (backend/src/app/explore/places.py) and goes to no outside service.
+// 12. A place's facts: the outside calls carry a position, dates, a currency code or a page title only
+//    (build step 3 plan, "Global Constraints"; backend/src/app/sources/); daylight, time difference
+//    and holidays are offline libraries (astral, timezonefinder, holidays). The place and its facts
+//    are saved with the trip: backend/src/app/trips/models.py (trips.place, trip_facts).
 // 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
 const LINK = "text-text-link underline";
 
@@ -74,8 +78,8 @@ export default function Privacy() {
           <p>Layover has no accounts and no sign-in. It does not set cookies.</p>
           <p>
             Each trip is saved under its own link: your messages, Layover&apos;s answers, a summary
-            of what you asked for and any cards you add to the trip. Anyone who has the link can
-            open the trip.
+            of what you asked for, the place you choose and the facts shown about it, and any cards
+            you add to the trip. Anyone who has the link can open the trip.
           </p>
           <p>Layover has not decided yet how long a saved trip is kept.</p>
         </Part>
@@ -111,6 +115,14 @@ export default function Privacy() {
             example &ldquo;Lisbon, Portugal mobile data and eSIMs for visitors&rdquo;, never your
             words. The place is the one you ask about, which may be your home or departure city.
             Tavily keeps the searches it receives.
+          </p>
+          <p id="facts">
+            <strong>Place facts.</strong> When your trip has a place, Layover&apos;s own servers
+            fetch facts about it: the introduction from Wikivoyage or Wikipedia, weather and sea
+            averages from Open-Meteo, and the exchange rate from Frankfurter. These services receive
+            only the place&apos;s map position, dates, a currency code or the title of its page,
+            never your words or your trip. Daylight, the time difference and public holidays are
+            worked out on Layover&apos;s own servers.
           </p>
           <p>
             <strong>Maps.</strong> The maps come from OpenFreeMap. When a map shows, your browser

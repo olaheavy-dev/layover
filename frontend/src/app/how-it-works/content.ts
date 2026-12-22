@@ -53,7 +53,8 @@ export const SOURCES = [
   {
     name: "Frankfurter",
     href: "https://frankfurter.dev/",
-    gives: "European Central Bank exchange rates.",
+    gives:
+      "European Central Bank exchange rates, or an average of several providers, labelled as not official.",
     terms: "Free, no key. Daily reference rates.",
   },
   {
@@ -72,9 +73,23 @@ export const SOURCES = [
   {
     name: "sunrise-sunset.org",
     href: "https://sunrise-sunset.org/api",
-    gives: "Sunrise, sunset, twilight and golden hour for any date and place, in local time.",
+    gives:
+      "Sunrise and sunset in the sample trip. A trip you plan works them out with astral instead.",
     terms:
       "No sign-up or key. Layover shows a visible link to sunrise-sunset.org where the data is shown.",
+  },
+  {
+    name: "astral",
+    href: "https://astral.readthedocs.io/",
+    gives: "Sunrise and sunset for any date and place, calculated on Layover's own server.",
+    terms: "Offline library, Apache-2.0 licence. No call is made.",
+  },
+  {
+    name: "timezonefinder",
+    href: "https://timezonefinder.readthedocs.io/",
+    gives: "The time zone at a place, so Layover can work out the time difference and daylight.",
+    terms:
+      "Offline library, MIT licence. Its zone map is ODbL: © OpenStreetMap contributors. No call is made.",
   },
   {
     name: "IANA time zone database",

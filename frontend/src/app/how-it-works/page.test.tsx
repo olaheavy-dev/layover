@@ -114,6 +114,16 @@ describe("/how-it-works", () => {
     expect(screen.getByText(`${SOURCES.length} licensed sources`)).toBeInTheDocument();
   });
 
+  it("lists the libraries that calculate a place's facts, with the zone map's credit", async () => {
+    const { container } = await open();
+    const drawer = container.querySelector("details")!;
+    for (const name of ["astral", "timezonefinder"]) {
+      expect(within(drawer).getByRole("heading", { level: 3, name })).toBeInTheDocument();
+    }
+    // The ODbL asks for this credit on this page (docs/references/data-sources.md, timezonefinder).
+    expect(drawer.textContent).toContain("© OpenStreetMap contributors");
+  });
+
   it("labels every sample figure Sample trip", async () => {
     // The ledger and the comparison strip each sit in a card with the shipped label as its corner
     // badge (owner's answer C1).
