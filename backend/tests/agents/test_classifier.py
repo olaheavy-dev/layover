@@ -118,9 +118,10 @@ def test_the_conversation_keeps_only_the_last_turns() -> None:
     assert text.endswith("Latest message from the traveller: now")
 
 
-def test_search_fields_are_dropped_for_other_intents() -> None:
+@pytest.mark.parametrize("intent", ["fares_and_transport", "not_travel"])
+def test_search_fields_are_dropped_for_other_intents(intent: Intent) -> None:
     reply = ClassifierReply(
-        intent="plan_trip",
+        intent=intent,
         confident=True,
         clarifying_question=None,
         search_places=[PlaceAsk(name="Porto", country="Portugal")],
@@ -129,6 +130,21 @@ def test_search_fields_are_dropped_for_other_intents() -> None:
     classified = to_classified(reply)
     assert classified == Classified(to_result(reply))
     assert classified.places == ()
+    assert classified.topic is None
+
+
+@pytest.mark.parametrize("intent", ["plan_trip", "itinerary", "destination_facts"])
+def test_places_are_kept_for_the_trips_place_and_the_topic_is_not(intent: Intent) -> None:
+    """Spec 6a.1: these messages can bring the offer. Only a web search has a topic."""
+    reply = ClassifierReply(
+        intent=intent,
+        confident=True,
+        clarifying_question=None,
+        search_places=[PlaceAsk(name="Porto", country="Portugal")],
+        search_topic="taxis",
+    )
+    classified = to_classified(reply)
+    assert classified.places == (PlaceAsk(name="Porto", country="Portugal"),)
     assert classified.topic is None
 
 

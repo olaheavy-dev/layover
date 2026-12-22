@@ -7,9 +7,16 @@ A MAF graph workflow (`app.llm.maf.graph.RoutingGraph`, MAF's `WorkflowBuilder` 
              ├─▶ decline    (not_travel: a polite no, and no web search, INTENT-02 and INTENT-04)
              ├─▶ not_yet    (destination_facts, itinerary, fares_and_transport: `not_known`)
              └─▶ clarify    (not confident: one question, and no tool runs, INTENT-06)
+    (no model)   place      (an answer about the trip's place: yes, no, a pick, or a town)
 
-Two answers skip the classifier, because tested code can read them exactly: a typed or tapped pick
-from a "which one?" question (BRIEF-04), and "Confirm" when the brief's summary is waiting.
+A trip's place (build step 3, spec 6a): a message about planning or about a place that names one
+brings the offer "Plan this trip around ...?" (app/agents/place_steps.py and app/chat/offer.py).
+The place is saved only after the traveller's yes, which code reads.
+
+Some answers skip the classifier, because tested code can read them exactly, checked in this
+order: an answer to a waiting offer, a pick from "which place?", "use <place>" for a place offered
+before, a reply to "which town?", a typed or tapped pick from a "which airport?" question
+(BRIEF-04), and "Confirm" when the brief's summary is waiting.
 
 The model calls are behind `Team` (the classifier and the brief agent's reading of a message), and
 so is the web search, so tests can run the graph with no model and no Tavily call.
@@ -31,6 +38,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -38,20 +46,49 @@ from mcp.server.mcpserver import MCPServer
 from app.agents import brief as brief_agent
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
-from app.brief.state import BriefState, Extracted, is_confirmation, match_choice, next_step
+from app.agents.place_steps import (
+    ExtractFn,
+    PlaceAnswer,
+    Reply,
+    answer_reply,
+    brief_reply,
+    destinations,
+    question_about,
+    town_answer,
+    with_answer,
+    with_brief,
+)
+from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
+from app.chat.offer import PLANNING, PlaceState, named_place, pick_place, read_answer
 from app.contract.intent import Departure, Intent
-from app.contract.widgets import Widget
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
 from app.llm.maf.graph import GraphEvent, RoutingGraph, Step
 from app.tools.airports import Found
+from app.tools.folding import fold
 from app.tools.query_check import SearchRefused, bind_trip
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
 
-Route = Literal["brief", "search", "decline", "not_yet", "clarify"]
+__all__ = [  # `Reply` is made by the place steps too, and read from here
+    "CANT_HELP_TEXT",
+    "DECLINE_TEXT",
+    "NOT_YET",
+    "ONE_PLACE_TEXT",
+    "STEP_NAMES",
+    "WEB_TEXT",
+    "WHICH_COUNTRY_TEXT",
+    "Reply",
+    "Route",
+    "Supervisor",
+    "Team",
+    "Turn",
+    "WebSearchFailed",
+    "not_known",
+]
+
+Route = Literal["brief", "search", "decline", "not_yet", "clarify", "place"]
 
 ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[Classified]]
-ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
 SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 
 
@@ -91,6 +128,9 @@ class Turn:
     routed: Callable[[Route], Awaitable[None]] | None = None
     # The trip this message belongs to, set by the server: the web search checks against it.
     trip_id: str | None = None
+    # What the trip holds about its place, and today (the month of "May" depends on it).
+    places: PlaceState = field(default_factory=PlaceState)
+    today: date = field(default_factory=lambda: datetime.now(UTC).date())
 
 
 @dataclass(frozen=True)
@@ -105,15 +145,7 @@ class Routed:
     # read. Never used as written: `build_query` checks both against Layover's lists.
     places: tuple[PlaceAsk, ...] = ()
     topic: str | None = None
-
-
-@dataclass(frozen=True)
-class Reply:
-    """Layover's answer: its words, its widgets, and the brief to keep (None: unchanged)."""
-
-    text: str
-    widgets: list[Widget] = field(default_factory=list)
-    brief: BriefState | None = None
+    answer: PlaceAnswer | None = None  # the "place" route only
 
 
 # Fixed wording (listed in the PR for the owner's copy review). The decline is the approved sample
@@ -154,6 +186,7 @@ STEP_NAMES: dict[str, str] = {
     "decline": "Says what Layover can do",
     "not_yet": "Says what Layover can't do yet",
     "clarify": "Asks what you meant",
+    "place": "Reads your answer about the place",
 }
 
 
@@ -186,6 +219,7 @@ class Supervisor:
                 "decline": Step("decline", self._decline),
                 "not_yet": Step("not_yet", self._not_yet),
                 "clarify": Step("clarify", self._clarify),
+                "place": Step("place", self._place),
             },
             route_of=lambda routed: routed.route,
             default="clarify",
@@ -201,7 +235,33 @@ class Supervisor:
             await turn.routed(routed.route)
         return routed
 
+    def _place_answer(self, turn: Turn) -> PlaceAnswer | None:
+        """A message about the trip's place that code can read, or None."""
+        places = turn.places
+        if places.offer is not None and places.offer.place is not None:
+            read = read_answer(turn.text, places.offer)
+            if read is not None and read.kind == "yes":
+                return PlaceAnswer("yes", places.offer.place, rest=read.rest)
+            if read is not None:
+                return PlaceAnswer("no", refused=(places.offer.place,))
+        if places.choices is not None:
+            option = pick_place(turn.text, places.choices)
+            if option is not None and option.place is None:
+                offered = tuple(o.place for o in places.choices.options or [] if o.place)
+                return PlaceAnswer("no", refused=offered)
+            if option is not None:
+                return PlaceAnswer("yes" if places.choices.sets_place else "name", option.place)
+        named = named_place(turn.text, places.offered)
+        if named is not None:
+            return PlaceAnswer("yes", named)
+        if places.asked_town:
+            return town_answer(turn.text, places, turn.today)
+        return None
+
     async def _route(self, turn: Turn) -> Routed:
+        answer = self._place_answer(turn)
+        if answer is not None:
+            return Routed(turn, "place", answer=answer)
         picked = match_choice(turn.text, turn.brief.pending_choices)
         if picked is not None:
             return Routed(turn, "brief", intent="plan_trip", picked=picked)
@@ -222,17 +282,38 @@ class Supervisor:
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
+        asks = destinations(routed.places, turn.text, turn.brief)
+        # A bare name after "which town?" is that town, never a departure airport.
+        a_town = turn.places.asked_town and any(fold(a.name) == fold(turn.text) for a in asks)
         if routed.picked is not None:
             extracted = Extracted(origin=Found(routed.picked))
         elif routed.confirm:
             extracted = Extracted(confirms=True)
+        elif a_town:
+            extracted = Extracted()
         else:
             asked = any(t.role == "layover" for t in turn.history)
-            extracted = await self._team.extract(
-                turn.text, turn.brief, brief_agent.last_question(turn.brief, asked)
-            )
-        reply = brief_agent.reply_for(next_step(turn.brief, extracted))
-        return Reply(reply.text, reply.widgets, reply.state)
+            last = brief_agent.last_question(turn.brief, asked)
+            if turn.places.offer is not None:
+                last = turn.places.offer.question
+            extracted = await self._team.extract(turn.text, turn.brief, last)
+        question = question_about(asks, turn.places, routed.intent or "plan_trip")
+        if question is not None:
+            return with_brief(question, turn.brief, extracted, turn.today, turn.places)
+        return brief_reply(turn.brief, extracted, turn.places.current, turn.today)
+
+    async def _place(self, routed: Routed) -> Reply:
+        turn = routed.turn
+        if routed.answer is None:
+            raise ValueError("the place step needs an answer about the place")
+        return await answer_reply(
+            routed.answer,
+            turn.brief,
+            turn.places,
+            turn.today,
+            self._team.extract,
+            not_known("destination_facts"),
+        )
 
     async def _search(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -263,7 +344,14 @@ class Supervisor:
         return Reply(DECLINE_TEXT)
 
     async def _not_yet(self, routed: Routed) -> Reply:
-        return not_known(routed.intent or "destination_facts")
+        turn = routed.turn
+        intent = routed.intent or "destination_facts"
+        reply = not_known(intent)
+        if intent != "destination_facts" and intent not in PLANNING:
+            return reply
+        asks = destinations(routed.places, turn.text, turn.brief)
+        question = question_about(asks, turn.places, intent)
+        return reply if question is None else with_answer(reply, question, turn.brief)
 
     async def _clarify(self, routed: Routed) -> Reply:
         # The classifier's contract (IntentResult) requires the question when it is unsure.

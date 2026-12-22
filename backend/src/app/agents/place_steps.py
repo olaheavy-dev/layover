@@ -1,0 +1,348 @@
+"""The supervisor's place steps (build step 3, spec 6a): what an answer about a place does, and
+what a message that names a place adds to Layover's reply. No model is called here, except to read
+what follows a "yes" for the brief.
+
+Layover asks one question at a time. An offer, a "which place?" or "which town?" takes the place
+of the brief's next question, and the brief's summary waits until it is asked for again, so a
+"yes" only ever answers the latest question.
+
+The wording is listed in the PR for the owner's copy review.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date
+from typing import Literal
+
+from app.agents import brief as brief_agent
+from app.brief.state import BriefState, Extracted, next_step
+from app.brief.travel_time import travel_time
+from app.chat.offer import (
+    PLANNING,
+    PlaceState,
+    month_text,
+    offer_for,
+    should_offer,
+    trip_name,
+    when_text,
+    which_place,
+)
+from app.contract.intent import Intent
+from app.contract.place import TripPlace
+from app.contract.widgets import Widget
+from app.tools.airports import Choose, Found, NoMatch, NotUK, find_departure
+from app.tools.folding import fold
+from app.tools.place_match import (
+    Matched,
+    NoPlace,
+    OnePlace,
+    PlaceAsk,
+    SeveralPlaces,
+    TooManyPlaces,
+    about_place,
+    match,
+    trip_place,
+)
+
+ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
+
+SET_TEXT = "Your trip is now about {name}."
+ALREADY_TEXT = "Your trip is already about {name}."
+MONTH_TEXT = "Layover is using {month}."
+KEPT_TEXT = "{name}'s cards are kept if you go back."
+NOT_YET_TEXT = "No problem. Say {use} at any time to plan the trip around it."
+NOT_YET_SAME_NAME_TEXT = "No problem. Ask to plan a trip to {name} whenever you like."
+STAYS_TEXT = "Your trip stays about {name}."
+CHANGE_LATER_TEXT = "Say {use} at any time to change it."
+CARRY_ON_TEXT = "Carrying on without a place."
+CARRY_ON = "carry on without a place"
+WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
+UNKNOWN_TEXT = "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+TOO_MANY_TEXT = (
+    "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
+)
+_CARRY_ON_WORDS = frozenset(
+    {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}
+)
+
+
+@dataclass(frozen=True)
+class Reply:
+    """Layover's answer: its words, its widgets, and what to keep (None or empty: unchanged)."""
+
+    text: str
+    widgets: list[Widget] = field(default_factory=list)
+    brief: BriefState | None = None
+    set_place: TripPlace | None = None
+    declined: tuple[str, ...] = ()
+    ask_town: bool = False  # the next message is read as a town first
+
+
+@dataclass(frozen=True)
+class PlaceAnswer:
+    """A message code can read by itself as being about the place."""
+
+    kind: Literal["yes", "no", "name", "carry_on", "town"]
+    place: TripPlace | None = None
+    rest: str | None = None
+    refused: tuple[TripPlace, ...] = ()  # "no": the places not wanted
+    town: Matched | None = None
+
+
+def _town_asks(text: str) -> list[PlaceAsk]:
+    """A reply to "which town?" as a name, with its country when written "Name, Country" or
+    "Name in Country"."""
+    parts = re.split(r",| in ", text.strip().rstrip(".!?"), maxsplit=1)
+    if any(len(part) > 100 for part in parts):
+        return []
+    return [PlaceAsk(name=parts[0], country=parts[1] if len(parts) > 1 else None)]
+
+
+def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | None:
+    """The reply to "which town?", when code can read it; None leaves it to the classifier."""
+    words = fold(text)
+    keep = f"keep {fold(places.current.name)}" if places.current else None
+    if words in _CARRY_ON_WORDS or words == keep:
+        return PlaceAnswer("carry_on")
+    if travel_time(text, today) is not None:
+        return None
+    found = match(_town_asks(text))
+    return None if isinstance(found, NoPlace) else PlaceAnswer("town", town=found)
+
+
+def destinations(asks: Sequence[PlaceAsk], text: str, state: BriefState) -> list[PlaceAsk]:
+    """The places asked about, without where the traveller leaves from: a UK airport's place
+    written after "from", or given alone when Layover asked for the airport."""
+    words = fold(text)
+    asked_origin = state.missing[:1] == ["origin"] and state.has_fields
+    kept = []
+    for ask in asks:
+        name = fold(ask.name)
+        leaves = f" from {name} " in f" {words} " or (asked_origin and words == name)
+        if leaves and not isinstance(find_departure(ask.name), NoMatch | NotUK):
+            continue
+        kept.append(ask)
+    return kept
+
+
+def _departure_said(text: str | None) -> Extracted:
+    """The departure written after "from" in the message that brought the question about the
+    place: a "which airport?" that the question took the place of is asked from it."""
+    for found in reversed(list(re.finditer(r"\bfrom\s+", text or "", re.IGNORECASE))):
+        words = re.findall(r"[^\s,.;!?]+", (text or "")[found.end() :])[:3]
+        for length in range(len(words), 0, -1):
+            departure = find_departure(" ".join(words[:length]))
+            # A problem ("UK airports only") was said when the message was first read.
+            if isinstance(departure, Found | Choose):
+                return Extracted(origin=departure)
+    return Extracted()
+
+
+def _behind_a_question(state: BriefState) -> BriefState:
+    """A summary Layover does not show now is not waiting for a "yes"."""
+    return replace(state, brief_state="editing") if state.brief_state == "waiting" else state
+
+
+def _named(state: BriefState, place: TripPlace | None, today: date) -> BriefState:
+    if place is None:
+        return state
+    return replace(state, trip_name=trip_name(place, travel_time(state.when, today)))
+
+
+def brief_reply(
+    state: BriefState,
+    extracted: Extracted,
+    place: TripPlace | None,
+    today: date,
+    *,
+    lead: str = "",
+) -> Reply:
+    """The brief's next step, after `lead` when an answer about the place comes first. A brief
+    already confirmed is not said again after an answer."""
+    step = next_step(state, extracted)
+    step = replace(step, state=_named(step.state, place, today))
+    made = brief_agent.reply_for(step, place.name if place else None)
+    if lead and step.action == "confirmed":
+        return Reply(lead, [], made.state)
+    return Reply(f"{lead} {made.text}".strip(), made.widgets, made.state)
+
+
+@dataclass(frozen=True)
+class _Question:
+    """What a message that names a place adds: a widget, or words that ask for a town."""
+
+    widgets: list[Widget] = field(default_factory=list)
+    text: str = ""
+    ask_town: bool = False
+
+
+def _ask(template: str, places: PlaceState, name: str = "") -> _Question:
+    out = f"keep {places.current.name}" if places.current else CARRY_ON
+    return _Question(text=template.format(name=name, out=out), ask_town=True)
+
+
+def _question_for(found: Matched, places: PlaceState, intent: Intent) -> _Question | None:
+    current = places.current
+    # A trip that has its place is not asked for a town by a question about somewhere else.
+    just_asking = current is not None and intent not in PLANNING
+    match found:
+        case OnePlace(place=listed):
+            place = trip_place(listed)
+            if place is None:
+                if just_asking or (current and current.country == listed.country):
+                    return None
+                return _ask(WHICH_TOWN_TEXT, places, listed.name)
+            if not should_offer(place, current, places.declined, intent):
+                return None
+            return _Question([offer_for(place, current)])
+        case SeveralPlaces(places=listed_places):
+            asked = [about_place(p) for p in listed_places]
+            if not any(should_offer(p, current, places.declined, intent) for p in asked):
+                return None
+            return _Question([which_place(asked, sets_place=intent in PLANNING)])
+        case TooManyPlaces(name=name):
+            return None if just_asking else _ask(TOO_MANY_TEXT, places, name)
+        case NoPlace(reason="unknown"):
+            return None if just_asking else _ask(UNKNOWN_TEXT, places)
+    return None
+
+
+def question_about(
+    asks: Sequence[PlaceAsk], places: PlaceState, intent: Intent
+) -> _Question | None:
+    """What the places named in a message add to the reply, or None for nothing."""
+    current = places.current
+    others = []
+    for ask in asks:
+        found = match([ask])
+        ids: list[str] = []
+        if isinstance(found, OnePlace):
+            ids = [found.place.id]
+        elif isinstance(found, SeveralPlaces):
+            ids = [p.id for p in found.places]
+        # A name that means the trip's own place asks nothing.
+        if current is None or current.id not in ids:
+            others.append(ask)
+    return _question_for(match(others), places, intent)
+
+
+def with_brief(
+    question: _Question, state: BriefState, extracted: Extracted, today: date, places: PlaceState
+) -> Reply:
+    """A planning message: what it said is kept, and the question about the place is asked
+    instead of the brief's next one."""
+    step = next_step(state, extracted)
+    kept = _named(_behind_a_question(step.state), places.current, today)
+    problem = brief_agent.PROBLEMS[step.problem] if step.problem else ""
+    return Reply(
+        f"{problem} {question.text}".strip(),
+        question.widgets,
+        kept,
+        ask_town=question.ask_town,
+    )
+
+
+def with_answer(reply: Reply, question: _Question, brief: BriefState) -> Reply:
+    """A question that is not about planning: answered first, then asked about the place."""
+    return replace(
+        reply,
+        text=f"{reply.text} {question.text}".strip(),
+        widgets=[*reply.widgets, *question.widgets],
+        brief=_behind_a_question(brief) if brief.brief_state == "waiting" else None,
+        ask_town=question.ask_town,
+    )
+
+
+def _not_wanted(places: PlaceState, refused: Sequence[TripPlace]) -> str:
+    names = list(dict.fromkeys(place.name for place in refused))
+    use = " or ".join(f"“use {name}”" for name in names)
+    same_name = len(refused) > 1 and len(names) == 1
+    if places.current:
+        stays = STAYS_TEXT.format(name=places.current.name)
+        return stays if same_name else f"{stays} {CHANGE_LATER_TEXT.format(use=use)}"
+    if same_name:
+        return NOT_YET_SAME_NAME_TEXT.format(name=names[0])
+    return NOT_YET_TEXT.format(use=use)
+
+
+async def answer_reply(
+    answer: PlaceAnswer,
+    brief: BriefState,
+    places: PlaceState,
+    today: date,
+    extract: ExtractFn,
+    not_known: Reply,
+) -> Reply:
+    """Layover's reply to an answer about the place."""
+    current = places.current
+    if answer.kind == "carry_on":
+        lead = STAYS_TEXT.format(name=current.name) if current else CARRY_ON_TEXT
+        return brief_reply(brief, _departure_said(places.asked_about), current, today, lead=lead)
+    if answer.kind == "town" and answer.town is not None:
+        found = answer.town
+        place = trip_place(found.place) if isinstance(found, OnePlace) else None
+        if place is not None and current is not None and place.id == current.id:
+            lead = ALREADY_TEXT.format(name=place.name)
+            return brief_reply(brief, Extracted(), current, today, lead=lead)
+        # A town the traveller names when asked is offered, whatever they said before.
+        question = _question_for(found, replace(places, declined=()), "plan_trip")
+        if question is None:  # the country of the trip's own place
+            return brief_reply(brief, Extracted(), current, today)
+        return with_brief(question, brief, Extracted(), today, places)
+    if answer.kind == "no":
+        reply = brief_reply(
+            brief,
+            _departure_said(places.asked_about) if _needs_origin(brief) else Extracted(),
+            current,
+            today,
+            lead=_not_wanted(places, answer.refused),
+        )
+        return replace(reply, declined=tuple(place.id for place in answer.refused))
+    place = answer.place
+    if place is None:
+        raise ValueError(f"an answer of kind {answer.kind} names no place")
+    if answer.kind == "name":
+        # A pick after a side question only names the place: the offer follows the answer.
+        if not should_offer(place, current, places.declined, "destination_facts"):
+            return not_known
+        return with_answer(not_known, _Question([offer_for(place, current)]), brief)
+    return await _yes(answer, place, brief, places, today, extract)
+
+
+def _needs_origin(brief: BriefState) -> bool:
+    return brief.origin is None and not brief.pending_choices
+
+
+async def _yes(
+    answer: PlaceAnswer,
+    place: TripPlace,
+    brief: BriefState,
+    places: PlaceState,
+    today: date,
+    extract: ExtractFn,
+) -> Reply:
+    current = places.current
+    extracted = Extracted()
+    if answer.rest:
+        asked = places.offer.question if places.offer else None
+        extracted = await extract(answer.rest, brief, asked)
+    if extracted.origin is None and _needs_origin(brief):
+        extracted = replace(extracted, origin=_departure_said(places.asked_about).origin)
+    if current is not None and current.id == place.id:
+        lead = ALREADY_TEXT.format(name=place.name)
+        return brief_reply(brief, extracted, current, today, lead=lead)
+    lead = SET_TEXT.format(name=place.name)
+    # A month in a side question is saved only now, after the yes, and only if the brief has
+    # none. A planning message has already put its month in the brief.
+    if brief.when is None and extracted.when is None:
+        when = travel_time(places.asked_about, today)
+        if when is not None:
+            extracted = replace(extracted, when=when_text(when))
+            lead = f"{lead} {MONTH_TEXT.format(month=month_text(when))}"
+    if current is not None:
+        lead = f"{lead} {KEPT_TEXT.format(name=current.name)}"
+    reply = brief_reply(brief, extracted, place, today, lead=lead)
+    return replace(reply, set_place=place)

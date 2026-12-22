@@ -1,0 +1,484 @@
+"""Agreeing, declining and changing a trip's place in the chat (build step 3, spec 6a; #430).
+
+Real routes, database and graph, with a scripted team in place of the model calls. A message sent
+with no script must be answered by code alone: a model call for it fails the run.
+
+Today is fixed at 22 Dec 2026, so "May" is May 2027 (the month reader's rule: the next one).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.agents.brief import (
+    CHOOSE_TEXT_WITH_PLACE,
+    CONFIRMED_TEXT_WITH_PLACE,
+    QUESTIONS,
+    SUMMARY_TEXT_WITH_PLACE,
+)
+from app.agents.classifier import Classified, TurnSummary
+from app.agents.supervisor import NOT_YET, Team
+from app.api import trips as trips_api
+from app.brief.state import BriefState, Extracted
+from app.chat import run as chat_run
+from app.contract.intent import Intent, IntentResult
+from app.settings import Settings
+from app.tools.airports import find_departure
+from app.tools.search_query import PlaceAsk
+
+from .test_chat_run import body, parse, said
+
+pytestmark = pytest.mark.anyio
+
+TODAY = date(2026, 12, 22)
+NEXT_ORIGIN = QUESTIONS["origin"]
+
+
+@pytest.fixture
+def settings(settings: Settings) -> Settings:
+    return settings.model_copy(update={"chat_replies": "agents"})
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(chat_run, "_today", lambda: TODAY)
+    monkeypatch.setattr(trips_api, "_today", lambda: TODAY)
+
+
+@dataclass
+class Said:
+    """One answered message."""
+
+    events: list[Any]
+    trip: dict[str, Any]
+
+    @property
+    def text(self) -> str:
+        return said(self.events)
+
+    @property
+    def widgets(self) -> list[Any]:
+        return [e.content for e in self.events if e.type == "ACTIVITY_SNAPSHOT"]
+
+    @property
+    def kinds(self) -> list[str]:
+        return [w.kind for w in self.widgets]
+
+    @property
+    def updates(self) -> list[Any]:
+        return [e.value for e in self.events if e.type == "CUSTOM" and e.name == "trip_update"]
+
+    @property
+    def offer(self) -> Any:
+        [widget] = [w for w in self.widgets if w.kind == "place_offer"]
+        return widget
+
+    @property
+    def place(self) -> str | None:
+        return self.trip["place"]["name"] if self.trip["place"] else None
+
+
+@dataclass
+class Chat:
+    app: FastAPI
+    client: httpx.AsyncClient
+    trip_id: str | None = None
+    count: int = 0
+    calls: list[str] = field(default_factory=list)
+
+    async def say(
+        self,
+        text: str,
+        intent: Intent | None = None,
+        places: Sequence[str | tuple[str, str]] = (),
+        extracted: Extracted | None = None,
+        message_id: str | None = None,
+    ) -> Said:
+        asks = tuple(
+            PlaceAsk(name=p) if isinstance(p, str) else PlaceAsk(name=p[0], country=p[1])
+            for p in places
+        )
+
+        async def classify(said_text: str, history: Sequence[TurnSummary]) -> Classified:
+            self.calls.append("classify")
+            assert intent is not None, "the classifier was not expected to run"
+            return Classified(IntentResult(intent=intent, confident=True), asks)
+
+        async def extract(said_text: str, state: BriefState, last: str | None) -> Extracted:
+            self.calls.append(f"extract: {said_text}")
+            assert extracted is not None, "the brief agent was not expected to run"
+            return extracted
+
+        self.app.state.team = Team(classify, extract)
+        self.calls.clear()
+        if message_id is None:
+            self.count += 1
+            message_id = f"m-{self.count}"
+        url = "/v1/chat" if self.trip_id is None else f"/v1/trips/{self.trip_id}/chat"
+        events = parse((await self.client.post(url, json=body(text, message_id))).text)
+        assert events[-1].type == "RUN_FINISHED", events[-1]
+        self.trip_id = self.trip_id or events[0].thread_id
+        trip = (await self.client.get(f"/v1/trips/{self.trip_id}")).json()
+        return Said(events, trip)
+
+
+@pytest.fixture
+def chat(app: FastAPI, db_client: httpx.AsyncClient) -> Chat:
+    return Chat(app, db_client)
+
+
+async def plan(chat: Chat, text: str, *places: str, **fields: Any) -> Said:
+    return await chat.say(text, "plan_trip", places, Extracted(**fields))
+
+
+async def about_lisbon(chat: Chat) -> Said:
+    """A trip about Lisbon, May 2027, asked for and agreed."""
+    await plan(chat, "Lisbon in May", "Lisbon", when="May")
+    return await chat.say("Yes, use Lisbon")
+
+
+def full_brief(**more: Any) -> dict[str, Any]:
+    return {
+        "origin": find_departure("MAN"),
+        "when": "May",
+        "nights": 4,
+        "adults": 2,
+        "feel": "warm",
+        **more,
+    }
+
+
+def budget() -> Any:
+    from app.brief.budget import parse_budget
+
+    return parse_budget("£800")
+
+
+async def test_a_planning_message_with_a_place_gets_the_offer(chat: Chat) -> None:
+    reply = await plan(chat, "A holiday in Lisbon in May", "Lisbon", when="May", adults=2)
+    assert reply.kinds == ["place_offer"]
+    assert reply.offer.question == "Plan this trip around Lisbon?"
+    assert NEXT_ORIGIN not in reply.text
+    assert (reply.trip["brief"]["when"], reply.trip["brief"]["adults"]) == ("May", 2)
+    assert reply.place is None
+
+
+async def test_yes_saves_the_place_and_asks_the_next_brief_question(chat: Chat) -> None:
+    await plan(chat, "A holiday in Lisbon in May", "Lisbon", when="May")
+    reply = await chat.say("yes")
+    assert chat.calls == []
+    assert reply.text == f"Your trip is now about Lisbon. {NEXT_ORIGIN}"
+    assert reply.place == "Lisbon"
+    assert reply.trip["place"]["country_code"] == "PT"
+    assert reply.trip["name"] == "Lisbon, May 2027"
+    [update] = reply.updates
+    assert update.place.id == "Q597"
+    assert (update.name, update.month_key) == ("Lisbon, May 2027", "2027-05")
+
+
+async def test_not_yet_saves_nothing_and_is_not_offered_again(chat: Chat) -> None:
+    await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
+    reply = await chat.say("Not yet")
+    assert chat.calls == []
+    assert reply.place is None
+    assert "use Lisbon" in reply.text
+    assert reply.text.endswith(NEXT_ORIGIN)
+    assert reply.updates == []
+    again = await chat.say("Is Lisbon hilly?", "destination_facts", ["Lisbon"])
+    assert again.kinds == ["not_known"]
+
+
+async def test_an_itinerary_request_offers_again(chat: Chat) -> None:
+    await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
+    await chat.say("Not yet")
+    reply = await chat.say("Three days in Lisbon", "itinerary", ["Lisbon"])
+    assert reply.text == NOT_YET["itinerary"][0]
+    assert reply.kinds == ["not_known", "place_offer"]
+
+
+async def test_yes_after_the_offer_is_answered_does_not_set_a_place(chat: Chat) -> None:
+    await plan(chat, "Lisbon please", "Lisbon")
+    await chat.say("Not yet")
+    reply = await chat.say("yes", "plan_trip", extracted=Extracted())
+    assert reply.place is None
+    assert chat.calls[0] == "classify"
+
+
+async def test_yes_to_the_summary_confirms_the_brief_only(chat: Chat) -> None:
+    await plan(chat, "From Manchester", **full_brief(budget=budget()))
+    reply = await chat.say("yes")
+    assert chat.calls == []
+    assert reply.trip["brief"]["brief_state"] == "confirmed"
+    assert reply.place is None
+
+
+async def test_the_offer_and_the_summary_are_never_open_together(chat: Chat) -> None:
+    first = await plan(chat, "All of it, to Lisbon", "Lisbon", **full_brief(budget=budget()))
+    assert first.kinds == ["place_offer"]
+    assert first.trip["brief"]["brief_state"] == "editing"
+    reply = await chat.say("yes")
+    assert reply.kinds == ["brief_summary"]
+    assert reply.trip["brief"]["brief_state"] == "waiting"
+    assert reply.widgets[0].trip_name == "Lisbon, May 2027"
+
+
+async def test_picking_barcelona_for_a_trip_sets_the_place(chat: Chat) -> None:
+    asked = await plan(chat, "A week in Barcelona", "Barcelona")
+    [choices] = asked.widgets
+    assert choices.question == "Which Barcelona should this trip be about?"
+    assert choices.sets_place
+    reply = await chat.say("Barcelona, Spain")
+    assert chat.calls == []
+    assert reply.trip["place"]["country"] == "Spain"
+    assert reply.text.startswith("Your trip is now about Barcelona.")
+
+
+async def test_picking_barcelona_after_a_side_question_gets_the_offer(chat: Chat) -> None:
+    asked = await chat.say("What's Barcelona like?", "destination_facts", ["Barcelona"])
+    assert asked.kinds == ["not_known", "choices"]
+    assert not asked.widgets[1].sets_place
+    reply = await chat.say("Barcelona, Spain")
+    assert chat.calls == []
+    assert reply.kinds == ["not_known", "place_offer"]
+    assert reply.offer.place.country == "Spain"
+    assert reply.place is None
+
+
+async def test_not_yet_on_which_barcelona_sets_nothing(chat: Chat) -> None:
+    await plan(chat, "A week in Barcelona", "Barcelona")
+    reply = await chat.say("Not yet")
+    assert chat.calls == []
+    assert reply.place is None
+    assert reply.text.endswith(NEXT_ORIGIN)
+
+
+async def test_lisbon_in_may_from_manchester_offers_lisbon(chat: Chat) -> None:
+    reply = await chat.say(
+        "Lisbon in May from Manchester",
+        "plan_trip",
+        ["Lisbon", "Manchester"],
+        Extracted(origin=find_departure("Manchester"), when="May"),
+    )
+    assert reply.kinds == ["place_offer"]
+    assert reply.offer.place.name == "Lisbon"
+
+
+async def test_the_departure_alone_is_never_offered(chat: Chat) -> None:
+    reply = await chat.say(
+        "Somewhere warm from Manchester",
+        "plan_trip",
+        ["Manchester"],
+        Extracted(origin=find_departure("Manchester")),
+    )
+    assert reply.kinds == []
+
+
+async def test_lisbon_or_porto_asks_which(chat: Chat) -> None:
+    asked = await plan(chat, "Lisbon or Porto for a holiday", "Lisbon", "Porto")
+    [choices] = asked.widgets
+    assert [o.label for o in choices.options] == [
+        "Lisbon, Portugal",
+        "Porto, Portugal",
+        "Not yet",
+    ]
+    reply = await chat.say("Porto")
+    assert reply.place == "Porto"
+
+
+async def test_an_ignored_offer_lapses_and_use_lisbon_still_works(chat: Chat) -> None:
+    await plan(chat, "Lisbon maybe", "Lisbon")
+    await chat.say("In June", "plan_trip", extracted=Extracted(when="June"))
+    lapsed = await chat.say("yes", "plan_trip", extracted=Extracted())
+    assert lapsed.place is None
+    reply = await chat.say("use Lisbon")
+    assert chat.calls == []
+    assert reply.place == "Lisbon"
+
+
+async def test_use_of_a_place_never_offered_is_offered_first(chat: Chat) -> None:
+    reply = await plan(chat, "use Lisbon", "Lisbon")
+    assert reply.kinds == ["place_offer"]
+    assert reply.place is None
+
+
+async def test_yes_but_in_june_sets_the_place_and_the_month(chat: Chat) -> None:
+    await plan(chat, "Lisbon in May", "Lisbon", when="May")
+    reply = await chat.say("Yes, but in June", extracted=Extracted(when="June"))
+    assert chat.calls == ["extract: but in June"]
+    assert reply.place == "Lisbon"
+    assert reply.trip["month_key"] == "2027-06"
+    assert reply.trip["name"] == "Lisbon, June 2027"
+
+
+async def test_sorrento_after_positano_is_read_as_a_town_not_an_airport(chat: Chat) -> None:
+    first = await plan(chat, "A trip to Positano", "Positano")
+    assert "larger town nearby" in first.text
+    assert first.widgets == []
+    # Neither is on the list. The brief agent, which would read an airport, does not run.
+    reply = await chat.say("Sorrento", "plan_trip", ["Sorrento"])
+    assert chat.calls == ["classify"]
+    assert reply.text == first.text
+    listed = await chat.say("Porto")
+    assert chat.calls == []
+    assert listed.offer.place.name == "Porto"
+
+
+async def test_carry_on_without_a_place(chat: Chat) -> None:
+    await plan(chat, "A trip to Positano", "Positano")
+    reply = await chat.say("carry on without a place")
+    assert chat.calls == []
+    assert reply.text == f"Carrying on without a place. {NEXT_ORIGIN}"
+    assert reply.place is None
+
+
+async def test_change_to_porto_in_september_replaces_may(chat: Chat) -> None:
+    await about_lisbon(chat)
+    reply = await plan(chat, "change to Porto in September", "Porto", when="September")
+    assert reply.offer.question == "Change this trip from Lisbon to Porto?"
+    assert (reply.place, reply.trip["month_key"]) == ("Lisbon", "2027-09")
+    assert reply.trip["name"] == "Lisbon, September 2027"
+    [update] = reply.updates
+    assert update.month_key == "2027-09"
+    swapped = await chat.say("Yes, change to Porto")
+    assert swapped.place == "Porto"
+    assert "Lisbon's cards are kept if you go back." in swapped.text
+    assert swapped.trip["name"] == "Porto, September 2027"
+
+
+async def test_a_month_given_later_sends_trip_update(chat: Chat) -> None:
+    await plan(chat, "Lisbon please", "Lisbon")
+    agreed = await chat.say("yes")
+    assert agreed.trip["name"] == "Lisbon"
+    reply = await plan(chat, "In May", when="May")
+    [update] = reply.updates
+    assert (update.place.name, update.name, update.month_key) == (
+        "Lisbon",
+        "Lisbon, May 2027",
+        "2027-05",
+    )
+    nothing_new = await plan(chat, "Four nights", nights=4)
+    assert nothing_new.updates == []
+
+
+async def test_the_brief_text_with_a_place_makes_no_false_promise(chat: Chat) -> None:
+    await about_lisbon(chat)
+    choose = await plan(chat, "From London", origin=find_departure("London"))
+    assert choose.text == CHOOSE_TEXT_WITH_PLACE
+    summary = await plan(chat, "The rest", **full_brief(budget=budget()))
+    confirmed = await chat.say("Confirm")
+    assert summary.text.endswith(SUMMARY_TEXT_WITH_PLACE)
+    assert confirmed.text == CONFIRMED_TEXT_WITH_PLACE.format(name="Lisbon")
+    for text in (choose.text, summary.text, confirmed.text):
+        assert "Nothing is searched" not in text
+        assert "Comparing places" not in text
+
+
+async def test_a_country_asks_which_town(chat: Chat) -> None:
+    reply = await plan(chat, "A holiday in Portugal", "Portugal")
+    assert reply.text == (
+        "Which town in Portugal should this trip be about? "
+        "You can also say “carry on without a place”."
+    )
+    assert reply.widgets == []
+    town = await chat.say("Porto")
+    assert chat.calls == []
+    assert town.offer.place.name == "Porto"
+    assert town.place is None
+
+
+async def test_an_unknown_place_asks_for_a_larger_town(chat: Chat) -> None:
+    reply = await chat.say("What's Positano like?", "destination_facts", ["Positano"])
+    assert reply.kinds == ["not_known"]
+    assert reply.text.startswith(NOT_YET["destination_facts"][0])
+    assert "Layover doesn't have that place." in reply.text
+    assert "larger town nearby" in reply.text
+
+
+async def test_changing_place_asks_first_and_keep_changes_nothing(chat: Chat) -> None:
+    before = await about_lisbon(chat)
+    asked = await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    assert asked.offer.replaces == "Lisbon"
+    assert asked.place == "Lisbon"
+    reply = await chat.say("Keep Lisbon")
+    assert chat.calls == []
+    assert reply.text.startswith("Your trip stays about Lisbon.")
+    assert (reply.place, reply.trip["name"]) == ("Lisbon", before.trip["name"])
+    assert reply.updates == []
+
+
+async def test_a_question_never_writes_the_month_but_a_yes_does(chat: Chat) -> None:
+    asked = await chat.say("What's Lisbon like in May?", "destination_facts", ["Lisbon"])
+    assert asked.trip["brief"] is None
+    assert asked.trip["month_key"] is None
+    reply = await chat.say("yes")
+    assert reply.text.startswith("Your trip is now about Lisbon. Layover is using May 2027.")
+    assert reply.trip["brief"]["when"] == "May 2027"
+    assert reply.trip["month_key"] == "2027-05"
+
+
+async def test_a_month_from_a_question_never_replaces_the_briefs(chat: Chat) -> None:
+    await plan(chat, "A trip in June", when="June")
+    await chat.say("What's Lisbon like in May?", "destination_facts", ["Lisbon"])
+    reply = await chat.say("yes")
+    assert reply.trip["month_key"] == "2027-06"
+    assert "May" not in reply.text
+
+
+async def test_a_departure_question_is_not_lost_behind_an_offer(chat: Chat) -> None:
+    await plan(chat, "Lisbon from London", "Lisbon", origin=find_departure("London"))
+    reply = await chat.say("yes")
+    assert reply.kinds == ["choices"]
+    assert CHOOSE_TEXT_WITH_PLACE in reply.text
+
+
+async def test_a_resent_yes_replays_the_same_reply(chat: Chat) -> None:
+    await plan(chat, "Lisbon please", "Lisbon")
+    first = await chat.say("yes", message_id="yes-1")
+    again = await chat.say("yes", message_id="yes-1")
+    assert chat.calls == []
+    assert again.text == first.text
+    assert again.place == "Lisbon"
+    assert [m["role"] for m in again.trip["messages"]] == [
+        "traveller",
+        "layover",
+        "traveller",
+        "layover",
+    ]
+
+
+async def test_the_summarys_confirm_button_never_sets_a_place(chat: Chat) -> None:
+    await plan(chat, "From Manchester", **full_brief(budget=budget()))
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    reply = await plan(chat, "Confirm", confirms=True)
+    assert reply.place is None
+    assert reply.kinds == ["brief_summary"]
+
+
+async def test_a_month_is_kept_when_the_pick_is_the_yes(chat: Chat) -> None:
+    await chat.say("Three days in Barcelona in May", "itinerary", ["Barcelona"])
+    reply = await chat.say("Barcelona, Spain")
+    assert reply.trip["month_key"] == "2027-05"
+
+
+@pytest.mark.parametrize("text", ["What may I need in Lisbon?", "We march around Lisbon"])
+async def test_may_and_march_as_verbs_give_no_month(chat: Chat, text: str) -> None:
+    await chat.say(text, "destination_facts", ["Lisbon"])
+    reply = await chat.say("yes")
+    assert reply.place == "Lisbon"
+    assert reply.trip["month_key"] is None
+
+
+async def test_an_earlier_question_is_never_read_as_the_departure(chat: Chat) -> None:
+    await chat.say("How long is the train from Manchester?", "fares_and_transport")
+    await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
+    reply = await chat.say("yes")
+    assert reply.kinds == []
+    assert reply.text.endswith(NEXT_ORIGIN)
+    assert reply.trip["departure"] is None
