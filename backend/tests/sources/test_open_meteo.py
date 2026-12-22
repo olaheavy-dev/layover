@@ -374,6 +374,56 @@ async def test_one_failed_request_stores_nothing_and_the_calls_stay_counted(
     assert (await db_session.scalars(select(SourceCall.cost))).all() == [210, 210]
 
 
+async def test_one_failed_sea_request_stores_nothing(
+    db_session: AsyncSession, cache: SourceCache
+) -> None:
+    """Working: the 2nd of May's 4 sea requests is refused. No answer is kept, so it is
+    Unavailable, not a card of 3 years, and the 12 calls stay counted.
+    Source: the module's docstring, read 22 Dec 2026.
+    """
+    async with OpenMeteo(fail_on=2).client() as client:
+        with pytest.raises(SourceFailed):
+            await sea.sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+
+    assert (await db_session.scalars(select(SourceCacheRow))).all() == []
+    assert (await db_session.scalars(select(SourceCall.cost))).all() == [12]
+
+
+async def test_a_sea_card_with_too_few_years_is_asked_again_after_30_days(
+    cache: SourceCache, clock: Clock
+) -> None:
+    """Working: only 2023 and 2024 have values: 4 requests, none at 29 days, 4 more at 30.
+    Source: the module's docstring for the 30 days.
+    """
+    provider = OpenMeteo(sea=lambda day: 17.0 if day.year <= 2024 else None)
+    counts = []
+    async with provider.client() as client:
+        for days in (0, 29, 30):
+            clock.now = NOW + timedelta(days=days)
+            await sea.sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+            counts.append(len(provider.requests))
+
+    assert counts == [4, 4, 8]
+
+
+async def test_the_recorded_february_2025_has_the_gap() -> None:
+    """Working: the recording is February 2025 for Lisbon. Days 12 to 28 have all their hours,
+    17 days; 1 to 10 have none and 11 starts at 06:00, so 11 days are missing and the month does
+    not count.
+    Source: tests/recorded/open_meteo/sea_lisbon_february_2025.json (captured from Open-Meteo,
+    see the file's `captured_at`).
+    """
+    replay = httpx.MockTransport(_replay("sea_lisbon_february_2025"))
+    async with httpx.AsyncClient(transport=replay) as http:
+        days, _, any_value = await sea.daily_sea(
+            LISBON_POSITION, (date(2025, 2, 1), date(2025, 2, 28)), client=http
+        )
+
+    assert any_value
+    assert [day.day for day, _ in days] == list(range(12, 29))
+    assert not climate.month_is_complete({day.day for day, _ in days}, 28)
+
+
 def gappy(day: date) -> tuple[float | None, float | None, float | None]:
     """No high temperature in any May from 1991 to 1998, so 22 years of 30: too few."""
     return (None if day.month == 5 and day.year <= 1998 else 20.0), 10.0, 0.0
@@ -507,6 +557,19 @@ async def test_live_records_lisbon_sea() -> None:
         "sea_lisbon",
         open_meteo.MARINE_URL,
         sea.query(LISBON_POSITION, (date(2026, 5, 1), date(2026, 5, 31))),
+        "https://open-meteo.com/en/docs/marine-weather-api",
+    )
+
+
+@pytest.mark.live
+async def test_live_records_lisbon_february_2025() -> None:
+    """Working: not a figure; it rewrites the recording of the provider's gap.
+    Source: https://open-meteo.com/en/docs/marine-weather-api
+    """
+    await _record(
+        "sea_lisbon_february_2025",
+        open_meteo.MARINE_URL,
+        sea.query(LISBON_POSITION, (date(2025, 2, 1), date(2025, 2, 28))),
         "https://open-meteo.com/en/docs/marine-weather-api",
     )
 

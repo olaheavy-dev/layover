@@ -324,13 +324,16 @@ async def test_a_failure_leaves_a_saved_does_not_apply_as_it_is(ctx: FactContext
     assert kept == []
 
 
-async def test_a_weather_card_with_a_gap_is_due_again_after_30_days(ctx: FactContext) -> None:
+@pytest.mark.parametrize("kind", ["climate_chart", "sea_conditions"])
+async def test_a_card_with_too_little_data_is_due_again_after_30_days(
+    ctx: FactContext, kind: str
+) -> None:
     """Working: 30 days, so not at 29 days and 23 hours, and at 30.
     Source: `app.sources.climate.GAP_KEPT`.
     """
-    source = next(s for s in registry.SOURCES if s.kind == "climate_chart")
-    card = ClimateChart(
-        kind="climate_chart",
+    source = next(s for s in registry.SOURCES if s.kind == kind)
+    card = (ClimateChart if kind == "climate_chart" else SeaConditions)(
+        kind=kind,
         state="not_known",
         place="Lisbon",
         missing="Not enough years",
@@ -338,7 +341,7 @@ async def test_a_weather_card_with_a_gap_is_due_again_after_30_days(ctx: FactCon
     )
 
     def aged(age: timedelta) -> list[FactSource]:
-        return due([source], [_stored("climate_chart", "2027-05", card, age)], ctx, None)
+        return due([source], [_stored(source.kind, "2027-05", card, age)], ctx, None)
 
     assert aged(timedelta(days=29, hours=23)) == []
     assert aged(timedelta(days=30)) == [source]

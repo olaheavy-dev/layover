@@ -6,7 +6,7 @@ from app.contract.common import SourceLabel
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.explore.cache import NoSeaHere
 from app.facts import FactContext, FactSource, month_params, travel
-from app.sources import sea
+from app.sources import climate, sea
 from app.sources.facts_point import facts_point
 
 
@@ -34,6 +34,7 @@ SOURCE = FactSource(
     kind="sea_conditions",
     needs_month=True,
     max_age=sea.KEPT_FOR,
+    not_known_max_age=climate.GAP_KEPT,
     timeout_s=15.0,
     params=month_params,
     fetch=_fetch,

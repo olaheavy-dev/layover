@@ -7,8 +7,12 @@ in 2023. The average is the mean of the daily means of the travel month in every
 to the whole degree, half going away from zero (the owner's choice of 22 Dec 2026). The hourly
 variable is asked for, as the documentation lists no daily one. A day counts with all 24 of its
 hours (no published rule for hourly sea temperature was found), and a year by the World
-Meteorological Organization's rule for a month (`app.sources.climate.month_is_complete`). One
-year that does not count is a failure: an average is never of fewer years than its period says.
+Meteorological Organization's rule for a month (`app.sources.climate.month_is_complete`).
+
+A year that does not count is left out, and the period names it ("February 2023 to February 2026,
+without 2025"): the provider has no values from about 29 January to 11 February 2025. With fewer
+than 3 years that count, the card is Not known (both are the owner's choice of 22 Dec 2026), and
+is asked for again after 30 days. A request that fails is different: it gives no card at all.
 
 `cell_selection=sea` takes a grid cell on the sea near the position. A position whose answer has
 no value at all has no sea here (no card). Open-Meteo says the figures' accuracy at coasts is
@@ -16,7 +20,8 @@ limited, and a town some way inland may still get the sea nearby: when the cell 
 from the position, the card says how far (the owner's choice of 22 Dec 2026). No position is put
 on the card.
 
-A value is Live when fetched and Cached when read from the store, which keeps it for 90 days.
+A value is Live when fetched and Cached when read from the store, which keeps a figure for 90
+days and a Not known card for 30.
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ import calendar
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -35,7 +40,7 @@ from app.contract.place import TripPlace
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.explore.cache import NoSeaHere, SourceCache
 from app.sources import open_meteo
-from app.sources.climate import month_is_complete
+from app.sources.climate import GAP_KEPT, month_is_complete
 from app.sources.errors import SourceFailed
 from app.sources.facts_point import NO_POSITION, facts_point
 from app.sources.osm_dining import distance_metres
@@ -47,12 +52,14 @@ _VARIABLE = "sea_surface_temperature"
 _FIRST_YEAR, _FIRST_MONTH = 2022, 12
 _FAR_KM = 15
 _HOURS = 24
+MIN_YEARS = 3
+NOT_ENOUGH_YEARS = f"Fewer than {MIN_YEARS} years of sea data for this month"
 
 
 class SeaAnswer(BaseModel):
     """What is stored for one place and month: a card, or that there is no sea."""
 
-    state: Literal["filled", "empty"]
+    state: Literal["filled", "empty"]  # "filled" holds a card, a Not known one too
     sources: list[SourceLabel]
     found: SeaConditions | NoSeaHere
 
@@ -67,18 +74,32 @@ def sea_windows(month: int, today: date) -> list[tuple[date, date]]:
     return [window for window in months if window[1] < today]
 
 
+def _kept_for(stored: dict[str, Any]) -> timedelta:
+    return GAP_KEPT if stored.get("found", {}).get("state") == "not_known" else KEPT_FOR
+
+
 def _month_name(day: date) -> str:
     return f"{calendar.month_name[day.month]} {day.year}"
 
 
+def _and(years: Sequence[int]) -> str:
+    """ "2025", "2024 and 2025" or "2024, 2025 and 2026"."""
+    words = [str(year) for year in years]
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
 def sea_average(days: Sequence[tuple[date, Decimal]], month: int) -> tuple[Decimal, str] | None:
-    """The mean of the days in `month` and the months they cover, or None with no day."""
+    """The mean of the days in `month` and the months they cover, naming any year between the
+    first and last that has no day; None with no day."""
     used = [(day, value) for day, value in days if day.month == month]
     if not used:
         return None
     mean = sum((value for _, value in used), Decimal()) / len(used)
     first, last = (_month_name(pick(day for day, _ in used)) for pick in (min, max))
     period = first if first == last else f"{first} to {last}"
+    years = {day.year for day, _ in used}
+    if left_out := [year for year in range(min(years), max(years)) if year not in years]:
+        period += f", without {_and(left_out)}"
     # `+ 0` so a value just below zero is 0, not -0.
     return mean.quantize(Decimal(1), rounding=ROUND_HALF_UP) + 0, period
 
@@ -159,14 +180,25 @@ async def sea_card(
         )
         if not any(any_value for _, _, any_value in parts):
             return SeaAnswer(state="empty", sources=[], found=NoSeaHere())
-        for (first, last), (days, _, _) in zip(asked, parts, strict=True):
-            if not month_is_complete({day.day for day, _ in days}, last.day):
-                raise SourceFailed(f"open-meteo has too few days for {first.year}")
-        average = sea_average([day for days, _, _ in parts for day in days], month)
-        if average is None:
-            raise SourceFailed("open-meteo answered other months")
-        metres = max(distance_metres(position, grid) for _, grid, _ in parts)
+        full = [
+            days
+            for (_, last), (days, _, _) in zip(asked, parts, strict=True)
+            if month_is_complete({day.day for day, _ in days}, last.day)
+        ]
         label = open_meteo.live_label(SOURCE, datetime.now(UTC))
+        average = sea_average([day for days in full for day in days], month)
+        if len(full) < MIN_YEARS or average is None:
+            gap = SeaConditions(
+                kind="sea_conditions",
+                state="not_known",
+                place=place.name,
+                month=month,
+                missing=NOT_ENOUGH_YEARS,
+                measured_at=measured_at,
+                sources=[label],
+            )
+            return SeaAnswer(state="filled", sources=[label], found=gap)
+        metres = max(distance_metres(position, grid) for _, grid, _ in parts)
         card = SeaConditions(
             kind="sea_conditions",
             state="filled",
@@ -186,7 +218,7 @@ async def sea_card(
         SeaAnswer,
         fetch,
         cost=open_meteo.cost_of(asked),
-        ttl=KEPT_FOR,
+        ttl=_kept_for,
         limits=open_meteo.LIMITS,
     )
     return None if answer is None else answer.found
