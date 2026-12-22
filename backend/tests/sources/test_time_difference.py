@@ -16,10 +16,11 @@ Sources, all read on 22 Dec 2026:
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
-from app.sources.time_difference import time_difference
+from app.sources.time_difference import source_name, time_difference, tz_data_version
 from tests.facts.places import (
     KATHMANDU,
     LISBON,
@@ -128,3 +129,44 @@ def test_time_difference_is_labelled_cached_with_the_zone_map_release() -> None:
     assert card is not None
     label = card.sources[0]
     assert (label.status, label.data_date) == ("cached", date(2026, 11, 1))
+    assert label.source == source_name(tz_data_version())
+
+
+def test_the_source_name_says_where_the_clock_rules_come_from() -> None:
+    """The label's date is the zone map's, so the name says the clock rules are the server's.
+
+    Working: with a version the name carries it; with none it gives no version.
+    Source: decision 0011 rule 2.
+    """
+    plain = "timezonefinder zone map, with clock rules from the server's IANA time zone data"
+
+    assert source_name(None) == plain
+    assert source_name("2026c") == f"{plain} 2026c"
+
+
+@pytest.mark.parametrize(
+    ("first_line", "found"),
+    [
+        ("# version 2026c", "2026c"),
+        ("# version 2026f-rearguard", "2026f"),
+        ("# redo posix_only", None),
+        (None, None),
+    ],
+)
+def test_the_time_zone_data_version_is_read_from_the_folder_in_use(
+    tmp_path: Path, first_line: str | None, found: str | None
+) -> None:
+    """The version of the data `zoneinfo` reads: the first folder of its path with the zones.
+
+    Working: the empty first folder is passed over. "rearguard" names a file format of the same
+    release, so 2026f-rearguard is release 2026f.
+    Source: the first line of `tzdata.zi` (2026c in the python:3.14-slim-trixie image, 2026f on
+    macOS, both read 22 Dec 2026); https://docs.python.org/3/library/zoneinfo.html#data-sources.
+    """
+    used = tmp_path / "used"
+    (used / "Europe").mkdir(parents=True)
+    (used / "Europe" / "London").write_bytes(b"")
+    if first_line is not None:
+        (used / "tzdata.zi").write_text(f"{first_line}\n", encoding="utf-8")
+
+    assert tz_data_version((str(tmp_path / "empty"), str(used))) == found

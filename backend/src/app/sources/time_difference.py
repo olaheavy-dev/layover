@@ -2,16 +2,20 @@
 
 `timezonefinder` finds the zone (its map is © OpenStreetMap contributors, under the ODbL, built
 by timezone-boundary-builder), and Python's `zoneinfo` gives the offsets from the IANA time zone
-database. The offsets are read at midday on the day, so a clock change (always at night) is
+database: the copy on the server, whose release its `tzdata.zi` file names where there is one. The
+offsets are read at midday on the day, so a clock change (always at night) is
 counted. The map is loaded once per process (`warm`).
 https://timezonefinder.readthedocs.io/en/latest/ , https://docs.python.org/3/library/zoneinfo.html
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from datetime import date, datetime, time
 from functools import lru_cache
-from zoneinfo import ZoneInfo
+from pathlib import Path
+from zoneinfo import TZPATH, ZoneInfo
 
 from timezonefinder import TimezoneFinder
 
@@ -23,7 +27,7 @@ from app.sources.facts_point import NO_POSITION, facts_point
 from app.sources.releases import release_label
 
 UK_ZONE = "Europe/London"
-SOURCE = "timezonefinder and the IANA time zone database"
+SOURCE = "timezonefinder zone map, with clock rules from the server's IANA time zone data"
 NO_ZONE = "No time zone for this place"
 
 
@@ -42,8 +46,32 @@ def zone_at(position: GeoPoint) -> str | None:
     return _finder().timezone_at_land(lng=position.lon, lat=position.lat)
 
 
+def tz_data_version(paths: Sequence[str] = TZPATH) -> str | None:
+    """The release of the time zone data `zoneinfo` reads (for example "2026c"), or None where
+    the folder does not say."""
+    for folder in map(Path, paths):
+        if (folder / UK_ZONE).is_file():  # `zoneinfo` takes a zone from the first folder with it
+            try:
+                with (folder / "tzdata.zi").open(encoding="utf-8") as data:
+                    found = re.match(r"# version (\d{4}[a-z]+)", data.readline())
+            except (OSError, UnicodeDecodeError):
+                return None
+            return found[1] if found else None
+    return None
+
+
+def source_name(version: str | None) -> str:
+    return f"{SOURCE} {version}" if version else SOURCE
+
+
+@lru_cache(maxsize=1)
+def installed_source() -> str:
+    return source_name(tz_data_version())
+
+
 def label() -> SourceLabel:
-    return release_label("timezonefinder-data", SOURCE)
+    """Dated by the zone map's release; the clock rules have no date of their own here."""
+    return release_label("timezonefinder-data", installed_source())
 
 
 def is_uk(place: TripPlace) -> bool:
@@ -74,7 +102,7 @@ def time_difference(place: TripPlace, when: TravelTime) -> TimeDifference | None
             dates_set=when.dates_set,
             measured_at=measured_at,
             missing=NO_ZONE if position else NO_POSITION,
-            sources=[SourceLabel(status="unavailable", source=SOURCE)],
+            sources=[SourceLabel(status="unavailable", source=installed_source())],
         )
     uk, there = _offset_minutes(UK_ZONE, when.day), _offset_minutes(zone, when.day)
     return TimeDifference(
