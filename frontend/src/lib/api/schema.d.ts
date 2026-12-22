@@ -2028,7 +2028,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description That card cannot be pinned: web results, choices, a brief, a booking or a card that failed. */
+            /** @description That card cannot be pinned: web results, choices, a brief, a booking, a card that failed, or a card about a place the trip is no longer about. */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -1,8 +1,8 @@
 """The facts route (`POST /v1/trips/{trip_id}/facts`): its request body and streamed events."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.contract.widgets import Widget
 
@@ -48,6 +48,12 @@ class FactsStart(_Event):
 class FactReady(_Event):
     type: Literal["fact"]
     widget: Widget
+
+    @model_validator(mode="after")
+    def _is_a_fact_card(self) -> Self:
+        if self.widget.kind not in get_args(FactKind):
+            raise ValueError(f"{self.widget.kind} is not a fact card")
+        return self
 
 
 class FactAbsent(_Event):

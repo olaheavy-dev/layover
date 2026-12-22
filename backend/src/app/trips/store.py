@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
+import structlog
+from pydantic import ValidationError
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +35,7 @@ from app.trips.stored_widgets import read_stored_widget
 
 Role = Literal["traveller", "layover"]
 OpenQuestion = Literal["place"]
+log = structlog.get_logger()
 
 
 @dataclass(frozen=True)
@@ -271,10 +274,22 @@ async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:
         brief=brief,
         departure=departure,
         pinned=pins,
-        place=TripPlace.model_validate(trip.place) if trip.place else None,
+        place=_stored_place(trip.place),
         declined_places=tuple(trip.declined_places),
         open_question=trip.open_question,  # type: ignore[arg-type]
     )
+
+
+def _stored_place(stored: dict[str, Any] | None) -> TripPlace | None:
+    """The trip's saved place. One that no longer reads as today's contract counts as none, so
+    the trip still opens; only the error's type is logged, never the saved value."""
+    if stored is None:
+        return None
+    try:
+        return TripPlace.model_validate(stored)
+    except ValidationError as error:
+        log.warning("stored_place_unreadable", error=type(error).__name__)
+        return None
 
 
 async def _pins(session: AsyncSession, trip_id: str) -> list[Pin]:
@@ -291,7 +306,7 @@ async def _pins(session: AsyncSession, trip_id: str) -> list[Pin]:
             widget_index=r.widget_index,
             kind=r.kind,
             pinned_at=r.pinned_at,
-            place_id=r.place_id,
+            place_id=r.place_id or None,
             place_name=r.place_name,
         )
         for r in rows
@@ -304,12 +319,13 @@ async def pin_widget(
     """Pin the stored widget at (`message_seq`, `widget_index`) and return the trip's pins.
 
     It points at the stored widget and never copies it, and names the trip's place at the time.
-    Pinning the same widget again changes nothing, unless the trip's place has changed since: a
-    pin that named a place then names the new one, so it shows there.
+    A pin never moves: pinning the same widget again under the same place changes nothing, and
+    under another place makes a second pin, so each place shows its own.
 
     Raises LookupError for an unknown trip, message or widget (the caller must not say which), and
-    `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, or a card in
-    the `error` state. The caller commits."""
+    `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, a card in the
+    `error` state, or a card about a place other than the trip's (a late answer after the place
+    changed), unless it is travel advice, which is about a country. The caller commits."""
     await _lock_trip(session, trip_id)
     stored = await session.scalar(
         select(TripMessage.widgets).where(
@@ -321,25 +337,25 @@ async def pin_widget(
     widget = read_stored_widget(stored[widget_index])
     if widget.kind in UNPINNABLE_KINDS or widget.state == "error":
         raise Unpinnable(widget.kind)
-    place = await session.scalar(select(Trip.place).where(Trip.id == trip_id))
-    statement = insert(TripPin).values(
-        trip_id=trip_id,
-        message_seq=message_seq,
-        widget_index=widget_index,
-        kind=widget.kind,
-        place_id=place["id"] if place else None,
-        place_name=place["name"] if place else None,
-    )
-    key = ["trip_id", "message_seq", "widget_index"]
-    if place:
-        statement = statement.on_conflict_do_update(
-            index_elements=key,
-            set_={"place_id": place["id"], "place_name": place["name"]},
-            where=TripPin.place_id.is_not(None),
+    place = _stored_place(await session.scalar(select(Trip.place).where(Trip.id == trip_id)))
+    about = getattr(widget, "about", None)
+    if place and about and about.id != place.id and widget.kind != "advice_card":
+        raise Unpinnable(widget.kind)
+    await session.execute(
+        insert(TripPin)
+        .values(
+            trip_id=trip_id,
+            message_seq=message_seq,
+            widget_index=widget_index,
+            kind=widget.kind,
+            place_id=place.id if place else "",
+            place_name=place.name if place else None,
+            pinned_at=func.clock_timestamp(),
         )
-    else:
-        statement = statement.on_conflict_do_nothing(index_elements=key)
-    await session.execute(statement)
+        .on_conflict_do_nothing(
+            index_elements=["trip_id", "message_seq", "widget_index", "place_id"]
+        )
+    )
     return await _pins(session, trip_id)
 
 
@@ -387,8 +403,10 @@ async def save_fact(
     """Keep one fact about one place, replacing the one kept before. A dated fact's `params` are
     the month key it was fetched for. `widget` None means the fact does not apply.
 
-    Raises LookupError for an unknown trip.
+    Raises ValueError for a card of another kind, and LookupError for an unknown trip.
     """
+    if widget is not None and widget.kind != kind:
+        raise ValueError("the card's kind is not the fact's kind")
     await _lock_trip(session, trip_id)
     values = {
         "params": params,

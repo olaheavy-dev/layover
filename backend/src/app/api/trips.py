@@ -113,7 +113,7 @@ class PinRequest(BaseModel):
         422: {"description": "The trip ID is not a working trip ID, or the body is bad."},
         409: {
             "description": "That card cannot be pinned: web results, choices, a brief, "
-            "a booking or a card that failed."
+            "a booking, a card that failed, or a card about a place the trip is no longer about."
         },
     },
     description="Pins a stored widget to the trip's place and returns the trip's pinned list. "

@@ -12,14 +12,16 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr, TypeAdapter
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
+from structlog.testing import capture_logs
 
 from app.contract.common import MoneyValue
 from app.contract.intent import Departure
 from app.contract.place import TripPlace
+from app.contract.trip import Pin
 from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.db import create_engine
@@ -415,25 +417,77 @@ async def test_pins_and_facts_come_back_with_their_place(db_session: AsyncSessio
     assert (fact.kind, fact.params, fact.widget) == ("place_intro", "", INTRO)
 
 
-async def test_pinning_again_under_another_place_moves_the_pin(db_session: AsyncSession) -> None:
-    """Travel advice for a country can be added again under another of its towns; the pin must
-    then show there."""
+def _places(pins: list[Pin]) -> list[str | None]:
+    return [pin.place_id for pin in pins]
+
+
+async def test_a_pin_never_moves_and_each_place_has_its_own(db_session: AsyncSession) -> None:
+    """Advice for a country pinned under Lisbon, then Porto, then Lisbon again: each place keeps
+    its pin, so it shows each time."""
     trip_id, seq = await _trip_with(db_session, ADVICE)
     await set_place(db_session, trip_id, LISBON)
     [first] = await pin_widget(db_session, trip_id, seq, 0)
     await set_place(db_session, trip_id, PORTO)
-    [again] = await pin_widget(db_session, trip_id, seq, 0)
-    assert (again.place_id, again.place_name) == ("Q36433", "Porto")
-    assert again.pinned_at == first.pinned_at
+    pins = await pin_widget(db_session, trip_id, seq, 0)
+    assert _places(pins) == ["Q597", "Q36433"]
+    assert pins[0] == first
+    await set_place(db_session, trip_id, LISBON)
+    assert await pin_widget(db_session, trip_id, seq, 0) == pins
 
 
 async def test_a_pin_made_before_any_place_keeps_no_place(db_session: AsyncSession) -> None:
     trip_id, seq = await _trip_with(db_session, ADVICE)
     [pin] = await pin_widget(db_session, trip_id, seq, 0)
     assert (pin.place_id, pin.place_name) == (None, None)
+    assert await pin_widget(db_session, trip_id, seq, 0) == [pin]
     await set_place(db_session, trip_id, LISBON)
-    [pin] = await pin_widget(db_session, trip_id, seq, 0)
-    assert (pin.place_id, pin.place_name) == (None, None)
+    pins = await pin_widget(db_session, trip_id, seq, 0)
+    assert _places(pins) == [None, "Q597"]
+    assert pins[0] == pin
+
+
+async def test_a_late_card_about_another_place_is_not_pinned(db_session: AsyncSession) -> None:
+    weather = {"kind": "climate_chart", **LOADING, "about": {"id": "Q597", "country": "Portugal"}}
+    trip_id, seq = await _trip_with(db_session, weather)
+    await set_place(db_session, trip_id, LISBON)
+    await set_place(db_session, trip_id, PORTO)
+    with pytest.raises(Unpinnable):
+        await pin_widget(db_session, trip_id, seq, 0)
+    await set_place(db_session, trip_id, LISBON)
+    assert _places(await pin_widget(db_session, trip_id, seq, 0)) == ["Q597"]
+
+
+async def test_advice_about_another_town_of_the_country_can_be_pinned(
+    db_session: AsyncSession,
+) -> None:
+    advice = {**ADVICE, "about": {"id": "Q597", "country": "Portugal"}}
+    trip_id, seq = await _trip_with(db_session, advice)
+    await set_place(db_session, trip_id, PORTO)
+    assert _places(await pin_widget(db_session, trip_id, seq, 0)) == ["Q36433"]
+
+
+async def test_an_unreadable_stored_place_reads_as_no_place(db_session: AsyncSession) -> None:
+    trip_id, seq = await _trip_with(db_session, ADVICE)
+    await db_session.execute(
+        update(Trip).where(Trip.id == trip_id).values(place={"id": "Q597", "name": "Secretville"})
+    )
+    with capture_logs() as logs:
+        trip = await load_trip(db_session, trip_id)
+        [pin] = await pin_widget(db_session, trip_id, seq, 0)
+    assert trip is not None
+    assert trip.place is None
+    assert pin.place_id is None
+    assert {"event": "stored_place_unreadable", "error": "ValidationError"}.items() <= logs[
+        0
+    ].items()
+    assert "Secretville" not in str(logs)
+
+
+async def test_a_fact_is_saved_only_under_its_own_kind(db_session: AsyncSession) -> None:
+    trip_id = await create_trip(db_session)
+    with pytest.raises(ValueError, match="kind"):
+        await save_fact(db_session, trip_id, "Q597", "daylight", "2027-05", CLIMATE)
+    assert await load_facts(db_session, trip_id, "Q597") == []
 
 
 async def test_facts_for_an_old_month_are_left_out(db_session: AsyncSession) -> None:

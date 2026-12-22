@@ -38,6 +38,12 @@ def test_events_are_told_apart_by_type(payload: dict[str, Any], model: type) -> 
     assert isinstance(_EVENT.validate_python(payload), model)
 
 
+def test_a_fact_is_one_of_the_fact_cards() -> None:
+    brief = {"kind": "brief_summary", "state": "loading", "sources": []}
+    with pytest.raises(ValidationError, match="not a fact"):
+        _EVENT.validate_python({"type": "fact", "place_id": "Q597", "widget": brief})
+
+
 def test_the_first_event_never_promises_a_sea_card() -> None:
     with pytest.raises(ValidationError):
         _EVENT.validate_python({"type": "start", "place_id": "Q597", "kinds": ["sea_conditions"]})
