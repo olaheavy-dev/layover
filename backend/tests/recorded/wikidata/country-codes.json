@@ -1,0 +1,123 @@
+{
+ "provider": "wikidata",
+ "captured_at": "2026-12-22",
+ "source": "https://query-next.wikidata.org/sparql",
+ "request": {
+  "method": "POST",
+  "url": "https://query-next.wikidata.org/sparql",
+  "query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?country ?code ?rank ?end ?part WHERE {\n  VALUES ?country { wd:Q145 wd:Q165783 wd:Q334 wd:Q37362 wd:Q45 wd:Q756617 }\n  {\n    ?country p:P297 ?st .\n  } UNION {\n    ?country wdt:P150 ?part . ?country wdt:P36 ?capital . ?part wdt:P36 ?capital . ?part p:P297 ?st .\n  }\n  ?st ps:P297 ?code . ?st wikibase:rank ?rank .\n  OPTIONAL { ?st pq:P582 ?end }\n}\nORDER BY ?country ?code"
+ },
+ "response": {
+  "head": {
+   "vars": [
+    "country",
+    "code",
+    "rank",
+    "end",
+    "part"
+   ]
+  },
+  "results": {
+   "bindings": [
+    {
+     "country": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q145"
+     },
+     "code": {
+      "type": "literal",
+      "value": "GB"
+     },
+     "rank": {
+      "type": "uri",
+      "value": "http://wikiba.se/ontology#NormalRank"
+     }
+    },
+    {
+     "country": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q165783"
+     },
+     "code": {
+      "type": "literal",
+      "value": "BQ"
+     },
+     "rank": {
+      "type": "uri",
+      "value": "http://wikiba.se/ontology#NormalRank"
+     },
+     "end": {
+      "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+      "type": "literal",
+      "value": "1979-01-01T00:00:00Z"
+     }
+    },
+    {
+     "country": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q334"
+     },
+     "code": {
+      "type": "literal",
+      "value": "SG"
+     },
+     "rank": {
+      "type": "uri",
+      "value": "http://wikiba.se/ontology#NormalRank"
+     }
+    },
+    {
+     "country": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q45"
+     },
+     "code": {
+      "type": "literal",
+      "value": "PT"
+     },
+     "rank": {
+      "type": "uri",
+      "value": "http://wikiba.se/ontology#NormalRank"
+     }
+    },
+    {
+     "country": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q756617"
+     },
+     "code": {
+      "type": "literal",
+      "value": "DK"
+     },
+     "rank": {
+      "type": "uri",
+      "value": "http://wikiba.se/ontology#NormalRank"
+     },
+     "part": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q35"
+     }
+    },
+    {
+     "country": {
+      "type": "uri",
+      "value": "http://www.wikidata.org/entity/Q756617"
+     },
+     "code": {
+      "type": "literal",
+      "value": "DK"
+     },
+     "rank": {
+      "type": "uri",
+      "value": "http://wikiba.se/ontology#DeprecatedRank"
+     }
+    }
+   ]
+  },
+  "meta": {
+   "query-time-ms": 51,
+   "result-size-total": 6,
+   "warnings": []
+  }
+ }
+}
