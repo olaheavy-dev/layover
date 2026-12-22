@@ -129,8 +129,11 @@ export function Workspace({
   const placeName = tripPlace?.name ?? samplePlace;
   // The trip turned out to have moved on: a change the chat did not say, or another tab's.
   const onStale = useCallback(
-    (trip: TripNow) =>
-      onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key }),
+    (trip: TripNow) => {
+      // The brief too: the month's note quotes its words.
+      setBrief(trip.brief ?? null);
+      onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key });
+    },
     [onTripUpdate],
   );
   const facts = useTripFacts(

@@ -19,7 +19,7 @@ import { readBackAll } from "@/lib/readBack";
 
 type WorkingTrip = components["schemas"]["WorkingTrip"];
 // What the trip says now, when it has moved on from what the page shows.
-export type TripNow = Pick<WorkingTrip, "place" | "name" | "month_key">;
+export type TripNow = Pick<WorkingTrip, "place" | "name" | "month_key" | "brief">;
 
 // The route answers 409 while a run is already going for this trip and place (for example the one a
 // month change left behind). The website waits, reads the trip and asks again, for about a minute.
@@ -39,6 +39,8 @@ type State = {
   // How many filled cards this run has brought, and the count to say once it is done.
   arrived: number;
   announced: number;
+  // The place has just changed: what the trip already holds about it is not new.
+  returning: boolean;
   // The last run did not finish: the connection dropped or the route refused.
   dropped: boolean;
 };
@@ -67,6 +69,7 @@ function emptyState(placeId: string | null, monthKey: string | null): State {
     fresh: NONE,
     arrived: 0,
     announced: 0,
+    returning: false,
     dropped: false,
   };
 }
@@ -102,6 +105,9 @@ function withCards(state: State, cards: FactWidget[]): State {
   }
   return { ...state, widgets, fresh, arrived };
 }
+
+const byKind = (cards: FactWidget[]) =>
+  Object.fromEntries(cards.map((card) => [card.kind, card])) as Widgets;
 
 // One event of a run. `queued` are the facts waiting to be retried, which stay loading; `full` says
 // the run asked for everything that is due, so its `start` names every card to expect.
@@ -178,7 +184,7 @@ export function useTripFacts(
   }));
   // A new place or month is applied while rendering, so an old card is never drawn under it
   // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
-  if (state.placeId !== placeId) setState(emptyState(placeId, monthKey));
+  if (state.placeId !== placeId) setState({ ...emptyState(placeId, monthKey), returning: true });
   else if (state.monthKey !== monthKey) setState(withMonth(state, monthKey));
 
   const key = `${placeId} ${monthKey}`;
@@ -228,10 +234,13 @@ export function useTripFacts(
         // A card being retried, now or next, stays loading until its run answers.
         const waiting = [...queued(), job.kind];
         const settled = saved.map((card) => card.kind).filter((kind) => !waiting.includes(kind));
-        change((current) => ({
-          ...withCards(current, saved),
-          loading: without(current.loading, ...settled),
-        }));
+        change((current) => {
+          // The first read after a new place brings back cards, not new ones.
+          const next = current.returning
+            ? { ...current, widgets: { ...current.widgets, ...byKind(saved) }, returning: false }
+            : withCards(current, saved);
+          return { ...next, loading: without(current.loading, ...settled) };
+        });
         return "same";
       } catch {
         if (!signal.aborted) fail();

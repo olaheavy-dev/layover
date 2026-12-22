@@ -168,3 +168,27 @@ it("keeps the place the server saved a card under, when it is not the page's", a
   });
   expect(screen.getByText("Saved with Porto")).toBeInTheDocument();
 });
+
+it("offers a country's advice again once the trip has another place, after a press", async () => {
+  const widget = card("advice_card");
+  const pin = {
+    message_seq: 2,
+    widget_index: 0,
+    widget,
+    place_id: LISBON.id,
+    place_name: LISBON.name,
+  };
+  const send = vi.fn(async () => new Response(JSON.stringify([pin]), { status: 200 }));
+  const tree = (place: TripPlace) => (
+    <PinsProvider tripId={TRIP} initial={[]} place={place} send={send}>
+      <AddToTrip seq={2} index={0} widget={widget} />
+    </PinsProvider>
+  );
+  const view = render(tree(LISBON));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
+  });
+  expect(screen.getByText("Already in your trip")).toBeInTheDocument();
+  view.rerender(tree(PORTO));
+  expect(screen.getByRole("button", { name: "Add to trip" })).toBeInTheDocument();
+});

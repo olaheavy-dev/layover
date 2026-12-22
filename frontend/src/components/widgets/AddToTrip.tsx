@@ -75,13 +75,13 @@ export function AddToTrip({
   // Set when this press added the card: focus then moves to View, as the button is gone.
   const moveFocus = useRef(false);
   const savedLine = useRef<HTMLParagraphElement>(null);
-  // True once a press here has saved the card.
-  const [sent, setSent] = useState(false);
+  // The trip's place when a press here saved the card. It counts only while the trip has it.
+  const [sentFor, setSentFor] = useState<string | null>(null);
   const pinned = pins !== null && seq !== undefined && pins.isPinned(seq, index);
   const offered = pins !== null && seq !== undefined && canAddToTrip(widget, pins.place);
   const elsewhere = pins !== null && seq !== undefined ? pins.savedWith(seq, index) : null;
   // The server may save a press under a place this page does not show yet (changed in another tab).
-  const savedAway = !pinned && elsewhere !== null && (!offered || sent);
+  const savedAway = !pinned && elsewhere !== null && (!offered || sentFor === pins?.place?.id);
   useEffect(() => {
     if (moveFocus.current && (pinned || savedAway)) {
       moveFocus.current = false;
@@ -133,9 +133,10 @@ export function AddToTrip({
     setBusy(true);
     setFailed(false);
     moveFocus.current = true;
+    const at = pins!.place?.id ?? null;
     const ok = await pins!.pin(seq, index, widget);
     if (!ok) moveFocus.current = false;
-    setSent(ok);
+    setSentFor(ok ? at : null);
     setBusy(false);
     setFailed(!ok);
   }

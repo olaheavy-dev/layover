@@ -624,6 +624,26 @@ describe("Workspace: a trip's place", () => {
     );
   });
 
+  it("takes on the brief with the month, so the note quotes the trip's words", async () => {
+    renderPlace();
+    await stream(
+      start("money"),
+      fact(card("money", LISBON, { state: "error", sources: [] })),
+      done,
+    );
+    await act(async () => server.streams[0]!.close());
+    server.state.trip = {
+      place: LISBON,
+      month_key: null,
+      brief: brief("sometime warm"),
+      facts: [],
+    };
+    fireEvent.click(await within(panel()).findByRole("button", { name: "Try again" }));
+    expect(
+      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+    ).toBeInTheDocument();
+  });
+
   it("retries one failed card", async () => {
     renderPlace();
     await stream(

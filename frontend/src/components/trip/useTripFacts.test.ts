@@ -341,3 +341,28 @@ describe("useTripFacts, cards read back from the trip", () => {
     expect(statuses(view.result.current.widgets)).toEqual(["cached"]);
   });
 });
+
+describe("useTripFacts, what counts as new after a place change", () => {
+  it("does not count the cards read back with the place", async () => {
+    const view = await hook([], { place: PORTO, monthKey: "2027-05" });
+    server.state.trip = { place: LISBON, facts: [card("money")] };
+    view.rerender({ place: LISBON, monthKey: "2027-05" });
+    await settle();
+    expect(kinds(view.result.current.widgets)).toEqual(["money"]);
+    await say(1, start(LISBON), done());
+    expect(view.result.current.newCount).toBe(0);
+    expect(view.result.current.announced).toBe(0);
+  });
+
+  it("still counts the cards read back after a 409", async () => {
+    const view = await hook([], { place: PORTO, monthKey: "2027-05" });
+    server.refuse(409);
+    server.state.trip = { place: LISBON, facts: [] };
+    view.rerender({ place: LISBON, monthKey: "2027-05" });
+    await settle();
+    // The run that was going saves a card meanwhile.
+    server.state.trip = { place: LISBON, facts: [card("money")] };
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
+    expect(view.result.current.newCount).toBe(1);
+  });
+});
