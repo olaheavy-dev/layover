@@ -18,7 +18,7 @@ def _unavailable(ctx: FactContext) -> TimeDifference:
         on_date=when.day,
         dates_set=when.dates_set,
         measured_at=facts_point(ctx.place)[1],
-        sources=[SourceLabel(status="unavailable", source=time_difference.SOURCE)],
+        sources=[SourceLabel(status="unavailable", source=time_difference.installed_source())],
     )
 
 

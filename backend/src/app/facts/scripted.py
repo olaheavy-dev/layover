@@ -61,7 +61,10 @@ def _content(ctx: FactContext, kind: FactKind) -> dict[str, Any]:
         }
     if kind == "public_holidays":
         holiday = {"day": date(when.year, when.month, 1), "name": fixtures["holiday_name"]}
+        last = when.last_day or when.day
+        later = (last.year, last.month) > (when.year, when.month)
         return {
+            **({"end_year": last.year, "end_month": last.month} if later else {}),
             "place": place.name,
             "country": place.country_code,
             "year": when.year,

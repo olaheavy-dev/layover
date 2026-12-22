@@ -37,7 +37,7 @@ from app.explore.cache import SourceCache
 from app.facts import FactContext, FactSource
 from app.facts.service import due, expected, gather
 from app.problems import Problem
-from app.trips.store import load_facts, load_trip, save_fact
+from app.trips.store import StoredFact, load_facts, load_trip, save_fact
 
 router = APIRouter(prefix="/trips", tags=["facts"])
 
@@ -59,7 +59,12 @@ def _encode(event: FactEvent) -> bytes:
 
 
 async def _gate(request: Request) -> None:
-    """Closed in production, and a body that is not JSON is refused before it is parsed."""
+    """Refuse a request this route may not serve.
+
+    A dependency, so it runs before the route's code, but FastAPI reads and decodes the JSON body
+    first: malformed JSON gets a 422 even where the route is closed (503). A body that is not JSON
+    at all is refused here (415) before it is parsed as a FactsRequest.
+    """
     if request.app.state.settings.app_env == "production":
         raise Problem(503, detail="Trip facts are not open yet.", headers=RETRY_AFTER)
     media_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -72,6 +77,7 @@ async def _stream(
     trip_id: str,
     ctx: FactContext,
     sources: Sequence[FactSource],
+    stored: Sequence[StoredFact],
     lease: RunLease,
 ) -> AsyncGenerator[bytes]:
     place_id = ctx.place.id
@@ -84,7 +90,7 @@ async def _stream(
 
     try:
         yield _encode(FactsStart(type="start", place_id=place_id, kinds=expected(ctx, sources)))
-        async with aclosing(gather(ctx, sources, keep=keep)) as results:
+        async with aclosing(gather(ctx, sources, stored=stored, keep=keep)) as results:
             async for kind, widget in results:
                 if widget is None:
                     yield _encode(FactAbsent(type="absent", place_id=place_id, kind=kind))
@@ -101,14 +107,18 @@ async def _stream(
     responses={
         200: {"content": {MEDIA_TYPE: {}}},
         404: {"description": "No such trip."},
-        409: {"description": "The trip has no place, or a run for it is already going."},
+        409: {
+            "description": "The trip has no place, its place has just changed, or a run for it "
+            "is already going."
+        },
         415: {"description": "The body is not JSON."},
         503: {"description": "Closed in production."},
     },
     description=(
-        "Fetches the facts about the trip's place that are missing, old or failed (or, with "
-        "`retry`, that one) and streams them as server-sent events: `start` with the cards to "
-        "expect, one `fact` or `absent` for each as it arrives, then `done`."
+        "Fetches the facts about the trip's place that are missing, old or failed (with "
+        "`retry`, only that one) and streams them as server-sent events: `start` with the cards "
+        "to expect, one `fact` or `absent` for each as it arrives, then `done`. A fetch that "
+        "fails over a good saved card sends the saved card."
     ),
 )
 async def trip_facts(
@@ -125,12 +135,20 @@ async def trip_facts(
             raise Problem(404, detail="No such trip.")
         if trip.place is None:
             raise Problem(409, detail="This trip has no place yet.")
-        stored = await load_facts(session, trip_id, trip.place.id)
+    place_id = trip.place.id
     try:
-        lease = acquire_run(run_key(trip_id, trip.place.id))
+        lease = acquire_run(run_key(trip_id, place_id))
     except RunInProgress as exc:
         raise Problem(409, detail="This trip's facts are already being fetched.") from exc
     try:
+        # Read again now the run is held: a run that has just ended may have saved facts.
+        async with request.app.state.sessionmaker() as session:
+            trip = await load_trip(session, trip_id)
+            if trip is None:
+                raise Problem(404, detail="No such trip.")
+            if trip.place is None or trip.place.id != place_id:
+                raise Problem(409, detail="This trip's place has just changed.")
+            stored = await load_facts(session, trip_id, place_id)
         ctx = FactContext(
             place=trip.place,
             when=travel_time(trip.brief.when if trip.brief else None, today),
@@ -142,7 +160,7 @@ async def trip_facts(
     except BaseException:
         lease.release()
         raise
-    events = _stream(request, trip_id, ctx, sources, lease)
+    events = _stream(request, trip_id, ctx, sources, stored, lease)
 
     async def close() -> None:
         # Lets go even if the stream was never read, or was left part way.

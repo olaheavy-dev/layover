@@ -10,6 +10,8 @@ from app.sources import holidays
 
 def _unavailable(ctx: FactContext) -> PublicHolidays:
     when = travel(ctx)
+    last = when.last_day or when.day
+    later = (last.year, last.month) > (when.year, when.month)
     return PublicHolidays(
         kind="public_holidays",
         state="error",
@@ -17,6 +19,8 @@ def _unavailable(ctx: FactContext) -> PublicHolidays:
         country=ctx.place.country_code,
         year=when.year,
         month=when.month,
+        end_year=last.year if later else None,
+        end_month=last.month if later else None,
         sources=[SourceLabel(status="unavailable", source=holidays.SOURCE)],
     )
 

@@ -246,7 +246,7 @@ export interface paths {
         put?: never;
         /**
          * Trip Facts
-         * @description Fetches the facts about the trip's place that are missing, old or failed (or, with `retry`, that one) and streams them as server-sent events: `start` with the cards to expect, one `fact` or `absent` for each as it arrives, then `done`.
+         * @description Fetches the facts about the trip's place that are missing, old or failed (with `retry`, only that one) and streams them as server-sent events: `start` with the cards to expect, one `fact` or `absent` for each as it arrives, then `done`. A fetch that fails over a good saved card sends the saved card.
          */
         post: operations["trip_facts_v1_trips__trip_id__facts_post"];
         delete?: never;
@@ -2226,7 +2226,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The trip has no place, or a run for it is already going. */
+            /** @description The trip has no place, its place has just changed, or a run for it is already going. */
             409: {
                 headers: {
                     [name: string]: unknown;

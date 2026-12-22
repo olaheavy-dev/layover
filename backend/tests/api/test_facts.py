@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
 
 from app.api import facts as facts_route
-from app.chat.runs import acquire_run
+from app.chat.runs import RunInProgress, acquire_run
 from app.contract.facts import FactEvent
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
@@ -26,7 +27,15 @@ from app.contract.widgets.brief_summary import BriefSummary
 from app.facts import FactContext, FactSource, registry, scripted
 from app.main import create_app
 from app.settings import Settings
-from app.trips.store import create_trip, load_facts, save_brief, set_place
+from app.trips.store import (
+    StoredFact,
+    StoredTrip,
+    create_trip,
+    load_facts,
+    load_trip,
+    save_brief,
+    set_place,
+)
 from tests.app_start import app_started
 from tests.facts.places import LISBON, NOWHERE, TROMSO
 
@@ -129,13 +138,15 @@ async def test_a_second_run_asks_only_for_what_failed_and_retry_asks_for_one(
     await _post(facts_client, trip_id)
 
     again = _events(await _post(facts_client, trip_id))
-    one = _events(await _post(facts_client, trip_id, {"retry": "daylight"}))
+    one = _events(await _post(facts_client, trip_id, {"retry": "money"}))
+    fresh = _events(await _post(facts_client, trip_id, {"retry": "daylight"}))
 
     # The sources not built yet answer Unavailable, so they are due again.
     assert sorted(_states(again)) == ["climate_chart", "money", "place_intro", "sea_conditions"]
     assert again[0].kinds == ["place_intro", "climate_chart", "money"]
     assert [e.type for e in one] == ["start", "fact", "done"]
-    assert (one[0].kinds, one[1].widget.kind) == (["daylight"], "daylight")
+    assert (one[0].kinds, one[1].widget.kind) == (["money"], "money")
+    assert [e.type for e in fresh] == ["start", "done"]
 
 
 async def test_no_month_leaves_the_dated_cards_out(
@@ -308,6 +319,83 @@ async def test_a_failing_source_leaves_the_others_and_names_no_trip_in_the_log(
     assert _states(events) == {"daylight": "error", "map": "filled"}
     assert events[-1].type == "done"
     assert trip_id not in json.dumps(logs, default=str)
+
+
+@pytest.mark.parametrize("retry", [None, "map"], ids=["run", "retry"])
+async def test_a_failed_refresh_sends_and_keeps_the_saved_card(
+    facts_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    app: FastAPI,
+    retry: str | None,
+) -> None:
+    trip_id = await _trip(db_session)
+
+    async def fail(ctx: FactContext) -> Widget | None:
+        raise RuntimeError("down")
+
+    stale = FactSource(**{**_source("map").__dict__, "max_age": timedelta()})
+    app.state.fact_sources = (stale,)
+    await _post(facts_client, trip_id)
+    before = await load_facts(db_session, trip_id, "Q597")
+    app.state.fact_sources = (FactSource(**{**stale.__dict__, "fetch": fail}),)
+
+    events = _events(await _post(facts_client, trip_id, {"retry": retry}))
+
+    assert events[1].widget == before[0].widget
+    assert await load_facts(db_session, trip_id, "Q597") == before
+
+
+async def test_saved_facts_are_read_while_the_run_is_held(
+    facts_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read before the run is taken, another run could save and finish in between."""
+    trip_id = await _trip(db_session)
+    held: list[bool] = []
+
+    async def spy(session: AsyncSession, trip: str, place: str) -> list[StoredFact]:
+        try:
+            acquire_run(facts_route.run_key(trip, place)).release()
+            held.append(False)
+        except RunInProgress:
+            held.append(True)
+        return await load_facts(session, trip, place)
+
+    monkeypatch.setattr(facts_route, "load_facts", spy)
+
+    await _post(facts_client, trip_id)
+
+    assert held == [True]
+
+
+async def test_a_place_that_changes_before_the_run_is_taken_is_409(
+    facts_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first read still sees Lisbon; by the time the run is held the trip is about Tromsø.
+
+    The first read's answer is made stale here: the tests' sessions share one transaction, so a
+    change saved while a request's session is open would be undone when that session closes."""
+    trip_id = await _trip(db_session)
+    await set_place(db_session, trip_id, TROMSO)
+    await db_session.commit()
+    reads: list[str] = []
+
+    async def stale_then_real(session: AsyncSession, trip: str) -> StoredTrip | None:
+        found = await load_trip(session, trip)
+        reads.append(trip)
+        return replace(found, place=LISBON) if found and len(reads) == 1 else found
+
+    monkeypatch.setattr(facts_route, "load_trip", stale_then_real)
+
+    response = await _post(facts_client, trip_id)
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert await load_facts(db_session, trip_id, "Q597") == []
+    acquire_run(facts_route.run_key(trip_id, "Q597")).release()  # the run was let go
 
 
 @pytest.mark.parametrize("retry", ["advice_card", None])

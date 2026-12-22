@@ -190,10 +190,30 @@ async def test_new_dates_make_dated_facts_due(ctx: FactContext) -> None:
 
 async def test_retry_fetches_one_fact(ctx: FactContext) -> None:
     holidays, money = _source("public_holidays"), _source("money")
-    stored = [_stored("money", "", _card("money"))]
+    stored = [_stored("money", "", _card("money", "error"))]
 
     assert due([holidays, money], stored, ctx, "money") == [money]
     assert due([holidays, money], stored, ctx, "map") == []
+
+
+async def test_retry_does_not_fetch_a_fresh_card(ctx: FactContext) -> None:
+    money = _source("money", max_age=timedelta(days=1))
+    holidays = _source("public_holidays")
+    stored = [
+        _stored("money", "", _card("money"), timedelta(hours=23)),
+        _stored("public_holidays", "2027-05", _card("public_holidays"), timedelta(days=400)),
+    ]
+
+    assert due([holidays, money], stored, ctx, "money") == []
+    assert due([holidays, money], stored, ctx, "public_holidays") == []
+
+
+async def test_retry_fetches_a_missing_or_out_of_date_card(ctx: FactContext) -> None:
+    money = _source("money", max_age=timedelta(days=1))
+    old = [_stored("money", "", _card("money"), timedelta(days=1, minutes=1))]
+
+    assert due([money], [], ctx, "money") == [money]
+    assert due([money], old, ctx, "money") == [money]
 
 
 async def test_no_month_skips_dated_facts(ctx: FactContext) -> None:
@@ -306,6 +326,110 @@ async def test_a_fact_that_cannot_be_saved_is_still_sent(ctx: FactContext) -> No
     assert [kind for kind, _ in found] == ["money"]
     assert [line["event"] for line in logs] == ["fact_not_saved"]
     assert "secret" not in str(logs)
+
+
+async def _refresh(
+    ctx: FactContext, source: FactSource, stored: list[StoredFact], retry: FactKind | None
+) -> tuple[list[tuple[FactKind, Widget | None]], list[tuple[str, Widget | None]]]:
+    """What is sent and what is saved when the due sources are asked over `stored`."""
+    saved: list[tuple[str, Widget | None]] = []
+
+    async def keep(from_source: FactSource, widget: Widget | None) -> None:
+        saved.append((from_source.kind, widget))
+
+    asked = due([source], stored, ctx, retry)
+    assert asked == [source]
+    sent = [item async for item in gather(ctx, asked, stored=stored, keep=keep)]
+    return sent, saved
+
+
+def _raising(kind: FactKind) -> FactSource:
+    return _source(kind, fails=True, max_age=timedelta(days=1))
+
+
+def _answering_unavailable(kind: FactKind) -> FactSource:
+    async def fetch(context: FactContext) -> Widget | None:
+        return _card(kind, "error")
+
+    return FactSource(**{**_source(kind, max_age=timedelta(days=1)).__dict__, "fetch": fetch})
+
+
+OLD = timedelta(days=2)
+RETRY = pytest.mark.parametrize("retry", [None, "money"], ids=["run", "retry"])
+FAILURE = pytest.mark.parametrize("failing", [_raising, _answering_unavailable])
+
+
+@RETRY
+@FAILURE
+async def test_a_failure_does_not_replace_a_good_card(
+    ctx: FactContext, failing: Any, retry: FactKind | None
+) -> None:
+    good = _card("money")
+
+    sent, saved = await _refresh(ctx, failing("money"), [_stored("money", "", good, OLD)], retry)
+
+    assert sent == [("money", good)]
+    assert saved == []
+
+
+@RETRY
+@FAILURE
+async def test_a_failure_over_an_unavailable_card_or_nothing_is_saved(
+    ctx: FactContext, failing: Any, retry: FactKind | None
+) -> None:
+    for stored in ([_stored("money", "", _card("money", "error"), OLD)], []):
+        sent, saved = await _refresh(ctx, failing("money"), stored, retry)
+
+        assert [(kind, card.state) for kind, card in sent if card] == [("money", "error")]
+        assert saved == sent
+
+
+@pytest.mark.parametrize("retry", [None, "public_holidays"], ids=["run", "retry"])
+async def test_a_failure_over_another_months_card_is_saved(
+    ctx: FactContext, retry: FactKind | None
+) -> None:
+    stored = [_stored("public_holidays", "2027-04", _card("public_holidays"))]
+
+    sent, saved = await _refresh(ctx, _raising("public_holidays"), stored, retry)
+
+    assert [(kind, card.state) for kind, card in sent if card] == [("public_holidays", "error")]
+    assert saved == sent
+
+
+async def test_a_kept_live_card_is_sent_as_cached(ctx: FactContext) -> None:
+    """Decision 0025: a value saved as Live and read back later shows as Cached."""
+    fetched = datetime(2026, 12, 1, 9, tzinfo=UTC)
+    live = Money(
+        kind="money",
+        state="filled",
+        sources=[SourceLabel(status="live", source="A test", captured_at=fetched)],
+    )
+    stored = [StoredFact("money", "", live, fetched)]
+
+    [(_, card)], _ = await _refresh(ctx, _raising("money"), stored, None)
+
+    assert card is not None
+    assert [(s.status, s.captured_at) for s in card.sources] == [("cached", fetched)]
+
+
+@pytest.mark.parametrize("which", ["registry", "scripted"])
+async def test_every_holidays_card_of_a_split_stay_names_both_months(
+    ctx: FactContext, which: str
+) -> None:
+    stay = _with(ctx, when=days(date(2027, 12, 28), date(2028, 1, 3)))
+    sources = registry.SOURCES if which == "registry" else scripted.SOURCES
+    source = next(s for s in sources if s.kind == "public_holidays")
+    nowhere = _with(stay, place=LISBON.model_copy(update={"country_code": None}))
+
+    [(_, filled)] = await _run(stay, [source])
+    [(_, not_known)] = await _run(
+        nowhere, [next(s for s in registry.SOURCES if s.kind == "public_holidays")]
+    )
+    cards = [filled, not_known, source.unavailable(stay)]
+
+    for card in cards:
+        assert isinstance(card, PublicHolidays)
+        assert (card.year, card.month, card.end_year, card.end_month) == (2027, 12, 2028, 1)
 
 
 def test_the_registry_lists_every_module_in_kinds() -> None:

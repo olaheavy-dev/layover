@@ -1,7 +1,8 @@
 """Which facts are due, and gathering them all at once, each as soon as it is ready.
 
 Every card leaves here with `about` set to the place (the store and the event refuse a card
-without it). A source that fails or is slow gives its Unavailable card and the others go on.
+without it). A source that fails or is slow gives its Unavailable card and the others go on,
+unless a good answer is already saved for the same dates: that one is sent and left as it is.
 Logs name the kind of fact and the error's type only.
 """
 
@@ -50,14 +51,16 @@ def due(
     ctx: FactContext,
     retry: FactKind | None,
 ) -> list[FactSource]:
-    """The sources to ask now: those missing, old, failed or fetched for other dates, or with
-    `retry` that one alone. A dated fact waits for a travel month."""
+    """The sources to ask now: those missing, old, failed or fetched for other dates; with
+    `retry`, that one alone and only if it is one of those. A dated fact waits for a travel
+    month."""
     kept = {fact.kind: fact for fact in stored}
     return [
         source
         for source in sources
         if not (source.needs_month and ctx.when is None)
-        and (source.kind == retry if retry else _is_due(source, kept.get(source.kind), ctx))
+        and (retry is None or source.kind == retry)
+        and _is_due(source, kept.get(source.kind), ctx)
     ]
 
 
@@ -74,12 +77,32 @@ def expected(ctx: FactContext, sources: Sequence[FactSource]) -> list[FactKind]:
 @dataclass
 class _Job:
     source: FactSource
+    before: StoredFact | None = None  # what was saved before this run
     keeping: bool = False  # being saved, so it is not cancelled
 
 
-async def _card(ctx: FactContext, source: FactSource) -> Widget | None:
-    if _left_out(ctx.place, source.kind):
+def _read_back(card: Widget, fetched_at: datetime) -> Widget:
+    """A saved card sent again: what was Live when saved is Cached now (decision 0025)."""
+    labels = [
+        label.model_copy(
+            update={"status": "cached", "captured_at": label.captured_at or fetched_at}
+        )
+        if label.status == "live"
+        else label
+        for label in card.sources
+    ]
+    return card.model_copy(update={"sources": labels})
+
+
+def _good(ctx: FactContext, source: FactSource, fact: StoredFact | None) -> StoredFact | None:
+    """The saved card a failure must not replace: for the same params, and not an error. (A fact
+    saved as not applying is never asked again for the same params.)"""
+    if fact is None or fact.params != source.params(ctx) or fact.widget is None:
         return None
+    return None if fact.widget.state == "error" else fact
+
+
+async def _card(ctx: FactContext, source: FactSource) -> Widget | None:
     try:
         async with asyncio.timeout(source.timeout_s):
             card = await source.fetch(ctx)
@@ -97,7 +120,16 @@ async def _card(ctx: FactContext, source: FactSource) -> Widget | None:
 async def _gather_one(
     ctx: FactContext, job: _Job, keep: Keep | None
 ) -> tuple[FactKind, Widget | None]:
-    card = await _card(ctx, job.source)
+    kind = job.source.kind
+    if _left_out(ctx.place, kind):
+        card = None
+    else:
+        card = await _card(ctx, job.source)
+        if card is not None and card.state == "error":
+            good = _good(ctx, job.source, job.before)
+            if good is not None and good.widget is not None:
+                # Nothing is saved, so it stays due.
+                return kind, _read_back(good.widget, good.fetched_at)
     if keep is not None:
         job.keeping = True
         try:
@@ -108,14 +140,20 @@ async def _gather_one(
 
 
 async def gather(
-    ctx: FactContext, sources: Sequence[FactSource], *, keep: Keep | None = None
+    ctx: FactContext,
+    sources: Sequence[FactSource],
+    *,
+    stored: Sequence[StoredFact] = (),
+    keep: Keep | None = None,
 ) -> AsyncGenerator[tuple[FactKind, Widget | None]]:
     """Ask every source at once and yield each answer as it arrives (None: it does not apply).
 
     `keep` is awaited for each answer before it is yielded, so a finished fact is saved even if
     nobody reads on. Closing early cancels the sources still being asked and lets the saves end.
+    A source that fails over a good answer in `stored` yields that answer, and nothing is kept.
     """
-    jobs = [_Job(source) for source in sources]
+    before = {fact.kind: fact for fact in stored}
+    jobs = [_Job(source, before.get(source.kind)) for source in sources]
     tasks = {asyncio.create_task(_gather_one(ctx, job, keep)): job for job in jobs}
     try:
         for done in asyncio.as_completed(list(tasks)):
