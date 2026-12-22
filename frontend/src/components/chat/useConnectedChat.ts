@@ -18,7 +18,7 @@ export type ChatConnection = {
 // `E` is the kind of message box the screen uses (an input in the chat column, a text area in the
 // composer); `composerRef` goes on it.
 export function useConnectedChat<E extends HTMLElement = HTMLInputElement>(chat: ChatConnection) {
-  const { messages, status, failure, tripId, send, retry, stop } = useChat(chat.tripId, {
+  const { messages, status, failure, tripId, tripUpdate, send, retry, stop } = useChat(chat.tripId, {
     initialMessages: chat.initialMessages,
     fetch: chat.fetch,
   });
@@ -51,6 +51,7 @@ export function useConnectedChat<E extends HTMLElement = HTMLInputElement>(chat:
     status,
     failure,
     busy,
+    tripUpdate,
     send: (text: string) => void send(text),
     answer,
     retry: () => {
