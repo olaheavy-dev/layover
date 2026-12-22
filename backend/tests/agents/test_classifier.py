@@ -254,11 +254,14 @@ async def test_a_country_reply_completes_the_earlier_question(models: AgentModel
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
-async def test_weather_is_destination_facts_with_no_search_fields(models: AgentModels) -> None:
-    """Closes the #197 example: weather is a fact Layover answers itself, never a web search."""
+async def test_weather_is_destination_facts_with_its_place_and_no_topic(
+    models: AgentModels,
+) -> None:
+    """Closes the #197 example: weather is a fact Layover answers itself, never a web search.
+    Its place is read, so the trip can be offered it (step 3, spec 6a.1)."""
     got = await classify("Is Lisbon rainy in May?", [], models=models)
     assert got.result.intent == "destination_facts"
-    assert got.places == ()
+    assert [ask.name for ask in got.places] == ["Lisbon"]
     assert got.topic is None
 
 
