@@ -339,3 +339,70 @@ def test_the_month_that_is_left_is_read(when: str, expected: TravelTime) -> None
     Source: re-review of #429, finding 1.
     """
     assert travel_time(when, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("next December 23", days(date(2027, 12, 23))),
+        ("23 next December", days(date(2027, 12, 23))),
+        ("next 23 December", days(date(2027, 12, 23))),
+        ("next December 23 to 28", days(date(2027, 12, 23), date(2027, 12, 28))),
+        ("next December 28 to January 3", days(date(2027, 12, 28), date(2028, 1, 3))),
+        ("next December 3", days(date(2027, 12, 3))),
+        ("December 23", days(date(2026, 12, 23))),
+        ("this December 23", days(date(2026, 12, 23))),
+        ("23 to 28 December", days(date(2026, 12, 23), date(2026, 12, 28))),
+        ("next May 12", days(date(2027, 5, 12))),
+        ("12 to 17 next May", days(date(2027, 5, 12), date(2027, 5, 17))),
+        ("December 23 next year", days(date(2027, 12, 23))),
+        ("23 to 28 December next year", days(date(2027, 12, 23), date(2027, 12, 28))),
+        ("next mid December", middle(2027, 12)),
+        ("next mid-December", middle(2027, 12)),
+    ],
+)
+def test_next_and_next_year_mean_the_same_with_days(when: str, expected: TravelTime) -> None:
+    """Working: today is 22 Dec 2026. "next" with December, the month of today, is December 2027,
+    with days as without; May is not the month of today, so "next May" is the coming one, 2027.
+    "next year" is 2027. A stay from 28 December into January ends in 2028.
+
+    Source: Codex review of PR #441; issue #429's month rules.
+    """
+    assert travel_time(when, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "this December 3",
+        "not 12 August",
+        "not August 12",
+        "except 12 to 17 August",
+        "not this December",
+        "not next December 23",
+    ],
+)
+def test_a_past_or_ruled_out_date_gives_none(when: str) -> None:
+    """Working: 3 December of this year is before 22 Dec 2026, and a date in the past is not moved
+    a year when the traveller says "this". The others are ruled out.
+
+    Source: Codex review of PR #441; decision 0011 rule 1.
+    """
+    assert travel_time(when, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("May or June next year", middle(2028, 5)),
+        ("12 May or 3 June next year", days(date(2028, 5, 12))),
+        ("12 May or 3 June 2029", days(date(2029, 5, 12))),
+    ],
+)
+def test_a_year_after_a_list_counts_with_and_without_days(when: str, expected: TravelTime) -> None:
+    """Working: today here is 10 Jan 2027, so "next year" is 2028; the year after the last month of
+    a list is the first month's too.
+
+    Source: Codex review of PR #441; issue #429's month rules.
+    """
+    assert travel_time(when, date(2027, 1, 10)) == expected

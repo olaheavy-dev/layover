@@ -4,7 +4,8 @@ The traveller's words are read for a month name and, beside it, days and a year.
 month ("sometime warm") give None: nothing is guessed (decision 0011, rule 1).
 
 - A month with no year means the next one; the month of today means this year. "next" with the
-  month of today means a year from now, and "next year" means the year after today's.
+  month of today means a year from now, with days or without, and "next year" means the year
+  after today's. "this" with the month of today means this year, so a day already past gives None.
 - A day with no year that is already past means next year.
 - With no days, the day is the 15th, the middle of the month, and `dates_set` is False. So it is
   when days are written but it is not clear which ("12 and 17 May").
@@ -155,6 +156,8 @@ _BETWEEN_NOT_AND_MONTH = frozenset(
         "come",
         "make",
         "manage",
+        "next",
+        "this",
     }
 )
 _MOST_WORDS_BETWEEN = 5
@@ -274,13 +277,14 @@ def travel_time(when: str | None, today: date) -> TravelTime | None:
         return None
     first = mentions[0]
     second = mentions[1] if len(mentions) > 1 else None
+    listed = _end_of_list(tokens, mentions)
     if first.first is None:
-        return _month_only(tokens, first, _end_of_list(tokens, mentions), today)
+        return _month_only(tokens, first, listed, today)
     if first.last is not None:
-        return _dates(tokens, first, first.first, first.last, first, today)
+        return _dates(tokens, first, first.first, first.last, first, listed, today)
     if second is not None and second.first is not None and _is_range(tokens, first, second):
-        return _dates(tokens, first, first.first, second.first, second, today)
-    return _dates(tokens, first, first.first, None, first, today)
+        return _dates(tokens, first, first.first, second.first, second, listed, today)
+    return _dates(tokens, first, first.first, None, first, listed, today)
 
 
 def _token(tokens: list[str], at: int) -> str:
@@ -338,14 +342,16 @@ def _mention(tokens: list[str], at: int, ranges: frozenset[str]) -> _Mention:
     ("May 12 to 17")."""
     month = MONTHS[tokens[at]]
     lists = _LIST - ranges
-    if (day := _day_at(tokens, at - 1)) is not None:
-        joiner = _token(tokens, at - 2)
-        other = _day_at(tokens, at - 3)
-        if other is not None and _token(tokens, at - 4) not in MONTHS:
+    # "23 next December": the day is before "next" or "this".
+    named = at - 1 if _token(tokens, at - 1) in ("next", "this") else at
+    if (day := _day_at(tokens, named - 1)) is not None:
+        joiner = _token(tokens, named - 2)
+        other = _day_at(tokens, named - 3)
+        if other is not None and _token(tokens, named - 4) not in MONTHS:
             if joiner in ranges:
-                return _Mention(at, month, other, day, at - 3, at + 1)
+                return _Mention(at, month, other, day, named - 3, at + 1)
             if joiner in lists:
-                return _Mention(at, month, None, None, at - 3, at + 1, unclear=True)
+                return _Mention(at, month, None, None, named - 3, at + 1, unclear=True)
         # "12 May to the 17th"
         last = _day_at(tokens, at + 2)
         if (
@@ -353,8 +359,8 @@ def _mention(tokens: list[str], at: int, ranges: frozenset[str]) -> _Mention:
             and _token(tokens, at + 1) in ranges
             and _token(tokens, at + 3) not in MONTHS
         ):
-            return _Mention(at, month, day, last, at - 1, at + 3)
-        return _Mention(at, month, day, None, at - 1, at + 1)
+            return _Mention(at, month, day, last, named - 1, at + 3)
+        return _Mention(at, month, day, None, named - 1, at + 1)
     if (day := _day_at(tokens, at + 1)) is not None:
         joiner = _token(tokens, at + 2)
         other = _day_at(tokens, at + 3)
@@ -478,6 +484,17 @@ def _says_next_year(tokens: list[str], mention: _Mention) -> bool:
     return ["next", "year"] in (tokens[after : after + 2], tokens[max(before - 2, 0) : before])
 
 
+def _says(tokens: list[str], mention: _Mention, word: str) -> bool:
+    """Whether "next" or "this" stands before the month or its days ("next mid May", "this 23
+    December")."""
+    for before in (mention.at - 1, mention.start - 1):
+        while _token(tokens, before) in ("mid", "early", "late", "-"):
+            before -= 1
+        if _token(tokens, before) == word:
+            return True
+    return False
+
+
 def _next_year_of(month: int, today: date) -> int:
     return today.year if month >= today.month else today.year + 1
 
@@ -494,11 +511,11 @@ def _month_only(
 ) -> TravelTime | None:
     month = mention.month
     year = _year_beside(tokens, mention) or _year_beside(tokens, last_listed)
-    if _says_next_year(tokens, mention):
+    if _says_next_year(tokens, mention) or _says_next_year(tokens, last_listed):
         year = today.year + 1
     if year is None:
         year = _next_year_of(month, today)
-        if _token(tokens, mention.at - 1) == "next" and (year, month) == (today.year, today.month):
+        if month == today.month and _says(tokens, mention, "next"):
             year += 1
     elif (year, month) < (today.year, today.month):
         return None
@@ -513,16 +530,27 @@ def _dates(
     start_day: int,
     last: int | None,
     end: _Mention,
+    listed: _Mention,
     today: date,
 ) -> TravelTime | None:
+    """`end` is the month the stay ends in; `listed` the last month of a list `start` begins. A
+    year or "next year" written beside any of them counts, as it does with no days."""
     crosses_new_year = end.month < start.month
     year = _year_beside(tokens, start)
     if year is None:
-        # A year written only after a stay into January belongs to its end.
-        end_year = _year_beside(tokens, end)
-        year = None if end_year is None else end_year - int(crosses_new_year)
-    if _says_next_year(tokens, start) or _says_next_year(tokens, end):
+        # A year written only after a stay (or a list) into January belongs to its end.
+        for other in (end, listed):
+            if (after := _year_beside(tokens, other)) is not None:
+                year = after - int(other.month < start.month)
+                break
+    if any(_says_next_year(tokens, mention) for mention in (start, end, listed)):
         year = today.year + 1
+    # "next" and "this" with the month of today, as with no days.
+    if year is None and start.month == today.month:
+        if _says(tokens, start, "next"):
+            year = today.year + 1
+        elif _says(tokens, start, "this"):
+            year = today.year
     given = year is not None
     if year is None:
         year = _next_year_of(start.month, today)
@@ -531,12 +559,12 @@ def _dates(
             year += 1
     first_day = _date(year, start.month, start_day)
     if first_day is None:
-        return _month_only(tokens, start, start, today)
+        return _month_only(tokens, start, listed, today)
     last_day = None
     if last is not None:
         last_day = _date(year + int(crosses_new_year), end.month, last)
         if last_day is None or last_day < first_day:
-            return _month_only(tokens, start, start, today)
+            return _month_only(tokens, start, listed, today)
     if given and (last_day or first_day) < today:
         return None
     return TravelTime(
