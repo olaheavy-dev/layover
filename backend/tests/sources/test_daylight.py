@@ -158,8 +158,8 @@ def test_nearest_minute_half_a_minute_rounds_up(moment: datetime, shown: str) ->
     Working: 06:24:29.999999 is below the half, so 06:24. 06:24:30 is the half, so 06:25.
     06:24:30.000001 is above it, so 06:25. 23:59:30 goes up into the next day. A time of day has
     no negative case.
-    Source: the US Naval Observatory tabulates to one minute (https://aa.usno.navy.mil/data/mrst,
-    read 22 Dec 2026). Half up is this module's choice.
+    Source: the register line of 22 Dec 2026 in docs/decisions/README.md, "Sunrise and sunset are
+    shown to the nearest minute; half a minute goes up".
     """
     assert nearest_minute(moment).strftime("%d %H:%M") == shown
 
@@ -174,6 +174,45 @@ def test_an_island_is_timed_at_its_town_and_says_so() -> None:
     card = daylight(TENERIFE, month(2027, 5))
 
     assert (card.place, card.measured_at) == ("Tenerife", "Santa Cruz de Tenerife")
+
+
+def test_an_islands_times_are_the_towns_and_not_its_centres() -> None:
+    """The town's position, not the island's, gives the times: exact to the minute.
+
+    Working: 15 May 2027, tz=1. Santa Cruz de Tenerife (28.4667, -16.25): Rise 07:15, Set 20:48.
+    The island's own position (28.2686, -16.6056) is further west: Rise 07:16, Set 20:49.
+    Source: US Naval Observatory, both positions, read 22 Dec 2026.
+    """
+    card = daylight(TENERIFE, month(2027, 5))
+
+    assert (card.sunrise, card.sunset) == (time(7, 15), time(20, 48))
+
+
+@pytest.mark.parametrize(
+    ("day", "rise", "sets", "length"),
+    [
+        (date(2027, 3, 27), (6, 30), (18, 55), 745),
+        (date(2027, 3, 28), (7, 28), (19, 56), 748),
+        (date(2027, 10, 31), (7, 2), (17, 38), 636),
+    ],
+    ids=["before-spring", "spring-change", "autumn-change"],
+)
+def test_daylight_on_a_clock_change_day_uses_the_new_clock(
+    day: date, rise: tuple[int, int], sets: tuple[int, int], length: int
+) -> None:
+    """Lisbon's clocks change on the last Sunday of March and of October, before sunrise.
+
+    Working: 28 March and 31 October 2027 are those Sundays. 27 March, tz=0: 06:30 and 18:55,
+    12 h 25 min = 745. 28 March, tz=1: 07:28 and 19:56, 12 h 28 min = 748. 31 October, tz=0:
+    07:02 and 17:38, 10 h 36 min = 636. A wrong clock would be 60 minutes out.
+    Source: US Naval Observatory, all three dates, read 22 Dec 2026.
+    """
+    card = daylight(LISBON, days(day))
+
+    assert close(card.sunrise, *rise)
+    assert close(card.sunset, *sets)
+    assert card.day_length_minutes is not None
+    assert abs(card.day_length_minutes - length) <= 4
 
 
 def test_a_place_with_no_position_is_not_known() -> None:

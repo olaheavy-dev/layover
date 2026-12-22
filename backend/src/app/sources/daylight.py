@@ -45,8 +45,8 @@ class _SunDay:
 
 
 def nearest_minute(moment: datetime) -> datetime:
-    """To the nearest minute, half a minute going up (`moment` is in UTC or has no clock change
-    within half a minute)."""
+    """To the nearest minute, half a minute going up: the register line of 22 Dec 2026 in
+    docs/decisions/README.md. (`moment` is in UTC or has no clock change within half a minute.)"""
     return (moment + timedelta(seconds=30)).replace(second=0, microsecond=0)
 
 
