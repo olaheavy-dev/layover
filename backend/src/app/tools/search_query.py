@@ -29,71 +29,39 @@ parsed once per process, at start-up (`warm`, called from the app's lifespan).
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict
 
 from app.tools.folding import fold
+from app.tools.place_match import (
+    _UK_COUNTRY_KEY,
+    _UK_COUNTRY_NAMES,
+    _UK_NATION_NAMES,
+    Place,
+    PlaceAsk,
+    _country_names,
+    _index,
+    _one_in_country,
+    _raw,
+    places,
+)
 from app.tools.search_topics import TOPICS
 
-_DATA = Path(__file__).resolve().parent.parent / "data" / "places.json"
-
-# The country key of the UK entries in the file, and what a traveller may call it, folded: a UK
-# nation given as the country means the United Kingdom (decision 0023).
-_UK_COUNTRY_KEY = "United Kingdom"
-_UK_NATION_NAMES = frozenset(
-    fold(name)
-    for name in (
-        "United Kingdom",
-        "UK",
-        "U.K.",
-        "Great Britain",
-        "Britain",
-        "England",
-        "Scotland",
-        "Wales",
-        "Northern Ireland",
-    )
-)
-
-
-# The UK as a place with no country given (decision 0023): "UK" is an alias of India's
-# Uttarakhand, not of the UK entry, so these names go to the country entry directly. England,
-# Scotland and Wales are regions and match as regions.
-_UK_COUNTRY_NAMES = frozenset(
-    fold(name) for name in ("United Kingdom", "UK", "U.K.", "Britain", "Great Britain")
-)
-
-
-@dataclass(frozen=True)
-class Place:
-    id: str
-    name: str
-    country: str
-    kind: str  # "country", "region" or "place"
-    aliases: tuple[str, ...] = ()
-
-
-def _at_most_100(text: str) -> str:
-    """No listed name is near 100 characters. A check, not `max_length`, so the schema the
-    classifier sends the model (and its recorded requests) stays the same."""
-    if len(text) > 100:
-        raise ValueError("longer than 100 characters")
-    return text
-
-
-class PlaceAsk(BaseModel):
-    """A place as the model read it from the question. Never used as written."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    name: Annotated[str, AfterValidator(_at_most_100)]
-    country: Annotated[str, AfterValidator(_at_most_100)] | None = None
+# The matching lives in `place_match`; these names are still read from here.
+__all__ = [
+    "NotSearchable",
+    "Place",
+    "PlaceAsk",
+    "SearchQuery",
+    "_raw",
+    "build_query",
+    "places",
+    "warm",
+]
 
 
 class NotSearchable(BaseModel):
@@ -137,23 +105,6 @@ class SearchQuery:
 
 
 @cache
-def _raw() -> dict[str, Any]:
-    raw: dict[str, Any] = json.loads(_DATA.read_text(encoding="utf-8"))
-    return raw
-
-
-@cache
-def places() -> tuple[Place, ...]:
-    rows: list[Place] = []
-    for country, entries in _raw()["places"].items():
-        for row in entries:
-            # row[4], the map's position [lat, lon], is not read here.
-            aliases = tuple(row[3]) if len(row) > 3 else ()
-            rows.append(Place(row[0], row[1], country, row[2], aliases))
-    return tuple(rows)
-
-
-@cache
 def _listed(all_places: tuple[Place, ...]) -> frozenset[Place]:
     return frozenset(all_places)
 
@@ -164,38 +115,6 @@ def warm() -> None:
     _listed(all_places)
     _index(all_places)
     _country_names(all_places)
-
-
-@cache
-def _index(all_places: tuple[Place, ...]) -> dict[str, tuple[Place, ...]]:
-    index: dict[str, list[Place]] = {}
-    for place in all_places:
-        for name in (place.name, *place.aliases):
-            bucket = index.setdefault(fold(name), [])
-            if place not in bucket:
-                bucket.append(place)
-    return {key: tuple(value) for key, value in index.items()}
-
-
-@cache
-def _country_names(all_places: tuple[Place, ...]) -> dict[str, tuple[str, ...]]:
-    """Folded country name or alias -> every country key that has it ("Congo" is two)."""
-    names: dict[str, list[str]] = {}
-    for place in all_places:
-        if place.kind == "country":
-            for name in (place.name, *place.aliases):
-                bucket = names.setdefault(fold(name), [])
-                if place.country not in bucket:
-                    bucket.append(place.country)
-    return {key: tuple(value) for key, value in names.items()}
-
-
-def _one_in_country(entries: Sequence[Place], name: str) -> Place | None:
-    """The single entry for `name` among entries of one country; an entry's own name beats
-    another entry's alias ("Lisbon" is the city, not the district). Else None."""
-    own = [place for place in entries if fold(place.name) == name]
-    pool = own or list(entries)
-    return pool[0] if len(pool) == 1 else None
 
 
 def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | NotSearchable:
