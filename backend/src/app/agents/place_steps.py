@@ -33,7 +33,14 @@ from app.chat.offer import (
 from app.contract.intent import Intent
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
-from app.tools.airports import Choose, Found, NoMatch, NotUK, find_departure
+from app.tools.airports import (
+    Choose,
+    DepartureMatch,
+    Found,
+    NoMatch,
+    NotUK,
+    find_departure,
+)
 from app.tools.folding import fold
 from app.tools.place_match import (
     Matched,
@@ -117,20 +124,22 @@ def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | Non
     return None if isinstance(found, NoPlace) else PlaceAnswer("town", town=found)
 
 
-def destinations(asks: Sequence[PlaceAsk], text: str, asked_airport: bool) -> list[PlaceAsk]:
-    """The places asked about, without where the traveller leaves from: a UK airport's place
-    written after "from", or any one in the answer to Layover's airport question unless the
-    words say they go there."""
+def destinations(asks: Sequence[PlaceAsk], text: str) -> list[PlaceAsk]:
+    """A question's places, without a UK airport's place written after "from"."""
     words = f" {fold(text)} "
-    kept = []
-    for ask in asks:
-        name = fold(ask.name)
-        goes_there = any(f" {verb} {name} " in words for verb in ("to", "visit", "visiting"))
-        leaves = f" from {name} " in words or (asked_airport and not goes_there)
-        if leaves and not isinstance(find_departure(ask.name), NoMatch | NotUK):
-            continue
-        kept.append(ask)
-    return kept
+    return [
+        ask
+        for ask in asks
+        if f" from {fold(ask.name)} " not in words
+        or isinstance(find_departure(ask.name), NoMatch | NotUK)
+    ]
+
+
+def without_departure(asks: Sequence[PlaceAsk], origin: DepartureMatch | None) -> list[PlaceAsk]:
+    """A planning message's places, without the departure just read from it."""
+    if not isinstance(origin, Found | Choose):
+        return list(asks)
+    return [ask for ask in asks if find_departure(ask.name) != origin]
 
 
 def _departure_said(text: str | None) -> Extracted:

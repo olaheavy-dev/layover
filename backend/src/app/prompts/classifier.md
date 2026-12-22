@@ -18,7 +18,7 @@ If you are not confident which intent fits, set `confident` to false, set `inten
 Places: fill `search_places` when the intent is `plan_trip`, `itinerary`, `destination_facts` or `unsupported_travel`. For every other intent leave it empty.
 
 - `search_places`: every place the latest message names as where the traveller wants to go or what they ask about, each as `name` and `country`. Copy the place name as the traveller wrote it. Give `country` when the traveller or a recent turn says it, and otherwise leave it null. Never list where the traveller leaves from or flies from. Never list a place that only an earlier turn names, except as said below. Never put people, dates, numbers, health details or contact details in a name or country. If the traveller names two places, list both.
-- A place name that answers "Which UK airport would you fly from?" is where the traveller leaves from, so leave `search_places` empty.
+- A place name that answers "Which UK airport would you fly from?" is where the traveller leaves from, so do not list it. Still list any other place the message says they want to go to.
 - If Layover last asked for a town, a short reply that is only a place name answers that question: keep the conversation's intent and list that place.
 
 Searching the web: fill `search_topic` only when the intent is `unsupported_travel`. For every other intent leave `search_topic` null.

@@ -237,3 +237,84 @@ def test_when_text_reads_back_as_the_same_time(words: str) -> None:
     when = travel_time(words, today)
     assert isinstance(when, TravelTime)
     assert travel_time(when_text(when), today) == when
+
+
+@pytest.mark.parametrize(
+    "text", ["yes \U0001f44e", "yes \u274c", "yes?", "use Lisbon?", "yes + no"]
+)
+def test_a_question_mark_or_a_symbol_is_never_a_yes(text: str) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) is None
+    assert named_place(text, [LISBON]) is None
+
+
+def test_a_question_mark_is_never_a_pick() -> None:
+    assert pick_place("Spain?", which_place(barcelonas(), sets_place=True)) is None
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        "about \u00a31,500",
+        "about \u00a31,500.50 in total",
+        "with my two kids",
+        "me and my wife",
+        "me and my husband",
+        "me and my partner",
+        "for 10 days",
+        "in June or July",
+        "in May next year",
+    ],
+)
+def test_read_answer_takes_these_details_after_yes(rest: str) -> None:
+    assert read_answer(f"yes, {rest}", offer_for(LISBON, None)) == Answer("yes", rest)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "yep",
+        "Yeah!",
+        "ok",
+        "Okay.",
+        "sure",
+        "sounds good",
+        "go on then",
+        "yes I would",
+        "Yes, I do.",
+        "yes do",
+        "yes of course",
+        "yes definitely",
+        "yes absolutely",
+        "yes go ahead",
+        "yes go on then",
+        "yes let's do it",
+        "yes let\u2019s go",
+        "yes please do",
+        "yes that's fine",
+        "yes that\u2019s right",
+        "yes that works",
+        "yes that sounds good",
+        "yes thank you very much",
+        "yes Lisbon",
+        "Yes, Lisbon please!",
+        "yes to Lisbon",
+    ],
+)
+def test_read_answer_whole_message_yes(text: str) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) == Answer("yes")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "yes, why not",
+        "yes, that one",
+        "ok but not Lisbon",
+        "sure, what's the weather like",
+        "yes Porto",
+        "yes to Porto",
+        "yep, in June",
+    ],
+)
+def test_read_answer_keeps_these_out(text: str) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) is None

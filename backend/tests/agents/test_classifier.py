@@ -352,3 +352,19 @@ async def test_an_airport_answer_is_not_a_place(models: AgentModels) -> None:
     got = await classify("Manchester", history, models=models)
     assert got.result.intent == "plan_trip"
     assert got.places == ()
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_a_destination_given_with_the_airport_answer_is_listed(
+    models: AgentModels,
+) -> None:
+    """Step 3, spec 6a.5: the departure is not listed, and the destination beside it is."""
+    history = [
+        TurnSummary("traveller", "I'd like a beach holiday in June"),
+        TurnSummary("layover", QUESTIONS["origin"]),
+    ]
+    got = await classify("Manchester, and I want to go to Lisbon", history, models=models)
+    assert got.result.intent == "plan_trip"
+    assert [ask.name for ask in got.places] == ["Lisbon"]

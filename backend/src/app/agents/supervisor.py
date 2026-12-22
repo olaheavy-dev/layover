@@ -57,6 +57,7 @@ from app.agents.place_steps import (
     town_answer,
     with_answer,
     with_brief,
+    without_departure,
 )
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.chat.offer import (
@@ -197,12 +198,6 @@ STEP_NAMES: dict[str, str] = {
 }
 
 
-def _asked_airport(turn: Turn) -> bool:
-    """Whether Layover's last reply asked which airport the traveller leaves from."""
-    last = next((t.text for t in reversed(turn.history) if t.role == "layover"), "")
-    return bool(turn.brief.pending_choices) or brief_agent.QUESTIONS["origin"] in last
-
-
 def not_known(intent: Intent) -> Reply:
     text, missing, reason = NOT_YET[intent]
     widget = NotKnown(
@@ -303,9 +298,10 @@ class Supervisor:
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
-        asks = destinations(routed.places, turn.text, _asked_airport(turn))
         # A bare name after "which town?" is that town, never a departure airport.
-        a_town = turn.places.asked_town and any(fold(a.name) == fold(turn.text) for a in asks)
+        a_town = turn.places.asked_town and any(
+            fold(a.name) == fold(turn.text) for a in routed.places
+        )
         if routed.picked is not None:
             extracted = Extracted(origin=Found(routed.picked))
         elif routed.confirm:
@@ -318,6 +314,7 @@ class Supervisor:
             if turn.places.offer is not None:
                 last = turn.places.offer.question
             extracted = await self._team.extract(turn.text, turn.brief, last)
+        asks = without_departure(routed.places, extracted.origin)
         question = question_about(asks, turn.places, routed.intent or "plan_trip")
         if question is not None:
             return with_brief(question, turn.brief, extracted, turn.today, turn.places)
@@ -370,7 +367,7 @@ class Supervisor:
         reply = not_known(intent)
         if intent != "destination_facts" and intent not in PLANNING:
             return reply
-        asks = destinations(routed.places, turn.text, _asked_airport(turn))
+        asks = destinations(routed.places, turn.text)
         question = question_about(asks, turn.places, intent)
         return reply if question is None else with_answer(reply, question, turn.brief)
 
