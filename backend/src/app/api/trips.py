@@ -5,20 +5,22 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 import structlog
 from fastapi import APIRouter, Path
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.brief.travel_time import month_key, travel_time
 from app.contract.intent import Departure
+from app.contract.place import TripPlace
 from app.contract.trip import Pin
 from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.db import SessionDep
 from app.problems import Problem
-from app.trips.store import Unpinnable, load_trip, pin_widget
+from app.trips.store import Unpinnable, facts_to_show, load_facts, load_trip, pin_widget
 from app.trips.stored_widgets import read_stored_widget
 
 router = APIRouter(prefix="/trips", tags=["trips"])
@@ -42,17 +44,29 @@ class WorkingTrip(BaseModel):
     brief: BriefSummary | None
     departure: Departure | None
     pinned: list[Pin]
+    place: TripPlace | None
+    name: str | None
+    month_key: str | None  # the travel month or dates read from the brief's "when"
+    facts: list[Widget]  # the saved facts about `place`
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
 
 
 @router.get(
     "/{trip_id}",
     responses={404: {"description": "No such trip."}},
-    description="Returns a working trip with its messages and brief.",
+    description="Returns a working trip with its messages, brief, place and saved facts.",
 )
 async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
     trip = await load_trip(session, trip_id)
     if trip is None:
         raise Problem(404, detail="No such trip.")
+    when = trip.brief.when if trip.brief else None
+    month = month_key(travel_time(when, _today()))
+    facts = await load_facts(session, trip.id, trip.place.id) if trip.place else []
+    name = trip.brief.trip_name if trip.brief else None
     return WorkingTrip(
         id=trip.id,
         messages=[
@@ -68,6 +82,10 @@ async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
         brief=trip.brief,
         departure=trip.departure,
         pinned=trip.pinned,
+        place=trip.place,
+        name=name or (trip.place.name if trip.place else None),
+        month_key=month,
+        facts=facts_to_show(facts, month),
     )
 
 

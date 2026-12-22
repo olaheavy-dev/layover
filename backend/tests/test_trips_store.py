@@ -6,11 +6,12 @@ import asyncio
 import re
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from pydantic import SecretStr
+from pydantic import SecretStr, TypeAdapter
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -18,12 +19,27 @@ from sqlalchemy.pool import NullPool
 
 from app.contract.common import MoneyValue
 from app.contract.intent import Departure
+from app.contract.place import TripPlace
+from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.db import create_engine
 from app.problems import install_problem_handlers
 from app.settings import Settings
-from app.trips.models import Trip
-from app.trips.store import append_message, create_trip, load_trip, save_brief
+from app.trips.models import Trip, TripFact
+from app.trips.store import (
+    Unpinnable,
+    append_message,
+    create_trip,
+    decline_place,
+    facts_to_show,
+    load_facts,
+    load_trip,
+    pin_widget,
+    save_brief,
+    save_fact,
+    set_open_question,
+    set_place,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -339,3 +355,173 @@ async def test_find_retried_trip_ignores_an_id_that_is_not_a_uuid(
     await append_message(db_session, trip_id, "traveller", "June please", [], "m-1")
     await db_session.commit()
     assert await find_retried_trip(db_session, "m-1", "June please") is None
+
+
+def _place(place_id: str, name: str, kind: str = "town") -> TripPlace:
+    return TripPlace.model_validate(
+        {
+            "id": place_id,
+            "name": name,
+            "country": "Portugal",
+            "country_code": "PT",
+            "kind": kind,
+            "position": None,
+            "facts_at": None,
+        }
+    )
+
+
+# IDs from backend/src/app/data/places.json.
+LISBON = _place("Q597", "Lisbon")
+PORTO = _place("Q36433", "Porto")
+
+_WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
+LOADING = {"state": "loading", "sources": [], "place": "Lisbon"}
+CLIMATE = _WIDGET.validate_python({"kind": "climate_chart", **LOADING})
+INTRO = _WIDGET.validate_python({"kind": "place_intro", **LOADING})
+ADVICE = {
+    "kind": "advice_card",
+    **LOADING,
+    "place": "Portugal",
+    "fcdo_url": "https://www.gov.uk/foreign-travel-advice/portugal",
+}
+OFFER = {"kind": "place_offer", "state": "loading", "sources": []}
+PASSAGES = {"kind": "passages", **LOADING}
+
+
+async def _trip_with(session: AsyncSession, *widgets: dict[str, Any]) -> tuple[str, int]:
+    trip_id = await create_trip(session)
+    seq = await append_message(session, trip_id, "layover", "Here.", list(widgets))
+    return trip_id, seq
+
+
+async def test_pins_and_facts_come_back_with_their_place(db_session: AsyncSession) -> None:
+    trip_id, seq = await _trip_with(db_session, ADVICE)
+    await set_place(db_session, trip_id, LISBON)
+    [pin] = await pin_widget(db_session, trip_id, seq, 0)
+    assert (pin.place_id, pin.place_name) == ("Q597", "Lisbon")
+    await save_fact(db_session, trip_id, "Q597", "place_intro", "", INTRO)
+
+    await set_place(db_session, trip_id, PORTO)
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert trip.place == PORTO
+    assert await load_facts(db_session, trip_id, "Q36433") == []
+    [pin] = trip.pinned
+    assert (pin.place_id, pin.place_name) == ("Q597", "Lisbon")
+
+    await set_place(db_session, trip_id, LISBON)
+    [fact] = await load_facts(db_session, trip_id, "Q597")
+    assert (fact.kind, fact.params, fact.widget) == ("place_intro", "", INTRO)
+
+
+async def test_pinning_again_under_another_place_moves_the_pin(db_session: AsyncSession) -> None:
+    """Travel advice for a country can be added again under another of its towns; the pin must
+    then show there."""
+    trip_id, seq = await _trip_with(db_session, ADVICE)
+    await set_place(db_session, trip_id, LISBON)
+    [first] = await pin_widget(db_session, trip_id, seq, 0)
+    await set_place(db_session, trip_id, PORTO)
+    [again] = await pin_widget(db_session, trip_id, seq, 0)
+    assert (again.place_id, again.place_name) == ("Q36433", "Porto")
+    assert again.pinned_at == first.pinned_at
+
+
+async def test_a_pin_made_before_any_place_keeps_no_place(db_session: AsyncSession) -> None:
+    trip_id, seq = await _trip_with(db_session, ADVICE)
+    [pin] = await pin_widget(db_session, trip_id, seq, 0)
+    assert (pin.place_id, pin.place_name) == (None, None)
+    await set_place(db_session, trip_id, LISBON)
+    [pin] = await pin_widget(db_session, trip_id, seq, 0)
+    assert (pin.place_id, pin.place_name) == (None, None)
+
+
+async def test_facts_for_an_old_month_are_left_out(db_session: AsyncSession) -> None:
+    """Working: a trip in May 2027 has the month key "2027-05". A climate fact saved for
+    "2027-06" is for another month and is left out; the introduction needs no month.
+
+    Source: issue #429, `WorkingTrip.facts`.
+    """
+    trip_id = await create_trip(db_session)
+    await save_fact(db_session, trip_id, "Q597", "climate_chart", "2027-06", CLIMATE)
+    await save_fact(db_session, trip_id, "Q597", "place_intro", "", INTRO)
+    facts = await load_facts(db_session, trip_id, "Q597")
+    assert facts_to_show(facts, "2027-05") == [INTRO]
+    assert facts_to_show(facts, None) == [INTRO]
+    assert facts_to_show(facts, "2027-06") == [INTRO, CLIMATE]
+
+
+async def test_saving_a_fact_again_replaces_it_and_none_means_it_does_not_apply(
+    db_session: AsyncSession,
+) -> None:
+    trip_id = await create_trip(db_session)
+    await save_fact(db_session, trip_id, "Q597", "climate_chart", "2027-05", CLIMATE)
+    await save_fact(db_session, trip_id, "Q597", "climate_chart", "2027-06", None)
+    [fact] = await load_facts(db_session, trip_id, "Q597")
+    assert (fact.params, fact.widget) == ("2027-06", None)
+    assert facts_to_show([fact], "2027-06") == []
+    # "Does not apply" is SQL NULL, never the JSON value null.
+    assert await db_session.scalar(select(func.count()).where(TripFact.widget.is_(None))) == 1
+
+
+async def test_a_saved_fact_that_no_longer_reads_is_fetched_again(
+    db_session: AsyncSession,
+) -> None:
+    trip_id = await create_trip(db_session)
+    db_session.add(
+        TripFact(
+            trip_id=trip_id,
+            place_id="Q597",
+            kind="daylight",
+            params="2027-05",
+            widget={"kind": "daylight", "credit_url": "https://sunrise-sunset.org/"},
+        )
+    )
+    await db_session.flush()
+    assert await load_facts(db_session, trip_id, "Q597") == []
+
+
+async def test_an_offer_cannot_be_pinned(db_session: AsyncSession) -> None:
+    trip_id, seq = await _trip_with(db_session, OFFER, PASSAGES)
+    with pytest.raises(Unpinnable):
+        await pin_widget(db_session, trip_id, seq, 0)
+    [pin] = await pin_widget(db_session, trip_id, seq, 1)
+    assert pin.kind == "passages"
+
+
+async def test_declined_places_and_the_open_question_are_kept(db_session: AsyncSession) -> None:
+    trip_id = await create_trip(db_session)
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert (trip.place, trip.declined_places, trip.open_question) == (None, (), None)
+    for place_id in ("Q597", "Q36433", "Q597"):
+        await decline_place(db_session, trip_id, place_id)
+    await set_open_question(db_session, trip_id, "place")
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert trip.declined_places == ("Q597", "Q36433")
+    assert trip.open_question == "place"
+    await set_open_question(db_session, trip_id, None)
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert trip.open_question is None
+
+
+@pytest.mark.parametrize("kind", ["country", "region"])
+async def test_only_a_town_or_island_becomes_the_trips_place(
+    db_session: AsyncSession, kind: str
+) -> None:
+    trip_id = await create_trip(db_session)
+    with pytest.raises(ValueError, match="town or an island"):
+        await set_place(db_session, trip_id, _place("Q45", "Portugal", kind))
+
+
+async def test_the_new_writes_need_a_trip(db_session: AsyncSession) -> None:
+    with pytest.raises(LookupError):
+        await set_place(db_session, "no-such-trip", LISBON)
+    with pytest.raises(LookupError):
+        await decline_place(db_session, "no-such-trip", "Q597")
+    with pytest.raises(LookupError):
+        await set_open_question(db_session, "no-such-trip", None)
+    with pytest.raises(LookupError):
+        await save_fact(db_session, "no-such-trip", "Q597", "money", "", None)
