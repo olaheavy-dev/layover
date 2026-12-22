@@ -26,8 +26,8 @@ describe("Widget", () => {
 
   it("every kind shows Source: Not known when sources are empty", async () => {
     // Every kind with a filled sample, with its sources taken away. The kinds that show no outside
-    // value (the brief and the choices) have no sources to miss, so they are listed by name.
-    const NO_SOURCES = ["brief_summary", "choices", "not_known"];
+    // value (the brief, the choices and the offer to plan around a place) have no sources to miss, so they are listed by name.
+    const NO_SOURCES = ["brief_summary", "choices", "not_known", "place_offer"];
     const filled = (await getSampleWidgets()).filter(
       (sample) => sample.state === "filled" && !NO_SOURCES.includes(sample.kind),
     );

@@ -18,6 +18,7 @@ import { MapWidget } from "./MapWidget";
 import { Money } from "./Money";
 import { NotKnown } from "./NotKnown";
 import { NotKnownWidget } from "./NotKnownWidget";
+import { Passages } from "./Passages";
 import { PlaceIntro } from "./PlaceIntro";
 import { PublicHolidays } from "./PublicHolidays";
 import { SeaConditions } from "./SeaConditions";
@@ -73,6 +74,7 @@ const REGISTRY: Registry = {
   fare_list: FareList,
   transport_route: TransportRoute,
   choices: Choices,
+  passages: Passages,
   unloadable: UnloadableWidget,
 };
 
