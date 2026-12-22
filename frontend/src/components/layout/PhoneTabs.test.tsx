@@ -69,19 +69,31 @@ describe("PhoneTabs", () => {
 });
 
 describe("PhoneTabs, new cards", () => {
+  const props = { onViewChange: () => {}, placeId: "Q597" };
+  const badge = () => screen.queryByText(/new$/)?.textContent ?? null;
+
   it("the count clears when the Trip tab opens, and later cards count from there", () => {
-    const props = { onViewChange: () => {} };
     const { rerender } = render(<PhoneTabs view="chat" newCount={3} {...props} />);
     expect(screen.getByRole("tab", { name: "Trip 3 new" })).toBeInTheDocument();
     rerender(<PhoneTabs view="trip" newCount={3} {...props} />);
-    expect(screen.queryByText(/new$/)).not.toBeInTheDocument();
+    expect(badge()).toBeNull();
     rerender(<PhoneTabs view="chat" newCount={3} {...props} />);
-    expect(screen.queryByText(/new$/)).not.toBeInTheDocument();
+    expect(badge()).toBeNull();
     rerender(<PhoneTabs view="chat" newCount={5} {...props} />);
     expect(screen.getByRole("tab", { name: "Trip 2 new" })).toBeInTheDocument();
-    // A new place starts the count again.
-    rerender(<PhoneTabs view="chat" newCount={0} {...props} />);
-    rerender(<PhoneTabs view="chat" newCount={4} {...props} />);
-    expect(screen.getByRole("tab", { name: "Trip 4 new" })).toBeInTheDocument();
+  });
+
+  it("a month change does not count seen cards again", () => {
+    const { rerender } = render(<PhoneTabs view="trip" newCount={7} {...props} />);
+    rerender(<PhoneTabs view="chat" newCount={2} {...props} />);
+    expect(badge()).toBeNull();
+    rerender(<PhoneTabs view="chat" newCount={7} {...props} />);
+    expect(badge()).toBe("5 new");
+  });
+
+  it("a new place starts the count again", () => {
+    const { rerender } = render(<PhoneTabs view="trip" newCount={4} {...props} />);
+    rerender(<PhoneTabs view="chat" newCount={4} {...props} placeId="Q36433" />);
+    expect(badge()).toBe("4 new");
   });
 });

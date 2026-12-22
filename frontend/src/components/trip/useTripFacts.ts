@@ -18,6 +18,8 @@ import {
 import { readBackAll } from "@/lib/readBack";
 
 type WorkingTrip = components["schemas"]["WorkingTrip"];
+// What the trip says now, when it has moved on from what the page shows.
+export type TripNow = Pick<WorkingTrip, "place" | "name" | "month_key">;
 
 // The route answers 409 while a run is already going for this trip and place (for example the one a
 // month change left behind). The website waits, reads the trip and asks again, for about a minute.
@@ -32,8 +34,11 @@ type State = {
   widgets: Widgets;
   // The cards being fetched: each shows its loading state instead of what was there.
   loading: ReadonlySet<FactKind>;
-  // The filled cards that arrived from the route, for "3 new".
+  // The filled cards that arrived after the page was opened, for "3 new".
   fresh: ReadonlySet<FactKind>;
+  // How many filled cards this run has brought, and the count to say once it is done.
+  arrived: number;
+  announced: number;
   // The last run did not finish: the connection dropped or the route refused.
   dropped: boolean;
 };
@@ -54,7 +59,16 @@ function about(widgets: readonly components["schemas"]["SampleWidget"]["widget"]
 }
 
 function emptyState(placeId: string | null, monthKey: string | null): State {
-  return { placeId, monthKey, widgets: {}, loading: NONE, fresh: NONE, dropped: false };
+  return {
+    placeId,
+    monthKey,
+    widgets: {},
+    loading: NONE,
+    fresh: NONE,
+    arrived: 0,
+    announced: 0,
+    dropped: false,
+  };
 }
 
 // A new month: the dated cards go at once, so May's figures never sit under June. The ones that were
@@ -69,7 +83,24 @@ function withMonth(state: State, monthKey: string | null): State {
     delete widgets[kind];
   }
   const fresh = without(state.fresh, ...DATED_KINDS);
-  return { ...state, monthKey, widgets, loading, fresh, dropped: false };
+  return { ...state, monthKey, widgets, loading, fresh, announced: 0, dropped: false };
+}
+
+// The state with cards put in, from the route or read back from the trip. A card that was not
+// filled before is new. The map is not counted: it is not a fact.
+function withCards(state: State, cards: FactWidget[]): State {
+  const widgets = { ...state.widgets };
+  const fresh = new Set(state.fresh);
+  let arrived = state.arrived;
+  for (const card of cards) {
+    const { kind } = card;
+    if (card.state === "filled" && kind !== "map" && widgets[kind]?.state !== "filled") {
+      fresh.add(kind);
+      arrived += 1;
+    }
+    widgets[kind] = card;
+  }
+  return { ...state, widgets, fresh, arrived };
 }
 
 // One event of a run. `queued` are the facts waiting to be retried, which stay loading; `full` says
@@ -87,13 +118,9 @@ function applied(state: State, event: FactEvent, full: boolean, queued: FactKind
       const widget = event.widget;
       if (!isFact(widget)) return state;
       const { kind } = widget;
-      const isNew =
-        widget.state === "filled" && kind !== "map" && state.widgets[kind]?.state !== "filled";
       return {
-        ...state,
-        widgets: { ...state.widgets, [kind]: widget },
+        ...withCards(state, [widget]),
         loading: queued.includes(kind) ? state.loading : without(state.loading, kind),
-        fresh: isNew ? new Set([...state.fresh, kind]) : state.fresh,
       };
     }
     case "absent": {
@@ -102,12 +129,18 @@ function applied(state: State, event: FactEvent, full: boolean, queued: FactKind
       return { ...state, widgets, loading: without(state.loading, event.kind) };
     }
     case "done": {
-      // A card that was promised and never came is a run that did not finish.
+      // A card that was promised and never came is a run that did not finish, unless the trip
+      // already holds a good one: the route sends nothing for a card that needs no fetching.
       const missing = [...state.loading].filter((kind) => !queued.includes(kind));
+      const broken = missing.filter((kind) => {
+        const held = state.widgets[kind];
+        return !held || held.state === "error";
+      });
       return {
         ...state,
         loading: without(state.loading, ...missing),
-        dropped: state.dropped || missing.length > 0,
+        announced: state.arrived,
+        dropped: state.dropped || broken.length > 0,
       };
     }
   }
@@ -125,10 +158,15 @@ export function useTripFacts(
   place: TripPlace | null,
   initial: components["schemas"]["SampleWidget"]["widget"][],
   monthKey: string | null,
+  // Called when the trip turns out to have another place or month than the page: the change was
+  // missed, or made in another tab. The page takes them on, and what is due loads.
+  onStale?: (trip: TripNow) => void,
 ): {
   widgets: components["schemas"]["SampleWidget"]["widget"][];
   loading: ReadonlySet<FactKind>;
   newCount: number;
+  // The last finished run's new cards, to announce once; 0 while a run is going.
+  announced: number;
   dropped: boolean;
   // Fetches one failed fact again; with no kind, everything that is still missing.
   retry: (kind?: FactKind) => void;
@@ -147,6 +185,10 @@ export function useTripFacts(
   const firstKey = useRef(key);
   const moved = useRef(false);
   const retryRef = useRef<(kind?: FactKind) => void>(() => {});
+  const staleRef = useRef(onStale);
+  useEffect(() => {
+    staleRef.current = onStale;
+  });
 
   useEffect(() => {
     if (key !== firstKey.current) moved.current = true;
@@ -168,46 +210,72 @@ export function useTripFacts(
       change((current) => ({ ...current, loading: NONE, dropped: true }));
     };
 
-    // Takes the saved facts from the trip. False when the trip can't be read or has moved on.
-    async function reread(): Promise<boolean> {
+    // Takes the saved facts from the trip. When the trip has another place or month than the page,
+    // the page is told, and nothing more is asked for this one.
+    async function reread(job: Job): Promise<"same" | "stop"> {
       try {
         const response = await send(`/api/v1/trips/${encodeURIComponent(tripId)}`);
-        if (!response.ok) return false;
+        if (!response.ok) throw new FactsError(response.status);
         const trip = (await response.json()) as WorkingTrip;
-        if (signal.aborted || trip.place?.id !== placeId) return false;
-        const saved = about(readBackAll(trip.facts), placeId!);
+        if (signal.aborted) return "stop";
+        if ((trip.place?.id ?? null) !== placeId || (trip.month_key ?? null) !== monthKey) {
+          jobs.length = 0;
+          change((current) => ({ ...current, loading: NONE }));
+          staleRef.current?.(trip);
+          return "stop";
+        }
+        const saved = Object.values(about(readBackAll(trip.facts), placeId!));
+        // A card being retried, now or next, stays loading until its run answers.
+        const waiting = [...queued(), job.kind];
+        const settled = saved.map((card) => card.kind).filter((kind) => !waiting.includes(kind));
         change((current) => ({
-          ...current,
-          widgets: { ...current.widgets, ...saved },
-          loading: without(current.loading, ...(Object.keys(saved) as FactKind[])),
+          ...withCards(current, saved),
+          loading: without(current.loading, ...settled),
         }));
-        return true;
+        return "same";
       } catch {
-        return false;
+        if (!signal.aborted) fail();
+        return "stop";
       }
     }
 
+    const pause = () => new Promise((resolve) => setTimeout(resolve, FACTS_WAIT_MS));
+
     async function run(job: Job): Promise<void> {
-      change((current) => ({ ...current, dropped: false }));
-      if (job.reread && !(await reread())) return signal.aborted ? undefined : fail();
+      change((current) => ({ ...current, dropped: false, arrived: 0, announced: 0 }));
+      if (job.reread && (await reread(job)) === "stop") return;
       for (let waits = 0; waits <= MAX_WAITS; waits += 1) {
         try {
           let finished = false;
+          let stale = false;
           for await (const event of streamFacts(tripId, job.kind, send)) {
             if (signal.aborted) return;
+            // A run for another place or month than the page's: none of its cards are shown.
+            if (
+              event.type === "start" &&
+              (event.place_id !== placeId || event.month_key !== monthKey)
+            ) {
+              stale = true;
+              break;
+            }
             if (event.place_id !== placeId) continue;
             const waiting = queued();
             change((current) => applied(current, event, job.kind === undefined, waiting));
             finished ||= event.type === "done";
           }
-          if (!finished && !signal.aborted) fail();
-          return;
+          if (!stale) {
+            if (!finished && !signal.aborted) fail();
+            return;
+          }
+          // The trip says which of the two is right. If it agrees with the page, ask again.
+          if ((await reread(job)) === "stop") return;
+          await pause();
+          if (signal.aborted) return;
         } catch (error) {
           if (signal.aborted) return;
           if (!(error instanceof FactsError && error.status === 409)) return fail();
-          await new Promise((resolve) => setTimeout(resolve, FACTS_WAIT_MS));
-          if (signal.aborted) return;
-          if (!(await reread())) return signal.aborted ? undefined : fail();
+          await pause();
+          if (signal.aborted || (await reread(job)) === "stop") return;
         }
       }
       fail();
@@ -223,7 +291,7 @@ export function useTripFacts(
 
     retryRef.current = (kind) => {
       if (signal.aborted || (kind && queued().includes(kind))) return;
-      jobs.push(kind ? { kind, reread: false } : { reread: true });
+      jobs.push({ kind, reread: true });
       change((current) => ({
         ...current,
         dropped: false,
@@ -250,6 +318,7 @@ export function useTripFacts(
     widgets,
     loading: state.loading,
     newCount: state.fresh.size,
+    announced: state.announced,
     dropped: state.dropped,
     retry,
   };

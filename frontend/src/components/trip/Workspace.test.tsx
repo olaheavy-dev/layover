@@ -525,7 +525,12 @@ describe("Workspace: a trip's place", () => {
     await waitFor(() => expect(server.streams.length).toBeGreaterThan(0));
     await act(async () => server.streams.at(-1)!.send(...events));
   };
-  const start = (...kinds: string[]) => ({ type: "start", place_id: LISBON.id, kinds });
+  const start = (...kinds: string[]) => ({
+    type: "start",
+    place_id: LISBON.id,
+    month_key: "2027-05",
+    kinds,
+  });
   const fact = (widget: object) => ({ type: "fact", place_id: LISBON.id, widget });
   const done = { type: "done", place_id: LISBON.id };
 
@@ -578,9 +583,45 @@ describe("Workspace: a trip's place", () => {
     ).toBeInTheDocument();
     expect(within(panel()).getByRole("heading", { name: "Money" })).toBeInTheDocument();
     server.state.trip = { place: LISBON, facts: [card("money")] };
-    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
+    // The panel's button is told apart from a card's own "Try again".
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Try again to get all the facts" }),
+    );
     await waitFor(() => expect(server.streams).toHaveLength(2));
     expect(within(panel()).getByRole("heading", { name: "Lisbon" })).toHaveFocus();
+  });
+
+  it("a sea card arriving does not remount the other rows", async () => {
+    renderPlace();
+    await stream(start("daylight"), fact(card("daylight")));
+    const details = await within(panel()).findByRole("button", { name: /details/i });
+    fireEvent.click(details);
+    details.focus();
+    await stream(fact(card("sea_conditions")), done);
+    await within(panel()).findByRole("heading", { name: /^Sea/ });
+    expect(details).toBeInTheDocument();
+    expect(details).toHaveAttribute("aria-expanded", "true");
+    expect(details).toHaveFocus();
+  });
+
+  it("takes on a month another tab set, when a card is retried", async () => {
+    renderPlace();
+    await stream(
+      start("money"),
+      fact(card("money", LISBON, { state: "error", sources: [] })),
+      done,
+    );
+    await act(async () => server.streams[0]!.close());
+    server.state.trip = {
+      place: LISBON,
+      name: "Lisbon, June 2027",
+      month_key: "2027-06",
+      facts: [],
+    };
+    fireEvent.click(await within(panel()).findByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lisbon, June 2027"),
+    );
   });
 
   it("retries one failed card", async () => {

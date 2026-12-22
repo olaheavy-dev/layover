@@ -35,7 +35,7 @@ import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
 import { PinnedCards, pinnedCardId } from "./PinnedCards";
 import { PeekBar, type SheetHeight } from "./TripSheet";
-import { useTripFacts } from "./useTripFacts";
+import { useTripFacts, type TripNow } from "./useTripFacts";
 import { factCardId, WorkingPlace } from "./WorkingPlace";
 
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
@@ -127,7 +127,19 @@ export function Workspace({
   const tripPlace = current.place;
   const name = current.name;
   const placeName = tripPlace?.name ?? samplePlace;
-  const facts = useTripFacts(chat?.tripId ?? "", tripPlace, initialFacts, current.monthKey);
+  // The trip turned out to have moved on: a change the chat did not say, or another tab's.
+  const onStale = useCallback(
+    (trip: TripNow) =>
+      onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key }),
+    [onTripUpdate],
+  );
+  const facts = useTripFacts(
+    chat?.tripId ?? "",
+    tripPlace,
+    initialFacts,
+    current.monthKey,
+    onStale,
+  );
   const workingMap = useMemo(() => mapOfPlace(tripPlace), [tripPlace]);
   const mapTrip = tripPlace ? workingMap : givenMapTrip;
   // "8 ready" counts the facts the panel shows; the map is not a fact.
@@ -241,6 +253,7 @@ export function Workspace({
         onViewChange={setView}
         readyCount={working ? undefined : readyCount}
         newCount={working ? facts.newCount : undefined}
+        placeId={tripPlace?.id}
       />
       {/* A real box (WebKit drops the landmark from `display: contents`): from 1280 px it spans the
           whole grid, under the header, and shares the page's tracks (subgrid) for its two panels. */}
@@ -250,8 +263,8 @@ export function Workspace({
         {/* Said once, when a run of facts has finished: how many, not each card. */}
         {tripPlace ? (
           <p role="status" className="sr-only">
-            {facts.loading.size === 0 && facts.newCount > 0
-              ? `${facts.newCount} new ${facts.newCount === 1 ? "card" : "cards"} in your trip.`
+            {facts.announced > 0
+              ? `${facts.announced} new ${facts.announced === 1 ? "card" : "cards"} in your trip.`
               : ""}
           </p>
         ) : null}

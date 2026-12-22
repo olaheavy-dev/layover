@@ -48,19 +48,15 @@ export function PlaceSection({
       {notes}
       {rows.length > 0 ? (
         <ul aria-label="Key facts" className="flex flex-col">
-          {rows.map((widget, index) =>
-            wrap(
-              widget,
-              "row",
-              <Widget key={`${widget.kind}-${index}`} widget={widget} variant="row" />,
-            ),
+          {rows.map((widget) =>
+            wrap(widget, "row", <Widget key={widget.kind} widget={widget} variant="row" />),
           )}
         </ul>
       ) : null}
       {cards.length > 0 ? (
         <div className="flex flex-col gap-4">
-          {cards.map((widget, index) =>
-            wrap(widget, "card", <Widget key={`${widget.kind}-${index}`} widget={widget} />),
+          {cards.map((widget) =>
+            wrap(widget, "card", <Widget key={widget.kind} widget={widget} />),
           )}
         </div>
       ) : null}

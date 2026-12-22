@@ -2,13 +2,16 @@ import { act, renderHook } from "@testing-library/react";
 
 import type { FactWidget, TripPlace } from "@/lib/facts";
 import { card, fakeFacts, LISBON, PORTO } from "@/lib/facts.testing";
+import { readBackAll } from "@/lib/readBack";
 
 import { FACTS_WAIT_MS, useTripFacts } from "./useTripFacts";
 
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
 
 let server: ReturnType<typeof fakeFacts>;
+const onStale = vi.fn();
 beforeEach(() => {
+  onStale.mockReset();
   vi.useFakeTimers();
   server = fakeFacts();
   vi.stubGlobal("fetch", server.fetch);
@@ -24,11 +27,13 @@ const say = async (stream: number, ...events: object[]) => {
   server.streams[stream]!.send(...events);
   await settle();
 };
-const start = (place: TripPlace, ...kinds: string[]) => ({
+const startOf = (place: TripPlace, monthKey: string | null, ...kinds: string[]) => ({
   type: "start",
   place_id: place.id,
+  month_key: monthKey,
   kinds,
 });
+const start = (place: TripPlace, ...kinds: string[]) => startOf(place, "2027-05", ...kinds);
 const fact = (widget: object, place: TripPlace = LISBON) => ({
   type: "fact",
   place_id: place.id,
@@ -42,7 +47,7 @@ async function hook(
   props: Props = { place: LISBON, monthKey: "2027-05" },
 ) {
   const view = renderHook(
-    ({ place, monthKey }: Props) => useTripFacts(TRIP, place, initial, monthKey),
+    ({ place, monthKey }: Props) => useTripFacts(TRIP, place, initial, monthKey, onStale),
     { initialProps: props },
   );
   await settle();
@@ -103,7 +108,7 @@ describe("useTripFacts", () => {
 
   it("a new month puts the dated cards back to loading and asks again", async () => {
     const view = await hook([card("money"), card("daylight"), card("sea_conditions")]);
-    server.state.trip = { place: LISBON, facts: [card("money")] };
+    server.state.trip = { place: LISBON, month_key: "2027-06", facts: [card("money")] };
     view.rerender({ place: LISBON, monthKey: "2027-06" });
     expect(kinds(view.result.current.widgets)).toEqual(["money"]);
     // The sea card has no loading card.
@@ -114,7 +119,7 @@ describe("useTripFacts", () => {
 
   it("a cleared month takes the dated cards away", async () => {
     const view = await hook([card("money"), card("daylight")]);
-    server.state.trip = { place: LISBON, facts: [card("money")] };
+    server.state.trip = { place: LISBON, month_key: null, facts: [card("money")] };
     view.rerender({ place: LISBON, monthKey: null });
     await settle();
     expect(kinds(view.result.current.widgets)).toEqual(["money"]);
@@ -129,13 +134,13 @@ describe("useTripFacts", () => {
     view.rerender({ place: LISBON, monthKey: "2027-06" });
     // May's run is still going on the server.
     server.refuse(409);
-    server.state.trip = { place: LISBON, facts: [] };
+    server.state.trip = { place: LISBON, month_key: "2027-06", facts: [] };
     await settle();
     // May's card arrives late on the abandoned stream: it never shows under June.
     await say(0, fact(may)).catch(() => {});
     expect(view.result.current.widgets).toEqual([]);
     await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
-    await say(1, start(LISBON, "daylight"), fact(june), done());
+    await say(1, startOf(LISBON, "2027-06", "daylight"), fact(june), done());
     expect(view.result.current.widgets).toEqual([june]);
   });
 
@@ -195,5 +200,144 @@ describe("useTripFacts", () => {
     expect(server.streams.map((s) => s.body)).toEqual([{ retry: null }, { retry: "money" }]);
     await say(1, start(LISBON, "money"), fact(card("money")), done());
     expect(kinds(result.current.widgets).sort()).toEqual(["daylight", "money"]);
+  });
+});
+
+// A card saved as Live, as the trip holds it.
+const savedLive = card("money", LISBON, {
+  sources: [{ status: "live", source: "Frankfurter", captured_at: "2026-12-22T09:00:00Z" }],
+});
+const statuses = (widgets: FactWidget[] | { sources: { status: string }[] }[]) =>
+  widgets.flatMap((widget) => widget.sources.map((label) => label.status));
+
+describe("useTripFacts, the trip has moved on", () => {
+  const failed = card("daylight", LISBON, { state: "error", sources: [] });
+  const moved = { place: LISBON, month_key: "2027-06", facts: [] };
+
+  async function failedDaylight() {
+    const view = await hook();
+    await say(0, start(LISBON, "daylight"), fact(failed), done());
+    server.streams[0]!.close();
+    await settle();
+    return view;
+  }
+
+  it("reads the trip before a retry, and takes on a month it missed", async () => {
+    const view = await failedDaylight();
+    server.state.trip = moved;
+    act(() => view.result.current.retry("daylight"));
+    await settle();
+    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+    // Nothing is asked for the old month.
+    expect(server.streams).toHaveLength(1);
+    view.rerender({ place: LISBON, monthKey: "2027-06" });
+    await settle();
+    expect(server.streams.map((s) => s.body)).toEqual([{ retry: null }, { retry: null }]);
+  });
+
+  it("takes on the place a second tab chose", async () => {
+    const view = await failedDaylight();
+    server.state.trip = { place: PORTO, month_key: "2027-05", facts: [card("money", PORTO)] };
+    act(() => view.result.current.retry("daylight"));
+    await settle();
+    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ place: PORTO }));
+    expect(server.streams).toHaveLength(1);
+    expect(kinds(view.result.current.widgets)).not.toContain("money");
+  });
+
+  it("after a 409, takes on a new month instead of asking again", async () => {
+    server.refuse(409);
+    server.state.trip = moved;
+    await hook();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
+    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+    expect(server.streams).toHaveLength(0);
+  });
+
+  it("drops the cards of a run for another month", async () => {
+    const view = await hook();
+    server.state.trip = moved;
+    await say(
+      0,
+      startOf(LISBON, "2027-06", "daylight"),
+      fact(card("daylight", LISBON, { day: "2027-06-15" })),
+    ).catch(() => {});
+    await settle();
+    expect(view.result.current.widgets).toEqual([]);
+    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+  });
+
+  it("asks again after a stale run when the trip agrees with the page", async () => {
+    const view = await hook();
+    await say(0, startOf(LISBON, "2027-06", "daylight"), fact(card("daylight"))).catch(() => {});
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
+    expect(view.result.current.widgets).toEqual([]);
+    expect(onStale).not.toHaveBeenCalled();
+    expect(server.streams).toHaveLength(2);
+  });
+
+  it("shows the saved card when a retry sends none, and never says it could not finish", async () => {
+    const view = await failedDaylight();
+    server.state.trip = { place: LISBON, facts: [card("daylight")] };
+    act(() => view.result.current.retry("daylight"));
+    await settle();
+    await say(1, start(LISBON), done());
+    // Read back from the trip, so the sample's Live shows as Cached (decision 0025).
+    expect(view.result.current.widgets).toEqual(readBackAll([card("daylight")]));
+    expect(view.result.current.dropped).toBe(false);
+    expect(view.result.current.loading.size).toBe(0);
+    expect(view.result.current.announced).toBe(1);
+  });
+});
+
+describe("useTripFacts, the count to announce", () => {
+  it("counts a run's own cards at done, the late sea card too", async () => {
+    const view = await hook();
+    await say(0, start(LISBON, "money"), fact(card("money")));
+    expect(view.result.current.announced).toBe(0);
+    await say(0, fact(card("sea_conditions")), done());
+    expect(view.result.current.announced).toBe(2);
+    server.streams[0]!.close();
+    await settle();
+
+    // Clearing the month announces nothing.
+    server.state.trip = { place: LISBON, month_key: null, facts: [card("money")] };
+    view.rerender({ place: LISBON, monthKey: null });
+    await settle();
+    await say(1, startOf(LISBON, null), done());
+    expect(view.result.current.announced).toBe(0);
+  });
+
+  it("counts one after one retry", async () => {
+    const view = await hook();
+    const failed = card("money", LISBON, { state: "error", sources: [] });
+    await say(0, start(LISBON, "money", "daylight"), fact(failed), fact(card("daylight")), done());
+    server.streams[0]!.close();
+    await settle();
+    server.state.trip = { place: LISBON, facts: [card("daylight")] };
+    act(() => view.result.current.retry("money"));
+    await settle();
+    expect(view.result.current.announced).toBe(0);
+    await say(1, start(LISBON, "money"), fact(card("money")), done());
+    expect(view.result.current.announced).toBe(1);
+  });
+});
+
+// Decision 0025: a value saved as Live and read back later shows as Cached.
+describe("useTripFacts, cards read back from the trip", () => {
+  it("shows them as Cached after a 409", async () => {
+    server.refuse(409);
+    server.state.trip = { place: LISBON, facts: [savedLive] };
+    const view = await hook();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
+    expect(statuses(view.result.current.widgets)).toEqual(["cached"]);
+  });
+
+  it("shows them as Cached after a new place", async () => {
+    const view = await hook([], { place: PORTO, monthKey: "2027-05" });
+    server.state.trip = { place: LISBON, facts: [savedLive] };
+    view.rerender({ place: LISBON, monthKey: "2027-05" });
+    await settle();
+    expect(statuses(view.result.current.widgets)).toEqual(["cached"]);
   });
 });

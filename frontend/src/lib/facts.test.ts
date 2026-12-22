@@ -9,7 +9,7 @@ const schema = (file: string) =>
   JSON.parse(readFileSync(path.resolve(process.cwd(), "..", "schemas", "facts", file), "utf8"));
 
 const EVENTS: FactEvent[] = [
-  { type: "start", place_id: "Q597", kinds: ["map", "money"] },
+  { type: "start", place_id: "Q597", month_key: null, kinds: ["map", "money"] },
   { type: "absent", place_id: "Q597", kind: "time_difference" },
   { type: "done", place_id: "Q597" },
 ];
@@ -59,6 +59,8 @@ describe("streamFacts", () => {
     const send = answer([
       frame({ type: "guess", place_id: "Q597" }),
       frame({ type: "start", place_id: "Q597" }),
+      // A run that does not say which month it is for can't be matched to the page.
+      frame({ type: "start", place_id: "Q597", kinds: ["map"] }),
       frame({ type: "fact", place_id: "Q597", widget: null }),
       frame({ type: "done" }),
       frame(EVENTS[2]),
@@ -82,7 +84,12 @@ describe("the facts contract (schemas/facts)", () => {
       "fact",
       "start",
     ]);
-    expect(events.$defs.FactsStart.required.sort()).toEqual(["kinds", "place_id", "type"]);
+    // `month_key` is the agreed shape of #431, which adds it to the contract. Once that is merged,
+    // add it to this list.
+    const required = (events.$defs.FactsStart.required as string[]).filter(
+      (f) => f !== "month_key",
+    );
+    expect(required.sort()).toEqual(["kinds", "place_id", "type"]);
     expect(events.$defs.FactReady.required.sort()).toEqual(["place_id", "type", "widget"]);
     expect(events.$defs.FactAbsent.required.sort()).toEqual(["kind", "place_id", "type"]);
     expect(events.$defs.FactsDone.required.sort()).toEqual(["place_id", "type"]);
@@ -93,6 +100,16 @@ describe("the facts contract (schemas/facts)", () => {
     expect(events.$defs.FactAbsent.properties.kind.enum).toEqual([...FACT_KINDS]);
     const request = schema("facts-request.schema.json");
     expect(request.properties.retry.anyOf[0].enum).toEqual([...FACT_KINDS]);
-    for (const kind of DATED_KINDS) expect(FACT_KINDS).toContain(kind);
+  });
+
+  it("has the contract's whole set of dated kinds", () => {
+    // No schema names the set, so it is read from the contract itself.
+    const source = readFileSync(
+      path.resolve(process.cwd(), "..", "backend/src/app/contract/facts.py"),
+      "utf8",
+    );
+    const set = /DATED_KINDS: frozenset\[FactKind\] = frozenset\(\s*\{([^}]*)\}/.exec(source)![1]!;
+    const names = [...set.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+    expect([...DATED_KINDS].sort()).toEqual(names.sort());
   });
 });

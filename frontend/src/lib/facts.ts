@@ -37,7 +37,8 @@ export const DATED_KINDS: ReadonlySet<FactKind> = new Set([
 export type FactWidget = Extract<ChatWidget, { kind: FactKind }>;
 
 export type FactEvent =
-  | { type: "start"; place_id: string; kinds: FactKind[] }
+  // The travel month the run is for, so a run for another month is told apart (#431).
+  | { type: "start"; place_id: string; month_key: string | null; kinds: FactKind[] }
   | { type: "fact"; place_id: string; widget: ChatWidget }
   | { type: "absent"; place_id: string; kind: FactKind }
   | { type: "done"; place_id: string };
@@ -70,7 +71,9 @@ function factEvent(value: unknown): FactEvent | null {
   if (typeof event.place_id !== "string" || event.place_id === "") return null;
   switch (event.type) {
     case "start":
-      return Array.isArray(event.kinds) && event.kinds.every(isFactKind)
+      return (typeof event.month_key === "string" || event.month_key === null) &&
+        Array.isArray(event.kinds) &&
+        event.kinds.every(isFactKind)
         ? (event as FactEvent)
         : null;
     case "fact": {

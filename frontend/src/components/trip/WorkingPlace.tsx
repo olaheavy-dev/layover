@@ -74,6 +74,8 @@ export function WorkingPlace({
           <p role="status">Layover could not finish getting this place&apos;s facts.</p>
           <ActionButton
             variant="secondary"
+            // A card's button says "Try again" too.
+            label="Try again to get all the facts"
             onClick={() => {
               // The button goes once pressed: focus moves to the section's heading first.
               document.getElementById("place-title")?.focus();

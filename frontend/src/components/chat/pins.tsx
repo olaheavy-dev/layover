@@ -36,8 +36,11 @@ export function shownWith(card: PinnedCard, placeId: string | undefined): boolea
   return !card.place_id || card.place_id === placeId;
 }
 
-const sameCard = (card: PinnedCard, seq: number, index: number) =>
-  card.message_seq === seq && card.widget_index === index;
+const sameCard = (
+  card: Pick<PinnedCard, "message_seq" | "widget_index">,
+  seq: number,
+  index: number,
+) => card.message_seq === seq && card.widget_index === index;
 
 export function PinsProvider({
   tripId,
@@ -80,9 +83,10 @@ export function PinsProvider({
       // missing, and order by the trip's list. An answer that arrives late (or lists fewer pins
       // than another press already showed) never drops a card. A card can be pinned once under
       // each place, so this press's pin is the one for the trip's place.
-      const mine = pins.find(
-        (p) => p.message_seq === seq && p.widget_index === index && p.place_id === placeId,
-      );
+      // If the trip's place has changed under the page (another tab), the server saved it under
+      // that one, and the page says so.
+      const saved = pins.filter((p) => sameCard(p, seq, index));
+      const mine = saved.find((p) => p.place_id === placeId) ?? saved.at(-1);
       const added: PinnedCard = {
         message_seq: seq,
         widget_index: index,
@@ -91,7 +95,9 @@ export function PinsProvider({
         place_name: mine?.place_name ?? null,
       };
       setCards((current) => {
-        const held = current.some((c) => sameCard(c, seq, index) && shownWith(c, placeId))
+        const held = current.some(
+          (c) => sameCard(c, seq, index) && (c.place_id ?? null) === added.place_id,
+        )
           ? current
           : [...current, added];
         const rank = (card: PinnedCard) =>

@@ -19,22 +19,27 @@ export function PhoneTabs({
   view,
   onViewChange,
   newCount,
+  placeId,
   readyCount,
 }: {
   view: PhoneView;
   onViewChange: (view: PhoneView) => void;
   // How many filled cards the trip has gained. The badge shows those not yet seen: opening the
-  // Trip tab clears it. A smaller number means a new place, and the count starts again.
+  // Trip tab clears it. A smaller number means cards are loading again (a new month): those seen
+  // and still there stay seen.
   newCount?: number;
+  // The trip's place: a new one starts the count again.
+  placeId?: string;
   // How many facts of the trip are ready: "8 ready". Not shown at 0 or when unknown.
   readyCount?: number;
 }) {
   // Adjusted while rendering, as React describes for state that follows a prop.
-  const [seen, setSeen] = useState(0);
+  const [seen, setSeen] = useState({ placeId, count: 0 });
   const total = newCount ?? 0;
-  const nowSeen = view === "trip" ? total : total < seen ? 0 : seen;
-  if (nowSeen !== seen) setSeen(nowSeen);
-  const unseen = total - nowSeen;
+  const before = seen.placeId === placeId ? seen.count : 0;
+  const count = view === "trip" ? total : Math.min(before, total);
+  if (seen.placeId !== placeId || seen.count !== count) setSeen({ placeId, count });
+  const unseen = total - count;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;

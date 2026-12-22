@@ -65,11 +65,13 @@ export function fakeFacts() {
   const reads: string[] = [];
   const refusals: number[] = [];
   const state: { trip: object } = { trip: { place: LISBON, facts: [] } };
+  // The travel month of a trip that does not say (`state.trip` may override it, also with null).
+  const defaults = { month_key: "2027-05" };
   const encoder = new TextEncoder();
   const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     if (!init || init.method === undefined || init.method === "GET") {
       reads.push(String(url));
-      return new Response(JSON.stringify(state.trip), { status: 200 });
+      return new Response(JSON.stringify({ ...defaults, ...state.trip }), { status: 200 });
     }
     const status = refusals.shift();
     if (status !== undefined) return new Response("{}", { status });

@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { nth } from "@/components/widgets/testing";
 
 import type { BaseEvent } from "@ag-ui/core";
 
-import { chatReducer, initialChat, useChat, type ChatMessage } from "./client";
+import { chatReducer, initialChat, useChat, type ChatMessage, type TripUpdate } from "./client";
 import { fakeFetch, sampleRun, tripCreated, withTripCreated } from "./testing";
 
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
@@ -454,5 +457,26 @@ describe("the trip_update event", () => {
     expect(after({ place: lisbon, name: "Lisbon" })).toBeNull();
     expect(after({ place: { name: "Lisbon" }, name: null, monthKey: null })).toBeNull();
     expect(after(null)).toBeNull();
+  });
+});
+
+describe("the trip_update event (schemas/chat)", () => {
+  const { $defs } = JSON.parse(
+    readFileSync(
+      path.resolve(process.cwd(), "..", "schemas", "chat", "chat-event.schema.json"),
+      "utf8",
+    ),
+  );
+  // Typed by the website's type, so a renamed field there fails to compile here.
+  const fields: Record<keyof TripUpdate, null> = { place: null, name: null, monthKey: null };
+
+  it("has the website's envelope and field names", () => {
+    expect($defs.TripUpdate.properties.type.const).toBe("CUSTOM");
+    expect($defs.TripUpdate.properties.name.const).toBe("trip_update");
+    expect($defs.TripUpdate.required.sort()).toEqual(["name", "type", "value"]);
+    expect(Object.keys($defs.TripUpdateValue.properties).sort()).toEqual(
+      Object.keys(fields).sort(),
+    );
+    expect($defs.TripUpdateValue.required.sort()).toEqual(Object.keys(fields).sort());
   });
 });

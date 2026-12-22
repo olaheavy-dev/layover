@@ -143,3 +143,28 @@ describe("Add to trip", () => {
     expect(screen.getByText("Already in your trip")).toBeInTheDocument();
   });
 });
+
+it("keeps the place the server saved a card under, when it is not the page's", async () => {
+  // Another tab changed the trip to Porto: the server pins the card there.
+  const widget = card("money");
+  const send = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify([
+          {
+            message_seq: 2,
+            widget_index: 0,
+            widget,
+            place_id: PORTO.id,
+            place_name: PORTO.name,
+          },
+        ]),
+        { status: 200 },
+      ),
+  );
+  show(widget, { send });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
+  });
+  expect(screen.getByText("Saved with Porto")).toBeInTheDocument();
+});
