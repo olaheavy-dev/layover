@@ -1,0 +1,215 @@
+"""Sunrise, sunset and day length (`app.sources.daylight`), written before the code.
+
+Expected failure before the module exists: every test fails at import (ModuleNotFoundError).
+
+Every expected time is the US Naval Observatory's (Astronomical Applications Department), read on
+22 Dec 2026 from its "Complete Sun and Moon Data for One Day" service:
+https://aa.usno.navy.mil/api/rstt/oneday?date=DATE&coords=LAT,LON&tz=HOURS
+Its definition of sunrise and sunset (the sun's centre 50 arcminutes below the horizon) is at
+https://aa.usno.navy.mil/faq/RST_defs, read the same day. A time may differ by up to 2 minutes
+(step 3 wave 1 plan, task 3).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, date, datetime, time, timedelta
+from importlib.metadata import version
+from pathlib import Path
+
+import pytest
+
+from app.brief.travel_time import TravelTime
+from app.contract.place import TripPlace
+from app.sources.daylight import daylight, nearest_minute
+from tests.facts.places import (
+    AUCKLAND,
+    LISBON,
+    NOWHERE,
+    REYKJAVIK,
+    TENERIFE,
+    TROMSO,
+    days,
+    month,
+)
+
+RELEASES = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "daylight_releases.json"
+
+
+def close(found: time | None, hour: int, minute: int) -> bool:
+    assert found is not None
+    assert found.second == 0
+    return abs((found.hour * 60 + found.minute) - (hour * 60 + minute)) <= 2
+
+
+@pytest.mark.parametrize(
+    ("place", "when", "rise", "sets", "length"),
+    [
+        (LISBON, month(2027, 5), (6, 25), (20, 42), 857),
+        (LISBON, month(2027, 1), (7, 53), (17, 39), 586),
+        (TROMSO, month(2027, 3), (6, 8), (17, 41), 693),
+        (TROMSO, month(2027, 1), (11, 35), (12, 13), 38),
+    ],
+)
+def test_daylight_on_a_published_day_matches_the_table(
+    place: TripPlace, when: TravelTime, rise: tuple[int, int], sets: tuple[int, int], length: int
+) -> None:
+    """The 15th of the month, in the place's local time.
+
+    Working: Lisbon (38.708, -9.139), 15 May 2027, tz=1: Rise 06:25, Set 20:42; 20:42 - 06:25 =
+    14 h 17 min = 857 minutes. 15 Jan 2027, tz=0: 07:53 and 17:39; 9 h 46 min = 586. Tromsø
+    (69.6517, 18.9556), 15 Mar 2027, tz=1: 06:08 and 17:41; 11 h 33 min = 693. 15 Jan 2027, tz=1:
+    11:35 and 12:13; 38 minutes. Two minutes' tolerance on each time allows 4 on the length.
+    Source: US Naval Observatory, as in the module's docstring, read 22 Dec 2026.
+    """
+    card = daylight(place, when)
+
+    assert (card.state, card.sun) == ("filled", "rises")
+    assert (card.day, card.dates_set) == (when.day, False)
+    assert close(card.sunrise, *rise)
+    assert close(card.sunset, *sets)
+    assert card.day_length_minutes is not None
+    assert abs(card.day_length_minutes - length) <= 4
+
+
+def test_a_day_crossing_midnight_utc_uses_the_local_day() -> None:
+    """Auckland's 15 May starts while it is still 14 May in UTC.
+
+    Working: Auckland (-36.8492, 174.7653), 15 May 2027, tz=12: Rise 07:12, Set 17:23. 07:12 NZST
+    is 19:12 UTC on 14 May. 17:23 - 07:12 = 10 h 11 min = 611 minutes.
+    Source: US Naval Observatory, read 22 Dec 2026.
+    """
+    card = daylight(AUCKLAND, month(2027, 5))
+
+    assert card.day == date(2027, 5, 15)
+    assert close(card.sunrise, 7, 12)
+    assert close(card.sunset, 17, 23)
+    assert card.day_length_minutes is not None
+    assert abs(card.day_length_minutes - 611) <= 4
+
+
+def test_a_sunset_after_midnight_is_the_one_that_follows_the_sunrise() -> None:
+    """Reykjavík on 21 June: the sun sets just after midnight.
+
+    Working: (64.1475, -21.935), tz=0. 21 June 2027: Set 00:04 (the evening before), Rise 02:55.
+    22 June 2027: Set 00:04. The sunset after the 21st's sunrise is the one at 00:04 on the 22nd:
+    from 02:55 to 24:00 is 21 h 5 min, plus 4 min = 21 h 9 min = 1269 minutes.
+    Source: US Naval Observatory, both dates, read 22 Dec 2026.
+    """
+    card = daylight(REYKJAVIK, days(date(2027, 6, 21)))
+
+    assert card.dates_set is True
+    assert close(card.sunrise, 2, 55)
+    assert close(card.sunset, 0, 4)
+    assert card.day_length_minutes is not None
+    assert abs(card.day_length_minutes - 1269) <= 4
+
+
+def test_tromso_in_june_is_always_up() -> None:
+    """The midnight sun: no times.
+
+    Working: 15 June 2027, tz=2: "Object continuously above the Horizon".
+    Source: US Naval Observatory, read 22 Dec 2026.
+    """
+    card = daylight(TROMSO, month(2027, 6))
+
+    assert (card.state, card.sun) == ("filled", "always_up")
+    assert (card.sunrise, card.sunset, card.day_length_minutes) == (None, None, None)
+
+
+def test_tromso_in_december_is_always_down() -> None:
+    """The polar night: no times.
+
+    Working: 15 December 2027, tz=1: "Object continuously below the Horizon".
+    Source: US Naval Observatory, read 22 Dec 2026.
+    """
+    card = daylight(TROMSO, month(2027, 12))
+
+    assert (card.state, card.sun) == ("filled", "always_down")
+    assert (card.sunrise, card.sunset, card.day_length_minutes) == (None, None, None)
+
+
+def test_a_day_with_a_sunrise_and_no_sunset_says_no_sunset() -> None:
+    """The first day the sun stays up after rising has no sunset and no day length.
+
+    Working: Tromsø, 18 May 2027, tz=2: Set 00:19 (the evening before), Rise 01:01, and no
+    later set. The 19th has no rise or set. So the sunrise is 01:01 and nothing follows it.
+    Source: US Naval Observatory, read 22 Dec 2026.
+    """
+    card = daylight(TROMSO, days(date(2027, 5, 18)))
+
+    assert (card.state, card.sun) == ("filled", "rises")
+    assert close(card.sunrise, 1, 1)
+    assert (card.sunset, card.day_length_minutes) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("moment", "shown"),
+    [
+        (datetime(2027, 5, 15, 6, 24, 29, 999_999, tzinfo=UTC), "15 06:24"),
+        (datetime(2027, 5, 15, 6, 24, 30, tzinfo=UTC), "15 06:25"),
+        (datetime(2027, 5, 15, 6, 24, 30, 1, tzinfo=UTC), "15 06:25"),
+        (datetime(2027, 5, 15, 23, 59, 30, tzinfo=UTC), "16 00:00"),
+    ],
+)
+def test_nearest_minute_half_a_minute_rounds_up(moment: datetime, shown: str) -> None:
+    """A time is shown to the nearest minute; exactly half a minute goes up.
+
+    Working: 06:24:29.999999 is below the half, so 06:24. 06:24:30 is the half, so 06:25.
+    06:24:30.000001 is above it, so 06:25. 23:59:30 goes up into the next day. A time of day has
+    no negative case.
+    Source: the US Naval Observatory tabulates to one minute (https://aa.usno.navy.mil/data/mrst,
+    read 22 Dec 2026). Half up is this module's choice.
+    """
+    assert nearest_minute(moment).strftime("%d %H:%M") == shown
+
+
+def test_an_island_is_timed_at_its_town_and_says_so() -> None:
+    """Tenerife's times are for Santa Cruz de Tenerife, and the card names it.
+
+    Working: the card's `measured_at` is the town in `trip_islands.json`; `place` stays the
+    island.
+    Source: step 3 design, section 6a.7.
+    """
+    card = daylight(TENERIFE, month(2027, 5))
+
+    assert (card.place, card.measured_at) == ("Tenerife", "Santa Cruz de Tenerife")
+
+
+def test_a_place_with_no_position_is_not_known() -> None:
+    """No position, no times.
+
+    Working: with no position nothing can be calculated.
+    Source: decision 0011 rule 4.
+    """
+    card = daylight(NOWHERE, month(2027, 5))
+
+    assert card.state == "not_known"
+    assert card.missing
+    assert (card.sunrise, card.sunset, card.day_length_minutes) == (None, None, None)
+
+
+def test_daylight_is_labelled_cached_with_the_library_release() -> None:
+    """A calculated value is Cached, dated by the library's release.
+
+    Working: astral 3.2 was uploaded to PyPI on 5 November 2022.
+    Source: https://pypi.org/pypi/astral/3.2/json, read 22 Dec 2026.
+    """
+    label = daylight(LISBON, month(2027, 5)).sources[0]
+
+    assert (label.status, label.source) == ("cached", "astral (Python library)")
+    assert label.data_date == date(2022, 11, 5)
+    assert str(label.source_url) == "https://pypi.org/project/astral/3.2/"
+
+
+def test_the_release_record_matches_the_installed_packages() -> None:
+    """A new version of either package must update `daylight_releases.json`.
+
+    Working: the record's versions equal the installed ones.
+    Source: the installed packages' metadata.
+    """
+    record = json.loads(RELEASES.read_text(encoding="utf-8"))
+
+    for package in ("astral", "timezonefinder-data"):
+        assert record[package]["version"] == version(package)
+        assert date.fromisoformat(record[package]["released"]) < date.today() + timedelta(days=1)
