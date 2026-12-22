@@ -21,8 +21,8 @@ Names: the town's name in places.json, else Wikidata's English label.
 The tool writes nothing when an island is not in places.json or any position or name is missing.
 
 File shape: `source` (name, url, licence), `islands` (one row each: `island_id`, `island_position` [lat, lon],
-`town_id` or null, `town_name`, `town_position`, `source`, `retrieved`, the oldest download date of the row's
-positions).
+`town_id` or null, `town_name`, `town_position`, `source`, and one download date for each position,
+`island_retrieved` and `town_retrieved`).
 
 User-Agent: a generic one is enough. To send your own, set WIKIDATA_USER_AGENT before a refresh
 (docs/references/data-sources.md).
@@ -121,7 +121,8 @@ def build_rows(islands: list[Row], places_doc: Row, claims: Claims, labels: dict
                 "town_name": name,
                 "town_position": town_position,
                 "source": SOURCE,
-                "retrieved": min(island_date, town_date),
+                "island_retrieved": island_date,
+                "town_retrieved": town_date,
             }
         )
     return rows

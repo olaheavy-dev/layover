@@ -65,7 +65,8 @@ class Rows(unittest.TestCase):
                     "town_name": "Port",
                     "town_position": [37.1, 25.1],
                     "source": "Wikidata (CC0)",
-                    "retrieved": "2026-12-21",
+                    "island_retrieved": "2026-12-21",
+                    "town_retrieved": "2026-12-22",
                 }
             ],
         )

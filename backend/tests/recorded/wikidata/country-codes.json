@@ -5,119 +5,5439 @@
  "request": {
   "method": "POST",
   "url": "https://query-next.wikidata.org/sparql",
-  "query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?country ?code ?rank ?end ?part WHERE {\n  VALUES ?country { wd:Q145 wd:Q165783 wd:Q334 wd:Q37362 wd:Q45 wd:Q756617 }\n  {\n    ?country p:P297 ?st .\n  } UNION {\n    ?country wdt:P150 ?part . ?country wdt:P36 ?capital . ?part wdt:P36 ?capital . ?part p:P297 ?st .\n  }\n  ?st ps:P297 ?code . ?st wikibase:rank ?rank .\n  OPTIONAL { ?st pq:P582 ?end }\n}\nORDER BY ?country ?code"
+  "query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?code ?rank ?end ?part ?numeric ?dissolved WHERE {\n  {\n    ?item p:P297 ?st .\n  } UNION {\n    VALUES ?item { wd:Q145 wd:Q165783 wd:Q334 wd:Q37362 wd:Q45 wd:Q756617 }\n    ?item wdt:P150 ?part . ?item wdt:P36 ?capital . ?part wdt:P36 ?capital . ?part p:P297 ?st .\n  }\n  ?st ps:P297 ?code . ?st wikibase:rank ?rank .\n  OPTIONAL { ?st pq:P582 ?end }\n  OPTIONAL { ?item wdt:P299 ?numeric }\n  OPTIONAL { ?item wdt:P576 ?dissolved }\n}\nORDER BY ?item ?code",
+  "located_query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT DISTINCT ?item ?territory WHERE {\n  VALUES ?territory { wd:Q11703 wd:Q1183 wd:Q126125 wd:Q129003 wd:Q131198 wd:Q14773 wd:Q16635 wd:Q16641 wd:Q16644 wd:Q16645 wd:Q17012 wd:Q17054 wd:Q17063 wd:Q17070 wd:Q21203 wd:Q223 wd:Q23408 wd:Q25279 wd:Q25362 wd:Q26273 wd:Q26988 wd:Q27561 wd:Q30971 wd:Q31057 wd:Q31063 wd:Q33788 wd:Q34020 wd:Q34617 wd:Q35555 wd:Q36004 wd:Q36823 wd:Q3769 wd:Q4628 wd:Q51 wd:Q5689 wd:Q6250 wd:Q842829 wd:Q8646 }\n  VALUES ?item { wd:Q2076337 wd:Q41211 wd:Q597 }\n  ?item wdt:P131+ ?territory .\n}\nORDER BY ?item ?territory"
  },
  "response": {
-  "head": {
-   "vars": [
-    "country",
-    "code",
-    "rank",
-    "end",
-    "part"
-   ]
+  "codes": {
+   "head": {
+    "vars": [
+     "item",
+     "code",
+     "rank",
+     "end",
+     "part",
+     "numeric",
+     "dissolved"
+    ]
+   },
+   "results": {
+    "bindings": [
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1000"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "266"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1005"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "270"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1006"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "324"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1007"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "624"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1008"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "384"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1009"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "120"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1011"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "132"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1013"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "426"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1014"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "430"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1016"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "434"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1019"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "450"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1020"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "454"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1025"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "478"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1027"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "480"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1028"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "504"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1029"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "508"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1030"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "516"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1032"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "562"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1033"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "566"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1036"
+      },
+      "code": {
+       "type": "literal",
+       "value": "UG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "800"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1037"
+      },
+      "code": {
+       "type": "literal",
+       "value": "RW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "646"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1039"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ST"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "678"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1041"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "686"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1042"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "690"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1044"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "694"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1045"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "706"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1049"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "729"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1050"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "748"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1050859"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1979-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "296"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1976-10-01T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1065"
+      },
+      "code": {
+       "type": "literal",
+       "value": "UN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q114"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "404"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q115"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ET"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "231"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q117"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "288"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q11703"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "850"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q117089833"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#DeprecatedRank"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2004-07-14T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1183"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "630"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1246"
+      },
+      "code": {
+       "type": "literal",
+       "value": "XK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q126125"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "663"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q129003"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1979-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "260"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q129003"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#PreferredRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "260"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q129237"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1986-01-15T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "582"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1994-01-01T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q131008"
+      },
+      "code": {
+       "type": "literal",
+       "value": "JT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1986-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "396"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q131198"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "334"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q13353"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "500"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1410"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "292"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q142"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "250"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q145"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GB"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "826"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1450765"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1977-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "262"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1977-06-27T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q14773"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "446"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q148"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "156"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q15180"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "810"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1991-12-26T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q155"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "076"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q159"
+      },
+      "code": {
+       "type": "literal",
+       "value": "RU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "643"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "124"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q161258"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q165783"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1979-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "080"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16635"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "316"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16641"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "016"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16644"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "580"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16645"
+      },
+      "code": {
+       "type": "literal",
+       "value": "UM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "581"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16957"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1990-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "278"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1989-01-01T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q16957"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1990-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "278"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1990-10-03T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q17"
+      },
+      "code": {
+       "type": "literal",
+       "value": "JP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "392"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q17012"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "312"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q17054"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "474"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q17063"
+      },
+      "code": {
+       "type": "literal",
+       "value": "YT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "175"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q17070"
+      },
+      "code": {
+       "type": "literal",
+       "value": "RE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "638"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q18221"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "796"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q183"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "276"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q184"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "112"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q184851"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q189"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "352"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q189999"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1983-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "216"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q191"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "233"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q192184"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "654"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q199841"
+      },
+      "code": {
+       "type": "literal",
+       "value": "YD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1990-08-14T00:00:00Z"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1990-05-22T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q20"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "578"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q211"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "428"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q212"
+      },
+      "code": {
+       "type": "literal",
+       "value": "UA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "804"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q21203"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "533"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q212429"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FX"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1997-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "249"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q213"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "203"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q214"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "703"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q215"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "705"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q217"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "498"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q218"
+      },
+      "code": {
+       "type": "literal",
+       "value": "RO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "642"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q219"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "100"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q219060"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "275"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q221"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "807"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q222"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "008"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q223"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "304"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q224"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "191"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q225"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "070"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q227"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "031"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q228"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "020"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q229"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "196"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q230"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "268"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q232"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "398"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q233"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "470"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q23408"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "074"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q235"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "492"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q236"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ME"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "499"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q23635"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "060"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q237"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "336"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q238"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "674"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q241"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "192"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q242"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "084"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q244"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BB"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "052"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q252"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ID"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "360"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q25227"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2010-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "530"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2010-10-10T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q25228"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "660"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q25230"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "831"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q25279"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "531"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q25305"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "092"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q25362"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "652"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q258"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ZA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "710"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q2618621"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1984-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "128"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1979-07-12T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q262"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "012"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q26273"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SX"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "534"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q265"
+      },
+      "code": {
+       "type": "literal",
+       "value": "UZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "860"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q26988"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "184"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q27"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "372"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q27561"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "535"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q28"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "348"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q28868874"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q2895"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1992-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "112"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1991-08-25T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q29"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ES"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "724"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q298"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "152"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q29999"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "528"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q30"
+      },
+      "code": {
+       "type": "literal",
+       "value": "US"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "840"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q30971"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "258"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q31"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "056"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q31057"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "574"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q31063"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CX"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "162"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q31890709"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q32"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "442"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q33"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "246"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q334"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "702"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q33788"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "540"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q33946"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#DeprecatedRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1993-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "200"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1992-12-31T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q34"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "752"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q34020"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "570"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q3405693"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q34617"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "666"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q34625512"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q347"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "438"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q35"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "208"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q35086"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "239"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q35555"
+      },
+      "code": {
+       "type": "literal",
+       "value": "WF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "876"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q35672"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "612"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q36"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "616"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q36004"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "166"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q36704"
+      },
+      "code": {
+       "type": "literal",
+       "value": "YU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1992-04-27T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q36823"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "772"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q37"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "440"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q37024"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#DeprecatedRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2006-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "891"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2006-06-04T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q3769"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "254"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q38"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "380"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q39"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "756"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q398"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "048"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q399"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "051"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q40"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "040"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q403"
+      },
+      "code": {
+       "type": "literal",
+       "value": "RS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "688"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q40362"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#DeprecatedRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q408"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "036"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q41"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "300"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q414"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "032"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q419"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "604"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q423"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "408"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q424"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "116"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q43"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "792"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q43448"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "086"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q45"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "620"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q4628"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "234"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q47863"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1986-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "488"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q51"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "010"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q55"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#DeprecatedRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q5689"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AX"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "248"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q574"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#PreferredRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "626"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q574"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2002-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "626"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q5785"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "136"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q6250"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "732"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q644636"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q657"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "148"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q664"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "554"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q668"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "356"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q672"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "798"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q678"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "776"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q683"
+      },
+      "code": {
+       "type": "literal",
+       "value": "WS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "882"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q685"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SB"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "090"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q686"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "548"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q691"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "598"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q695"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "585"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q697"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "520"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q702"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "583"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q709"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "584"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q710"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "296"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q711"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "496"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q712"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FJ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "242"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q717"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "862"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q730"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "740"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q733"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "600"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q734"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "328"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q736"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "218"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q739"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "170"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q750"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "068"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q752431"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1980-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "548"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1980-07-30T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q754"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "780"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q756617"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "part": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q35"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q756617"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#DeprecatedRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q757"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "670"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q760"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LC"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "662"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q763"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "659"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q766"
+      },
+      "code": {
+       "type": "literal",
+       "value": "JM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "388"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q769"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "308"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q77"
+      },
+      "code": {
+       "type": "literal",
+       "value": "UY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "858"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q774"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "320"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q778"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "044"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q781"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "028"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q783"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "340"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q784"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "212"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q785"
+      },
+      "code": {
+       "type": "literal",
+       "value": "JE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "832"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q786"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "214"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q79"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "818"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q790"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "332"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q792"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "222"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q794"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "364"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q796"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "368"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q797422"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1984-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "854"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1984-08-04T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q798431"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1977-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "204"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1975-11-30T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q800"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "188"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q801"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IL"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "376"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q804"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "591"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q805"
+      },
+      "code": {
+       "type": "literal",
+       "value": "YE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "887"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q810"
+      },
+      "code": {
+       "type": "literal",
+       "value": "JO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "400"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q811"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "558"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q813"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "417"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q817"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "414"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q819"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "418"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q822"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LB"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "422"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q826"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MV"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "462"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q8268"
+      },
+      "code": {
+       "type": "literal",
+       "value": "EZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q83286"
+      },
+      "code": {
+       "type": "literal",
+       "value": "YU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1992-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "890"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1992-04-26T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q833"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "458"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q836"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "1989-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "104"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q836"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#PreferredRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "104"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q837"
+      },
+      "code": {
+       "type": "literal",
+       "value": "NP"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "524"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q838261"
+      },
+      "code": {
+       "type": "literal",
+       "value": "YU"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "end": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2003-01-01T00:00:00Z"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "891"
+      },
+      "dissolved": {
+       "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+       "type": "literal",
+       "value": "2003-02-04T00:00:00Z"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q842"
+      },
+      "code": {
+       "type": "literal",
+       "value": "OM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "512"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q842829"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SJ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "744"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q843"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "586"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q846"
+      },
+      "code": {
+       "type": "literal",
+       "value": "QA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "634"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q851"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SA"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "682"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q854"
+      },
+      "code": {
+       "type": "literal",
+       "value": "LK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "144"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q858"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SY"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "760"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q863"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TJ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "762"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q8646"
+      },
+      "code": {
+       "type": "literal",
+       "value": "HK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "344"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q865"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "158"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q869"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "764"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q874"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "795"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q878"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AE"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "784"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q881"
+      },
+      "code": {
+       "type": "literal",
+       "value": "VN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "704"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q884"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KR"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "410"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q889"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "004"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q902"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "050"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q912"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ML"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "466"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q916"
+      },
+      "code": {
+       "type": "literal",
+       "value": "AO"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "024"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q917"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BT"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "064"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q921"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "096"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q924"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TZ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "834"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q928"
+      },
+      "code": {
+       "type": "literal",
+       "value": "PH"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "608"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q929"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "140"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q945"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "768"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q948"
+      },
+      "code": {
+       "type": "literal",
+       "value": "TN"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "788"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q953"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ZM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "894"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q954"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ZW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "716"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q958"
+      },
+      "code": {
+       "type": "literal",
+       "value": "SS"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "728"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q96"
+      },
+      "code": {
+       "type": "literal",
+       "value": "MX"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "484"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q962"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BJ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "204"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q963"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BW"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "072"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q9648"
+      },
+      "code": {
+       "type": "literal",
+       "value": "FK"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "238"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q965"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BF"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "854"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q967"
+      },
+      "code": {
+       "type": "literal",
+       "value": "BI"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "108"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q9676"
+      },
+      "code": {
+       "type": "literal",
+       "value": "IM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "833"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q970"
+      },
+      "code": {
+       "type": "literal",
+       "value": "KM"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "174"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q971"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CG"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "178"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q974"
+      },
+      "code": {
+       "type": "literal",
+       "value": "CD"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "180"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q977"
+      },
+      "code": {
+       "type": "literal",
+       "value": "DJ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "262"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q983"
+      },
+      "code": {
+       "type": "literal",
+       "value": "GQ"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "226"
+      }
+     },
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q986"
+      },
+      "code": {
+       "type": "literal",
+       "value": "ER"
+      },
+      "rank": {
+       "type": "uri",
+       "value": "http://wikiba.se/ontology#NormalRank"
+      },
+      "numeric": {
+       "type": "literal",
+       "value": "232"
+      }
+     }
+    ]
+   },
+   "meta": {
+    "query-time-ms": 82,
+    "result-size-total": 290,
+    "warnings": []
+   }
   },
-  "results": {
-   "bindings": [
-    {
-     "country": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q145"
+  "located": {
+   "head": {
+    "vars": [
+     "item",
+     "territory"
+    ]
+   },
+   "results": {
+    "bindings": [
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q2076337"
+      },
+      "territory": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1183"
+      }
      },
-     "code": {
-      "type": "literal",
-      "value": "GB"
-     },
-     "rank": {
-      "type": "uri",
-      "value": "http://wikiba.se/ontology#NormalRank"
+     {
+      "item": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q41211"
+      },
+      "territory": {
+       "type": "uri",
+       "value": "http://www.wikidata.org/entity/Q1183"
+      }
      }
-    },
-    {
-     "country": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q165783"
-     },
-     "code": {
-      "type": "literal",
-      "value": "BQ"
-     },
-     "rank": {
-      "type": "uri",
-      "value": "http://wikiba.se/ontology#NormalRank"
-     },
-     "end": {
-      "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
-      "type": "literal",
-      "value": "1979-01-01T00:00:00Z"
-     }
-    },
-    {
-     "country": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q334"
-     },
-     "code": {
-      "type": "literal",
-      "value": "SG"
-     },
-     "rank": {
-      "type": "uri",
-      "value": "http://wikiba.se/ontology#NormalRank"
-     }
-    },
-    {
-     "country": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q45"
-     },
-     "code": {
-      "type": "literal",
-      "value": "PT"
-     },
-     "rank": {
-      "type": "uri",
-      "value": "http://wikiba.se/ontology#NormalRank"
-     }
-    },
-    {
-     "country": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q756617"
-     },
-     "code": {
-      "type": "literal",
-      "value": "DK"
-     },
-     "rank": {
-      "type": "uri",
-      "value": "http://wikiba.se/ontology#NormalRank"
-     },
-     "part": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q35"
-     }
-    },
-    {
-     "country": {
-      "type": "uri",
-      "value": "http://www.wikidata.org/entity/Q756617"
-     },
-     "code": {
-      "type": "literal",
-      "value": "DK"
-     },
-     "rank": {
-      "type": "uri",
-      "value": "http://wikiba.se/ontology#DeprecatedRank"
-     }
-    }
-   ]
-  },
-  "meta": {
-   "query-time-ms": 51,
-   "result-size-total": 6,
-   "warnings": []
+    ]
+   },
+   "meta": {
+    "query-time-ms": 182,
+    "result-size-total": 2,
+    "warnings": []
+   }
   }
  }
 }

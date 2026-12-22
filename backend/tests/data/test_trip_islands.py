@@ -46,7 +46,30 @@ def test_every_island_and_its_town_have_a_position() -> None:
             assert (lat, lon) != (0, 0), row
         assert row["town_name"], row
         assert row["source"] == "Wikidata (CC0)"
-        date.fromisoformat(row["retrieved"])
+        date.fromisoformat(row["island_retrieved"])
+        date.fromisoformat(row["town_retrieved"])
+
+
+def test_a_position_is_dated_by_where_it_was_read() -> None:
+    """A position from places.json keeps that file's date; one read from Wikidata has the
+    recording's."""
+    listed = _json(DATA / "places.json")["source"]["downloaded"]
+    read = load_recording("wikidata", "trip-islands")
+    for row in ISLANDS:
+        for part, qid in (
+            ("island", row["island_id"]),
+            ("town", row["town_id"] or row["island_id"]),
+        ):
+            from_list = qid in ENTRIES and len(ENTRIES[qid]) > 4
+            assert (row[f"{part}_retrieved"] == listed) is from_list or listed == str(
+                read.captured_at
+            ), row
+
+
+def test_ibiza_uses_ibiza_town() -> None:
+    """The owner's rule is the main coastal town (spec section 11)."""
+    [ibiza] = [row for row in ISLANDS if row["island_id"] == "Q52631"]
+    assert ibiza["town_id"] == "Q473914"
 
 
 def test_a_city_state_uses_its_own_position() -> None:

@@ -6,6 +6,7 @@
   "method": "GET",
   "url": "https://www.wikidata.org/w/api.php",
   "positions": [
+   "Q473914",
    "Q1897",
    "Q188731",
    "Q205832",
@@ -16,6 +17,7 @@
    "Q617169"
   ],
   "names": [
+   "Q473914",
    "Q188731",
    "Q205832",
    "Q568212",
@@ -25,6 +27,55 @@
  },
  "response": {
   "claims": {
+   "Q473914": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P625",
+      "hash": "14966447218dd6ef712f0425315fcc2c8af36dfd",
+      "datavalue": {
+       "value": {
+        "latitude": 38.908888888889,
+        "longitude": 1.4327777777778,
+        "altitude": null,
+        "precision": null,
+        "globe": "http://www.wikidata.org/entity/Q2"
+       },
+       "type": "globecoordinate"
+      },
+      "datatype": "globe-coordinate"
+     },
+     "type": "statement",
+     "id": "q473914$C83EF713-253C-4696-8361-8902A157B4D4",
+     "rank": "normal",
+     "references": [
+      {
+       "hash": "c456dc5cd2117249948c288206ff3f8b1bf574f0",
+       "snaks": {
+        "P143": [
+         {
+          "snaktype": "value",
+          "property": "P143",
+          "hash": "e17507043402fe54ae6c4d65cc51f46cec987de9",
+          "datavalue": {
+           "value": {
+            "entity-type": "item",
+            "numeric-id": 8449,
+            "id": "Q8449"
+           },
+           "type": "wikibase-entityid"
+          },
+          "datatype": "wikibase-item"
+         }
+        ]
+       },
+       "snaks-order": [
+        "P143"
+       ]
+      }
+     ]
+    }
+   ],
    "Q1897": [
     {
      "mainsnak": {
@@ -721,6 +772,7 @@
    ]
   },
   "labels": {
+   "Q473914": "Ibiza",
    "Q188731": "Rhodes",
    "Q205832": "Corfu",
    "Q568212": "Kos",

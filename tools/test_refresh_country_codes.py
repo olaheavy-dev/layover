@@ -23,8 +23,24 @@ RECORDING = ROOT / "backend" / "tests" / "recorded" / "wikidata" / "country-code
 TODAY = date(2026, 12, 22)
 
 
-def row(country: str, code: str, rank: str = "NormalRank", end: str | None = None, part: str | None = None) -> dict:
-    return {"country": country, "code": code, "rank": rank, "end": end, "part": part}
+def row(
+    item: str,
+    code: str,
+    rank: str = "NormalRank",
+    end: str | None = None,
+    part: str | None = None,
+    numeric: str | None = None,
+    dissolved: str | None = None,
+) -> dict:
+    return {
+        "item": item,
+        "code": code,
+        "rank": rank,
+        "end": end,
+        "part": part,
+        "numeric": numeric,
+        "dissolved": dissolved,
+    }
 
 
 class Codes(unittest.TestCase):
@@ -49,8 +65,50 @@ class Codes(unittest.TestCase):
         own DK statement deprecated; Denmark (Q35), one of its parts with the same capital, has DK.
         Portugal (Q45) is PT."""
         response = json.loads(RECORDING.read_text(encoding="utf-8"))["response"]
-        found = r.resolve(r.parse_results(response), ["Q45", "Q756617", "Q37362"], TODAY)
+        found = r.resolve(r.parse_results(response["codes"]), ["Q45", "Q756617", "Q37362"], TODAY)
         self.assertEqual(found, {"Q45": "PT", "Q756617": "DK"})
+
+    def test_recorded_answer_gives_places_their_own_codes(self) -> None:
+        """Wikidata read 22 Dec 2026: Hong Kong (Q8646, P297 HK), Greenland (Q223, GL) and Curaçao
+        (Q25279, CW) have their own codes. The listed "Puerto Rico" island (Q2076337) and San Juan
+        (Q41211) have none, and lie in the territory Q1183 (PR). Lisbon (Q597) lies in no territory."""
+        response = json.loads(RECORDING.read_text(encoding="utf-8"))["response"]
+        places = {
+            "China": [["Q148", "China", "country"], ["Q8646", "Hong Kong", "place"]],
+            "Denmark": [["Q756617", "Denmark", "country"], ["Q223", "Greenland", "place"]],
+            "Netherlands": [["Q29999", "Netherlands", "country"], ["Q25279", "Curaçao", "place"]],
+            "United States": [
+                ["Q30", "United States", "country"],
+                ["Q2076337", "Puerto Rico", "place"],
+                ["Q41211", "San Juan", "place"],
+            ],
+            "Portugal": [["Q45", "Portugal", "country"], ["Q597", "Lisbon", "place"]],
+        }
+        codes = {"Q148": "CN", "Q756617": "DK", "Q29999": "NL", "Q30": "US", "Q45": "PT"}
+        found = r.own_codes(
+            r.parse_results(response["codes"]), {"places": places}, codes, r.parse_located(response["located"]), TODAY
+        )
+        self.assertEqual(found, {"Q223": "GL", "Q2076337": "PR", "Q25279": "CW", "Q41211": "PR", "Q8646": "HK"})
+
+
+class Territories(unittest.TestCase):
+    PLACES = {"places": {"China": [["Q1", "China", "country"], ["Q2", "Town", "place"]]}}
+
+    def own(self, rows: list[dict], located: dict[str, set[str]]) -> dict[str, str]:
+        return r.own_codes(rows, self.PLACES, {"Q1": "CN"}, located, TODAY)
+
+    def test_a_code_the_same_as_the_countrys_is_not_recorded(self) -> None:
+        self.assertEqual(self.own([row("Q2", "CN")], {}), {})
+
+    def test_a_place_takes_the_one_code_of_the_territory_it_lies_in(self) -> None:
+        territory = row("Q3", "HK", numeric="344")
+        self.assertEqual(self.own([territory], {"Q2": {"Q3"}}), {"Q2": "HK"})
+        self.assertEqual(self.own([territory, row("Q4", "MO", numeric="446")], {"Q2": {"Q3", "Q4"}}), {})
+
+    def test_a_reserved_or_dissolved_territory_gives_no_code(self) -> None:
+        """AC has no ISO 3166-1 numeric code (reserved, not official); SU's item is dissolved."""
+        self.assertEqual(self.own([row("Q3", "AC")], {"Q2": {"Q3"}}), {})
+        self.assertEqual(self.own([row("Q3", "SU", numeric="810", dissolved="1991-12-26")], {"Q2": {"Q3"}}), {})
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from app.sources.country_codes import country_code_for
 from tests.recorded_check import Recording, find_secrets, load_recording
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -22,6 +23,8 @@ DATA = BACKEND / "src/app/data"
 # A few countries, enough to show each rule: Portugal, the United Kingdom, the Kingdom of Denmark
 # (the code of the part that shares its capital), Singapore and two with no code.
 RECORDED_COUNTRIES = ["Q45", "Q145", "Q756617", "Q334", "Q37362", "Q165783"]
+# Places asked about for the territory they lie in: Puerto Rico's island, San Juan and Lisbon.
+RECORDED_PLACES = ["Q2076337", "Q41211", "Q597"]
 
 
 def _json(path: Path) -> Any:
@@ -45,11 +48,38 @@ def test_every_country_has_a_code_or_is_listed_as_without() -> None:
 
 def test_the_codes_the_tool_reads_from_the_recording_are_in_the_file() -> None:
     tool = _refresh_tool()
-    rows = tool.parse_results(load_recording("wikidata", "country-codes").response)
+    rows = tool.parse_results(load_recording("wikidata", "country-codes").response["codes"])
     document = _json(DATA / "country_codes.json")
     found = tool.resolve(rows, RECORDED_COUNTRIES, date.today())
     assert found == {q: document["codes"][q] for q in RECORDED_COUNTRIES if q in document["codes"]}
     assert found["Q145"] == "GB"
+
+
+@pytest.mark.parametrize(
+    ("place_id", "country", "code"),
+    [
+        ("Q8646", "China", "HK"),  # Hong Kong
+        ("Q2076337", "United States", "PR"),  # Puerto Rico, the island
+        ("Q41211", "United States", "PR"),  # San Juan, in Puerto Rico
+        ("Q25279", "Netherlands", "CW"),  # Curaçao
+        ("Q223", "Denmark", "GL"),  # Greenland
+        ("Q597", "Portugal", "PT"),  # Lisbon takes its country's
+        ("Q45", "Portugal", "PT"),
+        ("Q37362", "Akrotiri and Dhekelia", None),
+    ],
+)
+def test_a_place_takes_its_own_code_first(place_id: str, country: str, code: str | None) -> None:
+    """Source: Wikidata P297 (CC0), in country_codes.json; pre-push review of #429, finding 6."""
+    assert country_code_for(place_id, country) == code
+
+
+def test_a_place_in_no_listed_country_has_no_code() -> None:
+    assert country_code_for("Q0", "Nowhere") is None
+
+
+def _country_qids() -> list[str]:
+    tool = _refresh_tool()
+    return list(tool.countries(_json(DATA / "places.json")))
 
 
 def _refresh_tool() -> ModuleType:
@@ -68,6 +98,12 @@ def test_the_recording_is_what_the_live_test_asks_for() -> None:
     tool = _refresh_tool()
     recording = load_recording("wikidata", "country-codes")
     assert recording.request["query"] == tool.build_query(RECORDED_COUNTRIES)
+    territories = tool.territories(
+        tool.parse_results(recording.response["codes"]), _country_qids(), date.today()
+    )
+    assert recording.request["located_query"] == tool.build_located_query(
+        list(territories), RECORDED_PLACES
+    )
 
 
 @pytest.mark.live
@@ -79,23 +115,35 @@ def test_live_wikidata_rewrites_the_recording() -> None:
     import httpx
 
     tool = _refresh_tool()
+
+    def ask(query: str) -> Any:
+        answer = httpx.post(
+            tool.SPARQL_URL,
+            data={"query": query},
+            headers={
+                "User-Agent": tool.DEFAULT_USER_AGENT,
+                "Accept": "application/sparql-results+json",
+            },
+            timeout=tool.TIMEOUT_SECONDS,
+        )
+        answer.raise_for_status()
+        return answer.json()
+
     query = tool.build_query(RECORDED_COUNTRIES)
-    answer = httpx.post(
-        tool.SPARQL_URL,
-        data={"query": query},
-        headers={
-            "User-Agent": tool.DEFAULT_USER_AGENT,
-            "Accept": "application/sparql-results+json",
-        },
-        timeout=tool.TIMEOUT_SECONDS,
-    )
-    answer.raise_for_status()
+    codes = ask(query)
+    territories = tool.territories(tool.parse_results(codes), _country_qids(), date.today())
+    located_query = tool.build_located_query(list(territories), RECORDED_PLACES)
     recording = {
         "provider": "wikidata",
         "captured_at": date.today().isoformat(),
         "source": tool.SPARQL_URL,
-        "request": {"method": "POST", "url": tool.SPARQL_URL, "query": query},
-        "response": answer.json(),
+        "request": {
+            "method": "POST",
+            "url": tool.SPARQL_URL,
+            "query": query,
+            "located_query": located_query,
+        },
+        "response": {"codes": codes, "located": ask(located_query)},
     }
     assert find_secrets(recording) == []
     Recording.model_validate(recording)
