@@ -83,7 +83,7 @@ FactKind = Literal["map", "place_intro", "climate_chart", "sea_conditions", "day
                    "time_difference", "public_holidays", "money", "advice_card"]
 class FactReady(BaseModel):  type: Literal["fact"]; place_id: str; widget: Widget
 class FactAbsent(BaseModel): type: Literal["absent"]; place_id: str; kind: FactKind
-class FactsStart(BaseModel): type: Literal["start"]; place_id: str; kinds: list[FactKind]   # never sea_conditions
+class FactsStart(BaseModel): type: Literal["start"]; place_id: str; month_key: str | None; kinds: list[FactKind]   # never sea_conditions
 class FactsDone(BaseModel):  type: Literal["done"]; place_id: str
 FactEvent = FactsStart | FactReady | FactAbsent | FactsDone          # discriminated on `type`
 class FactsRequest(BaseModel): retry: FactKind | None = None

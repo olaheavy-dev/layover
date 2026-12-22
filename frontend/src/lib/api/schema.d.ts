@@ -739,6 +739,46 @@ export interface components {
             unavailable_reason: string | null;
         };
         /**
+         * FactAbsent
+         * @description This fact does not apply to this place (no sea, or a UK place's time difference).
+         */
+        FactAbsent: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "absent";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card";
+        };
+        /** FactReady */
+        FactReady: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "fact";
+            /** Widget */
+            widget: components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"];
+        };
+        /** FactsDone */
+        FactsDone: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+        };
+        /**
          * FactsPoint
          * @description The point the figures are for, when it is not the place itself (an island's main town).
          */
@@ -751,6 +791,24 @@ export interface components {
         FactsRequest: {
             /** Retry */
             retry?: ("map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card") | null;
+        };
+        /**
+         * FactsStart
+         * @description The cards to expect. Never `sea_conditions`: Layover learns that a place is by the sea only
+         *     when the source answers.
+         */
+        FactsStart: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "start";
+            /** Month Key */
+            month_key: string | null;
+            /** Kinds */
+            kinds: ("map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card")[];
         };
         /**
          * Fare
@@ -2210,13 +2268,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Server-sent events, each one a `FactEvent`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "text/event-stream": string & (components["schemas"]["FactsStart"] | components["schemas"]["FactReady"] | components["schemas"]["FactAbsent"] | components["schemas"]["FactsDone"]);
                 };
             };
             /** @description No such trip. */

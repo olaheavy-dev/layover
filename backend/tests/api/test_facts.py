@@ -398,6 +398,59 @@ async def test_a_place_that_changes_before_the_run_is_taken_is_409(
     acquire_run(facts_route.run_key(trip_id, "Q597")).release()  # the run was let go
 
 
+@pytest.mark.parametrize(
+    ("when", "key"),
+    [
+        ("May 2027", "2027-05"),
+        ("12 to 17 May 2027", "2027-05-12/2027-05-17"),
+        ("sometime warm", None),
+    ],
+)
+async def test_the_first_event_names_the_month_of_the_run(
+    facts_client: httpx.AsyncClient, db_session: AsyncSession, when: str, key: str | None
+) -> None:
+    trip_id = await _trip(db_session, when=when)
+
+    events = _events(await _post(facts_client, trip_id))
+
+    assert events[0].month_key == key
+
+
+async def test_the_month_is_the_one_read_while_the_run_is_held(
+    facts_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trip_id = await _trip(db_session, when="May 2027")
+    reads: list[str] = []
+
+    async def stale_then_real(session: AsyncSession, trip: str) -> StoredTrip | None:
+        found = await load_trip(session, trip)
+        reads.append(trip)
+        if found is None or found.brief is None or len(reads) > 1:
+            return found
+        return replace(found, brief=found.brief.model_copy(update={"when": "June 2027"}))
+
+    monkeypatch.setattr(facts_route, "load_trip", stale_then_real)
+
+    events = _events(await _post(facts_client, trip_id))
+
+    assert events[0].month_key == "2027-05"
+
+
+def test_the_events_are_named_in_the_api_description(settings: Settings) -> None:
+    """So the website's types are generated from the contract."""
+    api = create_app(settings).openapi()
+    path = next(p for p in api["paths"] if p.endswith("/trips/{trip_id}/facts"))
+
+    content = api["paths"][path]["post"]["responses"]["200"]["content"]
+
+    assert list(content) == ["text/event-stream"]
+    # FastAPI also marks a non-JSON body `"type": "string"`; the events are the schema's `oneOf`.
+    schema = content["text/event-stream"]["schema"]
+    assert sorted(schema["discriminator"]["mapping"]) == ["absent", "done", "fact", "start"]
+
+
 @pytest.mark.parametrize("retry", ["advice_card", None])
 async def test_a_retry_for_a_fact_with_no_source_sends_nothing(
     facts_client: httpx.AsyncClient, db_session: AsyncSession, app: FastAPI, retry: str | None

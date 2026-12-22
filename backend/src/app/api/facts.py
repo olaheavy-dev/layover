@@ -21,7 +21,7 @@ from pydantic import TypeAdapter
 from starlette.background import BackgroundTask
 
 from app.api.trips import TripId
-from app.brief.travel_time import travel_time
+from app.brief.travel_time import month_key, travel_time
 from app.chat.runs import RunInProgress, RunLease, acquire_run
 from app.chat.sse import MEDIA_TYPE
 from app.contract.facts import (
@@ -43,6 +43,12 @@ router = APIRouter(prefix="/trips", tags=["facts"])
 
 RETRY_AFTER = {"Retry-After": "300"}
 _EVENTS: TypeAdapter[FactEvent] = TypeAdapter(FactEvent)
+
+
+class EventStreamResponse(StreamingResponse):
+    """So the OpenAPI description lists the events under `text/event-stream`."""
+
+    media_type = MEDIA_TYPE
 
 
 def _today() -> date:
@@ -89,7 +95,13 @@ async def _stream(
             await session.commit()
 
     try:
-        yield _encode(FactsStart(type="start", place_id=place_id, kinds=expected(ctx, sources)))
+        start = FactsStart(
+            type="start",
+            place_id=place_id,
+            month_key=month_key(ctx.when),
+            kinds=expected(ctx, sources),
+        )
+        yield _encode(start)
         async with aclosing(gather(ctx, sources, stored=stored, keep=keep)) as results:
             async for kind, widget in results:
                 if widget is None:
@@ -103,9 +115,10 @@ async def _stream(
 
 @router.post(
     "/{trip_id}/facts",
-    response_class=StreamingResponse,
+    response_class=EventStreamResponse,
     responses={
-        200: {"content": {MEDIA_TYPE: {}}},
+        # The schema is that of one event's data, not of the whole stream.
+        200: {"model": FactEvent, "description": "Server-sent events, each one a `FactEvent`."},
         404: {"description": "No such trip."},
         409: {
             "description": "The trip has no place, its place has just changed, or a run for it "
@@ -126,7 +139,7 @@ async def trip_facts(
     trip_id: TripId,
     _: Annotated[None, Depends(_gate)],
     body: FactsRequest,
-) -> StreamingResponse:
+) -> EventStreamResponse:
     today = _today()
     # A short session, closed before anything slow or streamed.
     async with request.app.state.sessionmaker() as session:
@@ -167,9 +180,8 @@ async def trip_facts(
         await events.aclose()
         lease.release()
 
-    return StreamingResponse(
+    return EventStreamResponse(
         events,
-        media_type=MEDIA_TYPE,
         headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
         background=BackgroundTask(close),
     )
