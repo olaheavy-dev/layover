@@ -7,11 +7,11 @@
   "sunrise": "06:20:00",
   "sunset": "20:40:00",
   "day_length_minutes": 860,
-  "credit_url": "https://sunrise-sunset.org/",
   "sources": [
     {
       "status": "live",
       "source": "sunrise-sunset.org",
+      "source_url": "https://sunrise-sunset.org/",
       "captured_at": "2026-11-18T09:00:00Z"
     }
   ]

@@ -1,0 +1,12 @@
+{
+  "kind": "passages",
+  "place": "Portugal",
+  "state": "empty",
+  "sources": [
+    {
+      "status": "cached",
+      "source": "Sample",
+      "data_date": "2026-11-18"
+    }
+  ]
+}

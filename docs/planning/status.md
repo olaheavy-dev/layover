@@ -34,6 +34,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 [Design](../superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md), [wave 1 plan](../superpowers/plans/2026-12-22-build-step-3-wave-1.md), [wave 2 plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md); the owner's answers are in the register (22 Dec 2026). It replaces "batch I wave 2".
 
+- **#429 (contract and storage, PR 1):** built on `feat/step-3-contract`; closes #429 when its PR merges. New: the `place_offer` and `passages` widget kinds (24 in all), the trip's place, name, travel month and facts on `GET /v1/trips/{id}`, a migration, `tools/data/trip-islands.json` with `trip_islands.json` (22 rows), and `country_codes.json` (212 countries with a code, 2 without). Nothing sets a place yet (#430).
 - **Wave 1, in order:** #429 alone (contract and storage); #430, #431 and #369 together, with #369 merged last of the three; #432 and #433 once #431 has merged; #434 last.
 - **Then stop:** the owner tries wave 1 before wave 2 (#435 to #438) starts.
 - **Real-model run:** one at the end of each wave, inside $20 a month, from January 2027.

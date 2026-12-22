@@ -12,22 +12,30 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
+import structlog
+from pydantic import ValidationError
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.contract.facts import DATED_KINDS, FactKind
 from app.contract.intent import Departure
+from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.trip import Pin
+from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.web_results import upgrade_stored_widget
-from app.trips.models import Trip, TripBrief, TripMessage, TripPin
+from app.trips.models import Trip, TripBrief, TripFact, TripMessage, TripPin
 from app.trips.stored_widgets import read_stored_widget
 
 Role = Literal["traveller", "layover"]
+OpenQuestion = Literal["place"]
+log = structlog.get_logger()
 
 
 @dataclass(frozen=True)
@@ -47,6 +55,17 @@ class StoredTrip:
     brief: BriefSummary | None
     departure: Departure | None
     pinned: list[Pin] = field(default_factory=list)
+    place: TripPlace | None = None
+    declined_places: tuple[str, ...] = ()
+    open_question: OpenQuestion | None = None
+
+
+@dataclass(frozen=True)
+class StoredFact:
+    kind: str
+    params: str
+    widget: Widget | None  # None: the fact does not apply to the place
+    fetched_at: datetime
 
 
 class Unpinnable(Exception):
@@ -61,7 +80,7 @@ class Unpinnable(Exception):
 # card that failed to load has nothing to show, and the rest are the chat's own questions and the
 # trip's own sections rather than facts about the place.
 UNPINNABLE_KINDS = frozenset(
-    {"web_results", "unloadable", "choices", "brief_summary", "booking_approval"}
+    {"web_results", "unloadable", "choices", "brief_summary", "booking_approval", "place_offer"}
 )
 
 
@@ -255,7 +274,22 @@ async def load_trip(session: AsyncSession, trip_id: str) -> StoredTrip | None:
         brief=brief,
         departure=departure,
         pinned=pins,
+        place=_stored_place(trip.place),
+        declined_places=tuple(trip.declined_places),
+        open_question=trip.open_question,  # type: ignore[arg-type]
     )
+
+
+def _stored_place(stored: dict[str, Any] | None) -> TripPlace | None:
+    """The trip's saved place. One that no longer reads as today's contract counts as none, so
+    the trip still opens; only the error's type is logged, never the saved value."""
+    if stored is None:
+        return None
+    try:
+        return TripPlace.model_validate(stored)
+    except ValidationError as error:
+        log.warning("stored_place_unreadable", error=type(error).__name__)
+        return None
 
 
 async def _pins(session: AsyncSession, trip_id: str) -> list[Pin]:
@@ -272,6 +306,8 @@ async def _pins(session: AsyncSession, trip_id: str) -> list[Pin]:
             widget_index=r.widget_index,
             kind=r.kind,
             pinned_at=r.pinned_at,
+            place_id=r.place_id or None,
+            place_name=r.place_name,
         )
         for r in rows
     ]
@@ -282,10 +318,15 @@ async def pin_widget(
 ) -> list[Pin]:
     """Pin the stored widget at (`message_seq`, `widget_index`) and return the trip's pins.
 
-    It points at the stored widget and never copies it. Pinning the same widget again changes
-    nothing. Raises LookupError for an unknown trip, message or widget (the caller must not say
-    which), and `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, or
-    a card in the `error` state. The caller commits."""
+    It points at the stored widget and never copies it, and names the trip's place at the time.
+    A pin never moves: pinning the same widget again under the same place changes nothing, and
+    under another place makes a second pin, so each place shows its own.
+
+    Raises LookupError for an unknown trip, message or widget (the caller must not say which), and
+    `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, a card in the
+    `error` state, or, once the trip has a place, a card that is not about it (`_is_about`). The
+    check is made on every request, under the trip's lock, so it also holds for a repeated request
+    and for one that meets a change of place. The caller commits."""
     await _lock_trip(session, trip_id)
     stored = await session.scalar(
         select(TripMessage.widgets).where(
@@ -297,14 +338,133 @@ async def pin_widget(
     widget = read_stored_widget(stored[widget_index])
     if widget.kind in UNPINNABLE_KINDS or widget.state == "error":
         raise Unpinnable(widget.kind)
+    place = _stored_place(await session.scalar(select(Trip.place).where(Trip.id == trip_id)))
+    if place and not _is_about(widget, place):
+        raise Unpinnable(widget.kind)
     await session.execute(
         insert(TripPin)
         .values(
-            trip_id=trip_id, message_seq=message_seq, widget_index=widget_index, kind=widget.kind
+            trip_id=trip_id,
+            message_seq=message_seq,
+            widget_index=widget_index,
+            kind=widget.kind,
+            place_id=place.id if place else "",
+            place_name=place.name if place else None,
+            pinned_at=func.clock_timestamp(),
         )
-        .on_conflict_do_nothing(index_elements=["trip_id", "message_seq", "widget_index"])
+        .on_conflict_do_nothing(
+            index_elements=["trip_id", "message_seq", "widget_index", "place_id"]
+        )
     )
     return await _pins(session, trip_id)
+
+
+def _is_about(widget: Widget, place: TripPlace) -> bool:
+    """Whether a card may go to a trip about `place`. Travel advice is about a country, so its
+    country must be the place's; any other card with `about` must be about the place itself. A
+    card of those kinds that does not say its place is not about it. Other kinds have no `about`."""
+    if not isinstance(widget, PlaceWidget):
+        return True
+    if widget.about is None:
+        return False
+    if widget.kind == "advice_card":
+        return widget.about.country == place.country
+    return widget.about.id == place.id
+
+
+async def set_place(session: AsyncSession, trip_id: str, place: TripPlace) -> None:
+    """Make `place` the trip's place. Only the traveller's yes to an offer may lead here.
+
+    Raises ValueError for a country or a region, and LookupError for an unknown trip.
+    """
+    if place.kind not in TRIP_PLACE_KINDS:
+        raise ValueError("only a town or an island can be a trip's place")
+    await _lock_trip(session, trip_id)
+    await _update_trip(session, trip_id, place=place.model_dump(mode="json"))
+
+
+async def decline_place(session: AsyncSession, trip_id: str, place_id: str) -> None:
+    """Remember that the traveller said "Not yet" to this place. Raises LookupError."""
+    await _lock_trip(session, trip_id)
+    declined = await session.scalar(select(Trip.declined_places).where(Trip.id == trip_id))
+    if place_id not in (declined or []):
+        await _update_trip(session, trip_id, declined_places=[*(declined or []), place_id])
+
+
+async def set_open_question(
+    session: AsyncSession, trip_id: str, question: OpenQuestion | None
+) -> None:
+    """Keep the question the next message may answer, or clear it. Raises LookupError."""
+    await _lock_trip(session, trip_id)
+    await _update_trip(session, trip_id, open_question=question)
+
+
+async def _update_trip(session: AsyncSession, trip_id: str, **values: Any) -> None:
+    await session.execute(
+        update(Trip).where(Trip.id == trip_id).values(updated_at=func.clock_timestamp(), **values)
+    )
+
+
+async def save_fact(
+    session: AsyncSession,
+    trip_id: str,
+    place_id: str,
+    kind: FactKind,
+    params: str,
+    widget: Widget | None,
+) -> None:
+    """Keep one fact about one place, replacing the one kept before. A dated fact's `params` are
+    the month key it was fetched for. `widget` None means the fact does not apply.
+
+    Raises ValueError for a card of another kind or a card not about `place_id`, and LookupError
+    for an unknown trip.
+    """
+    if widget is not None:
+        if widget.kind != kind:
+            raise ValueError("the card's kind is not the fact's kind")
+        about = widget.about if isinstance(widget, PlaceWidget) else None
+        if about is None or about.id != place_id:
+            raise ValueError("the card is not about the fact's place")
+    await _lock_trip(session, trip_id)
+    values = {
+        "params": params,
+        "widget": widget.model_dump(mode="json") if widget else None,
+    }
+    await session.execute(
+        insert(TripFact)
+        .values(trip_id=trip_id, place_id=place_id, kind=kind, **values)
+        .on_conflict_do_update(
+            index_elements=["trip_id", "place_id", "kind"],
+            set_={**values, "fetched_at": func.clock_timestamp()},
+        )
+    )
+
+
+async def load_facts(session: AsyncSession, trip_id: str, place_id: str) -> list[StoredFact]:
+    """The facts kept for one of the trip's places, in `FactKind`'s order. A saved card that no
+    longer reads as today's contract is left out, so it is fetched again."""
+    rows = (
+        await session.scalars(
+            select(TripFact).where(TripFact.trip_id == trip_id, TripFact.place_id == place_id)
+        )
+    ).all()
+    order = get_args(FactKind)
+    found = []
+    for row in sorted(rows, key=lambda r: order.index(r.kind) if r.kind in order else len(order)):
+        widget = None if row.widget is None else read_stored_widget(row.widget)
+        if widget is None or widget.kind != "unloadable":
+            found.append(StoredFact(row.kind, row.params, widget, row.fetched_at))
+    return found
+
+
+def facts_to_show(facts: Sequence[StoredFact], month_key: str | None) -> list[Widget]:
+    """The cards of `facts` for a trip travelling at `month_key`: a fact that does not apply has
+    none, and a dated fact fetched for other dates is left out."""
+    return [
+        fact.widget
+        for fact in facts
+        if fact.widget is not None and (fact.kind not in DATED_KINDS or fact.params == month_key)
+    ]
 
 
 async def save_brief(

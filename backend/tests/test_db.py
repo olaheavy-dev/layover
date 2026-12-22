@@ -48,6 +48,50 @@ def test_migrations_downgrade_and_upgrade_cleanly(database_url: str) -> None:
     command.upgrade(config, "heads")
 
 
+def test_the_place_migration_keeps_a_trip_that_already_has_rows(database_url: str) -> None:
+    """Revision b7e4c1d9a2f6 on a table that already holds a trip, a message and a pin, up and
+    down. Downgrading keeps one pin for each card, the first one made."""
+    config = db.alembic_config(database_url)
+    url = database_url.replace("postgresql+psycopg://", "postgresql://")
+    pins = "SELECT place_id, pinned_at FROM trip_pins WHERE trip_id = 'old-trip' ORDER BY pinned_at"
+    command.downgrade(config, "d5a2b7c9e1f3")
+    try:
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute("INSERT INTO trips (id) VALUES ('old-trip')")
+            connection.execute(
+                "INSERT INTO trip_messages (trip_id, seq, role, text) "
+                "VALUES ('old-trip', 1, 'layover', 'Here.')"
+            )
+            connection.execute(
+                "INSERT INTO trip_pins (trip_id, message_seq, widget_index, kind, pinned_at) "
+                "VALUES ('old-trip', 1, 0, 'advice_card', '2026-12-01T00:00:00Z')"
+            )
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(
+                "SELECT place, declined_places, open_question FROM trips WHERE id = 'old-trip'"
+            ).fetchone() == (None, [], None)
+            [(place_id, _)] = connection.execute(pins).fetchall()
+            assert place_id == ""
+            connection.execute(
+                "INSERT INTO trip_pins (trip_id, message_seq, widget_index, kind, place_id) "
+                "VALUES ('old-trip', 1, 0, 'advice_card', 'Q597')"
+            )
+        command.downgrade(config, "d5a2b7c9e1f3")
+        with psycopg.connect(url, autocommit=True) as connection:
+            left = connection.execute(
+                "SELECT kind, pinned_at FROM trip_pins WHERE trip_id = 'old-trip'"
+            ).fetchall()
+            assert [(kind, at.month, at.day) for kind, at in left] == [("advice_card", 12, 1)]
+            assert connection.execute(
+                "SELECT count(*) FROM trip_messages WHERE trip_id = 'old-trip'"
+            ).fetchone() == (1,)
+    finally:
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute("DELETE FROM trips WHERE id = 'old-trip'")
+
+
 async def test_requests_get_a_session(app: FastAPI, db_client: httpx.AsyncClient) -> None:
     @app.get("/one")
     async def one(session: SessionDep) -> int:

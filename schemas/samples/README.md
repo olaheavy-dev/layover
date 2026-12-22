@@ -14,7 +14,7 @@ Load them with `app.contract.samples` (`load_sample_trip(root)`, `load_sample_wi
 
 ## Where each value comes from
 
-Every value is copied from [`docs/design/boards/sample-data.md`](../../docs/design/boards/sample-data.md) and the design boards that use it. Apart from the values the notes below call out (made-up map coordinates, the `fare_list` empty age and the made-up fares, holidays, times and journeys), nothing here was typed fresh. Dates are the boards' sample dates: "today" is 18 Nov 2026, and an age of "3 days old" is a `captured_at` of 15 Nov 2026 at 09:00 UTC.
+Every value is copied from [`docs/design/boards/sample-data.md`](../../docs/design/boards/sample-data.md) and the design boards that use it. Apart from the values the notes below call out (the step 3 samples, made-up map coordinates, the `fare_list` empty age and the made-up fares, holidays, times and journeys), nothing here was typed fresh. Dates are the boards' sample dates: "today" is 18 Nov 2026, and an age of "3 days old" is a `captured_at` of 15 Nov 2026 at 09:00 UTC.
 
 | Samples | Section of `sample-data.md` |
 |---|---|
@@ -32,6 +32,7 @@ Every value is copied from [`docs/design/boards/sample-data.md`](../../docs/desi
 
 Notes on values the boards give only in part:
 
+- **Step 3 samples (22 Dec 2026).** The `place_offer` samples use Lisbon's ID, country and position from `places.json`. The `passages` samples are made up ("Sample", `example.com`). The sea temperature's averaging period and the money card's `rate_kind` are sample values. The `daylight` sample still names sunrise-sunset.org, now with its link on the source label; step 3 replaces that source with calculated times.
 - **Cached ages** use the age on the board. A label that covers several lines (known costs, "3 to 4 days old") uses the oldest of them.
 - The `fare_list` `empty` sample's "3 days old" is a sample value the boards don't give. It matches the Faro row's age.
 - **Wikivoyage "page edited March 2026"** gives a month and no day on the boards, so `page_edited` holds the month only (`2026-03`) and no sample invents a day.

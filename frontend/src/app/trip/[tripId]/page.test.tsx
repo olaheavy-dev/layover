@@ -149,6 +149,10 @@ describe("/trip/{trip_id} for a working trip", () => {
       ],
       brief: brief as never,
       departure: null,
+      place: null,
+      name: null,
+      month_key: null,
+      facts: [],
       pinned: [],
     });
     await open(ID);
@@ -184,6 +188,10 @@ describe("/trip/{trip_id} for a working trip", () => {
       ],
       brief: null,
       departure: null,
+      place: null,
+      name: null,
+      month_key: null,
+      facts: [],
       pinned: [
         { message_seq: 2, widget_index: 0, kind: "daylight", pinned_at: "2026-12-15T09:00:00Z" },
       ],
@@ -219,6 +227,10 @@ describe("/trip/{trip_id} for a working trip", () => {
       ],
       brief: null,
       departure: null,
+      place: null,
+      name: null,
+      month_key: null,
+      facts: [],
       pinned: [],
     });
     await open(ID);
@@ -238,6 +250,10 @@ describe("/trip/{trip_id} for a working trip", () => {
       messages: [],
       brief: brief as never,
       departure: null,
+      place: null,
+      name: null,
+      month_key: null,
+      facts: [],
       pinned: [],
     });
     await open(ID);
@@ -260,6 +276,10 @@ describe("/trip/{trip_id} for a working trip", () => {
       messages: [],
       brief: null,
       departure: null,
+      place: null,
+      name: null,
+      month_key: null,
+      facts: [],
       pinned: [],
     });
     await open(ID);

@@ -32,6 +32,9 @@ class Pin(BaseModel):
     widget_index: int = Field(ge=0)
     kind: str
     pinned_at: AwareDatetime
+    # The trip's place when the card was pinned; null when the trip had none.
+    place_id: str | None = None
+    place_name: str | None = None
 
 
 class Trip(BaseModel):

@@ -144,7 +144,7 @@ export interface paths {
         };
         /**
          * Get Trip
-         * @description Returns a working trip with its messages and brief.
+         * @description Returns a working trip with its messages, brief, place and saved facts.
          */
         get: operations["get_trip_v1_trips__trip_id__get"];
         put?: never;
@@ -250,6 +250,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -371,6 +372,7 @@ export interface components {
             /** Value */
             value: string;
             departure?: components["schemas"]["Departure"] | null;
+            place?: components["schemas"]["TripPlace"] | null;
         };
         /** Choices */
         Choices: {
@@ -394,6 +396,11 @@ export interface components {
             options?: components["schemas"]["ChoiceOption"][] | null;
             /** Chosen */
             chosen?: string | null;
+            /**
+             * Sets Place
+             * @default false
+             */
+            sets_place: boolean;
         };
         /** ClimateChart */
         ClimateChart: {
@@ -406,6 +413,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -419,6 +427,8 @@ export interface components {
             averages_period?: string | null;
             /** Months */
             months?: components["schemas"]["ClimateMonth"][];
+            /** Measured At */
+            measured_at?: string | null;
         };
         /** ClimateMonth */
         ClimateMonth: {
@@ -523,6 +533,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -534,14 +545,20 @@ export interface components {
             day?: string | null;
             /** Dates Set */
             dates_set: boolean;
+            /**
+             * Sun
+             * @default rises
+             * @enum {string}
+             */
+            sun: "rises" | "always_up" | "always_down";
             /** Sunrise */
             sunrise?: string | null;
             /** Sunset */
             sunset?: string | null;
             /** Day Length Minutes */
             day_length_minutes?: number | null;
-            /** Credit Url */
-            credit_url?: string | null;
+            /** Measured At */
+            measured_at?: string | null;
         };
         /**
          * Departure
@@ -700,6 +717,15 @@ export interface components {
             events: components["schemas"]["EventsResult"] | null;
             /** Unavailable Reason */
             unavailable_reason: string | null;
+        };
+        /**
+         * FactsPoint
+         * @description The point the figures are for, when it is not the place itself (an island's main town).
+         */
+        FactsPoint: {
+            /** Name */
+            name: string;
+            position: components["schemas"]["GeoPoint"];
         };
         /**
          * Fare
@@ -930,6 +956,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -967,6 +994,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -983,6 +1011,8 @@ export interface components {
             rate?: string | null;
             /** Rate Date */
             rate_date?: string | null;
+            /** Rate Kind */
+            rate_kind?: ("official" | "average") | null;
             conversion?: components["schemas"]["Conversion"] | null;
             /** Country */
             country?: string | null;
@@ -1032,6 +1062,58 @@ export interface components {
             reason?: string | null;
             /** Instead */
             instead?: string | null;
+            /** Link */
+            link?: string | null;
+        };
+        /** Passage */
+        Passage: {
+            /** Id */
+            id: string;
+            /** Licence */
+            licence: string;
+            /**
+             * Licence Url
+             * Format: uri
+             */
+            licence_url: string;
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
+            /**
+             * Url
+             * Format: uri
+             */
+            url: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Updated On
+             * Format: date
+             */
+            updated_on: string;
+        };
+        /** Passages */
+        Passages: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "loading" | "filled" | "empty" | "error" | "not_known";
+            /** Sources */
+            sources: components["schemas"]["SourceLabel"][];
+            /** Missing */
+            missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "passages";
+            /** Place */
+            place: string;
+            /** Passages */
+            passages?: components["schemas"]["Passage"][];
         };
         /**
          * Pin
@@ -1051,6 +1133,10 @@ export interface components {
              * Format: date-time
              */
             pinned_at: string;
+            /** Place Id */
+            place_id?: string | null;
+            /** Place Name */
+            place_name?: string | null;
         };
         /**
          * PinRequest
@@ -1115,6 +1201,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1129,6 +1216,32 @@ export interface components {
             /** Intro Source */
             intro_source?: ("wikivoyage" | "wikipedia") | null;
             photo?: components["schemas"]["PlacePhoto"] | null;
+        };
+        /** PlaceOffer */
+        PlaceOffer: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "loading" | "filled" | "empty" | "error" | "not_known";
+            /** Sources */
+            sources: components["schemas"]["SourceLabel"][];
+            /** Missing */
+            missing?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "place_offer";
+            place?: components["schemas"]["TripPlace"] | null;
+            /** Replaces */
+            replaces?: string | null;
+            /** Question */
+            question?: string | null;
+            /** Yes Label */
+            yes_label?: string | null;
+            /** No Label */
+            no_label?: string | null;
         };
         /**
          * PlacePhoto
@@ -1156,6 +1269,16 @@ export interface components {
              */
             licence_url: string;
         };
+        /**
+         * PlaceRef
+         * @description Which place a card is about, compared by ID and never by name.
+         */
+        PlaceRef: {
+            /** Id */
+            id: string;
+            /** Country */
+            country: string;
+        };
         /** PublicHolidays */
         PublicHolidays: {
             /**
@@ -1167,6 +1290,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1180,6 +1304,10 @@ export interface components {
             year?: number | null;
             /** Month */
             month?: number | null;
+            /** End Year */
+            end_year?: number | null;
+            /** End Month */
+            end_month?: number | null;
             /** Holidays */
             holidays?: components["schemas"]["Holiday"][];
             /**
@@ -1210,7 +1338,7 @@ export interface components {
             /** State */
             state: string;
             /** Widget */
-            widget: components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["Unloadable"];
+            widget: components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"];
         };
         /** SeaConditions */
         SeaConditions: {
@@ -1223,6 +1351,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1234,6 +1363,10 @@ export interface components {
             month?: number | null;
             /** Sea Temp C */
             sea_temp_c?: number | null;
+            /** Averages Period */
+            averages_period?: string | null;
+            /** Measured At */
+            measured_at?: string | null;
         };
         /**
          * ShareSettings
@@ -1349,6 +1482,7 @@ export interface components {
             sources: components["schemas"]["SourceLabel"][];
             /** Missing */
             missing?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1368,6 +1502,8 @@ export interface components {
             place_offset_minutes?: number | null;
             /** Difference Minutes */
             difference_minutes?: number | null;
+            /** Measured At */
+            measured_at?: string | null;
         };
         /** TransportRoute */
         TransportRoute: {
@@ -1419,7 +1555,7 @@ export interface components {
              * Place Widgets
              * @default []
              */
-            place_widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["Unloadable"])[];
+            place_widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"])[];
             stay?: components["schemas"]["HotelList"] | null;
             /**
              * Days
@@ -1433,6 +1569,27 @@ export interface components {
              */
             pinned: components["schemas"]["Pin"][];
             share: components["schemas"]["ShareSettings"];
+        };
+        /**
+         * TripPlace
+         * @description A place from Layover's place list. `id` is its Wikidata ID.
+         */
+        TripPlace: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Country */
+            country: string;
+            /** Country Code */
+            country_code: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "town" | "island" | "country" | "region";
+            position: components["schemas"]["GeoPoint"] | null;
+            facts_at: components["schemas"]["FactsPoint"] | null;
         };
         /** Unloadable */
         Unloadable: {
@@ -1535,7 +1692,7 @@ export interface components {
             /** Text */
             text: string;
             /** Widgets */
-            widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["Unloadable"])[];
+            widgets: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"])[];
             /**
              * Created At
              * Format: date-time
@@ -1552,6 +1709,13 @@ export interface components {
             departure: components["schemas"]["Departure"] | null;
             /** Pinned */
             pinned: components["schemas"]["Pin"][];
+            place: components["schemas"]["TripPlace"] | null;
+            /** Name */
+            name: string | null;
+            /** Month Key */
+            month_key: string | null;
+            /** Facts */
+            facts: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"])[];
         };
     };
     responses: never;
@@ -1864,7 +2028,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description That card cannot be pinned: web results, choices, a brief, a booking or a card that failed. */
+            /** @description That card cannot be pinned: web results, choices, a brief, a booking, a card that failed, or a card about a place the trip is no longer about. */
             409: {
                 headers: {
                     [name: string]: unknown;

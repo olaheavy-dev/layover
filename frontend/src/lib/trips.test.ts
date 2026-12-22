@@ -115,6 +115,10 @@ describe("tripNameOf", () => {
         id: "x",
         brief: brief("Saved") as never,
         departure: null,
+        place: null,
+        name: null,
+        month_key: null,
+        facts: [],
         pinned: [],
         messages: [at(1, [brief("Shown")])],
       }),
@@ -127,6 +131,10 @@ describe("tripNameOf", () => {
         id: "x",
         brief: null,
         departure: null,
+        place: null,
+        name: null,
+        month_key: null,
+        facts: [],
         pinned: [],
         messages: [at(1, [brief("Older")]), at(2, [brief("Newer")])],
       }),
@@ -134,9 +142,19 @@ describe("tripNameOf", () => {
   });
 
   it("is 'A new trip' with no brief at all", () => {
-    expect(tripNameOf({ id: "x", brief: null, departure: null, pinned: [], messages: [] })).toBe(
-      "A new trip",
-    );
+    expect(
+      tripNameOf({
+        id: "x",
+        brief: null,
+        departure: null,
+        place: null,
+        name: null,
+        month_key: null,
+        facts: [],
+        pinned: [],
+        messages: [],
+      }),
+    ).toBe("A new trip");
   });
 });
 

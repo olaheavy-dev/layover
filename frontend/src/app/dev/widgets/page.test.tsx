@@ -27,13 +27,13 @@ describe("/dev/widgets", () => {
   });
 
   it(
-    "shows one section per kind, 22 in all, under one h1",
+    "shows one section per kind, 24 in all, under one h1",
     async () => {
       vi.stubEnv("ENABLE_WIDGET_GALLERY", "1");
       await open();
       expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
       const kinds = new Set((await getSampleWidgets()).map((s) => s.kind));
-      expect(kinds.size).toBe(22);
+      expect(kinds.size).toBe(24);
       // One h2 per kind, then one each for the notices, the loading specimens and the recovery pages.
       const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
       expect(h2s).toEqual([...kinds, "notices", "loading", "recovery"]);

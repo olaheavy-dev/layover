@@ -3,20 +3,29 @@
 from datetime import date, time
 from typing import Literal, Self
 
-from pydantic import Field, HttpUrl, model_validator
+from pydantic import Field, model_validator
 
-from app.contract.common import WidgetBase
+from app.contract.place import PlaceWidget
 
 
-class Daylight(WidgetBase):
+class Daylight(PlaceWidget):
     kind: Literal["daylight"]
     place: str
     day: date | None = None
     dates_set: bool  # False: the day is the middle of the month
+    # "always_up" and "always_down": the sun does not rise or set that day, so there are no times.
+    sun: Literal["rises", "always_up", "always_down"] = "rises"
     sunrise: time | None = None
     sunset: time | None = None
     day_length_minutes: int | None = Field(default=None, ge=0, le=1440)
-    credit_url: HttpUrl | None = None  # visible link to sunrise-sunset.org
+    measured_at: str | None = None  # the point the times are for, when it is not `place`
+
+    @model_validator(mode="after")
+    def _no_times_without_a_sunrise(self) -> Self:
+        times = (self.sunrise, self.sunset, self.day_length_minutes)
+        if self.sun != "rises" and any(value is not None for value in times):
+            raise ValueError("when the sun stays up or down there are no times or day length")
+        return self
 
     @model_validator(mode="after")
     def _middle_of_the_month(self) -> Self:

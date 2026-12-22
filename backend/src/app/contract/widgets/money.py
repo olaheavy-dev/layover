@@ -6,7 +6,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from app.contract.common import MoneyValue, SourceLabel, WidgetBase
+from app.contract.common import MoneyValue, SourceLabel
+from app.contract.place import PlaceWidget
 from app.contract.widgets._parts import Part
 
 Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
@@ -17,12 +18,15 @@ class Conversion(Part):
     converted: MoneyValue
 
 
-class Money(WidgetBase):
+class Money(PlaceWidget):
     kind: Literal["money"]
     from_currency: Currency = "GBP"
     to_currency: Currency | None = None
     rate: Decimal | None = Field(default=None, gt=0)
     rate_date: date | None = None
+    # "official": one central bank's reference rate. "average": several providers', and the card
+    # says it is not an official rate.
+    rate_kind: Literal["official", "average"] | None = None
     conversion: Conversion | None = None
     # "Portugal uses the euro": the country, the currency's English name and where Layover learned
     # it (the Wikidata lookup, `app.sources.currency`). The name never travels without its label.
@@ -74,4 +78,10 @@ class Money(WidgetBase):
             and (self.rate is not None or self.conversion is not None)
         ):
             raise ValueError("a rate or conversion needs two currencies, not the same currency")
+        return self
+
+    @model_validator(mode="after")
+    def _rate_says_its_kind(self) -> Self:
+        if self.rate is not None and self.rate_kind is None:
+            raise ValueError("a rate needs rate_kind: official or average")
         return self

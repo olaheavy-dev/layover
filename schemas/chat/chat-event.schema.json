@@ -27,6 +27,8 @@
             "fare_list",
             "transport_route",
             "choices",
+            "place_offer",
+            "passages",
             "unloadable"
           ],
           "title": "Activitytype",
@@ -50,7 +52,9 @@
               "map": "#/$defs/Map",
               "money": "#/$defs/Money",
               "not_known": "#/$defs/NotKnown",
+              "passages": "#/$defs/Passages",
               "place_intro": "#/$defs/PlaceIntro",
+              "place_offer": "#/$defs/PlaceOffer",
               "public_holidays": "#/$defs/PublicHolidays",
               "sea_conditions": "#/$defs/SeaConditions",
               "time_difference": "#/$defs/TimeDifference",
@@ -125,6 +129,12 @@
               "$ref": "#/$defs/Choices"
             },
             {
+              "$ref": "#/$defs/PlaceOffer"
+            },
+            {
+              "$ref": "#/$defs/Passages"
+            },
+            {
               "$ref": "#/$defs/Unloadable"
             }
           ],
@@ -153,6 +163,17 @@
     "AdviceCard": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "fcdo_url": {
           "format": "uri",
           "maxLength": 2083,
@@ -622,6 +643,17 @@
           "title": "Label",
           "type": "string"
         },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripPlace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "value": {
           "minLength": 1,
           "title": "Value",
@@ -696,6 +728,11 @@
           "default": null,
           "title": "Question"
         },
+        "sets_place": {
+          "default": false,
+          "title": "Sets Place",
+          "type": "boolean"
+        },
         "sources": {
           "items": {
             "$ref": "#/$defs/SourceLabel"
@@ -726,6 +763,17 @@
     "ClimateChart": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "averages_period": {
           "anyOf": [
             {
@@ -756,6 +804,18 @@
           "const": "climate_chart",
           "title": "Kind",
           "type": "string"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
         },
         "missing": {
           "anyOf": [
@@ -1226,20 +1286,16 @@
     "Daylight": {
       "additionalProperties": false,
       "properties": {
-        "credit_url": {
+        "about": {
           "anyOf": [
             {
-              "format": "uri",
-              "maxLength": 2083,
-              "minLength": 1,
-              "type": "string"
+              "$ref": "#/$defs/PlaceRef"
             },
             {
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Credit Url"
+          "default": null
         },
         "dates_set": {
           "title": "Dates Set",
@@ -1277,6 +1333,18 @@
           "title": "Kind",
           "type": "string"
         },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        },
         "missing": {
           "anyOf": [
             {
@@ -1309,6 +1377,16 @@
             "not_known"
           ],
           "title": "State",
+          "type": "string"
+        },
+        "sun": {
+          "default": "rises",
+          "enum": [
+            "rises",
+            "always_up",
+            "always_down"
+          ],
+          "title": "Sun",
           "type": "string"
         },
         "sunrise": {
@@ -1381,6 +1459,26 @@
         "label"
       ],
       "title": "Departure",
+      "type": "object"
+    },
+    "FactsPoint": {
+      "additionalProperties": false,
+      "description": "The point the figures are for, when it is not the place itself (an island's main town).",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/GeoPoint"
+        }
+      },
+      "required": [
+        "name",
+        "position"
+      ],
+      "title": "FactsPoint",
       "type": "object"
     },
     "Fare": {
@@ -1979,6 +2077,17 @@
     "Map": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "centre": {
           "anyOf": [
             {
@@ -2098,6 +2207,17 @@
     "Money": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "conversion": {
           "anyOf": [
             {
@@ -2199,6 +2319,22 @@
           ],
           "default": null,
           "title": "Rate Date"
+        },
+        "rate_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "official",
+                "average"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rate Kind"
         },
         "rate_publisher": {
           "anyOf": [
@@ -2318,6 +2454,21 @@
           "title": "Kind",
           "type": "string"
         },
+        "link": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Link"
+        },
         "missing": {
           "anyOf": [
             {
@@ -2367,6 +2518,137 @@
         "kind"
       ],
       "title": "NotKnown",
+      "type": "object"
+    },
+    "Passage": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "minLength": 1,
+          "title": "Heading",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "licence": {
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "licence_url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Licence Url",
+          "type": "string"
+        },
+        "source_name": {
+          "minLength": 1,
+          "title": "Source Name",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "updated_on": {
+          "format": "date",
+          "title": "Updated On",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "licence",
+        "licence_url",
+        "heading",
+        "text",
+        "url",
+        "source_name",
+        "updated_on"
+      ],
+      "title": "Passage",
+      "type": "object"
+    },
+    "Passages": {
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "passages",
+          "title": "Kind",
+          "type": "string"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing"
+        },
+        "passages": {
+          "items": {
+            "$ref": "#/$defs/Passage"
+          },
+          "title": "Passages",
+          "type": "array"
+        },
+        "place": {
+          "title": "Place",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLabel"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "loading",
+            "filled",
+            "empty",
+            "error",
+            "not_known"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "sources",
+        "kind",
+        "place"
+      ],
+      "title": "Passages",
       "type": "object"
     },
     "PlaceCard": {
@@ -2518,6 +2800,17 @@
     "PlaceIntro": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "hero_line": {
           "anyOf": [
             {
@@ -2613,6 +2906,116 @@
       "title": "PlaceIntro",
       "type": "object"
     },
+    "PlaceOffer": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "place_offer",
+          "title": "Kind",
+          "type": "string"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing"
+        },
+        "no_label": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "No Label"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripPlace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "question": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question"
+        },
+        "replaces": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replaces"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceLabel"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "loading",
+            "filled",
+            "empty",
+            "error",
+            "not_known"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "yes_label": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Yes Label"
+        }
+      },
+      "required": [
+        "state",
+        "sources",
+        "kind"
+      ],
+      "title": "PlaceOffer",
+      "type": "object"
+    },
     "PlacePhoto": {
       "additionalProperties": false,
       "description": "A photo of the place with its credit and licence. Every field is required, so a photo never\nappears without who took it and the terms it is used under. `url` is a path on this site (the\nsample trip's photo is a file in the website's public folder).",
@@ -2663,9 +3066,42 @@
       "title": "PlacePhoto",
       "type": "object"
     },
+    "PlaceRef": {
+      "additionalProperties": false,
+      "description": "Which place a card is about, compared by ID and never by name.",
+      "properties": {
+        "country": {
+          "minLength": 1,
+          "title": "Country",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "country"
+      ],
+      "title": "PlaceRef",
+      "type": "object"
+    },
     "PublicHolidays": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "country": {
           "anyOf": [
             {
@@ -2677,6 +3113,34 @@
           ],
           "default": null,
           "title": "Country"
+        },
+        "end_month": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Month"
+        },
+        "end_year": {
+          "anyOf": [
+            {
+              "maximum": 2200,
+              "minimum": 1900,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Year"
         },
         "has_regions": {
           "default": false,
@@ -2896,10 +3360,45 @@
     "SeaConditions": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "averages_period": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Averages Period"
+        },
         "kind": {
           "const": "sea_conditions",
           "title": "Kind",
           "type": "string"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
         },
         "missing": {
           "anyOf": [
@@ -3262,6 +3761,17 @@
     "TimeDifference": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "dates_set": {
           "title": "Dates Set",
           "type": "boolean"
@@ -3282,6 +3792,18 @@
           "const": "time_difference",
           "title": "Kind",
           "type": "string"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
         },
         "missing": {
           "anyOf": [
@@ -3527,6 +4049,152 @@
       "title": "TripCreatedValue",
       "type": "object"
     },
+    "TripPlace": {
+      "additionalProperties": false,
+      "description": "A place from Layover's place list. `id` is its Wikidata ID.",
+      "properties": {
+        "country": {
+          "minLength": 1,
+          "title": "Country",
+          "type": "string"
+        },
+        "country_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Country Code"
+        },
+        "facts_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FactsPoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "town",
+            "island",
+            "country",
+            "region"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoPoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "country",
+        "country_code",
+        "kind",
+        "position",
+        "facts_at"
+      ],
+      "title": "TripPlace",
+      "type": "object"
+    },
+    "TripUpdate": {
+      "additionalProperties": false,
+      "description": "AG-UI's `CUSTOM` event, used for one thing: the trip's place, travel month or name\nchanged.",
+      "properties": {
+        "name": {
+          "const": "trip_update",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "CUSTOM",
+          "default": "CUSTOM",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/TripUpdateValue"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "value"
+      ],
+      "title": "TripUpdate",
+      "type": "object"
+    },
+    "TripUpdateValue": {
+      "additionalProperties": false,
+      "description": "The trip's current state after a change: its place, name and travel month, all three\nalways present, with null for one that is not set (so a cleared month is said, not left\nout). Not a `_Wire` model, which leaves nulls out. The place keeps snake_case, as widgets\ndo.",
+      "properties": {
+        "monthKey": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Monthkey"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripPlace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "place",
+        "name",
+        "monthKey"
+      ],
+      "title": "TripUpdateValue",
+      "type": "object"
+    },
     "Unloadable": {
       "additionalProperties": false,
       "properties": {
@@ -3749,7 +4417,8 @@
         "discriminator": {
           "mapping": {
             "reply_saved": "#/$defs/ReplySaved",
-            "trip_created": "#/$defs/TripCreated"
+            "trip_created": "#/$defs/TripCreated",
+            "trip_update": "#/$defs/TripUpdate"
           },
           "propertyName": "name"
         },
@@ -3759,6 +4428,9 @@
           },
           {
             "$ref": "#/$defs/ReplySaved"
+          },
+          {
+            "$ref": "#/$defs/TripUpdate"
           }
         ]
       },
@@ -3805,7 +4477,8 @@
       "discriminator": {
         "mapping": {
           "reply_saved": "#/$defs/ReplySaved",
-          "trip_created": "#/$defs/TripCreated"
+          "trip_created": "#/$defs/TripCreated",
+          "trip_update": "#/$defs/TripUpdate"
         },
         "propertyName": "name"
       },
@@ -3815,6 +4488,9 @@
         },
         {
           "$ref": "#/$defs/ReplySaved"
+        },
+        {
+          "$ref": "#/$defs/TripUpdate"
         }
       ]
     }

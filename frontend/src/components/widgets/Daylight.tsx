@@ -29,6 +29,8 @@ export function Daylight({
   if (variant === "row") return <DaylightRow widget={widget} />;
   const day = widget.day ? dayMonth(widget.day) : null;
   const credit = widget.sources[0]?.source;
+  // A source whose terms ask for a visible link carries it on its label.
+  const creditUrl = widget.sources[0]?.source_url;
   let body: React.ReactNode = null;
   if (widget.state === "error") {
     body = (
@@ -54,8 +56,8 @@ export function Daylight({
           />
         </dl>
         {credit ? (
-          httpUrl(widget.credit_url) ? (
-            <ActionLink href={widget.credit_url} paragraph>
+          httpUrl(creditUrl) ? (
+            <ActionLink href={creditUrl} paragraph>
               Times from {credit}
             </ActionLink>
           ) : (
@@ -97,7 +99,7 @@ function DaylightRow({ widget }: { widget: Light }) {
             { small: "15 May, the middle of the month: your dates are not set yet" },
           ],
           figure: "14 h 20 min",
-          sources: [["Live", "sunrise-sunset.org"]],
+          sources: [["Live", "sunrise-sunset.org", "link"]],
         }}
       />
     );

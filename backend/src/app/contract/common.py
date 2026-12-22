@@ -20,7 +20,7 @@ SourceStatus = Literal["live", "cached", "fallback", "unavailable", "web_search"
 WidgetState = Literal["loading", "filled", "empty", "error", "not_known"]
 
 # Kinds whose content is the traveller's own or Layover's, so they need no source label.
-NO_OUTSIDE_SOURCE: frozenset[str] = frozenset({"brief_summary", "not_known"})
+NO_OUTSIDE_SOURCE: frozenset[str] = frozenset({"brief_summary", "not_known", "place_offer"})
 
 
 class SourceLabel(BaseModel):
@@ -64,6 +64,35 @@ class WidgetBase(BaseModel):
             raise ValueError("the web_search label is used only by web_results (decision 0017)")
         if self.state == "filled" and not self.sources and kind not in NO_OUTSIDE_SOURCE:
             raise ValueError("a filled widget needs at least one source")
+        return self
+
+
+class Part(BaseModel):
+    """Base for the small models inside a widget: strict and immutable."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class GeoPoint(Part):
+    """A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.
+
+    Both numbers come together. A position we do not have is `null` for the whole point, never
+    0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,
+    stop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)
+    is done once, by the refresh tools or adapters, not here.
+    """
+
+    lat: Latitude
+    lon: Longitude
+
+    @model_validator(mode="after")
+    def _not_zero_zero(self) -> Self:
+        if self.lat == 0 and self.lon == 0:
+            raise ValueError("a position of 0, 0 is a missing value: send null instead")
         return self
 
 

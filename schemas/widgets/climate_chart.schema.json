@@ -53,6 +53,28 @@
       "title": "ClimateMonth",
       "type": "object"
     },
+    "PlaceRef": {
+      "additionalProperties": false,
+      "description": "Which place a card is about, compared by ID and never by name.",
+      "properties": {
+        "country": {
+          "minLength": 1,
+          "title": "Country",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "country"
+      ],
+      "title": "PlaceRef",
+      "type": "object"
+    },
     "SourceLabel": {
       "additionalProperties": false,
       "description": "Where a value came from, and how fresh it is.",
@@ -134,6 +156,17 @@
   },
   "additionalProperties": false,
   "properties": {
+    "about": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlaceRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "averages_period": {
       "anyOf": [
         {
@@ -164,6 +197,18 @@
       "const": "climate_chart",
       "title": "Kind",
       "type": "string"
+    },
+    "measured_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Measured At"
     },
     "missing": {
       "anyOf": [

@@ -1,0 +1,27 @@
+{
+  "about": "The reviewed list of islands and city-states that can be a trip's place: step 3 design, section 11 (docs/superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md). Hand-kept: Wikidata IDs only. tools/refresh_trip_islands.py reads the positions and names; none is typed here. town_id null: a city-state, at its own position.",
+  "islands": [
+    {"island_id": "Q40846", "town_id": "Q14328", "note": "Tenerife: Santa Cruz de Tenerife"},
+    {"island_id": "Q178925", "town_id": "Q11974", "note": "Gran Canaria: Las Palmas"},
+    {"island_id": "Q182432", "town_id": "Q647543", "note": "Lanzarote: Arrecife"},
+    {"island_id": "Q192534", "town_id": "Q540185", "note": "Fuerteventura: Puerto del Rosario"},
+    {"island_id": "Q8828", "town_id": "Q8826", "note": "Mallorca: Palma de Mallorca"},
+    {"island_id": "Q52636", "town_id": "Q49550", "note": "Menorca: Maó"},
+    {"island_id": "Q52631", "town_id": "Q473914", "note": "Ibiza: Ibiza Town"},
+    {"island_id": "Q34374", "town_id": "Q160544", "note": "Crete: Heraklion"},
+    {"island_id": "Q4951156", "town_id": "Q2656", "note": "Sicily: Palermo"},
+    {"island_id": "Q1462", "town_id": "Q1897", "note": "Sardinia: Cagliari"},
+    {"island_id": "Q14112", "town_id": "Q40104", "note": "Corsica: Ajaccio"},
+    {"island_id": "Q26253", "town_id": "Q25444", "note": "Madeira: Funchal"},
+    {"island_id": "Q3125978", "town_id": "Q11506", "note": "Bali: Denpasar"},
+    {"island_id": "Q233", "town_id": "Q23800", "note": "Malta: Valletta"},
+    {"island_id": "Q229", "town_id": "Q171882", "note": "Cyprus: Larnaca"},
+    {"island_id": "Q43048", "town_id": "Q188731", "note": "Rhodes: the city of Rhodes"},
+    {"island_id": "Q121378", "town_id": "Q205832", "note": "Corfu: the city of Corfu"},
+    {"island_id": "Q187027", "town_id": "Q568212", "note": "Kos: the city of Kos"},
+    {"island_id": "Q144880", "town_id": "Q144869", "note": "Zakynthos: the city of Zakynthos"},
+    {"island_id": "Q129296", "town_id": "Q617169", "note": "Santorini: Fira"},
+    {"island_id": "Q334", "town_id": null, "note": "Singapore, a city-state"},
+    {"island_id": "Q235", "town_id": null, "note": "Monaco, a city-state"}
+  ]
+}

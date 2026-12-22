@@ -221,7 +221,7 @@ Chosen by the agent. "Listed" means the town's position is already in `places.js
 | Fuerteventura | Puerto del Rosario | Listed |
 | Mallorca | Palma de Mallorca | Listed |
 | Menorca | Maó | Listed |
-| Ibiza | Santa Eulària des Riu | Listed |
+| Ibiza | Ibiza Town | Needed |
 | Crete | Heraklion | Listed |
 | Sicily | Palermo | Listed |
 | Sardinia | Cagliari | Needed |

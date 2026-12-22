@@ -1,0 +1,21 @@
+{
+  "kind": "place_offer",
+  "state": "filled",
+  "place": {
+    "id": "Q597",
+    "name": "Lisbon",
+    "country": "Portugal",
+    "country_code": "PT",
+    "kind": "town",
+    "position": {
+      "lat": 38.708,
+      "lon": -9.139
+    },
+    "facts_at": null
+  },
+  "replaces": null,
+  "question": "Plan this trip around Lisbon?",
+  "yes_label": "Yes, use Lisbon",
+  "no_label": "Not yet",
+  "sources": []
+}

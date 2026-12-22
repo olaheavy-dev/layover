@@ -13,9 +13,13 @@ from pydantic import Field, model_validator
 
 from app.contract.common import WidgetBase
 from app.contract.intent import Departure
+from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets._parts import Part
 
 _IATA = re.compile(r"[A-Z]{3}")
+NOT_YET = "Not yet"
+# The widget holds 8 options at most: 7 places and "Not yet".
+MAX_PLACES = 7
 
 
 class ChoiceOption(Part):
@@ -23,6 +27,8 @@ class ChoiceOption(Part):
     value: Annotated[str, Field(min_length=1)]  # the stable key Layover reads back
     # For a departure question: the departure this option stands for (owner, 29 Nov 2026).
     departure: Departure | None = None
+    # For a place question: the place this option stands for.
+    place: TripPlace | None = None
 
 
 class Choices(WidgetBase):
@@ -30,6 +36,8 @@ class Choices(WidgetBase):
     question: str | None = None
     options: Annotated[list[ChoiceOption], Field(min_length=2, max_length=8)] | None = None
     chosen: str | None = None
+    # True when a pick is also the yes: it sets the trip's place (step 3, spec 6a.2).
+    sets_place: bool = False
 
     @model_validator(mode="after")
     def _check_options(self) -> Self:
@@ -44,6 +52,11 @@ class Choices(WidgetBase):
             raise ValueError("each option needs its own value")
         if self.chosen is not None and self.chosen not in values:
             raise ValueError("chosen must be the value of one of the options")
+        labels = [option.label for option in options]
+        if len(labels) != len(set(labels)):
+            raise ValueError("each option needs its own label")
+        if options:
+            self._check_places(options)
         with_departure = [option.departure is not None for option in options]
         if any(with_departure) and not all(with_departure):
             raise ValueError("either every option carries a departure or none does")
@@ -56,3 +69,19 @@ class Choices(WidgetBase):
             if departure.kind == "city_group" and _IATA.fullmatch(option.value):
                 raise ValueError("a group option's value is a key, not an airport code")
         return self
+
+    def _check_places(self, options: list[ChoiceOption]) -> None:
+        places = [option.place for option in options if option.place is not None]
+        without = [option.label for option in options if option.place is None]
+        if not self.sets_place:
+            if places and without:
+                raise ValueError("either every option carries a place or none does")
+            return
+        if without != [NOT_YET]:
+            raise ValueError(
+                f'a pick that sets the place needs one option without a place: "{NOT_YET}"'
+            )
+        if len(places) > MAX_PLACES:
+            raise ValueError(f"at most {MAX_PLACES} places")
+        if any(place.kind not in TRIP_PLACE_KINDS for place in places):
+            raise ValueError("only a town or an island can be a trip's place")

@@ -1,0 +1,31 @@
+{
+  "source": {
+    "name": "Wikidata",
+    "url": "https://www.wikidata.org/w/api.php",
+    "licence": "CC0"
+  },
+  "islands": [
+    {"island_id": "Q40846", "island_position": [28.2686, -16.6056], "town_id": "Q14328", "town_name": "Santa Cruz de Tenerife", "town_position": [28.4667, -16.25], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q178925", "island_position": [27.9586, -15.5925], "town_id": "Q11974", "town_name": "Las Palmas", "town_position": [28.1272, -15.4314], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q182432", "island_position": [29.035, -13.635], "town_id": "Q647543", "town_name": "Arrecife", "town_position": [28.9625, -13.5506], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q192534", "island_position": [28.4, -14.0], "town_id": "Q540185", "town_name": "Puerto del Rosario", "town_position": [28.5, -13.8667], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q8828", "island_position": [39.6167, 2.9833], "town_id": "Q8826", "town_name": "Palma de Mallorca", "town_position": [39.5667, 2.6497], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q52636", "island_position": [39.9667, 4.0833], "town_id": "Q49550", "town_name": "Maó", "town_position": [39.8894, 4.2642], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q52631", "island_position": [38.98, 1.43], "town_id": "Q473914", "town_name": "Ibiza", "town_position": [38.9089, 1.4328], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q34374", "island_position": [35.3097, 24.8933], "town_id": "Q160544", "town_name": "Heraklion", "town_position": [35.3403, 25.1344], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q4951156", "island_position": [37.5667, 14.2667], "town_id": "Q2656", "town_name": "Palermo", "town_position": [38.1157, 13.3613], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q1462", "island_position": [40.0, 9.0], "town_id": "Q1897", "town_name": "Cagliari", "town_position": [39.2167, 9.1167], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q14112", "island_position": [42.15, 9.0833], "town_id": "Q40104", "town_name": "Ajaccio", "town_position": [41.9256, 8.7364], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q26253", "island_position": [32.75, -17.0], "town_id": "Q25444", "town_name": "Funchal", "town_position": [32.65, -16.9167], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q3125978", "island_position": [-8.5, 115.0], "town_id": "Q11506", "town_name": "Denpasar", "town_position": [-8.6717, 115.2339], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q233", "island_position": [35.9, 14.4], "town_id": "Q23800", "town_name": "Valletta", "town_position": [35.8978, 14.5125], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q229", "island_position": [35.0, 33.0], "town_id": "Q171882", "town_name": "Larnaca", "town_position": [34.9167, 33.6333], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q43048", "island_position": [36.17, 27.92], "town_id": "Q188731", "town_name": "Rhodes", "town_position": [36.4333, 28.2167], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q121378", "island_position": [39.6, 19.87], "town_id": "Q205832", "town_name": "Corfu", "town_position": [39.6239, 19.9214], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q187027", "island_position": [36.8153, 27.1103], "town_id": "Q568212", "town_name": "Kos", "town_position": [36.8938, 27.287], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-22", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q144880", "island_position": [37.8, 20.75], "town_id": "Q144869", "town_name": "Zakynthos", "town_position": [37.7829, 20.8962], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-22", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q129296", "island_position": [36.415, 25.4325], "town_id": "Q617169", "town_name": "Fira", "town_position": [36.42, 25.4317], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-22"},
+    {"island_id": "Q334", "island_position": [1.3, 103.8], "town_id": null, "town_name": "Singapore", "town_position": [1.3, 103.8], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"},
+    {"island_id": "Q235", "island_position": [43.7311, 7.42], "town_id": null, "town_name": "Monaco", "town_position": [43.7311, 7.42], "source": "Wikidata (CC0)", "island_retrieved": "2026-12-21", "town_retrieved": "2026-12-21"}
+  ]
+}

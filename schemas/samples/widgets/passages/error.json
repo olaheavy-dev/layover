@@ -1,0 +1,11 @@
+{
+  "kind": "passages",
+  "place": "Portugal",
+  "state": "error",
+  "sources": [
+    {
+      "status": "unavailable",
+      "source": "Sample"
+    }
+  ]
+}

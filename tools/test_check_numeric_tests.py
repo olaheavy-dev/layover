@@ -38,6 +38,7 @@ class NumericTests(unittest.TestCase):
             base = {
                 "backend/tests/test_money.py": GOOD_TEST,
                 "backend/tests/brief/test_budget.py": GOOD_TEST,
+                "backend/tests/brief/test_travel_time.py": GOOD_TEST,
                 "backend/src/app/money.py": GOOD_MONEY,
                 "backend/src/app/contract/common.py": GOOD_CONTRACT,
             }
