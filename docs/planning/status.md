@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 21 Dec 2026, end of session; the owner's answers on #416, #418, decision 0025 point 4, the wave 1 copy and the Ticketmaster name added the same day. **Batch I wave 1 is built and merged** (7 PRs, #411 to #423; list below). Batch H is merged except P6c (Ticketmaster events), which waits for Ticketmaster to approve the owner's access request (see "Blockers"). Batch I wave 2 (#369) needs a design session with the owner first (see "Next steps"). Open pull requests on 21 Dec 2026: see "Open pull requests" below.
+Last updated: 22 Dec 2026, start of session: the four `orjson` alerts are dismissed (#426) and finished items are corrected. **Batch I wave 1 is built and merged** (7 PRs, #411 to #423; list below). Batch H is merged except P6c (Ticketmaster events), which waits for Ticketmaster to approve the owner's access request (see "Blockers"). Batch I wave 2 (#369) needs a design session with the owner first (see "Next steps"). Open pull requests on 22 Dec 2026: see "Open pull requests" below.
 
 ## Stage
 
@@ -26,9 +26,9 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#401** (Dependabot, the `fastapi` range to `<0.169`): a `0.x` minor bump counts as major, so it needs a review, not a merge on green checks.
-- **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; it needs a review and migration notes.
-- **This handover PR.**
+- **#401** (Dependabot, the `fastapi` range to `<0.169`): a `0.x` minor bump counts as major, so it needs a review, not a merge on green checks. Its lock file moves FastAPI from 0.165.2 to 0.168.0.
+- **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
+- **The PR that records the `orjson` dismissals (#426).**
 
 ## Batch I wave 1 (merged 21 Dec 2026)
 
@@ -160,7 +160,8 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 1. **Batch I wave 2:** a design session and the data contract for #369 (a working trip's panel fills from the chat), with the owner present (AGENTS.md, ticket batches, plan phase).
 2. **Step 3's own build** ("Facts about one place", the research agent): its design session.
 3. **Triage the new `noticed` issues:** #412, #414, #420 and #422. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
-4. **Review Dependabot #401 and #123** (see "Open pull requests").
+4. **Review Dependabot #401** (see "Open pull requests").
+5. **Update `orjson` when a fixed version is released (#426):** its four Dependabot alerts were dismissed on 22 Dec 2026 because no fix existed, so GitHub will not remind anyone.
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 
@@ -218,7 +219,7 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 - **Overpass.ch key (#304):** the key lives in the git-ignored `backend/.env` as `OVERPASS_CH_KEY`. Run `make record-overpass` when a refresh of the Overpass recordings is due. **Replace the key now** (#304 merged as #363 on 14 Dec 2026), because it appeared in chat; then put the new key in `backend/.env` yourself.
 - **Copy review of the batch G wording questions** (C1 in the plan): the renders' words against the shipped ones.
 - **P6c (events) needs you:** when Ticketmaster approves the access request, re-check its terms for Layover's use (commercial use later included), put the key into the secrets, and allow `app.ticketmaster.com` through the sandbox proxy if P6c builds there. Keep the key out of chat and out of git. Then say "start P6c". The request keeps the name "vestagraph" (owner, 21 Dec 2026).
-- **Decisions waiting for you:** whether to close #41 (Nuitee is not in the sources drawer), #35 (P4 uses the Lisbon photo) and #48 (the privacy page is live at `/privacy`). #369 gets its design session in wave 2.
+- **Decisions waiting for you:** whether to close #48 (the privacy page is live at `/privacy`). #369 gets its design session in wave 2.
 - **Copy review of batch H's new wording** (each PR lists it): 3b, 3c, Page 3, Near me and `/privacy` (#384), P4's sources drawer line and screen-reader names (#391), "Sample trip", P5a's alt texts, "Back to Layover" and the grey kicker (#392), P5b's "Checking fares, costs and weather" and the pill (#394), and P6b's landing, search, card, section and error lines (#396), including "Layover could not search its place list just now."
 - **Illustrations (optional):** a dark-theme export of the two recovery illustrations; the steam stays faint on the dark page.
 - **Batch H owner steps done:** the illustrations' tool (Google Antigravity, 15 Dec 2026); the VoiceOver check moved to #385. Still to do: merge the template PRs for #329 and #339 once they are opened upstream.
@@ -253,7 +254,7 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 - **An existing local database** (made before PR A switched migrations): run `uv --directory backend run --extra db --extra maf alembic stamp 0001`, then `make migrate`.
 - **Speed-up proposals:** proposal 1 is decided (docs-only pushes run `make check-fast`; register, 7 Dec 2026), but the rule text in `AGENTS.md` ("Checks") and the house rules still has to be changed to say so. Decide whether unattended batches may use proposals 3 and 4 (proposal 2 is decided in [0021](../decisions/0021-batches-two-in-parallel.md); see [speed-proposals.md](speed-proposals.md)) (the same points are on agent-workflows #73).
 - **Confirm SIX Group's terms in a browser:** the [data sources](../references/data-sources.md) row for the ISO 4217 list summarises an automated read of SIX's [terms of use](https://www.six-group.com/en/services/legal/terms-of-use.html); check the wording matches.
-- Make the mood scenes in ChatGPT from the prompts in [mood-scene-prompts.md](../design/boards/mood-scene-prompts.md) (welcome and "How Layover works" only; P4 now uses the served Lisbon photo on "How Layover works", so the owner decides whether #35 stays open), and send them to the agent to register before they are committed ([#35](https://github.com/olaheavy-dev/layover/issues/35)).
+- Make the mood scenes in ChatGPT from the prompts in [mood-scene-prompts.md](../design/boards/mood-scene-prompts.md) (welcome and "How Layover works" only; P4 now uses the served Lisbon photo on "How Layover works", and #35 is closed), and send them to the agent to register before they are committed ([#35](https://github.com/olaheavy-dev/layover/issues/35)).
 - Before Layover goes public: read OpenAI's sharing and publication policy again by hand, for the mood scenes' labelling.
 - Pin Floorplan in agent-workflows ([agent-workflows#30](https://github.com/olaheavy-dev/agent-workflows/issues/30)); until then the installed plugin follows the author's latest version. Afterwards, uninstall `floorplan@floorplan` from the author's marketplace.
 - Review the process issues in the weekly process review: [agent-workflows#31](https://github.com/olaheavy-dev/agent-workflows/issues/31) (brainstorming's open questions bypassed the prompt-window rule), [#32](https://github.com/olaheavy-dev/agent-workflows/issues/32) (research quotes reached docs unchecked), [#33](https://github.com/olaheavy-dev/agent-workflows/issues/33) (design options as whole screens; restrained palettes), [#35](https://github.com/olaheavy-dev/agent-workflows/issues/35) (a readiness review before a phase that builds from approved documents) [#38](https://github.com/olaheavy-dev/agent-workflows/issues/38) (ask for the feel and reference logos before drawing logo options) and [#39](https://github.com/olaheavy-dev/agent-workflows/issues/39) (generated files changed by commit hooks; check them in a browser) and [#41](https://github.com/olaheavy-dev/agent-workflows/issues/41) (the alert check before merging missed alerts that a newly turned-on CodeQL language brings in); from 22 Nov 2026, [#43](https://github.com/olaheavy-dev/agent-workflows/issues/43) (confirm each required check reported on the head commit), [#45](https://github.com/olaheavy-dev/agent-workflows/issues/45) (the pre-flight check should search recorded owner answers for the settings a change touches), [#51](https://github.com/olaheavy-dev/agent-workflows/issues/51) (test a plan's end-to-end checks against what the code can do by then) and [#52](https://github.com/olaheavy-dev/agent-workflows/issues/52) (parallel reviewers in one worktree collide on test server ports); from 23 Nov 2026, [#54](https://github.com/olaheavy-dev/agent-workflows/issues/54) (the push hook's two messages contradict each other), [#55](https://github.com/olaheavy-dev/agent-workflows/issues/55) (register lines put the agent's reasons in the owner's mouth), a new case on [#41](https://github.com/olaheavy-dev/agent-workflows/issues/41) (the alert check looked at the PR's head, not its merge ref), and [#58](https://github.com/olaheavy-dev/agent-workflows/issues/58) (a local `make check` skips the screenshot tests, so a text change passed locally and failed in CI).
@@ -269,7 +270,7 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 - Before build step 4: read the Travelpayouts partner agreement (or ask the agent to read it in a browser) to confirm fares may link to Aviasales without a partner marker.
 - Travelpayouts project: create it once Layover has a site (Travelpayouts asks for a link to a traffic source). It is needed before commission is switched on, not before.
 - Travelpayouts payouts: set up the payout method yourself when earnings start (agents never enter payment details).
-- Six OpenSSF Scorecard alerts are open on `main`: branch protection, code review, maintained, fuzzing, CII best practices, and pinned dependencies (in the template's `frontend/Dockerfile`). They are repository-health grades and don't block merges (owner: "Exempt Scorecard grades (Recommended)"); improve them when possible.
+- Seven OpenSSF Scorecard alerts are open on `main`: branch protection, code review, maintained, fuzzing, CII best practices, pinned dependencies (in the template's `frontend/Dockerfile`), and vulnerabilities (four known on 22 Dec 2026). They are repository-health grades and don't block merges (owner: "Exempt Scorecard grades (Recommended)"); improve them when possible.
 - **Sandbox limits found in the ticket batch** (log them as `process` issues in agent-workflows, which the sandbox can reach since 30 Nov 2026):
   - **What works on GitHub (tested 1 Dec 2026):** the session's own notes say GitHub GraphQL is refused and that `gh` porcelain commands (`gh pr`, `gh issue`) fail. Both are wrong in the agent sandbox. `gh api graphql` read and moved cards on the Layover build board and resolved review threads; `gh pr view`, `gh pr create`, `gh pr comment`, `gh pr merge` and `gh issue create` all worked (agent-workflows [#77](https://github.com/olaheavy-dev/agent-workflows/issues/77)). Test with one small read before calling something blocked.
   - **Security alerts:** since 1 Dec 2026, the sandbox can read the Dependabot, code-scanning and secret-scanning alert lists. On 30 Nov 2026 they answered HTTP 403, and the alert check rested on the PR's own CodeQL and Dependency review checks plus gitleaks. Check the lists themselves before each merge.

@@ -44,8 +44,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 170 | #336 | Before going public: every promise on the welcome card and every Explore link works | Build 7 | The owner's batch G answers to Q6 and N2, 14 Dec 2026 |
 | 185 | #358 | The UK alias rule drops an alias abroad even when the traveller names that country | Build 3 | After #308; `noticed` in #308's build |
 | 186 | #359 | Review the 21 three-letter `mul` codes that now ask which country | Build 3 | After #308; `noticed` in #308's build; low priority |
-| 20 | #35 | Mood scenes for the welcome and How Layover works pages | Build 7 | Waits for the owner's images |
-| 24 | #41 | How Layover works board leaves out Nuitee Connect | Build 6 | `noticed` in the Design gate audit |
 | 34 | #56 | Remove the minimatch override once typescript-eslint uses minimatch 11 | Build 3 | `noticed` in PR A's final review |
 | 39 | #71 | Website major upgrades: OpenTelemetry SDK 3, ESLint 10, TypeScript 7, jsdom 31 | Build 3 | Waits for `@vercel/otel`, the ESLint plugins and typescript-eslint to support them; replaces Dependabot's #60 |
 | 40 | #72 | No check keeps `third-party.md` in step with the lock files | Build 3 | `noticed` while triaging the Dependabot PRs; template candidate |
@@ -80,6 +78,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
+| 201 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
