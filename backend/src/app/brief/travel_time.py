@@ -495,6 +495,30 @@ def _says(tokens: list[str], mention: _Mention, word: str) -> bool:
     return False
 
 
+def _crosses_new_year(tokens: list[str], first: _Mention, later: _Mention) -> bool:
+    """Whether `first` to `later` runs into the next year. A range always does when the months go
+    backwards ("December to January"). A list does only when `later` is at most six months on
+    ("December or January"): "June or May" is two choices out of order."""
+    if later.month >= first.month:
+        return False
+    if any(token in _RANGE for token in tokens[first.end : later.start]):
+        return True
+    return (later.month - first.month) % 12 <= 6
+
+
+def _year_said(
+    tokens: list[str], first: _Mention, later: tuple[_Mention, ...], today: date
+) -> int | None:
+    """The year of `first` from a year or "next year" written beside it, or beside a later month
+    of its range or list; None when none is written. One written after January belongs to January,
+    so a December before it is a year earlier. Used with days and without."""
+    for mention in (first, *later):
+        year = today.year + 1 if _says_next_year(tokens, mention) else _year_beside(tokens, mention)
+        if year is not None:
+            return year - int(_crosses_new_year(tokens, first, mention))
+    return None
+
+
 def _next_year_of(month: int, today: date) -> int:
     return today.year if month >= today.month else today.year + 1
 
@@ -510,9 +534,7 @@ def _month_only(
     tokens: list[str], mention: _Mention, last_listed: _Mention, today: date
 ) -> TravelTime | None:
     month = mention.month
-    year = _year_beside(tokens, mention) or _year_beside(tokens, last_listed)
-    if _says_next_year(tokens, mention) or _says_next_year(tokens, last_listed):
-        year = today.year + 1
+    year = _year_said(tokens, mention, (last_listed,), today)
     if year is None:
         year = _next_year_of(month, today)
         if month == today.month and _says(tokens, mention, "next"):
@@ -536,15 +558,7 @@ def _dates(
     """`end` is the month the stay ends in; `listed` the last month of a list `start` begins. A
     year or "next year" written beside any of them counts, as it does with no days."""
     crosses_new_year = end.month < start.month
-    year = _year_beside(tokens, start)
-    if year is None:
-        # A year written only after a stay (or a list) into January belongs to its end.
-        for other in (end, listed):
-            if (after := _year_beside(tokens, other)) is not None:
-                year = after - int(other.month < start.month)
-                break
-    if any(_says_next_year(tokens, mention) for mention in (start, end, listed)):
-        year = today.year + 1
+    year = _year_said(tokens, start, (end, listed), today)
     # "next" and "this" with the month of today, as with no days.
     if year is None and start.month == today.month:
         if _says(tokens, start, "next"):

@@ -406,3 +406,32 @@ def test_a_year_after_a_list_counts_with_and_without_days(when: str, expected: T
     Source: Codex review of PR #441; issue #429's month rules.
     """
     assert travel_time(when, date(2027, 1, 10)) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "when", "expected"),
+    [
+        (TODAY, "December or January 2027", middle(2026, 12)),
+        (TODAY, "Dec to Jan 2027", middle(2026, 12)),
+        (TODAY, "December or January next year", middle(2026, 12)),
+        (date(2027, 1, 5), "December or January next year", middle(2027, 12)),
+        (
+            date(2027, 1, 5),
+            "28 December to 4 January next year",
+            days(date(2027, 12, 28), date(2028, 1, 4)),
+        ),
+        (TODAY, "May or June 2028", middle(2028, 5)),
+        (TODAY, "November, December or January 2028", middle(2027, 11)),
+        (TODAY, "June to May 2028", middle(2027, 6)),
+        (TODAY, "June or May 2028", middle(2028, 6)),
+    ],
+)
+def test_a_year_after_a_list_across_new_year(today: date, when: str, expected: TravelTime) -> None:
+    """Working: a year or "next year" (today's year + 1) written after January belongs to January,
+    so the December or November before it is one year earlier. "June to May 2028" runs from June
+    2027. "June or May 2028" is two choices named out of order, not a run into the next year (May
+    is eleven months after June), so both are 2028 and June, the first, is read.
+
+    Source: review of #429's 072d663; issue #429's month rules.
+    """
+    assert travel_time(when, today) == expected
