@@ -2,23 +2,22 @@
 
 `timezonefinder` finds the zone (its map is © OpenStreetMap contributors, under the ODbL, built
 by timezone-boundary-builder), and Python's `zoneinfo` gives the offsets from the IANA time zone
-database: the copy on the server, whose release its `tzdata.zi` file names where there is one. The
-offsets are read at midday on the day, so a clock change (always at night) is
-counted. The map is loaded once per process (`warm`). Where Layover shows another zone than the
-map's (Xinjiang), `data/zone_overrides.json` says which and why.
+database in the pinned `tzdata` package (see `app/__init__.py`). The offsets are read at midday on
+the day, so a clock change (always at night) is counted. The map is loaded once per process
+(`warm`). Where Layover shows another zone than the map's (Xinjiang), `data/zone_overrides.json`
+says which and why.
 https://timezonefinder.readthedocs.io/en/latest/ , https://docs.python.org/3/library/zoneinfo.html
 """
 
 from __future__ import annotations
 
 import json
-import re
-from collections.abc import Sequence
 from datetime import date, datetime, time
 from functools import lru_cache
 from pathlib import Path
-from zoneinfo import TZPATH, ZoneInfo
+from zoneinfo import ZoneInfo
 
+import tzdata  # type: ignore[import-untyped]  # it ships no types
 from timezonefinder import TimezoneFinder
 
 from app.brief.travel_time import TravelTime
@@ -29,7 +28,7 @@ from app.sources.facts_point import NO_POSITION, facts_point
 from app.sources.releases import release_label
 
 UK_ZONE = "Europe/London"
-SOURCE = "timezonefinder zone map, with clock rules from the server's IANA time zone data"
+SOURCE = "timezonefinder zone map, with clock rules from IANA time zone data"
 NO_ZONE = "No time zone for this place"
 
 
@@ -59,27 +58,9 @@ def zone_at(position: GeoPoint) -> str | None:
     return None if zone is None else _overrides().get(zone, zone)
 
 
-def tz_data_version(paths: Sequence[str] = TZPATH) -> str | None:
-    """The release of the time zone data `zoneinfo` reads (for example "2026c"), or None where
-    the folder does not say."""
-    for folder in map(Path, paths):
-        if (folder / UK_ZONE).is_file():  # `zoneinfo` takes a zone from the first folder with it
-            try:
-                with (folder / "tzdata.zi").open(encoding="utf-8") as data:
-                    found = re.match(r"# version (\d{4}[a-z]+)", data.readline())
-            except (OSError, UnicodeDecodeError):
-                return None
-            return found[1] if found else None
-    return None
-
-
-def source_name(version: str | None) -> str:
-    return f"{SOURCE} {version}" if version else SOURCE
-
-
-@lru_cache(maxsize=1)
 def installed_source() -> str:
-    return source_name(tz_data_version())
+    """The source's name, with the IANA release of the `tzdata` package `zoneinfo` reads."""
+    return f"{SOURCE} {tzdata.IANA_VERSION}"
 
 
 def label() -> SourceLabel:

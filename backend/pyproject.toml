@@ -20,6 +20,9 @@ dependencies = [
     # src/app/data/daylight_releases.json in the same PR (its test fails until it does).
     "astral==3.2",
     "timezonefinder==9.2.0",
+    # The clock rules `zoneinfo` reads, on every platform: the server image's own are older
+    # (app/__init__.py). The owner approved exactly this version on 22 Dec 2026.
+    "tzdata==2026.6",
 ]
 
 [project.optional-dependencies]

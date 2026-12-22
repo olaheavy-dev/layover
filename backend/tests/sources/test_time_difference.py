@@ -16,15 +16,24 @@ Sources, all read on 22 Dec 2026:
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from datetime import date
+from importlib import resources
+from importlib.metadata import version
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import tzdata  # type: ignore[import-untyped]  # it ships no types
 
 from app.brief.travel_time import TravelTime
-from app.sources.time_difference import source_name, time_difference, tz_data_version
+from app.contract.place import TripPlace
+from app.sources.time_difference import installed_source, time_difference
 from tests.facts.places import (
+    HAVANA,
+    INUVIK,
     KATHMANDU,
     LISBON,
     LONDON,
@@ -32,6 +41,7 @@ from tests.facts.places import (
     NOWHERE,
     TENERIFE,
     URUMQI,
+    WINNIPEG,
     days,
     month,
 )
@@ -173,44 +183,73 @@ def test_time_difference_is_labelled_cached_with_the_zone_map_release() -> None:
     assert card is not None
     label = card.sources[0]
     assert (label.status, label.data_date) == ("cached", date(2026, 11, 1))
-    assert label.source == source_name(tz_data_version())
+    assert label.source == installed_source()
 
 
-def test_the_source_name_says_where_the_clock_rules_come_from() -> None:
-    """The label's date is the zone map's, so the name says the clock rules are the server's.
+def test_the_source_name_gives_the_release_of_the_clock_rules() -> None:
+    """The label's date is the zone map's, so the name says which clock rules were used.
 
-    Working: with a version the name carries it; with none it gives no version.
-    Source: decision 0011 rule 2.
+    Working: tzdata 2026.6 carries IANA release 2026f.
+    Source: https://pypi.org/project/tzdata/2026.6/ and the package's `IANA_VERSION`.
     """
-    plain = "timezonefinder zone map, with clock rules from the server's IANA time zone data"
-
-    assert source_name(None) == plain
-    assert source_name("2026c") == f"{plain} 2026c"
+    assert tzdata.IANA_VERSION == "2026f"
+    assert version("tzdata") == "2026.6"
+    assert installed_source() == (
+        "timezonefinder zone map, with clock rules from IANA time zone data 2026f"
+    )
 
 
 @pytest.mark.parametrize(
-    ("first_line", "found"),
-    [
-        ("# version 2026c", "2026c"),
-        ("# version 2026f-rearguard", "2026f"),
-        ("# redo posix_only", None),
-        (None, None),
-    ],
+    ("place", "difference"),
+    [(WINNIPEG, -300), (HAVANA, -240), (INUVIK, -360)],
+    ids=["winnipeg", "havana", "inuvik"],
 )
-def test_the_time_zone_data_version_is_read_from_the_folder_in_use(
-    tmp_path: Path, first_line: str | None, found: str | None
-) -> None:
-    """The version of the data `zoneinfo` reads: the first folder of its path with the zones.
+def test_the_clock_changes_of_2026_are_counted(place: TripPlace, difference: int) -> None:
+    """Three places that stopped changing their clocks in 2026.
 
-    Working: the empty first folder is passed over. "rearguard" names a file format of the same
-    release, so 2026f-rearguard is release 2026f.
-    Source: the first line of `tzdata.zi` (2026c in the python:3.14-slim-trixie image, 2026f on
-    macOS, both read 22 Dec 2026); https://docs.python.org/3/library/zoneinfo.html#data-sources.
+    Working: the UK is on GMT (0) on 15 January 2027. Winnipeg stays on UTC-5 (release 2026e):
+    -300. Havana stays on UTC-4 through 7 November 2027 (2026f): -240. Inuvik stays on UTC-6
+    (2026d): -360. With release 2026c each would be 60 minutes lower.
+    Source: https://data.iana.org/time-zones/tzdb/NEWS, releases 2026d, 2026e and 2026f, read
+    22 Dec 2026.
     """
-    used = tmp_path / "used"
-    (used / "Europe").mkdir(parents=True)
-    (used / "Europe" / "London").write_bytes(b"")
-    if first_line is not None:
-        (used / "tzdata.zi").write_text(f"{first_line}\n", encoding="utf-8")
+    card = time_difference(place, days(date(2027, 1, 15)))
 
-    assert tz_data_version((str(tmp_path / "empty"), str(used))) == found
+    assert card is not None
+    assert card.difference_minutes == difference
+
+
+_UNDER_ANOTHER_FOLDER = """
+import sys, zoneinfo
+from datetime import datetime
+
+def offset():
+    when = datetime(2027, 1, 15, 12, tzinfo=zoneinfo.ZoneInfo("America/Winnipeg"))
+    return int(when.utcoffset().total_seconds()) // 60
+
+before = offset()
+import app
+print(before, offset(), len(zoneinfo.TZPATH))
+"""
+
+
+def test_the_rules_come_from_the_package_whatever_the_shell_sets(tmp_path: Path) -> None:
+    """A folder of zone files named by the shell is not read, even one already read from.
+
+    Working: the folder's "America/Winnipeg" is a copy of UTC, so 0 before the app is imported.
+    After it, the package's rules give UTC-5 = -300 minutes, and the search path is empty.
+    Source: https://docs.python.org/3/library/zoneinfo.html#data-sources; release 2026e.
+    """
+    (tmp_path / "America").mkdir()
+    utc = resources.files("tzdata.zoneinfo").joinpath("UTC").read_bytes()
+    (tmp_path / "America" / "Winnipeg").write_bytes(utc)
+
+    run = subprocess.run(  # noqa: S603 - this interpreter and a fixed script
+        [sys.executable, "-c", _UNDER_ANOTHER_FOLDER],
+        env={**os.environ, "PYTHONTZPATH": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert run.stdout.split() == ["0", "-300", "0"]

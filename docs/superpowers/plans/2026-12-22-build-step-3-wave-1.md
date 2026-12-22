@@ -6,7 +6,7 @@
 
 **Architecture:** The chat run saves the place after a yes. The website then calls a facts route, where tested code runs every fact source at once and streams each card; no model is called. Questions go to one MAF agent whose tools, on Layover's own MCP server, call the same fact sources.
 
-**Tech Stack:** FastAPI, Pydantic, SQLAlchemy and Alembic, PostgreSQL, Microsoft Agent Framework, `mcp`, `httpx`; Next.js, Vitest, Playwright. New: `astral` 3.2, `timezonefinder` 9.2.0.
+**Tech Stack:** FastAPI, Pydantic, SQLAlchemy and Alembic, PostgreSQL, Microsoft Agent Framework, `mcp`, `httpx`; Next.js, Vitest, Playwright. New: `astral` 3.2, `timezonefinder` 9.2.0, `tzdata` 2026.6.
 
 **Spec:** [2026-12-22-build-step-3-place-and-facts-design.md](../specs/2026-12-22-build-step-3-place-and-facts-design.md). Wave 2: [its own plan](2026-12-22-build-step-3-wave-2.md).
 
@@ -14,7 +14,7 @@
 
 - Decision 0011 applies to every value: labelled, sourced, never invented, missing never zero, no model arithmetic, never "safe".
 - A place joins a trip only after a yes to an open offer. No other path writes it.
-- New packages in this wave: `astral` 3.2 and `timezonefinder` 9.2.0 only. Each gets its `third-party.md` entry in the PR that adds it.
+- New packages in this wave: `astral` 3.2, `timezonefinder` 9.2.0 and `tzdata` 2026.6 only (the last approved on 22 Dec 2026, during the build). Each gets its `third-party.md` entry in the PR that adds it.
 - Every figure is test-first (`test-first` skill): "Working:" and "Source:" in each test, and its file added to `NUMERIC_TEST_FILES` in `tools/check_numeric_tests.py`.
 - Live calls are marked `live`. The merge check reads `backend/tests/recorded/<provider>/`.
 - Keep the owner's exact words: "Plan this trip around Lisbon?", "Yes, use Lisbon", "Not yet", "Change this trip from Lisbon to Porto?", "Yes, change to Porto", "Keep Lisbon", "Which Barcelona should this trip be about?", "Your trip is now about Lisbon.", "Tell Layover when you would go to see the weather, daylight and holidays."

@@ -30,6 +30,7 @@ from tests.facts.places import (
     TENERIFE,
     TROMSO,
     URUMQI,
+    WINNIPEG,
     days,
     month,
 )
@@ -240,6 +241,21 @@ def test_urumqi_daylight_is_in_beijing_time(
     assert close(card.sunset, *sets)
     assert card.day_length_minutes is not None
     assert abs(card.day_length_minutes - length) <= 4
+
+
+def test_winnipeg_daylight_keeps_its_new_clock_in_january() -> None:
+    """Winnipeg stays on UTC-5 from November 2026.
+
+    Working: (49.8956, -97.1386), 15 Jan 2027, tz=-5: Rise 09:21, Set 17:56, 8 h 35 min = 515.
+    On the old rules (UTC-6) the sunrise would be 08:21.
+    Source: US Naval Observatory, read 22 Dec 2026; IANA NEWS, release 2026e.
+    """
+    card = daylight(WINNIPEG, month(2027, 1))
+
+    assert close(card.sunrise, 9, 21)
+    assert close(card.sunset, 17, 56)
+    assert card.day_length_minutes is not None
+    assert abs(card.day_length_minutes - 515) <= 4
 
 
 def test_a_place_with_no_position_is_not_known() -> None:
