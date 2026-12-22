@@ -41,9 +41,19 @@ def name_language(country: str) -> str:
 
 
 def national_holidays(
-    country: str, year: int, month: int, *, place: str | None = None
+    country: str,
+    year: int,
+    month: int,
+    *,
+    end_year: int | None = None,
+    end_month: int | None = None,
+    place: str | None = None,
 ) -> PublicHolidays:
-    """National public holidays for an ISO 3166-1 alpha-2 `country` in one month."""
+    """National public holidays for an ISO 3166-1 alpha-2 `country` in one month, or in every
+    month from `year` and `month` to `end_year` and `end_month` (given together)."""
+    first, last = (year, month), (end_year or year, end_month or month)
+    later = last > first
+    end = {"end_year": last[0], "end_month": last[1]} if later else {}
     code = country.strip().upper()
     release = _release()
     if not _ALPHA2.fullmatch(code):
@@ -53,13 +63,17 @@ def national_holidays(
             place=place or "this place",
             year=year,
             month=month,
+            **end,
             missing="No country for this place",
             sources=[SourceLabel(status="unavailable", source=SOURCE)],
         )
     where = place or code
     try:
         calendar = holidays_lib.country_holidays(
-            code, years=year, categories=("public",), language=name_language(code)
+            code,
+            years=range(first[0], last[0] + 1),
+            categories=("public",),
+            language=name_language(code),
         )
         has_regions = bool(calendar.subdivisions)
     except NotImplementedError:
@@ -72,6 +86,7 @@ def national_holidays(
             country=code,
             year=year,
             month=month,
+            **end,
             missing="No holiday list for this country",
             sources=[SourceLabel(status="unavailable", source=SOURCE)],
         )
@@ -85,10 +100,13 @@ def national_holidays(
             country=code,
             year=year,
             month=month,
+            **end,
             sources=[SourceLabel(status="unavailable", source=SOURCE)],
         )
     found = [
-        Holiday(day=day, name=name) for day, name in sorted(calendar.items()) if day.month == month
+        Holiday(day=day, name=name)
+        for day, name in sorted(calendar.items())
+        if first <= (day.year, day.month) <= last
     ]
     label = SourceLabel(
         status="cached",
@@ -103,6 +121,7 @@ def national_holidays(
         country=code,
         year=year,
         month=month,
+        **end,
         holidays=found,
         has_regions=has_regions,
         sources=[label],

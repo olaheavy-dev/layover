@@ -1,0 +1,12 @@
+{
+  "astral": {
+    "version": "3.2",
+    "released": "2022-11-05",
+    "page": "https://pypi.org/project/astral/3.2/"
+  },
+  "timezonefinder-data": {
+    "version": "4.2026.6",
+    "released": "2026-11-01",
+    "page": "https://pypi.org/project/timezonefinder-data/4.2026.6/"
+  }
+}

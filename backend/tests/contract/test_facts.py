@@ -29,7 +29,10 @@ LOADING = {
 @pytest.mark.parametrize(
     ("payload", "model"),
     [
-        ({"type": "start", "place_id": "Q597", "kinds": ["map", "money"]}, FactsStart),
+        (
+            {"type": "start", "place_id": "Q597", "month_key": None, "kinds": ["map", "money"]},
+            FactsStart,
+        ),
         ({"type": "fact", "place_id": "Q597", "widget": LOADING}, FactReady),
         ({"type": "absent", "place_id": "Q597", "kind": "sea_conditions"}, FactAbsent),
         ({"type": "done", "place_id": "Q597"}, FactsDone),
@@ -58,8 +61,15 @@ def test_a_fact_card_is_about_the_events_place(about: dict[str, str] | None) -> 
 
 
 def test_the_first_event_never_promises_a_sea_card() -> None:
-    with pytest.raises(ValidationError):
-        _EVENT.validate_python({"type": "start", "place_id": "Q597", "kinds": ["sea_conditions"]})
+    with pytest.raises(ValidationError, match="sea card"):
+        _EVENT.validate_python(
+            {"type": "start", "place_id": "Q597", "month_key": None, "kinds": ["sea_conditions"]}
+        )
+
+
+def test_the_first_event_always_says_which_month_it_is_for() -> None:
+    with pytest.raises(ValidationError, match="month_key"):
+        _EVENT.validate_python({"type": "start", "place_id": "Q597", "kinds": ["map"]})
 
 
 def test_a_request_retries_one_known_fact_or_none() -> None:
