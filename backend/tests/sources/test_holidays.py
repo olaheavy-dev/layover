@@ -254,3 +254,16 @@ def test_holiday_name_language_gb(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [h.name for h in result.holidays] == ["May Day", "Spring Bank Holiday"]
     national_holidays("PT", 2027, 5)
     assert asked == ["en_GB", "en_US"]
+
+
+def test_a_range_within_one_month_has_no_end_month() -> None:
+    """An end month equal to the start month is one month.
+
+    Working: May 2027 to May 2027 is May alone, so there is no later month to name. Portugal's
+    fixed holidays then are 1 May and 27 May (as in the first test).
+    Source: the contract (`PublicHolidays`: end_year and end_month only for a later month).
+    """
+    result = national_holidays("PT", 2027, 5, end_year=2027, end_month=5)
+
+    assert (result.end_year, result.end_month) == (None, None)
+    assert [h.day for h in result.holidays] == [date(2027, 5, 1), date(2027, 5, 27)]

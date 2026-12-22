@@ -36,6 +36,9 @@ class FactsStart(_Event):
     when the source answers."""
 
     type: Literal["start"]
+    # The trip's month this run is for (`app.brief.travel_time.month_key`), so the page can refuse
+    # cards for another month. Always sent; null when no month can be read.
+    month_key: str | None
     kinds: list[FactKind]
 
     @field_validator("kinds")
