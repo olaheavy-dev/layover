@@ -36,7 +36,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 200 | #385 | Final screen-reader check before going public (VoiceOver) | Build 7 | the owner, 15 Dec 2026: "Push the checks to final checks for the site not now" |
-| 209 | #404 | Update `semver` to 6.3.2 and 7.8.6 in the website's lock file (Dependabot alerts #5 and #6) | Build 3 | Opened 17 Dec 2026; blocks feature work while the alerts are open |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
 | 198 | #382 | Redaction code cites decision 0006, which is Layover's Next.js decision | Build 3 | `noticed` in #297 |
 | 178 | #326 | Page 6: Explore a destination (P6a data, P6b pages, P6c events) | Build 3 | Batch H; P6a merged as #372 (the contract, place list and search, sights, cache and endpoints); P6b merged as #396 on 15 Dec 2026 (`/explore`, `/explore/{place}`, dining and sights, no events); P6c (events) waits for the owner's Ticketmaster key and terms re-check |
@@ -78,7 +77,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
-| 201 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
+| 212 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
