@@ -235,6 +235,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{trip_id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trip Facts
+         * @description Fetches the facts about the trip's place that are missing, old or failed (or, with `retry`, that one) and streams them as server-sent events: `start` with the cards to expect, one `fact` or `absent` for each as it arrives, then `done`.
+         */
+        post: operations["trip_facts_v1_trips__trip_id__facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -726,6 +746,11 @@ export interface components {
             /** Name */
             name: string;
             position: components["schemas"]["GeoPoint"];
+        };
+        /** FactsRequest */
+        FactsRequest: {
+            /** Retry */
+            retry?: ("map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card") | null;
         };
         /**
          * Fare
@@ -2163,6 +2188,69 @@ export interface operations {
             };
             /** @description The dates are backwards, over 31 days apart, or outside the window. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trip_facts_v1_trips__trip_id__facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description No such trip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The trip has no place, or a run for it is already going. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Closed in production. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

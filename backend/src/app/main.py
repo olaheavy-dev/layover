@@ -23,6 +23,8 @@ from app.agents.baseline import Baseline
 from app.agents.models import AgentModels
 from app.agents.supervisor import Team
 from app.explore import places as explore_places
+from app.facts import registry as fact_registry
+from app.facts import scripted as scripted_facts
 from app.limits import BodyLimit, SecurityHeaders
 from app.llm.core.errors import install_failure_handlers
 from app.llm.maf.gateway import Gateway
@@ -31,6 +33,7 @@ from app.mcp.server import build_server
 from app.mcp.server import http_app as mcp_http_app
 from app.problems import UnhandledErrors, install_problem_handlers
 from app.settings import Settings, get_settings
+from app.sources import time_difference
 from app.tools import search_query
 from app.tools.query_check import WebSearch
 from app.tracing import export_requested, instrument_database
@@ -74,6 +77,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # time per server process (a slot in app/sources/osm_dining.py), each with a User-Agent that
     # names the project. Looked up per request, so tests can swap it.
     app.state.explore_client = httpx.AsyncClient()
+    # The facts that fill a trip's panel (app/facts/, app/api/facts.py): the time zone map is
+    # loaded once, here, and their outside calls share one client. Scripted, every fact is a
+    # fixture and nothing is called. Looked up per request, so tests can swap both.
+    time_difference.warm()
+    app.state.facts_client = httpx.AsyncClient()
+    app.state.fact_sources = scripted_facts.SOURCES if scripted else fact_registry.SOURCES
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,
     # the team always has one (the recorded one).
@@ -99,6 +108,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if uninstrument:
             uninstrument()
         await app.state.explore_client.aclose()
+        await app.state.facts_client.aclose()
         await app.state.gateway.aclose()
         await app.state.agent_models.aclose()
         await budget_engine.dispose()
