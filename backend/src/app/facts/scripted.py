@@ -1,0 +1,96 @@
+"""Every fact from a fixture, for `CHAT_REPLIES=scripted` (the website's browser tests): no call
+leaves the server. The values are made up and every card's source says so. They are in
+`data/scripted_facts.json`. Production never runs this (it refuses scripted replies).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from app.contract.common import SourceLabel
+from app.contract.facts import FactKind
+from app.contract.widgets import Widget
+from app.facts import FactContext, FactSource, registry, travel
+from app.sources.facts_point import NO_POSITION, facts_point
+
+_FIXTURES = Path(__file__).resolve().parent.parent / "data" / "scripted_facts.json"
+_WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
+
+
+@lru_cache(maxsize=1)
+def _load() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(_FIXTURES.read_text(encoding="utf-8"))
+    return data
+
+
+def _content(ctx: FactContext, kind: FactKind) -> dict[str, Any]:
+    """The fixture card for this place and month."""
+    fixtures, place = _load(), ctx.place
+    if kind == "map":
+        position = place.position
+        if position is None:
+            return {"state": "not_known", "missing": NO_POSITION}
+        return {"centre": {"name": place.name, "lat": position.lat, "lon": position.lon}}
+    if kind == "place_intro":
+        return {"place": place.name, **fixtures["place_intro"]}
+    if kind == "money":
+        return {"country": place.country, **fixtures["money"]}
+    when, measured_at = travel(ctx), facts_point(place)[1]
+    if kind == "climate_chart":
+        around = [(when.month + step - 1) % 12 + 1 for step in (-1, 0, 1)]
+        return {
+            "place": place.name,
+            "highlight_month": when.month,
+            "averages_period": fixtures["climate_period"],
+            "months": [{"month": m, **fixtures["climate_month"]} for m in around],
+            "measured_at": measured_at,
+        }
+    if kind == "sea_conditions":
+        return {
+            "place": place.name,
+            "month": when.month,
+            "measured_at": measured_at,
+            **fixtures["sea_conditions"],
+        }
+    if kind == "public_holidays":
+        holiday = {"day": date(when.year, when.month, 1), "name": fixtures["holiday_name"]}
+        last = when.last_day or when.day
+        later = (last.year, last.month) > (when.year, when.month)
+        return {
+            **({"end_year": last.year, "end_month": last.month} if later else {}),
+            "place": place.name,
+            "country": place.country_code,
+            "year": when.year,
+            "month": when.month,
+            "holidays": [holiday],
+        }
+    day = "day" if kind == "daylight" else "on_date"
+    return {
+        "place": place.name,
+        day: when.day,
+        "dates_set": when.dates_set,
+        "measured_at": measured_at,
+        **fixtures[kind],
+    }
+
+
+def _scripted(source: FactSource) -> FactSource:
+    async def fetch(ctx: FactContext) -> Widget:
+        named = _load()["source"]
+        label = SourceLabel(
+            status="cached", source=named["name"], data_date=date.fromisoformat(named["date"])
+        )
+        content = {"state": "filled", **_content(ctx, source.kind)}
+        return _WIDGET.validate_python({"kind": source.kind, "sources": [label], **content})
+
+    return replace(source, fetch=fetch)
+
+
+SOURCES: tuple[FactSource, ...] = tuple(_scripted(source) for source in registry.SOURCES)

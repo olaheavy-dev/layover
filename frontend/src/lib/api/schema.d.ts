@@ -235,6 +235,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{trip_id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trip Facts
+         * @description Fetches the facts about the trip's place that are missing, old or failed (with `retry`, only that one) and streams them as server-sent events: `start` with the cards to expect, one `fact` or `absent` for each as it arrives, then `done`. A fetch that fails over a good saved card sends the saved card.
+         */
+        post: operations["trip_facts_v1_trips__trip_id__facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -719,6 +739,46 @@ export interface components {
             unavailable_reason: string | null;
         };
         /**
+         * FactAbsent
+         * @description This fact does not apply to this place (no sea, or a UK place's time difference).
+         */
+        FactAbsent: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "absent";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card";
+        };
+        /** FactReady */
+        FactReady: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "fact";
+            /** Widget */
+            widget: components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"];
+        };
+        /** FactsDone */
+        FactsDone: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+        };
+        /**
          * FactsPoint
          * @description The point the figures are for, when it is not the place itself (an island's main town).
          */
@@ -726,6 +786,29 @@ export interface components {
             /** Name */
             name: string;
             position: components["schemas"]["GeoPoint"];
+        };
+        /** FactsRequest */
+        FactsRequest: {
+            /** Retry */
+            retry?: ("map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card") | null;
+        };
+        /**
+         * FactsStart
+         * @description The cards to expect. Never `sea_conditions`: Layover learns that a place is by the sea only
+         *     when the source answers.
+         */
+        FactsStart: {
+            /** Place Id */
+            place_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "start";
+            /** Month Key */
+            month_key: string | null;
+            /** Kinds */
+            kinds: ("map" | "place_intro" | "climate_chart" | "sea_conditions" | "daylight" | "time_difference" | "public_holidays" | "money" | "advice_card")[];
         };
         /**
          * Fare
@@ -2163,6 +2246,69 @@ export interface operations {
             };
             /** @description The dates are backwards, over 31 days apart, or outside the window. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trip_facts_v1_trips__trip_id__facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactsRequest"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events, each one a `FactEvent`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string & (components["schemas"]["FactsStart"] | components["schemas"]["FactReady"] | components["schemas"]["FactAbsent"] | components["schemas"]["FactsDone"]);
+                };
+            };
+            /** @description No such trip. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The trip has no place, its place has just changed, or a run for it is already going. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Closed in production. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,11 @@
+{
+  "overrides": [
+    {
+      "map_zone": "Asia/Urumqi",
+      "use_zone": "Asia/Shanghai",
+      "reason": "Xinjiang uses two times. The notes in the source record that planes, trains and schools use Beijing time (Asia/Shanghai), while Uyghurs, about half the population, typically use Xinjiang time (Asia/Urumqi), two hours behind. A traveller's flights and trains use Beijing time, so Layover shows it (register, 22 Dec 2026).",
+      "source": "https://data.iana.org/time-zones/tzdb/asia",
+      "read": "2026-12-22"
+    }
+  ]
+}

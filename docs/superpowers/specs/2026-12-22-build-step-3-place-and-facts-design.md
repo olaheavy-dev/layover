@@ -175,6 +175,7 @@ Approved by the owner on 22 Dec 2026 ("Approve all three (Recommended)", prompt 
 | Package | Licence | Why | Size |
 |---|---|---|---|
 | `astral` 3.2 | Apache-2.0 | Sunrise and sunset. Last released in Nov 2022, so tests compare it with published times | Small |
+| `tzdata` 2026.6 | Apache-2.0 | The clock rules, the same on every machine (added on 22 Dec 2026, during the build) | Small |
 | `timezonefinder` 9.2.0 | MIT; map data ODbL, credited | Time zone from a position | 33 MB, about 29 MB of memory |
 | `fastembed` 0.10.0, with `bge-small-en-v1.5` | Apache-2.0; model MIT | Vectors on Layover's server (wave 2) | Model 67 MB; up to 0.44 GB of memory |
 

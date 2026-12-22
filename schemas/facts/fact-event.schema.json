@@ -1530,6 +1530,17 @@
           "title": "Kinds",
           "type": "array"
         },
+        "month_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Month Key"
+        },
         "place_id": {
           "minLength": 1,
           "title": "Place Id",
@@ -1544,6 +1555,7 @@
       "required": [
         "place_id",
         "type",
+        "month_key",
         "kinds"
       ],
       "title": "FactsStart",
