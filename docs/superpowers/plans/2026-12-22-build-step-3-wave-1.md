@@ -277,11 +277,11 @@ async def intro_for(place: TripPlace, *, client) -> PlaceIntro
 ```python
 class ResearchReply(BaseModel): sentences: str; show: list[FactKind]; about: Literal["facts", "entry_or_safety", "other"]
 async def research(question: str, place: TripPlace, when: TravelTime | None, *, models, server, on_tool) -> Reply
-def unsupported(text: str, widgets: Sequence[Widget], question: str) -> list[str]
-# MCP tool: place_fact(kind: FactKind, month: int | None). The server binds the place; the model never names one.
+def unsupported(text: str, widgets: Sequence[Widget]) -> list[str]
+# MCP tool: place_fact(kind: FactKind, month: int | None, amount: str | None). `amount` is read by tested code, for `money` only. The server binds the place; the model never names one.
 ```
 
-- [ ] **Step 1: Write the failing figure tests.** Text that matches a card as shown passes ("about 22°C" for 22.4); "25°C", "twenty-five degrees", "12 May" and "£90" with no such value fail; a figure from the question passes; "Lisbon is safe" and "it's a safe city" fail; "safety advice" passes.
+- [ ] **Step 1: Write the failing figure tests.** Text that matches a card as shown passes ("about 22°C" for 22.4); "25°C", "twenty-five degrees", "12 May" and "£90" with no such value fail; a figure that is only in the question fails ("Is Lisbon 35°C in May?" must not get "35°C" from the model); "£500" passes only when the money card shows that conversion; "Lisbon is safe" and "it's a safe city" fail; "safety advice" passes.
 - [ ] **Step 2: Write the failing agent tests.** `test_a_failed_check_shows_the_cards_with_a_fixed_line`; `test_no_place_named_uses_the_trips_place`; `test_no_place_at_all_asks_which_place`; `test_a_country_question_answers_its_currency` ("What currency does Portugal use?"); `test_a_country_question_refuses_weather_and_asks_for_a_town`; `test_an_entry_question_links_to_official_advice_and_shows_no_card`; `test_nothing_found_is_not_known_with_no_web_search`; `test_a_side_question_leaves_the_brief_place_and_pins_unchanged` (`INTENT-07`); `test_each_tool_call_shows_in_the_trace`; `test_a_question_about_the_trips_place_reuses_its_saved_facts`.
 - [ ] **Step 3: Run.** Expected: FAIL. **Step 4: Implement.** `NOT_YET` loses `destination_facts`. At most four tool calls for each question. The baseline gets the same tool.
 - [ ] **Step 5: Write the evaluation cases:** `WIDGET-04` to `WIDGET-07`, `WIDGET-09`, `WIDGET-17`, `WIDGET-18`, `WIDGET-22`, `TRIP-04`, `INTENT-07`, and a new area `PLACE`: `PLACE-01` offered, never assumed; `PLACE-02` "Not yet" is kept; `PLACE-03` ask, then swap, and return; `PLACE-04` which one, and the pick is the yes; `PLACE-05` figures only from sources.
