@@ -1,0 +1,128 @@
+"""Which facts are due, and gathering them all at once, each as soon as it is ready.
+
+Every card leaves here with `about` set to the place (the store and the event refuse a card
+without it). A source that fails or is slow gives its Unavailable card and the others go on.
+Logs name the kind of fact and the error's type only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import anyio
+import structlog
+
+from app.contract.facts import FactKind
+from app.contract.place import PlaceRef, PlaceWidget, TripPlace
+from app.contract.widgets import Widget
+from app.facts import FactContext, FactSource
+from app.sources.time_difference import is_uk
+from app.trips.store import StoredFact
+
+log = structlog.get_logger()
+
+# A place in the UK has neither card (design, 6b). The store cannot tell, so it is decided here.
+NOT_FOR_THE_UK: frozenset[FactKind] = frozenset({"time_difference", "advice_card"})
+
+Keep = Callable[[FactSource, Widget | None], Awaitable[None]]
+
+
+def _left_out(place: TripPlace, kind: FactKind) -> bool:
+    return kind in NOT_FOR_THE_UK and is_uk(place)
+
+
+def _is_due(source: FactSource, fact: StoredFact | None, ctx: FactContext) -> bool:
+    if fact is None or fact.params != source.params(ctx):
+        return True
+    if fact.widget is None:  # it does not apply to the place
+        return False
+    if fact.widget.state == "error":
+        return True
+    return source.max_age is not None and datetime.now(UTC) - fact.fetched_at >= source.max_age
+
+
+def due(
+    sources: Sequence[FactSource],
+    stored: Sequence[StoredFact],
+    ctx: FactContext,
+    retry: FactKind | None,
+) -> list[FactSource]:
+    """The sources to ask now: those missing, old, failed or fetched for other dates, or with
+    `retry` that one alone. A dated fact waits for a travel month."""
+    kept = {fact.kind: fact for fact in stored}
+    return [
+        source
+        for source in sources
+        if not (source.needs_month and ctx.when is None)
+        and (source.kind == retry if retry else _is_due(source, kept.get(source.kind), ctx))
+    ]
+
+
+def expected(ctx: FactContext, sources: Sequence[FactSource]) -> list[FactKind]:
+    """The cards to show as loading: never the sea's (the place may be inland), nor one the place
+    cannot have."""
+    return [
+        source.kind
+        for source in sources
+        if source.kind != "sea_conditions" and not _left_out(ctx.place, source.kind)
+    ]
+
+
+@dataclass
+class _Job:
+    source: FactSource
+    keeping: bool = False  # being saved, so it is not cancelled
+
+
+async def _card(ctx: FactContext, source: FactSource) -> Widget | None:
+    if _left_out(ctx.place, source.kind):
+        return None
+    try:
+        async with asyncio.timeout(source.timeout_s):
+            card = await source.fetch(ctx)
+        if card is not None and card.kind != source.kind:
+            raise ValueError("a source answered with another kind of card")
+    except Exception as error:
+        log.warning("fact_source_failed", kind=source.kind, error=type(error).__name__)
+        card = source.unavailable(ctx)
+    if not isinstance(card, PlaceWidget):
+        return card
+    about = PlaceRef(id=ctx.place.id, country=ctx.place.country)
+    return card.model_copy(update={"about": about})
+
+
+async def _gather_one(
+    ctx: FactContext, job: _Job, keep: Keep | None
+) -> tuple[FactKind, Widget | None]:
+    card = await _card(ctx, job.source)
+    if keep is not None:
+        job.keeping = True
+        try:
+            await keep(job.source, card)
+        except Exception as error:
+            log.error("fact_not_saved", kind=job.source.kind, error=type(error).__name__)
+    return job.source.kind, card
+
+
+async def gather(
+    ctx: FactContext, sources: Sequence[FactSource], *, keep: Keep | None = None
+) -> AsyncGenerator[tuple[FactKind, Widget | None]]:
+    """Ask every source at once and yield each answer as it arrives (None: it does not apply).
+
+    `keep` is awaited for each answer before it is yielded, so a finished fact is saved even if
+    nobody reads on. Closing early cancels the sources still being asked and lets the saves end.
+    """
+    jobs = [_Job(source) for source in sources]
+    tasks = {asyncio.create_task(_gather_one(ctx, job, keep)): job for job in jobs}
+    try:
+        for done in asyncio.as_completed(list(tasks)):
+            yield await done
+    finally:
+        for task, job in tasks.items():
+            if not job.keeping:
+                task.cancel()
+        with anyio.CancelScope(shield=True):
+            await asyncio.gather(*tasks, return_exceptions=True)
