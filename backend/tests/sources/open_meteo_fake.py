@@ -29,20 +29,28 @@ class OpenMeteo:
         *,
         status: int = 200,
         delay: float = 0,
+        grid: tuple[float, float] | None = None,
+        no_hour: Callable[[date, int], bool] = lambda day, hour: False,
+        fail_on: int | None = None,
     ) -> None:
-        self.weather, self.sea = weather, sea
+        self.weather, self.sea, self.no_hour = weather, sea, no_hour
         self.status, self.delay = status, delay
+        # The sea's grid cell (None: the position asked for), and the one request to refuse.
+        self.grid, self.fail_on = grid, fail_on
         self.requests: list[httpx.Request] = []
         self.at_once = self.most_at_once = 0
 
     async def _answer(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        number = len(self.requests)
         self.at_once += 1
         self.most_at_once = max(self.most_at_once, self.at_once)
         try:
             await asyncio.sleep(self.delay)
         finally:
             self.at_once -= 1
+        if number == self.fail_on:
+            return httpx.Response(500)
         if self.status != 200:
             return httpx.Response(self.status, json={"error": True, "reason": "no"})
         query = request.url.params
@@ -60,9 +68,14 @@ class OpenMeteo:
             return httpx.Response(200, json={"daily": daily})
         hourly = {
             "time": [f"{day.isoformat()}T{hour:02d}:00" for day in days for hour in range(24)],
-            "sea_surface_temperature": [self.sea(day) for day in days for _ in range(24)],
+            "sea_surface_temperature": [
+                None if self.no_hour(day, hour) else self.sea(day)
+                for day in days
+                for hour in range(24)
+            ],
         }
-        return httpx.Response(200, json={"hourly": hourly})
+        lat, lon = self.grid or (float(query["latitude"]), float(query["longitude"]))
+        return httpx.Response(200, json={"latitude": lat, "longitude": lon, "hourly": hourly})
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(self._answer))

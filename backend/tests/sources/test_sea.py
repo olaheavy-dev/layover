@@ -5,7 +5,15 @@ Expected failure before the module exists: every test fails at import (ModuleNot
 Open-Meteo's Marine API has sea surface temperature from 23 November 2022 (seen on
 https://marine-api.open-meteo.com/v1/marine for Lisbon, 22 Dec 2026; the step 3 design says "late
 2022"). The average is the mean of the days of the travel month in every year it has ended, to the
-whole degree, half going away from zero (the wave 1 plan's half up).
+whole degree, half going away from zero (the owner's choice, 22 Dec 2026). November starts in 2023,
+as November 2022 has only 8 days. A day counts with all 24 of its hours, so a gap never weighs a
+day by the hours that happen to be there; no published rule for hourly sea temperature was found.
+A year counts by the World Meteorological Organization's rule for a month (WMO-No. 1203, 4.4.1:
+fewer than 11 days missing and fewer than 5 in a row), and one that does not is a failure.
+
+When the grid cell the answer comes from is more than 15 km from the position asked for, the card
+says how far, in whole kilometres (the owner's choice, 22 Dec 2026). The distance is the great
+circle on a sphere of radius 6,371 km, where 1 degree of latitude is 111.195 km.
 """
 
 from __future__ import annotations
@@ -17,10 +25,11 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.contract.place import TripPlace
 from app.explore.cache import NoSeaHere, SourceCache
 from app.sources.errors import SourceFailed
-from app.sources.sea import sea_average, sea_card, sea_windows
-from tests.facts.places import LISBON, TENERIFE
+from app.sources.sea import far_km, sea_average, sea_card, sea_windows
+from tests.facts.places import LISBON, ROME, TENERIFE
 from tests.sources.open_meteo_fake import OpenMeteo
 
 pytestmark = pytest.mark.anyio
@@ -85,16 +94,16 @@ def test_a_half_rounds_up(value: str, shown: int) -> None:
     ("month", "today", "years"),
     [
         (12, TODAY, [2022, 2023, 2024, 2025]),
-        (11, TODAY, [2022, 2023, 2024, 2025, 2026]),
+        (11, TODAY, [2023, 2024, 2025, 2026]),
         (5, TODAY, [2023, 2024, 2025, 2026]),
         (5, date(2026, 5, 31), [2023, 2024, 2025]),
         (5, date(2026, 6, 1), [2023, 2024, 2025, 2026]),
     ],
 )
 def test_part_of_the_current_month_is_left_out(month: int, today: date, years: list[int]) -> None:
-    """Working: the data starts in November 2022, so November and December start in 2022 and the
-    other months in 2023. A month counts once it has ended: on 22 Dec 2026, December 2026 has
-    not; on 31 May 2026, May 2026 has not; on 1 June it has.
+    """Working: the data starts on 23 November 2022, so December is the only month that starts in
+    2022; November 2022 is not whole. A month counts once it has ended: on 22 Dec 2026, December
+    2026 has not; on 31 May 2026, May 2026 has not; on 1 June it has.
     Source: the step 3 wave 1 plan, task 5, and the module's docstring (read 22 Dec 2026).
     """
     found = sea_windows(month, today)
@@ -176,16 +185,136 @@ async def test_a_year_with_no_values_among_others_is_a_failure(
             await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
 
 
-async def test_years_before_the_series_starts_are_no_failure(cache: SourceCache) -> None:
-    """Working: null in 2023 and values from 2024 on: the average is of 2024 to 2026, and the
-    period says so. (The provider's series may start later than it did when this was written.)
-    Source: decision 0011 rule 4: the card names the months it used.
+async def test_a_first_year_with_no_values_is_a_failure_too(cache: SourceCache) -> None:
+    """Working: null in 2023 and values from 2024 on. The period would start later than the
+    series, over fewer years, so nothing is shown.
+    Source: decision 0011 rule 4 and WMO-No. 1203, 4.4.1 (read 22 Dec 2026).
     """
-    provider = OpenMeteo(sea=lambda day: None if day.year == 2023 else 17.0)
+    async with OpenMeteo(sea=lambda day: None if day.year == 2023 else 17.0).client() as client:
+        with pytest.raises(SourceFailed):
+            await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+
+
+@pytest.mark.parametrize(
+    ("missing", "counts"),
+    [
+        (range(1, 21, 2), True),  # 10 days, none next to another
+        (range(1, 23, 2), False),  # 11 days
+        (range(10, 14), True),  # 4 in a row
+        (range(10, 15), False),  # 5 in a row
+        (range(2, 32), False),  # one day left
+    ],
+)
+async def test_a_partly_filled_year_counts_only_when_it_is_whole_enough(
+    cache: SourceCache, missing: range, counts: bool
+) -> None:
+    """Working: May 2024 has no values on the listed days; 2023, 2025 and 2026 are whole. With
+    fewer than 11 days missing and fewer than 5 in a row the year counts and every value is 17;
+    otherwise there is no figure.
+    Source: WMO-No. 1203, 4.4.1 (read 22 Dec 2026).
+    """
+    provider = OpenMeteo(sea=lambda day: None if day.year == 2024 and day.day in missing else 17.0)
+
+    async with provider.client() as client:
+        if not counts:
+            with pytest.raises(SourceFailed):
+                await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+            return
+        card = await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+
+    assert not isinstance(card, NoSeaHere)
+    assert card is not None
+    assert (card.sea_temp_c, card.averages_period) == (17.0, "May 2023 to May 2026")
+
+
+async def test_a_day_without_all_24_hours_is_missing(cache: SourceCache) -> None:
+    """Working: the last hour of 1 to 9 May is missing in each year, and the values on those days
+    are 40. Those days are left out (9 missing in a row is 5 or more), so there is no figure.
+    Source: the module's docstring and WMO-No. 1203, 4.4.1 (read 22 Dec 2026).
+    """
+    provider = OpenMeteo(no_hour=lambda day, hour: day.day <= 9 and hour == 23)
+
+    async with provider.client() as client:
+        with pytest.raises(SourceFailed):
+            await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+
+
+async def test_a_day_without_all_24_hours_is_left_out_of_the_mean(cache: SourceCache) -> None:
+    """Working: 1 May of each year lacks one hour and is 48 degrees; every other day is 16. With
+    that day left out the mean is 16; counted, it would be (30 x 16 + 48) / 31 = 17.03, so 17.
+    Source: the module's docstring (read 22 Dec 2026).
+    """
+    provider = OpenMeteo(
+        sea=lambda day: 48.0 if day.day == 1 else 16.0,
+        no_hour=lambda day, hour: day.day == 1 and hour == 0,
+    )
 
     async with provider.client() as client:
         card = await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
 
     assert not isinstance(card, NoSeaHere)
     assert card is not None
-    assert card.averages_period == "May 2024 to May 2026"
+    assert card.sea_temp_c == 16.0
+
+
+@pytest.mark.parametrize(
+    ("km", "shown"),
+    [(0.0, None), (14.49, None), (15.0, None), (15.000001, 15), (15.5, 16), (21.9, 22)],
+)
+def test_how_far_is_said_only_over_15_km(km: float, shown: int | None) -> None:
+    """Working: 15 km or less says nothing; over it, the whole kilometres, half away from zero:
+    15.000001 is 15, 15.5 is 16, 21.9 is 22.
+    Source: the owner's choice, 22 Dec 2026 (register).
+    """
+    assert far_km(km) == shown
+
+
+@pytest.mark.parametrize(
+    ("place", "grid", "shown"),
+    [
+        # Rome (41.8931, 12.4828): 0.184764 degrees south = 20.545 km; 0.024457 degrees west
+        # x cos 41.8007 = 2.027 km; square root of (20.545 squared + 2.027 squared) = 20.64 km.
+        (ROME, (41.708336, 12.4583435), 21),
+        # Lisbon (38.708, -9.139): 0.000336 degrees = 0.037 km north; 0.069328 degrees west
+        # x cos 38.7082 = 6.016 km.
+        (LISBON, (38.708336, -9.208328), None),
+        # Due north of Lisbon: 0.1348 degrees x 111.195 = 14.99 km, and 0.1350 is 15.01 km.
+        (LISBON, (38.8428, -9.139), None),
+        (LISBON, (38.8430, -9.139), 15),
+    ],
+)
+async def test_the_card_says_how_far_the_sea_reading_is(
+    cache: SourceCache, place: TripPlace, grid: tuple[float, float], shown: int | None
+) -> None:
+    """Working: beside each case; the grid positions for Rome and Lisbon are the ones Open-Meteo
+    returned on 22 Dec 2026, the places' positions are Layover's place list's.
+    Source: the module's docstring (read 22 Dec 2026).
+    """
+    async with OpenMeteo(grid=grid).client() as client:
+        card = await sea_card(place, 5, TODAY, client=client, cache=cache)
+
+    assert not isinstance(card, NoSeaHere)
+    assert card is not None
+    assert card.distance_km == shown
+    assert str(grid[0]) not in card.model_dump_json()
+
+
+async def test_a_stored_card_reads_as_cached(cache: SourceCache) -> None:
+    """Working: the second ask sends nothing and its label says Cached, with the first capture
+    time.
+    Source: decision 0011 rule 2.
+    """
+    provider = OpenMeteo()
+
+    async with provider.client() as client:
+        first = await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+        again = await sea_card(LISBON, 5, TODAY, client=client, cache=cache)
+
+    assert not isinstance(first, NoSeaHere)
+    assert not isinstance(again, NoSeaHere)
+    assert first is not None
+    assert again is not None
+    assert len(provider.requests) == 4
+    assert [(s.status, s.captured_at) for s in again.sources] == [
+        ("cached", first.sources[0].captured_at)
+    ]

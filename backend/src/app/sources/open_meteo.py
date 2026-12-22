@@ -81,8 +81,9 @@ async def series(
     block: str,
     variables: Sequence[str],
     client: httpx.AsyncClient,
-) -> dict[str, list[Any]]:
-    """`block`'s `time` and `variables` lists from one request, decimals as `Decimal`."""
+) -> tuple[dict[str, list[Any]], dict[str, Any]]:
+    """`block`'s `time` and `variables` lists from one request, and the whole answer, decimals as
+    `Decimal`."""
     slots = _SLOTS.setdefault(client, asyncio.Semaphore(MAX_AT_ONCE))
     try:
         async with slots:
@@ -92,15 +93,15 @@ async def series(
     if response.status_code != 200:
         raise SourceFailed(f"open-meteo HTTP {response.status_code}")
     try:
-        found = json.loads(response.text, parse_float=Decimal)[block]
-        lists = {name: found[name] for name in ("time", *variables)}
+        answer = json.loads(response.text, parse_float=Decimal)
+        lists = {name: answer[block][name] for name in ("time", *variables)}
     except (ValueError, KeyError, TypeError):
         raise SourceFailed("open-meteo unreadable answer") from None
     if not all(isinstance(values, list) for values in lists.values()) or (
         len({len(values) for values in lists.values()}) != 1
     ):
         raise SourceFailed("open-meteo lists of different lengths")
-    return lists
+    return lists, answer
 
 
 def number(value: Any) -> Decimal | None:

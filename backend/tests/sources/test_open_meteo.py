@@ -19,6 +19,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -28,13 +29,13 @@ from sqlalchemy.pool import NullPool
 
 from app.contract.widgets.climate_chart import ClimateChart
 from app.explore.cache import NoSeaHere, SourceCache
-from app.explore.models import SourceCall
+from app.explore.models import SourceCacheRow, SourceCall
 from app.facts import FactContext
 from app.facts.kinds import climate as climate_kind
 from app.facts.kinds import sea as sea_kind
 from app.sources import climate, open_meteo, sea
 from app.sources.errors import SourceFailed
-from tests.facts.places import LISBON, month
+from tests.facts.places import LISBON, NOWHERE, month
 from tests.recorded_check import RECORDED_DIR, load_recording
 from tests.sources.open_meteo_fake import OpenMeteo
 
@@ -354,6 +355,76 @@ async def test_an_answer_that_cannot_be_read_fails(cache: SourceCache, body: obj
             await climate.climate_card(LISBON, 5, client=client, cache=cache)
 
 
+async def test_one_failed_request_stores_nothing_and_the_calls_stay_counted(
+    db_session: AsyncSession, cache: SourceCache
+) -> None:
+    """Working: the 12th of May's 30 weather requests is refused. No card is kept, so the next
+    ask sends requests again, and the 210 calls of the first stay counted: 420 after two.
+    Source: the module's docstring, read 22 Dec 2026.
+    """
+    with pytest.raises(SourceFailed):
+        await weather(OpenMeteo(fail_on=12), cache)
+
+    assert (await db_session.scalars(select(SourceCacheRow))).all() == []
+    assert (await db_session.scalars(select(SourceCall.cost))).all() == [210]
+
+    again = OpenMeteo()
+    assert await weather(again, cache) is not None
+    assert len(again.requests) == 30
+    assert (await db_session.scalars(select(SourceCall.cost))).all() == [210, 210]
+
+
+def gappy(day: date) -> tuple[float | None, float | None, float | None]:
+    """No high temperature in any May from 1991 to 1998, so 22 years of 30: too few."""
+    return (None if day.month == 5 and day.year <= 1998 else 20.0), 10.0, 0.0
+
+
+async def test_a_weather_card_with_a_gap_says_so_and_is_asked_again_after_30_days(
+    cache: SourceCache, clock: Clock
+) -> None:
+    """Working: May's high is not known (22 years, under 24), April's and June's are 20. The card
+    is kept 30 days, so no request at 29 days and 30 again at 30.
+    Source: WMO-No. 1203, 4.4.2 (read 22 Dec 2026), and the module's docstring for the 30 days.
+    """
+    provider = OpenMeteo(weather=gappy)
+    counts = []
+    for days in (0, 29, 30):
+        clock.now = NOW + timedelta(days=days)
+        card = await weather(provider, cache)
+        counts.append(len(provider.requests))
+
+    assert card is not None
+    assert (card.state, card.missing) == (
+        "not_known",
+        "Not enough years of weather data for this place",
+    )
+    assert [(m.month, m.high_c, m.low_c) for m in card.months] == [
+        (4, 20.0, 10.0),
+        (5, None, 10.0),
+        (6, 20.0, 10.0),
+    ]
+    assert counts == [30, 30, 60]
+
+
+@pytest.mark.parametrize("kind", [climate_kind, sea_kind], ids=["weather", "sea"])
+async def test_a_place_with_no_position_is_not_known_and_asks_nothing(
+    db_session: AsyncSession, cache: SourceCache, kind: Any
+) -> None:
+    """Working: no position, so there is nothing to ask and no call is counted.
+    Source: the step 3 design, 6b.6.
+    """
+    provider = OpenMeteo()
+
+    async with provider.client() as client:
+        ctx = FactContext(NOWHERE, month(2027, 5), client, cache, TODAY)
+        card = await kind.SOURCE.fetch(ctx)
+
+    assert card is not None
+    assert (card.state, card.missing) == ("not_known", "Layover has no position for this place")
+    assert provider.requests == []
+    assert (await db_session.scalars(select(SourceCall))).all() == []
+
+
 def _replay(name: str) -> Callable[[httpx.Request], httpx.Response]:
     recording = load_recording("open_meteo", name)
 
@@ -384,10 +455,11 @@ async def test_the_recorded_lisbon_sea_is_read() -> None:
     `captured_at`).
     """
     async with httpx.AsyncClient(transport=httpx.MockTransport(_replay("sea_lisbon"))) as http:
-        days = await sea.daily_sea(
+        days, grid, _ = await sea.daily_sea(
             LISBON_POSITION, (date(2026, 5, 1), date(2026, 5, 31)), client=http
         )
 
+    assert (grid.lat, grid.lon) == (38.708336, -9.208328)
     assert [day for day, _ in days] == [
         date(2026, 5, d) for d in range(1, calendar.monthrange(2026, 5)[1] + 1)
     ]

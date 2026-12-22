@@ -32,8 +32,7 @@ export function SeaConditions({
         <p className="font-display flex flex-col text-3xl font-semibold">
           {widget.sea_temp_c}°C
           <span className="text-text-secondary font-sans text-sm font-normal">
-            the sea off {widget.place}
-            {month ? ` in ${month}` : ""}
+            {seaOff(widget, month)}
           </span>
         </p>
       );
@@ -48,6 +47,17 @@ export function SeaConditions({
       {body}
     </WidgetFrame>
   );
+}
+
+// Where the figure is from. The backend sends `distance_km` only when the sea reading is far
+// enough to say so, measured from the town named (`measured_at`) or the place.
+function seaOff(widget: Sea, month: string | null): string {
+  if (widget.distance_km == null) {
+    return `the sea off ${widget.place}${month ? ` in ${month}` : ""}`;
+  }
+  const from = widget.measured_at ?? widget.place;
+  const far = `the nearest sea to ${from}, about ${widget.distance_km} km away`;
+  return month ? `${far}, in ${month}` : far;
 }
 
 const ERROR_MESSAGE = "Layover could not check the sea temperature just now. No figure is shown.";
@@ -87,7 +97,7 @@ function SeaRow({ widget }: { widget: Sea }) {
     return (
       <FactRow
         label="Sea temperature"
-        detail={`the sea off ${widget.place}${month ? ` in ${month}` : ""}`}
+        detail={seaOff(widget, month)}
         figure={`${widget.sea_temp_c}°C`}
         source={source}
         more={more}
