@@ -182,9 +182,10 @@ async def test_a_working_trip_gives_its_place_month_and_facts(
         kind="brief_summary", state="filled", sources=[], brief_state="editing", when="May"
     )
     await save_brief(db_session, trip_id, brief, None)
+    about = {"id": "Q597", "country": "Portugal"}
     loading = {"kind": "daylight", "state": "loading", "sources": [], "place": "Lisbon"}
     daylight: TypeAdapter[Widget] = TypeAdapter(Widget)
-    widget = daylight.validate_python({**loading, "dates_set": False})
+    widget = daylight.validate_python({**loading, "about": about, "dates_set": False})
     await save_fact(db_session, trip_id, "Q597", "daylight", "2027-06", widget)
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert trip["place"] == {**LISBON, "facts_at": None}

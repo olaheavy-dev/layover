@@ -22,6 +22,7 @@ LOADING = {
     "sources": [],
     "place": "Lisbon",
     "dates_set": True,
+    "about": {"id": "Q597", "country": "Portugal"},
 }
 
 
@@ -42,6 +43,18 @@ def test_a_fact_is_one_of_the_fact_cards() -> None:
     brief = {"kind": "brief_summary", "state": "loading", "sources": []}
     with pytest.raises(ValidationError, match="not a fact"):
         _EVENT.validate_python({"type": "fact", "place_id": "Q597", "widget": brief})
+
+
+@pytest.mark.parametrize(
+    "about",
+    [None, {"id": "Q36433", "country": "Portugal"}],
+    ids=["no_place_said", "about_another_place"],
+)
+def test_a_fact_card_is_about_the_events_place(about: dict[str, str] | None) -> None:
+    with pytest.raises(ValidationError, match="about"):
+        _EVENT.validate_python(
+            {"type": "fact", "place_id": "Q597", "widget": {**LOADING, "about": about}}
+        )
 
 
 def test_the_first_event_never_promises_a_sea_card() -> None:

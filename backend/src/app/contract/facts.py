@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.contract.place import PlaceWidget
 from app.contract.widgets import Widget
 
 FactKind = Literal[
@@ -53,6 +54,9 @@ class FactReady(_Event):
     def _is_a_fact_card(self) -> Self:
         if self.widget.kind not in get_args(FactKind):
             raise ValueError(f"{self.widget.kind} is not a fact card")
+        about = self.widget.about if isinstance(self.widget, PlaceWidget) else None
+        if about is None or about.id != self.place_id:
+            raise ValueError("a fact card must say it is about the event's place")
         return self
 
 

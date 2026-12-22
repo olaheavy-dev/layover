@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contract.facts import DATED_KINDS, FactKind
 from app.contract.intent import Departure
-from app.contract.place import TRIP_PLACE_KINDS, TripPlace
+from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.trip import Pin
 from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
@@ -324,8 +324,9 @@ async def pin_widget(
 
     Raises LookupError for an unknown trip, message or widget (the caller must not say which), and
     `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, a card in the
-    `error` state, or a card about a place other than the trip's (a late answer after the place
-    changed), unless it is travel advice, which is about a country. The caller commits."""
+    `error` state, or, once the trip has a place, a card that is not about it (`_is_about`). The
+    check is made on every request, under the trip's lock, so it also holds for a repeated request
+    and for one that meets a change of place. The caller commits."""
     await _lock_trip(session, trip_id)
     stored = await session.scalar(
         select(TripMessage.widgets).where(
@@ -338,8 +339,7 @@ async def pin_widget(
     if widget.kind in UNPINNABLE_KINDS or widget.state == "error":
         raise Unpinnable(widget.kind)
     place = _stored_place(await session.scalar(select(Trip.place).where(Trip.id == trip_id)))
-    about = getattr(widget, "about", None)
-    if place and about and about.id != place.id and widget.kind != "advice_card":
+    if place and not _is_about(widget, place):
         raise Unpinnable(widget.kind)
     await session.execute(
         insert(TripPin)
@@ -357,6 +357,19 @@ async def pin_widget(
         )
     )
     return await _pins(session, trip_id)
+
+
+def _is_about(widget: Widget, place: TripPlace) -> bool:
+    """Whether a card may go to a trip about `place`. Travel advice is about a country, so its
+    country must be the place's; any other card with `about` must be about the place itself. A
+    card of those kinds that does not say its place is not about it. Other kinds have no `about`."""
+    if not isinstance(widget, PlaceWidget):
+        return True
+    if widget.about is None:
+        return False
+    if widget.kind == "advice_card":
+        return widget.about.country == place.country
+    return widget.about.id == place.id
 
 
 async def set_place(session: AsyncSession, trip_id: str, place: TripPlace) -> None:
@@ -403,10 +416,15 @@ async def save_fact(
     """Keep one fact about one place, replacing the one kept before. A dated fact's `params` are
     the month key it was fetched for. `widget` None means the fact does not apply.
 
-    Raises ValueError for a card of another kind, and LookupError for an unknown trip.
+    Raises ValueError for a card of another kind or a card not about `place_id`, and LookupError
+    for an unknown trip.
     """
-    if widget is not None and widget.kind != kind:
-        raise ValueError("the card's kind is not the fact's kind")
+    if widget is not None:
+        if widget.kind != kind:
+            raise ValueError("the card's kind is not the fact's kind")
+        about = widget.about if isinstance(widget, PlaceWidget) else None
+        if about is None or about.id != place_id:
+            raise ValueError("the card is not about the fact's place")
     await _lock_trip(session, trip_id)
     values = {
         "params": params,

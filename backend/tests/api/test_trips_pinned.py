@@ -13,8 +13,9 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
 
+from app.contract.place import TripPlace
 from app.settings import DEFAULT_SAMPLES_DIR
-from app.trips.store import append_message, create_trip
+from app.trips.store import append_message, create_trip, set_place
 
 pytestmark = pytest.mark.anyio
 
@@ -111,6 +112,31 @@ async def test_unpinnable_kinds_answer_409(
     assert response.status_code == 409
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["status"] == 409
+    assert (await db_client.get(f"/v1/trips/{trip_id}")).json()["pinned"] == []
+
+
+async def test_advice_about_another_country_answers_409_and_stores_nothing(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    france = {**_sample("advice_card", "filled"), "about": {"id": "Q142", "country": "France"}}
+    trip_id, seq = await _trip_with(db_session, [france])
+    lisbon = TripPlace.model_validate(
+        {
+            "id": "Q597",
+            "name": "Lisbon",
+            "country": "Portugal",
+            "country_code": "PT",
+            "kind": "town",
+            "position": None,
+            "facts_at": None,
+        }
+    )
+    await set_place(db_session, trip_id, lisbon)
+    response = await db_client.post(
+        f"/v1/trips/{trip_id}/pinned", json={"message_seq": seq, "widget_index": 0}
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "This card can't be added to the trip."
     assert (await db_client.get(f"/v1/trips/{trip_id}")).json()["pinned"] == []
 
 
