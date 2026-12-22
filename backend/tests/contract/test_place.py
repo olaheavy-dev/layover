@@ -1,10 +1,12 @@
 """A trip's place, the offer that sets it, and the streamed `trip_update` event (step 3)."""
 
+import json
 from typing import Any
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from app.chat.sse import encode_event
 from app.contract.chat import ChatEvent, TripUpdate, TripUpdateValue
 from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets import WIDGET_KINDS, Widget
@@ -93,19 +95,31 @@ def test_every_fact_widget_says_which_place_it_is_about(kind: str) -> None:
     PlaceRef(id="Q597", country="Portugal")
 
 
-def test_trip_update_is_camel_case_and_leaves_nulls_out_but_keeps_the_place_as_widgets() -> None:
+def test_trip_update_always_carries_the_whole_state_with_explicit_nulls() -> None:
     event = TripUpdate(
         name="trip_update",
         value=TripUpdateValue(
-            place=TripPlace.model_validate({**LISBON, "country_code": None}), month_key="2027-05"
+            place=TripPlace.model_validate({**LISBON, "country_code": None}),
+            name="Lisbon",
+            month_key=None,
         ),
     )
-    dumped = event.model_dump(mode="json", by_alias=True)
-    assert dumped == {
-        "type": "CUSTOM",
-        "name": "trip_update",
-        "value": {"place": {**LISBON, "country_code": None}, "monthKey": "2027-05"},
+    encoded = encode_event(event)
+    value = json.loads(encoded.removeprefix(b"data: "))["value"]
+    assert value == {
+        "place": {**LISBON, "country_code": None},
+        "name": "Lisbon",
+        "monthKey": None,
     }
-    back = TypeAdapter(ChatEvent).validate_python(dumped)
+    assert b'"monthKey":null' in encoded
+    back = TypeAdapter(ChatEvent).validate_python(json.loads(encoded.removeprefix(b"data: ")))
     assert isinstance(back, TripUpdate)
-    assert back.value.name is None
+    assert back.value.month_key is None
+
+
+@pytest.mark.parametrize("missing", ["place", "name", "monthKey"])
+def test_trip_update_needs_all_three_fields(missing: str) -> None:
+    value = {"place": None, "name": None, "monthKey": None}
+    del value[missing]
+    with pytest.raises(ValidationError):
+        TripUpdateValue.model_validate(value)

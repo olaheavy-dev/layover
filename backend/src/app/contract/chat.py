@@ -195,13 +195,19 @@ class ReplySaved(_Wire):
     value: ReplySavedValue
 
 
-class TripUpdateValue(_Wire):
-    """What changed about the trip. A field that did not change is left out. The place keeps
-    snake_case, as widgets do."""
+class TripUpdateValue(BaseModel):
+    """The trip's current state after a change: its place, name and travel month, all three
+    always present, with null for one that is not set (so a cleared month is said, not left
+    out). Not a `_Wire` model, which leaves nulls out. The place keeps snake_case, as widgets
+    do."""
 
-    place: TripPlace | None = None
-    name: str | None = None
-    month_key: str | None = None  # `app.brief.travel_time.month_key`
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, alias_generator=to_camel, populate_by_name=True
+    )
+
+    place: TripPlace | None
+    name: str | None
+    month_key: str | None  # `app.brief.travel_time.month_key`
 
 
 class TripUpdate(_Wire):

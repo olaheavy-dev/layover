@@ -4152,20 +4152,46 @@
     },
     "TripUpdateValue": {
       "additionalProperties": false,
-      "description": "What changed about the trip. A field that did not change is left out. The place keeps\nsnake_case, as widgets do.",
+      "description": "The trip's current state after a change: its place, name and travel month, all three\nalways present, with null for one that is not set (so a cleared month is said, not left\nout). Not a `_Wire` model, which leaves nulls out. The place keeps snake_case, as widgets\ndo.",
       "properties": {
         "monthKey": {
-          "title": "Monthkey",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Monthkey"
         },
         "name": {
-          "title": "Name",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
         },
         "place": {
-          "$ref": "#/$defs/TripPlace"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripPlace"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
+      "required": [
+        "place",
+        "name",
+        "monthKey"
+      ],
       "title": "TripUpdateValue",
       "type": "object"
     },
