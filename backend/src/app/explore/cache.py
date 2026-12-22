@@ -10,20 +10,27 @@ server too). Private.coffee's terms give "free and unlimited access" with no rat
 (docs/references/data-sources.md, checked 14 Dec 2026), so the cap is Layover's own courtesy
 limit and is far inside any figure the host states: over it, `through` returns None and the
 caller shows the section as Unavailable, never as an empty list.
+
+Open-Meteo (#432) shares the cache with its own rules: a `ttl` of its own (None: kept for ever)
+and `limits`, a count of calls over the last minute, hour and day (`source_calls`). All of one
+card's calls are counted before any is sent, so a card is fetched whole or not at all.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from enum import Enum
+from typing import Any, Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.explore.models import SourceCacheRow, SourceCallDay
+from app.explore.models import SourceCacheRow, SourceCall, SourceCallDay
 
 TTL = timedelta(hours=24)
 DAILY_CAP = 200  # uncached Overpass calls a day (UTC), dining and sights together
@@ -32,6 +39,27 @@ DAILY_CAP = 200  # uncached Overpass calls a day (UTC), dining and sights togeth
 # The fetches in flight in this process, by (source, cache key), shared by every request's own
 # SourceCache. Entries are removed when the fetch ends, so nothing builds up.
 _IN_FLIGHT: dict[tuple[str, str], asyncio.Future[Any]] = {}
+
+
+@dataclass(frozen=True)
+class Limits:
+    """The most calls Layover spends on one source in the last minute, hour and day."""
+
+    per_minute: int
+    per_hour: int
+    per_day: int
+
+
+class NoSeaHere(BaseModel):
+    """The answer for a place with no sea: stored like any answer, so an inland place asks once."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    nothing: Literal["no_sea_here"] = "no_sea_here"
+
+
+class _Default(Enum):
+    TTL = "the cache's own time to live"
 
 
 def in_flight() -> int:
@@ -76,10 +104,10 @@ class SourceCache:
         self._cap = daily_cap
         self._ttl = ttl
 
-    async def _stored(self, source: str, key: str) -> dict[str, Any] | None:
+    async def _stored(self, source: str, key: str, ttl: timedelta | None) -> dict[str, Any] | None:
         async with self._sessions() as session:
             row = await session.get(SourceCacheRow, (source, key))
-            if row is None or self._clock() - row.fetched_at >= self._ttl:
+            if row is None or (ttl is not None and self._clock() - row.fetched_at >= ttl):
                 return None
             return dict(row.payload)
 
@@ -96,6 +124,33 @@ class SourceCache:
             counted = (await session.execute(statement)).scalar_one_or_none()
             await session.commit()
         return counted is not None
+
+    async def _spend(self, source: str, cost: int, limits: Limits) -> bool:
+        """Count `cost` calls now, or False when they would pass a limit. The lock makes the
+        count and the insert one step for every process; it ends with the transaction."""
+        windows = (
+            (timedelta(minutes=1), limits.per_minute),
+            (timedelta(hours=1), limits.per_hour),
+            (timedelta(days=1), limits.per_day),
+        )
+        lock = func.pg_advisory_xact_lock(func.hashtext(f"source_calls:{source}"))
+        async with self._sessions() as session:
+            await session.execute(select(lock))
+            now = self._clock()
+            ours = SourceCall.source == source
+            # Nothing older than the longest window is ever read again.
+            await session.execute(
+                delete(SourceCall).where(ours, SourceCall.at <= now - timedelta(days=1))
+            )
+            for window, limit in windows:
+                total = select(func.coalesce(func.sum(SourceCall.cost), 0))
+                used = await session.scalar(total.where(ours, SourceCall.at > now - window))
+                if (used or 0) + cost > limit:
+                    await session.commit()
+                    return False
+            session.add(SourceCall(source=source, at=now, cost=cost))
+            await session.commit()
+        return True
 
     async def _keep(self, source: str, key: str, result: BaseModel) -> None:
         values = {
@@ -123,14 +178,20 @@ class SourceCache:
         model: type[T],
         fetch: Callable[[], Awaitable[T]],
         *,
-        capped: bool,
+        capped: bool = False,
+        cost: int = 1,
+        ttl: timedelta | _Default | None = _Default.TTL,
+        limits: Limits | None = None,
     ) -> T | None:
         """The stored answer when fresh (labelled Cached), else a fresh fetch (kept when whole).
 
-        `capped` counts the fetch against the day's cap; at the cap it returns None without
-        calling `fetch`. No database session is held while `fetch` waits on the outside server.
+        `capped` counts the fetch against the day's cap, and `limits` counts `cost` calls against
+        the source's limits; over either it returns None without calling `fetch`. A stored answer
+        is good for `ttl` (None: for ever). No database session is held while `fetch` waits on
+        the outside server.
         """
-        hit = await self._fresh(source, key, model)
+        keep_for = self._ttl if isinstance(ttl, _Default) else ttl
+        hit = await self._fresh(source, key, model, keep_for)
         if hit is not None:
             return hit
         slot = (source, key)
@@ -146,10 +207,12 @@ class SourceCache:
         _IN_FLIGHT[slot] = pending
         try:
             # A request that finished between our first look and now has stored its answer.
-            hit = await self._fresh(source, key, model)
+            hit = await self._fresh(source, key, model, keep_for)
             if hit is not None:
                 answer: T | None = hit
-            elif capped and not await self._reserve(source):
+            elif (capped and not await self._reserve(source)) or (
+                limits is not None and not await self._spend(source, cost, limits)
+            ):
                 answer = None
             else:
                 answer = await fetch()
@@ -174,9 +237,11 @@ class SourceCache:
         finally:
             del _IN_FLIGHT[slot]
 
-    async def _fresh[T: BaseModel](self, source: str, key: str, model: type[T]) -> T | None:
+    async def _fresh[T: BaseModel](
+        self, source: str, key: str, model: type[T], ttl: timedelta | None
+    ) -> T | None:
         """The stored answer when fresh and still valid (labelled Cached), else None."""
-        stored = await self._stored(source, key)
+        stored = await self._stored(source, key, ttl)
         if stored is None:
             return None
         try:
