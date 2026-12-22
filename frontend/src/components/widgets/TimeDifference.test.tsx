@@ -123,3 +123,14 @@ describe("TimeDifference look (3b)", () => {
     expect(hero).toHaveClass("font-display", "text-2xl");
   });
 });
+
+describe("TimeDifference for an island", () => {
+  it("says which town the time is at", async () => {
+    const widget = {
+      ...(await sampleOf("time_difference", "same_time")),
+      measured_at: "Santa Cruz de Tenerife",
+    };
+    render(<TimeDifference widget={widget} />);
+    expect(screen.getByText("Time at Santa Cruz de Tenerife")).toBeInTheDocument();
+  });
+});

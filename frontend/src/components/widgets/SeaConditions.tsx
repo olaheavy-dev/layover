@@ -32,9 +32,13 @@ export function SeaConditions({
         <p className="font-display flex flex-col text-3xl font-semibold">
           {widget.sea_temp_c}°C
           <span className="text-text-secondary font-sans text-sm font-normal">
-            the sea off {widget.place}
-            {month ? ` in ${month}` : ""}
+            {seaOff(widget, month)}
           </span>
+          {widget.averages_period ? (
+            <span className="text-text-secondary font-sans text-xs font-normal">
+              Averages for {widget.averages_period}
+            </span>
+          ) : null}
         </p>
       );
   }
@@ -48,6 +52,11 @@ export function SeaConditions({
       {body}
     </WidgetFrame>
   );
+}
+
+// The town an island's figure is for, when it is not the place itself (spec 6a.7).
+function seaOff(widget: Sea, month: string | null): string {
+  return `the sea off ${widget.measured_at ?? widget.place}${month ? ` in ${month}` : ""}`;
 }
 
 const ERROR_MESSAGE = "Layover could not check the sea temperature just now. No figure is shown.";
@@ -65,7 +74,10 @@ function SeaRow({ widget }: { widget: Sea }) {
         figure={null}
         source={null}
         placeholder={{
-          detail: ["the sea off Lisbon in May"],
+          detail: [
+            "the sea off Lisbon in May",
+            { small: "Averages for December 2022 to October 2026" },
+          ],
           figure: "17°C",
           sources: [["Live", "Open-Meteo Marine"]],
         }}
@@ -87,7 +99,14 @@ function SeaRow({ widget }: { widget: Sea }) {
     return (
       <FactRow
         label="Sea temperature"
-        detail={`the sea off ${widget.place}${month ? ` in ${month}` : ""}`}
+        detail={
+          <span className="flex flex-col gap-0.5">
+            <span>{seaOff(widget, month)}</span>
+            {widget.averages_period ? (
+              <span className="text-xs">Averages for {widget.averages_period}</span>
+            ) : null}
+          </span>
+        }
         figure={`${widget.sea_temp_c}°C`}
         source={source}
         more={more}

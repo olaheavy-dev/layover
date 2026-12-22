@@ -4,15 +4,26 @@ import { monthName, shortWeekdayDate } from "./format";
 import { NotKnown } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
+import { LoadingBody, TextBar } from "./WidgetParts";
 
 type PublicHolidaysWidget = components["schemas"]["PublicHolidays"];
+
+// "May 2027", or both ends when the dates touch a later month: "May to June 2027",
+// "December 2026 to January 2027".
+function periodOf(widget: PublicHolidaysWidget, month: string | null): string | null {
+  if (!month || widget.year == null) return null;
+  const last = widget.end_month != null ? monthName(widget.end_month) : null;
+  if (!last || widget.end_year == null) return `${month} ${widget.year}`;
+  const first = widget.end_year === widget.year ? month : `${month} ${widget.year}`;
+  return `${first} to ${last} ${widget.end_year}`;
+}
 
 // The national holidays that fall in the trip month, with the weekday worked out from the date.
 // The contract is national only, so the note about local holidays is always there.
 export function PublicHolidays({ widget }: { widget: PublicHolidaysWidget }) {
   const where = widget.country ?? widget.place;
   const month = widget.month != null ? monthName(widget.month) : null;
-  const period = month && widget.year != null ? `${month} ${widget.year}` : null;
+  const period = periodOf(widget, month);
   const days = widget.holidays ?? [];
   const national = `Layover looked at the national list${widget.country ? ` for ${widget.country}` : ""}. Local holidays in one town or region may be missing from it.`;
   const head = (
@@ -80,6 +91,23 @@ export function PublicHolidays({ widget }: { widget: PublicHolidaysWidget }) {
       title="Public holidays"
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
+      loadingBody={
+        <LoadingBody announce="Loading Public holidays">
+          <p className="text-sm">
+            <TextBar>Lisbon, May 2027</TextBar>
+          </p>
+          <p className="text-sm">
+            <TextBar>Mon 17 May Sample holiday</TextBar>
+          </p>
+          <p className="text-sm">
+            <TextBar>
+              Layover looked at the national list for Portugal. Local holidays in one town or region
+              may be missing from it.
+            </TextBar>
+          </p>
+        </LoadingBody>
+      }
+      loadingFooter={{ sources: [["Cached", "Python holidays library"]] }}
     >
       {body}
     </WidgetFrame>

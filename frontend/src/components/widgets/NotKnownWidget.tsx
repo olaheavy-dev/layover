@@ -2,7 +2,7 @@ import type { components } from "@/lib/api/schema";
 
 import { NOT_KNOWN_TEXT } from "./NotKnown";
 import { WidgetFrame } from "./WidgetFrame";
-import { NOTICE_PILL } from "./WidgetParts";
+import { ActionLink, NOTICE_PILL } from "./WidgetParts";
 
 type NotKnownContract = components["schemas"]["NotKnown"];
 
@@ -31,6 +31,9 @@ export function NotKnownWidget({ widget }: { widget: NotKnownContract }) {
           ))}
         </dl>
       )}
+      <ActionLink href={widget.link} paragraph>
+        Read the official travel advice
+      </ActionLink>
     </WidgetFrame>
   );
 }

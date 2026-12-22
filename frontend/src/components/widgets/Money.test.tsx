@@ -259,3 +259,28 @@ describe("Money as a fact row", () => {
     expect(document.querySelector("[data-widget]")).not.toBeNull();
   });
 });
+
+// Step 3: an average rate says it is not official; an ECB rate names the bank (spec 6b).
+describe("Money rate kinds", () => {
+  const LINE = "Average of several providers, not an official rate";
+
+  it("says an average is not an official rate, on the card and the row", async () => {
+    const widget = {
+      ...(await sampleOf("money", "filled")),
+      rate_kind: "average" as const,
+      rate_publisher: null,
+    };
+    const { unmount } = render(<Money widget={widget} />);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    expect(screen.getByText(/^Rate for /)).toBeInTheDocument();
+    unmount();
+    renderRow(<Money widget={widget} variant="row" />);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+  });
+
+  it("says nothing of the kind for an official rate", async () => {
+    render(<Money widget={await sampleOf("money", "filled")} />);
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
+    expect(screen.getByText(/^European Central Bank rate for /)).toBeInTheDocument();
+  });
+});

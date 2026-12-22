@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
+import { PinsProvider } from "@/components/chat/pins";
+
 import { BriefSummary } from "./BriefSummary";
 import { sampleOf, sampleStates, TEST_NOW } from "./testing";
 
@@ -151,5 +153,28 @@ describe("BriefSummary kicker (3b)", () => {
     expect(chip).toHaveClass("border-border-control", "min-h-11", "px-4");
     expect(chip.className).not.toMatch(/\bmin-h-9\b|\bpx-3\b|hover:bg-bg-secondary/);
     expect(chip.className).toContain("hover:bg-(--tint-surface-chip)");
+  });
+});
+
+// Step 3: once the trip has a place, the brief no longer says nothing is searched (spec 6f).
+describe("BriefSummary on a trip with a place", () => {
+  const lisbon = {
+    id: "Q597",
+    name: "Lisbon",
+    country: "Portugal",
+    country_code: "PT",
+    kind: "town" as const,
+    position: null,
+    facts_at: null,
+  };
+
+  it("keeps the advice to tap a part and drops the promise about searching", async () => {
+    render(
+      <PinsProvider tripId="AbCdEfGhIjKlMnOpQrStUv" initial={[]} place={lisbon}>
+        <BriefSummary widget={await sampleOf("brief_summary", "waiting")} />
+      </PinsProvider>,
+    );
+    expect(screen.getByText("Tap a part to change it.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is searched/)).not.toBeInTheDocument();
   });
 });

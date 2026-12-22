@@ -107,3 +107,29 @@ describe("SeaConditions as a fact row", () => {
     expect(document.querySelector("[data-widget]")).not.toBeNull();
   });
 });
+
+// Step 3: the card carries the period its average covers (spec 6b). Source: the sample's own
+// averages_period, "December 2022 to October 2026".
+describe("SeaConditions, step 3", () => {
+  it("names the period of the average, on the card and the row", async () => {
+    const widget = await sampleOf("sea_conditions", "filled");
+    const { unmount } = render(<SeaConditions widget={widget} />);
+    expect(screen.getByText("Averages for December 2022 to October 2026")).toBeInTheDocument();
+    unmount();
+    renderRow(<SeaConditions widget={widget} variant="row" />);
+    expect(screen.getByText("Averages for December 2022 to October 2026")).toBeInTheDocument();
+  });
+
+  it("names the town an island's figure is for", async () => {
+    const widget = {
+      ...(await sampleOf("sea_conditions", "filled")),
+      place: "Tenerife",
+      measured_at: "Santa Cruz de Tenerife",
+    };
+    const { unmount } = render(<SeaConditions widget={widget} />);
+    expect(screen.getByText("the sea off Santa Cruz de Tenerife in May")).toBeInTheDocument();
+    unmount();
+    renderRow(<SeaConditions widget={widget} variant="row" />);
+    expect(screen.getByText("the sea off Santa Cruz de Tenerife in May")).toBeInTheDocument();
+  });
+});

@@ -126,3 +126,47 @@ describe("Choices look (3b)", () => {
     for (const button of screen.getAllByRole("button")) expect(button).not.toHaveClass("shadow-sm");
   });
 });
+
+// Step 3: a choice of places. Nothing is about to be searched, so that line goes, and the list
+// comes from Wikidata (spec 6a.2).
+describe("Choices between places", () => {
+  const barcelona = (id: string, label: string) => ({
+    label,
+    value: id,
+    place: {
+      id,
+      name: "Barcelona",
+      country: label,
+      kind: "town" as const,
+      country_code: null,
+      position: null,
+      facts_at: null,
+    },
+  });
+  const widget = {
+    kind: "choices" as const,
+    state: "filled" as const,
+    question: "Which Barcelona should this trip be about?",
+    sets_place: true,
+    options: [
+      barcelona("Q1492", "Barcelona, Spain"),
+      barcelona("Q189812", "Barcelona, Venezuela"),
+      { label: "Not yet", value: "not_yet" },
+    ],
+    sources: [],
+  };
+
+  it("drops the line about searching", () => {
+    render(<Choices widget={widget} />);
+    expect(screen.getByText("Or type your own answer.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is searched/)).not.toBeInTheDocument();
+  });
+
+  it("names Wikidata while loading, and promises nothing about searching", () => {
+    const { container } = render(
+      <Choices widget={{ ...widget, state: "loading", question: null, options: null }} />,
+    );
+    expect(container.querySelector("footer")).toHaveTextContent("Wikidata");
+    expect(screen.queryByText(/Nothing is searched/)).not.toBeInTheDocument();
+  });
+});

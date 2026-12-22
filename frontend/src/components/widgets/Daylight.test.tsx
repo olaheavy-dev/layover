@@ -138,3 +138,48 @@ describe("Daylight as a fact row", () => {
     expect(screen.getByRole("link", { name: /Times from sunrise-sunset.org/ })).toBeVisible();
   });
 });
+
+// Step 3: far north and south the sun does not rise or set on some days (spec 6b). The contract
+// sends no times then.
+describe("Daylight when the sun stays up or down", () => {
+  const polar = async (sun: "always_up" | "always_down") => ({
+    ...(await sampleOf("daylight", "filled")),
+    place: "Troms\u00f8",
+    sun,
+    sunrise: null,
+    sunset: null,
+    day_length_minutes: null,
+  });
+
+  it.each([
+    ["always_up", "The sun does not set on this day.", "No sunset"],
+    ["always_down", "The sun does not rise on this day.", "No sunrise"],
+  ] as const)(
+    "%s: says so, with no times, no error and no Not known",
+    async (sun, line, figure) => {
+      const widget = await polar(sun);
+      const { unmount } = render(<Daylight widget={widget} />);
+      expect(screen.getByText(line)).toBeInTheDocument();
+      expect(screen.queryByText("Sunrise")).not.toBeInTheDocument();
+      expect(screen.queryByText("Not known")).not.toBeInTheDocument();
+      expect(screen.queryByText("Unavailable")).not.toBeInTheDocument();
+      unmount();
+      renderRow(<Daylight widget={widget} variant="row" />);
+      expect(screen.getByText(line)).toBeInTheDocument();
+      expect(screen.getByText(figure)).toBeInTheDocument();
+      expect(screen.queryByText("Not known")).not.toBeInTheDocument();
+    },
+  );
+
+  it("says which town an island's times are at", async () => {
+    const widget = {
+      ...(await sampleOf("daylight", "filled")),
+      measured_at: "Santa Cruz de Tenerife",
+    };
+    const { unmount } = render(<Daylight widget={widget} />);
+    expect(screen.getByText("Daylight at Santa Cruz de Tenerife")).toBeInTheDocument();
+    unmount();
+    renderRow(<Daylight widget={widget} variant="row" />);
+    expect(screen.getByText("Daylight at Santa Cruz de Tenerife")).toBeInTheDocument();
+  });
+});

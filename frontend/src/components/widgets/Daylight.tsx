@@ -9,6 +9,16 @@ import { ActionLink, httpUrl } from "./WidgetParts";
 
 type Light = components["schemas"]["Daylight"];
 
+// Far north and south the sun does not rise or set on some days: the card says so, with no times
+// (spec 6b). `figure` is the row's short form.
+const NO_TIMES = {
+  always_up: { line: "The sun does not set on this day.", figure: "No sunset" },
+  always_down: { line: "The sun does not rise on this day.", figure: "No sunrise" },
+} as const;
+
+const noTimesOf = (widget: Light) =>
+  widget.sun && widget.sun !== "rises" ? NO_TIMES[widget.sun] : null;
+
 function Row({ term, value }: { term: string; value: string | null }) {
   return (
     <div className="border-border-primary flex items-baseline justify-between gap-4 border-b pb-2 last:border-b-0">
@@ -37,6 +47,7 @@ export function Daylight({
       <ErrorNote message="Layover could not check sunrise and sunset just now. No times are shown." />
     );
   } else if (widget.state === "filled") {
+    const noTimes = noTimesOf(widget);
     body = (
       <div className="flex flex-col gap-3">
         {day ? (
@@ -45,16 +56,23 @@ export function Daylight({
             {widget.dates_set ? "" : ", the middle of the month: your dates are not set yet"}
           </p>
         ) : null}
-        <dl className="flex flex-col gap-2">
-          <Row term="Sunrise" value={widget.sunrise ? clockTime(widget.sunrise) : null} />
-          <Row term="Sunset" value={widget.sunset ? clockTime(widget.sunset) : null} />
-          <Row
-            term="Day length"
-            value={
-              widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null
-            }
-          />
-        </dl>
+        {widget.measured_at ? (
+          <p className="text-text-secondary text-sm">Daylight at {widget.measured_at}</p>
+        ) : null}
+        {noTimes ? (
+          <p>{noTimes.line}</p>
+        ) : (
+          <dl className="flex flex-col gap-2">
+            <Row term="Sunrise" value={widget.sunrise ? clockTime(widget.sunrise) : null} />
+            <Row term="Sunset" value={widget.sunset ? clockTime(widget.sunset) : null} />
+            <Row
+              term="Day length"
+              value={
+                widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null
+              }
+            />
+          </dl>
+        )}
         {credit ? (
           httpUrl(creditUrl) ? (
             <ActionLink href={creditUrl} paragraph>
@@ -99,7 +117,7 @@ function DaylightRow({ widget }: { widget: Light }) {
             { small: "15 May, the middle of the month: your dates are not set yet" },
           ],
           figure: "14 h 20 min",
-          sources: [["Live", "sunrise-sunset.org", "link"]],
+          sources: [["Cached", "astral"]],
         }}
       />
     );
@@ -134,15 +152,21 @@ function DaylightRow({ widget }: { widget: Light }) {
   const sunrise = widget.sunrise ? clockTime(widget.sunrise) : null;
   const sunset = widget.sunset ? clockTime(widget.sunset) : null;
   const length = widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null;
+  const noTimes = noTimesOf(widget);
   return (
     <FactRow
       label="Daylight"
       detail={
         <span className="flex flex-col gap-0.5">
-          <span className="flex flex-wrap gap-x-3">
-            {sunrise ? <span>Sunrise {sunrise}</span> : <NotKnownValue label="Sunrise" />}
-            {sunset ? <span>Sunset {sunset}</span> : <NotKnownValue label="Sunset" />}
-          </span>
+          {widget.measured_at ? <span>Daylight at {widget.measured_at}</span> : null}
+          {noTimes ? (
+            <span>{noTimes.line}</span>
+          ) : (
+            <span className="flex flex-wrap gap-x-3">
+              {sunrise ? <span>Sunrise {sunrise}</span> : <NotKnownValue label="Sunrise" />}
+              {sunset ? <span>Sunset {sunset}</span> : <NotKnownValue label="Sunset" />}
+            </span>
+          )}
           {day ? (
             <span className="text-xs">
               {day}
@@ -151,7 +175,9 @@ function DaylightRow({ widget }: { widget: Light }) {
           ) : null}
         </span>
       }
-      figure={length}
+      figure={
+        noTimes ? <span className="font-sans text-sm font-medium">{noTimes.figure}</span> : length
+      }
       source={source}
       more={more}
     />

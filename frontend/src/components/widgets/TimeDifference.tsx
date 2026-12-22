@@ -4,6 +4,7 @@ import { dayMonth, durationWords, utcOffset } from "./format";
 import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
+import { LoadingBody, TextBar } from "./WidgetParts";
 
 type TimeDifferenceWidget = components["schemas"]["TimeDifference"];
 
@@ -38,6 +39,9 @@ export function TimeDifference({ widget }: { widget: TimeDifferenceWidget }) {
     body = (
       <div className="flex flex-col gap-2">
         <p className="font-display text-2xl font-semibold tabular-nums">{headline}</p>
+        {widget.measured_at ? (
+          <p className="text-text-secondary text-sm">Time at {widget.measured_at}</p>
+        ) : null}
         {line ? <p className="text-text-secondary text-sm">{line}</p> : null}
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
           <div className="flex gap-1.5">
@@ -59,6 +63,20 @@ export function TimeDifference({ widget }: { widget: TimeDifferenceWidget }) {
       title={`Time in ${widget.place}`}
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
+      loadingBody={
+        <LoadingBody announce={`Loading Time in ${widget.place}`} className="flex flex-col gap-2">
+          <p className="text-2xl">
+            <TextBar>1 hour ahead</TextBar>
+          </p>
+          <p className="text-sm">
+            <TextBar>Lisbon is ahead of the UK on 15 May, the middle of the month</TextBar>
+          </p>
+          <p className="text-sm">
+            <TextBar>UK UTC+1 Lisbon UTC+2</TextBar>
+          </p>
+        </LoadingBody>
+      }
+      loadingFooter={{ sources: [["Cached", "IANA time zone database"]] }}
     >
       {body}
     </WidgetFrame>

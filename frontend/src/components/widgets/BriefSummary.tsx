@@ -4,6 +4,7 @@ import { CircleCheck, Pencil } from "lucide-react";
 import { useId } from "react";
 
 import { useChatActions } from "@/components/chat/actions";
+import { usePins } from "@/components/chat/pins";
 import type { components } from "@/lib/api/schema";
 
 import { chipsOf } from "./briefChips";
@@ -27,6 +28,8 @@ const EYEBROW: Record<string, string> = {
 // preview, until the brief can be edited in place).
 export function BriefSummary({ widget }: { widget: Brief }) {
   const actions = useChatActions();
+  // Once the trip has a place, its facts are already looked up (spec 6f).
+  const hasPlace = Boolean(usePins()?.place);
   const budgetId = useId();
   const briefState = widget.brief_state;
   const locked = actions?.locked === true;
@@ -143,7 +146,9 @@ export function BriefSummary({ widget }: { widget: Brief }) {
             </Chips>
             {briefState === "waiting" ? (
               <p className="text-text-secondary text-sm">
-                Nothing is searched until you confirm. Tap a part to change it.
+                {hasPlace
+                  ? "Tap a part to change it."
+                  : "Nothing is searched until you confirm. Tap a part to change it."}
               </p>
             ) : null}
             <Actions>

@@ -8,6 +8,9 @@ import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
 
 // The approved edge-states board's line (docs/design/boards/screens/edge-gbp.html).
+// Frankfurter's other rates are a blend, which must not read as an official one (spec 6b).
+const AVERAGE_LINE = "Average of several providers, not an official rate";
+
 const POUNDS_LINE = "This place uses pounds sterling, so there is no exchange rate to show.";
 
 type MoneyWidget = components["schemas"]["Money"];
@@ -88,6 +91,9 @@ export function Money({
           <p className="text-text-secondary text-sm">
             {widget.rate_publisher ? `${widget.rate_publisher} rate` : "Rate"} for {date}
           </p>
+        ) : null}
+        {widget.rate_kind === "average" ? (
+          <p className="text-text-secondary text-sm">{AVERAGE_LINE}</p>
         ) : null}
         {currencyLine}
       </div>
@@ -192,6 +198,7 @@ function MoneyRow({ widget }: { widget: MoneyWidget }) {
                 {widget.rate_publisher ? `${widget.rate_publisher} rate` : "Rate"} for {date}
               </span>
             ) : null}
+            {widget.rate_kind === "average" ? <span>{AVERAGE_LINE}</span> : null}
             {currencyLine}
           </span>
         }

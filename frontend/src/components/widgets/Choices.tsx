@@ -12,13 +12,13 @@ import { WidgetFrame } from "./WidgetFrame";
 
 type ChoicesContract = components["schemas"]["Choices"];
 
-const OPTION =
+export const OPTION =
   "bg-bg-primary text-text-primary enabled:hover:bg-bg-tertiary enabled:hover:border-accent-primary aria-pressed:border-accent-primary aria-pressed:bg-bg-tertiary flex min-h-11 w-full items-center justify-between gap-2 rounded-choice border px-3.5 text-start text-sm focus-visible:outline-2 aria-pressed:border-2 disabled:cursor-default disabled:not-aria-pressed:opacity-60 motion-ok:transition-colors motion-ok:duration-200";
 // A group option ("Any London airport", a `city_group` departure) has a stronger border and a lift.
 // It is marked by its kind, never by its place in the list: a list of single airports has no group,
 // and none of them is singled out.
 const GROUP = "border-text-secondary dark:border-text-primary shadow-sm";
-const PLAIN = "border-border-control";
+export const PLAIN = "border-border-control";
 
 // "Which one?": every option comes from cited data (an airport, or a group from a cited source),
 // never one typed by hand. In the chat, a pick is sent as the traveller's message (its label), and
@@ -36,6 +36,8 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
       ? widget.chosen === option.value
       : answered === true && actions?.answer === option.label;
   const picked = widget.chosen != null || answered === true;
+  // A question about places: nothing is about to be searched, and the list is from Wikidata.
+  const places = widget.sets_place === true || options.some((option) => option.place);
   const disabled = picked || actions?.locked === true;
   return (
     <WidgetFrame
@@ -43,22 +45,28 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
       state={widget.state}
       sources={widget.sources}
       skipSourceCheck
-      loadingFooter={{ sources: [["Cached", "OurAirports"]] }}
+      loadingFooter={{ sources: [["Cached", places ? "Wikidata" : "OurAirports"]] }}
       missing={widget.missing}
       loadingBody={
         // A typical question: the question, six options, and the two lines under them (#393).
         <LoadingBody announce="Layover is looking up the choices" className="flex flex-col gap-3">
           <p className="text-sm font-medium">
-            <TextBar>Which London airport would you fly from?</TextBar>
+            <TextBar>
+              {places
+                ? "Which Barcelona should this trip be about?"
+                : "Which London airport would you fly from?"}
+            </TextBar>
           </p>
           <div className="flex flex-col gap-2">
             {[0, 1, 2, 3, 4, 5].map((n) => (
               <Skeleton key={n} shape="row" className="w-full" />
             ))}
           </div>
-          <p className="text-sm">
-            <TextBar>Nothing is searched until you pick one.</TextBar>
-          </p>
+          {places ? null : (
+            <p className="text-sm">
+              <TextBar>Nothing is searched until you pick one.</TextBar>
+            </p>
+          )}
           <p className="text-sm">
             <TextBar>Or type your own answer.</TextBar>
           </p>
@@ -86,7 +94,9 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
         </div>
         {picked ? null : (
           <>
-            <p className="text-text-secondary text-sm">Nothing is searched until you pick one.</p>
+            {places ? null : (
+              <p className="text-text-secondary text-sm">Nothing is searched until you pick one.</p>
+            )}
             <p className="text-text-secondary text-sm">Or type your own answer.</p>
           </>
         )}

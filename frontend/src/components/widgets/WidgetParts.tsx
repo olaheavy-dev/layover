@@ -29,7 +29,7 @@ export function ActionButton({
   variant: keyof typeof VARIANTS;
   label?: string;
   icon?: ReactNode;
-  onClick?: () => void;
+  onClick?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   // Working: the button looks dimmed and ignores presses but stays a button the keyboard is on
   // (`aria-disabled`, not `disabled`), so focus is not lost while it works.

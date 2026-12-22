@@ -18,9 +18,11 @@ export function Passages({ widget }: { widget: Quoted }) {
         {(widget.passages ?? []).map((passage) => (
           <li key={passage.id} className="flex flex-col gap-1.5">
             <h4 className="font-medium">{passage.heading}</h4>
-            <blockquote className="text-sm">{passage.text}</blockquote>
+            <blockquote className="border-border-primary border-l-2 pl-3 text-sm">
+              {passage.text}
+            </blockquote>
             <p className="text-text-secondary text-sm">
-              {longDate(passage.updated_on)}
+              Updated {longDate(passage.updated_on)}
               {" · "}
               <ActionLink href={passage.licence_url}>{passage.licence}</ActionLink>
             </p>

@@ -27,3 +27,10 @@ describe("Passages", () => {
     expect(screen.getByText(/Nothing is quoted/)).toBeInTheDocument();
   });
 });
+
+describe("Passages, the date", () => {
+  it("says the date is when the page was updated", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    expect(screen.getByText(/Updated 18 November 2026/)).toBeInTheDocument();
+  });
+});
