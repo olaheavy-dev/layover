@@ -124,22 +124,37 @@ def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | Non
     return None if isinstance(found, NoPlace) else PlaceAnswer("town", town=found)
 
 
+def _after_from(name: str, text: str) -> bool:
+    """Whether a UK airport's place is written straight after "from"."""
+    return f" from {fold(name)} " in f" {fold(text)} " and not isinstance(
+        find_departure(name), NoMatch | NotUK
+    )
+
+
 def destinations(asks: Sequence[PlaceAsk], text: str) -> list[PlaceAsk]:
     """A question's places, without a UK airport's place written after "from"."""
-    words = f" {fold(text)} "
-    return [
-        ask
-        for ask in asks
-        if f" from {fold(ask.name)} " not in words
-        or isinstance(find_departure(ask.name), NoMatch | NotUK)
-    ]
+    return [ask for ask in asks if not _after_from(ask.name, text)]
 
 
-def without_departure(asks: Sequence[PlaceAsk], origin: DepartureMatch | None) -> list[PlaceAsk]:
-    """A planning message's places, without the departure just read from it."""
+def without_departure(
+    asks: Sequence[PlaceAsk], text: str, origin: DepartureMatch | None
+) -> list[PlaceAsk]:
+    """A planning message's places, without the departure just read from it. A name after "from"
+    goes too when no departure was read, or the one read is one of that name's airports
+    ("from London Heathrow" and "London")."""
     if not isinstance(origin, Found | Choose):
-        return list(asks)
-    return [ask for ask in asks if find_departure(ask.name) != origin]
+        return destinations(asks, text)
+    kept = []
+    for ask in asks:
+        named = find_departure(ask.name)
+        of_that_name = (
+            isinstance(origin, Found)
+            and isinstance(named, Choose)
+            and origin.departure in named.options
+        )
+        if named != origin and not (of_that_name and _after_from(ask.name, text)):
+            kept.append(ask)
+    return kept
 
 
 def _departure_said(text: str | None) -> Extracted:

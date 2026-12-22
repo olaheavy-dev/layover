@@ -280,10 +280,14 @@ def which_place(places: Sequence[TripPlace], sets_place: bool) -> Choices:
 def pick_place(text: str, choices: Choices) -> ChoiceOption | None:
     """A typed or tapped answer to "which place?": the label (what a tap sends), or a country or
     name only one option has, or a "no" where "Not yet" is offered."""
+    options = choices.options or []
+    # A tap sends the label as written, whatever symbols the place's name has.
+    for option in options:
+        if text.strip() == option.label:
+            return option
     if _doubtful(text):
         return None
     words = fold(text)
-    options = choices.options or []
     for option in options:
         if words == fold(option.label):
             return option
@@ -363,6 +367,11 @@ def _is_whole_yes(text: str, offer: PlaceOffer) -> bool:
 def read_answer(text: str, offer: PlaceOffer) -> Answer | None:
     """Yes, no, or None when the message does not clearly answer the offer. "Yes" followed by
     more words is a yes only when all of them are understood; they then go to the brief."""
+    # A tap sends the label as written, whatever symbols the place's name has.
+    if text.strip() == offer.yes_label:
+        return Answer("yes")
+    if text.strip() == offer.no_label:
+        return Answer("no")
     words = [(m.group().casefold().replace("\u2019", "'"), m.end()) for m in _WORD.finditer(text)]
     said = " ".join(word for word, _ in words)
     if said in _NO or said == _said(offer.no_label or ""):
@@ -400,7 +409,11 @@ class Named:
 
 def named_place(text: str, places: Sequence[TripPlace]) -> Named | None:
     """The one offered place a message names that way, or None."""
-    if _doubtful(text):
+    tapped = any(
+        text.strip() in (f"Yes, use {place.name}", f"Yes, change to {place.name}")
+        for place in places
+    )
+    if not tapped and _doubtful(text):
         return None
     found = re.fullmatch(r"(yes )?(use|change to) (.+)", fold(text))
     if found is None:

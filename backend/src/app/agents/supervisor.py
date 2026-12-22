@@ -314,7 +314,7 @@ class Supervisor:
             if turn.places.offer is not None:
                 last = turn.places.offer.question
             extracted = await self._team.extract(turn.text, turn.brief, last)
-        asks = without_departure(routed.places, extracted.origin)
+        asks = without_departure(routed.places, turn.text, extracted.origin)
         question = question_about(asks, turn.places, routed.intent or "plan_trip")
         if question is not None:
             return with_brief(question, turn.brief, extracted, turn.today, turn.places)

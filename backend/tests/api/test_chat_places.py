@@ -670,6 +670,31 @@ async def test_a_destination_given_with_the_departure_after_the_airport_question
     assert "Manchester" not in str(reply.widgets)
 
 
+@pytest.mark.parametrize("origin", [None, find_departure("London Heathrow")])
+async def test_a_name_after_from_is_not_asked_about_as_a_destination(
+    chat: Chat, origin: Any
+) -> None:
+    """The classifier listed "London" from "from London Heathrow": no "Which London?"."""
+    await plan(chat, "A holiday please")
+    reply = await chat.say(
+        "A holiday from London Heathrow", "plan_trip", ["London"], Extracted(origin=origin)
+    )
+    assert "choices" not in reply.kinds or "Which London" not in str(reply.widgets)
+    assert "place_offer" not in reply.kinds
+
+
+async def test_edinburgh_is_kept_when_no_departure_is_read(chat: Chat) -> None:
+    await plan(chat, "A holiday please")
+    reply = await chat.say(
+        "Edinburgh for a weekend, from Manchester",
+        "plan_trip",
+        ["Edinburgh", "Manchester"],
+        Extracted(),
+    )
+    assert "Edinburgh" in str(reply.widgets)
+    assert "Manchester" not in str(reply.widgets)
+
+
 @pytest.mark.parametrize("text", ["yes \U0001f44e", "yes \u274c", "yes?"])
 async def test_a_doubtful_yes_shows_the_offer_again(chat: Chat, text: str) -> None:
     await plan(chat, "Lisbon please", "Lisbon")

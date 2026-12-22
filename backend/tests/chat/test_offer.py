@@ -23,7 +23,14 @@ from app.chat.offer import (
 from app.contract.intent import Intent
 from app.contract.place import TripPlace
 from app.contract.widgets.place_offer import PlaceOffer
-from app.tools.place_match import OnePlace, PlaceAsk, SeveralPlaces, match, trip_place
+from app.tools.place_match import (
+    OnePlace,
+    PlaceAsk,
+    SeveralPlaces,
+    match,
+    places,
+    trip_place,
+)
 from app.trips.store import StoredMessage
 
 
@@ -318,3 +325,29 @@ def test_read_answer_whole_message_yes(text: str) -> None:
 )
 def test_read_answer_keeps_these_out(text: str) -> None:
     assert read_answer(text, offer_for(LISBON, None)) is None
+
+
+def test_every_listed_places_own_buttons_are_read() -> None:
+    """A tap sends the label as written, symbols in the name and all."""
+    choosable = [made for made in map(trip_place, places()) if made is not None]
+    failed: list[str] = []
+    for made in choosable:
+        offer = offer_for(made, None)
+        change = offer_for(made, LISBON)
+        keep = offer_for(LISBON, made)  # "Keep <place>"
+        choices = which_place([made], sets_place=True)
+        label = (choices.options or [])[0].label
+        picked = pick_place(label, choices)
+        read = [
+            read_answer(offer.yes_label or "", offer) == Answer("yes"),
+            read_answer(change.yes_label or "", change) == Answer("yes"),
+            read_answer(offer.no_label or "", offer) == Answer("no"),
+            read_answer(keep.no_label or "", keep) == Answer("no"),
+            picked is not None and picked.place == made,
+            # A tap on an offer that has closed still names its place.
+            named_place(offer.yes_label or "", [made]) is not None,
+            named_place(change.yes_label or "", [made]) is not None,
+        ]
+        if not all(read):
+            failed.append(f"{made.name} {read}")
+    assert failed == []
