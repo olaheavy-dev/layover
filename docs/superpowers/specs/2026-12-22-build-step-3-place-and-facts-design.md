@@ -55,7 +55,7 @@ All answered in prompt windows. Where no reason is given, the owner gave none.
 | Where vectors are stored | "pgvector in PostgreSQL (Recommended)" |
 | Who decides which facts to fetch | "Code fills, agent answers (Recommended)" |
 
-These answers change four documents, all updated in PR 1:
+These answers change these documents, all updated with this design:
 
 - the [information architecture](../../design/information-architecture.md) ("Itinerary only", step 2) says the canvas starts at the place at once; now it waits for a yes;
 - the evaluation case `WIDGET-07` says a currency outside the reference rates is "Not known"; now it shows a labelled average, and "Not known" only when there is no rate at all;
@@ -126,7 +126,7 @@ Weather and sea results are stored once per place and month and shared by every 
 1. `destination_facts` questions go to one agent built with Microsoft Agent Framework. Its tools come from Layover's own MCP server ([0009](../../decisions/0009-tools-as-mcp-servers.md)): the fact cards in 6b, and in wave 2 `advice_section` and `search_guides`. Each tool takes a place that tested code has already matched.
 2. The answer is one or two sentences and one or more cards. Each tool call shows in the chat.
 3. **Quoted, not retold.** Text from travel advice and guides is shown word for word by code in a new `passages` widget: the heading, the quoted text, a link, the source and its date. The model chooses which passages to show; it never rewrites them.
-4. **A check on the model's own words.** Every figure and date in the agent's sentences must appear in a tool's result, and the word "safe" is never used of a place. If the check fails, Layover drops the sentences and shows the cards with a fixed line.
+4. **A check on the model's own words.** Every figure and date in the agent's sentences must appear in a tool's result (a figure that is only in the traveller's question does not count), and the word "safe" is never used of a place. If the check fails, Layover drops the sentences and shows the cards with a fixed line.
 5. **Entry and safety questions** always show the official link and its update date (`INTENT-08`), from PR 8. Until then they get "Layover can't answer that yet" with a link to the [official travel advice](https://www.gov.uk/foreign-travel-advice).
 6. **Nothing found:** the `not_known` widget says what is missing. The agent never falls back to the web search by itself.
 7. A question during planning leaves the brief and the place unchanged (`INTENT-07`).
