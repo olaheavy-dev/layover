@@ -99,7 +99,7 @@ function DaylightRow({ widget }: { widget: Light }) {
             { small: "15 May, the middle of the month: your dates are not set yet" },
           ],
           figure: "14 h 20 min",
-          sources: [["Live", "sunrise-sunset.org"]],
+          sources: [["Live", "sunrise-sunset.org", "link"]],
         }}
       />
     );
