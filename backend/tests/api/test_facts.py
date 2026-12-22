@@ -1,12 +1,15 @@
 """`POST /v1/trips/{id}/facts` on a real database and the real route (#431). Written before the
 route; before it exists every request answers 404 (or the settings have no `fact_sources`).
 
-No outside call is made: the sources used are the offline ones or fakes."""
+No outside call is made: the sources used are the offline ones or fakes, and Open-Meteo is a
+stand-in that refuses unless a test gives it answers."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -38,6 +41,7 @@ from app.trips.store import (
 )
 from tests.app_start import app_started
 from tests.facts.places import LISBON, NOWHERE, TROMSO
+from tests.sources.open_meteo_fake import OpenMeteo
 
 pytestmark = pytest.mark.anyio
 
@@ -52,10 +56,24 @@ def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-async def facts_client(db_client: httpx.AsyncClient, app: FastAPI) -> httpx.AsyncClient:
+async def facts_client(
+    db_client: httpx.AsyncClient, app: FastAPI
+) -> AsyncIterator[httpx.AsyncClient]:
     """The app with the real sources (the tests' settings would choose the scripted ones)."""
     app.state.fact_sources = registry.SOURCES
-    return db_client
+    sessionmaker = app.state.sessionmaker
+    lock = asyncio.Lock()
+
+    @asynccontextmanager
+    async def one_at_a_time() -> AsyncIterator[AsyncSession]:
+        """The test database is one connection, whose savepoints cannot overlap."""
+        async with lock, sessionmaker() as session:
+            yield session
+
+    app.state.sessionmaker = one_at_a_time
+    async with OpenMeteo(status=500).client() as outside:
+        app.state.facts_client = outside
+        yield db_client
 
 
 async def _trip(
@@ -131,6 +149,27 @@ async def test_the_stream_lists_the_cards_then_sends_them_then_ends(
     assert {w["kind"] for w in trip["facts"]} >= {"map", "daylight", "public_holidays"}
 
 
+@pytest.mark.parametrize("inland", [False, True])
+async def test_weather_and_sea_are_sent_and_an_inland_place_has_no_sea_card(
+    facts_client: httpx.AsyncClient, db_session: AsyncSession, app: FastAPI, inland: bool
+) -> None:
+    app.state.fact_sources = (_source("climate_chart"), _source("sea_conditions"))
+    provider = OpenMeteo(sea=lambda day: None if inland else 17.0)
+    trip_id = await _trip(db_session)
+
+    async with provider.client() as outside:
+        app.state.facts_client = outside
+        events = _events(await _post(facts_client, trip_id))
+
+    absent = [e.kind for e in events if e.type == "absent"]
+    assert absent == (["sea_conditions"] if inland else [])
+    assert _states(events) == {"climate_chart": "filled"} | (
+        {} if inland else {"sea_conditions": "filled"}
+    )
+    saved = {f.kind: f.widget for f in await load_facts(db_session, trip_id, "Q597")}
+    assert (saved["sea_conditions"] is None) == inland
+
+
 async def test_a_second_run_asks_only_for_what_failed_and_retry_asks_for_one(
     facts_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
@@ -141,7 +180,7 @@ async def test_a_second_run_asks_only_for_what_failed_and_retry_asks_for_one(
     one = _events(await _post(facts_client, trip_id, {"retry": "money"}))
     fresh = _events(await _post(facts_client, trip_id, {"retry": "daylight"}))
 
-    # The sources not built yet answer Unavailable, so they are due again.
+    # Sources not built yet, and those whose service refuses, answer Unavailable: due again.
     assert sorted(_states(again)) == ["climate_chart", "money", "place_intro", "sea_conditions"]
     assert again[0].kinds == ["place_intro", "climate_chart", "money"]
     assert [e.type for e in one] == ["start", "fact", "done"]

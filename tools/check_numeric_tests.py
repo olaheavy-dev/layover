@@ -28,7 +28,10 @@ NUMERIC_TEST_FILES = [
     "backend/tests/test_money.py",
     "backend/tests/brief/test_budget.py",
     "backend/tests/brief/test_travel_time.py",
+    "backend/tests/sources/test_climate.py",
     "backend/tests/sources/test_daylight.py",
+    "backend/tests/sources/test_open_meteo.py",
+    "backend/tests/sources/test_sea.py",
     "backend/tests/sources/test_time_difference.py",
 ]
 MONEY_MODULE = "backend/src/app/money.py"

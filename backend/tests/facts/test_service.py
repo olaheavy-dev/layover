@@ -38,6 +38,13 @@ def outside_calls() -> list[httpx.Request]:
     return []
 
 
+class NoRoom:
+    """A cache with nothing stored and no calls left, so no source that reads it goes outside."""
+
+    async def through(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 @pytest.fixture
 async def ctx(outside_calls: list[httpx.Request]) -> AsyncIterator[FactContext]:
     def refuse(request: httpx.Request) -> httpx.Response:
@@ -49,7 +56,7 @@ async def ctx(outside_calls: list[httpx.Request]) -> AsyncIterator[FactContext]:
             place=LISBON,
             when=MAY,
             client=client,
-            cache=None,  # type: ignore[arg-type]  # no fact of this wave reads it
+            cache=NoRoom(),  # type: ignore[arg-type]  # weather and sea: nothing left
             today=date(2026, 12, 22),
         )
 
