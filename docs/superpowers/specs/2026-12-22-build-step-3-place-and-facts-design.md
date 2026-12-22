@@ -55,7 +55,7 @@ All answered in prompt windows. Where no reason is given, the owner gave none.
 | Where vectors are stored | "pgvector in PostgreSQL (Recommended)" |
 | Who decides which facts to fetch | "Code fills, agent answers (Recommended)" |
 
-These answers change four documents, all updated in PR 1:
+These answers change these documents, all updated with this design:
 
 - the [information architecture](../../design/information-architecture.md) ("Itinerary only", step 2) says the canvas starts at the place at once; now it waits for a yes;
 - the evaluation case `WIDGET-07` says a currency outside the reference rates is "Not known"; now it shows a labelled average, and "Not known" only when there is no rate at all;
