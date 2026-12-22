@@ -1,6 +1,7 @@
 """Typical monthly weather for 1991 to 2020, from Open-Meteo's Historical Weather API
-(https://open-meteo.com/en/docs/historical-weather-api), model ERA5-Seamless: its guidance is to
-use one reanalysis for long periods, not the default mix of changing models.
+(https://open-meteo.com/en/docs/historical-weather-api), model ERA5-Seamless, which combines the
+ERA5 and ERA5-Land reanalyses: the page advises these for long periods, not the default mix, which
+includes a weather model that changes with its upgrades.
 
 The averages follow the World Meteorological Organization's "Guidelines on the Calculation of
 Climate Normals" (WMO-No. 1203, 2017, read 22 Dec 2026;
@@ -8,10 +9,12 @@ https://www.ncei.noaa.gov/data/normals-old/WMO/): a rainy day has 1 mm or more (
 of one year counts with fewer than 11 days missing and fewer than 5 in a row (4.4.1); an average
 needs the month in 24 of the 30 years (4.4.2); rainy days are averaged as a share of the days
 observed, times the days in the month, February 28.25 (4.3). Temperatures and rainy days are
-shown as whole numbers, half going away from zero, rounded once at the end. (The WMO prefers ties
-to even; the step 3 plan says half up.)
+shown as whole numbers, half going away from zero, rounded once at the end. The WMO guide (4.7)
+says that rounding ties away from zero is not appropriate, as it leans one way; Layover departs
+from it by the owner's choice of 22 Dec 2026 (docs/decisions/README.md).
 
-A value is Live when fetched and Cached when read from the store, which keeps it for ever.
+A value is Live when fetched and Cached when read from the store, which keeps a whole card for
+ever and one with a gap for 30 days.
 """
 
 from __future__ import annotations
@@ -22,8 +25,10 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
+from typing import Any, Literal
 
 import httpx
+from pydantic import BaseModel
 
 from app.contract.common import GeoPoint, SourceLabel
 from app.contract.place import TripPlace
@@ -37,6 +42,9 @@ SOURCE = "Open-Meteo Historical"
 FIRST_YEAR, LAST_YEAR = 1991, 2020
 PERIOD = f"{FIRST_YEAR}-{LAST_YEAR}"
 NOT_ENOUGH_YEARS = "Not enough years of weather data for this place"
+# How long a card with a gap is kept, in the store and on a trip, before it is asked for again:
+# one place and month then costs its calls at most once in this time, however many ask.
+GAP_KEPT = timedelta(days=30)
 MIN_YEARS = 24
 RAINY_MM = Decimal(1)
 _FEBRUARY_DAYS = Fraction(113, 4)  # 28.25
@@ -49,6 +57,18 @@ class DailyWeather:
     high_c: Decimal | None
     low_c: Decimal | None
     precipitation_mm: Decimal | None
+
+
+class ClimateAnswer(BaseModel):
+    """What is stored for one place and month."""
+
+    state: Literal["filled"] = "filled"  # every answer here is stored
+    sources: list[SourceLabel]
+    card: ClimateChart
+
+
+def _kept_for(stored: dict[str, Any]) -> timedelta | None:
+    return None if stored.get("card", {}).get("state") == "filled" else GAP_KEPT
 
 
 def _either_side(month: int) -> tuple[int, int, int]:
@@ -74,7 +94,7 @@ def windows(month: int) -> list[tuple[date, date]]:
     return runs
 
 
-def _complete(found: set[int], length: int) -> bool:
+def month_is_complete(found: set[int], length: int) -> bool:
     """WMO-No. 1203, 4.4.1: not 11 or more days missing, nor 5 or more in a row."""
     in_a_row = longest = missing = 0
     for day in range(1, length + 1):
@@ -95,7 +115,7 @@ def _monthly_values(days: Sequence[DailyWeather], month: int, field: str) -> lis
     return [
         list(values.values())
         for year, values in years.items()
-        if _complete(set(values), calendar.monthrange(year, month)[1])
+        if month_is_complete(set(values), calendar.monthrange(year, month)[1])
     ]
 
 
@@ -150,7 +170,7 @@ def query(position: GeoPoint, window: tuple[date, date]) -> dict[str, str]:
 async def daily_weather(
     position: GeoPoint, window: tuple[date, date], *, client: httpx.AsyncClient
 ) -> list[DailyWeather]:
-    found = await open_meteo.series(
+    found, _ = await open_meteo.series(
         open_meteo.ARCHIVE_URL,
         query(position, window),
         block="daily",
@@ -184,16 +204,15 @@ async def climate_card(
         )
     asked = windows(month)
 
-    async def fetch() -> ClimateChart:
+    async def fetch() -> ClimateAnswer:
         parts = await open_meteo.every(
             asked, lambda window: daily_weather(position, window, client=client)
         )
         months = monthly_averages([day for part in parts for day in part], _either_side(month))
         complete = all(None not in (m.high_c, m.low_c, m.rainy_days) for m in months)
         empty = all((m.high_c, m.low_c, m.rainy_days) == (None, None, None) for m in months)
-        return ClimateChart(
+        card = ClimateChart(
             kind="climate_chart",
-            # Only a filled card is stored: a gap is asked for again.
             state="filled" if complete else "not_known",
             place=place.name,
             highlight_month=month,
@@ -203,13 +222,15 @@ async def climate_card(
             missing=None if complete else NOT_ENOUGH_YEARS,
             sources=[open_meteo.live_label(SOURCE, datetime.now(UTC))],
         )
+        return ClimateAnswer(sources=card.sources, card=card)
 
-    return await cache.through(
+    answer = await cache.through(
         open_meteo.CACHE_SOURCE,
         f"climate:{place.id}:{position.lat},{position.lon}:{month}",
-        ClimateChart,
+        ClimateAnswer,
         fetch,
         cost=open_meteo.cost_of(asked),
-        ttl=None,
+        ttl=_kept_for,
         limits=open_meteo.LIMITS,
     )
+    return None if answer is None else answer.card

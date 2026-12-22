@@ -31,6 +31,7 @@ SOURCE = FactSource(
     kind="climate_chart",
     needs_month=True,
     max_age=None,
+    not_known_max_age=climate.GAP_KEPT,
     timeout_s=20.0,  # many requests for one place (design, section 5)
     params=month_params,
     fetch=_fetch,

@@ -11,7 +11,7 @@ server too). Private.coffee's terms give "free and unlimited access" with no rat
 limit and is far inside any figure the host states: over it, `through` returns None and the
 caller shows the section as Unavailable, never as an empty list.
 
-Open-Meteo (#432) shares the cache with its own rules: a `ttl` of its own (None: kept for ever)
+Open-Meteo (#432) shares the cache with its own rules: a `ttl` of its own (see `KeptFor`)
 and `limits`, a count of calls over the last minute, hour and day (`source_calls`). All of one
 card's calls are counted before any is sent, so a card is fetched whole or not at all.
 """
@@ -62,6 +62,10 @@ class _Default(Enum):
     TTL = "the cache's own time to live"
 
 
+# How long a stored answer is good for: a time, None for ever, or worked out from the answer.
+KeptFor = timedelta | None | Callable[[dict[str, Any]], timedelta | None]
+
+
 def in_flight() -> int:
     """How many fetches are running now (for tests)."""
     return len(_IN_FLIGHT)
@@ -104,10 +108,13 @@ class SourceCache:
         self._cap = daily_cap
         self._ttl = ttl
 
-    async def _stored(self, source: str, key: str, ttl: timedelta | None) -> dict[str, Any] | None:
+    async def _stored(self, source: str, key: str, ttl: KeptFor) -> dict[str, Any] | None:
         async with self._sessions() as session:
             row = await session.get(SourceCacheRow, (source, key))
-            if row is None or (ttl is not None and self._clock() - row.fetched_at >= ttl):
+            if row is None:
+                return None
+            kept_for = ttl(row.payload) if callable(ttl) else ttl
+            if kept_for is not None and self._clock() - row.fetched_at >= kept_for:
                 return None
             return dict(row.payload)
 
@@ -180,14 +187,14 @@ class SourceCache:
         *,
         capped: bool = False,
         cost: int = 1,
-        ttl: timedelta | _Default | None = _Default.TTL,
+        ttl: KeptFor | _Default = _Default.TTL,
         limits: Limits | None = None,
     ) -> T | None:
         """The stored answer when fresh (labelled Cached), else a fresh fetch (kept when whole).
 
         `capped` counts the fetch against the day's cap, and `limits` counts `cost` calls against
         the source's limits; over either it returns None without calling `fetch`. A stored answer
-        is good for `ttl` (None: for ever). No database session is held while `fetch` waits on
+        is good for `ttl` (see `KeptFor`). No database session is held while `fetch` waits on
         the outside server.
         """
         keep_for = self._ttl if isinstance(ttl, _Default) else ttl
@@ -238,7 +245,7 @@ class SourceCache:
             del _IN_FLIGHT[slot]
 
     async def _fresh[T: BaseModel](
-        self, source: str, key: str, model: type[T], ttl: timedelta | None
+        self, source: str, key: str, model: type[T], ttl: KeptFor
     ) -> T | None:
         """The stored answer when fresh and still valid (labelled Cached), else None."""
         stored = await self._stored(source, key, ttl)
