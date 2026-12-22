@@ -4,13 +4,19 @@ The traveller's words are read for a month name and, beside it, days and a year.
 month ("sometime warm") give None: nothing is guessed (decision 0011, rule 1).
 
 - A month with no year means the next one; the month of today means this year. "next" with the
-  month of today means a year from now.
+  month of today means a year from now, and "next year" means the year after today's.
 - A day with no year that is already past means next year.
-- With no days, the day is the 15th, the middle of the month, and `dates_set` is False.
-- "may" and "march" are months only when written as one: after in, of, mid, early, late, this,
-  next, until or to, beside a day or a year, joined to another month, or on their own.
+- With no days, the day is the 15th, the middle of the month, and `dates_set` is False. So it is
+  when days are written but it is not clear which ("12 and 17 May").
+- A number that counts people, nights or money is not a day, and a year counts only directly
+  beside the month or the date.
+- "may" and "march" are months only when written as one: after "in", "for", "around" and the
+  like, beside a day or a year, joined to another month, at the start or on their own. Before a
+  pronoun or a verb they are verbs.
+- A month the traveller rules out ("except August") is not read.
 - Dates that cannot be ("31 June", "17 to 12 May") keep only the month.
 - A month or date in a past year gives None.
+- Text longer than 200 characters is not read.
 """
 
 from __future__ import annotations
@@ -42,14 +48,116 @@ MONTHS: dict[str, int] = {
 }
 # The two month names that are also everyday verbs.
 _ALSO_VERBS = frozenset({"may", "march"})
-_BEFORE_A_MONTH = frozenset({"in", "of", "mid", "early", "late", "this", "next", "until", "to"})
-_RANGE = frozenset({"to", "until", "till", "-", "\u2013", "\u2014"})
-_JOINS_MONTHS = _RANGE | {"or", "and", "/"}
-# A number before one of these counts nights or people, not a day of the month.
+_BEFORE_A_MONTH = frozenset(
+    {
+        "in",
+        "of",
+        "mid",
+        "early",
+        "late",
+        "this",
+        "next",
+        "until",
+        "to",
+        "around",
+        "about",
+        "during",
+        "for",
+        "maybe",
+        "between",
+        "from",
+        "since",
+        "by",
+    }
+)
+# After these, "may" is the month even when a verb follows ("in May I want to go").
+_SURELY_BEFORE_A_MONTH = frozenset(
+    {
+        "in",
+        "of",
+        "mid",
+        "early",
+        "late",
+        "around",
+        "about",
+        "during",
+        "until",
+    }
+)
+# Before one of these, "may" and "march" are verbs.
+_SUBJECT_OR_VERB = frozenset(
+    {
+        "i",
+        "we",
+        "you",
+        "they",
+        "he",
+        "she",
+        "it",
+        "be",
+        "have",
+        "need",
+        "want",
+        "bring",
+        "go",
+        "take",
+        "get",
+        "see",
+        "visit",
+        "travel",
+        "work",
+        "not",
+        "also",
+        "there",
+        "this",
+        "that",
+        "do",
+        "come",
+        "join",
+        "stay",
+        "book",
+        "change",
+        "know",
+        "ask",
+        "prefer",
+        "like",
+        "suit",
+        "depend",
+        "happen",
+        "well",
+    }
+)
+_RANGE = frozenset({"to", "until", "till", "through", "thru", "-", "\u2013", "\u2014"})
+_LIST = frozenset({"and", "or", ","})
+_JOINS_MONTHS = _RANGE | _LIST | {"nor", "/"}
+_RULES_OUT = frozenset({"not", "except", "avoid", "avoiding", "excluding"})
+_WEEKDAYS = frozenset(
+    {
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+        "mon",
+        "tue",
+        "tues",
+        "wed",
+        "thu",
+        "thur",
+        "thurs",
+        "fri",
+        "sat",
+        "sun",
+    }
+)
+# A number before one of these counts nights, people or money, not a day of the month.
 _UNITS = frozenset(
     {
         "night",
         "nights",
+        "nts",
         "week",
         "weeks",
         "day",
@@ -61,13 +169,37 @@ _UNITS = frozenset(
         "child",
         "children",
         "kids",
+        "infant",
+        "infants",
+        "baby",
+        "babies",
+        "teen",
+        "teens",
+        "teenagers",
+        "couples",
+        "guests",
+        "traveller",
+        "travellers",
+        "traveler",
+        "travelers",
         "am",
         "pm",
+        "pounds",
+        "euro",
+        "euros",
+        "dollars",
+        "gbp",
+        "eur",
+        "usd",
+        "grand",
+        "k",
     }
 )
 _TOKEN = re.compile(r"£|\d+(?:st|nd|rd|th)?\b|\d+|[a-z]+|[^\sa-z0-9]")
 _DAY = re.compile(r"(\d{1,2})(?:st|nd|rd|th)?")
 _YEAR = re.compile(r"20\d\d")
+_SHORT_YEAR = re.compile(r"\d\d")
+MAX_LENGTH = 200
 MIDDLE_DAY = 15
 
 
@@ -83,7 +215,7 @@ class TravelTime:
 @dataclass(frozen=True)
 class _Mention:
     """One month name and the days written beside it. `start` and `end` are the token positions
-    of the whole phrase."""
+    of the whole phrase. `unclear`: days are written, but not which one is meant."""
 
     at: int
     month: int
@@ -91,6 +223,7 @@ class _Mention:
     last: int | None
     start: int
     end: int
+    unclear: bool = False
 
 
 def month_key(when: TravelTime | None) -> str | None:
@@ -106,14 +239,16 @@ def month_key(when: TravelTime | None) -> str | None:
 
 def travel_time(when: str | None, today: date) -> TravelTime | None:
     """The first month written in `when`, with its days; None when there is none."""
-    tokens = _TOKEN.findall((when or "").lower())
+    if when is None or len(when) > MAX_LENGTH:
+        return None
+    tokens = _tidy(_TOKEN.findall(when.lower()))
     mentions = _months_written(tokens)
     if not mentions:
         return None
     first = mentions[0]
     second = mentions[1] if len(mentions) > 1 else None
     if first.first is None:
-        return _month_only(tokens, first, today)
+        return _month_only(tokens, first, _end_of_list(tokens, mentions), today)
     if first.last is not None:
         return _dates(tokens, first, first.first, first.last, first, today)
     if second is not None and second.first is not None and _is_range(tokens, first, second):
@@ -125,87 +260,178 @@ def _token(tokens: list[str], at: int) -> str:
     return tokens[at] if 0 <= at < len(tokens) else ""
 
 
+def _tidy(tokens: list[str]) -> list[str]:
+    """Without the words that sit between a day and its month ("the", a weekday before a day,
+    "of" before a month), and with "'27" written as 2027."""
+    words: list[str] = []
+    for token in tokens:
+        if token == "the":  # noqa: S105 - a word of the text
+            continue
+        if _SHORT_YEAR.fullmatch(token) and words and words[-1] in ("'", "\u2019"):
+            words[-1] = f"20{token}"
+            continue
+        words.append(token)
+    kept: list[str] = []
+    for at, token in enumerate(words):
+        if token in _WEEKDAYS and _DAY.fullmatch(_token(words, at + 1)):
+            continue
+        before_a_month = _token(words, at + 1) in MONTHS
+        day_behind = bool(kept) and _DAY.fullmatch(kept[-1]) is not None
+        if token == "of" and before_a_month and day_behind:  # noqa: S105 - a word of the text
+            continue
+        kept.append(token)
+    return kept
+
+
 def _day_at(tokens: list[str], at: int) -> int | None:
     found = _DAY.fullmatch(_token(tokens, at))
     if found is None or not 1 <= int(found[1]) <= 31:
         return None
     if _token(tokens, at - 1) == "£" or _token(tokens, at + 1) in _UNITS:
         return None
+    if (_token(tokens, at + 1), _token(tokens, at + 2)) == ("of", "us"):
+        return None
     return int(found[1])
 
 
-def _mention(tokens: list[str], at: int) -> _Mention:
+def _mention(tokens: list[str], at: int, ranges: frozenset[str]) -> _Mention:
     """The days beside the month name at `at`: before it ("12 to 17 May") or after it
     ("May 12 to 17")."""
     month = MONTHS[tokens[at]]
-    ranges = _RANGE | ({"and"} if "between" in tokens else set())
-    before = at - 2 if _token(tokens, at - 1) == "of" else at - 1
-    if (day := _day_at(tokens, before)) is not None:
-        other = _day_at(tokens, before - 2)
+    lists = _LIST - ranges
+    if (day := _day_at(tokens, at - 1)) is not None:
+        joiner = _token(tokens, at - 2)
+        other = _day_at(tokens, at - 3)
+        if other is not None and _token(tokens, at - 4) not in MONTHS:
+            if joiner in ranges:
+                return _Mention(at, month, other, day, at - 3, at + 1)
+            if joiner in lists:
+                return _Mention(at, month, None, None, at - 3, at + 1, unclear=True)
+        # "12 May to the 17th"
+        last = _day_at(tokens, at + 2)
         if (
-            other is not None
-            and _token(tokens, before - 1) in ranges
-            and _token(tokens, before - 3) not in MONTHS
+            last is not None
+            and _token(tokens, at + 1) in ranges
+            and _token(tokens, at + 3) not in MONTHS
         ):
-            return _Mention(at, month, other, day, before - 2, at + 1)
-        return _Mention(at, month, day, None, before, at + 1)
+            return _Mention(at, month, day, last, at - 1, at + 3)
+        return _Mention(at, month, day, None, at - 1, at + 1)
     if (day := _day_at(tokens, at + 1)) is not None:
+        joiner = _token(tokens, at + 2)
         other = _day_at(tokens, at + 3)
-        if (
-            other is not None
-            and _token(tokens, at + 2) in ranges
-            and _token(tokens, at + 4) not in MONTHS
-        ):
-            return _Mention(at, month, day, other, at, at + 4)
+        if other is not None and _token(tokens, at + 4) not in MONTHS:
+            if joiner in ranges:
+                return _Mention(at, month, day, other, at, at + 4)
+            if joiner in lists:
+                return _Mention(at, month, None, None, at, at + 4, unclear=True)
         return _Mention(at, month, day, None, at, at + 2)
     return _Mention(at, month, None, None, at, at + 1)
 
 
+def _joined(tokens: list[str], one: _Mention, two: _Mention) -> bool:
+    between = tokens[one.end : two.start]
+    return len(between) == 1 and between[0] in _JOINS_MONTHS
+
+
 def _months_written(tokens: list[str]) -> list[_Mention]:
-    found = [_mention(tokens, at) for at, token in enumerate(tokens) if token in MONTHS]
-    counted = {m.at for m in found if _written_as_a_month(tokens, m)}
-    # "May or June": joined to a month that counts, it counts too.
-    for _ in found:
-        for one in found:
-            for two in found:
-                between = tokens[one.at + 1 : two.at]
-                joined = len(between) == 1 and between[0] in _JOINS_MONTHS
-                if joined and (one.at in counted or two.at in counted):
-                    counted |= {one.at, two.at}
-    return [m for m in found if m.at in counted]
+    """The month names that are written as months and not ruled out, in order. Each pass looks at
+    one mention and its neighbour, so the work grows with the length of the text and no faster."""
+    ranges = _RANGE | {"and"} if "between" in tokens else _RANGE
+    found = [_mention(tokens, at, ranges) for at, token in enumerate(tokens) if token in MONTHS]
+    counted = [_written_as_a_month(tokens, m) for m in found]
+    # "March or May": joined to a month that counts, it counts too, in both directions.
+    pairs = list(range(1, len(found)))
+    for index, other in [(i, i - 1) for i in pairs] + [(i - 1, i) for i in reversed(pairs)]:
+        one, two = found[min(index, other)], found[max(index, other)]
+        if (
+            counted[other]
+            and one.month != two.month
+            and _joined(tokens, one, two)
+            and not _is_a_verb(tokens, found[index])
+        ):
+            counted[index] = True
+    # "not July or August": what is ruled out stays ruled out along the list.
+    ruled_out = [_ruled_out(tokens, m) for m in found]
+    for index in pairs:
+        if ruled_out[index - 1] and _joined(tokens, found[index - 1], found[index]):
+            ruled_out[index] = True
+    kept = zip(found, counted, ruled_out, strict=True)
+    return [mention for mention, is_month, out in kept if is_month and not out]
+
+
+def _ruled_out(tokens: list[str], mention: _Mention) -> bool:
+    before = mention.start - 1
+    if _token(tokens, before) in ("in", "for", "during"):
+        before -= 1
+    return _token(tokens, before) in _RULES_OUT
+
+
+def _is_a_verb(tokens: list[str], mention: _Mention) -> bool:
+    """A pronoun or a verb follows ("may I", "12 may work") and nothing before says month."""
+    before = _token(tokens, mention.at - 1)
+    return (
+        tokens[mention.at] in _ALSO_VERBS
+        and _token(tokens, mention.at + 1) in _SUBJECT_OR_VERB
+        and before not in _SURELY_BEFORE_A_MONTH
+    )
 
 
 def _written_as_a_month(tokens: list[str], mention: _Mention) -> bool:
-    name = tokens[mention.at]
-    if name not in _ALSO_VERBS or mention.first is not None:
+    at = mention.at
+    if tokens[at] not in _ALSO_VERBS:
         return True
-    before = mention.at - 2 if _token(tokens, mention.at - 1) == "-" else mention.at - 1
-    if _token(tokens, before) in _BEFORE_A_MONTH:
-        return True
-    if any(_YEAR.fullmatch(_token(tokens, at)) for at in (mention.at - 1, mention.at + 1)):
-        return True
-    return [t for t in tokens if t.isalnum()] == [name]
+    if _is_a_verb(tokens, mention):
+        return False
+    before = at - 2 if _token(tokens, at - 1) == "-" else at - 1
+    after = _token(tokens, at + 1)
+    return (
+        mention.first is not None
+        or mention.unclear
+        or _token(tokens, before) in _BEFORE_A_MONTH
+        or _year_beside(tokens, mention) is not None
+        or _says_next_year(tokens, mention)
+        or after in ("half", "bank")
+        or (after == "," and _token(tokens, at + 2).isdigit())
+        or not any(t.isalnum() for t in tokens[:at])
+    )
 
 
 def _is_range(tokens: list[str], first: _Mention, second: _Mention) -> bool:
-    between = [
-        t
-        for t in tokens[first.end : second.start]
-        if not _YEAR.fullmatch(t) and t not in (",", "the")
-    ]
-    return len(between) == 1 and between[0] in _RANGE
+    between = [t for t in tokens[first.end : second.start] if not _YEAR.fullmatch(t) and t != ","]
+    joins = _RANGE | {"and"} if "between" in tokens[: first.start] else _RANGE
+    return len(between) == 1 and between[0] in joins
 
 
-def _year_in(tokens: list[str], start: int, end: int) -> int | None:
-    return next((int(t) for t in tokens[start:end] if _YEAR.fullmatch(t)), None)
+def _end_of_list(tokens: list[str], mentions: list[_Mention]) -> _Mention:
+    """The last month of the list the first one starts: "May or June 2028" is about 2028."""
+    last = mentions[0]
+    for mention in mentions[1:]:
+        if not _joined(tokens, last, mention):
+            break
+        last = mention
+    return last
 
 
-def _year_of(tokens: list[str], mention: _Mention) -> int | None:
-    """The year written after the month, else the one before it."""
-    after = _year_in(tokens, mention.at + 1, len(tokens))
-    if after is not None:
-        return after
-    return _year_in(tokens[::-1], len(tokens) - mention.at, len(tokens))
+def _year_at(tokens: list[str], at: int) -> int | None:
+    token = _token(tokens, at)
+    if not _YEAR.fullmatch(token):
+        return None
+    if _token(tokens, at - 1) == "£" or _token(tokens, at + 1) in _UNITS:
+        return None
+    return int(token)
+
+
+def _year_beside(tokens: list[str], mention: _Mention) -> int | None:
+    """The year written directly after the month or date, else directly before it."""
+    after = mention.end + (_token(tokens, mention.end) in (",", "of"))
+    before = mention.start - 1 - (_token(tokens, mention.start - 1) == ",")
+    return _year_at(tokens, after) or _year_at(tokens, before)
+
+
+def _says_next_year(tokens: list[str], mention: _Mention) -> bool:
+    after = mention.end + (_token(tokens, mention.end) == ",")
+    before = mention.start - (_token(tokens, mention.start - 1) == "in")
+    return ["next", "year"] in (tokens[after : after + 2], tokens[max(before - 2, 0) : before])
 
 
 def _next_year_of(month: int, today: date) -> int:
@@ -219,9 +445,13 @@ def _date(year: int, month: int, day: int) -> date | None:
         return None
 
 
-def _month_only(tokens: list[str], mention: _Mention, today: date) -> TravelTime | None:
+def _month_only(
+    tokens: list[str], mention: _Mention, last_listed: _Mention, today: date
+) -> TravelTime | None:
     month = mention.month
-    year = _year_of(tokens, mention)
+    year = _year_beside(tokens, mention) or _year_beside(tokens, last_listed)
+    if _says_next_year(tokens, mention):
+        year = today.year + 1
     if year is None:
         year = _next_year_of(month, today)
         if _token(tokens, mention.at - 1) == "next" and (year, month) == (today.year, today.month):
@@ -242,10 +472,13 @@ def _dates(
     today: date,
 ) -> TravelTime | None:
     crosses_new_year = end.month < start.month
-    year = _year_of(tokens, start)
-    # A year written only after a stay into January belongs to its end.
-    if crosses_new_year and _year_in(tokens, start.at + 1, end.at) is None and year is not None:
-        year -= 1
+    year = _year_beside(tokens, start)
+    if year is None:
+        # A year written only after a stay into January belongs to its end.
+        end_year = _year_beside(tokens, end)
+        year = None if end_year is None else end_year - int(crosses_new_year)
+    if _says_next_year(tokens, start) or _says_next_year(tokens, end):
+        year = today.year + 1
     given = year is not None
     if year is None:
         year = _next_year_of(start.month, today)
@@ -254,12 +487,12 @@ def _dates(
             year += 1
     first_day = _date(year, start.month, start_day)
     if first_day is None:
-        return _month_only(tokens, start, today)
+        return _month_only(tokens, start, start, today)
     last_day = None
     if last is not None:
         last_day = _date(year + int(crosses_new_year), end.month, last)
         if last_day is None or last_day < first_day:
-            return _month_only(tokens, start, today)
+            return _month_only(tokens, start, start, today)
     if given and (last_day or first_day) < today:
         return None
     return TravelTime(

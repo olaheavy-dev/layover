@@ -8,6 +8,7 @@ Source for every case: issue #429's plan, step 4, and docs/superpowers/specs/
 2026-12-22-build-step-3-place-and-facts-design.md, section 6b.4.
 """
 
+import time
 from datetime import date
 
 import pytest
@@ -154,3 +155,123 @@ def test_month_key_writes_the_travel_time_as_text(when: str, key: str | None) ->
     Source: issue #429, `month_key` ("2027-05", or "2027-05-12/2027-05-17" with dates).
     """
     assert month_key(travel_time(when, TODAY)) == key
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("from the 12th to the 17th of May", days(date(2027, 5, 12), date(2027, 5, 17))),
+        ("Sat 12 to Sat 19 June", days(date(2027, 6, 12), date(2027, 6, 19))),
+        ("Saturday 12 June to Saturday 19 June", days(date(2027, 6, 12), date(2027, 6, 19))),
+        ("Friday 14 to Monday 17 May", days(date(2027, 5, 14), date(2027, 5, 17))),
+        ("12 May to the 17th", days(date(2027, 5, 12), date(2027, 5, 17))),
+        ("June 12 through 17", days(date(2027, 6, 12), date(2027, 6, 17))),
+        ("between 12 May and 4 June", days(date(2027, 5, 12), date(2027, 6, 4))),
+        ("May 12 to 17, 2028", days(date(2028, 5, 12), date(2028, 5, 17))),
+        ("3 December next year", days(date(2027, 12, 3))),
+    ],
+)
+def test_dates_written_in_ordinary_phrases(when: str, expected: TravelTime) -> None:
+    """Working: weekday names, "the" and "of" do not separate a day from its month; "to" and
+    "through" join two days, as "and" does after "between". All are after 22 Dec 2026, so 2027
+    unless a year is written.
+
+    Source: pre-push review of #429, finding 1; issue #429's month rules.
+    """
+    assert travel_time(when, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("12 and 17 May", middle(2027, 5)),
+        ("5, 6 or 7 June", middle(2027, 6)),
+        ("June 12 or 19", middle(2027, 6)),
+        ("May, June or July", middle(2027, 5)),
+        ("December next year", middle(2027, 12)),
+        ("June 4 travellers", middle(2027, 6)),
+        ("June 30 euros", middle(2027, 6)),
+        ("June 4 of us", middle(2027, 6)),
+        ("June budget 2050", middle(2027, 6)),
+        ("May, not June", middle(2027, 5)),
+        ("not August, maybe September", middle(2027, 9)),
+    ],
+)
+def test_unclear_days_and_loose_numbers_leave_the_month(when: str, expected: TravelTime) -> None:
+    """Working: days are written but it is not clear which, or the number counts people or money,
+    so only the month is kept (day 15, dates not set). A year counts only directly beside the month
+    or date, so "budget 2050" is not one. "December next year" is December of 2026 + 1.
+
+    Source: pre-push review of #429, finding 1; decision 0011 rule 1.
+    """
+    assert travel_time(when, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "anytime except August",
+        "not August",
+        "avoid August",
+        "anytime but not July or August",
+        "12 may work better",
+        "may I bring a dog?",
+    ],
+)
+def test_a_month_ruled_out_or_a_verb_gives_none(when: str) -> None:
+    """Working: the only months written are ruled out, or "may" is the verb (a pronoun or a verb
+    follows it).
+
+    Source: pre-push review of #429, findings 1 and 4.
+    """
+    assert travel_time(when, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("May half term", middle(2027, 5)),
+        ("May, 4 nights", middle(2027, 5)),
+        ("around May", middle(2027, 5)),
+        ("about May", middle(2027, 5)),
+        ("during May", middle(2027, 5)),
+        ("for May", middle(2027, 5)),
+        ("maybe May", middle(2027, 5)),
+        ("May bank holiday", middle(2027, 5)),
+        ("May next year", middle(2027, 5)),
+        ("March, 5 nights", middle(2027, 3)),
+        ("between March and May", middle(2027, 3)),
+        ("March or May", middle(2027, 3)),
+        ("May '27", middle(2027, 5)),
+        ("June \u201928", middle(2028, 6)),
+    ],
+)
+def test_may_and_march_in_normal_answers(when: str, expected: TravelTime) -> None:
+    """Working: each is a month, not a verb. From December 2026, "May" and "May next year" are both
+    May 2027; "'27" is 2027.
+
+    Source: pre-push review of #429, finding 4.
+    """
+    assert travel_time(when, TODAY) == expected
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "jan " * 50,
+        "jan " * 1000,
+        "may or " * 600,
+        "1 to " * 800,
+    ],
+)
+def test_long_or_repeated_text_is_quick(when: str) -> None:
+    """Working: the text is read in passes over neighbouring words, and text over 200 characters
+    is not read at all; a well under one second limit leaves room for a slow machine.
+
+    Source: pre-push review of #429, finding 2.
+    """
+    started = time.perf_counter()
+    found = travel_time(when, TODAY)
+    assert time.perf_counter() - started < 0.5
+    if len(when) > 200:
+        assert found is None
