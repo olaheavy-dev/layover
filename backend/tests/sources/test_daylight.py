@@ -29,6 +29,7 @@ from tests.facts.places import (
     REYKJAVIK,
     TENERIFE,
     TROMSO,
+    URUMQI,
     days,
     month,
 )
@@ -208,6 +209,32 @@ def test_daylight_on_a_clock_change_day_uses_the_new_clock(
     Source: US Naval Observatory, all three dates, read 22 Dec 2026.
     """
     card = daylight(LISBON, days(day))
+
+    assert close(card.sunrise, *rise)
+    assert close(card.sunset, *sets)
+    assert card.day_length_minutes is not None
+    assert abs(card.day_length_minutes - length) <= 4
+
+
+@pytest.mark.parametrize(
+    ("when", "rise", "sets", "length"),
+    [
+        (month(2027, 1), (9, 41), (18, 57), 556),
+        (month(2027, 6), (6, 27), (21, 53), 926),
+    ],
+    ids=["january", "june"],
+)
+def test_urumqi_daylight_is_in_beijing_time(
+    when: TravelTime, rise: tuple[int, int], sets: tuple[int, int], length: int
+) -> None:
+    """The times are UTC+8, as the time difference card's.
+
+    Working: Ürümqi (43.8225, 87.6125), tz=8. 15 Jan 2027: Rise 09:41, Set 18:57, 9 h 16 min =
+    556 minutes. 15 Jun 2027: 06:27 and 21:53, 15 h 26 min = 926. Xinjiang time (UTC+6) would be
+    two hours earlier.
+    Source: US Naval Observatory, both dates, read 22 Dec 2026; the register line of 22 Dec 2026.
+    """
+    card = daylight(URUMQI, when)
 
     assert close(card.sunrise, *rise)
     assert close(card.sunset, *sets)

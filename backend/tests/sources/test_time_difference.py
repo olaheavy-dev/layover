@@ -15,11 +15,14 @@ Sources, all read on 22 Dec 2026:
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.brief.travel_time import TravelTime
 from app.sources.time_difference import source_name, time_difference, tz_data_version
 from tests.facts.places import (
     KATHMANDU,
@@ -28,9 +31,12 @@ from tests.facts.places import (
     NEW_YORK,
     NOWHERE,
     TENERIFE,
+    URUMQI,
     days,
     month,
 )
+
+OVERRIDES = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "zone_overrides.json"
 
 
 def test_lisbon_is_on_uk_time() -> None:
@@ -81,6 +87,44 @@ def test_kathmandu_in_january_is_five_and_three_quarter_hours_ahead() -> None:
 
     assert card is not None
     assert (card.place_zone, card.difference_minutes) == ("Asia/Kathmandu", 345)
+
+
+@pytest.mark.parametrize(
+    ("when", "uk", "difference"),
+    [(month(2027, 1), 0, 480), (month(2027, 6), 60, 420)],
+    ids=["january", "june"],
+)
+def test_urumqi_is_shown_on_beijing_time(when: TravelTime, uk: int, difference: int) -> None:
+    """The zone map says Asia/Urumqi (UTC+6); Layover shows Beijing time (UTC+8).
+
+    Working: Beijing time is +480 minutes all year. January: 480 - 0 = 480. June, UK summer
+    time: 480 - 60 = 420.
+    Source: the register line of 22 Dec 2026 in docs/decisions/README.md; the IANA `asia` file
+    (https://data.iana.org/time-zones/tzdb/asia, read 22 Dec 2026): Asia/Shanghai is 8:00 and
+    Asia/Urumqi 6:00.
+    """
+    card = time_difference(URUMQI, when)
+
+    assert card is not None
+    assert card.place_zone == "Asia/Shanghai"
+    assert (card.uk_offset_minutes, card.place_offset_minutes) == (uk, 480)
+    assert card.difference_minutes == difference
+
+
+def test_every_replaced_zone_says_why_and_where_from() -> None:
+    """The list of replaced zones is reviewed data, not a bare constant.
+
+    Working: each entry names two real zones, a reason, its source and the day it was read.
+    Source: decision 0011 rule 1.
+    """
+    overrides = json.loads(OVERRIDES.read_text(encoding="utf-8"))["overrides"]
+
+    assert [(o["map_zone"], o["use_zone"]) for o in overrides] == [("Asia/Urumqi", "Asia/Shanghai")]
+    for entry in overrides:
+        assert ZoneInfo(entry["map_zone"]).key != ZoneInfo(entry["use_zone"]).key
+        assert entry["reason"]
+        assert entry["source"].startswith("https://")
+        assert date.fromisoformat(entry["read"])
 
 
 def test_a_uk_place_has_no_time_difference() -> None:

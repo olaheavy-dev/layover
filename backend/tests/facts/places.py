@@ -29,6 +29,7 @@ NEW_YORK = _place("Q60", "New York City", "United States", "US", 40.7128, -74.00
 KATHMANDU = _place("Q3037", "Kathmandu", "Nepal", "NP", 27.71, 85.32)
 REYKJAVIK = _place("Q1764", "Reykjavík", "Iceland", "IS", 64.1475, -21.935)
 LONDON = _place("Q84", "London", "United Kingdom", "GB", 51.5072, -0.1275)
+URUMQI = _place("Q16959", "Ürümqi", "China", "CN", 43.8225, 87.6125)
 NOWHERE = LISBON.model_copy(update={"position": None})
 TENERIFE = TripPlace(
     id="Q40846",

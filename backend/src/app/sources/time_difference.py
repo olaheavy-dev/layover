@@ -4,12 +4,14 @@
 by timezone-boundary-builder), and Python's `zoneinfo` gives the offsets from the IANA time zone
 database: the copy on the server, whose release its `tzdata.zi` file names where there is one. The
 offsets are read at midday on the day, so a clock change (always at night) is
-counted. The map is loaded once per process (`warm`).
+counted. The map is loaded once per process (`warm`). Where Layover shows another zone than the
+map's (Xinjiang), `data/zone_overrides.json` says which and why.
 https://timezonefinder.readthedocs.io/en/latest/ , https://docs.python.org/3/library/zoneinfo.html
 """
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from datetime import date, datetime, time
@@ -31,6 +33,15 @@ SOURCE = "timezonefinder zone map, with clock rules from the server's IANA time 
 NO_ZONE = "No time zone for this place"
 
 
+_OVERRIDES = Path(__file__).resolve().parent.parent / "data" / "zone_overrides.json"
+
+
+@lru_cache(maxsize=1)
+def _overrides() -> dict[str, str]:
+    listed = json.loads(_OVERRIDES.read_text(encoding="utf-8"))["overrides"]
+    return {entry["map_zone"]: entry["use_zone"] for entry in listed}
+
+
 @lru_cache(maxsize=1)
 def _finder() -> TimezoneFinder:
     return TimezoneFinder()
@@ -42,8 +53,10 @@ def warm() -> None:
 
 
 def zone_at(position: GeoPoint) -> str | None:
-    """The IANA zone on land at `position`; None at sea, where the map has only whole-hour zones."""
-    return _finder().timezone_at_land(lng=position.lon, lat=position.lat)
+    """The IANA zone Layover shows for `position` on land; None at sea, where the map has only
+    whole-hour zones."""
+    zone = _finder().timezone_at_land(lng=position.lon, lat=position.lat)
+    return None if zone is None else _overrides().get(zone, zone)
 
 
 def tz_data_version(paths: Sequence[str] = TZPATH) -> str | None:
