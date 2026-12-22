@@ -178,8 +178,8 @@ The states:
 | `fare_card` | Card shape | Not applicable: no cached fare for the route and month is "Not known" (bar rule 5) | Travelpayouts failed: no figure, "Try again", and the plain Aviasales search link | No cached fare for this route and month; the Aviasales link is still offered. In the strip, a date with no fare says "Not known", never £0 | Cached with its age ("Cached, 3 days old"); an old fare shows its age clearly (the plan sets when a fare is too old to show); the strip with exact dates (six known dates and one "Not known" on the board); a month only, with no strip and the chat offer |
 | `climate_chart` | Chart frame | Not applicable | Open-Meteo failed | One series (temperature or rain) is not known; the other still shows | The table alternative with the same figures |
 | `sea_conditions` | Card shape | Not applicable | Open-Meteo Marine failed | No sea temperature for this coast | Inland place: the widget is not shown at all, with no empty card |
-| `daylight` | Card shape | Not applicable | sunrise-sunset.org failed | No times for this place and date | — |
-| `money` | Card shape | Not applicable | Frankfurter failed | The currency is not in the European Central Bank's reference rates | A conversion of an amount ("£500 is about …"), worked out by tested code. A place that uses pounds (`pounds_only`): no rate and no conversion, only "This place uses pounds sterling, so there is no exchange rate to show." with the currency line and its label (board `edge-gbp`) |
+| `daylight` | Card shape | Not applicable | The calculation failed | No position for this place, so no times. When the sun does not rise or set that day, the card says so | — |
+| `money` | Card shape | Not applicable | Frankfurter failed | No provider has a rate. A currency outside the European Central Bank's reference rates shows a labelled average instead (owner, 22 Dec 2026) | A conversion of an amount ("£500 is about …"), worked out by tested code. A place that uses pounds (`pounds_only`): no rate and no conversion, only "This place uses pounds sterling, so there is no exchange rate to show." with the currency line and its label (board `edge-gbp`) |
 | `advice_card` | Card shape | Not applicable | The FCDO page could not be read: the link to it still shows, with "Layover could not read it just now" | No FCDO page for this place: a link to the FCDO travel advice index | Never says "safe" (rule 6) |
 | `place_intro` | Text lines | Not applicable | Wikivoyage failed | Neither Wikivoyage nor Wikipedia has a page | Fallback: the Wikipedia introduction, labelled "Fallback: Wikipedia" |
 | `map` | Map frame | Not applicable | The map could not load: the places show as a list with links, and the arc and routes are given as text in the panel, so the map never holds anything the list does not | Not applicable | The place centre only, before a hotel or stops exist; no airport given (no arc); Compare with no place chosen (three arcs); several airports (one arc from the airport of the cheapest cached fare shown); day routes, with a stop that has no coordinates listed but not pinned; the hotel skipped (centre pin); reduced motion (the plane at its end) |
@@ -209,12 +209,12 @@ How often labels show (owner: "One per card, prices always (Recommended)", 20 No
 | Source | Label |
 |---|---|
 | Travelpayouts fares | Cached, with the fare's age ("Cached, 3 days old") |
-| Frankfurter exchange rate | Live, with the date of the European Central Bank rate |
+| Frankfurter exchange rate | Live, with the date of the European Central Bank rate; otherwise "Average of several providers, not an official rate", with its date |
 | FCDO travel advice (from Layover's index, [0008](../decisions/0008-retrieval-no-knowledge-graph.md)) | Cached, with the age of Layover's copy, and always the FCDO's own "updated" date |
 | Wikivoyage (from Layover's index) | Cached, with the age of Layover's copy and the page's edit date |
 | Wikipedia | Live, or "Fallback: Wikipedia" when it stands in for Wikivoyage |
-| Open-Meteo (climate and marine) | Live, with the period that the averages cover |
-| sunrise-sunset.org | Live |
+| Open-Meteo (climate and marine) | Live when just fetched, Cached after that, with the period that the averages cover |
+| Sunrise and sunset (calculated with `astral`) | Cached, with the library's release date |
 | OpenStreetMap through Overpass (hotels and stops) | Live |
 | Foursquare Open Source Places (only if it is added: spec §6 keeps it waiting unless Overpass proves too slow) | Cached, with the dataset's release date |
 | Duffel and Nuitee sandboxes | Live, and always the sandbox label |
