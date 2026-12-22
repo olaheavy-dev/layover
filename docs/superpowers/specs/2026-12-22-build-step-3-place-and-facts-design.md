@@ -75,7 +75,7 @@ These answers change these documents, all updated with this design:
   - weather: 30 requests of about 92 days, each counted as 7 calls (92 ÷ 14, rounded up to be safe) = 210;
   - sea, for the travel month only: up to 5 requests of 31 days, each counted as 3 = 15;
   - together 225. Layover stops at 90% of each limit, so that is 40 new place-and-month pairs a day (9,000 ÷ 225) and 2 a minute.
-  - As built (#432): a December or January trip takes 31 weather requests and 211 calls, so no day is asked twice; the sea takes one request for each year the month has ended since late 2022 (4 or 5 in 2026, one more each year).
+  - As built (#432): a December or January trip takes 31 weather requests and 211 calls, so no day is asked twice; the sea takes one request for each year the month has ended since late 2022 (4 in December 2026, one more each year). Open-Meteo's own code appears to weigh requests lighter than this count, which is spare room ([data sources](../../references/data-sources.md)). The sea card says how far the reading is when over 15 km (register, 22 Dec 2026).
 - **Memory (estimates):** the vector model adds up to 0.44 GB for each backend process, or about 0.9 GB while two overlap in a deploy, on a server shared with another app. The owner has given its size, which stays out of this public repository; vectors may fit, so they have an off switch. Measured on a Mac, not on Linux; the operating system's own use comes on top.
 - **Database size (estimate):** about 39 MB for travel advice and 343 MB for 1,000 guides, against 1 GB on Neon's free plan ([pricing](https://neon.com/pricing), checked 22 Dec 2026).
 - One wave holds about seven pull requests (owner, 20 Dec 2026).
