@@ -33,7 +33,7 @@ PRs 8 and 9 build at once. PR 10 follows 9. PR 11 is last.
 
 ### PR 8: travel advice (#435)
 
-**Files:** create `sources/fcdo.py`, `data/fcdo_pages.json`, `tools/refresh_fcdo_pages.py`; modify `facts/registry.py`, `facts/scripted.py`, `mcp/server.py`, `agents/research.py`. Test: `tests/sources/test_fcdo.py`, `tests/agents/test_research.py`; recordings for Portugal, India and one page with regional risks.
+**Files:** create `sources/fcdo.py`, `data/fcdo_pages.json`, `tools/refresh_fcdo_pages.py`; add `facts/kinds/advice.py`; modify `facts/registry.py`, `facts/scripted.py`, `mcp/server.py`, `agents/research.py`. Test: `tests/sources/test_fcdo.py`, `tests/agents/test_research.py`; recordings for Portugal, India and one page with regional risks.
 
 **Interfaces:**
 
