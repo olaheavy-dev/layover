@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useContext } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 
 import { fakeFetch, sampleRun } from "@/lib/chat/testing";
+import type { TripPlace } from "@/lib/facts";
+import { card, fakeFacts, LISBON, PORTO } from "@/lib/facts.testing";
 
 import { Workspace } from "./Workspace";
 
@@ -383,6 +385,7 @@ describe("Workspace: Add to trip", () => {
   const TRIP_ID = "AbCdEfGhIjKlMnOpQrStUv";
   const daylight = {
     kind: "daylight",
+    about: { id: LISBON.id, country: LISBON.country },
     state: "filled",
     place: "Lisbon",
     day: "2027-05-15",
@@ -394,7 +397,7 @@ describe("Workspace: Add to trip", () => {
   } as never;
 
   function renderPinned(
-    place: string | undefined,
+    place: TripPlace | undefined,
     pinned = [{ message_seq: 2, widget_index: 0, widget: daylight }],
   ) {
     render(
@@ -403,7 +406,7 @@ describe("Workspace: Add to trip", () => {
         sample={false}
         mapTrip={trip}
         readyCount={0}
-        place={place}
+        initialPlace={place}
         initialView="chat"
         initialPinned={pinned}
         chat={{
@@ -429,7 +432,7 @@ describe("Workspace: Add to trip", () => {
 
   it("View on a phone opens the Trip tab and focuses the pinned card", () => {
     stubWide(false);
-    renderPinned("Lisbon");
+    renderPinned(LISBON);
     expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
@@ -438,7 +441,7 @@ describe("Workspace: Add to trip", () => {
 
   it("View on a wide screen focuses the pinned card in the panel, opening the panel if hidden", () => {
     stubWide(true);
-    renderPinned("Lisbon");
+    renderPinned(LISBON);
     fireEvent.click(screen.getByRole("button", { name: "Hide trip details" }));
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(screen.getByRole("button", { name: "Hide trip details" })).toBeInTheDocument();
@@ -453,9 +456,14 @@ describe("Workspace: Add to trip", () => {
       kind: "daylight",
       pinned_at: "2026-12-15T09:00:00Z",
     };
-    const send = vi.fn(async () => new Response(JSON.stringify([pin]), { status: 200 }));
+    const facts = fakeFacts();
+    const send = vi.fn(async (url: string, init?: RequestInit) =>
+      url.endsWith("/pinned")
+        ? new Response(JSON.stringify([{ ...pin, place_id: LISBON.id }]), { status: 200 })
+        : facts.fetch(url, init),
+    );
     vi.stubGlobal("fetch", send);
-    renderPinned("Lisbon", []);
+    renderPinned(LISBON, []);
     const panel = screen.getByRole("region", { name: "Your trip" });
     expect(
       within(panel).queryByRole("heading", { name: "Added from the chat" }),
@@ -468,5 +476,189 @@ describe("Workspace: Add to trip", () => {
     expect(document.getElementById("pinned-2-0")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(document.getElementById("pinned-2-0")).toHaveFocus();
+  });
+});
+
+// Step 3: the panel of a working trip with a place (spec 6f).
+describe("Workspace: a trip's place", () => {
+  const TRIP_ID = "AbCdEfGhIjKlMnOpQrStUv";
+  let server: ReturnType<typeof fakeFacts>;
+  beforeEach(() => {
+    server = fakeFacts();
+    vi.stubGlobal("fetch", server.fetch);
+  });
+
+  const brief = (when: string | null) =>
+    ({
+      kind: "brief_summary",
+      state: "filled",
+      brief_state: "confirmed",
+      sources: [],
+      when,
+    }) as never;
+
+  function renderPlace({
+    place = LISBON,
+    facts = [] as never[],
+    monthKey = "2027-05" as string | null,
+    when = "May 2027" as string | null,
+    replies = [] as Parameters<typeof fakeFetch>[0],
+  } = {}) {
+    const chat = fakeFetch(replies);
+    render(
+      <Workspace
+        name={place.name}
+        sample={false}
+        mapTrip={trip}
+        readyCount={0}
+        initialView="chat"
+        initialBrief={brief(when)}
+        initialPlace={place}
+        initialFacts={facts}
+        initialMonthKey={monthKey}
+        chat={{ tripId: TRIP_ID, fetch: chat.fetch }}
+      />,
+    );
+  }
+  const panel = () => screen.getByRole("region", { name: "Your trip" });
+  const stream = async (...events: object[]) => {
+    await waitFor(() => expect(server.streams.length).toBeGreaterThan(0));
+    await act(async () => server.streams.at(-1)!.send(...events));
+  };
+  const start = (...kinds: string[]) => ({ type: "start", place_id: LISBON.id, kinds });
+  const fact = (widget: object) => ({ type: "fact", place_id: LISBON.id, widget });
+  const done = { type: "done", place_id: LISBON.id };
+
+  it("fills the place's section and announces the new cards once, as a count", async () => {
+    renderPlace();
+    expect(within(panel()).getByRole("heading", { name: "Lisbon" })).toBeInTheDocument();
+    await stream(start("money", "daylight"));
+    await waitFor(() => expect(within(panel()).getByText("Loading Money")).toBeInTheDocument());
+    // Loading cards are not announced one by one.
+    expect(within(panel()).queryByRole("status")).not.toBeInTheDocument();
+    await stream(fact(card("money")), fact(card("daylight")), done);
+    expect(await screen.findByText("2 new cards in your trip.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("tab", { name: "Trip 2 new" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Trip 2 new" }));
+    expect(screen.getByRole("tab", { name: "Trip" })).toBeInTheDocument();
+  });
+
+  it("asks when the traveller would go, with no month", () => {
+    renderPlace({ monthKey: null, when: null });
+    expect(
+      within(panel()).getByText(
+        "Tell Layover when you would go to see the weather, daylight and holidays.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says which words it can't read a month from", () => {
+    renderPlace({ monthKey: null, when: "sometime warm" });
+    expect(
+      within(panel()).getByText("Layover can't read a month from 'sometime warm'."),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing about the month once there is one", () => {
+    renderPlace();
+    expect(within(panel()).queryByText(/when you would go|read a month/)).not.toBeInTheDocument();
+  });
+
+  it("says when the place is not on the map", () => {
+    renderPlace({ place: { ...LISBON, position: null } });
+    expect(within(panel()).getByText("Lisbon is not on the map.")).toBeInTheDocument();
+  });
+
+  it("offers Try again after a dropped stream, keeping the finished cards", async () => {
+    renderPlace();
+    await stream(start("money", "daylight"), fact(card("money")));
+    await act(async () => server.streams[0]!.drop());
+    expect(
+      await within(panel()).findByText("Layover could not finish getting this place's facts."),
+    ).toBeInTheDocument();
+    expect(within(panel()).getByRole("heading", { name: "Money" })).toBeInTheDocument();
+    server.state.trip = { place: LISBON, facts: [card("money")] };
+    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(server.streams).toHaveLength(2));
+    expect(within(panel()).getByRole("heading", { name: "Lisbon" })).toHaveFocus();
+  });
+
+  it("retries one failed card", async () => {
+    renderPlace();
+    await stream(
+      start("money"),
+      fact(card("money", LISBON, { state: "error", sources: [] })),
+      done,
+    );
+    await act(async () => server.streams[0]!.close());
+    const retry = await within(panel()).findByRole("button", { name: "Try again" });
+    // Several cards can offer it, so each says which card it is for.
+    expect(retry).toHaveAccessibleDescription("Money");
+    fireEvent.click(retry);
+    await waitFor(() => expect(server.streams[1]?.body).toEqual({ retry: "money" }));
+    expect(within(panel()).getByRole("heading", { name: "Money" })).toHaveFocus();
+  });
+
+  it("View on an answer the panel already holds focuses that card", async () => {
+    stubWide(false);
+    const money = card("money");
+    const chat = fakeFetch([]);
+    render(
+      <Workspace
+        name="Lisbon"
+        sample={false}
+        mapTrip={trip}
+        readyCount={0}
+        initialView="chat"
+        initialPlace={LISBON}
+        initialFacts={[money]}
+        initialMonthKey="2027-05"
+        chat={{
+          tripId: TRIP_ID,
+          fetch: chat.fetch,
+          initialMessages: [
+            {
+              id: "saved-2",
+              role: "layover",
+              seq: 2,
+              parts: [{ type: "widget", id: "saved-2-0", widget: money }],
+            },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(document.getElementById("fact-money")).toHaveFocus();
+  });
+
+  it("a trip_update changes the title, the place and its cards without a page load", async () => {
+    renderPlace({
+      facts: [card("money")] as never[],
+      replies: [
+        {
+          events: [
+            { type: "RUN_STARTED", threadId: TRIP_ID, runId: "r1" },
+            {
+              type: "CUSTOM",
+              name: "trip_update",
+              value: { place: PORTO, name: "Porto, May 2027", monthKey: "2027-05" },
+            },
+            { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
+          ] as never,
+        },
+      ],
+    });
+    server.state.trip = { place: PORTO, facts: [] };
+    fireEvent.change(screen.getByLabelText("Message to Layover"), {
+      target: { value: "Yes, change to Porto" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Porto, May 2027"),
+    );
+    expect(within(panel()).getByRole("heading", { name: "Porto" })).toBeInTheDocument();
+    expect(within(panel()).queryByRole("heading", { name: "Money" })).not.toBeInTheDocument();
   });
 });

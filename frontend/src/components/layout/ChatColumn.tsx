@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { ChatMessage, ChatWidget } from "@/lib/chat/client";
+import type { ChatMessage, ChatWidget, TripUpdate } from "@/lib/chat/client";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
@@ -21,15 +21,24 @@ export function ChatColumn({
   chat,
   place,
   onBriefChange,
+  onTripUpdate,
 }: {
   strip?: React.ReactNode;
   chat?: ChatConnection;
   place?: string;
   // Told the newest brief the chat shows, whenever it changes, so the trip panel shows the same one.
   onBriefChange?: (brief: BriefWidget) => void;
+  // Told when the chat says the trip's place, name or month changed.
+  onTripUpdate?: (update: TripUpdate) => void;
 }) {
   return chat ? (
-    <ConnectedChat strip={strip} chat={chat} place={place} onBriefChange={onBriefChange} />
+    <ConnectedChat
+      strip={strip}
+      chat={chat}
+      place={place}
+      onBriefChange={onBriefChange}
+      onTripUpdate={onTripUpdate}
+    />
   ) : (
     <OfflineChat strip={strip} place={place} />
   );
@@ -53,14 +62,19 @@ function ConnectedChat({
   chat,
   place,
   onBriefChange,
+  onTripUpdate,
 }: {
   strip?: React.ReactNode;
   chat: ChatConnection;
   place?: string;
   onBriefChange?: (brief: BriefWidget) => void;
+  onTripUpdate?: (update: TripUpdate) => void;
 }) {
-  const { messages, status, failure, busy, send, retry, stop, answer, composerRef } =
+  const { messages, status, failure, busy, tripUpdate, send, retry, stop, answer, composerRef } =
     useConnectedChat<HTMLTextAreaElement>(chat);
+  useEffect(() => {
+    if (tripUpdate) onTripUpdate?.(tripUpdate);
+  }, [tripUpdate, onTripUpdate]);
   const brief = latestBrief(messages);
   useEffect(() => {
     if (brief) onBriefChange?.(brief);

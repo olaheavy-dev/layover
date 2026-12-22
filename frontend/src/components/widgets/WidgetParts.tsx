@@ -24,6 +24,7 @@ export function ActionButton({
   disabled = false,
   busy = false,
   iconOnlyOnPhone = false,
+  describedBy,
   children,
 }: {
   variant: keyof typeof VARIANTS;
@@ -36,6 +37,8 @@ export function ActionButton({
   busy?: boolean;
   // Below `sm` only the icon shows, in a 44 px square; the words stay as the accessible name.
   iconOnlyOnPhone?: boolean;
+  // The id of what the button is about, when its words alone do not say.
+  describedBy?: string;
   children: ReactNode;
 }) {
   return (
@@ -43,6 +46,7 @@ export function ActionButton({
       type="button"
       className={`${BASE} ${iconOnlyOnPhone ? `min-w-11 ${VARIANTS[variant].replace("px-5", "px-0 sm:px-5")}` : VARIANTS[variant]}`}
       aria-label={label}
+      aria-describedby={describedBy}
       onClick={busy ? undefined : onClick}
       aria-disabled={busy || undefined}
       disabled={disabled}

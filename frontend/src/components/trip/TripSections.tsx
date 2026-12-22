@@ -1,17 +1,15 @@
 import { chipsOf } from "@/components/widgets/briefChips";
 import { plural } from "@/components/widgets/format";
-import { placesOf, PlaceList } from "@/components/widgets/MapWidget";
 import { SourceLabel, SourceNotKnown } from "@/components/widgets/SourceLabel";
-import { ROW_KINDS, Widget } from "@/components/widgets/Widget";
+import { Widget } from "@/components/widgets/Widget";
 import type { Trip } from "@/lib/samples";
 
 import { arcsOf } from "@/components/map/marks/arcs";
 import { MAP_CAPTIONS } from "@/components/map/marks/captions";
 import { dayRoutes, shownRoute } from "@/components/map/marks/routes";
 
-import { ExploreBridge } from "./ExploreBridge";
 import { FoldedStrip } from "./FoldedStrip";
-import { PlaceHero } from "./PlaceHero";
+import { PlaceSection } from "./PlaceSection";
 import { placeParts, Section, SECTION_TITLES } from "./sections";
 
 // One line for a folded strip, from the fields the widget has. A missing field adds nothing.
@@ -122,10 +120,6 @@ function RoutesText({ days }: { days: Trip["days"] }) {
 // its hero and ends with the map's places and the link to Explore.
 export function TripSections({ trip }: { trip: Trip }) {
   const parts = placeParts(trip);
-  const places = parts.map?.state === "filled" ? placesOf(parts.map) : [];
-  // The one-figure facts are rows; the rest of the place's widgets stay cards, after the rows.
-  const rows = parts.cards.filter((widget) => ROW_KINDS.has(widget.kind));
-  const cards = parts.cards.filter((widget) => !ROW_KINDS.has(widget.kind));
   const placeShown = Boolean(trip.chosen_place) && trip.place_widgets.length > 0;
   return (
     <>
@@ -148,43 +142,12 @@ export function TripSections({ trip }: { trip: Trip }) {
           Compare; once it does, the same text is in the place section (never both). */}
       {placeShown ? null : <ArcsText trip={trip} />}
       {trip.chosen_place && trip.place_widgets.length > 0 ? (
-        <section
-          id="place"
-          aria-labelledby="place-title"
-          className="flex scroll-mt-16 flex-col gap-4"
-        >
-          <PlaceHero intro={parts.intro} place={trip.chosen_place} sample={trip.is_sample} />
-          {rows.length > 0 ? (
-            <ul aria-label="Key facts" className="flex flex-col">
-              {rows.map((widget, index) => (
-                <Widget key={`${widget.kind}-${index}`} widget={widget} variant="row" />
-              ))}
-            </ul>
-          ) : null}
-          {cards.length > 0 ? (
-            <div className="flex flex-col gap-4">
-              {cards.map((widget, index) => (
-                <Widget key={`${widget.kind}-${index}`} widget={widget} />
-              ))}
-            </div>
-          ) : null}
-          {parts.map && places.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              <h3 className="font-display text-lg font-semibold">Places on the map</h3>
-              <PlaceList places={places} />
-              <div className="text-text-secondary flex flex-col gap-1 text-xs">
-                {parts.map.sources.map((label, index) => (
-                  <SourceLabel key={index} label={label} />
-                ))}
-              </div>
-            </div>
-          ) : parts.map ? (
-            // Loading, error or not known: the card says so, as it always did.
-            <Widget widget={parts.map} />
-          ) : null}
-          <ArcsText trip={trip} />
-          <ExploreBridge place={trip.chosen_place} />
-        </section>
+        <PlaceSection
+          name={trip.chosen_place}
+          parts={parts}
+          sample={trip.is_sample}
+          flights={<ArcsText trip={trip} />}
+        />
       ) : null}
       {trip.stay ? (
         <Section id="stay" title={SECTION_TITLES.stay}>

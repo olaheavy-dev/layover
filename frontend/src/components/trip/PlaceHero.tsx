@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Trip } from "@/lib/samples";
 
 import { NotKnown } from "../widgets/NotKnown";
+import { RetryButton } from "../widgets/FactContext";
+import { LoadingRegion } from "../widgets/InChatLog";
 import { ErrorNote } from "../widgets/PlaceParts";
 import { SourceLabel } from "../widgets/SourceLabel";
 import { exploreHref } from "@/lib/explore";
@@ -44,7 +46,7 @@ export function PlaceHero({
   const paragraphs = filled ? (intro.paragraphs ?? []) : [];
   const wikipedia = filled && intro.intro_source === "wikipedia";
   return (
-    <div className="flex flex-col gap-3">
+    <div data-place-hero className="flex flex-col gap-3">
       <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">{kicker}</p>
       <div
         className={`relative flex flex-col justify-end gap-1 overflow-hidden rounded-2xl ${
@@ -83,15 +85,16 @@ export function PlaceHero({
         ) : null}
       </div>
       {intro?.state === "loading" ? (
-        <div className="flex flex-col gap-2" role="status">
+        <LoadingRegion className="flex flex-col gap-2">
           <span className="sr-only">Loading the introduction to {place}</span>
           <div className="bg-bg-tertiary h-4 w-2/3 rounded-sm" aria-hidden="true" />
           <div className="bg-bg-tertiary h-4 w-1/2 rounded-sm" aria-hidden="true" />
-        </div>
+        </LoadingRegion>
       ) : null}
       {intro?.state === "error" ? (
         <ErrorNote message="Layover could not read the Wikivoyage guide just now. No introduction is shown." />
       ) : null}
+      <RetryButton describedBy="place-title" />
       {intro?.state === "empty" ? (
         <p className="text-text-secondary text-sm">Nothing to show yet</p>
       ) : null}

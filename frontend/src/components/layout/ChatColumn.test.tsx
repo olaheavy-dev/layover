@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { PinsProvider } from "@/components/chat/pins";
+import { LISBON } from "@/lib/facts.testing";
 import { sampleOf } from "@/components/widgets/testing";
 import { fakeFetch } from "@/lib/chat/testing";
 
@@ -78,10 +79,13 @@ describe("ChatColumn", () => {
     // Loading placeholders are still `role="status"` inside the log: not part of #317 (see the PR's
     // "Noticed, not changed"), so this test does not claim them.
     const unloadable = { ...(await sampleOf("unloadable", "error")) };
-    const daylight = await sampleOf("daylight", "filled");
+    const daylight = {
+      ...(await sampleOf("daylight", "filled")),
+      about: { id: LISBON.id, country: LISBON.country },
+    };
     const send = vi.fn(async () => new Response("{}", { status: 409 }));
     render(
-      <PinsProvider tripId="AbCdEfGhIjKlMnOpQrStUv" initial={[]} place="Lisbon" send={send}>
+      <PinsProvider tripId="AbCdEfGhIjKlMnOpQrStUv" initial={[]} place={LISBON} send={send}>
         <ChatColumn
           chat={{
             tripId: "AbCdEfGhIjKlMnOpQrStUv",

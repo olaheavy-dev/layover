@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 export type PhoneView = "chat" | "trip";
 
@@ -23,10 +23,19 @@ export function PhoneTabs({
 }: {
   view: PhoneView;
   onViewChange: (view: PhoneView) => void;
+  // How many filled cards the trip has gained. The badge shows those not yet seen: opening the
+  // Trip tab clears it. A smaller number means a new place, and the count starts again.
   newCount?: number;
   // How many facts of the trip are ready: "8 ready". Not shown at 0 or when unknown.
   readyCount?: number;
 }) {
+  // Adjusted while rendering, as React describes for state that follows a prop.
+  const [seen, setSeen] = useState(0);
+  const total = newCount ?? 0;
+  const nowSeen = view === "trip" ? total : total < seen ? 0 : seen;
+  if (nowSeen !== seen) setSeen(nowSeen);
+  const unseen = total - nowSeen;
+
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
@@ -62,9 +71,9 @@ export function PhoneTabs({
               }`}
             >
               {label}{" "}
-              {tab === "trip" && newCount ? (
+              {tab === "trip" && unseen > 0 ? (
                 <span className="bg-accent-primary text-text-on-accent rounded-full px-2 py-0.5 text-xs font-medium">
-                  {newCount} new
+                  {unseen} new
                 </span>
               ) : null}
               {tab === "trip" && readyCount ? (

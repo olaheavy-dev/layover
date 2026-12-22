@@ -4,7 +4,7 @@ import type { IControl, Map, Marker } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BaseMap } from "./BaseMap";
-import { cameraTo, type Padding } from "./camera";
+import { cameraTo, placeTarget, type CameraPlace, type Padding } from "./camera";
 import { arcEndPins, arcPoints, arcsOf } from "./marks/arcs";
 import { captionsFor } from "./marks/captions";
 import { comparePinsOf } from "./marks/compare";
@@ -60,6 +60,7 @@ function pinElement(pin: Pin, labelled = false): HTMLElement {
 
 export function TripMap({
   trip,
+  place,
   padding,
   frame,
   onPan,
@@ -69,6 +70,10 @@ export function TripMap({
   className = "",
 }: {
   trip: MapTrip;
+  // A working trip's place (spec 6b.6). The camera looks at it, and moves there when it changes,
+  // even if the traveller has moved the map: a yes is their own choice, not new content. A place
+  // with no position keeps the view as it is.
+  place?: CameraPlace | null;
   padding: Padding;
   // The pins to frame, chosen by the traveller's reading (`followTarget`). Without it the camera
   // frames every pin. Once given, new places in `trip` do not move the camera.
@@ -148,6 +153,9 @@ export function TripMap({
   const seq = frame?.seq ?? 0;
   const bounds = framed ?? allBounds;
   const boundsKey = JSON.stringify(bounds);
+  const placeId = place?.id ?? null;
+  const target = place ? placeTarget(place) : null;
+  const placeKey = JSON.stringify([placeId, target]);
   const [status, setStatus] = useState<MapStatus>("loading");
   const mapRef = useRef<Map | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -159,9 +167,9 @@ export function TripMap({
     () => (overlay > 0 ? { ...padding, bottom: (padding.bottom ?? 0) + overlay } : padding),
     [padding, overlay],
   );
-  const latest = useRef({ bounds, padding: framing, onPan });
+  const latest = useRef({ bounds, place, padding: framing, onPan });
   useEffect(() => {
-    latest.current = { bounds, padding: framing, onPan };
+    latest.current = { bounds, place, padding: framing, onPan };
   });
   const overlayCallback = useRef(onOverlayHeight);
   useEffect(() => {
@@ -231,23 +239,26 @@ export function TripMap({
   const padKey = JSON.stringify(framing);
   const panned = useRef(false);
   const lastSeq = useRef(seq);
+  const lastPlace = useRef(placeId);
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    if (lastSeq.current !== seq) {
+    if (lastSeq.current !== seq || lastPlace.current !== placeId) {
       lastSeq.current = seq;
+      lastPlace.current = placeId;
       panned.current = false;
     }
-    if (panned.current) {
+    const chosen = latest.current.place;
+    const toPlace = chosen ? placeTarget(chosen) : null;
+    // A place with no position: only the padding is applied, so the view stays.
+    if (panned.current || (chosen && !toPlace)) {
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0, ...latest.current.padding });
       return;
     }
-    cameraTo(
-      map,
-      { bounds: latest.current.bounds ?? WELCOME_BOUNDS },
-      { padding: latest.current.padding },
-    );
-  }, [ready, padKey, boundsKey, seq]);
+    cameraTo(map, toPlace ?? { bounds: latest.current.bounds ?? WELCOME_BOUNDS }, {
+      padding: latest.current.padding,
+    });
+  }, [ready, padKey, boundsKey, seq, placeId, placeKey]);
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -260,11 +271,15 @@ export function TripMap({
         }
         decorative={banner}
         options={{
-          bounds: bounds ?? WELCOME_BOUNDS,
-          fitBoundsOptions: {
-            padding: { top: 0, right: 0, bottom: 0, left: 0, ...padding },
-            maxZoom: 14,
-          },
+          ...(target && "center" in target
+            ? { center: target.center, zoom: target.zoom }
+            : {
+                bounds: bounds ?? WELCOME_BOUNDS,
+                fitBoundsOptions: {
+                  padding: { top: 0, right: 0, bottom: 0, left: 0, ...padding },
+                  maxZoom: 14,
+                },
+              }),
           ...(banner
             ? { interactive: false }
             : {

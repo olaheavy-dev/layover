@@ -67,3 +67,21 @@ describe("PhoneTabs", () => {
     expect(nav).toContainElement(screen.getByRole("tablist"));
   });
 });
+
+describe("PhoneTabs, new cards", () => {
+  it("the count clears when the Trip tab opens, and later cards count from there", () => {
+    const props = { onViewChange: () => {} };
+    const { rerender } = render(<PhoneTabs view="chat" newCount={3} {...props} />);
+    expect(screen.getByRole("tab", { name: "Trip 3 new" })).toBeInTheDocument();
+    rerender(<PhoneTabs view="trip" newCount={3} {...props} />);
+    expect(screen.queryByText(/new$/)).not.toBeInTheDocument();
+    rerender(<PhoneTabs view="chat" newCount={3} {...props} />);
+    expect(screen.queryByText(/new$/)).not.toBeInTheDocument();
+    rerender(<PhoneTabs view="chat" newCount={5} {...props} />);
+    expect(screen.getByRole("tab", { name: "Trip 2 new" })).toBeInTheDocument();
+    // A new place starts the count again.
+    rerender(<PhoneTabs view="chat" newCount={0} {...props} />);
+    rerender(<PhoneTabs view="chat" newCount={4} {...props} />);
+    expect(screen.getByRole("tab", { name: "Trip 4 new" })).toBeInTheDocument();
+  });
+});

@@ -11,14 +11,16 @@ export const RetryContext = createContext<(() => void) | null>(null);
 export const AnchorContext = createContext<string | undefined>(undefined);
 
 // "Try again" on a failed card. The button goes as soon as the card loads again, so focus moves to
-// the card's heading first (the heading stays while the card changes state).
-export function RetryButton() {
+// the card's heading first (the heading stays while the card changes state). `describedBy` is that
+// heading's id: several cards can offer the same words.
+export function RetryButton({ describedBy }: { describedBy?: string }) {
   const retry = useContext(RetryContext);
   if (!retry) return null;
   return (
     <div>
       <ActionButton
         variant="secondary"
+        describedBy={describedBy}
         onClick={(event) => {
           event?.currentTarget
             .closest("[data-fact-row], [data-widget], [data-place-hero]")

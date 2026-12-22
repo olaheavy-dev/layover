@@ -1,5 +1,12 @@
 // @vitest-environment node
-import { pinnedCardsOf, pinWidget, tripIsMissing, toChatMessages, tripNameOf } from "./trips";
+import {
+  factsOf,
+  pinnedCardsOf,
+  pinWidget,
+  tripIsMissing,
+  toChatMessages,
+  tripNameOf,
+} from "./trips";
 
 const ID = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -233,5 +240,46 @@ describe("pinWidget", () => {
       throw new TypeError("network");
     });
     expect(await pinWidget(ID, { message_seq: 2, widget_index: 0 }, failing)).toBeNull();
+  });
+});
+
+// Step 3: the saved place, name and facts of a working trip.
+describe("a trip with a place", () => {
+  const live = { status: "live", source: "Frankfurter", captured_at: "2026-11-18T09:00:00Z" };
+
+  it("reads saved facts back as Cached (decision 0025)", () => {
+    const [fact] = factsOf({ facts: [{ kind: "money", sources: [live] } as never] });
+    expect(fact).toMatchObject({ sources: [{ status: "cached" }] });
+  });
+
+  it("is named by the server's name", () => {
+    expect(tripNameOf({ name: "Lisbon, May 2027", brief: null, messages: [] } as never)).toBe(
+      "Lisbon, May 2027",
+    );
+  });
+
+  it("keeps which place each pin was saved with", () => {
+    const [pinned] = pinnedCardsOf({
+      messages: [
+        {
+          seq: 2,
+          role: "layover",
+          text: "",
+          widgets: [{ kind: "money", sources: [] } as never],
+          created_at: "2026-11-18T09:00:01Z",
+        },
+      ],
+      pinned: [
+        {
+          message_seq: 2,
+          widget_index: 0,
+          kind: "money",
+          pinned_at: "2026-11-18T09:00:02Z",
+          place_id: "Q597",
+          place_name: "Lisbon",
+        },
+      ],
+    });
+    expect(pinned).toMatchObject({ place_id: "Q597", place_name: "Lisbon" });
   });
 });

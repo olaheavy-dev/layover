@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ChatActions } from "@/components/chat/actions";
 import { PinsProvider, usePins } from "@/components/chat/pins";
@@ -24,15 +24,19 @@ import { TripMap } from "@/components/map/TripMap";
 import { useIsWide } from "@/components/map/useIsWide";
 import { Widget } from "@/components/widgets/Widget";
 import type { ChatConnection } from "@/components/chat/useConnectedChat";
+import type { ChatWidget, TripUpdate } from "@/lib/chat/client";
+import type { FactKind, TripPlace } from "@/lib/facts";
 import { tripPath } from "@/lib/links";
 import type { PinnedCard } from "@/lib/trips";
 
-import { Section, SECTION_TITLES } from "./sections";
+import { PINNED_TITLE, pinnedFor, Section, SECTION_TITLES } from "./sections";
 import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
 import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
 import { PinnedCards, pinnedCardId } from "./PinnedCards";
 import { PeekBar, type SheetHeight } from "./TripSheet";
+import { useTripFacts } from "./useTripFacts";
+import { factCardId, WorkingPlace } from "./WorkingPlace";
 
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
 // inset frame with the trip panel floating over its left. Below 1280 px: a two-item header, the
@@ -48,15 +52,33 @@ import { PeekBar, type SheetHeight } from "./TripSheet";
 // server). `chat` connects the chat to the backend; without it (the sample trip) the chat is
 // offline. `readyCount` is the number of facts ready: the Trip tab's badge and the phone strip
 // show it only above 0.
+//
+// A working trip with a place fills its panel from the facts route (`useTripFacts`) and moves the
+// map there. The chat's `trip_update` changes the place, the title and the facts without a page
+// load. Its Trip tab counts the new cards instead of the ready ones.
+const EMPTY_MAP: MapTrip = { place_widgets: [] };
+const NO_FACTS: ChatWidget[] = [];
+
+// The map of a working trip's place, from its position in Layover's place list.
+function mapOfPlace(place: TripPlace | null): MapTrip {
+  if (!place?.position) return EMPTY_MAP;
+  const centre = { name: place.name, ...place.position, url: "" };
+  return {
+    place_widgets: [{ kind: "map", state: "filled", sources: [], centre }],
+  } as unknown as MapTrip;
+}
 export function Workspace({
-  name,
+  name: initialName,
   sample,
-  mapTrip,
+  mapTrip: givenMapTrip,
   canvas,
   initialBrief,
   initialPinned,
-  readyCount,
-  place,
+  readyCount: givenReadyCount,
+  place: samplePlace,
+  initialPlace = null,
+  initialFacts = NO_FACTS,
+  initialMonthKey = null,
   initialView,
   chat,
 }: {
@@ -71,8 +93,12 @@ export function Workspace({
   // The side answers already added to a working trip (read again after a reload).
   initialPinned?: PinnedCard[];
   readyCount: number;
-  // The chosen place, named in the follow-up composer.
+  // The sample trip's chosen place, named in the follow-up composer.
   place?: string;
+  // A working trip's chosen place, its saved facts and its travel month, as the trip was read.
+  initialPlace?: TripPlace | null;
+  initialFacts?: ChatWidget[];
+  initialMonthKey?: string | null;
   // A trip link opens on the Trip tab when there is a trip to show (the board's first screen).
   initialView: PhoneView;
   chat?: Pick<ChatConnection, "tripId" | "initialMessages" | "fetch">;
@@ -83,6 +109,31 @@ export function Workspace({
   const [panelOpen, setPanelOpen] = useState(true);
   const wide = useIsWide();
   const [brief, setBrief] = useState<BriefWidget | null>(initialBrief ?? null);
+  // A working trip's place, name and month: as read with the page, then as the chat says.
+  const [current, setCurrent] = useState({
+    place: initialPlace,
+    name: initialName,
+    monthKey: initialMonthKey,
+  });
+  const onTripUpdate = useCallback(
+    (update: TripUpdate) => {
+      const name = update.name ?? update.place?.name ?? initialName;
+      setCurrent({ place: update.place, name, monthKey: update.monthKey });
+      document.title = `${name} · Layover`;
+    },
+    [initialName],
+  );
+  const working = !sample && chat?.tripId !== undefined && chat.tripId !== null;
+  const tripPlace = current.place;
+  const name = current.name;
+  const placeName = tripPlace?.name ?? samplePlace;
+  const facts = useTripFacts(chat?.tripId ?? "", tripPlace, initialFacts, current.monthKey);
+  const workingMap = useMemo(() => mapOfPlace(tripPlace), [tripPlace]);
+  const mapTrip = tripPlace ? workingMap : givenMapTrip;
+  // "8 ready" counts the facts the panel shows; the map is not a fact.
+  const readyCount = tripPlace
+    ? facts.widgets.filter((widget) => widget.state === "filled" && widget.kind !== "map").length
+    : givenReadyCount;
   const frame = useRef<HTMLDivElement>(null);
   const [clearance, setClearance] = useState(0);
   const [sheetHeight, setSheetHeight] = useState<SheetHeight>("half");
@@ -152,12 +203,17 @@ export function Workspace({
   // "View" beside "Already in your trip": show the trip (the Trip tab on a phone, the sheet at
   // half if it is at peek, the panel if it was hidden), then bring the pinned card into view.
   const [viewing, setViewing] = useState<{ id: string; n: number } | null>(null);
-  const viewPinned = useCallback((seq: number, index: number) => {
+  const viewCard = useCallback((id: string) => {
     setView("trip");
     setPanelOpen(true);
     setSheetHeight((height) => (height === "peek" ? "half" : height));
-    setViewing((last) => ({ id: pinnedCardId(seq, index), n: (last?.n ?? 0) + 1 }));
+    setViewing((last) => ({ id, n: (last?.n ?? 0) + 1 }));
   }, []);
+  const viewPinned = useCallback(
+    (seq: number, index: number) => viewCard(pinnedCardId(seq, index)),
+    [viewCard],
+  );
+  const viewFact = useCallback((kind: FactKind) => viewCard(factCardId(kind)), [viewCard]);
   useEffect(() => {
     if (!viewing) return;
     const card = document.getElementById(viewing.id);
@@ -180,12 +236,25 @@ export function Workspace({
           className="trip:col-start-1 trip:row-start-1 relative z-10 px-5 [&_svg]:h-[1.4rem]"
         />
       </div>
-      <PhoneTabs view={view} onViewChange={setView} readyCount={readyCount} />
+      <PhoneTabs
+        view={view}
+        onViewChange={setView}
+        readyCount={working ? undefined : readyCount}
+        newCount={working ? facts.newCount : undefined}
+      />
       {/* A real box (WebKit drops the landmark from `display: contents`): from 1280 px it spans the
           whole grid, under the header, and shares the page's tracks (subgrid) for its two panels. */}
       <main className="trip:col-span-2 trip:col-start-1 trip:row-span-2 trip:row-start-1 trip:grid trip:grid-cols-subgrid trip:grid-rows-subgrid flex min-h-0 flex-1 flex-col">
         {/* In `main` but outside the tab panels, so it is there whichever tab shows. */}
         <h1 className="sr-only">{name}</h1>
+        {/* Said once, when a run of facts has finished: how many, not each card. */}
+        {tripPlace ? (
+          <p role="status" className="sr-only">
+            {facts.loading.size === 0 && facts.newCount > 0
+              ? `${facts.newCount} new ${facts.newCount === 1 ? "card" : "cards"} in your trip.`
+              : ""}
+          </p>
+        ) : null}
         <div
           id="panel-chat"
           role="tabpanel"
@@ -193,8 +262,9 @@ export function Workspace({
           className={`${view === "chat" ? "flex" : "hidden"} trip:flex trip:col-start-1 trip:row-start-2 min-h-0 flex-1 flex-col`}
         >
           <ChatColumn
-            place={place}
+            place={placeName}
             onBriefChange={setBrief}
+            onTripUpdate={onTripUpdate}
             chat={
               chat
                 ? {
@@ -245,12 +315,20 @@ export function Workspace({
                   />
                 }
               >
-                {canvas ?? <BriefPanel brief={brief} />}
+                {canvas ?? (
+                  <BriefPanel
+                    brief={brief}
+                    place={tripPlace}
+                    facts={facts}
+                    monthKey={current.monthKey}
+                  />
+                )}
               </TripPanel>
             </SectionReportContext.Provider>
             <div className="absolute inset-0">
               <TripMap
                 trip={mapTrip}
+                place={tripPlace}
                 padding={wide ? paddingFor("panel", clearance) : paddingFor("sheet", sheetPx)}
                 frame={frameTarget}
                 placesLabel={sample ? "Places in the sample trip" : undefined}
@@ -270,8 +348,10 @@ export function Workspace({
     <PinsProvider
       tripId={chat.tripId}
       initial={initialPinned ?? []}
-      place={place}
+      place={tripPlace ?? undefined}
+      facts={facts.widgets}
       onView={viewPinned}
+      onViewFact={viewFact}
     >
       {page}
     </PinsProvider>
@@ -280,17 +360,31 @@ export function Workspace({
   );
 }
 
-// A working trip's panel so far: the newest brief the chat shows, then the side answers added from
-// the chat, or the empty panel before either. The brief's buttons are off here (`locked`): they belong to the chat, which is where the
-// traveller answers, and a button that did nothing would only look broken.
-function BriefPanel({ brief }: { brief: BriefWidget | null }) {
-  const pinned = usePins()?.cards ?? [];
-  if (!brief && pinned.length === 0) return <Canvas />;
+// A working trip's panel: the newest brief the chat shows, then the trip's place with its facts
+// and the cards added from the chat, or the empty panel before any of them. Before there is a place,
+// an added card has a section of its own. The brief's buttons are off here (`locked`): they belong
+// to the chat, which is where the traveller answers, and a button that did nothing would only look
+// broken.
+function BriefPanel({
+  brief,
+  place,
+  facts,
+  monthKey,
+}: {
+  brief: BriefWidget | null;
+  place: TripPlace | null;
+  facts: ReturnType<typeof useTripFacts>;
+  monthKey: string | null;
+}) {
+  const cards = usePins()?.cards ?? [];
+  const pinned = pinnedFor(cards, place?.id);
+  if (!brief && !place && pinned.length === 0) return <Canvas />;
   return (
     <Canvas
+      place={place?.name}
       sections={[
         ...(brief ? (["brief"] as const) : []),
-        ...(pinned.length > 0 ? (["place"] as const) : []),
+        ...(place || pinned.length > 0 ? (["place"] as const) : []),
       ]}
     >
       {brief ? (
@@ -304,8 +398,19 @@ function BriefPanel({ brief }: { brief: BriefWidget | null }) {
           </ChatActions>
         </Section>
       ) : null}
-      {pinned.length > 0 ? (
-        <Section id="place" title="Added from the chat">
+      {place ? (
+        <WorkingPlace
+          place={place}
+          facts={facts.widgets}
+          loading={facts.loading}
+          dropped={facts.dropped}
+          retry={facts.retry}
+          monthKey={monthKey}
+          when={brief?.when ?? null}
+          pinned={cards}
+        />
+      ) : pinned.length > 0 ? (
+        <Section id="place" title={PINNED_TITLE}>
           <PinnedCards cards={pinned} />
         </Section>
       ) : null}

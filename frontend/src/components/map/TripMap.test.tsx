@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 
+import { ISLAND_ZOOM, TOWN_ZOOM } from "./camera";
 import { MAP_LOAD_TIMEOUT_MS, WELCOME_BOUNDS } from "./mapConfig";
 import { TripMap } from "./TripMap";
 
@@ -635,5 +636,55 @@ describe("TripMap marks", () => {
     await waitFor(() => expect(onOverlayHeight).toHaveBeenCalledWith(96));
     // The sheet's 300 px plus the controls' 96 px.
     await waitFor(() => expect(map.fits.at(-1)?.[1]).toMatchObject({ padding: { bottom: 396 } }));
+  });
+});
+
+// Step 3 (spec 6b.6): after a yes the map moves to the place, even if the traveller had moved it.
+describe("TripMap and the trip's place", () => {
+  beforeEach(() => {
+    FakeMap.instances = [];
+    FakeMarker.instances = [];
+    FakeMap.throwOnCreate = false;
+  });
+
+  const lisbonPlace = { id: "Q597", kind: "town", position: { lat: 38.708, lon: -9.139 } } as const;
+  const tenerife = { id: "Q40846", kind: "island", position: { lat: 28.27, lon: -16.61 } } as const;
+  const empty = { place_widgets: [] } as never;
+
+  it("moves to the place after a yes, though the traveller has dragged the map", async () => {
+    const { rerender } = render(<TripMap trip={empty} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    act(() => map.emit("dragstart"));
+    rerender(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    expect(map.flights[0]).toMatchObject({ center: [-9.139, 38.708], zoom: TOWN_ZOOM });
+    expect(map.flights[0]).not.toHaveProperty("essential");
+  });
+
+  it("gives an island the wider view", async () => {
+    const { rerender } = render(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    rerender(<TripMap trip={empty} padding={{}} place={tenerife} />);
+    await waitFor(() =>
+      expect(map.flights.at(-1)).toMatchObject({ center: [-16.61, 28.27], zoom: ISLAND_ZOOM }),
+    );
+    expect(ISLAND_ZOOM).toBeLessThan(TOWN_ZOOM);
+  });
+
+  it("keeps the view for a place with no position", async () => {
+    const { rerender } = render(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    const moves = map.flights.length + map.fits.length;
+    rerender(
+      <TripMap trip={empty} padding={{}} place={{ id: "Q1", kind: "town", position: null }} />,
+    );
+    await waitFor(() => expect(map.paddings.length).toBeGreaterThan(0));
+    expect(map.flights.length + map.fits.length).toBe(moves);
   });
 });

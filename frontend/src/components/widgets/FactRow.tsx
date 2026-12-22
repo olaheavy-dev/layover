@@ -217,7 +217,7 @@ export function FactRow({
       ) : (
         extra
       )}
-      <RetryButton />
+      <RetryButton describedBy={labelId} />
       {loading ? (
         // Where a filled row has its 44 px "Show details" button and the (empty) box its details
         // open in: every row kind but a climate row with no months has them, so the row does not

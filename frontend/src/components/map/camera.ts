@@ -1,5 +1,7 @@
 import type { LngLatBoundsLike, Map } from "maplibre-gl";
 
+import { EXPLORE_PLACE_ZOOM } from "./mapConfig";
+
 export type Padding = { top?: number; right?: number; bottom?: number; left?: number };
 export type CameraTarget =
   { center: [number, number]; zoom?: number } | { bounds: LngLatBoundsLike };
@@ -20,4 +22,26 @@ export function cameraTo(
   } else {
     map.flyTo({ center: target.center, zoom: target.zoom, padding: full });
   }
+}
+
+// How close the map looks at the trip's place. An island gets the wider view, so the whole island
+// shows (spec 6b.6). At zoom 6.5 a 390 px map is about 280 km across at Mediterranean latitudes,
+// which holds the largest islands on Layover's list; a town is drawn as close as Explore draws one.
+export const TOWN_ZOOM = EXPLORE_PLACE_ZOOM;
+export const ISLAND_ZOOM = 6.5;
+
+// The part of the trip's place the camera reads.
+export type CameraPlace = {
+  id: string;
+  kind: string;
+  position: { lat: number; lon: number } | null;
+};
+
+/** Where the camera looks for the trip's place: null when the place has no position. */
+export function placeTarget(place: CameraPlace): CameraTarget | null {
+  if (!place.position) return null;
+  return {
+    center: [place.position.lon, place.position.lat],
+    zoom: place.kind === "island" ? ISLAND_ZOOM : TOWN_ZOOM,
+  };
 }
