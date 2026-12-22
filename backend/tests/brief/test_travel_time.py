@@ -435,3 +435,31 @@ def test_a_year_after_a_list_across_new_year(today: date, when: str, expected: T
     Source: review of #429's 072d663; issue #429's month rules.
     """
     assert travel_time(when, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "when", "expected"),
+    [
+        (TODAY, "late May or early June 2028", middle(2028, 5)),
+        (TODAY, "May to mid June 2028", middle(2028, 5)),
+        (TODAY, "end of May or start of June 2028", middle(2028, 5)),
+        (TODAY, "May, or June 2028", middle(2028, 5)),
+        (TODAY, "May or perhaps even June 2028", middle(2028, 5)),
+        (TODAY, "late December to early January 2028", middle(2027, 12)),
+        (TODAY, "May 2027 or June 2028", middle(2027, 5)),
+        (TODAY, "May, not August 2028", middle(2027, 5)),
+        (TODAY, "June or mid-May 2028", middle(2028, 6)),
+        (date(2027, 1, 5), "late May or early June next year", middle(2028, 5)),
+        (date(2027, 1, 5), "late May or early June this year", middle(2027, 5)),
+    ],
+)
+def test_a_year_counts_whatever_words_stand_between_months(
+    today: date, when: str, expected: TravelTime
+) -> None:
+    """Working: a year written directly beside a later month is the first month's too, whatever
+    words stand between; with two years the first month keeps its own. A December before a January
+    of 2028 is in 2027. A ruled-out month brings no year. The hyphen of "mid-May" is not a range.
+
+    Source: review of #429's 80caf2d; issue #429's month rules.
+    """
+    assert travel_time(when, today) == expected
