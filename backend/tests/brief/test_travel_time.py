@@ -275,3 +275,67 @@ def test_long_or_repeated_text_is_quick(when: str) -> None:
     assert time.perf_counter() - started < 0.5
     if len(when) > 200:
         assert found is None
+
+
+@pytest.mark.parametrize(
+    "when",
+    ["12 & 13 May", "12 + 13 May", "10/11 June", "Sat 5/Sun 6 June"],
+)
+def test_days_written_as_a_list_leave_the_month(when: str) -> None:
+    """Working: two days joined by "&", "+" or "/" are a list, not a stay, so only the month is
+    kept (day 15, dates not set). May and June 2027 are the next ones after 22 Dec 2026.
+
+    Source: re-review of #429, finding 1.
+    """
+    month = 5 if "May" in when else 6
+    assert travel_time(when, TODAY) == middle(2027, month)
+
+
+@pytest.mark.parametrize(
+    "when",
+    ["Sat, 5 June to Sat, 12 June", "5th of June through to 12th of June"],
+)
+def test_a_stay_with_commas_or_through_to(when: str) -> None:
+    """Working: the weekday and its comma do not part a day from its month, and "through to" is
+    "to": 5 to 12 June 2027.
+
+    Source: re-review of #429, finding 1.
+    """
+    assert travel_time(when, TODAY) == days(date(2027, 6, 5), date(2027, 6, 12))
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "any month but August",
+        "outside August",
+        "can't travel in August",
+        "can\u2019t travel in August",
+        "cannot do August",
+        "don't want August",
+        "do not want to go in August",
+    ],
+)
+def test_more_ways_to_rule_a_month_out(when: str) -> None:
+    """Working: August is the only month written and it is ruled out, so there is no month.
+
+    Source: re-review of #429, finding 1; decision 0011 rule 1.
+    """
+    assert travel_time(when, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("we can't do June, so July", middle(2027, 7)),
+        ("next year, March", middle(2027, 3)),
+        ("sometime warm but June", middle(2027, 6)),
+    ],
+)
+def test_the_month_that_is_left_is_read(when: str, expected: TravelTime) -> None:
+    """Working: June is ruled out and July is not; "next year" before a comma is 2027; "but" alone
+    rules nothing out.
+
+    Source: re-review of #429, finding 1.
+    """
+    assert travel_time(when, TODAY) == expected

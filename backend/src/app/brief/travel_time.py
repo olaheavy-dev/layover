@@ -128,9 +128,36 @@ _SUBJECT_OR_VERB = frozenset(
     }
 )
 _RANGE = frozenset({"to", "until", "till", "through", "thru", "-", "\u2013", "\u2014"})
-_LIST = frozenset({"and", "or", ","})
-_JOINS_MONTHS = _RANGE | _LIST | {"nor", "/"}
-_RULES_OUT = frozenset({"not", "except", "avoid", "avoiding", "excluding"})
+_LIST = frozenset({"and", "or", ",", "&", "+", "/"})
+_JOINS_MONTHS = _RANGE | _LIST | {"nor"}
+_RULES_OUT = frozenset(
+    {"not", "cannot", "never", "except", "avoid", "avoiding", "excluding", "outside"}
+)
+# "any month but August": "but" rules a month out only after one of these.
+_ANY_TIME = frozenset({"month", "months", "time", "anytime", "anything"})
+# Words that may stand between what rules a month out and the month ("don't want to go in May").
+_BETWEEN_NOT_AND_MONTH = frozenset(
+    {
+        "in",
+        "for",
+        "during",
+        "to",
+        "do",
+        "go",
+        "going",
+        "travel",
+        "travelling",
+        "traveling",
+        "want",
+        "be",
+        "get",
+        "away",
+        "come",
+        "make",
+        "manage",
+    }
+)
+_MOST_WORDS_BETWEEN = 5
 _WEEKDAYS = frozenset(
     {
         "monday",
@@ -262,19 +289,31 @@ def _token(tokens: list[str], at: int) -> str:
 
 def _tidy(tokens: list[str]) -> list[str]:
     """Without the words that sit between a day and its month ("the", a weekday before a day,
-    "of" before a month), and with "'27" written as 2027."""
+    "of" before a month), with "through to" as "to", "n't" as "not" and "'27" as 2027."""
     words: list[str] = []
     for token in tokens:
         if token == "the":  # noqa: S105 - a word of the text
             continue
-        if _SHORT_YEAR.fullmatch(token) and words and words[-1] in ("'", "\u2019"):
+        apostrophe = bool(words) and words[-1] in ("'", "\u2019")
+        if apostrophe and _SHORT_YEAR.fullmatch(token):
             words[-1] = f"20{token}"
-            continue
-        words.append(token)
+        elif apostrophe and token == "t" and len(words) > 1:  # noqa: S105 - a word of the text
+            words[-2:] = ["not"]
+        elif words and token == "to" and words[-1] in ("through", "thru"):  # noqa: S105
+            words[-1] = token
+        else:
+            words.append(token)
     kept: list[str] = []
+    skip_comma = False
     for at, token in enumerate(words):
-        if token in _WEEKDAYS and _DAY.fullmatch(_token(words, at + 1)):
+        if skip_comma:
+            skip_comma = False
             continue
+        if token in _WEEKDAYS:
+            comma = _token(words, at + 1) == ","
+            if _DAY.fullmatch(_token(words, at + 1 + comma)):
+                skip_comma = comma
+                continue
         before_a_month = _token(words, at + 1) in MONTHS
         day_behind = bool(kept) and _DAY.fullmatch(kept[-1]) is not None
         if token == "of" and before_a_month and day_behind:  # noqa: S105 - a word of the text
@@ -361,9 +400,14 @@ def _months_written(tokens: list[str]) -> list[_Mention]:
 
 def _ruled_out(tokens: list[str], mention: _Mention) -> bool:
     before = mention.start - 1
-    if _token(tokens, before) in ("in", "for", "during"):
+    for _ in range(_MOST_WORDS_BETWEEN):
+        if _token(tokens, before) not in _BETWEEN_NOT_AND_MONTH:
+            break
         before -= 1
-    return _token(tokens, before) in _RULES_OUT
+    word, previous = _token(tokens, before), _token(tokens, before - 1)
+    if word == "but":
+        return previous in _ANY_TIME
+    return word in _RULES_OUT and previous != "why"
 
 
 def _is_a_verb(tokens: list[str], mention: _Mention) -> bool:
@@ -430,7 +474,7 @@ def _year_beside(tokens: list[str], mention: _Mention) -> int | None:
 
 def _says_next_year(tokens: list[str], mention: _Mention) -> bool:
     after = mention.end + (_token(tokens, mention.end) == ",")
-    before = mention.start - (_token(tokens, mention.start - 1) == "in")
+    before = mention.start - (_token(tokens, mention.start - 1) in ("in", ","))
     return ["next", "year"] in (tokens[after : after + 2], tokens[max(before - 2, 0) : before])
 
 
