@@ -12,10 +12,13 @@ import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import cast
 
 import anyio
 import structlog
+from pydantic import BaseModel
 
+from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.place import PlaceRef, PlaceWidget, TripPlace
 from app.contract.widgets import Widget
@@ -81,17 +84,28 @@ class _Job:
     keeping: bool = False  # being saved, so it is not cancelled
 
 
+def _as_read_back(value: object, fetched_at: datetime) -> object:
+    """`value` with every Live label in it turned to Cached, at any depth."""
+    if isinstance(value, SourceLabel):
+        if value.status != "live":
+            return value
+        captured = value.captured_at or fetched_at
+        return value.model_copy(update={"status": "cached", "captured_at": captured})
+    if isinstance(value, BaseModel):
+        changed = {
+            name: _as_read_back(getattr(value, name), fetched_at)
+            for name in type(value).model_fields
+        }
+        return value.model_copy(update=changed)
+    if isinstance(value, list):
+        return [_as_read_back(item, fetched_at) for item in value]
+    return value
+
+
 def _read_back(card: Widget, fetched_at: datetime) -> Widget:
-    """A saved card sent again: what was Live when saved is Cached now (decision 0025)."""
-    labels = [
-        label.model_copy(
-            update={"status": "cached", "captured_at": label.captured_at or fetched_at}
-        )
-        if label.status == "live"
-        else label
-        for label in card.sources
-    ]
-    return card.model_copy(update={"sources": labels})
+    """A saved card sent again: what was Live when saved is Cached now (decision 0025). The whole
+    card is walked, as the website's `readBack.ts` does, so a new nested label is not missed."""
+    return cast("Widget", _as_read_back(card, fetched_at))
 
 
 def _good(ctx: FactContext, source: FactSource, fact: StoredFact | None) -> StoredFact | None:

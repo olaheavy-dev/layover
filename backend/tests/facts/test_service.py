@@ -412,6 +412,30 @@ async def test_a_kept_live_card_is_sent_as_cached(ctx: FactContext) -> None:
     assert [(s.status, s.captured_at) for s in card.sources] == [("cached", fetched)]
 
 
+async def test_a_kept_cards_inner_live_labels_are_sent_as_cached_too(ctx: FactContext) -> None:
+    """Decision 0025, at every depth, as the website's `readBack.ts` does."""
+    fetched = datetime(2026, 12, 1, 9, tzinfo=UTC)
+    live = SourceLabel(status="live", source="A test", captured_at=fetched)
+    card = Money(
+        kind="money",
+        state="filled",
+        country="Portugal",
+        currency_name="euro",
+        currency_source=live,
+        sources=[live],
+    )
+    stored = [StoredFact("money", "", card, fetched)]
+
+    [(_, sent)], _ = await _refresh(ctx, _raising("money"), stored, None)
+
+    assert isinstance(sent, Money)
+    assert sent.currency_source is not None
+    assert (sent.currency_source.status, sent.sources[0].status) == ("cached", "cached")
+    assert sent.currency_source.captured_at == fetched
+    assert card.currency_source is not None
+    assert card.currency_source.status == "live"  # the saved card is not changed
+
+
 @pytest.mark.parametrize("which", ["registry", "scripted"])
 async def test_every_holidays_card_of_a_split_stay_names_both_months(
     ctx: FactContext, which: str
