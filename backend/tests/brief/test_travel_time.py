@@ -10,6 +10,7 @@ Source for every case: issue #429's plan, step 4, and docs/superpowers/specs/
 
 import time
 from datetime import date
+from itertools import product
 
 import pytest
 
@@ -463,3 +464,81 @@ def test_a_year_counts_whatever_words_stand_between_months(
     Source: review of #429's 80caf2d; issue #429's month rules.
     """
     assert travel_time(when, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "when", "expected"),
+    [
+        (date(2027, 1, 5), "May this year or June", middle(2027, 5)),
+        (date(2027, 1, 5), "May this year", middle(2027, 5)),
+        (date(2027, 1, 5), "12 May this year", days(date(2027, 5, 12))),
+        (date(2027, 1, 5), "sometime May this year", middle(2027, 5)),
+        (date(2027, 1, 5), "March this year or April", middle(2027, 3)),
+        (date(2027, 5, 31), "April or May this year", None),
+        (TODAY, "may this work?", None),
+        (TODAY, "What may I need this year?", None),
+        (date(2027, 1, 5), "June, or if not September next year", middle(2028, 6)),
+        (TODAY, "not September", None),
+    ],
+)
+def test_this_year_makes_may_a_month_and_if_not_rules_nothing_out(
+    today: date, when: str, expected: TravelTime | None
+) -> None:
+    """Working: "May this year" is the month, not "may this". From 5 Jan 2027 it is May 2027; on
+    31 May 2027, April of this year is past. "if not September" offers September, so "next year"
+    (2028) is June's too.
+
+    Source: sweep of #429's 895f70b; issue #429's month rules.
+    """
+    assert travel_time(when, today) == expected
+
+
+_SWEPT_MONTHS = {
+    "January": 1,
+    "March": 3,
+    "May": 5,
+    "June": 6,
+    "September": 9,
+    "November": 11,
+    "December": 12,
+}
+# The text between the two months, and whether it makes a range. The rules name neither "perhaps
+# even" nor "if not": words like these must not lose the year.
+_SWEPT_JOINS = {
+    " or ": False,
+    " to ": True,
+    " - ": True,
+    ", or ": False,
+    " or if not ": False,
+    " or perhaps even ": False,
+}
+_SWEPT_YEARS = ("2028", "next year")
+_SWEPT_PARTS = ("", "early ", "mid ", "late ")
+
+
+def _first_of_two(first: int, second: int, is_range: bool) -> TravelTime:
+    """The rule: the year after the second month is 2028 ("next year" from 2027). The first month
+    has it too, unless the pair runs into the new year: the second is earlier in the calendar, and
+    the two are a range or at most six months apart going forward."""
+    runs_over = second < first and (is_range or (second - first) % 12 <= 6)
+    return middle(2028 - int(runs_over), first)
+
+
+def test_a_sweep_of_two_months_and_a_year() -> None:
+    """Working: see `_first_of_two`; today is 5 Jan 2027.
+
+    Source: issue #429's month rules; sweep of #429's 895f70b.
+    """
+    today = date(2027, 1, 5)
+    pairs = [(a, b) for a in _SWEPT_MONTHS for b in _SWEPT_MONTHS if a != b]
+    cases = list(product(pairs, _SWEPT_JOINS, _SWEPT_YEARS))
+    assert len(cases) == 504  # 42 pairs x 6 joins x 2 ways to say the year
+    wrong = []
+    for index, ((first, second), join, year) in enumerate(cases):
+        part = _SWEPT_PARTS[index % 4]
+        other = _SWEPT_PARTS[index // 4 % 4]
+        when = f"{part}{first}{join}{other}{second} {year}"
+        expected = _first_of_two(_SWEPT_MONTHS[first], _SWEPT_MONTHS[second], _SWEPT_JOINS[join])
+        if travel_time(when, today) != expected:
+            wrong.append(when)
+    assert wrong == []

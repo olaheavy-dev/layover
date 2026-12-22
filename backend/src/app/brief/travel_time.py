@@ -412,11 +412,19 @@ def _ruled_out(tokens: list[str], mention: _Mention) -> bool:
     word, previous = _token(tokens, before), _token(tokens, before - 1)
     if word == "but":
         return previous in _ANY_TIME
-    return word in _RULES_OUT and previous != "why"
+    # "why not June?" and "June, or if not September" offer the month.
+    return word in _RULES_OUT and previous not in ("why", "if")
 
 
 def _is_a_verb(tokens: list[str], mention: _Mention) -> bool:
-    """A pronoun or a verb follows ("may I", "12 may work") and nothing before says month."""
+    """A pronoun or a verb follows ("may I", "12 may work") and nothing before says month. A
+    year after it ("May this year") is not such a word."""
+    at = mention.at
+    if (
+        tokens[at + 1 : at + 3] in (["this", "year"], ["next", "year"])
+        or _year_at(tokens, at + 1) is not None
+    ):
+        return False
     before = _token(tokens, mention.at - 1)
     return (
         tokens[mention.at] in _ALSO_VERBS
@@ -439,6 +447,7 @@ def _written_as_a_month(tokens: list[str], mention: _Mention) -> bool:
         or _token(tokens, before) in _BEFORE_A_MONTH
         or _year_beside(tokens, mention) is not None
         or _says_year(tokens, mention, "next")
+        or _says_year(tokens, mention, "this")
         or after in ("half", "bank")
         or (after == "," and _token(tokens, at + 2).isdigit())
         or not any(t.isalnum() for t in tokens[:at])
