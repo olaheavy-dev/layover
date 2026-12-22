@@ -117,7 +117,7 @@ function DaylightRow({ widget }: { widget: Light }) {
             { small: "15 May, the middle of the month: your dates are not set yet" },
           ],
           figure: "14 h 20 min",
-          sources: [["Cached", "astral"]],
+          sources: [["Cached", "astral (Python library)", "link"]],
         }}
       />
     );
