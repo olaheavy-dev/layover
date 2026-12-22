@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, HttpUrl, StringConstraints
 
-from app.contract.common import WidgetBase
+from app.contract.place import PlaceWidget
 from app.contract.widgets._parts import Part
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -23,7 +23,7 @@ class PlacePhoto(Part):
     licence_url: HttpUrl
 
 
-class PlaceIntro(WidgetBase):
+class PlaceIntro(PlaceWidget):
     kind: Literal["place_intro"]
     place: str
     hero_line: str | None = None

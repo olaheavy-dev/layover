@@ -707,6 +707,7 @@
       "place": "Lisbon",
       "month": 5,
       "sea_temp_c": 17,
+      "averages_period": "December 2022 to October 2026",
       "sources": [
         {
           "status": "live",
@@ -724,11 +725,11 @@
       "sunrise": "06:20:00",
       "sunset": "20:40:00",
       "day_length_minutes": 860,
-      "credit_url": "https://sunrise-sunset.org/",
       "sources": [
         {
           "status": "live",
           "source": "sunrise-sunset.org",
+          "source_url": "https://sunrise-sunset.org/",
           "captured_at": "2026-11-18T09:00:00Z"
         }
       ]
@@ -740,6 +741,7 @@
       "to_currency": "EUR",
       "rate": "1.15",
       "rate_date": "2026-11-18",
+      "rate_kind": "official",
       "country": "Portugal",
       "currency_name": "euro",
       "currency_source": {

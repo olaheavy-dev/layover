@@ -1,4 +1,4 @@
-"""Tests for the 22 widget models."""
+"""Tests for the 24 widget models."""
 
 import json
 from datetime import UTC, datetime
@@ -41,6 +41,8 @@ EXPECTED_KINDS = (
     "fare_list",
     "transport_route",
     "choices",
+    "place_offer",
+    "passages",
     "unloadable",
 )
 
@@ -82,6 +84,8 @@ MINIMAL: dict[str, dict[str, Any]] = {
     "fare_list": {"origin": "BRS", "month": "2027-03"},
     "transport_route": {"origin": "Paddington", "destination": "Heathrow", "dates_set": True},
     "choices": {"question": "Which airport?", "options": [OPTION_A, OPTION_B]},
+    "place_offer": {},
+    "passages": {"place": "Lisbon"},
     "unloadable": {
         "original_kind": "daylight",
         "sources": [{"status": "unavailable", "source": "Layover"}],
@@ -95,8 +99,8 @@ def _payload(kind: str) -> dict[str, Any]:
     return {"kind": kind, "state": state, "sources": [], **extra, **MINIMAL[kind]}
 
 
-def test_twenty_two_kinds() -> None:
-    assert len(WIDGET_KINDS) == 22
+def test_twenty_four_kinds() -> None:
+    assert len(WIDGET_KINDS) == 24
     assert WIDGET_KINDS == EXPECTED_KINDS
 
 
@@ -1177,6 +1181,7 @@ def test_money_pounds_has_no_rate() -> None:
             adapter.validate_python({**base, **extra})
     # Another currency keeps its rate.
     other = {**base, "to_currency": "EUR", "rate": "1.15", "rate_date": "2026-11-18"}
+    other["rate_kind"] = "official"
     assert adapter.validate_python(other)
 
 
@@ -1368,3 +1373,139 @@ def test_only_the_sample_trip_fills_photo() -> None:
     assert len(intros) == 1
     assert intros[0]["photo"]["url"] == "/samples/lisbon.jpg"
     assert intros[0]["photo"]["credit"] == "João Reguengos"
+
+
+def _rejected(payload: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python(payload)
+
+
+def _accepted(payload: dict[str, Any]) -> None:
+    TypeAdapter(Widget).validate_python(payload)
+
+
+def test_a_sea_temperature_needs_its_period() -> None:
+    sea = {**_payload("sea_conditions"), "sea_temp_c": 17.0}
+    _rejected(sea)
+    _accepted({**sea, "averages_period": "December 2022 to October 2026"})
+    _accepted(_payload("sea_conditions"))
+
+
+def test_a_rate_needs_its_kind() -> None:
+    money = {**_payload("money"), "to_currency": "EUR", "rate": "1.15"}
+    _rejected(money)
+    _rejected({**money, "rate_kind": "guess"})
+    _accepted({**money, "rate_kind": "official"})
+    _accepted({**money, "rate_kind": "average"})
+
+
+@pytest.mark.parametrize("sun", ["always_up", "always_down"])
+@pytest.mark.parametrize(
+    "time_field", [{"sunrise": "06:20"}, {"sunset": "20:40"}, {"day_length_minutes": 860}]
+)
+def test_no_times_when_the_sun_stays_up_or_down(sun: str, time_field: dict[str, Any]) -> None:
+    daylight = {**_payload("daylight"), "sun": sun}
+    _accepted(daylight)
+    _rejected({**daylight, **time_field})
+    _accepted({**_payload("daylight"), **time_field})
+
+
+def test_daylight_no_longer_carries_a_credit_link() -> None:
+    _rejected({**_payload("daylight"), "credit_url": "https://sunrise-sunset.org/"})
+
+
+@pytest.mark.parametrize("kind", ["climate_chart", "sea_conditions", "daylight", "time_difference"])
+def test_a_card_can_name_the_point_it_was_measured_at(kind: str) -> None:
+    _accepted({**_payload(kind), "measured_at": "Santa Cruz de Tenerife"})
+
+
+def test_holidays_that_run_into_a_later_month_give_both_ends() -> None:
+    holidays = {**_payload("public_holidays"), "year": 2026, "month": 12}
+    _accepted({**holidays, "end_year": 2027, "end_month": 1})
+    _rejected({**holidays, "end_year": 2027})
+    _rejected({**holidays, "end_month": 1})
+    _rejected({**holidays, "end_year": 2026, "end_month": 12})
+    _rejected({**_payload("public_holidays"), "end_year": 2027, "end_month": 1})
+
+
+def _place(name: str, kind: str = "town") -> dict[str, Any]:
+    return {
+        "id": f"Q-{name}",
+        "name": name,
+        "country": "Spain",
+        "country_code": "ES",
+        "kind": kind,
+        "position": None,
+        "facts_at": None,
+    }
+
+
+def _which(*labels: str, without: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    return [
+        {"label": label, "value": label, **({} if label in without else {"place": _place(label)})}
+        for label in labels
+    ]
+
+
+def test_place_choices_all_carry_a_place() -> None:
+    base = _payload("choices")
+    _accepted({**base, "options": _which("A", "B")})
+    _rejected({**base, "options": _which("A", "B", without=("B",))})
+
+
+def test_a_pick_that_is_the_yes_has_seven_places_at_most_and_one_not_yet() -> None:
+    base = {**_payload("choices"), "sets_place": True}
+    seven = tuple(f"P{n}" for n in range(7))
+    _accepted({**base, "options": _which(*seven, "Not yet", without=("Not yet",))})
+    _accepted({**base, "options": _which("A", "Not yet", without=("Not yet",))})
+    # No "Not yet", two options without a place, a placeless option by another name.
+    _rejected({**base, "options": _which("A", "B")})
+    _rejected({**base, "options": _which("A", "Not yet", "No", without=("Not yet", "No"))})
+    _rejected({**base, "options": _which("A", "No", without=("No",))})
+    _rejected({**base, "options": _which("A", "Not yet")})
+    eight = tuple(f"P{n}" for n in range(8))
+    _rejected({**base, "options": _which(*eight)})
+
+
+def test_a_pick_that_is_the_yes_offers_only_towns_and_islands() -> None:
+    base = {**_payload("choices"), "sets_place": True}
+    options = _which("A", "Not yet", without=("Not yet",))
+    options[0]["place"] = _place("A", "country")
+    _rejected({**base, "options": options})
+    _accepted({**base, "sets_place": False, "options": [options[0], *_which("B")]})
+
+
+def test_choice_labels_are_unique() -> None:
+    base = _payload("choices")
+    _accepted({**base, "options": [OPTION_A, OPTION_B]})
+    _rejected({**base, "options": [OPTION_A, {**OPTION_B, "label": OPTION_A["label"]}]})
+
+
+def test_not_known_links_only_to_travel_advice() -> None:
+    base = _payload("not_known")
+    _accepted({**base, "link": "https://www.gov.uk/foreign-travel-advice"})
+    _rejected({**base, "link": "https://www.gov.uk/foreign-travel-advice/portugal"})
+    _rejected({**base, "link": "https://example.com/foreign-travel-advice"})
+
+
+PASSAGE: dict[str, Any] = {
+    "id": "portugal#entry",
+    "licence": "Open Government Licence v3.0",
+    "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "heading": "Entry requirements",
+    "text": "Sample passage text.",
+    "url": "https://www.gov.uk/foreign-travel-advice/portugal",
+    "source_name": "GOV.UK",
+    "updated_on": "2026-11-18",
+}
+
+
+@pytest.mark.parametrize("field", sorted(PASSAGE))
+def test_a_passage_needs_its_link_and_date(field: str) -> None:
+    base = {**_payload("passages"), "state": "filled", "sources": [SOURCE]}
+    _accepted({**base, "passages": [PASSAGE]})
+    _rejected({**base, "passages": [{k: v for k, v in PASSAGE.items() if k != field}]})
+
+
+def test_filled_passages_are_not_an_empty_list() -> None:
+    _rejected({**_payload("passages"), "state": "filled", "sources": [SOURCE], "passages": []})

@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "retry": {
+      "anyOf": [
+        {
+          "enum": [
+            "map",
+            "place_intro",
+            "climate_chart",
+            "sea_conditions",
+            "daylight",
+            "time_difference",
+            "public_holidays",
+            "money",
+            "advice_card"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retry"
+    }
+  },
+  "title": "FactsRequest",
+  "type": "object"
+}

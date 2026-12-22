@@ -74,7 +74,7 @@ def test_filled_widget_needs_a_source() -> None:
 
 
 def test_filled_widget_without_source_allowed_for_own_content_kinds() -> None:
-    assert frozenset({"brief_summary", "not_known"}) == NO_OUTSIDE_SOURCE
+    assert frozenset({"brief_summary", "not_known", "place_offer"}) == NO_OUTSIDE_SOURCE
     for kind in NO_OUTSIDE_SOURCE:
         assert _Widget(kind=kind, state="filled", sources=[]).sources == []
 

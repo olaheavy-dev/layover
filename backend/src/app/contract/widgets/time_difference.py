@@ -5,10 +5,10 @@ from typing import Literal, Self
 
 from pydantic import model_validator
 
-from app.contract.common import WidgetBase
+from app.contract.place import PlaceWidget
 
 
-class TimeDifference(WidgetBase):
+class TimeDifference(PlaceWidget):
     kind: Literal["time_difference"]
     place: str
     place_zone: str | None = None  # IANA name, for example "Europe/Lisbon"
@@ -17,6 +17,7 @@ class TimeDifference(WidgetBase):
     uk_offset_minutes: int | None = None  # UTC offset on that day, BST included
     place_offset_minutes: int | None = None
     difference_minutes: int | None = None  # place minus UK; positive is ahead
+    measured_at: str | None = None  # the point the zone is for, when it is not `place`
 
     @model_validator(mode="after")
     def _difference_matches(self) -> Self:

@@ -5,6 +5,7 @@
   "to_currency": "EUR",
   "rate": "1.15",
   "rate_date": "2026-11-18",
+  "rate_kind": "official",
   "conversion": {
     "amount": {
       "amount_minor": 50000,

@@ -33,7 +33,15 @@ def test_days_are_itinerary_days() -> None:
 
 def test_a_pin_points_at_a_stored_widget_and_copies_nothing() -> None:
     pin = Pin(message_seq=2, widget_index=0, kind="daylight", pinned_at="2026-12-15T09:00:00Z")
-    assert set(Pin.model_fields) == {"message_seq", "widget_index", "kind", "pinned_at"}
+    assert set(Pin.model_fields) == {
+        "message_seq",
+        "widget_index",
+        "kind",
+        "pinned_at",
+        "place_id",
+        "place_name",
+    }
+    assert (pin.place_id, pin.place_name) == (None, None)
     trip = Trip(trip_id="t1", is_sample=False, name="A trip", share=ShareSettings(), pinned=[pin])
     assert trip.pinned == [pin]
 

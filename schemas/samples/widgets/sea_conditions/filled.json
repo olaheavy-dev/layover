@@ -4,6 +4,7 @@
   "place": "Lisbon",
   "month": 5,
   "sea_temp_c": 17,
+  "averages_period": "December 2022 to October 2026",
   "sources": [
     {
       "status": "live",

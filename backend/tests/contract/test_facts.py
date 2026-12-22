@@ -1,0 +1,61 @@
+"""The facts route's request and events (step 3, contract only)."""
+
+from typing import Any
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from app.contract.facts import (
+    DATED_KINDS,
+    FactAbsent,
+    FactEvent,
+    FactReady,
+    FactsDone,
+    FactsRequest,
+    FactsStart,
+)
+
+_EVENT: TypeAdapter[FactEvent] = TypeAdapter(FactEvent)
+LOADING = {
+    "kind": "daylight",
+    "state": "loading",
+    "sources": [],
+    "place": "Lisbon",
+    "dates_set": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("payload", "model"),
+    [
+        ({"type": "start", "place_id": "Q597", "kinds": ["map", "money"]}, FactsStart),
+        ({"type": "fact", "place_id": "Q597", "widget": LOADING}, FactReady),
+        ({"type": "absent", "place_id": "Q597", "kind": "sea_conditions"}, FactAbsent),
+        ({"type": "done", "place_id": "Q597"}, FactsDone),
+    ],
+)
+def test_events_are_told_apart_by_type(payload: dict[str, Any], model: type) -> None:
+    assert isinstance(_EVENT.validate_python(payload), model)
+
+
+def test_the_first_event_never_promises_a_sea_card() -> None:
+    with pytest.raises(ValidationError):
+        _EVENT.validate_python({"type": "start", "place_id": "Q597", "kinds": ["sea_conditions"]})
+
+
+def test_a_request_retries_one_known_fact_or_none() -> None:
+    assert FactsRequest().retry is None
+    assert FactsRequest.model_validate({"retry": "money"}).retry == "money"
+    with pytest.raises(ValidationError):
+        FactsRequest.model_validate({"retry": "fare_card"})
+
+
+def test_the_dated_facts_are_the_ones_that_need_a_month() -> None:
+    # Spec 6b.5: without a month the panel has the introduction, map, money and travel advice.
+    assert {
+        "climate_chart",
+        "sea_conditions",
+        "daylight",
+        "time_difference",
+        "public_holidays",
+    } == DATED_KINDS

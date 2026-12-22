@@ -98,6 +98,21 @@
       "title": "Kind",
       "type": "string"
     },
+    "link": {
+      "anyOf": [
+        {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Link"
+    },
     "missing": {
       "anyOf": [
         {

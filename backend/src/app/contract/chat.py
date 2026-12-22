@@ -7,8 +7,9 @@ snake_case; `model_dump(by_alias=True)` and `model_validate` use the wire names.
 A widget travels as an `ACTIVITY_SNAPSHOT` whose `activityType` is the widget's `kind` and
 whose `content` is the widget. A new trip is announced by AG-UI's `CUSTOM` event named
 `trip_created`, whose `value` is `{"tripId": ...}`; a saved reply is identified by `reply_saved`,
-whose `value` is `{"messageSeq": ...}` (3c: what "Add to trip" points at). For `trip_created`,
-`RUN_STARTED` comes first, before Layover knows
+whose `value` is `{"messageSeq": ...}` (3c: what "Add to trip" points at). A change to the trip's
+place, month or name is sent as `trip_update`. For `trip_created`, `RUN_STARTED` comes first,
+before Layover knows
 whether the message is about travel, so its `threadId` alone can't say a trip was made (plan,
 Task 11). A `not_travel` first message creates no trip and sends no `trip_created`. On
 `POST /v1/trips/{trip_id}/chat` the path's `trip_id` wins: a body `threadId` that differs is a 422
@@ -34,6 +35,7 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
+from app.contract.place import TripPlace
 from app.contract.widgets import WIDGET_KINDS, Widget
 
 MAX_MESSAGE_LENGTH = 4000
@@ -193,8 +195,26 @@ class ReplySaved(_Wire):
     value: ReplySavedValue
 
 
-# Both are `CUSTOM` events, told apart by their `name`.
-CustomEvent = Annotated[TripCreated | ReplySaved, Field(discriminator="name")]
+class TripUpdateValue(_Wire):
+    """What changed about the trip. A field that did not change is left out. The place keeps
+    snake_case, as widgets do."""
+
+    place: TripPlace | None = None
+    name: str | None = None
+    month_key: str | None = None  # `app.brief.travel_time.month_key`
+
+
+class TripUpdate(_Wire):
+    """AG-UI's `CUSTOM` event, used for one thing: the trip's place, travel month or name
+    changed."""
+
+    type: Literal["CUSTOM"] = "CUSTOM"
+    name: Literal["trip_update"]  # required on the wire, so no default
+    value: TripUpdateValue
+
+
+# All are `CUSTOM` events, told apart by their `name`.
+CustomEvent = Annotated[TripCreated | ReplySaved | TripUpdate, Field(discriminator="name")]
 
 ChatEvent = Annotated[
     RunStarted
@@ -227,5 +247,7 @@ __all__ = [
     "TextMessageStart",
     "TripCreated",
     "TripCreatedValue",
+    "TripUpdate",
+    "TripUpdateValue",
     "UserMessage",
 ]

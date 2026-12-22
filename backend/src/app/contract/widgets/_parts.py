@@ -2,15 +2,17 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
-from app.contract.common import MoneyEstimate, MoneyValue, SourceLabel
-
-
-class Part(BaseModel):
-    """Base for the small models inside a widget: strict and immutable."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
+from app.contract.common import (
+    GeoPoint,
+    Latitude,
+    Longitude,
+    MoneyEstimate,
+    MoneyValue,
+    Part,
+    SourceLabel,
+)
 
 
 class Fare(Part):
@@ -61,6 +63,23 @@ def check_budget_gap(
         raise ValueError('budget_position "on" means a gap of exactly zero')
 
 
+__all__ = [
+    "POSITION_SOURCES",
+    "Airport",
+    "BudgetPosition",
+    "CostLine",
+    "Fare",
+    "FlightRoute",
+    "GeoPoint",
+    "Latitude",
+    "Longitude",
+    "Part",
+    "YearMonth",
+    "check_budget_gap",
+    "check_partial_flag",
+    "check_position_source",
+]
+
 YearMonth = Annotated[str, StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]  # "2026-03"
 
 
@@ -96,29 +115,6 @@ def check_partial_flag(
     )
     if not is_partial and missing:
         raise ValueError("a line has no amount, so is_partial must be True")
-
-
-Latitude = Annotated[float, Field(ge=-90, le=90)]
-Longitude = Annotated[float, Field(ge=-180, le=180)]
-
-
-class GeoPoint(Part):
-    """A position in WGS84 decimal degrees: `lat` north is positive, `lon` east is positive.
-
-    Both numbers come together. A position we do not have is `null` for the whole point, never
-    0, 0 (decision 0011, rule 4): that point is in the sea off West Africa, so no airport, place,
-    stop or hotel has it. Rounding (4 places for places and airports, 5 for stops and hotels)
-    is done once, by the refresh tools or adapters, not here.
-    """
-
-    lat: Latitude
-    lon: Longitude
-
-    @model_validator(mode="after")
-    def _not_zero_zero(self) -> Self:
-        if self.lat == 0 and self.lon == 0:
-            raise ValueError("a position of 0, 0 is a missing value: send null instead")
-        return self
 
 
 class Airport(Part):

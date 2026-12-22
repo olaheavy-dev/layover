@@ -5,10 +5,10 @@ from typing import Literal, Self
 
 from pydantic import HttpUrl, field_validator, model_validator
 
-from app.contract.common import WidgetBase
+from app.contract.place import PlaceWidget
 
 
-class AdviceCard(WidgetBase):
+class AdviceCard(PlaceWidget):
     kind: Literal["advice_card"]
     place: str
     title: str | None = None

@@ -1,4 +1,4 @@
-"""The 22 widget models, the `Widget` union and the states each kind must show."""
+"""The 24 widget models, the `Widget` union and the states each kind must show."""
 
 from typing import Annotated
 
@@ -19,7 +19,9 @@ from app.contract.widgets.itinerary_day import ItineraryDay
 from app.contract.widgets.map import Map
 from app.contract.widgets.money import Money
 from app.contract.widgets.not_known import NotKnown
+from app.contract.widgets.passages import Passages
 from app.contract.widgets.place_intro import PlaceIntro
+from app.contract.widgets.place_offer import PlaceOffer
 from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.contract.widgets.time_difference import TimeDifference
@@ -49,6 +51,8 @@ Widget = Annotated[
     | FareList
     | TransportRoute
     | Choices
+    | PlaceOffer
+    | Passages
     | Unloadable,
     Field(discriminator="kind"),
 ]
@@ -75,6 +79,8 @@ WIDGET_KINDS: tuple[str, ...] = (
     "fare_list",
     "transport_route",
     "choices",
+    "place_offer",
+    "passages",
     "unloadable",
 )
 
@@ -122,6 +128,9 @@ WIDGET_STATES: dict[str, tuple[str, ...]] = {
     "fare_list": ("filled", "loading", "empty", "error", "not_known", "one_place_not_known"),
     "transport_route": ("filled", "loading", "error", "not_known"),
     "choices": ("filled", "loading", "chosen"),
+    # Layover's own question: like `choices`, it has no empty or error state.
+    "place_offer": ("filled", "loading"),
+    "passages": ("filled", "loading", "empty", "error"),
     # Layover's own stand-in for a stored card that no longer loads: only the error state.
     "unloadable": ("error",),
 }
@@ -144,7 +153,9 @@ __all__ = [
     "Map",
     "Money",
     "NotKnown",
+    "Passages",
     "PlaceIntro",
+    "PlaceOffer",
     "PublicHolidays",
     "SeaConditions",
     "TimeDifference",
