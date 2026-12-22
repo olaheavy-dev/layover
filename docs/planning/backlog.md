@@ -18,6 +18,8 @@ The repository held documents and their checks only until the design was approve
 
 The build order is approved ([01 §4](../product/01-research-and-direction.md#4-build-order), 20 Nov 2026). Each step is a milestone named "Build N: …" and ends with a gate. Issues for each step's own work are opened when its plan is written.
 
+**Build step 3** ([design](../superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md), agreed 22 Dec 2026) is built in two waves: [wave 1](../superpowers/plans/2026-12-22-build-step-3-wave-1.md) is #429, then #430, #431 and #369 together, then #432 and #433, then #434; [wave 2](../superpowers/plans/2026-12-22-build-step-3-wave-2.md) is #435 to #438. The owner tries wave 1 before wave 2 starts.
+
 **Batch H** ([2026-12-14-batch-h.md](../superpowers/plans/2026-12-14-batch-h.md), agreed 14 Dec 2026) is merged apart from P6c (events, #326), which waits for the owner's Ticketmaster key. Its closed issues (#334, #304, #307, #308, #309, #320, #329, #330, #339, #166, #242, #322, #324, #390 and others) have left this list. Batches F and G are merged.
 
 | # | Issue | Item | Milestone | Notes |
@@ -33,7 +35,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 191 | #366 | Explore's place index adds about 109 MB at start-up, beside the chat's own index | Build 3 | `noticed` while building P6a |
 | 192 | #367 | Explore needs the database: with none, the routes fail instead of showing Unavailable | Build 3 | `noticed` while building P6a |
 | 190 | #365 | Small tap targets inside the trip panel's widgets: source links, Stay, brief chips (left by G2b; G2c made the source links inside rows 44 px, so what is left is the Stay control, the brief chips and the source links inside cards) | Build 3 | `noticed` in the G2a visual review (#93) |
-| 193 | #369 | A working trip's panel fills from the chat (stay, days and place facts as the agent builds them) | Build 3 | `noticed` while building G2b (#166) |
+| 193 | #369 | A working trip's panel fills from the chat (place facts; stay and days follow in step 5) | Build 3 | PR 4 of step 3's wave 1; `noticed` while building G2b (#166) |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 200 | #385 | Final screen-reader check before going public (VoiceOver) | Build 7 | the owner, 15 Dec 2026: "Push the checks to final checks for the site not now" |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
@@ -78,6 +80,17 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
 | 212 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
+| 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
+| 214 | #429 | Step 3 contract: a trip's place, its facts, passages and storage | Build 3 | Step 3, wave 1, PR 1 |
+| 215 | #430 | Choose and change a trip's place in the chat | Build 3 | Step 3, wave 1, PR 2 |
+| 216 | #431 | Facts route: gather a place's facts, with daylight, time difference and holidays | Build 3 | Step 3, wave 1, PR 3 |
+| 217 | #432 | Weather averages and sea temperature from Open-Meteo | Build 3 | Step 3, wave 1, PR 5 |
+| 218 | #433 | Exchange rate and place introduction | Build 3 | Step 3, wave 1, PR 6 |
+| 219 | #434 | The research agent answers questions about a place | Build 3 | Step 3, wave 1, PR 7 |
+| 220 | #435 | Travel advice from GOV.UK: the card, sections, entry and safety answers | Build 3 | Step 3, wave 2, PR 8 |
+| 221 | #436 | Wikivoyage guides: fetch, store and search by text | Build 3 | Step 3, wave 2, PR 9 |
+| 222 | #437 | Search guides by meaning on our own server, with a switch | Build 3 | Step 3, wave 2, PR 10 |
+| 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |

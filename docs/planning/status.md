@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 22 Dec 2026, start of session: the four `orjson` alerts are dismissed (#426) and finished items are corrected. **Batch I wave 1 is built and merged** (7 PRs, #411 to #423; list below). Batch H is merged except P6c (Ticketmaster events), which waits for Ticketmaster to approve the owner's access request (see "Blockers"). Batch I wave 2 (#369) needs a design session with the owner first (see "Next steps"). Open pull requests on 22 Dec 2026: see "Open pull requests" below.
+Last updated: 22 Dec 2026: **build step 3 is designed and planned, and wave 1 is being built** (see "Build step 3"). The four `orjson` alerts are dismissed (#426). Batch I wave 1 is merged (7 PRs, #411 to #423). Batch H is merged except P6c (Ticketmaster events), which waits for Ticketmaster to approve the owner's access request (see "Blockers").
 
 ## Stage
 
@@ -28,7 +28,15 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 - **#401** (Dependabot, the `fastapi` range to `<0.169`): a `0.x` minor bump counts as major, so it needs a review, not a merge on green checks. Its lock file moves FastAPI from 0.165.2 to 0.168.0.
 - **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
-- **The PR that records the `orjson` dismissals (#426).**
+- **The PR that adds step 3's design and plans.** Wave 1's PRs follow it; see "Build step 3".
+
+## Build step 3 (started 22 Dec 2026)
+
+[Design](../superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md), [wave 1 plan](../superpowers/plans/2026-12-22-build-step-3-wave-1.md), [wave 2 plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md); the owner's answers are in the register (22 Dec 2026). It replaces "batch I wave 2".
+
+- **Wave 1, in order:** #429 alone (contract and storage); #430, #431 and #369 together, with #369 merged last of the three; #432 and #433 once #431 has merged; #434 last.
+- **Then stop:** the owner tries wave 1 before wave 2 (#435 to #438) starts.
+- **Real-model run:** one at the end of each wave, inside $20 a month, from January 2027.
 
 ## Batch I wave 1 (merged 21 Dec 2026)
 
@@ -157,8 +165,8 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 ## Next steps
 
 **Start of the next session:**
-1. **Batch I wave 2:** a design session and the data contract for #369 (a working trip's panel fills from the chat), with the owner present (AGENTS.md, ticket batches, plan phase).
-2. **Step 3's own build** ("Facts about one place", the research agent): its design session.
+1. **Build step 3, wave 1:** carry on in the order under "Build step 3", from the first issue that is still open.
+2. **The owner tries wave 1,** then says whether wave 2 starts.
 3. **Triage the new `noticed` issues:** #412, #414, #420 and #422. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 4. **Review Dependabot #401** (see "Open pull requests").
 5. **Update `orjson` when a fixed version is released (#426):** its four Dependabot alerts were dismissed on 22 Dec 2026 because no fix existed, so GitHub will not remind anyone.
@@ -207,19 +215,20 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 
 - How long a working trip link and a shared trip link last (before step 7).
 - The cost-cap figures, after step 4 measures a whole trip's cost.
-- The vector database (step 3). Hosting and the database are decided ([0014](../decisions/0014-hosting-and-database.md)); Neon's plan, region and cost, deployment, backups and the trace destination are settled in step 7's plan.
+- Hosting and the database are decided ([0014](../decisions/0014-hosting-and-database.md)); Neon's plan, region and cost, deployment, backups and the trace destination are settled in step 7's plan.
 - Before build step 2's first model call: done on 30 Nov 2026. Anthropic's terms are accepted, the key is in the agent sandbox as `SHARED_ANTHROPIC_API_KEY` (the backend reads `ANTHROPIC_API_KEY`; Task 9 connects them), and the owner says the key has a limit (amount not recorded; the key is shared, so Layover's own $20 monthly check in Task 9 is the only limit that is Layover's; register). Prices were confirmed on Anthropic's pricing page on 29 Nov 2026 and the plan records them. LangSmith stays off in step 2 (traces go to Aspire only); its region, retention and terms are checked before Layover first sends anything to it or turns on MAF's sensitive-data setting ([0016](../decisions/0016-langsmith-check-at-first-use.md), changing 0013 point 5's timing).
 - Build step 4: Layover's own token figures for the agent team against the single-agent baseline (`TRIP-01`); any outside figure quoted before then cites its source.
 - Build step 7: how to stop scripts from starting trips. ALTCHA (a free, open-source bot check that doesn't track visitors) is one option to weigh alongside the hashed-address limit (spec §5c).
 
 ## Owner to-dos
 
+- **Check the island list** in section 11 of step 3's design: the town each island's weather is measured at.
 - **Check the SIX ISO 4217 terms** so the currency list can be named on "How it works" (see also "Confirm SIX Group's terms" below).
 - **One VoiceOver check before going public (#385)**, including the Tab stops on Cached labels.
 - **Overpass.ch key (#304):** the key lives in the git-ignored `backend/.env` as `OVERPASS_CH_KEY`. Run `make record-overpass` when a refresh of the Overpass recordings is due. **Replace the key now** (#304 merged as #363 on 14 Dec 2026), because it appeared in chat; then put the new key in `backend/.env` yourself.
 - **Copy review of the batch G wording questions** (C1 in the plan): the renders' words against the shipped ones.
 - **P6c (events) needs you:** when Ticketmaster approves the access request, re-check its terms for Layover's use (commercial use later included), put the key into the secrets, and allow `app.ticketmaster.com` through the sandbox proxy if P6c builds there. Keep the key out of chat and out of git. Then say "start P6c". The request keeps the name "vestagraph" (owner, 21 Dec 2026).
-- **Decisions waiting for you:** whether to close #48 (the privacy page is live at `/privacy`), and whether you still want the mood scenes for the welcome page (their issue, #35, is closed). #369 gets its design session in wave 2.
+- **Decisions waiting for you:** whether to close #48 (the privacy page is live at `/privacy`), and whether you still want the mood scenes for the welcome page (their issue, #35, is closed).
 - **Copy review of batch H's new wording** (each PR lists it): 3b, 3c, Page 3, Near me and `/privacy` (#384), P4's sources drawer line and screen-reader names (#391), "Sample trip", P5a's alt texts, "Back to Layover" and the grey kicker (#392), P5b's "Checking fares, costs and weather" and the pill (#394), and P6b's landing, search, card, section and error lines (#396), including "Layover could not search its place list just now."
 - **Illustrations (optional):** a dark-theme export of the two recovery illustrations; the steam stays faint on the dark page.
 - **Batch H owner steps done:** the illustrations' tool (Google Antigravity, 15 Dec 2026); the VoiceOver check moved to #385. Still to do: merge the template PRs for #329 and #339 once they are opened upstream.
