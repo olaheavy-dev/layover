@@ -135,3 +135,41 @@ describe("SeaConditions when the reading is far from the place", () => {
     ).toBeInTheDocument();
   });
 });
+
+// Step 3: the card carries the period its average covers (spec 6b). Source: the sample's own
+// averages_period, "December 2022 to October 2026"; the February text is what the backend sends
+// for the provider's gap in 2025 (test_february_leaves_out_2025_and_says_so).
+describe("SeaConditions, step 3", () => {
+  it("names the period of the average, on the card and the row", async () => {
+    const widget = await sampleOf("sea_conditions", "filled");
+    const { unmount } = render(<SeaConditions widget={widget} />);
+    expect(screen.getByText("Averages for December 2022 to October 2026")).toBeInTheDocument();
+    unmount();
+    renderRow(<SeaConditions widget={widget} variant="row" />);
+    expect(screen.getByText("Averages for December 2022 to October 2026")).toBeInTheDocument();
+  });
+
+  it("names a year left out of the average, on the card and the row", async () => {
+    const period = "February 2023 to February 2026, without 2025";
+    const sample = await sampleOf("sea_conditions", "filled");
+    const widget = { ...sample, month: 2, averages_period: period };
+    const { unmount } = render(<SeaConditions widget={widget} />);
+    expect(screen.getByText(`Averages for ${period}`)).toBeInTheDocument();
+    unmount();
+    renderRow(<SeaConditions widget={widget} variant="row" />);
+    expect(screen.getByText(`Averages for ${period}`)).toBeInTheDocument();
+  });
+
+  it("names the town an island's figure is for", async () => {
+    const widget = {
+      ...(await sampleOf("sea_conditions", "filled")),
+      place: "Tenerife",
+      measured_at: "Santa Cruz de Tenerife",
+    };
+    const { unmount } = render(<SeaConditions widget={widget} />);
+    expect(screen.getByText("the sea off Santa Cruz de Tenerife in May")).toBeInTheDocument();
+    unmount();
+    renderRow(<SeaConditions widget={widget} variant="row" />);
+    expect(screen.getByText("the sea off Santa Cruz de Tenerife in May")).toBeInTheDocument();
+  });
+});

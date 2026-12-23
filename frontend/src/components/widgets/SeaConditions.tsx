@@ -34,6 +34,11 @@ export function SeaConditions({
           <span className="text-text-secondary font-sans text-sm font-normal">
             {seaOff(widget, month)}
           </span>
+          {widget.averages_period ? (
+            <span className="text-text-secondary font-sans text-xs font-normal">
+              Averages for {widget.averages_period}
+            </span>
+          ) : null}
         </p>
       );
   }
@@ -52,10 +57,10 @@ export function SeaConditions({
 // Where the figure is from. The backend sends `distance_km` only when the sea reading is far
 // enough to say so, measured from the town named (`measured_at`) or the place.
 function seaOff(widget: Sea, month: string | null): string {
-  if (widget.distance_km == null) {
-    return `the sea off ${widget.place}${month ? ` in ${month}` : ""}`;
-  }
   const from = widget.measured_at ?? widget.place;
+  if (widget.distance_km == null) {
+    return `the sea off ${from}${month ? ` in ${month}` : ""}`;
+  }
   const far = `the nearest sea to ${from}, about ${widget.distance_km} km away`;
   return month ? `${far}, in ${month}` : far;
 }
@@ -75,7 +80,10 @@ function SeaRow({ widget }: { widget: Sea }) {
         figure={null}
         source={null}
         placeholder={{
-          detail: ["the sea off Lisbon in May"],
+          detail: [
+            "the sea off Lisbon in May",
+            { small: "Averages for December 2022 to October 2026" },
+          ],
           figure: "17°C",
           sources: [["Live", "Open-Meteo Marine"]],
         }}
@@ -97,7 +105,14 @@ function SeaRow({ widget }: { widget: Sea }) {
     return (
       <FactRow
         label="Sea temperature"
-        detail={seaOff(widget, month)}
+        detail={
+          <span className="flex flex-col gap-0.5">
+            <span>{seaOff(widget, month)}</span>
+            {widget.averages_period ? (
+              <span className="text-xs">Averages for {widget.averages_period}</span>
+            ) : null}
+          </span>
+        }
         figure={`${widget.sea_temp_c}°C`}
         source={source}
         more={more}
