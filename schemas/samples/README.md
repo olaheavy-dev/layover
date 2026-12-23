@@ -32,7 +32,7 @@ Every value is copied from [`docs/design/boards/sample-data.md`](../../docs/desi
 
 Notes on values the boards give only in part:
 
-- **Step 3 samples (22 Dec 2026).** The `place_offer` samples use Lisbon's ID, country and position from `places.json`. The `passages` samples are made up ("Sample", `example.com`). The sea temperature's averaging period and the money card's `rate_kind` are sample values. The `daylight` sample still names sunrise-sunset.org, now with its link on the source label; step 3 replaces that source with calculated times.
+- **Step 3 samples (22 Dec 2026).** The `place_offer` samples use Lisbon's ID, country and position from `places.json`. The `passages` samples are made up ("Sample", `example.com`). The sea temperature's averaging period and the money card's `rate_kind` are sample values. The `daylight` samples hold the times Layover calculates for Lisbon (`app.sources.daylight`, 15 May 2027: 06:25, 20:42, 857 minutes), labelled Cached with the `astral` release.
 - **Cached ages** use the age on the board. A label that covers several lines (known costs, "3 to 4 days old") uses the oldest of them.
 - The `fare_list` `empty` sample's "3 days old" is a sample value the boards don't give. It matches the Faro row's age.
 - **Wikivoyage "page edited March 2026"** gives a month and no day on the boards, so `page_edited` holds the month only (`2026-03`) and no sample invents a day.

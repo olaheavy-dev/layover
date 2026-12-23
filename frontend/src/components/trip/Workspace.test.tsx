@@ -393,7 +393,7 @@ describe("Workspace: Add to trip", () => {
     sunrise: "06:20:00",
     sunset: "20:40:00",
     day_length_minutes: 860,
-    sources: [{ status: "live", source: "sunrise-sunset.org" }],
+    sources: [{ status: "cached", source: "astral (Python library)" }],
   } as never;
 
   function renderPinned(

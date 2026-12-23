@@ -311,6 +311,8 @@ describe("Money rate kinds", () => {
   it("says nothing of the kind for an official rate", async () => {
     render(<Money widget={await sampleOf("money", "filled")} />);
     expect(screen.queryByText(LINE)).not.toBeInTheDocument();
-    expect(screen.getByText(/^Worked out from European Central Bank rates for /)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Worked out from European Central Bank rates for /),
+    ).toBeInTheDocument();
   });
 });

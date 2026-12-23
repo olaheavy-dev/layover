@@ -9,9 +9,9 @@ beforeAll(() => {
 });
 afterAll(() => vi.useRealTimers());
 
-// Source: schemas/samples/widgets/daylight (Lisbon, 15 May 2027, dates not set, sunrise 06:20:00,
-// sunset 20:40:00, 860 minutes).
-// Working: 860 minutes = 14 x 60 + 20, so "14 h 20 min".
+// Source: schemas/samples/widgets/daylight (Lisbon, 15 May 2027, dates not set, sunrise 06:25:00,
+// sunset 20:42:00, 857 minutes).
+// Working: 857 minutes = 14 x 60 + 17, so "14 h 17 min".
 describe("Daylight", () => {
   it("is tested against every sample state", async () => {
     expect((await sampleStates("daylight")).sort()).toEqual([
@@ -30,14 +30,13 @@ describe("Daylight", () => {
       const dt = screen.getByText(term, { selector: "dt" });
       return within(dt.parentElement as HTMLElement).getByText((_, el) => el?.tagName === "DD");
     };
-    expect(value("Sunrise")).toHaveTextContent("06:20");
-    expect(value("Sunset")).toHaveTextContent("20:40");
-    expect(value("Day length")).toHaveTextContent("14 h 20 min");
-    expect(screen.getByRole("link", { name: "Times from sunrise-sunset.org" })).toHaveAttribute(
-      "href",
-      "https://sunrise-sunset.org/",
-    );
-    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(value("Sunrise")).toHaveTextContent("06:25");
+    expect(value("Sunset")).toHaveTextContent("20:42");
+    expect(value("Day length")).toHaveTextContent("14 h 17 min");
+    expect(
+      screen.getByRole("link", { name: "Times from astral (Python library)" }),
+    ).toHaveAttribute("href", "https://pypi.org/project/astral/3.2/");
+    expect(screen.getByText("Cached")).toBeInTheDocument();
   });
 
   it("says the middle of the month", async () => {
@@ -60,7 +59,7 @@ describe("Daylight", () => {
     render(<Daylight widget={widget} />);
     const dt = screen.getByText("Sunset", { selector: "dt" });
     expect(within(dt.parentElement as HTMLElement).getByText("Not known")).toBeInTheDocument();
-    expect(screen.queryByText("20:40")).not.toBeInTheDocument();
+    expect(screen.queryByText("20:42")).not.toBeInTheDocument();
   });
 
   it("not_known: the missing value in words and no times", async () => {
@@ -101,11 +100,11 @@ describe("Daylight as a fact row", () => {
   it("row variant keeps the figure and its source label", async () => {
     renderRow(<Daylight variant="row" widget={await sampleOf("daylight", "filled")} />);
     expect(screen.getByRole("heading", { level: 3, name: "Daylight" })).toBeInTheDocument();
-    expect(screen.getByText("14 h 20 min")).toBeInTheDocument();
-    expect(screen.getByText(/Sunrise 06:20/)).toBeInTheDocument();
-    expect(screen.getByText(/Sunset 20:40/)).toBeInTheDocument();
-    expect(screen.getByText("Live")).toBeInTheDocument();
-    expect(screen.getByText("sunrise-sunset.org")).toBeInTheDocument();
+    expect(screen.getByText("14 h 17 min")).toBeInTheDocument();
+    expect(screen.getByText(/Sunrise 06:25/)).toBeInTheDocument();
+    expect(screen.getByText(/Sunset 20:42/)).toBeInTheDocument();
+    expect(screen.getByText("Cached")).toBeInTheDocument();
+    expect(screen.getByText("astral (Python library)")).toBeInTheDocument();
   });
 
   it("a missing time says Not known, never a clock time", async () => {
@@ -135,7 +134,9 @@ describe("Daylight as a fact row", () => {
   it("opens the full card in place, with the credit link", async () => {
     renderRow(<Daylight variant="row" widget={await sampleOf("daylight", "filled")} />);
     fireEvent.click(screen.getByRole("button", { name: "Show details Daylight" }));
-    expect(screen.getByRole("link", { name: /Times from sunrise-sunset.org/ })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: /Times from astral \(Python library\)/ }),
+    ).toBeVisible();
   });
 });
 
