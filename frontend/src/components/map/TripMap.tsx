@@ -160,6 +160,8 @@ export function TripMap({
   const mapRef = useRef<Map | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  // Counts the map's changes of size: an island's zoom comes from the size, so it is framed again.
+  const [resizes, setResizes] = useState(0);
   // The height of the caption and the credit in the bottom right. The camera keeps clear of them
   // as well as of the panel or the sheet, so a pin or the plane is never under them.
   const [overlay, setOverlay] = useState(0);
@@ -263,7 +265,7 @@ export function TripMap({
     cameraTo(map, toPlace ?? { bounds: latest.current.bounds ?? WELCOME_BOUNDS }, {
       padding: latest.current.padding,
     });
-  }, [ready, padKey, boundsKey, seq, placeId, placeKey]);
+  }, [ready, padKey, boundsKey, seq, placeId, placeKey, resizes]);
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -301,6 +303,9 @@ export function TripMap({
           map.on("dragstart", () => {
             panned.current = true;
             latest.current.onPan?.();
+          });
+          map.on("resize", () => {
+            if (latest.current.place?.kind === "island") setResizes((count) => count + 1);
           });
           setReady(true);
         }}

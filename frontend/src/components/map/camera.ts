@@ -33,7 +33,8 @@ export const TOWN_ZOOM = EXPLORE_PLACE_ZOOM;
 export const ISLAND_SPAN_M = { width: 360_000, height: 300_000 };
 export const ISLAND_ZOOM = 6.5;
 // Under a full sheet almost no map is left: the camera stops moving out here.
-const MIN_ISLAND_ZOOM = 4;
+// Low enough for the strip of map a phone on its side leaves above the sheet.
+const MIN_ISLAND_ZOOM = 2;
 // MapLibre's world is 512 px wide at zoom 0 and doubles with each zoom
 // (https://github.com/maplibre/maplibre-gl-js/blob/main/src/camera/projected_camera.ts); 40,075,016.686 m
 // is the equator on the WGS 84 ellipsoid, the one web maps use.

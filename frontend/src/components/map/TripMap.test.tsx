@@ -704,6 +704,41 @@ describe("TripMap and the trip's place", () => {
     vi.restoreAllMocks();
   });
 
+  // Working: as above, for Sicily. 1010×840 less the panel's 440 is 570×840: 6.5 (the closest).
+  // At 640×650 the free map is 200×650: 360,000/200 = 1,800 m a pixel, so
+  // log2(40,075,016.686 × cos(37.5667°) / 512 / 1,800) = 5.107.
+  it("zooms an island again when the window changes size under the same padding", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1010);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(840);
+    const island = { id: "island", kind: "island", position: { lat: 37.5667, lon: 14.2667 } };
+    render(<TripMap trip={empty} padding={{ left: 440 }} place={island} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    width.mockReturnValue(640);
+    height.mockReturnValue(650);
+    act(() => map.emit("resize"));
+    await waitFor(() =>
+      expect((map.flights.at(-1) as { zoom: number }).zoom).toBeCloseTo(5.107, 2),
+    );
+    vi.restoreAllMocks();
+  });
+
+  // A phone on its side, the sheet at half, leaves a strip of map. 844×240 less 180: 844×60, so
+  // 300,000/60 = 5,000 m a pixel and Sicily's zoom is log2(40,075,016.686 × cos(37.5667°) / 512 /
+  // 5,000) = 3.633.
+  it("zooms out far enough for an island on a phone on its side", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(844);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(240);
+    const island = { id: "island", kind: "island", position: { lat: 37.5667, lon: 14.2667 } };
+    render(<TripMap trip={empty} padding={{ bottom: 180 }} place={island} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    expect((map.flights.at(-1) as { zoom: number }).zoom).toBeCloseTo(3.633, 2);
+    vi.restoreAllMocks();
+  });
+
   it("keeps the view for a place with no position", async () => {
     const { rerender } = render(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
     const map = await mapOf();
