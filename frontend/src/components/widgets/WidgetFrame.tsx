@@ -105,7 +105,7 @@ export function WidgetFrame({
         id={titleId}
         data-widget-title
         tabIndex={-1}
-        className="font-display text-lg font-semibold"
+        className="font-display scroll-mt-16 text-lg font-semibold"
       >
         {title}
       </h3>

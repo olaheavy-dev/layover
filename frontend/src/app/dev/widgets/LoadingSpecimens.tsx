@@ -1,6 +1,6 @@
 import { TraceRow } from "@/components/chat/TraceRow";
 import { MapPlaces } from "@/components/trip/MapPlaces";
-import { PlaceHero, USUAL_INTRO } from "@/components/trip/PlaceHero";
+import { IntroLoading, IntroQuote, IntroSources, USUAL_INTRO } from "@/components/trip/PlaceHero";
 import { ComparisonTable } from "@/components/widgets/ComparisonTable";
 import { Widget } from "@/components/widgets/Widget";
 import type { SampleWidget } from "@/lib/samples";
@@ -94,32 +94,20 @@ function MapPlacesPair({ samples }: { samples: SampleWidget[] }) {
   );
 }
 
-// The top of the place section, loading and then filled with an introduction of the usual length.
+// The place's introduction, loading and then filled with one of the usual length.
 function IntroPair() {
-  const intro = (state: "loading" | "filled") => ({
-    kind: "place_intro" as const,
-    state,
-    place: "Lisbon",
-    sources:
-      state === "filled"
-        ? [
-            {
-              status: "cached" as const,
-              source: "Wikivoyage, Lisbon",
-              date_kind: "downloaded" as const,
-            },
-          ]
-        : [],
-    paragraphs: state === "filled" ? [...USUAL_INTRO] : [],
-    guide_unmatched: false,
-  });
   return (
     <>
       <div data-specimen="intro-loading">
-        <PlaceHero intro={intro("loading")} place="Lisbon" sample={false} />
+        <IntroLoading place="Lisbon" />
       </div>
       <div data-specimen="intro-filled">
-        <PlaceHero intro={intro("filled")} place="Lisbon" sample={false} />
+        <div className="flex flex-col gap-3">
+          <IntroQuote paragraphs={USUAL_INTRO} />
+          <IntroSources
+            labels={[{ status: "cached", source: "Wikivoyage, Lisbon", date_kind: "downloaded" }]}
+          />
+        </div>
       </div>
     </>
   );

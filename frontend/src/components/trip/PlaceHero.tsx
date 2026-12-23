@@ -30,6 +30,49 @@ export const SCRIM =
 const filler = (length: number) => "Sample words of an introduction. ".repeat(20).slice(0, length);
 export const USUAL_INTRO = [filler(479), filler(311)] as const;
 
+// The parts of the introduction, on their own so the gallery can measure one against the other
+// without a second heading of the place (e2e/loading.spec.ts).
+export function IntroLoading({ place }: { place: string }) {
+  return (
+    <LoadingRegion className="flex flex-col gap-3">
+      <span className="sr-only">Loading the introduction to {place}</span>
+      <blockquote
+        className="border-border-primary flex flex-col gap-2 border-l-2 pl-3"
+        aria-hidden="true"
+      >
+        {USUAL_INTRO.map((text) => (
+          <p key={text.length}>
+            <TextBar>{text}</TextBar>
+          </p>
+        ))}
+      </blockquote>
+      <div className="flex flex-col gap-1 text-xs">
+        <SourceBars status="Cached" name="Wikivoyage, Lisbon" />
+      </div>
+    </LoadingRegion>
+  );
+}
+
+export function IntroQuote({ paragraphs }: { paragraphs: readonly string[] }) {
+  return (
+    <blockquote className="border-border-primary flex flex-col gap-2 border-l-2 pl-3">
+      {paragraphs.map((text, index) => (
+        <p key={index}>{text}</p>
+      ))}
+    </blockquote>
+  );
+}
+
+export function IntroSources({ labels }: { labels: Intro["sources"] }) {
+  return (
+    <div className="text-text-secondary flex flex-col gap-1 text-xs">
+      {labels.map((label, index) => (
+        <SourceLabel key={index} label={label} />
+      ))}
+    </div>
+  );
+}
+
 // The top of the place section (Page 2 review): the place's name in the serif face, the intro's
 // one-line hero line with its source label, and the intro's Wikivoyage paragraphs under it (owner's
 // answer to P2: "the place paragraphs stay under the hero"). When the intro carries a photo and the
@@ -80,7 +123,7 @@ export function PlaceHero({
         <h2
           id="place-title"
           tabIndex={-1}
-          className={`font-display relative text-3xl font-semibold ${
+          className={`font-display relative scroll-mt-16 text-3xl font-semibold ${
             photo ? "text-text-on-photo" : ""
           }`}
         >
@@ -92,24 +135,7 @@ export function PlaceHero({
           </p>
         ) : null}
       </div>
-      {intro?.state === "loading" ? (
-        <LoadingRegion className="flex flex-col gap-3">
-          <span className="sr-only">Loading the introduction to {place}</span>
-          <blockquote
-            className="border-border-primary flex flex-col gap-2 border-l-2 pl-3"
-            aria-hidden="true"
-          >
-            {USUAL_INTRO.map((text) => (
-              <p key={text.length}>
-                <TextBar>{text}</TextBar>
-              </p>
-            ))}
-          </blockquote>
-          <div className="flex flex-col gap-1 text-xs">
-            <SourceBars status="Cached" name="Wikivoyage, Lisbon" />
-          </div>
-        </LoadingRegion>
-      ) : null}
+      {intro?.state === "loading" ? <IntroLoading place={place} /> : null}
       {intro?.state === "error" ? (
         <ErrorNote message="Layover could not read the Wikivoyage guide just now. No introduction is shown." />
       ) : null}
@@ -123,24 +149,14 @@ export function PlaceHero({
       {filled && paragraphs.length === 0 ? (
         <NotKnown missing={intro.missing ?? `an introduction to ${place}`} />
       ) : null}
-      {paragraphs.length > 0 ? (
-        <blockquote className="border-border-primary flex flex-col gap-2 border-l-2 pl-3">
-          {paragraphs.map((text, index) => (
-            <p key={index}>{text}</p>
-          ))}
-        </blockquote>
-      ) : null}
+      {paragraphs.length > 0 ? <IntroQuote paragraphs={paragraphs} /> : null}
       {unmatched ? (
         <p className="text-text-secondary text-sm">
           Layover could not match a Wikivoyage guide to this place, so it used Wikipedia.
         </p>
       ) : null}
       {intro && intro.state !== "loading" && intro.sources.length > 0 ? (
-        <div className="text-text-secondary flex flex-col gap-1 text-xs">
-          {intro.sources.map((label, index) => (
-            <SourceLabel key={index} label={label} />
-          ))}
-        </div>
+        <IntroSources labels={intro.sources} />
       ) : null}
       {photo ? (
         <p className="text-text-secondary text-xs">

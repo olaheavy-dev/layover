@@ -149,7 +149,7 @@ export function FactRow({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
-          <h3 id={labelId} tabIndex={-1} className="text-base font-semibold">
+          <h3 id={labelId} tabIndex={-1} className="scroll-mt-16 text-base font-semibold">
             {label}
           </h3>
           {detail ? (

@@ -58,7 +58,7 @@ export function MapPlaces({ widget }: { widget: components["schemas"]["Map"] }) 
   return (
     <div data-map-places className="flex flex-col gap-2">
       {/* Focusable by script: "Try again" moves focus here (FactContext.tsx). */}
-      <h3 id={titleId} tabIndex={-1} className="font-display text-lg font-semibold">
+      <h3 id={titleId} tabIndex={-1} className="font-display scroll-mt-16 text-lg font-semibold">
         Places on the map
       </h3>
       {body}

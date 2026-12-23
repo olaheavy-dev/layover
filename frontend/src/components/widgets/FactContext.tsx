@@ -22,10 +22,13 @@ export function RetryButton({ describedBy }: { describedBy?: string }) {
         variant="secondary"
         describedBy={describedBy}
         onClick={(event) => {
-          event?.currentTarget
+          const heading = event?.currentTarget
             .closest("[data-fact-row], [data-widget], [data-place-hero], [data-map-places]")
-            ?.querySelector<HTMLElement>("h2, h3")
-            ?.focus();
+            ?.querySelector<HTMLElement>("h2, h3");
+          heading?.focus();
+          // Its scroll margin keeps it, and its focus outline, clear of the panel's sticky index.
+          // `focus()` alone leaves a heading that is under the index where it is.
+          heading?.scrollIntoView?.({ block: "nearest" });
           retry();
         }}
       >
