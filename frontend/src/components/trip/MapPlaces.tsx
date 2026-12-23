@@ -24,13 +24,9 @@ export function MapPlaces({ widget }: { widget: components["schemas"]["Map"] }) 
         {/* Each string only gives a bar its width; none is shown or read. */}
         <div className="flex items-start gap-2 text-sm" aria-hidden="true">
           <span className="mt-0.5 size-4 shrink-0" />
-          <span className="flex flex-col">
-            <span>
-              <TextBar>Lisbon (the place you chose)</TextBar>
-            </span>
-            <span className="inline-flex min-h-11 items-center">
-              <TextBar>See it on a map</TextBar>
-            </span>
+          {/* No "See it on a map" line: a working trip's place has no page to link to. */}
+          <span>
+            <TextBar>Lisbon (the place you chose)</TextBar>
           </span>
         </div>
         <div className="text-xs">

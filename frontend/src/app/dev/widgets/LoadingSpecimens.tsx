@@ -81,7 +81,9 @@ function RowPair({ kind, name, samples }: { kind: string; name: string; samples:
 function MapPlacesPair({ samples }: { samples: SampleWidget[] }) {
   const map = samples.find((s) => s.kind === "map" && s.state === "filled")?.widget;
   if (map?.kind !== "map") return null;
-  const filled = { ...map, hotel: null, stops: [] };
+  // A working trip's centre has no page to link to (`mapOfPlace` and the map fact).
+  const centre = map.centre ? { ...map.centre, url: "" } : map.centre;
+  const filled = { ...map, centre, hotel: null, stops: [] };
   return (
     <>
       <div data-specimen="map-places-loading">
