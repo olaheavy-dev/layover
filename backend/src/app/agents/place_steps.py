@@ -19,13 +19,19 @@ from typing import Literal
 
 from app.agents import brief as brief_agent
 from app.brief.state import BriefState, Extracted, next_step
-from app.brief.travel_time import travel_time
+from app.brief.travel_time import TravelTime, months_named, travel_time
 from app.chat.offer import (
+    MORE_PLACES_TEXT,
     PLANNING,
+    TOO_MANY_TEXT,
+    UNKNOWN_TEXT,
+    WHICH_TOWN_TEXT,
+    Doubted,
     PlaceState,
     month_text,
     offer_for,
     should_offer,
+    town_asks,
     trip_name,
     when_text,
     which_place,
@@ -68,12 +74,6 @@ STAYS_TEXT = "Your trip stays about {name}."
 CHANGE_LATER_TEXT = "Say {use} at any time to change it."
 CARRY_ON_TEXT = "Carrying on without a place."
 CARRY_ON = "carry on without a place"
-WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
-UNKNOWN_TEXT = "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
-MORE_PLACES_TEXT = "Name one place at a time, or say “{out}”."
-TOO_MANY_TEXT = (
-    "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
-)
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}
 )
@@ -103,15 +103,6 @@ class PlaceAnswer:
     town: Matched | None = None
 
 
-def _town_asks(text: str) -> list[PlaceAsk]:
-    """A reply to "which town?" as a name, with its country when written "Name, Country" or
-    "Name in Country"."""
-    parts = re.split(r",| in ", text.strip().rstrip(".!?"), maxsplit=1)
-    if any(len(part) > 100 for part in parts):
-        return []
-    return [PlaceAsk(name=parts[0], country=parts[1] if len(parts) > 1 else None)]
-
-
 def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | None:
     """The reply to "which town?", when code can read it; None leaves it to the classifier."""
     words = fold(text)
@@ -120,7 +111,7 @@ def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | Non
         return PlaceAnswer("carry_on")
     if travel_time(text, today) is not None:
         return None
-    found = match(_town_asks(text))
+    found = match(town_asks(text))
     return None if isinstance(found, NoPlace) else PlaceAnswer("town", town=found)
 
 
@@ -158,14 +149,17 @@ def without_departure(
 
 
 def _departure_said(text: str | None) -> Extracted:
-    """The departure written after "from" in the message that brought the question about the
-    place: a "which airport?" that the question took the place of is asked from it."""
+    """The "which airport?" that a question about the place took the place of, from "from" in
+    the planning message. The brief agent read that message: one airport it would have saved,
+    so only an open choice is asked."""
     for found in reversed(list(re.finditer(r"\bfrom\s+", text or "", re.IGNORECASE))):
         words = re.findall(r"[^\s,.;!?]+", (text or "")[found.end() :])[:3]
         for length in range(len(words), 0, -1):
             departure = find_departure(" ".join(words[:length]))
             # A problem ("UK airports only") was said when the message was first read.
-            if isinstance(departure, Found | Choose):
+            if isinstance(departure, Found):
+                return Extracted()
+            if isinstance(departure, Choose):
                 return Extracted(origin=departure)
     return Extracted()
 
@@ -356,6 +350,59 @@ def _departure(brief: BriefState, places: PlaceState) -> Extracted:
     return _departure_said(places.planned_in)
 
 
+def _against(said: Doubted, held: TravelTime, today: date) -> bool:
+    """Whether an unclear yes speaks against the held month: it gives a date in another month,
+    or names the held one in words Layover can't read ("not May")."""
+    if said.kind != "date":
+        return held.month in months_named(said.text)
+    when = travel_time(said.date, today)
+    return when is None or (when.year, when.month) != (held.year, held.month)
+
+
+def _month(
+    answer: PlaceAnswer,
+    place: TripPlace,
+    brief: BriefState,
+    extracted: Extracted,
+    places: PlaceState,
+    today: date,
+) -> tuple[BriefState, Extracted, str | None]:
+    """The brief and what goes into it once the place is agreed, and the month to tell the
+    traveller about when code is the one that sets it. In order: what the brief agent read from
+    this yes; a date in this yes it did not return; the newest unclear yes; and, only for an
+    empty brief, the question about the place."""
+    if extracted.when is not None:
+        return brief, extracted, None
+    held = travel_time(brief.when, today)
+    source = answer.rest
+    if travel_time(source, today) is None:
+        source = None
+        said = places.doubts[0] if places.doubts else None
+        if said is not None and said.kind == "date":
+            source = said.date
+        elif said is not None:
+            # Something Layover can't read: no earlier date is taken past it. If the traveller
+            # has said anything against the held month, it is asked for again.
+            if held is not None and any(_against(d, held, today) for d in places.doubts):
+                brief = replace(brief, when=None, brief_state="editing")
+        # A month asked about one country is not saved for a place in another, and what a
+        # planning message said about one was the brief agent's to take.
+        elif (
+            brief.when is None
+            and places.planned_in is None
+            and (places.asked_within is None or place.country in places.asked_within)
+        ):
+            source = places.asked_about
+    when = travel_time(source, today)
+    if when is None or when == held:
+        return brief, extracted, None
+    # A bare month that is the held one says nothing new: the held dates stay.
+    same_month = held is not None and (when.year, when.month) == (held.year, held.month)
+    if same_month and not when.dates_set:
+        return brief, extracted, None
+    return brief, replace(extracted, when=when_text(when)), month_text(when)
+
+
 async def _yes(
     answer: PlaceAnswer,
     place: TripPlace,
@@ -375,13 +422,9 @@ async def _yes(
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
     lead = SET_TEXT.format(name=place.name)
-    # A month in a side question is saved only now, after the yes, and only if the brief has
-    # none. A planning message has already put its month in the brief.
-    if brief.when is None and extracted.when is None:
-        when = travel_time(places.asked_about, today)
-        if when is not None:
-            extracted = replace(extracted, when=when_text(when))
-            lead = f"{lead} {MONTH_TEXT.format(month=month_text(when))}"
+    brief, extracted, month = _month(answer, place, brief, extracted, places, today)
+    if month:
+        lead = f"{lead} {MONTH_TEXT.format(month=month)}"
     if current is not None:
         lead = f"{lead} {KEPT_TEXT.format(name=current.name)}"
     reply = brief_reply(brief, extracted, place, today, lead=lead)

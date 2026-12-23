@@ -719,3 +719,369 @@ async def test_the_departure_in_the_message_that_brought_the_offer_survives_the_
     reply = await chat.say("yes")
     assert reply.kinds == ["choices"]
     assert reply.place == "Lisbon"
+
+
+# A town question keeps the month of the question that led to it. Working: the test's today is
+# 2026-12-22, so "May" is 2027-05 and "June" is 2027-06. Source: `travel_time` reads a month
+# with no year as its next occurrence.
+
+
+async def ask_about(chat: Chat, text: str, *places: str) -> Said:
+    return await chat.say(text, "destination_facts", places)
+
+
+async def agreed_month(chat: Chat, answer: str = "yes") -> str | None:
+    reply = await chat.say(answer)
+    assert reply.place is not None
+    month: str | None = reply.trip["month_key"]
+    return month
+
+
+async def test_a_town_answer_keeps_the_questions_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    offered = await chat.say("Porto")
+    assert offered.trip["month_key"] is None  # a question alone never writes it
+    assert await agreed_month(chat, "Yes, use Porto") == "2027-05"
+
+
+async def test_a_town_answer_then_which_one_keeps_the_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    which = await chat.say("Lagos")
+    assert which.kinds == ["choices"]
+    reply = await chat.say("Lagos, Portugal")
+    if reply.place is None:  # a question's "which one?" is followed by the offer
+        reply = await chat.say("yes")
+    assert (reply.place, reply.trip["month_key"]) == ("Lagos", "2027-05")
+
+
+async def test_two_town_questions_in_a_row_keep_the_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    again = await chat.say("Sorrento", "plan_trip", ["Sorrento"])
+    assert "larger town nearby" in again.text
+    await chat.say("Porto")
+    assert await agreed_month(chat) == "2027-05"
+
+
+async def test_an_unknown_place_then_a_town_keeps_the_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Positano like in May?", "Positano")
+    await chat.say("Porto")
+    assert await agreed_month(chat) == "2027-05"
+
+
+async def test_a_month_in_the_town_answer_wins(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await ask_about(chat, "Porto, in June", "Porto")
+    assert await agreed_month(chat) == "2027-06"
+
+
+@pytest.mark.parametrize("country", ["Portugal", "Japan"])
+async def test_a_new_request_takes_no_month_from_an_earlier_town_question(
+    chat: Chat, country: str
+) -> None:
+    await ask_about(chat, "What's Japan like in May?", "Japan")
+    await plan(chat, f"A holiday in {country}", country)
+    await chat.say("Porto")
+    assert await agreed_month(chat) is None
+
+
+async def test_another_country_as_the_answer_takes_no_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say("Spain")
+    await chat.say("Seville")
+    assert await agreed_month(chat) is None
+
+
+async def test_a_pick_outside_the_country_asked_about_takes_no_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say("Lagos")
+    reply = await chat.say("Lagos, Nigeria")
+    if reply.place is None:
+        reply = await chat.say("yes")
+    assert (reply.place, reply.trip["month_key"]) == ("Lagos", None)
+
+
+async def test_a_trip_with_a_place_takes_no_month_from_an_older_question(chat: Chat) -> None:
+    await plan(chat, "Lisbon please", "Lisbon")
+    await chat.say("yes")
+    await ask_about(chat, "What's Japan like in May?", "Japan")
+    await plan(chat, "A trip to Spain", "Spain")
+    changed = await chat.say("Seville")
+    assert changed.offer.question == "Change this trip from Lisbon to Seville?"
+    swapped = await chat.say("yes")
+    assert (swapped.place, swapped.trip["month_key"]) == ("Seville", None)
+
+
+async def test_after_not_yet_a_new_request_takes_no_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say("Porto")
+    await chat.say("Not yet")
+    await plan(chat, "A trip to Porto", "Porto")
+    assert await agreed_month(chat) is None
+
+
+@pytest.mark.parametrize("answer", ["Porto, Portugal", "Porto in Portugal", "porto."])
+async def test_a_town_written_with_its_country_keeps_the_month(chat: Chat, answer: str) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say(answer)
+    assert await agreed_month(chat) == "2027-05"
+
+
+# The newest month the traveller gave is the one in play. Working: today is 2026-12-22, so
+# "June" is 2027-06 and "July" 2027-07. Source: `travel_time`, a month with no year.
+
+
+@pytest.mark.parametrize("by_town", [False, True])
+@pytest.mark.parametrize(
+    ("says", "month"),
+    [
+        (["yes, maybe in June", "yes"], "2027-06"),
+        (["yes, maybe in June", "yes, or maybe in July", "yes"], "2027-07"),
+        (["yes, maybe in June", "yes?", "yes"], "2027-06"),
+        (["yes, but not May", "yes"], None),
+    ],
+)
+async def test_a_newer_month_in_an_unclear_yes_wins(
+    chat: Chat, by_town: bool, says: list[str], month: str | None
+) -> None:
+    if by_town:
+        await ask_about(chat, "What's Portugal like in May?", "Portugal")
+        await chat.say("Porto")
+    else:
+        await ask_about(chat, "What's Lisbon like in May?", "Lisbon")
+    for text in says[:-1]:
+        assert (await chat.say(text)).place is None
+    assert await agreed_month(chat, says[-1]) == month
+
+
+async def test_a_month_in_a_clear_yes_wins(chat: Chat) -> None:
+    await ask_about(chat, "What's Lisbon like in May?", "Lisbon")
+    await chat.say("yes, maybe in July")
+    reply = await chat.say("yes, but in June", extracted=Extracted(when="June"))
+    assert reply.trip["month_key"] == "2027-06"
+
+
+@pytest.mark.parametrize("by_town", [False, True])
+async def test_a_month_in_an_unclear_yes_is_kept_after_a_planning_message(
+    chat: Chat, by_town: bool
+) -> None:
+    if by_town:
+        await plan(chat, "A holiday in Portugal", "Portugal")
+        await chat.say("Porto")
+    else:
+        await plan(chat, "Lisbon please", "Lisbon")
+    await chat.say("yes, maybe in June")
+    assert await agreed_month(chat) == "2027-06"
+
+
+# A planning message was read by the brief agent: what it left empty stays empty.
+
+
+@pytest.mark.parametrize("by_town", [False, True])
+async def test_a_departure_the_brief_did_not_take_is_not_filled_in(
+    chat: Chat, by_town: bool
+) -> None:
+    place = "Portugal" if by_town else "Lisbon"
+    await plan(chat, f"A holiday in {place} with friends from Manchester", place)
+    if by_town:
+        await chat.say("Porto")
+    reply = await chat.say("yes")
+    assert reply.place is not None
+    assert "Manchester" not in str(reply.trip["brief"])
+
+
+@pytest.mark.parametrize("by_town", [False, True])
+async def test_a_month_the_brief_did_not_take_is_not_filled_in(chat: Chat, by_town: bool) -> None:
+    place = "Portugal" if by_town else "Lisbon"
+    await plan(chat, f"We went to {place} in May and loved it, plan another trip there", place)
+    if by_town:
+        await chat.say("Porto")
+    assert await agreed_month(chat) is None
+
+
+async def test_a_day_plan_is_not_read_by_the_brief_so_its_month_is_kept(chat: Chat) -> None:
+    await chat.say("Plan my days in Lisbon in May", "itinerary", ["Lisbon"])
+    assert await agreed_month(chat) == "2027-05"
+
+
+@pytest.mark.parametrize("towns", [["Porto"], ["Sorrento", "Porto"]])
+async def test_an_airport_choice_survives_town_questions(chat: Chat, towns: list[str]) -> None:
+    await plan(
+        chat, "A holiday in Portugal from London", "Portugal", origin=find_departure("London")
+    )
+    for town in towns:
+        await chat.say(town, "plan_trip", [town], Extracted())
+    reply = await chat.say("yes")
+    assert reply.place == "Porto"
+    assert "choices" in reply.kinds
+    assert "London" in str(reply.widgets)
+
+
+# Working: today is 2026-12-22, so "May" is 2027-05 and "June" 2027-06. Each sentence is an
+# unclear yes to a place asked about with May. "or perhaps May?" is doubt and one date, May.
+_SENTENCES = [
+    ("yes, but I can't do May", None),
+    ("yes, anything except May", None),
+    ("yes, but in the autumn", None),
+    ("yes, maybe next month", None),
+    ("yes, or perhaps May?", "2027-05"),
+    ("yes, but I'd rather go to Porto in June", None),
+    ("yes, maybe", "2027-05"),
+    ("yes, or no?", "2027-05"),
+    ("yes, maybe in June", "2027-06"),
+]
+
+
+async def offered_by(chat: Chat, route: str) -> None:
+    """An offer that came from a question about May."""
+    if route == "direct":
+        await ask_about(chat, "What's Lisbon like in May?", "Lisbon")
+    elif route == "which one":
+        await ask_about(chat, "What's Lagos like in May?", "Lagos")
+        await chat.say("Lagos, Portugal")
+    else:
+        await ask_about(chat, "What's Portugal like in May?", "Portugal")
+        await chat.say("Porto")
+
+
+@pytest.mark.parametrize("route", ["direct", "which one", "town"])
+@pytest.mark.parametrize(("sentence", "month"), _SENTENCES)
+async def test_what_an_unclear_yes_leaves_of_the_month(
+    chat: Chat, route: str, sentence: str, month: str | None
+) -> None:
+    await offered_by(chat, route)
+    assert (await chat.say(sentence)).place is None
+    assert await agreed_month(chat) == month
+
+
+async def offered_with_may_held(chat: Chat, route: str) -> None:
+    """An offer while the brief holds May, which the traveller gave in a planning message."""
+    if route == "direct":
+        await plan(chat, "Lisbon in May", "Lisbon", when="May")
+    elif route == "which one":
+        await plan(chat, "A trip in May", when="May")
+        await ask_about(chat, "What's Lagos like?", "Lagos")
+        await chat.say("Lagos, Portugal")
+    else:
+        await plan(chat, "A holiday in Portugal in May", "Portugal", when="May")
+        await chat.say("Porto")
+
+
+@pytest.mark.parametrize("route", ["direct", "which one", "town"])
+@pytest.mark.parametrize(
+    ("sentence", "month"),
+    [
+        ("yes, maybe in June", "2027-06"),
+        ("yes, but not May", None),
+        ("yes, but I can't do May", None),
+        ("yes, anything except May", None),
+        ("yes, but in the autumn", "2027-05"),
+        ("yes, maybe next month", "2027-05"),
+        ("yes, or perhaps May?", "2027-05"),
+        ("yes, but I'd rather go to Porto in June", "2027-05"),
+        ("yes, maybe", "2027-05"),
+    ],
+)
+async def test_what_an_unclear_yes_does_to_a_held_month(
+    chat: Chat, route: str, sentence: str, month: str | None
+) -> None:
+    await offered_with_may_held(chat, route)
+    await chat.say(sentence)
+    reply = await chat.say("yes")
+    assert reply.place is not None
+    assert reply.trip["month_key"] == month
+    assert ("Layover is using June 2027." in reply.text) == (month == "2027-06")
+
+
+@pytest.mark.parametrize("route", ["direct", "which one", "town"])
+async def test_a_clear_yes_with_a_date_wins_when_the_brief_agent_returns_nothing(
+    chat: Chat, route: str
+) -> None:
+    await offered_with_may_held(chat, route)
+    reply = await chat.say("yes, but in June", extracted=Extracted())
+    assert reply.trip["month_key"] == "2027-06"
+    assert "Layover is using June 2027." in reply.text
+
+
+# The held month. Working: today is 2026-12-22, so "12 to 17 May" is 2027-05-12/2027-05-17,
+# "May" 2027-05 and "June" 2027-06. Source: `travel_time`.
+_HELD_DATES = "2027-05-12/2027-05-17"
+
+
+async def held(chat: Chat, when: str, *unclear: str) -> Said:
+    """The reply to "yes" for a place offered while the brief holds `when`."""
+    await plan(chat, "Lisbon then", "Lisbon", when=when)
+    for text in unclear:
+        await chat.say(text)
+    return await chat.say("yes")
+
+
+@pytest.mark.parametrize(
+    ("unclear", "month"),
+    [
+        ("yes, perhaps in May?", _HELD_DATES),
+        ("yes, maybe in June", "2027-06"),
+        ("yes, maybe in May 2028", "2028-05"),
+    ],
+)
+async def test_a_bare_month_that_is_the_held_one_keeps_the_exact_dates(
+    chat: Chat, unclear: str, month: str
+) -> None:
+    assert (await held(chat, "12 to 17 May", unclear)).trip["month_key"] == month
+
+
+@pytest.mark.parametrize(
+    ("unclear", "month"),
+    [
+        ("Yes, may I bring my dog?", "2027-05"),
+        ("yes, that may work for us", "2027-05"),
+        ("yes, but I can't do May", None),
+        ("yes, May is out", None),
+    ],
+)
+async def test_may_as_a_verb_names_no_month(chat: Chat, unclear: str, month: str | None) -> None:
+    assert (await held(chat, "May", unclear)).trip["month_key"] == month
+
+
+async def test_clearing_the_month_of_a_confirmed_brief_reopens_it(chat: Chat) -> None:
+    await plan(chat, "A trip", **full_brief(budget=budget()))
+    confirmed = await chat.say("Confirm")
+    assert confirmed.trip["brief"]["brief_state"] == "confirmed"
+    await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
+    await chat.say("yes, but not May")
+    reply = await chat.say("yes")
+    assert reply.trip["month_key"] is None
+    assert reply.trip["brief"]["brief_state"] == "editing"
+
+
+@pytest.mark.parametrize(
+    ("when", "unclear", "month"),
+    [
+        # A later yes Layover can't read may take an earlier date back: it asks.
+        ("May", ["yes, maybe in June", "yes, perhaps with my kids?"], None),
+        ("May", ["yes, maybe in June", "yes, scrap that"], None),
+        ("May", ["yes, maybe in June", "yes, maybe next month"], None),
+        ("May", ["yes, maybe in June", "yes, not June", "yes, with my dog?"], None),
+        ("May", ["yes, maybe in May 2028", "yes, with my dog?"], None),
+        ("May", ["yes, but not May", "yes, perhaps with my kids?"], None),
+        # Nothing said against the held month.
+        ("May", ["yes, perhaps with my kids?"], "2027-05"),
+        ("May", ["yes, not June", "yes, perhaps with my kids?"], "2027-05"),
+        ("12 to 17 May", ["yes, perhaps in May?", "yes, perhaps with my kids?"], _HELD_DATES),
+    ],
+)
+async def test_an_unreadable_newest_yes_never_takes_an_earlier_date(
+    chat: Chat, when: str, unclear: list[str], month: str | None
+) -> None:
+    reply = await held(chat, when, *unclear)
+    assert reply.trip["month_key"] == month
+    # A brief whose only field was the month is gone once it is cleared.
+    brief = reply.trip["brief"]
+    assert brief is None or brief["brief_state"] == "editing"
+
+
+async def test_with_no_held_month_a_later_unreadable_yes_saves_none(chat: Chat) -> None:
+    """It may take the June back, and code cannot tell: Layover asks."""
+    await ask_about(chat, "What's Lisbon like in May?", "Lisbon")
+    await chat.say("yes, maybe in June")
+    await chat.say("yes, perhaps with my kids?")
+    assert await agreed_month(chat) is None

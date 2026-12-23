@@ -282,6 +282,11 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
     return matches
 
 
+def countries_of(ask: PlaceAsk) -> frozenset[str]:
+    """The countries of the places one name could mean; none for a name the list doesn't have."""
+    return frozenset(place.country for place in _candidates(ask))
+
+
 def _offerable(found: Sequence[Place]) -> list[Place]:
     """Only a town or an island can be offered, so others give way when there is one."""
     return [place for place in found if _choosable(place)] or list(found)
