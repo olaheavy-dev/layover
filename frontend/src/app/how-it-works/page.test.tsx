@@ -1,8 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { connection } from "next/server";
 
 import { getSampleTrip } from "@/lib/samples";
 import { expectNoEmDash } from "@/test/copy";
+
+import exponents from "@/components/widgets/currencyExponents.json";
 
 import { SOURCES } from "./content";
 import HowItWorks from "./page";
@@ -114,14 +116,97 @@ describe("/how-it-works", () => {
     expect(screen.getByText(`${SOURCES.length} licensed sources`)).toBeInTheDocument();
   });
 
-  it("lists the libraries that calculate a place's facts, with the zone map's credit", async () => {
+  // The words and links are the licences' own, as docs/references/data-sources.md records them
+  // (the Open-Meteo lines from #432's "Open-Meteo credits").
+  async function entry(name: string) {
     const { container } = await open();
     const drawer = container.querySelector("details")!;
-    for (const name of ["astral", "timezonefinder"]) {
-      expect(within(drawer).getByRole("heading", { level: 3, name })).toBeInTheDocument();
+    return within(drawer).getByRole("heading", { level: 3, name }).closest("li")!;
+  }
+  const links = (item: HTMLElement) =>
+    within(item)
+      .getAllByRole("link", { hidden: true })
+      .map((link) => [link.textContent, link.getAttribute("href")]);
+
+  it("credits Open-Meteo for the weather, with the licence, Copernicus and the change made", async () => {
+    const item = await entry("Open-Meteo");
+    expect(item.textContent).toContain(
+      "Generated using Copernicus Climate Change Service information 2022.",
+    );
+    expect(item.textContent).toContain(
+      "Layover works out the monthly averages from daily and hourly values.",
+    );
+    expect(links(item)).toEqual(
+      expect.arrayContaining([
+        ["Weather data by Open-Meteo.com", "https://open-meteo.com/"],
+        ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+        ["ERA5", "https://doi.org/10.24381/cds.adbb2d47"],
+        ["ERA5-Land", "https://doi.org/10.24381/CDS.E2161BAC"],
+      ]),
+    );
+  });
+
+  it("credits Copernicus Marine for the sea temperature", async () => {
+    const item = await entry("Open-Meteo Marine");
+    expect(item.textContent).toContain(
+      "generated using E.U. Copernicus Marine Service Information",
+    );
+    expect(item.textContent).toContain(
+      "Layover works out the monthly averages from daily and hourly values.",
+    );
+    expect(links(item)).toEqual(
+      expect.arrayContaining([
+        ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+        ["moi-00017", "https://doi.org/10.48670/moi-00017"],
+        ["moi-00016", "https://doi.org/10.48670/moi-00016"],
+      ]),
+    );
+  });
+
+  it("names the calculations on Layover's server, with the zone map's credit", async () => {
+    expect((await entry("astral")).textContent).toContain("Nothing is sent. Apache-2.0.");
+  });
+
+  it("credits OpenStreetMap under the ODbL for the zone map", async () => {
+    const item = await entry("timezonefinder");
+    expect(item.textContent).toContain(
+      "The zone map is © OpenStreetMap contributors, under the Open Database License, built by timezone-boundary-builder.",
+    );
+    expect(links(item)).toContainEqual([
+      "OpenStreetMap copyright and licence",
+      "https://www.openstreetmap.org/copyright",
+    ]);
+  });
+
+  it("says where the clock rules come from", async () => {
+    expect((await entry("IANA time zone database")).textContent).toContain("tzdata");
+  });
+
+  it("shows Unicode's notice for the decimal places, as the data file holds it", async () => {
+    const item = await entry("Unicode CLDR");
+    expect(item.textContent).toContain(exponents.licence_notice);
+  });
+
+  it("says how a rate is worked out, and cites the European Central Bank", async () => {
+    const item = await entry("Frankfurter");
+    expect(item.textContent).toContain("European Central Bank");
+    expect(item.textContent).toContain("Worked out by Frankfurter, not an official rate");
+  });
+
+  it("gives Wikivoyage's and Wikipedia's text licence", async () => {
+    for (const name of ["Wikivoyage", "Wikipedia and Wikidata"]) {
+      const item = await entry(name);
+      expect(links(item)).toContainEqual([
+        "CC BY-SA 4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/",
+      ]);
+      cleanup();
     }
-    // The ODbL asks for this credit on this page (docs/references/data-sources.md, timezonefinder).
-    expect(drawer.textContent).toContain("© OpenStreetMap contributors");
+  });
+
+  it("no longer names sunrise-sunset.org as a source", async () => {
+    const { container } = await open();
+    expect(container.textContent).not.toContain("sunrise-sunset");
   });
 
   it("labels every sample figure Sample trip", async () => {
