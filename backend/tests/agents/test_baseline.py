@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 from agent_framework import ChatResponse, Content, Message
 from mcp.server.mcpserver import MCPServer
@@ -20,9 +23,12 @@ from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.baseline import Baseline, BaselineAnswer, _Run
+from app.agents.baseline import Baseline, BaselineAnswer, Outcome, _Run
 from app.agents.brief import BriefExtraction
 from app.agents.models import AgentModels
+from app.agents.place_steps import WHICH_PLACE_TEXT
+from app.agents.place_steps import Reply as SupervisorReply
+from app.agents.research import ADVICE_TEXT, FIXED_TEXT
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -43,9 +49,14 @@ from app.contract.chat import (
     UserMessage,
 )
 from app.contract.common import MoneyValue
+from app.contract.facts import FactKind
 from app.contract.intent import Departure
+from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.web_results import WebResults
+from app.facts import scripted as scripted_facts
+from app.facts.asking import FactAccess
 from app.main import create_app
+from app.mcp.server import build_server
 from app.settings import Settings
 from app.tools.airports import Choose, find_departure
 from app.tools.query_check import SearchRefused, WebSearch
@@ -62,6 +73,23 @@ pytestmark = pytest.mark.anyio
 RECORDING = Path(__file__).parents[1] / "recorded" / "tavily" / "lisbon-public-transport.json"
 # A fixed retrieval date, so the search result the model reads is the same on every replay.
 RETRIEVED = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+
+
+def answer_of(
+    outcome: Outcome,
+    *,
+    question: str | None = None,
+    sentences: str | None = None,
+    show: tuple[FactKind, ...] = (),
+) -> BaselineAnswer:
+    return BaselineAnswer(
+        outcome=outcome,
+        intent=None,
+        question=question,
+        sentences=sentences,
+        show=list(show),
+        about="facts" if outcome == "facts" else None,
+    )
 
 
 def fixture_search(sessions: async_sessionmaker[AsyncSession]) -> WebSearch:
@@ -233,7 +261,7 @@ async def test_baseline_with_no_trip_id_refuses_the_search_and_says_it_cannot_he
             )
         ]
     )
-    answer = BaselineAnswer(outcome="web_search", intent=None, question=None)
+    answer = answer_of("web_search")
     gateway = await models.gateway("brief")
     MafHarness().install_scripted(gateway, [asks, Reply(answer.model_dump_json())])
     baseline = Baseline.on(models, server=server, search=spy)
@@ -317,10 +345,10 @@ def test_baseline_reply_for_an_unlisted_country_is_the_teams_wording() -> None:
     run.not_searchable = NotSearchable(reason="which_country", name="Valencia")
     expected = WHICH_COUNTRY_TEXT.format(name="Valencia")
     for outcome in ("web_search", "clarify"):
-        answer = BaselineAnswer(outcome=outcome, intent=None, question="my own words")
+        answer = answer_of(outcome, question="my own words")
         assert Baseline._reply(run, answer).text == expected
     run.not_searchable = NotSearchable(reason="two_places")
-    answer = BaselineAnswer(outcome="clarify", intent=None, question="my own words")
+    answer = answer_of("clarify", question="my own words")
     assert Baseline._reply(run, answer).text == ONE_PLACE_TEXT
 
 
@@ -371,3 +399,109 @@ def test_the_baseline_prompt_lists_exactly_the_approved_topics() -> None:
     after = text.split("only when the question is clearly about that topic", 1)[1]
     listed = re.findall(r"^- `([a-z_]+)`: (.+)$", after, re.MULTILINE)
     assert dict(listed) == TOPICS
+
+
+# --- Questions about a place: the research agent's tool (#434), with a scripted model -------------
+
+
+@pytest.fixture
+async def facts_server() -> AsyncIterator[MCPServer]:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(500))
+    ) as client:
+        access = FactAccess(
+            sources=lambda: scripted_facts.SOURCES,
+            client=lambda: client,
+            cache=lambda: None,  # type: ignore[arg-type,return-value]  # fixtures read no cache
+        )
+
+        async def no_search(query: SearchQuery) -> SearchRefused:
+            return SearchRefused(reason="no_trip")
+
+        yield build_server(no_search, facts=access)
+
+
+def tool_call(name: str, **arguments: object) -> ChatResponse[Any]:
+    call = Content.from_function_call(f"call_{name}", name, arguments=json.dumps(arguments))
+    return ChatResponse(messages=[Message("assistant", [call])])
+
+
+async def answered(
+    models: AgentModels, server: MCPServer, text: str, script: list[Any]
+) -> SupervisorReply:
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(gateway, script)
+    turn = Turn(text, [], BriefState(when="May"), today=date(2026, 12, 22))
+    outputs = [
+        e.value async for e in Baseline.on(models, server=server).run(turn) if e.kind == "output"
+    ]
+    [reply] = outputs
+    assert isinstance(reply, SupervisorReply)
+    return reply
+
+
+async def test_baseline_answers_a_question_about_a_place_with_the_same_tool(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """Code chooses the place from the name, the same tool gets the card and the same check reads
+    the words. Working: the fixtures' May high is 20.
+    Source: data/scripted_facts.json."""
+    said = "Highs are about 20°C in May."
+    reply = await answered(
+        models,
+        facts_server,
+        "What's Porto like in May?",
+        [
+            tool_call("ask_about", place="Porto", country=None),
+            tool_call("place_fact", kind="climate_chart"),
+            Reply(answer_of("facts", sentences=said, show=("climate_chart",)).model_dump_json()),
+        ],
+    )
+    assert reply.text == said
+    [card] = reply.widgets
+    assert isinstance(card, ClimateChart)
+    assert card.place == "Porto"
+    assert reply.checked == ("Checked typical weather for Porto",)
+
+
+async def test_baseline_drops_words_the_cards_do_not_give(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """Working: the fixtures' May high is 20; 35 is on no card.
+    Source: data/scripted_facts.json."""
+    wrong = answer_of("facts", sentences="Expect 35°C in May.", show=("climate_chart",))
+    reply = await answered(
+        models,
+        facts_server,
+        "What's Porto like in May?",
+        [
+            tool_call("ask_about", place="Porto", country=None),
+            tool_call("place_fact", kind="climate_chart"),
+            Reply(wrong.model_dump_json()),
+        ],
+    )
+    assert reply.text == FIXED_TEXT
+
+
+async def test_baseline_gives_the_fixed_answer_to_an_entry_question(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    reply = await answered(
+        models,
+        facts_server,
+        "Do I need a visa for Porto?",
+        [Reply(answer_of("facts", sentences="No, you do not.").model_dump_json())],
+    )
+    assert reply.text == ADVICE_TEXT
+
+
+async def test_baseline_asks_which_place_when_there_is_none(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    reply = await answered(
+        models,
+        facts_server,
+        "What's the weather like?",
+        [Reply(answer_of("facts").model_dump_json())],
+    )
+    assert reply.text == WHICH_PLACE_TEXT

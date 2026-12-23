@@ -57,7 +57,7 @@ class FactAccess:
 class PlaceBinding:
     """One question's place, and what its tool calls found."""
 
-    place: TripPlace
+    place: TripPlace | None  # None: not chosen yet (the baseline chooses it during its run)
     when: TravelTime | None  # the trip's travel time
     today: date
     saved: Sequence[StoredFact] = ()  # the trip's saved facts, only when `place` is its place
@@ -111,11 +111,15 @@ def _converted(card: Money, amount: str) -> Money | None:
 
 
 async def _card(
-    access: FactAccess, binding: PlaceBinding, source: FactSource, when: TravelTime | None
+    access: FactAccess,
+    binding: PlaceBinding,
+    place: TripPlace,
+    source: FactSource,
+    when: TravelTime | None,
 ) -> Widget | None:
     """The saved card when it is still good, else a fresh one. Nothing is saved."""
     ctx = FactContext(
-        place=binding.place,
+        place=place,
         when=when,
         client=access.client(),
         cache=access.cache(),
@@ -140,8 +144,9 @@ async def place_fact(
 ) -> dict[str, Any]:
     """The tool's answer: a status, and the card when there is one."""
     binding = bound_place()
-    if binding is None or access is None:
+    if binding is None or binding.place is None or access is None:
         return {"status": "no_place"}
+    place = binding.place
     # Counted before anything is awaited, so calls made at once can't pass the limit.
     binding.calls += 1
     if binding.calls > MOST_CALLS:
@@ -149,7 +154,7 @@ async def place_fact(
     source = next((s for s in access.sources() if s.kind == kind), None)
     if source is None:
         return {"status": "not_available"}
-    if kind in NEEDS_TOWN and binding.place.kind in ("country", "region"):
+    if kind in NEEDS_TOWN and place.kind in ("country", "region"):
         binding.needs_town = True
         return {"status": "needs_town"}
     when = _when(binding, month) if kind in DATED_KINDS else binding.when
@@ -157,7 +162,7 @@ async def place_fact(
         binding.needs_month = True
         return {"status": "needs_month"}
     binding.asked.append(kind)
-    card = await _card(access, binding, source, when)
+    card = await _card(access, binding, place, source, when)
     if card is None:
         return {"status": "not_available"}
     answer: dict[str, Any] = {"status": "shown"}

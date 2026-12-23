@@ -260,6 +260,10 @@ CHECKED: dict[FactKind, str] = {
 }
 
 
+def checked_lines(asked: Sequence[FactKind], place: TripPlace) -> tuple[str, ...]:
+    return tuple(CHECKED[kind].format(name=place.name) for kind in asked)
+
+
 def not_known(intent: Intent) -> Reply:
     text, missing, reason = NOT_YET[intent]
     widget = NotKnown(
@@ -413,9 +417,7 @@ class Supervisor:
             turn.today,
             asked.append,
         )
-        return replace(
-            reply, checked=tuple(CHECKED[kind].format(name=place.name) for kind in asked)
-        )
+        return replace(reply, checked=checked_lines(asked, place))
 
     async def _research(self, routed: Routed) -> Reply:
         """A question about a place. Nothing about the trip changes; an offer of the place may
