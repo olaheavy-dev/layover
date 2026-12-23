@@ -18,6 +18,7 @@ const BACK_TO_LISBON = "Go back to Lisbon";
 const IN_JUNE = "Go in June instead";
 const BARCELONA_IN_MAY = "A holiday in Barcelona in May";
 const ABOUT_LISBON = "What's Lisbon like in May?";
+const LISBON_IN_SEPTEMBER = "What's Lisbon like in September?";
 
 const panel = (page: Page) => page.getByRole("region", { name: "Your trip", exact: true });
 const log = (page: Page) => page.getByRole("log", { name: "Conversation with Layover" });
@@ -270,6 +271,31 @@ test.describe("a trip's place", () => {
     await answer(page, "Yes, change to Lisbon");
     await filled(page, "Lisbon");
     await expect(panel(page).getByText(/\bPorto\b/)).toHaveCount(0);
+  });
+
+  test("an answer added to the trip leaves with its place and returns with it", async ({
+    page,
+  }) => {
+    await agreeToLisbon(page);
+    const added = panel(page).locator("[data-pinned-cards]");
+
+    // A side question for another month, so its card is not one the panel already holds.
+    await say(page, LISBON_IN_SEPTEMBER);
+    await expect(log(page).getByText("Highs are about 20°C in September.")).toBeVisible();
+    await log(page).getByRole("button", { name: "Add to trip" }).click();
+    await expect(log(page).getByText("Already in your trip")).toBeVisible();
+    await open(page, "Trip");
+    await expect(added).toContainText("September");
+
+    await say(page, PLAN_PORTO);
+    await answer(page, "Yes, change to Porto");
+    await filled(page, "Porto");
+    await expect(added).toHaveCount(0);
+
+    await say(page, BACK_TO_LISBON);
+    await answer(page, "Yes, change to Lisbon");
+    await filled(page, "Lisbon");
+    await expect(added).toContainText("September");
   });
 
   test("a yes that brings a month puts it in the brief", async ({ page }) => {
