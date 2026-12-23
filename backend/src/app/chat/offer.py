@@ -15,10 +15,11 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Literal, get_args
 
 from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
 from app.contract.chat import TripUpdateValue
+from app.contract.facts import FactKind
 from app.contract.intent import Intent
 from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets import Widget
@@ -264,8 +265,8 @@ def _asked_about(
     countries it was narrowed to, and the unclear yeses on the way that said more than doubt,
     newest first (no brief agent reads those). Only an answer leads back to the message before it:
     a pick from "which place?", a town after "which town?", or an unclear yes that was shown the
-    same offer again. A reply to a question holds a `not_known` card; a reply to a planning message
-    never does."""
+    same offer again. A reply to a question holds a `not_known` card, a fact's card or a "Which
+    ... do you mean?"; a reply to a planning message never does."""
     replies = [i for i, m in enumerate(messages) if m.role == "layover"]
     if not replies:
         return None, False, None, ()
@@ -297,8 +298,16 @@ def _asked_about(
             if countries is not None:
                 within = countries if within is None else within & countries
         at -= 1
-    planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
+    planning = not any(_answers_a_question(w) for w in _latest_reply(messages[: end + 1]))
     return text, planning, within, tuple(doubts)
+
+
+def _answers_a_question(widget: Widget) -> bool:
+    """Whether a widget only comes with the answer to a question about a place."""
+    if isinstance(widget, NotKnown) or widget.kind in get_args(FactKind):
+        return True
+    places = isinstance(widget, Choices) and any(o.place for o in widget.options or [])
+    return places and not widget.sets_place  # type: ignore[union-attr]
 
 
 def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:

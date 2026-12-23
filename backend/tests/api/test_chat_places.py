@@ -8,7 +8,7 @@ Today is fixed at 22 Dec 2026, so "May" is May 2027 (the month reader's rule: th
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -24,11 +24,15 @@ from app.agents.brief import (
     SUMMARY_TEXT_WITH_PLACE,
 )
 from app.agents.classifier import Classified, TurnSummary
-from app.agents.supervisor import NOT_YET, Team
+from app.agents.research import nothing_found
+from app.agents.supervisor import NOT_YET, Reply, Team
 from app.api import trips as trips_api
 from app.brief.state import BriefState, Extracted
 from app.chat import run as chat_run
+from app.contract.common import SourceLabel
+from app.contract.facts import FactKind
 from app.contract.intent import Intent, IntentResult
+from app.contract.widgets.money import Money
 from app.settings import Settings
 from app.tools.airports import find_departure
 from app.tools.search_query import PlaceAsk
@@ -92,6 +96,10 @@ class Chat:
     trip_id: str | None = None
     count: int = 0
     calls: list[str] = field(default_factory=list)
+    # What the research agent answers a question about a place with (tests/agents has the real
+    # one).
+    answer: Callable[[], Reply] = nothing_found
+    lookups: tuple[FactKind, ...] = ()
 
     async def say(
         self,
@@ -116,7 +124,14 @@ class Chat:
             assert extracted is not None, "the brief agent was not expected to run"
             return extracted
 
-        self.app.state.team = Team(classify, extract)
+        async def research(*args: Any) -> Reply:
+            self.calls.append("research")
+            on_tool = args[-1]
+            for kind in self.lookups:
+                on_tool(kind)
+            return self.answer()
+
+        self.app.state.team = Team(classify, extract, research=research)
         self.calls.clear()
         if message_id is None:
             self.count += 1
@@ -242,10 +257,10 @@ async def test_picking_barcelona_for_a_trip_sets_the_place(chat: Chat) -> None:
 
 async def test_picking_barcelona_after_a_side_question_gets_the_offer(chat: Chat) -> None:
     asked = await chat.say("What's Barcelona like?", "destination_facts", ["Barcelona"])
-    assert asked.kinds == ["not_known", "choices"]
-    assert not asked.widgets[1].sets_place
+    assert asked.kinds == ["choices"]
+    assert not asked.widgets[0].sets_place
     reply = await chat.say("Barcelona, Spain")
-    assert chat.calls == []
+    assert chat.calls == ["research"]
     assert reply.kinds == ["not_known", "place_offer"]
     assert reply.offer.place.country == "Spain"
     assert reply.place is None
@@ -396,8 +411,7 @@ async def test_a_country_asks_which_town(chat: Chat) -> None:
 async def test_an_unknown_place_asks_for_a_larger_town(chat: Chat) -> None:
     reply = await chat.say("What's Positano like?", "destination_facts", ["Positano"])
     assert reply.kinds == ["not_known"]
-    assert reply.text.startswith(NOT_YET["destination_facts"][0])
-    assert "Layover doesn't have that place." in reply.text
+    assert reply.text.startswith("Layover doesn't have that place.")
     assert "larger town nearby" in reply.text
 
 
@@ -1085,3 +1099,38 @@ async def test_with_no_held_month_a_later_unreadable_yes_saves_none(chat: Chat) 
     await chat.say("yes, maybe in June")
     await chat.say("yes, perhaps with my kids?")
     assert await agreed_month(chat) is None
+
+
+async def test_each_lookup_is_a_step_in_the_trace(chat: Chat) -> None:
+    chat.lookups = ("money",)
+    reply = await chat.say("What currency is used in Lisbon?", "destination_facts", ["Lisbon"])
+
+    lines = [
+        event.description
+        for event in reply.events
+        if event.type == "SUBAGENT_STARTED" and event.name == "place_fact"
+    ]
+    finished = [
+        event.subagent_run_id for event in reply.events if event.type == "SUBAGENT_FINISHED"
+    ]
+    assert lines == ["Checked money in Lisbon"]
+    assert any("place_fact" in sub_id for sub_id in finished)
+
+
+async def test_a_yes_after_a_question_answered_with_a_card_keeps_its_month(chat: Chat) -> None:
+    """A fact's card marks the message as a question, as `not_known` does: its month is saved
+    only after the yes."""
+    card = Money(
+        kind="money",
+        state="not_known",
+        missing="a rate",
+        sources=[SourceLabel(status="unavailable", source="A test")],
+    )
+    chat.answer = lambda: Reply("", [card])
+    asked = await chat.say("What's Lisbon like in May?", "destination_facts", ["Lisbon"])
+    assert asked.kinds == ["money", "place_offer"]
+    assert asked.trip["brief"] is None
+
+    reply = await chat.say("yes")
+
+    assert reply.text.startswith("Your trip is now about Lisbon. Layover is using May 2027.")

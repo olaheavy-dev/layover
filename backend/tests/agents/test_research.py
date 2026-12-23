@@ -1,0 +1,366 @@
+"""The research agent through the supervisor (build step 3, spec 6c; #434).
+
+The model is scripted (`app.llm.maf.scripted`): it asks for the tools a test names and gives the
+test's structured answer, so the real gateway, MAF's tool loop, Layover's MCP server and the
+figure check all run. The facts are the made-up fixtures of `app.facts.scripted`: highs of 20°C,
+lows of 10°C and 5 rainy days, and one euro to the pound.
+
+No recorded model answer is read here; those tests are marked `vcr`, at the end.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, date, datetime
+from typing import Any
+
+import httpx
+import pytest
+from mcp.server.mcpserver import MCPServer
+
+from app.agents.classifier import Classified, TurnSummary
+from app.agents.models import AgentModels
+from app.agents.place_steps import WHICH_PLACE_TEXT
+from app.agents.research import (
+    ADVICE_TEXT,
+    FIXED_TEXT,
+    NEEDS_TOWN_TEXT,
+    NOT_KNOWN_TEXT,
+    research,
+)
+from app.agents.supervisor import Reply, Supervisor, Team, Turn
+from app.brief.state import BriefState, Extracted
+from app.chat.offer import PlaceState
+from app.contract.common import SourceLabel
+from app.contract.facts import FactKind
+from app.contract.intent import IntentResult
+from app.contract.place import TripPlace
+from app.contract.widgets.climate_chart import ClimateChart, ClimateMonth
+from app.contract.widgets.money import Money
+from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
+from app.facts import scripted as scripted_facts
+from app.facts.asking import FactAccess
+from app.llm.maf import scripted
+from app.mcp.server import build_server
+from app.tools.place_match import PlaceAsk, about_place, places
+from app.trips.store import StoredFact
+from tests.facts.places import LISBON
+
+pytestmark = pytest.mark.anyio
+
+TODAY = date(2026, 12, 22)
+
+
+def listed(name: str, country: str) -> TripPlace:
+    return about_place(next(p for p in places() if p.name == name and p.country == country))
+
+
+PORTO = listed("Porto", "Portugal")
+
+
+@pytest.fixture
+async def facts_server() -> AsyncIterator[MCPServer]:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("nothing goes outside")
+
+    async def no_search(query: Any) -> Any:
+        raise AssertionError("no web search")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as client:
+        access = FactAccess(
+            sources=lambda: scripted_facts.SOURCES,
+            client=lambda: client,
+            cache=lambda: None,  # type: ignore[arg-type,return-value]  # fixtures read no cache
+        )
+        yield build_server(no_search, facts=access)
+
+
+def calls(*asked: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"name": "place_fact", "arguments": arguments} for arguments in asked]
+
+
+def answers(
+    sentences: str, *show: FactKind, about: str = "facts", tools: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    return {
+        "sentences": sentences,
+        "show": list(show),
+        "about": about,
+        "tool_calls": calls(*({"kind": kind} for kind in show)) if tools is None else tools,
+    }
+
+
+class Run:
+    """One message through the supervisor, with a fake classifier and a scripted research model."""
+
+    def __init__(self, models: AgentModels, server: MCPServer) -> None:
+        self.models, self.server = models, server
+        self.asked: list[str] = []  # the tool calls reported for the trace
+
+    async def __call__(
+        self,
+        text: str,
+        script: dict[str, Any] | None,
+        *named: str,
+        current: TripPlace | None = LISBON,
+        when: str | None = "May",
+        saved: Sequence[StoredFact] = (),
+        brief: BriefState | None = None,
+    ) -> Reply:
+        gateway = await self.models.gateway("research")
+        scripted.install(gateway, {"research": {} if script is None else {text: script}})
+
+        async def classify(message: str, history: Sequence[TurnSummary]) -> Classified:
+            result = IntentResult(intent="destination_facts", confident=True)
+            return Classified(result, tuple(PlaceAsk(name=name) for name in named))
+
+        async def extract(message: str, state: BriefState, last: str | None) -> Extracted:
+            raise AssertionError("a side question reads nothing for the brief")
+
+        async def ask(*args: Any) -> Reply:
+            question, place, travel, held, history, today, on_tool = args
+
+            def noted(kind: FactKind) -> None:
+                self.asked.append(kind)
+                on_tool(kind)
+
+            return await research(
+                question,
+                place,
+                travel,
+                models=self.models,
+                server=self.server,
+                on_tool=noted,
+                saved=held,
+                history=history,
+                today=today,
+            )
+
+        team = Team(classify=classify, extract=extract, research=ask)
+        turn = Turn(
+            text,
+            [],
+            brief or BriefState(when=when),
+            places=PlaceState(current=current),
+            today=TODAY,
+            saved=tuple(saved),
+        )
+        reply: Reply | None = None
+        async for event in Supervisor(team).run(turn):
+            if event.kind == "output":
+                reply = event.value
+        assert reply is not None
+        return reply
+
+
+@pytest.fixture
+def run(models: AgentModels, facts_server: MCPServer) -> Run:
+    return Run(models, facts_server)
+
+
+def kinds(reply: Reply) -> list[str]:
+    return [widget.kind for widget in reply.widgets]
+
+
+async def test_a_checked_answer_shows_the_models_words_and_the_card(run: Run) -> None:
+    """Working: the fixture's May high is 20.0, so "about 20°C" is on the card.
+    Source: data/scripted_facts.json."""
+    said = "Highs are about 20°C in May."
+    reply = await run("What's Lisbon like in May?", answers(said, "climate_chart"), "Lisbon")
+
+    assert reply.text == said
+    assert kinds(reply) == ["climate_chart"]
+
+
+async def test_a_failed_check_shows_the_cards_with_a_fixed_line(run: Run) -> None:
+    """Working: the fixture's May high is 20.0; 35 is on no card.
+    Source: data/scripted_facts.json."""
+    reply = await run(
+        "Is Lisbon 35°C in May?",
+        answers("Yes, expect 35°C in May.", "climate_chart"),
+        "Lisbon",
+    )
+
+    assert reply.text == FIXED_TEXT
+    assert "35" not in reply.text
+    assert kinds(reply) == ["climate_chart"]
+
+
+async def test_no_place_named_uses_the_trips_place(run: Run) -> None:
+    reply = await run("What's the weather like?", answers("", "climate_chart"))
+
+    (card,) = reply.widgets
+    assert isinstance(card, ClimateChart)
+    assert card.about is not None
+    assert card.about.id == LISBON.id
+
+
+async def test_no_place_at_all_asks_which_place(run: Run) -> None:
+    reply = await run("What's the weather like?", None, current=None)
+
+    assert reply.text == WHICH_PLACE_TEXT
+    assert reply.widgets == []
+
+
+async def test_another_place_is_answered_and_offered_and_nothing_changes(run: Run) -> None:
+    reply = await run("What currency is used in Porto?", answers("", "money"), "Porto")
+
+    assert kinds(reply) == ["money", "place_offer"]
+    card = reply.widgets[0]
+    assert isinstance(card, Money)
+    assert card.about is not None
+    assert card.about.id == PORTO.id
+    assert reply.set_place is None
+
+
+async def test_a_country_question_answers_its_currency(run: Run) -> None:
+    reply = await run("What currency does Portugal use?", answers("", "money"), "Portugal")
+
+    card = reply.widgets[0]
+    assert isinstance(card, Money)
+    assert card.about is not None
+    assert card.about.country == "Portugal"
+    assert reply.set_place is None
+
+
+async def test_a_country_question_refuses_weather_and_asks_for_a_town(run: Run) -> None:
+    reply = await run(
+        "What's the weather in Portugal?",
+        answers("It is warm.", "climate_chart"),
+        "Portugal",
+        current=None,
+    )
+
+    assert reply.text.startswith(NEEDS_TOWN_TEXT.format(name="Portugal"))
+    assert "Which town in Portugal" in reply.text
+    assert kinds(reply) == ["not_known"]
+    assert reply.ask_town
+
+
+async def test_an_entry_question_links_to_official_advice_and_shows_no_card(run: Run) -> None:
+    # No script entry: the model is never asked.
+    reply = await run("Do I need a visa for Lisbon?", None, "Lisbon")
+
+    assert reply.text == ADVICE_TEXT
+    (card,) = reply.widgets
+    assert isinstance(card, NotKnown)
+    assert str(card.link) == TRAVEL_ADVICE
+    assert run.asked == []
+
+
+async def test_the_model_can_also_say_a_question_is_about_entry(run: Run) -> None:
+    said = answers("Britons can stay for 90 days.", about="entry_or_safety", tools=[])
+    reply = await run("How long can I stay there?", said)
+
+    assert reply.text == ADVICE_TEXT
+    assert kinds(reply) == ["not_known"]
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        answers("Lisbon has many trams.", tools=[]),
+        answers("", about="other", tools=[]),
+    ],
+)
+async def test_nothing_found_is_not_known_with_no_web_search(
+    run: Run, script: dict[str, Any]
+) -> None:
+    reply = await run("How many trams does Lisbon have?", script, "Lisbon")
+
+    assert reply.text == NOT_KNOWN_TEXT
+    assert kinds(reply) == ["not_known"]
+
+
+async def test_a_side_question_leaves_the_brief_place_and_pins_unchanged(run: Run) -> None:
+    """INTENT-07. The research step returns nothing to save: no brief, no place, no refusal.
+    A pin is only made by "Add to trip" (tests/api), never by a reply."""
+    brief = BriefState(when="May", nights=4, brief_state="editing")
+    reply = await run(
+        "What's Porto like in August?",
+        answers("", "climate_chart", tools=calls({"kind": "climate_chart", "month": 8})),
+        "Porto",
+        brief=brief,
+    )
+
+    assert (reply.brief, reply.set_place, reply.declined) == (None, None, ())
+    card = reply.widgets[0]
+    assert isinstance(card, ClimateChart)
+    assert card.highlight_month == 8
+
+
+async def test_a_waiting_summary_no_longer_waits_after_an_offer(run: Run) -> None:
+    brief = BriefState(when="May", brief_state="waiting")
+    reply = await run("What currency is used in Porto?", answers("", "money"), "Porto", brief=brief)
+
+    assert reply.brief is not None
+    assert reply.brief.brief_state == "editing"
+
+
+async def test_each_tool_call_shows_in_the_trace(run: Run) -> None:
+    reply = await run(
+        "Weather and money in Lisbon?", answers("", "climate_chart", "money"), "Lisbon"
+    )
+
+    assert run.asked == ["climate_chart", "money"]
+    assert reply.checked == (
+        "Checked typical weather for Lisbon",
+        "Checked money in Lisbon",
+    )
+
+
+async def test_at_most_four_calls_are_answered(run: Run) -> None:
+    asked = ["map", "place_intro", "climate_chart", "money", "daylight", "public_holidays"]
+    script = answers("", "map", tools=calls(*({"kind": kind} for kind in asked)))
+    reply = await run("Tell me everything about Lisbon", script, "Lisbon")
+
+    assert len(reply.checked) == 4
+
+
+async def test_a_question_about_the_trips_place_reuses_its_saved_facts(run: Run) -> None:
+    """Working: the saved card's high is 24, the fixtures' is 20, so 24 can only be the saved
+    one. Source: the card below."""
+    saved = StoredFact(
+        "climate_chart",
+        "2027-05",
+        ClimateChart(
+            kind="climate_chart",
+            state="filled",
+            place="Lisbon",
+            highlight_month=5,
+            months=[ClimateMonth(month=5, high_c=24, low_c=14, rainy_days=3)],
+            sources=[
+                SourceLabel(
+                    status="live", source="A test", captured_at=datetime(2026, 12, 22, tzinfo=UTC)
+                )
+            ],
+        ),
+        datetime.now(UTC),
+    )
+    reply = await run(
+        "What's Lisbon like in May?",
+        answers("Highs are 24°C in May.", "climate_chart"),
+        "Lisbon",
+        saved=[saved],
+    )
+
+    assert reply.text == "Highs are 24°C in May."
+    assert reply.widgets[0].sources[0].status == "cached"
+
+
+async def test_two_places_of_one_name_ask_which(run: Run) -> None:
+    reply = await run("What's Barcelona like?", None, "Barcelona", current=None)
+
+    (card,) = reply.widgets
+    assert card.kind == "choices"
+    assert card.sets_place is False
+    assert card.question == "Which Barcelona do you mean?"
+    assert run.asked == []
+
+
+async def test_a_place_layover_does_not_have_is_not_answered_about_another(run: Run) -> None:
+    reply = await run("What's the weather in Positano?", None, "Positano")
+
+    assert kinds(reply) == ["not_known"]
+    assert reply.text == "Layover doesn't have that place."
+    assert run.asked == []

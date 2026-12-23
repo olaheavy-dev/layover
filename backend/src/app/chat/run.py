@@ -39,6 +39,7 @@ from app.agents.baseline import Baseline, BaselineError
 from app.agents.brief import BriefAgentError
 from app.agents.classifier import ClassifierError, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
+from app.agents.research import ResearchError
 from app.agents.supervisor import STEP_NAMES, Reply, Route, Supervisor, Team, Turn
 from app.brief.state import BriefState
 from app.chat.offer import PlaceState, trip_state
@@ -65,6 +66,7 @@ from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
 from app.contract.widgets.place_offer import PlaceOffer
 from app.trips.store import (
+    StoredFact,
     StoredMessage,
     StoredTrip,
     append_message,
@@ -73,6 +75,7 @@ from app.trips.store import (
     decline_place,
     delete_brief,
     is_latest_traveller_message,
+    load_facts,
     load_trip,
     new_trip_id,
     reply_to,
@@ -85,7 +88,7 @@ from app.trips.stored_widgets import read_stored_widget
 log = structlog.get_logger()
 
 # Errors the agents raise with a fixed message from code (for example "no brief step").
-AGENT_ERRORS = (BaselineError, ClassifierError, BriefAgentError)
+AGENT_ERRORS = (BaselineError, ClassifierError, BriefAgentError, ResearchError)
 
 ERROR_TEXT = "Layover could not finish that just now. Try again."
 OVERTAKEN_TEXT = (
@@ -245,6 +248,10 @@ async def run_chat(
             stored.declined_places if stored else (),
             asked_town=bool(stored and stored.open_question == "place"),
         )
+        facts: tuple[StoredFact, ...] = ()
+        if stored is not None and stored.place is not None:
+            async with sessions() as session:
+                facts = tuple(await load_facts(session, stored.id, stored.place.id))
         turn = Turn(
             text,
             history_of(messages),
@@ -253,6 +260,7 @@ async def run_chat(
             trip_id=thread_id,
             places=places,
             today=today,
+            saved=facts,
         )
         reply: Reply | None = None
         graph = team if isinstance(team, Baseline) else Supervisor(team)
@@ -274,6 +282,12 @@ async def run_chat(
                 reply = step.value
         if reply is None:
             raise RuntimeError("the graph gave no reply")
+
+        # One line in the trace for each fact looked up (spec 6c).
+        for number, line in enumerate(reply.checked):
+            sub_id = f"{run_id}-place_fact-{number}"
+            yield SubagentStarted(subagent_run_id=sub_id, name="place_fact", description=line)
+            yield SubagentFinished(subagent_run_id=sub_id)
 
         kept_seq: int | None = None
         changed: TripUpdate | None = None

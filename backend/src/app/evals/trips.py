@@ -208,6 +208,7 @@ def pass_settings(url: str, model: str, design: str, limit_usd: Any) -> Any:
         agent_design=design,
         classifier_model=model,
         brief_model=model,
+        research_model=model,
         comparison_model=model,
         llm_daily_budget_usd=limit_usd,
         llm_monthly_budget_usd=limit_usd,

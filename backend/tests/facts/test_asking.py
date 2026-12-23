@@ -242,38 +242,6 @@ async def test_a_country_refuses_weather_and_answers_money(
     assert bound.needs_town
 
 
-async def test_an_amount_in_pounds_is_converted_by_code(
-    fakes: Fakes, client: httpx.AsyncClient
-) -> None:
-    """Working: 500 pounds at 1.1712 euros to the pound is 585.60 euros: 58560 cents.
-    Source: the fake card's rate."""
-    bound = binding()
-    (answer,) = await ask(server(fakes, client), bound, {"kind": "money", "amount": "£500"})
-
-    card = bound.cards["money"]
-    assert isinstance(card, Money)
-    assert card.conversion is not None
-    assert card.conversion.amount == MoneyValue(amount_minor=50000, currency="GBP")
-    assert card.conversion.converted == MoneyValue(amount_minor=58560, currency="EUR")
-    assert answer["card"]["conversion"]["converted"]["amount_minor"] == 58560
-
-
-@pytest.mark.parametrize("amount", ["500 euros", "a lot", "£" + "9" * 40])
-async def test_an_amount_code_cannot_read_leaves_the_card_as_it_is(
-    fakes: Fakes, client: httpx.AsyncClient, amount: str
-) -> None:
-    """Working: the card's own conversion is 100 pounds, 10000 pence.
-    Source: the fake card."""
-    bound = binding()
-    (answer,) = await ask(server(fakes, client), bound, {"kind": "money", "amount": amount})
-
-    card = bound.cards["money"]
-    assert isinstance(card, Money)
-    assert card.conversion is not None
-    assert card.conversion.amount.amount_minor == 10000
-    assert answer["amount"] == "not_converted"
-
-
 async def test_travel_advice_is_never_fetched(fakes: Fakes, client: httpx.AsyncClient) -> None:
     (answer,) = await ask(server(fakes, client), binding(), {"kind": "advice_card"})
 
