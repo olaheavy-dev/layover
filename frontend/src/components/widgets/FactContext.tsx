@@ -23,7 +23,7 @@ export function RetryButton({ describedBy }: { describedBy?: string }) {
         describedBy={describedBy}
         onClick={(event) => {
           event?.currentTarget
-            .closest("[data-fact-row], [data-widget], [data-place-hero]")
+            .closest("[data-fact-row], [data-widget], [data-place-hero], [data-map-places]")
             ?.querySelector<HTMLElement>("h2, h3")
             ?.focus();
           retry();

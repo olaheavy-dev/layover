@@ -644,6 +644,27 @@ describe("Workspace: a trip's place", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps focus on the map card's heading through failed, loading and filled", async () => {
+    renderPlace();
+    const centre = { name: "Lisbon", lat: 38.708, lon: -9.139, url: "https://example.com/map" };
+    const good = card("map", LISBON, { centre, hotel: null, stops: [] });
+    await stream(start("map"), fact({ ...good, state: "error", centre: null, sources: [] }), done);
+    await act(async () => server.streams[0]!.close());
+    const heading = () => within(panel()).getByRole("heading", { name: "Places on the map" });
+    const failed = await within(panel()).findByText("The map could not load. No places are shown.");
+    expect(failed).toBeInTheDocument();
+    const before = heading();
+    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
+    expect(before).toHaveFocus();
+    await within(panel()).findByText("Loading the places on the map");
+    expect(before).toHaveFocus();
+    await waitFor(() => expect(server.streams).toHaveLength(2));
+    await act(async () => server.streams[1]!.send(start("map"), fact(good), done));
+    await within(panel()).findByRole("list", { name: "Places on the map" });
+    expect(before).toHaveFocus();
+    expect(before).toBeInTheDocument();
+  });
+
   it("retries one failed card", async () => {
     renderPlace();
     await stream(

@@ -1,4 +1,3 @@
-import { placesOf } from "@/components/widgets/MapWidget";
 import { ROW_KINDS, Widget, type Variant } from "@/components/widgets/Widget";
 
 import { ExploreBridge } from "./ExploreBridge";
@@ -37,7 +36,6 @@ export function PlaceSection({
   // The cards added from the chat, at the section's end.
   added?: React.ReactNode;
 }) {
-  const places = parts.map?.state === "filled" ? placesOf(parts.map) : [];
   // The one-figure facts are rows; the rest of the place's widgets stay cards, after the rows.
   const rows = parts.cards.filter((widget) => ROW_KINDS.has(widget.kind));
   const cards = parts.cards.filter((widget) => !ROW_KINDS.has(widget.kind));
@@ -60,12 +58,7 @@ export function PlaceSection({
           )}
         </div>
       ) : null}
-      {parts.map && (places.length > 0 || parts.map.state === "loading")
-        ? wrap(parts.map, "card", <MapPlaces widget={parts.map} />)
-        : parts.map
-          ? // Error or not known: the card says so, as it always did.
-            wrap(parts.map, "card", <Widget widget={parts.map} />)
-          : null}
+      {parts.map ? wrap(parts.map, "card", <MapPlaces widget={parts.map} />) : null}
       {flights}
       <ExploreBridge place={name} />
       {added}
