@@ -1,0 +1,36 @@
+{
+ "provider": "wikivoyage",
+ "captured_at": "2026-12-22",
+ "source": "https://en.wikivoyage.org/w/api.php",
+ "request": {
+  "method": "GET",
+  "params": {
+   "action": "query",
+   "format": "json",
+   "formatversion": "2",
+   "redirects": "1",
+   "titles": "Lisbon",
+   "prop": "extracts|pageprops",
+   "exintro": "1",
+   "explaintext": "1",
+   "ppprop": "wikibase_item|disambiguation"
+  },
+  "user_agent": "layover-data/1.0 (https://github.com/olaheavy-dev/layover)"
+ },
+ "response": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 19798,
+     "ns": 0,
+     "title": "Lisbon",
+     "extract": "Lisbon (Portuguese: Lisboa) is the capital of Portugal on seven hills at the wide mouth of the river Tagus (Tejo) where it meets the Atlantic Ocean. There are 545,000 residents in the city and 3.0 million in the Lisbon Region (2024). Lisbon has a thriving mix of Portugal's rich history and vivid contemporary culture, and enchants travellers with its white bleached limestone buildings, intimate alleyways, and an easy going charm that makes it a popular year round destination.\nGreater Lisbon comprises many other splendid tourist destinations such as the  UNESCO World Heritage Site of Sintra, the seaside resorts of Estoril, Cascais, world class museums, or Almada famous for its hilltop Cristo Rei statue, all of which are connected with Lisbon by excellent public transportation links.\n\n",
+     "pageprops": {
+      "wikibase_item": "Q597"
+     }
+    }
+   ]
+  }
+ }
+}

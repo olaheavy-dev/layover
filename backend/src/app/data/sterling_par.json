@@ -1,0 +1,18 @@
+{
+  "currencies": [
+    {
+      "code": "FKP",
+      "source_name": "Falkland Islands Government",
+      "source_url": "https://www.gov.fk/finance/currency/",
+      "says": "The Falkland Islands Pound (ISO4217 currency code FKP) has parity with Sterling.",
+      "checked": "2026-12-22"
+    },
+    {
+      "code": "GIP",
+      "source_name": "HM Government of Gibraltar",
+      "source_url": "https://www.gibraltarlaws.gov.gi/legislations/currency-notes-act-2011-2665/download",
+      "says": "Currency Notes Act 2011, section 6: \"The Commissioner shall issue on demand to any person desiring to receive currency notes in Gibraltar, currency notes to the equivalent value (at the rate of one pound for one pound sterling) of sums in sterling lodged with the Commissioner by such person, and shall pay on demand to any person desiring to receive sterling the equivalent value so calculated of currency notes lodged with him by such person\"",
+      "checked": "2026-12-22"
+    }
+  ]
+}

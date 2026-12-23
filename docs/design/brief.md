@@ -169,7 +169,7 @@ The states:
 - **Error:** Layover asked the source and the source failed. The label says "Unavailable", the widget says what could not be checked, and it offers "Try again" where a retry can help. An error never shows a zero, an old figure as current, or a favourable value (decision 0011, rule 4).
   *Update, 11 Dec 2026 (#203):* a widget's error state does not offer "Try again" yet. A resend replays the saved reply, so the button could not re-run anything, and the owner chose "Remove now, plan retry (Recommended)". The boards still draw the button; the real retry is #275. The chat's own "Try again" for a failed run is unchanged.
 - **Not known:** no source that Layover uses has the value. It is quiet italic text with an empty dot, and it says what is missing (brief, "Unavailable and Not known"). It can be the whole widget or one row inside it.
-- **Fallback:** Layover used a second recorded source because the first had no data. The label says "Fallback" and names the source. Only `place_intro` has a second source today (Wikipedia when Wikivoyage has no guide). A new fallback needs its own row in [data sources](../references/data-sources.md) first.
+- **Fallback:** Layover used a second recorded source because the first had no data. The label says "Fallback" and names the source. Only `place_intro` has a second source today (Wikipedia when a Wikivoyage guide cannot be matched or quoted). A new fallback needs its own row in [data sources](../references/data-sources.md) first.
 
 | `kind` | Loading | Empty | Error (Unavailable) | Not known | Other states the boards draw |
 |---|---|---|---|---|---|
@@ -179,7 +179,7 @@ The states:
 | `climate_chart` | Chart frame | Not applicable | Open-Meteo failed | One series (temperature or rain) is not known; the other still shows | The table alternative with the same figures |
 | `sea_conditions` | Card shape | Not applicable | Open-Meteo Marine failed | No sea temperature for this coast | Inland place: the widget is not shown at all, with no empty card |
 | `daylight` | Card shape | Not applicable | The calculation failed | No position for this place, so no times. When the sun does not rise or set that day, the card says so | — |
-| `money` | Card shape | Not applicable | Frankfurter failed | No provider has a rate. A currency outside the European Central Bank's reference rates shows a labelled average instead (owner, 22 Dec 2026) | A conversion of an amount ("£500 is about …"), worked out by tested code. A place that uses pounds (`pounds_only`): no rate and no conversion, only "This place uses pounds sterling, so there is no exchange rate to show." with the currency line and its label (board `edge-gbp`) |
+| `money` | Card shape | Not applicable | Frankfurter failed | No provider has a rate. A currency outside the European Central Bank's reference rates shows Frankfurter's own rate, labelled as not official; it is Not known when the currency's own central bank is more than 10% apart (owner, 22 Dec 2026) | A conversion of an amount ("£500 is about …"), worked out by tested code. A place that uses pounds (`pounds_only`): no rate and no conversion, only "This place uses pounds sterling, so there is no exchange rate to show." with the currency line and its label (board `edge-gbp`) |
 | `advice_card` | Card shape | Not applicable | The FCDO page could not be read: the link to it still shows, with "Layover could not read it just now" | No FCDO page for this place: a link to the FCDO travel advice index | Never says "safe" (rule 6) |
 | `place_intro` | Text lines | Not applicable | Wikivoyage failed | Neither Wikivoyage nor Wikipedia has a page | Fallback: the Wikipedia introduction, labelled "Fallback: Wikipedia" |
 | `map` | Map frame | Not applicable | The map could not load: the places show as a list with links, and the arc and routes are given as text in the panel, so the map never holds anything the list does not | Not applicable | The place centre only, before a hotel or stops exist; no airport given (no arc); Compare with no place chosen (three arcs); several airports (one arc from the airport of the cheapest cached fare shown); day routes, with a stop that has no coordinates listed but not pinned; the hotel skipped (centre pin); reduced motion (the plane at its end) |
@@ -209,7 +209,7 @@ How often labels show (owner: "One per card, prices always (Recommended)", 20 No
 | Source | Label |
 |---|---|
 | Travelpayouts fares | Cached, with the fare's age ("Cached, 3 days old") |
-| Frankfurter exchange rate | Live, with the date of the European Central Bank rate; otherwise "Average of several providers, not an official rate", with its date |
+| Frankfurter exchange rate | Live, "Worked out from European Central Bank rates for" the rate's date; otherwise "Worked out by Frankfurter, not an official rate", with its date; Cached, from the government's own statement, for a pound at par with sterling |
 | FCDO travel advice (from Layover's index, [0008](../decisions/0008-retrieval-no-knowledge-graph.md)) | Cached, with the age of Layover's copy, and always the FCDO's own "updated" date |
 | Wikivoyage (from Layover's index) | Cached, with the age of Layover's copy and the page's edit date |
 | Wikipedia | Live, or "Fallback: Wikipedia" when it stands in for Wikivoyage |

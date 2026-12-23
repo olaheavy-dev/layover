@@ -71,9 +71,9 @@ export function SharedDossier({ trip }: { trip: Trip }) {
                 ))}
               </blockquote>
             ) : null}
-            {filled && intro.intro_source === "wikipedia" ? (
+            {filled && intro.intro_source === "wikipedia" && intro.guide_unmatched ? (
               <p className="text-text-secondary text-sm">
-                Wikivoyage has no guide for this place, so Layover used Wikipedia.
+                Layover could not match a Wikivoyage guide to this place, so it used Wikipedia.
               </p>
             ) : null}
             {rows.length > 0 ? (

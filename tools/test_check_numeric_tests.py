@@ -41,6 +41,7 @@ class NumericTests(unittest.TestCase):
                 "backend/tests/brief/test_travel_time.py": GOOD_TEST,
                 "backend/tests/sources/test_climate.py": GOOD_TEST,
                 "backend/tests/sources/test_daylight.py": GOOD_TEST,
+                "backend/tests/sources/test_exchange_rate.py": GOOD_TEST,
                 "backend/tests/sources/test_open_meteo.py": GOOD_TEST,
                 "backend/tests/sources/test_sea.py": GOOD_TEST,
                 "backend/tests/sources/test_time_difference.py": GOOD_TEST,

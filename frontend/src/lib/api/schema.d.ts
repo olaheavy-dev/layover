@@ -1298,6 +1298,11 @@ export interface components {
             paragraphs?: string[];
             /** Intro Source */
             intro_source?: ("wikivoyage" | "wikipedia") | null;
+            /**
+             * Guide Unmatched
+             * @default false
+             */
+            guide_unmatched: boolean;
             photo?: components["schemas"]["PlacePhoto"] | null;
         };
         /** PlaceOffer */

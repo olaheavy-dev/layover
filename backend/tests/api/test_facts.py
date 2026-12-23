@@ -59,7 +59,8 @@ def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
 async def facts_client(
     db_client: httpx.AsyncClient, app: FastAPI
 ) -> AsyncIterator[httpx.AsyncClient]:
-    """The app with the real sources (the tests' settings would choose the scripted ones)."""
+    """The app with the real sources (the tests' settings would choose the scripted ones). Their
+    outside calls are all refused."""
     app.state.fact_sources = registry.SOURCES
     sessionmaker = app.state.sessionmaker
     lock = asyncio.Lock()
@@ -180,7 +181,7 @@ async def test_a_second_run_asks_only_for_what_failed_and_retry_asks_for_one(
     one = _events(await _post(facts_client, trip_id, {"retry": "money"}))
     fresh = _events(await _post(facts_client, trip_id, {"retry": "daylight"}))
 
-    # Sources not built yet, and those whose service refuses, answer Unavailable: due again.
+    # The sources whose call was refused are Unavailable and due again.
     assert sorted(_states(again)) == ["climate_chart", "money", "place_intro", "sea_conditions"]
     assert again[0].kinds == ["place_intro", "climate_chart", "money"]
     assert [e.type for e in one] == ["start", "fact", "done"]
@@ -321,7 +322,8 @@ async def test_each_finished_fact_is_saved_when_the_client_leaves(
 async def test_a_place_with_no_position(
     facts_client: httpx.AsyncClient, db_session: AsyncSession, app: FastAPI
 ) -> None:
-    """Map, weather, sea, daylight and time are Not known and call no one; the rest fill."""
+    """Map, weather, sea, daylight and time are Not known and call no one. Money and the
+    introduction need no position, so they are still asked; holidays fill."""
     trip_id = await _trip(db_session, place=NOWHERE)
     calls: list[httpx.Request] = []
 
@@ -336,7 +338,7 @@ async def test_a_place_with_no_position(
     not_known = {"map", "climate_chart", "sea_conditions", "daylight", "time_difference"}
     assert {kind for kind, state in states.items() if state == "not_known"} == not_known
     assert states["public_holidays"] == "filled"
-    assert calls == []
+    assert sorted(c.url.host for c in calls) == ["api.frankfurter.dev", "en.wikivoyage.org"]
 
 
 async def test_a_failing_source_leaves_the_others_and_names_no_trip_in_the_log(
