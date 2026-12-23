@@ -1,4 +1,4 @@
-"""The introduction to the place. Unavailable until #433 adds the Wikivoyage source."""
+"""The introduction to the place, quoted from its guide (`app.sources.place_intro`)."""
 
 from __future__ import annotations
 
@@ -7,8 +7,7 @@ from datetime import timedelta
 from app.contract.common import SourceLabel
 from app.contract.widgets.place_intro import PlaceIntro
 from app.facts import OUTSIDE_LIMIT_S, FactContext, FactSource, no_params
-
-SOURCE_NAME = "Wikivoyage"
+from app.sources.place_intro import WIKIVOYAGE, intro_for
 
 
 def _unavailable(ctx: FactContext) -> PlaceIntro:
@@ -16,12 +15,12 @@ def _unavailable(ctx: FactContext) -> PlaceIntro:
         kind="place_intro",
         state="error",
         place=ctx.place.name,
-        sources=[SourceLabel(status="unavailable", source=SOURCE_NAME)],
+        sources=[SourceLabel(status="unavailable", source=WIKIVOYAGE.name)],
     )
 
 
 async def _fetch(ctx: FactContext) -> PlaceIntro:
-    return _unavailable(ctx)
+    return await intro_for(ctx.place, client=ctx.client)
 
 
 SOURCE = FactSource(

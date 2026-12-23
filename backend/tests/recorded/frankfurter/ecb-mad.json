@@ -1,0 +1,16 @@
+{
+ "provider": "frankfurter",
+ "captured_at": "2026-12-22",
+ "source": "https://frankfurter.dev/",
+ "request": {
+  "method": "GET",
+  "url": "https://api.frankfurter.dev/v2/rate/GBP/MAD",
+  "params": {
+   "providers": "ECB"
+  }
+ },
+ "response": {
+  "status": 404,
+  "body": "{\"status\":404,\"message\":\"not found\"}"
+ }
+}

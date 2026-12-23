@@ -1,0 +1,16 @@
+{
+ "provider": "frankfurter",
+ "captured_at": "2026-12-22",
+ "source": "https://frankfurter.dev/",
+ "request": {
+  "method": "GET",
+  "url": "https://api.frankfurter.dev/v2/rate/GBP/EUR",
+  "params": {
+   "providers": "ECB"
+  }
+ },
+ "response": {
+  "status": 200,
+  "body": "{\"date\":\"2026-12-22\",\"base\":\"GBP\",\"quote\":\"EUR\",\"rate\":1.196}"
+ }
+}
