@@ -1453,6 +1453,8 @@ export interface components {
             sea_temp_c?: number | null;
             /** Averages Period */
             averages_period?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
             /** Measured At */
             measured_at?: string | null;
         };

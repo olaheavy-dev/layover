@@ -92,6 +92,34 @@ def test_the_place_migration_keeps_a_trip_that_already_has_rows(database_url: st
             connection.execute("DELETE FROM trips WHERE id = 'old-trip'")
 
 
+def test_the_calls_migration_keeps_a_cache_that_already_has_rows(database_url: str) -> None:
+    """Revision c8f5d2e0a3b7 over a stored outside answer, up and down."""
+    config = db.alembic_config(database_url)
+    url = database_url.replace("postgresql+psycopg://", "postgresql://")
+    kept = "SELECT count(*) FROM source_cache WHERE source = 'old-source'"
+    command.downgrade(config, "b7e4c1d9a2f6")
+    try:
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute(
+                "INSERT INTO source_cache (source, key, payload, fetched_at) "
+                "VALUES ('old-source', 'york', '{}', '2026-12-01T00:00:00Z')"
+            )
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(kept).fetchone() == (1,)
+            connection.execute(
+                "INSERT INTO source_calls (source, at, cost) VALUES ('old-source', now(), 7)"
+            )
+        command.downgrade(config, "b7e4c1d9a2f6")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(kept).fetchone() == (1,)
+            assert connection.execute("SELECT to_regclass('source_calls')").fetchone() == (None,)
+    finally:
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute("DELETE FROM source_cache WHERE source = 'old-source'")
+
+
 async def test_requests_get_a_session(app: FastAPI, db_client: httpx.AsyncClient) -> None:
     @app.get("/one")
     async def one(session: SessionDep) -> int:

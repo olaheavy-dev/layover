@@ -13,6 +13,9 @@ class SeaConditions(PlaceWidget):
     month: int | None = Field(default=None, ge=1, le=12)
     sea_temp_c: float | None = None
     averages_period: str | None = None  # the months the average covers, never a climate average
+    # How far the sea reading is from the point used, only when it is over 15 km: the card then
+    # says so. The backend decides, so the website holds no threshold.
+    distance_km: int | None = Field(default=None, ge=15)
     measured_at: str | None = None  # the point the figure is for, when it is not `place`
 
     @model_validator(mode="after")

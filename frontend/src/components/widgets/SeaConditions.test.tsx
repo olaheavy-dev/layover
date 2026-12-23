@@ -108,8 +108,37 @@ describe("SeaConditions as a fact row", () => {
   });
 });
 
+// Owner's words, 22 Dec 2026 (register): over 15 km the card says how far; the backend decides,
+// by sending `distance_km` or not. Source of the figure: a changed copy of the Lisbon sample.
+describe("SeaConditions when the reading is far from the place", () => {
+  async function far(extra: { measured_at?: string } = {}) {
+    const sample = await sampleOf("sea_conditions", "filled");
+    return { ...sample, place: "Rome", distance_km: 21, ...extra };
+  }
+  const WORDS = "the nearest sea to Rome, about 21 km away, in May";
+
+  it("the card says so, and not 'the sea off'", async () => {
+    const { container } = render(<SeaConditions widget={await far()} />);
+    expect(screen.getByText(WORDS)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/the sea off/);
+  });
+
+  it("the row says so too", async () => {
+    renderRow(<SeaConditions variant="row" widget={await far()} />);
+    expect(screen.getByText(WORDS)).toBeInTheDocument();
+  });
+
+  it("names the town the distance is measured from, when it is not the place", async () => {
+    render(<SeaConditions widget={await far({ measured_at: "Ostia" })} />);
+    expect(
+      screen.getByText("the nearest sea to Ostia, about 21 km away, in May"),
+    ).toBeInTheDocument();
+  });
+});
+
 // Step 3: the card carries the period its average covers (spec 6b). Source: the sample's own
-// averages_period, "December 2022 to October 2026".
+// averages_period, "December 2022 to October 2026"; the February text is what the backend sends
+// for the provider's gap in 2025 (test_february_leaves_out_2025_and_says_so).
 describe("SeaConditions, step 3", () => {
   it("names the period of the average, on the card and the row", async () => {
     const widget = await sampleOf("sea_conditions", "filled");
@@ -118,6 +147,17 @@ describe("SeaConditions, step 3", () => {
     unmount();
     renderRow(<SeaConditions widget={widget} variant="row" />);
     expect(screen.getByText("Averages for December 2022 to October 2026")).toBeInTheDocument();
+  });
+
+  it("names a year left out of the average, on the card and the row", async () => {
+    const period = "February 2023 to February 2026, without 2025";
+    const sample = await sampleOf("sea_conditions", "filled");
+    const widget = { ...sample, month: 2, averages_period: period };
+    const { unmount } = render(<SeaConditions widget={widget} />);
+    expect(screen.getByText(`Averages for ${period}`)).toBeInTheDocument();
+    unmount();
+    renderRow(<SeaConditions widget={widget} variant="row" />);
+    expect(screen.getByText(`Averages for ${period}`)).toBeInTheDocument();
   });
 
   it("names the town an island's figure is for", async () => {

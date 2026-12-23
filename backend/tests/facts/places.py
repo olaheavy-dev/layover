@@ -31,6 +31,7 @@ REYKJAVIK = _place("Q1764", "Reykjavík", "Iceland", "IS", 64.1475, -21.935)
 LONDON = _place("Q84", "London", "United Kingdom", "GB", 51.5072, -0.1275)
 URUMQI = _place("Q16959", "Ürümqi", "China", "CN", 43.8225, 87.6125)
 WINNIPEG = _place("Q2135", "Winnipeg", "Canada", "CA", 49.8956, -97.1386)
+ROME = _place("Q220", "Rome", "Italy", "IT", 41.8931, 12.4828)
 HAVANA = _place("Q1563", "Havana", "Cuba", "CU", 23.1367, -82.3589)
 # Inuvik is not in the place list: the town's position, under a made-up ID, for its zone's rules.
 INUVIK = _place("Q0", "Inuvik", "Canada", "CA", 68.3607, -133.723)

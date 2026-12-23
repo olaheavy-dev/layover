@@ -54,9 +54,15 @@ export function SeaConditions({
   );
 }
 
-// The town an island's figure is for, when it is not the place itself (spec 6a.7).
+// Where the figure is from. The backend sends `distance_km` only when the sea reading is far
+// enough to say so, measured from the town named (`measured_at`) or the place.
 function seaOff(widget: Sea, month: string | null): string {
-  return `the sea off ${widget.measured_at ?? widget.place}${month ? ` in ${month}` : ""}`;
+  const from = widget.measured_at ?? widget.place;
+  if (widget.distance_km == null) {
+    return `the sea off ${from}${month ? ` in ${month}` : ""}`;
+  }
+  const far = `the nearest sea to ${from}, about ${widget.distance_km} km away`;
+  return month ? `${far}, in ${month}` : far;
 }
 
 const ERROR_MESSAGE = "Layover could not check the sea temperature just now. No figure is shown.";

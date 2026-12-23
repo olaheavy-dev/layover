@@ -41,6 +41,8 @@ class FactSource:
     # None: the fact does not apply to this place. The service sets `about` on the card.
     fetch: Callable[[FactContext], Awaitable[Widget | None]]
     unavailable: Callable[[FactContext], Widget]
+    # How old a saved Not known card gets before it is asked for again (None: never).
+    not_known_max_age: timedelta | None = None
 
 
 def month_params(ctx: FactContext) -> str:
