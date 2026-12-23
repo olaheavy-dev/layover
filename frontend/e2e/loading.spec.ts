@@ -22,7 +22,7 @@ const ROW_KINDS = [
   "climate_chart",
 ] as const;
 
-// The nine widgets that load as a whole card (#393), each measured loading against filled.
+// The widgets that load as a whole card (#393), each measured loading against filled.
 const CARD_KINDS = [
   "cost_estimate",
   "fare_list",
@@ -33,6 +33,8 @@ const CARD_KINDS = [
   "web_results",
   "choices",
   "booking_approval",
+  "public_holidays",
+  "time_difference",
 ] as const;
 
 // "Same height" for a card: within 1 px. The placeholder is built from invisible text in the same
@@ -74,6 +76,16 @@ for (const width of WIDTHS) {
     await open(page);
     const before = await heights(page, "map-places-loading", "> div");
     const after = await heights(page, "map-places-filled", "> div");
+    expect(Math.abs(before[0]! - after[0]!)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+  });
+
+  // The introduction's length varies: the placeholder holds the usual one (#369).
+  test(`the place introduction keeps its height at the usual length (${width})`, async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await heights(page, "intro-loading", "> div");
+    const after = await heights(page, "intro-filled", "> div");
     expect(Math.abs(before[0]! - after[0]!)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
   });
 

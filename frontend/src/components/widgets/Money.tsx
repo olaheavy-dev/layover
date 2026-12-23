@@ -151,7 +151,10 @@ function MoneyRow({ widget }: { widget: MoneyWidget }) {
         figure={null}
         source={null}
         placeholder={{
+          // The shape of a live rate: the converted amount, then whose rate it is.
           detail: [
+            "£500 is about €575",
+            "Worked out by Layover's code, not by the model.",
             "Worked out from European Central Bank rates for 18 Nov 2026",
             {
               group: ["Portugal uses the euro", { source: ["Cached", "Wikidata", "link"] }],

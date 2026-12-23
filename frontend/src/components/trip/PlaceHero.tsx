@@ -7,6 +7,7 @@ import { NotKnown } from "../widgets/NotKnown";
 import { RetryButton } from "../widgets/FactContext";
 import { LoadingRegion } from "../widgets/InChatLog";
 import { ErrorNote } from "../widgets/PlaceParts";
+import { SourceBars, TextBar } from "../widgets/WidgetParts";
 import { SourceLabel } from "../widgets/SourceLabel";
 import { exploreHref } from "@/lib/explore";
 
@@ -21,6 +22,13 @@ export const CREDIT_LINK = "inline-flex min-h-11 items-center underline";
 // PlaceHero.test.tsx pins the stops.
 export const SCRIM =
   "linear-gradient(to top, color-mix(in srgb, var(--color-scrim) 88%, transparent) 0%, color-mix(in srgb, var(--color-scrim) 70%, transparent) 40%, color-mix(in srgb, var(--color-scrim) 50%, transparent) 70%, color-mix(in srgb, var(--color-scrim) 0%, transparent) 100%)";
+
+// What the loading introduction holds room for: two paragraphs of 479 and 311 characters, the
+// shape of Wikivoyage's opening as recorded for Lisbon
+// (backend/tests/recorded/wikivoyage/intro-lisbon.json). Filler, never shown: a longer or shorter
+// introduction still moves what is below it.
+const filler = (length: number) => "Sample words of an introduction. ".repeat(20).slice(0, length);
+export const USUAL_INTRO = [filler(479), filler(311)] as const;
 
 // The top of the place section (Page 2 review): the place's name in the serif face, the intro's
 // one-line hero line with its source label, and the intro's Wikivoyage paragraphs under it (owner's
@@ -85,10 +93,21 @@ export function PlaceHero({
         ) : null}
       </div>
       {intro?.state === "loading" ? (
-        <LoadingRegion className="flex flex-col gap-2">
+        <LoadingRegion className="flex flex-col gap-3">
           <span className="sr-only">Loading the introduction to {place}</span>
-          <div className="bg-bg-tertiary h-4 w-2/3 rounded-sm" aria-hidden="true" />
-          <div className="bg-bg-tertiary h-4 w-1/2 rounded-sm" aria-hidden="true" />
+          <blockquote
+            className="border-border-primary flex flex-col gap-2 border-l-2 pl-3"
+            aria-hidden="true"
+          >
+            {USUAL_INTRO.map((text) => (
+              <p key={text.length}>
+                <TextBar>{text}</TextBar>
+              </p>
+            ))}
+          </blockquote>
+          <div className="flex flex-col gap-1 text-xs">
+            <SourceBars status="Cached" name="Wikivoyage, Lisbon" />
+          </div>
         </LoadingRegion>
       ) : null}
       {intro?.state === "error" ? (

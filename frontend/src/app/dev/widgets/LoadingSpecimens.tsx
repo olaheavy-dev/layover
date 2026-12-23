@@ -1,5 +1,6 @@
 import { TraceRow } from "@/components/chat/TraceRow";
 import { MapPlaces } from "@/components/trip/MapPlaces";
+import { PlaceHero, USUAL_INTRO } from "@/components/trip/PlaceHero";
 import { ComparisonTable } from "@/components/widgets/ComparisonTable";
 import { Widget } from "@/components/widgets/Widget";
 import type { SampleWidget } from "@/lib/samples";
@@ -29,6 +30,8 @@ const CARD_KINDS = [
   "web_results",
   "choices",
   "booking_approval",
+  "public_holidays",
+  "time_difference",
 ] as const;
 
 // A widget's row from the shared samples, loading and then filled: the real data, so no figure is
@@ -36,8 +39,13 @@ const CARD_KINDS = [
 function CardPair({ kind, samples }: { kind: string; samples: SampleWidget[] }) {
   const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
   const loading = pick("loading");
-  const filled = pick("filled");
-  if (!loading || !filled) return null;
+  const sample = pick("filled");
+  if (!loading || !sample) return null;
+  // A month with one holiday is the shape the placeholder reserves (#369).
+  const filled =
+    sample.kind === "public_holidays"
+      ? { ...sample, holidays: sample.holidays?.slice(0, 1) }
+      : sample;
   return (
     <>
       <div data-specimen={`card-${kind}-loading`}>
@@ -53,7 +61,9 @@ function CardPair({ kind, samples }: { kind: string; samples: SampleWidget[] }) 
 function RowPair({ kind, name, samples }: { kind: string; name: string; samples: SampleWidget[] }) {
   const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
   const loading = pick("loading");
-  const filled = pick("filled");
+  // A live exchange rate comes with its converted amount (the backend always sends one).
+  const converted = samples.find((s) => s.widget.kind === "money" && "conversion" in s.widget);
+  const filled = kind === "money" && converted ? converted.widget : pick("filled");
   if (!loading || !filled) return null;
   return (
     <>
@@ -79,6 +89,37 @@ function MapPlacesPair({ samples }: { samples: SampleWidget[] }) {
       </div>
       <div data-specimen="map-places-filled">
         <MapPlaces widget={filled} />
+      </div>
+    </>
+  );
+}
+
+// The top of the place section, loading and then filled with an introduction of the usual length.
+function IntroPair() {
+  const intro = (state: "loading" | "filled") => ({
+    kind: "place_intro" as const,
+    state,
+    place: "Lisbon",
+    sources:
+      state === "filled"
+        ? [
+            {
+              status: "cached" as const,
+              source: "Wikivoyage, Lisbon",
+              date_kind: "downloaded" as const,
+            },
+          ]
+        : [],
+    paragraphs: state === "filled" ? [...USUAL_INTRO] : [],
+    guide_unmatched: false,
+  });
+  return (
+    <>
+      <div data-specimen="intro-loading">
+        <PlaceHero intro={intro("loading")} place="Lisbon" sample={false} />
+      </div>
+      <div data-specimen="intro-filled">
+        <PlaceHero intro={intro("filled")} place="Lisbon" sample={false} />
       </div>
     </>
   );
@@ -123,6 +164,9 @@ export function LoadingSpecimens({
           <CardPair kind={kind} samples={samples} />
         </Specimen>
       ))}
+      <Specimen name="intro" title="place introduction (trip panel) · loading, then filled">
+        <IntroPair />
+      </Specimen>
       <Specimen name="map places" title="map places (trip panel) · loading, then filled">
         <MapPlacesPair samples={samples} />
       </Specimen>

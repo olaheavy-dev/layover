@@ -92,12 +92,24 @@ export function PublicHolidays({ widget }: { widget: PublicHolidaysWidget }) {
       state={widget.state === "loading" ? "loading" : "filled"}
       sources={widget.sources}
       loadingBody={
-        <LoadingBody announce="Loading Public holidays">
+        // The filled card with one holiday, in its own boxes.
+        <LoadingBody announce="Loading Public holidays" className="flex flex-col gap-3">
           <p className="text-sm">
-            <TextBar>Lisbon, May 2027</TextBar>
+            <TextBar>Portugal, May 2027</TextBar>
           </p>
+          <div className="flex flex-wrap justify-between gap-x-4 py-2 text-sm">
+            <span className="font-medium">
+              <TextBar>Mon 17 May 2027</TextBar>
+            </span>
+            <span>
+              <TextBar>Sample holiday</TextBar>
+            </span>
+          </div>
           <p className="text-sm">
-            <TextBar>Mon 17 May Sample holiday</TextBar>
+            <TextBar>
+              Some places may close or run fewer services on a public holiday. Check opening times
+              before you go.
+            </TextBar>
           </p>
           <p className="text-sm">
             <TextBar>
