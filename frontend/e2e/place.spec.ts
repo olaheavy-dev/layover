@@ -16,6 +16,8 @@ const PLAN_BARCELONA = "A week in Barcelona";
 const PLAN_PORTO = "Plan it around Porto instead";
 const BACK_TO_LISBON = "Go back to Lisbon";
 const IN_JUNE = "Go in June instead";
+const BARCELONA_IN_MAY = "A holiday in Barcelona in May";
+const ABOUT_LISBON = "What's Lisbon like in May?";
 
 const panel = (page: Page) => page.getByRole("region", { name: "Your trip", exact: true });
 const log = (page: Page) => page.getByRole("log", { name: "Conversation with Layover" });
@@ -23,6 +25,7 @@ const heading = (page: Page, name: string) =>
   panel(page).getByRole("heading", { level: 2, name, exact: true });
 const card = (page: Page, name: string | RegExp) =>
   panel(page).getByRole("heading", { level: 3, name });
+const brief = (page: Page) => panel(page).locator("#brief");
 const FACTS = ["Money", "Daylight", "Public holidays", /^Time/, /^Sea/];
 
 // On a phone the chat and the trip are two tabs; from 1280 px both show at once.
@@ -41,6 +44,24 @@ async function answer(page: Page, label: string) {
   await open(page, "Chat");
   await log(page).getByRole("button", { name: label, exact: true }).last().click();
 }
+
+// How far the place's pin is from the middle of the map that nothing floats over: right of the
+// panel from 1280 px, above the sheet below it, and above the credit (camera.ts).
+const pinFromMiddle = (page: Page) =>
+  page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const map = box("[data-map-frame]");
+    const panel = box("[data-panel-body]");
+    const credit = document.querySelector<HTMLElement>(".maplibregl-ctrl-bottom-right")!;
+    const wide = window.innerWidth >= 1280;
+    const left = wide ? panel.right - map.left + (panel.left - map.left) : 0;
+    const under = (wide ? 0 : panel.height) + credit.offsetHeight;
+    const pin = box('[data-pin="centre"]');
+    return Math.hypot(
+      pin.x + pin.width / 2 - (map.left + left + (map.width - left) / 2),
+      pin.y + pin.height / 2 - (map.top + (map.height - under) / 2),
+    );
+  });
 
 async function scan(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -126,7 +147,8 @@ test.describe("a trip's place", () => {
     // New cards are announced once, as a count.
     await expect(page.getByText(/^\d+ new cards in your trip\.$/)).toHaveCount(1);
     await filled(page, "Lisbon");
-    await expect(page.locator('[data-pin="centre"]')).toBeInViewport();
+    // The camera moved to Lisbon: the starting view holds Lisbon too, well away from the middle.
+    await expect.poll(() => pinFromMiddle(page)).toBeLessThan(20);
     await scan(page);
 
     await page.reload();
@@ -203,12 +225,16 @@ test.describe("a trip's place", () => {
 
   test("a new month never shows the old month's cards", async ({ page }) => {
     await agreeToLisbon(page);
+    await expect(brief(page)).toContainText("May · 4 nights");
     const may = /\b(1|15) May\b/;
     await expect(panel(page).getByText(may).first()).toBeVisible();
     await stageFacts(page, [["start"], []]);
     await say(page, IN_JUNE);
     await open(page, "Trip");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lisbon, June 2027");
+    // The brief says the new month without a reload, though the reply holds no brief card.
+    await expect(brief(page)).toContainText("June · 4 nights");
+    await expect(brief(page)).not.toContainText("May");
     await expect(panel(page).getByText("Loading Daylight")).toBeAttached();
     await expect(panel(page).getByText(may)).toHaveCount(0);
 
@@ -231,6 +257,7 @@ test.describe("a trip's place", () => {
     await answer(page, "Yes, change to Porto");
     await expect(log(page).getByText(/Lisbon's cards are kept if you go back\./)).toBeVisible();
     await filled(page, "Porto");
+    await expect(brief(page)).toContainText("May · 4 nights");
     await expect(heading(page, "Lisbon")).toHaveCount(0);
     await expect(panel(page).getByText(/\bLisbon\b/)).toHaveCount(0);
 
@@ -238,6 +265,55 @@ test.describe("a trip's place", () => {
     await answer(page, "Yes, change to Lisbon");
     await filled(page, "Lisbon");
     await expect(panel(page).getByText(/\bPorto\b/)).toHaveCount(0);
+  });
+
+  test("a yes that brings a month puts it in the brief", async ({ page }) => {
+    await newTrip(page, ABOUT_LISBON);
+    await answer(page, "Yes, use Lisbon");
+    await expect(log(page).getByText(/Layover is using May 2027\./)).toBeVisible();
+    await filled(page, "Lisbon");
+    await expect(brief(page)).toContainText("May 2027");
+  });
+
+  test("Try again leaves the heading clear of the panel's index", async ({ page }) => {
+    let failed = false;
+    await page.route("**/api/v1/trips/*/facts", async (route) => {
+      if (failed) return route.continue();
+      failed = true;
+      const response = await route.fetch();
+      const frames = (await response.text()).split("\n\n").map((frame) => {
+        if (!frame) return frame;
+        const event = JSON.parse(frame.slice("data: ".length));
+        if (event.widget?.kind !== "time_difference") return frame;
+        const { kind, about, place, sources } = event.widget;
+        event.widget = { kind, about, place, sources, state: "error" };
+        return `data: ${JSON.stringify(event)}`;
+      });
+      await route.fulfill({ response, body: frames.join("\n\n") });
+    });
+    await newTrip(page, PLAN_LISBON);
+    await answer(page, "Yes, use Lisbon");
+    await open(page, "Trip");
+    const title = card(page, "Time in Lisbon");
+    const again = panel(page).getByRole("button", { name: "Try again" });
+    await expect(again).toBeVisible();
+    // The heading is scrolled under the index, with its button still in view.
+    const index = panel(page).getByRole("navigation", { name: "Sections of the trip" });
+    await again.evaluate((button) => button.scrollIntoView({ block: "center" }));
+    const under = (await title.boundingBox())!.y - (await index.boundingBox())!.y - 20;
+    await title.evaluate((heading, by) => {
+      let box = heading.parentElement!;
+      while (box.scrollHeight <= box.clientHeight) box = box.parentElement!;
+      box.scrollTop += by;
+    }, under);
+    // Pressed from the keyboard: a click would scroll the button into view first.
+    await again.evaluate((button: HTMLElement) => button.click());
+    await expect(title).toBeFocused();
+    const clear = async () => {
+      const nav = (await index.boundingBox())!;
+      return (await title.boundingBox())!.y - (nav.y + nav.height);
+    };
+    await expect.poll(clear).toBeGreaterThanOrEqual(4);
   });
 
   test("Keep and Not yet leave the trip as it was", async ({ page }) => {
@@ -258,33 +334,42 @@ test.describe("a trip's place", () => {
     await expect(heading(page, "Porto")).toHaveCount(0);
   });
 
-  test("Which Barcelona: the pick is the yes, and stays picked after a reload", async ({
-    page,
-  }) => {
-    await newTrip(page, PLAN_BARCELONA);
-    await expect(
-      log(page).getByText("Which Barcelona should this trip be about?").first(),
-    ).toBeVisible();
-    await scan(page);
-    await answer(page, "Barcelona, Spain");
-    await expect(log(page).getByText(/Your trip is now about Barcelona\./)).toBeVisible();
-    await open(page, "Trip");
-    await expect(heading(page, "Barcelona")).toBeVisible();
-    // No month was given: the panel says so instead of showing weather or daylight.
-    await expect(card(page, "Money")).toBeVisible();
-    await expect(
-      panel(page).getByText(
+  // "A week in <place>" is an itinerary (the classifier's prompt); a holiday is planning. Both ask
+  // which Barcelona, and the pick is the yes.
+  for (const message of [PLAN_BARCELONA, BARCELONA_IN_MAY]) {
+    test(`Which Barcelona, after "${message}": the pick stays picked`, async ({ page }) => {
+      const month = message === BARCELONA_IN_MAY;
+      await newTrip(page, message);
+      await expect(
+        log(page).getByText("Which Barcelona should this trip be about?").first(),
+      ).toBeVisible();
+      if (!month) {
+        await expect(
+          log(page)
+            .getByText(/Layover can't make day-by-day plans yet\./)
+            .first(),
+        ).toBeVisible();
+      }
+      await scan(page);
+      await answer(page, "Barcelona, Spain");
+      await expect(log(page).getByText(/Your trip is now about Barcelona\./)).toBeVisible();
+      await open(page, "Trip");
+      await expect(heading(page, "Barcelona")).toBeVisible();
+      await expect(card(page, "Money")).toBeVisible();
+      // With no month, the panel says so instead of showing weather or daylight.
+      const note = panel(page).getByText(
         "Tell Layover when you would go to see the weather, daylight and holidays.",
-      ),
-    ).toBeVisible();
-    await expect(card(page, "Daylight")).toHaveCount(0);
+      );
+      await expect(note).toHaveCount(month ? 0 : 1);
+      await expect(card(page, "Daylight")).toHaveCount(month ? 1 : 0);
 
-    await page.reload();
-    await open(page, "Chat");
-    const picked = log(page).getByRole("button", { name: "Barcelona, Spain" });
-    await expect(picked).toBeDisabled();
-    await expect(picked).toHaveAttribute("aria-pressed", "true");
-  });
+      await page.reload();
+      await open(page, "Chat");
+      const picked = log(page).getByRole("button", { name: "Barcelona, Spain" });
+      await expect(picked).toBeDisabled();
+      await expect(picked).toHaveAttribute("aria-pressed", "true");
+    });
+  }
 
   test("a yes sent again after a lost reply fills the panel once", async ({ page }) => {
     await newTrip(page, PLAN_LISBON);
