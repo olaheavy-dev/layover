@@ -23,8 +23,10 @@ from app.agents.baseline import Baseline
 from app.agents.models import AgentModels
 from app.agents.supervisor import Team
 from app.explore import places as explore_places
+from app.explore.cache import SourceCache
 from app.facts import registry as fact_registry
 from app.facts import scripted as scripted_facts
+from app.facts.asking import FactAccess
 from app.limits import BodyLimit, SecurityHeaders
 from app.llm.core.errors import install_failure_handlers
 from app.llm.maf.gateway import Gateway
@@ -178,7 +180,15 @@ def create_app(
     app.include_router(api.router)
     # Layover's own MCP server (decision 0009): its web search is looked up per call, so tests can
     # swap it after startup.
-    app.state.mcp_server = build_server(lambda query: app.state.web_search(query))
+    app.state.mcp_server = build_server(
+        lambda query: app.state.web_search(query),
+        # The research agent's `place_fact`: the same sources as the trip's panel.
+        facts=FactAccess(
+            sources=lambda: app.state.fact_sources,
+            client=lambda: app.state.facts_client,
+            cache=lambda: SourceCache(app.state.sessionmaker),
+        ),
+    )
     app.mount(
         "/mcp",
         mcp_http_app(app.state.mcp_server, lambda: app.state.settings.app_env == "production"),

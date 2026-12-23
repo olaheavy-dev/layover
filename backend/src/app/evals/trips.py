@@ -235,6 +235,7 @@ class RealDriver:
         self._cap = cap_usd
         self._passes: dict[tuple[str, str], Any] = {}
         self._engines: list[Any] = []
+        self._clients: list[Any] = []
         self._seen: set[Any] = set()
         self.refusals = 0
 
@@ -242,10 +243,15 @@ class RealDriver:
         key = (model, design)
         if key in self._passes:
             return self._passes[key]
+        import httpx
+
         from app.agents.baseline import Baseline
         from app.agents.models import AgentModels
         from app.agents.supervisor import Team
         from app.db import create_engine, create_sessionmaker
+        from app.explore.cache import SourceCache
+        from app.facts import registry
+        from app.facts.asking import FactAccess
         from app.mcp.server import build_server
         from app.tools.query_check import WebSearch
 
@@ -262,7 +268,17 @@ class RealDriver:
             queries.append(query)
             return await inner(query)
 
-        server = build_server(search)
+        # The research agent's facts come from the real sources, as a traveller's would.
+        client = httpx.AsyncClient()
+        self._clients.append(client)
+        server = build_server(
+            search,
+            facts=FactAccess(
+                sources=lambda: registry.SOURCES,
+                client=lambda: client,
+                cache=lambda: SourceCache(sessions),
+            ),
+        )
         team: Any = (
             Baseline.on(models, server=server, search=search)
             if design == "baseline"
@@ -377,6 +393,8 @@ class RealDriver:
     async def aclose(self) -> None:
         for _, _, _, models in self._passes.values():
             await models.aclose()
+        for client in self._clients:
+            await client.aclose()
         for engine in self._engines:
             await engine.dispose()
 
