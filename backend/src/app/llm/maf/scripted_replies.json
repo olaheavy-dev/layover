@@ -70,6 +70,61 @@
         }
       ],
       "search_topic": null
+    },
+    "Four nights in Lisbon in May, about £800 for two, from Manchester": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "A week in Barcelona": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Barcelona",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "Plan it around Porto instead": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Porto",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "Go back to Lisbon": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "Go in June instead": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [],
+      "search_topic": null
     }
   },
   "brief": {
@@ -106,6 +161,56 @@
     "A holiday in Lisbon in May from Manchester": {
       "origin_text": "Manchester",
       "when": "May",
+      "nights": null,
+      "adults": null,
+      "children": null,
+      "budget_text": null,
+      "feel": null,
+      "confirms": false
+    },
+    "Four nights in Lisbon in May, about £800 for two, from Manchester": {
+      "origin_text": "Manchester",
+      "when": "May",
+      "nights": 4,
+      "adults": 2,
+      "children": null,
+      "budget_text": "about £800",
+      "feel": null,
+      "confirms": false
+    },
+    "A week in Barcelona": {
+      "origin_text": null,
+      "when": null,
+      "nights": null,
+      "adults": null,
+      "children": null,
+      "budget_text": null,
+      "feel": null,
+      "confirms": false
+    },
+    "Plan it around Porto instead": {
+      "origin_text": null,
+      "when": null,
+      "nights": null,
+      "adults": null,
+      "children": null,
+      "budget_text": null,
+      "feel": null,
+      "confirms": false
+    },
+    "Go back to Lisbon": {
+      "origin_text": null,
+      "when": null,
+      "nights": null,
+      "adults": null,
+      "children": null,
+      "budget_text": null,
+      "feel": null,
+      "confirms": false
+    },
+    "Go in June instead": {
+      "origin_text": null,
+      "when": "June",
       "nights": null,
       "adults": null,
       "children": null,
