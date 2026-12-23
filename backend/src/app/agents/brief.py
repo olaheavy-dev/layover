@@ -146,6 +146,11 @@ CONFIRMED_TEXT = (
     "Brief confirmed. Comparing places comes next, but it isn't built yet, "
     "so Layover has kept your brief for now."
 )
+# Once the trip has a place its facts are already looked up, so these three never say that
+# nothing is searched yet, or that comparing places comes next (spec 6f).
+CHOOSE_TEXT_WITH_PLACE = "That place has more than one UK airport, so I will not guess. Pick one."
+SUMMARY_TEXT_WITH_PLACE = "Is that right? Confirm it, or tell Layover what to change."
+CONFIRMED_TEXT_WITH_PLACE = "Brief confirmed. Your trip is about {name}."
 
 
 @dataclass(frozen=True)
@@ -191,20 +196,24 @@ def choices_widget(step: BriefStep) -> Choices:
     )
 
 
-def reply_for(step: BriefStep) -> BriefReply:
-    """Layover's words and widgets for a brief step."""
+def reply_for(step: BriefStep, place: str | None = None) -> BriefReply:
+    """Layover's words and widgets for a brief step. `place` names the trip's place, if it has
+    one."""
     if step.action == "ask":
         question = QUESTIONS[step.ask or "origin"]
         text = f"{PROBLEMS[step.problem]} {question}" if step.problem else question
         return BriefReply(text, [], step.state)
     if step.action == "choose":
-        text = f"{PROBLEMS[step.problem]} {CHOOSE_TEXT}" if step.problem else CHOOSE_TEXT
+        choose = CHOOSE_TEXT_WITH_PLACE if place else CHOOSE_TEXT
+        text = f"{PROBLEMS[step.problem]} {choose}" if step.problem else choose
         return BriefReply(text, [choices_widget(step)], step.state)
     if step.action == "summary":
+        ask = SUMMARY_TEXT_WITH_PLACE if place else SUMMARY_TEXT
         return BriefReply(
-            f"{summary_sentence(step.state)} {SUMMARY_TEXT}", [step.state.summary()], step.state
+            f"{summary_sentence(step.state)} {ask}", [step.state.summary()], step.state
         )
-    return BriefReply(CONFIRMED_TEXT, [step.state.summary()], step.state)
+    confirmed = CONFIRMED_TEXT_WITH_PLACE.format(name=place) if place else CONFIRMED_TEXT
+    return BriefReply(confirmed, [step.state.summary()], step.state)
 
 
 def last_question(state: BriefState, asked_before: bool = True) -> str | None:

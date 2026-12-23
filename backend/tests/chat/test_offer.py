@@ -1,0 +1,353 @@
+"""When to offer a place, and reading the answer (build step 3, spec 6a)."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+import pytest
+
+from app.brief.travel_time import TravelTime, travel_time
+from app.chat.offer import (
+    Answer,
+    Named,
+    named_place,
+    offer_for,
+    pending_offer,
+    pick_place,
+    read_answer,
+    should_offer,
+    trip_name,
+    when_text,
+    which_place,
+)
+from app.contract.intent import Intent
+from app.contract.place import TripPlace
+from app.contract.widgets.place_offer import PlaceOffer
+from app.tools.place_match import (
+    OnePlace,
+    PlaceAsk,
+    SeveralPlaces,
+    match,
+    places,
+    trip_place,
+)
+from app.trips.store import StoredMessage
+
+
+def place(name: str, country: str | None = None) -> TripPlace:
+    found = match([PlaceAsk(name=name, country=country)])
+    assert isinstance(found, OnePlace)
+    made = trip_place(found.place)
+    assert made is not None
+    return made
+
+
+LISBON = place("Lisbon")
+PORTO = place("Porto")
+
+
+def barcelonas() -> list[TripPlace]:
+    found = match([PlaceAsk(name="Barcelona")])
+    assert isinstance(found, SeveralPlaces)
+    return [p for p in (trip_place(f) for f in found.places) if p is not None]
+
+
+def test_the_offer_uses_the_owners_words() -> None:
+    offer = offer_for(LISBON, None)
+    assert (offer.question, offer.yes_label, offer.no_label, offer.replaces) == (
+        "Plan this trip around Lisbon?",
+        "Yes, use Lisbon",
+        "Not yet",
+        None,
+    )
+
+
+def test_a_change_of_place_uses_the_owners_words() -> None:
+    offer = offer_for(PORTO, LISBON)
+    assert (offer.question, offer.yes_label, offer.no_label, offer.replaces) == (
+        "Change this trip from Lisbon to Porto?",
+        "Yes, change to Porto",
+        "Keep Lisbon",
+        "Lisbon",
+    )
+
+
+@pytest.mark.parametrize(
+    ("current", "declined", "intent", "expected"),
+    [
+        pytest.param(None, (), "plan_trip", True, id="new_place"),
+        pytest.param(None, (), "destination_facts", True, id="side_question"),
+        pytest.param(None, (), "itinerary", True, id="day_plan"),
+        pytest.param(None, (), "unsupported_travel", False, id="web_search"),
+        pytest.param(None, (), "not_travel", False, id="not_travel"),
+        pytest.param(LISBON, (), "plan_trip", False, id="already_the_place"),
+        pytest.param(PORTO, (), "plan_trip", True, id="another_place"),
+        pytest.param(None, (LISBON.id,), "destination_facts", False, id="declined"),
+        pytest.param(None, (LISBON.id,), "itinerary", True, id="declined_asks_for_a_day_plan"),
+        pytest.param(None, (LISBON.id,), "plan_trip", True, id="declined_asks_for_a_trip"),
+    ],
+)
+def test_should_offer(
+    current: TripPlace | None, declined: tuple[str, ...], intent: Intent, expected: bool
+) -> None:
+    assert should_offer(LISBON, current, declined, intent) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("Yes, use Lisbon", Answer("yes")),
+        ("yes", Answer("yes")),
+        ("Yes please!", Answer("yes")),
+        ("correct", Answer("yes")),
+        ("Not yet", Answer("no")),
+        ("no", Answer("no")),
+        ("No, thanks.", Answer("no")),
+        ("Yes, but in June", Answer("yes", "but in June")),
+        ("yes please, for two adults", Answer("yes", "for two adults")),
+        ("Yes, use Lisbon in June", Answer("yes", "in June")),
+        ("yesterday", None),
+        ("no idea what the weather is like", None),
+        ("yes, use Porto", None),
+        ("yes, Porto instead", None),
+        ("What's the weather like?", None),
+        # A yes counts only when all the rest is understood (the owner: a clear yes).
+        ("yes please thanks, that's great", Answer("yes")),
+        ("Yes, from 12 to 17 May", Answer("yes", "from 12 to 17 May")),
+        ("Yes, mid June 2027", Answer("yes", "mid June 2027")),
+        ("yes, flying from Manchester", Answer("yes", "flying from Manchester")),
+        (
+            "Yes, four nights for two adults and two children",
+            Answer("yes", "four nights for two adults and two children"),
+        ),
+        ("Yes, about £800 in total", Answer("yes", "about £800 in total")),
+        ("Yes, keep Lisbon", None),
+        ("Yes, but I'd rather go to Porto", None),
+        ("yes, actually no", None),
+        ("Yes, Porto", None),
+        ("yes or no?", None),
+        ("yes, no change", None),
+        ("yes, never mind", None),
+        ("yes, but let me think about it first", None),
+        ("yes, from Porto", None),
+        ("yes, may I ask something", None),
+        ("use Porto", None),
+        # The brief summary's button: never a yes to a place.
+        ("Confirm", None),
+    ],
+)
+def test_read_answer(text: str, answer: Answer | None) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) == answer
+
+
+def test_keep_is_a_no_to_a_change() -> None:
+    assert read_answer("Keep Lisbon", offer_for(PORTO, LISBON)) == Answer("no")
+
+
+def _message(seq: int, role: str, *widgets: object) -> StoredMessage:
+    return StoredMessage(
+        seq=seq,
+        role=role,  # type: ignore[arg-type]
+        text="",
+        widgets=[w.model_dump(mode="json") for w in widgets],  # type: ignore[attr-defined]
+        client_message_id=None,
+        created_at=datetime(2026, 12, 22, tzinfo=UTC),
+    )
+
+
+def test_only_the_latest_reply_holds_a_pending_offer() -> None:
+    offer = offer_for(LISBON, None)
+    asked = [_message(1, "traveller"), _message(2, "layover", offer)]
+    found = pending_offer(asked)
+    assert isinstance(found, PlaceOffer)
+    assert found.place == LISBON
+    assert pending_offer([*asked, _message(3, "traveller"), _message(4, "layover")]) is None
+    # A message whose run failed leaves the offer as the latest thing Layover asked.
+    assert pending_offer([*asked, _message(3, "traveller")]) == offer
+    assert pending_offer([]) is None
+
+
+def test_which_barcelona_for_a_trip_ends_with_not_yet() -> None:
+    choices = which_place(barcelonas(), sets_place=True)
+    assert choices.question == "Which Barcelona should this trip be about?"
+    assert choices.options is not None
+    assert [o.label for o in choices.options] == [
+        "Barcelona, Philippines",
+        "Barcelona, Spain",
+        "Barcelona, Venezuela",
+        "Not yet",
+    ]
+    assert choices.sets_place
+    assert choices.sources[0].status == "cached"
+
+
+def test_which_barcelona_after_a_side_question_only_names_it() -> None:
+    choices = which_place(barcelonas(), sets_place=False)
+    assert choices.question == "Which Barcelona do you mean?"
+    assert choices.options is not None
+    assert len(choices.options) == 3
+    assert not choices.sets_place
+
+
+def test_two_different_places_are_asked_without_a_name() -> None:
+    choices = which_place([LISBON, PORTO], sets_place=True)
+    assert choices.question == "Which place should this trip be about?"
+
+
+@pytest.mark.parametrize(
+    ("text", "label"),
+    [
+        ("Barcelona, Spain", "Barcelona, Spain"),
+        ("spain", "Barcelona, Spain"),
+        ("Not yet", "Not yet"),
+        ("no thanks", "Not yet"),
+        ("Barcelona", None),
+        ("yes", None),
+    ],
+)
+def test_pick_place(text: str, label: str | None) -> None:
+    picked = pick_place(text, which_place(barcelonas(), sets_place=True))
+    assert (picked.label if picked else None) == label
+
+
+@pytest.mark.parametrize(
+    ("text", "said_yes", "verb"),
+    [
+        ("use Lisbon", False, "use"),
+        ("Yes, use Lisbon.", True, "use"),
+        ("change to Lisbon", False, "change to"),
+        ("Yes, change to Lisbon", True, "change to"),
+        ("use Porto", None, None),
+        ("use the tram", None, None),
+        ("Lisbon", None, None),
+    ],
+)
+def test_use_names_a_place_layover_has_offered(
+    text: str, said_yes: bool | None, verb: str | None
+) -> None:
+    expected = None if verb is None else Named(LISBON, bool(said_yes), verb == "use")
+    assert named_place(text, [LISBON]) == expected
+
+
+def test_trip_name_is_the_place_then_the_month() -> None:
+    today = date(2026, 12, 22)
+    assert trip_name(LISBON, None) == "Lisbon"
+    assert trip_name(LISBON, travel_time("May", today)) == "Lisbon, May 2027"
+
+
+@pytest.mark.parametrize(
+    "words",
+    ["May", "12 May 2027", "12 to 17 May 2027", "28 May to 3 June 2027", "30 December 2027"],
+)
+def test_when_text_reads_back_as_the_same_time(words: str) -> None:
+    today = date(2026, 12, 22)
+    when = travel_time(words, today)
+    assert isinstance(when, TravelTime)
+    assert travel_time(when_text(when), today) == when
+
+
+@pytest.mark.parametrize(
+    "text", ["yes \U0001f44e", "yes \u274c", "yes?", "use Lisbon?", "yes + no"]
+)
+def test_a_question_mark_or_a_symbol_is_never_a_yes(text: str) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) is None
+    assert named_place(text, [LISBON]) is None
+
+
+def test_a_question_mark_is_never_a_pick() -> None:
+    assert pick_place("Spain?", which_place(barcelonas(), sets_place=True)) is None
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        "about \u00a31,500",
+        "about \u00a31,500.50 in total",
+        "with my two kids",
+        "me and my wife",
+        "me and my husband",
+        "me and my partner",
+        "for 10 days",
+        "in June or July",
+        "in May next year",
+    ],
+)
+def test_read_answer_takes_these_details_after_yes(rest: str) -> None:
+    assert read_answer(f"yes, {rest}", offer_for(LISBON, None)) == Answer("yes", rest)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "yep",
+        "Yeah!",
+        "ok",
+        "Okay.",
+        "sure",
+        "sounds good",
+        "go on then",
+        "yes I would",
+        "Yes, I do.",
+        "yes do",
+        "yes of course",
+        "yes definitely",
+        "yes absolutely",
+        "yes go ahead",
+        "yes go on then",
+        "yes let's do it",
+        "yes let\u2019s go",
+        "yes please do",
+        "yes that's fine",
+        "yes that\u2019s right",
+        "yes that works",
+        "yes that sounds good",
+        "yes thank you very much",
+        "yes Lisbon",
+        "Yes, Lisbon please!",
+        "yes to Lisbon",
+    ],
+)
+def test_read_answer_whole_message_yes(text: str) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) == Answer("yes")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "yes, why not",
+        "yes, that one",
+        "ok but not Lisbon",
+        "sure, what's the weather like",
+        "yes Porto",
+        "yes to Porto",
+        "yep, in June",
+    ],
+)
+def test_read_answer_keeps_these_out(text: str) -> None:
+    assert read_answer(text, offer_for(LISBON, None)) is None
+
+
+def test_every_listed_places_own_buttons_are_read() -> None:
+    """A tap sends the label as written, symbols in the name and all."""
+    choosable = [made for made in map(trip_place, places()) if made is not None]
+    failed: list[str] = []
+    for made in choosable:
+        offer = offer_for(made, None)
+        change = offer_for(made, LISBON)
+        keep = offer_for(LISBON, made)  # "Keep <place>"
+        choices = which_place([made], sets_place=True)
+        label = (choices.options or [])[0].label
+        picked = pick_place(label, choices)
+        read = [
+            read_answer(offer.yes_label or "", offer) == Answer("yes"),
+            read_answer(change.yes_label or "", change) == Answer("yes"),
+            read_answer(offer.no_label or "", offer) == Answer("no"),
+            read_answer(keep.no_label or "", keep) == Answer("no"),
+            picked is not None and picked.place == made,
+            # A tap on an offer that has closed still names its place.
+            named_place(offer.yes_label or "", [made]) is not None,
+            named_place(change.yes_label or "", [made]) is not None,
+        ]
+        if not all(read):
+            failed.append(f"{made.name} {read}")
+    assert failed == []

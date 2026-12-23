@@ -474,3 +474,21 @@ def test_chat_module_has_no_sample_code() -> None:
     import inspect
 
     assert "contract.samples" not in inspect.getsource(chat_routes)
+
+
+async def test_the_script_reaches_the_offer_and_a_yes_sets_the_place(
+    db_client: httpx.AsyncClient,
+) -> None:
+    """Build step 3 (#430): the website's scripted journey, with no model. "Yes" is read by code."""
+    first = {
+        "runId": "run-1",
+        "message": {"id": "m-1", "content": "A holiday in Lisbon in May from Manchester"},
+    }
+    events = (await db_client.post("/v1/chat", json=first)).text
+    assert "Plan this trip around Lisbon?" in events
+    trip_id = json.loads(events.split("\n\n")[0].removeprefix("data: "))["threadId"]
+    yes = {"runId": "run-2", "message": {"id": "m-2", "content": "Yes, use Lisbon"}}
+    await db_client.post(f"/v1/trips/{trip_id}/chat", json=yes)
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["place"]["name"] == "Lisbon"
+    assert trip["brief"]["origin"] == "Manchester (MAN)"
