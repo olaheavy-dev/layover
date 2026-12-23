@@ -30,6 +30,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import structlog
@@ -39,6 +40,7 @@ from app.agents.baseline import Baseline, BaselineError
 from app.agents.brief import BriefAgentError
 from app.agents.classifier import ClassifierError, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
+from app.agents.place_steps import open_airport_question
 from app.agents.supervisor import STEP_NAMES, Reply, Route, Supervisor, Team, Turn
 from app.brief.state import BriefState
 from app.chat.offer import PlaceState, trip_state
@@ -245,6 +247,8 @@ async def run_chat(
             stored.declined_places if stored else (),
             asked_town=bool(stored and stored.open_question == "place"),
         )
+        if brief.origin is None:
+            places = replace(places, airports=open_airport_question(messages, today))
         turn = Turn(
             text,
             history_of(messages),

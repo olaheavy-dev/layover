@@ -1085,3 +1085,132 @@ async def test_with_no_held_month_a_later_unreadable_yes_saves_none(chat: Chat) 
     await chat.say("yes, maybe in June")
     await chat.say("yes, perhaps with my kids?")
     assert await agreed_month(chat) is None
+
+
+# An airport question stays open while a question about the place takes its turn (#430).
+
+
+def airports(reply: Said) -> list[str]:
+    """The airport codes the reply's "which one?" offers."""
+    return [
+        option.departure.codes[0]
+        for widget in reply.widgets
+        if widget.kind == "choices"
+        for option in widget.options
+        if option.departure is not None and option.departure.kind == "airport"
+    ]
+
+
+async def from_london(chat: Chat) -> list[str]:
+    first = await plan(chat, "A holiday from London", origin=find_departure("London"))
+    assert "LHR" in airports(first)
+    return airports(first)
+
+
+@pytest.mark.parametrize("answer", ["yes", "Yes, use Lisbon", "Not yet"])
+async def test_the_airport_question_comes_back_after_the_place_answer(
+    chat: Chat, answer: str
+) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    reply = await chat.say(answer)
+    assert airports(reply) == asked
+    assert chat.calls == []
+    assert (await chat.say("Heathrow")).trip["brief"]["origin"] == "London Heathrow (LHR)"
+
+
+@pytest.mark.parametrize(
+    "between",
+    [
+        ["A trip to Barcelona", "Barcelona, Spain"],
+        ["A trip to Portugal", "Porto", "yes"],
+        ["A trip to Lisbon", "yes, maybe", "yes"],
+        ["A trip to York", "York, United Kingdom"],
+    ],
+)
+async def test_the_airport_question_survives_the_other_routes(
+    chat: Chat, between: list[str]
+) -> None:
+    asked = await from_london(chat)
+    first, *answers = between
+    await plan(chat, first, first.removeprefix("A trip to "))
+    for text in answers[:-1]:
+        await chat.say(text)
+    assert airports(await chat.say(answers[-1])) == asked
+
+
+async def test_the_airport_question_survives_a_side_question_and_a_change(chat: Chat) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    await chat.say("yes")
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    changed = await chat.say("Yes, change to Porto")
+    assert changed.place == "Porto"
+    assert airports(changed) == asked
+
+
+async def test_a_resent_yes_replays_the_airport_question(chat: Chat) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    first = await chat.say("yes", message_id="again")
+    second = await chat.say("yes", message_id="again")
+    assert airports(first) == airports(second) == asked
+
+
+async def test_a_planning_message_after_the_offer_asks_the_airport_question_again(
+    chat: Chat,
+) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    assert airports(await plan(chat, "Four nights", nights=4)) == asked
+
+
+@pytest.mark.parametrize(
+    ("text", "origin"),
+    [
+        ("A trip to Lisbon, from Manchester", "Manchester"),
+        ("A trip to Lisbon, from Dublin", "Dublin"),
+        ("A trip to Lisbon, from Glasgow", "Glasgow"),
+        ("Glasgow, and a trip to Lisbon", "Glasgow"),
+    ],
+)
+async def test_a_newer_departure_closes_the_old_airport_question(
+    chat: Chat, text: str, origin: str
+) -> None:
+    await from_london(chat)
+    await plan(chat, text, "Lisbon", origin=find_departure(origin))
+    reply = await chat.say("yes")
+    assert "LHR" not in airports(reply)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [("yes, from Glasgow?", None), ("What's Porto like from Glasgow?", "destination_facts")],
+)
+async def test_a_departure_said_outside_a_planning_message_closes_it_too(
+    chat: Chat, text: str, intent: Intent | None
+) -> None:
+    await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    await chat.say(text, intent, ["Porto"] if intent else [])
+    assert airports(await chat.say("yes")) == []
+
+
+async def test_a_picked_airport_does_not_come_back(chat: Chat) -> None:
+    await from_london(chat)
+    await chat.say("Heathrow")
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    reply = await chat.say("yes")
+    assert airports(reply) == []
+    assert reply.trip["brief"]["origin"] == "London Heathrow (LHR)"
+
+
+async def test_an_airport_typed_while_the_place_is_asked_answers_the_airport(chat: Chat) -> None:
+    """The brief takes it, with no model call; the place offer lapses."""
+    await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    reply = await chat.say("Heathrow")
+    assert chat.calls == []
+    assert reply.trip["brief"]["origin"] == "London Heathrow (LHR)"
+    assert reply.place is None
+    assert "place_offer" not in reply.kinds

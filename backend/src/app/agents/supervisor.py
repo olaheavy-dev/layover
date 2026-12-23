@@ -37,7 +37,7 @@ The trip's state is loaded and saved by the caller (app/chat/run.py), never kept
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Literal
 
@@ -54,6 +54,7 @@ from app.agents.place_steps import (
     brief_reply,
     destinations,
     question_about,
+    reopened,
     town_answer,
     with_answer,
     with_brief,
@@ -278,7 +279,9 @@ class Supervisor:
         answer = self._place_answer(turn)
         if answer is not None:
             return Routed(turn, "place", answer=answer)
-        picked = match_choice(turn.text, turn.brief.pending_choices)
+        # An airport question hidden behind a question about the place is still answered.
+        asked = turn.brief.pending_choices or turn.places.airports
+        picked = match_choice(turn.text, asked)
         if picked is not None:
             return Routed(turn, "brief", intent="plan_trip", picked=picked)
         if turn.brief.brief_state == "waiting" and is_confirmation(turn.text):
@@ -315,6 +318,11 @@ class Supervisor:
                 last = turn.places.offer.question
             extracted = await self._team.extract(turn.text, turn.brief, last)
         asks = without_departure(routed.places, turn.text, extracted.origin)
+        # After the places are read: a question asked again is no departure just said.
+        if extracted.origin is None and routed.picked is None and not routed.confirm:
+            extracted = replace(
+                extracted, origin=reopened(turn.brief, turn.places, turn.text).origin
+            )
         question = question_about(asks, turn.places, routed.intent or "plan_trip")
         if question is not None:
             return with_brief(question, turn.brief, extracted, turn.today, turn.places)
