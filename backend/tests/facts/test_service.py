@@ -19,6 +19,7 @@ from structlog.testing import capture_logs
 from app.contract.common import SourceLabel
 from app.contract.facts import DATED_KINDS, FactAbsent, FactKind, FactReady
 from app.contract.widgets import Widget
+from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.money import Money
 from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
@@ -38,6 +39,13 @@ def outside_calls() -> list[httpx.Request]:
     return []
 
 
+class NoRoom:
+    """A cache with nothing stored and no calls left, so no source that reads it goes outside."""
+
+    async def through(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 @pytest.fixture
 async def ctx(outside_calls: list[httpx.Request]) -> AsyncIterator[FactContext]:
     def refuse(request: httpx.Request) -> httpx.Response:
@@ -49,7 +57,7 @@ async def ctx(outside_calls: list[httpx.Request]) -> AsyncIterator[FactContext]:
             place=LISBON,
             when=MAY,
             client=client,
-            cache=None,  # type: ignore[arg-type]  # no fact of this wave reads it
+            cache=NoRoom(),  # type: ignore[arg-type]  # weather and sea: nothing left
             today=date(2026, 12, 22),
         )
 
@@ -275,9 +283,68 @@ async def test_a_fact_that_does_not_apply_is_stored_and_not_asked_again(
 
     assert found == [("sea_conditions", None)]
     assert kept == [("sea_conditions", None)]
-    stored = [_stored("sea_conditions", "2027-05", None, timedelta(days=200))]
+    stored = [_stored("sea_conditions", "2027-05", None, timedelta(days=89))]
     assert due([source], stored, ctx, None) == []
     assert calls == ["sea_conditions"]
+
+
+@pytest.mark.parametrize("source", registry.SOURCES, ids=lambda source: source.kind)
+async def test_does_not_apply_expires_after_the_sources_max_age(
+    ctx: FactContext, source: FactSource
+) -> None:
+    """A source with a max_age asks again once a "does not apply" is that old; one with none never
+    does (only new params do)."""
+    age = source.max_age or timedelta(days=4000)
+    young = _stored(source.kind, source.params(ctx), None, age - timedelta(minutes=1))
+    old = _stored(source.kind, source.params(ctx), None, age + timedelta(minutes=1))
+
+    assert due([source], [young], ctx, None) == []
+    assert due([source], [old], ctx, None) == ([source] if source.max_age else [])
+
+
+async def source_unavailable(context: FactContext) -> Widget | None:
+    return _card("sea_conditions", "error")
+
+
+@pytest.mark.parametrize("how", ["raises", "unavailable"])
+async def test_a_failure_leaves_a_saved_does_not_apply_as_it_is(ctx: FactContext, how: str) -> None:
+    """An inland place whose sea is asked again during an outage gets no Unavailable sea card."""
+    source = _source("sea_conditions", max_age=timedelta(days=90), fails=how == "raises")
+    if how == "unavailable":
+        source = FactSource(**{**source.__dict__, "fetch": source_unavailable})
+    stored = [_stored("sea_conditions", "2027-05", None, timedelta(days=91))]
+    kept: list[tuple[str, Widget | None]] = []
+
+    async def keep(from_source: FactSource, widget: Widget | None) -> None:
+        kept.append((from_source.kind, widget))
+
+    found = [item async for item in gather(ctx, [source], stored=stored, keep=keep)]
+
+    assert found == [("sea_conditions", None)]
+    assert kept == []
+
+
+@pytest.mark.parametrize("kind", ["climate_chart", "sea_conditions"])
+async def test_a_card_with_too_little_data_is_due_again_after_30_days(
+    ctx: FactContext, kind: str
+) -> None:
+    """Working: 30 days, so not at 29 days and 23 hours, and at 30.
+    Source: `app.sources.climate.GAP_KEPT`.
+    """
+    source = next(s for s in registry.SOURCES if s.kind == kind)
+    card = (ClimateChart if kind == "climate_chart" else SeaConditions)(
+        kind=kind,
+        state="not_known",
+        place="Lisbon",
+        missing="Not enough years",
+        sources=[LABEL],
+    )
+
+    def aged(age: timedelta) -> list[FactSource]:
+        return due([source], [_stored(source.kind, "2027-05", card, age)], ctx, None)
+
+    assert aged(timedelta(days=29, hours=23)) == []
+    assert aged(timedelta(days=30)) == [source]
 
 
 async def test_a_uk_place_is_never_asked_for_a_time_difference_or_advice(

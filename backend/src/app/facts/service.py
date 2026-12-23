@@ -2,7 +2,8 @@
 
 Every card leaves here with `about` set to the place (the store and the event refuse a card
 without it). A source that fails or is slow gives its Unavailable card and the others go on,
-unless a good answer is already saved for the same dates: that one is sent and left as it is.
+unless a good answer (a card, or "does not apply") is already saved for the same dates: that one
+is sent and left as it is.
 Logs name the kind of fact and the error's type only.
 """
 
@@ -41,11 +42,14 @@ def _left_out(place: TripPlace, kind: FactKind) -> bool:
 def _is_due(source: FactSource, fact: StoredFact | None, ctx: FactContext) -> bool:
     if fact is None or fact.params != source.params(ctx):
         return True
-    if fact.widget is None:  # it does not apply to the place
-        return False
-    if fact.widget.state == "error":
+    if fact.widget is not None and fact.widget.state == "error":
         return True
-    return source.max_age is not None and datetime.now(UTC) - fact.fetched_at >= source.max_age
+    age = datetime.now(UTC) - fact.fetched_at
+    # A None widget (it does not apply to the place) expires like a card.
+    limits = [source.max_age]
+    if fact.widget is not None and fact.widget.state == "not_known":
+        limits.append(source.not_known_max_age)
+    return any(limit is not None and age >= limit for limit in limits)
 
 
 def due(
@@ -109,11 +113,11 @@ def _read_back(card: Widget, fetched_at: datetime) -> Widget:
 
 
 def _good(ctx: FactContext, source: FactSource, fact: StoredFact | None) -> StoredFact | None:
-    """The saved card a failure must not replace: for the same params, and not an error. (A fact
-    saved as not applying is never asked again for the same params.)"""
-    if fact is None or fact.params != source.params(ctx) or fact.widget is None:
+    """The saved answer a failure must not replace: for the same params, and not an error. It is
+    a card, or that the fact does not apply."""
+    if fact is None or fact.params != source.params(ctx):
         return None
-    return None if fact.widget.state == "error" else fact
+    return None if fact.widget is not None and fact.widget.state == "error" else fact
 
 
 async def _card(ctx: FactContext, source: FactSource) -> Widget | None:
@@ -141,8 +145,10 @@ async def _gather_one(
         card = await _card(ctx, job.source)
         if card is not None and card.state == "error":
             good = _good(ctx, job.source, job.before)
-            if good is not None and good.widget is not None:
+            if good is not None:
                 # Nothing is saved, so it stays due.
+                if good.widget is None:
+                    return kind, None
                 return kind, _read_back(good.widget, good.fetched_at)
     if keep is not None:
         job.keeping = True

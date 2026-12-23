@@ -1,13 +1,12 @@
-"""Typical weather. Unavailable until #432 adds the Open-Meteo source."""
+"""Typical weather for 1991 to 2020 (`app.sources.climate`)."""
 
 from __future__ import annotations
 
 from app.contract.common import SourceLabel
 from app.contract.widgets.climate_chart import ClimateChart
 from app.facts import FactContext, FactSource, month_params, travel
-from app.sources.facts_point import NO_POSITION, facts_point
-
-SOURCE_NAME = "Open-Meteo Historical"
+from app.sources import climate
+from app.sources.facts_point import facts_point
 
 
 def _unavailable(ctx: FactContext) -> ClimateChart:
@@ -17,28 +16,25 @@ def _unavailable(ctx: FactContext) -> ClimateChart:
         place=ctx.place.name,
         highlight_month=travel(ctx).month,
         measured_at=facts_point(ctx.place)[1],
-        sources=[SourceLabel(status="unavailable", source=SOURCE_NAME)],
+        sources=[SourceLabel(status="unavailable", source=climate.SOURCE)],
     )
 
 
 async def _fetch(ctx: FactContext) -> ClimateChart:
-    if facts_point(ctx.place)[0] is None:
-        return ClimateChart(
-            kind="climate_chart",
-            state="not_known",
-            place=ctx.place.name,
-            highlight_month=travel(ctx).month,
-            missing=NO_POSITION,
-            sources=[SourceLabel(status="unavailable", source=SOURCE_NAME)],
-        )
-    return _unavailable(ctx)
+    card = await climate.climate_card(
+        ctx.place, travel(ctx).month, client=ctx.client, cache=ctx.cache
+    )
+    return card or _unavailable(ctx)  # over Open-Meteo's limit
 
 
 SOURCE = FactSource(
     kind="climate_chart",
     needs_month=True,
     max_age=None,
-    timeout_s=20.0,  # many requests for one place (design, section 5)
+    not_known_max_age=climate.GAP_KEPT,
+    # Many requests for one place, and the wait behind the sea's and another trip's
+    # (`app.sources.open_meteo`): two places at once take 45 s at 3 s an answer.
+    timeout_s=50.0,
     params=month_params,
     fetch=_fetch,
     unavailable=_unavailable,
