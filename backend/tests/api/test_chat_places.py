@@ -1054,18 +1054,29 @@ async def test_clearing_the_month_of_a_confirmed_brief_reopens_it(chat: Chat) ->
 
 
 @pytest.mark.parametrize(
-    ("unclear", "month"),
+    ("when", "unclear", "month"),
     [
-        (["yes, maybe in June", "yes, perhaps with my kids?"], "2027-06"),
-        (["yes, but not May", "yes, perhaps with my kids?"], None),
-        (["yes, maybe in June", "yes, not June", "yes, with my dog?"], "2027-05"),
-        (["yes, perhaps with my kids?"], "2027-05"),
+        # A later yes Layover can't read may take an earlier date back: it asks.
+        ("May", ["yes, maybe in June", "yes, perhaps with my kids?"], None),
+        ("May", ["yes, maybe in June", "yes, scrap that"], None),
+        ("May", ["yes, maybe in June", "yes, maybe next month"], None),
+        ("May", ["yes, maybe in June", "yes, not June", "yes, with my dog?"], None),
+        ("May", ["yes, maybe in May 2028", "yes, with my dog?"], None),
+        ("May", ["yes, but not May", "yes, perhaps with my kids?"], None),
+        # Nothing said against the held month.
+        ("May", ["yes, perhaps with my kids?"], "2027-05"),
+        ("May", ["yes, not June", "yes, perhaps with my kids?"], "2027-05"),
+        ("12 to 17 May", ["yes, perhaps in May?", "yes, perhaps with my kids?"], _HELD_DATES),
     ],
 )
-async def test_an_unclear_yes_that_names_no_month_leaves_the_earlier_one_standing(
-    chat: Chat, unclear: list[str], month: str | None
+async def test_an_unreadable_newest_yes_never_takes_an_earlier_date(
+    chat: Chat, when: str, unclear: list[str], month: str | None
 ) -> None:
-    assert (await held(chat, "May", *unclear)).trip["month_key"] == month
+    reply = await held(chat, when, *unclear)
+    assert reply.trip["month_key"] == month
+    # A brief whose only field was the month is gone once it is cleared.
+    brief = reply.trip["brief"]
+    assert brief is None or brief["brief_state"] == "editing"
 
 
 async def test_with_no_held_month_a_later_unreadable_yes_saves_none(chat: Chat) -> None:

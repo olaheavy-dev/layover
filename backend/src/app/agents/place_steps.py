@@ -19,13 +19,14 @@ from typing import Literal
 
 from app.agents import brief as brief_agent
 from app.brief.state import BriefState, Extracted, next_step
-from app.brief.travel_time import months_named, travel_time
+from app.brief.travel_time import TravelTime, months_named, travel_time
 from app.chat.offer import (
     MORE_PLACES_TEXT,
     PLANNING,
     TOO_MANY_TEXT,
     UNKNOWN_TEXT,
     WHICH_TOWN_TEXT,
+    Doubted,
     PlaceState,
     month_text,
     offer_for,
@@ -349,6 +350,15 @@ def _departure(brief: BriefState, places: PlaceState) -> Extracted:
     return _departure_said(places.planned_in)
 
 
+def _against(said: Doubted, held: TravelTime, today: date) -> bool:
+    """Whether an unclear yes speaks against the held month: it gives a date in another month,
+    or names the held one in words Layover can't read ("not May")."""
+    if said.kind != "date":
+        return held.month in months_named(said.text)
+    when = travel_time(said.date, today)
+    return when is None or (when.year, when.month) != (held.year, held.month)
+
+
 def _month(
     answer: PlaceAnswer,
     place: TripPlace,
@@ -368,22 +378,17 @@ def _month(
     if travel_time(source, today) is None:
         source = None
         said = places.doubts[0] if places.doubts else None
-        if held is not None:
-            # One that can't be read and names no month leaves an earlier one standing.
-            said = next(
-                (d for d in places.doubts if d.kind == "date" or months_named(d.text)), None
-            )
         if said is not None and said.kind == "date":
             source = said.date
         elif said is not None:
-            # Something Layover can't read. A held month it speaks of is asked for again.
-            if held is not None and held.month in months_named(said.text):
+            # Something Layover can't read: no earlier date is taken past it. If the traveller
+            # has said anything against the held month, it is asked for again.
+            if held is not None and any(_against(d, held, today) for d in places.doubts):
                 brief = replace(brief, when=None, brief_state="editing")
         # A month asked about one country is not saved for a place in another, and what a
         # planning message said about one was the brief agent's to take.
         elif (
-            not places.doubts
-            and brief.when is None
+            brief.when is None
             and places.planned_in is None
             and (places.asked_within is None or place.country in places.asked_within)
         ):
