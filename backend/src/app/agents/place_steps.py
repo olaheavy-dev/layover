@@ -148,14 +148,17 @@ def without_departure(
 
 
 def _departure_said(text: str | None) -> Extracted:
-    """The departure written after "from" in the message that brought the question about the
-    place: a "which airport?" that the question took the place of is asked from it."""
+    """The "which airport?" that a question about the place took the place of, from "from" in
+    the planning message. The brief agent read that message: one airport it would have saved,
+    so only an open choice is asked."""
     for found in reversed(list(re.finditer(r"\bfrom\s+", text or "", re.IGNORECASE))):
         words = re.findall(r"[^\s,.;!?]+", (text or "")[found.end() :])[:3]
         for length in range(len(words), 0, -1):
             departure = find_departure(" ".join(words[:length]))
             # A problem ("UK airports only") was said when the message was first read.
-            if isinstance(departure, Found | Choose):
+            if isinstance(departure, Found):
+                return Extracted()
+            if isinstance(departure, Choose):
                 return Extracted(origin=departure)
     return Extracted()
 
@@ -365,12 +368,16 @@ async def _yes(
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
     lead = SET_TEXT.format(name=place.name)
-    # A month in a side question is saved only now, after the yes, and only if the brief has
-    # none. A planning message has already put its month in the brief. A month asked about one
-    # country is not saved for a place in another.
-    elsewhere = places.asked_within is not None and place.country not in places.asked_within
-    if brief.when is None and extracted.when is None and not elsewhere:
-        when = travel_time(places.asked_about, today)
+    # A month is saved only now, after the yes, and only if the brief has none. It comes from
+    # an unclear yes, or from a side question: what a planning message or this yes said about
+    # one is the brief agent's to take.
+    if brief.when is None and extracted.when is None and travel_time(answer.rest, today) is None:
+        # A month asked about one country is not saved for a place in another.
+        elsewhere = places.asked_within is not None and place.country not in places.asked_within
+        source = places.said_month
+        if source is None and places.planned_in is None and not elsewhere:
+            source = places.asked_about
+        when = travel_time(source, today)
         if when is not None:
             extracted = replace(extracted, when=when_text(when))
             lead = f"{lead} {MONTH_TEXT.format(month=month_text(when))}"

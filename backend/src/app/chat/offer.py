@@ -210,6 +210,7 @@ class PlaceState:
     asked_about: str | None = None
     asked_within: frozenset[str] | None = None  # the countries a town was asked for in
     planned_in: str | None = None
+    said_month: str | None = None  # the newest unclear yes that spoke of a month
 
     @classmethod
     def from_stored(
@@ -221,8 +222,8 @@ class PlaceState:
     ) -> PlaceState:
         offer = pending_offer(messages)
         choices = pending_places(messages)
-        asked_about, planning, within = (
-            _asked_about(messages) if offer or choices or asked_town else (None, False, None)
+        asked_about, planning, within, said_month = (
+            _asked_about(messages) if offer or choices or asked_town else (None, False, None, None)
         )
         return cls(
             current=current,
@@ -234,6 +235,7 @@ class PlaceState:
             asked_about=asked_about,
             asked_within=within,
             planned_in=asked_about if planning else None,
+            said_month=said_month,
         )
 
 
@@ -248,17 +250,19 @@ def town_asks(text: str) -> list[PlaceAsk]:
 
 def _asked_about(
     messages: Sequence[StoredMessage],
-) -> tuple[str | None, bool, frozenset[str] | None]:
-    """The traveller's message that led to the latest reply, whether it was about planning, and
-    the countries it was narrowed to. Only an answer leads back to the message before it: a pick
+) -> tuple[str | None, bool, frozenset[str] | None, str | None]:
+    """The traveller's message that led to the latest reply, whether it was about planning, the
+    countries it was narrowed to, and the newest unclear yes on the way that spoke of a month
+    (no brief agent reads those). Only an answer leads back to the message before it: a pick
     from "which place?", a town after "which town?", or an unclear yes that was shown the same
     offer again. A reply to a question holds a `not_known` card; a reply to a planning message
     never does."""
     replies = [i for i, m in enumerate(messages) if m.role == "layover"]
     if not replies:
-        return None, False, None
+        return None, False, None, None
     at = len(replies) - 1
     within: frozenset[str] | None = None
+    said_month: str | None = None
     while True:
         end = replies[at]
         text = next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
@@ -275,6 +279,8 @@ def _asked_about(
             and leads_with_yes(text)
             and read_answer(text, earlier) is None
         )
+        if unclear and said_month is None and _speaks_of_a_month(text):
+            said_month = text
         if not (picked or unclear):
             town, countries = _town_reply(text, before[-1].text, messages[end].text)
             if not town:
@@ -283,7 +289,16 @@ def _asked_about(
                 within = countries if within is None else within & countries
         at -= 1
     planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
-    return text, planning, within
+    return text, planning, within, said_month
+
+
+def _speaks_of_a_month(text: str) -> bool:
+    """A month or date, or a month ruled out ("not May"), which leaves no month to save."""
+    # The day given only decides which year a month means, not whether there is one.
+    if travel_time(text, date(2000, 1, 1)) is not None:
+        return True
+    words = fold(text).split()
+    return "not" in words and any(word in MONTHS for word in words)
 
 
 def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:
