@@ -69,6 +69,36 @@ describe("useTripFacts", () => {
     expect(result.current.newCount).toBe(0);
   });
 
+  // Spec 6f: the loading cards hold their place from the start, not from the route's first event.
+  it("expects every card at once for a place with none saved", async () => {
+    const { result } = await hook();
+    // Never the sea's (the place may be inland).
+    expect([...result.current.loading].sort()).toEqual([
+      "climate_chart",
+      "daylight",
+      "map",
+      "money",
+      "place_intro",
+      "public_holidays",
+      "time_difference",
+    ]);
+  });
+
+  it("expects no dated card with no month, and no time difference in the UK", async () => {
+    const noMonth = await hook([], { place: LISBON, monthKey: null });
+    expect([...noMonth.result.current.loading].sort()).toEqual(["map", "money", "place_intro"]);
+    // The backend's rule (`is_uk`, sources/time_difference.py).
+    const york = { ...LISBON, id: "Q42462", name: "York", country: "United Kingdom" };
+    const uk = await hook([], { place: { ...york, country_code: "GB" }, monthKey: "2027-05" });
+    expect(uk.result.current.loading.has("time_difference")).toBe(false);
+    expect(uk.result.current.loading.has("daylight")).toBe(true);
+  });
+
+  it("expects nothing of a place with saved cards until the route says", async () => {
+    const { result } = await hook([card("money")]);
+    expect(result.current.loading.size).toBe(0);
+  });
+
   it("takes each card as it arrives", async () => {
     const { result } = await hook();
     await say(0, start(LISBON, "money", "daylight"));
@@ -89,7 +119,8 @@ describe("useTripFacts", () => {
     const { result } = await hook();
     await say(0, start(PORTO, "money"), fact(card("money", PORTO), PORTO));
     expect(result.current.widgets).toEqual([]);
-    expect(result.current.loading.size).toBe(0);
+    // Lisbon's cards are still awaited.
+    expect(result.current.loading.has("money")).toBe(true);
   });
 
   it("a new place drops the old cards at once, reads the trip and asks again", async () => {

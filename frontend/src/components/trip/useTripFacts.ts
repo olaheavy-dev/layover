@@ -60,6 +60,23 @@ function about(widgets: readonly components["schemas"]["SampleWidget"]["widget"]
   ) as Widgets;
 }
 
+// The cards a place with none saved can expect, shown loading before the route answers, so nothing
+// below them jumps. The route's `start` then says which are coming. Never the sea's (the place may be
+// inland) or advice, which the route does not gather yet; no time difference in the UK (the
+// backend's `is_uk`).
+function expectedOf(place: TripPlace, monthKey: string | null): ReadonlySet<FactKind> {
+  const uk = place.country_code ? place.country_code === "GB" : place.country === "United Kingdom";
+  return new Set(
+    FACT_KINDS.filter(
+      (kind) =>
+        kind !== "sea_conditions" &&
+        kind !== "advice_card" &&
+        !(uk && kind === "time_difference") &&
+        !(monthKey === null && DATED_KINDS.has(kind)),
+    ),
+  );
+}
+
 function emptyState(placeId: string | null, monthKey: string | null): State {
   return {
     placeId,
@@ -178,14 +195,24 @@ export function useTripFacts(
   retry: (kind?: FactKind) => void;
 } {
   const placeId = place?.id ?? null;
-  const [state, setState] = useState<State>(() => ({
-    ...emptyState(placeId, monthKey),
-    widgets: placeId ? about(initial, placeId) : {},
-  }));
+  const [state, setState] = useState<State>(() => {
+    const widgets = place ? about(initial, place.id) : {};
+    const none = Object.keys(widgets).length === 0;
+    return {
+      ...emptyState(placeId, monthKey),
+      widgets,
+      loading: place && none ? expectedOf(place, monthKey) : NONE,
+    };
+  });
   // A new place or month is applied while rendering, so an old card is never drawn under it
   // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
-  if (state.placeId !== placeId) setState({ ...emptyState(placeId, monthKey), returning: true });
-  else if (state.monthKey !== monthKey) setState(withMonth(state, monthKey));
+  if (state.placeId !== placeId) {
+    setState({
+      ...emptyState(placeId, monthKey),
+      loading: place ? expectedOf(place, monthKey) : NONE,
+      returning: true,
+    });
+  } else if (state.monthKey !== monthKey) setState(withMonth(state, monthKey));
 
   const key = `${placeId} ${monthKey}`;
   const firstKey = useRef(key);

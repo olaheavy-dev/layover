@@ -741,7 +741,8 @@ describe("Workspace: a trip's place", () => {
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Porto, May 2027"),
     );
     expect(within(panel()).getByRole("heading", { name: "Porto" })).toBeInTheDocument();
-    expect(within(panel()).queryByRole("heading", { name: "Money" })).not.toBeInTheDocument();
+    // Lisbon's money card is gone; Porto's is on its way.
+    expect(within(panel()).getByText("Loading Money")).toBeInTheDocument();
   });
 
   const update = (place: object, monthKey: string) => ({
