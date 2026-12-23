@@ -19,7 +19,7 @@ from typing import Literal
 
 from app.agents import brief as brief_agent
 from app.brief.state import BriefState, Extracted, next_step
-from app.brief.travel_time import travel_time
+from app.brief.travel_time import MONTHS, travel_time
 from app.chat.offer import (
     MORE_PLACES_TEXT,
     PLANNING,
@@ -349,6 +349,45 @@ def _departure(brief: BriefState, places: PlaceState) -> Extracted:
     return _departure_said(places.planned_in)
 
 
+def _month(
+    answer: PlaceAnswer,
+    place: TripPlace,
+    brief: BriefState,
+    extracted: Extracted,
+    places: PlaceState,
+    today: date,
+) -> tuple[BriefState, Extracted, str | None]:
+    """The brief and what goes into it once the place is agreed, and the month to tell the
+    traveller about when code is the one that sets it. In order: what the brief agent read from
+    this yes; a date in this yes it did not return; the newest unclear yes; and, only for an
+    empty brief, the question about the place."""
+    if extracted.when is not None:
+        return brief, extracted, None
+    held = travel_time(brief.when, today)
+    source, doubted = answer.rest, places.doubted
+    if travel_time(source, today) is None:
+        source = None
+        if doubted is not None and doubted.kind == "date":
+            source = doubted.date
+        elif doubted is not None:
+            # Something Layover can't read. A held month it speaks of is asked for again.
+            words = fold(doubted.text).split()
+            if held is not None and any(MONTHS.get(word) == held.month for word in words):
+                brief = replace(brief, when=None)
+        # A month asked about one country is not saved for a place in another, and what a
+        # planning message said about one was the brief agent's to take.
+        elif (
+            brief.when is None
+            and places.planned_in is None
+            and (places.asked_within is None or place.country in places.asked_within)
+        ):
+            source = places.asked_about
+    when = travel_time(source, today)
+    if when is None or when == held:
+        return brief, extracted, None
+    return brief, replace(extracted, when=when_text(when)), month_text(when)
+
+
 async def _yes(
     answer: PlaceAnswer,
     place: TripPlace,
@@ -368,19 +407,9 @@ async def _yes(
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
     lead = SET_TEXT.format(name=place.name)
-    # A month is saved only now, after the yes, and only if the brief has none. It comes from
-    # an unclear yes, or from a side question: what a planning message or this yes said about
-    # one is the brief agent's to take.
-    if brief.when is None and extracted.when is None and travel_time(answer.rest, today) is None:
-        # A month asked about one country is not saved for a place in another.
-        elsewhere = places.asked_within is not None and place.country not in places.asked_within
-        source = places.said_month
-        if source is None and places.planned_in is None and not elsewhere:
-            source = places.asked_about
-        when = travel_time(source, today)
-        if when is not None:
-            extracted = replace(extracted, when=when_text(when))
-            lead = f"{lead} {MONTH_TEXT.format(month=month_text(when))}"
+    brief, extracted, month = _month(answer, place, brief, extracted, places, today)
+    if month:
+        lead = f"{lead} {MONTH_TEXT.format(month=month)}"
     if current is not None:
         lead = f"{lead} {KEPT_TEXT.format(name=current.name)}"
     reply = brief_reply(brief, extracted, place, today, lead=lead)

@@ -106,6 +106,15 @@ _POLITE = re.compile(
     r"(?:please|thanks|thank you|that's great|that is great|great|perfect|lovely|sounds good"
     r"|okay|ok|sure|and|but|also|we are|we're)(?![\w'])"
 )
+# An unclear yes may still say when. It is read as doubt alone, as doubt and one date, or as
+# something else; every word has to be accounted for. A denial is doubt only on its own: beside
+# a date it could mean that date is out.
+_DOUBT = re.compile(r"(?:yes|maybe|perhaps|possibly|probably|or|i think|i guess|hmm+|um+)(?![\w'])")
+_DENIAL = re.compile(r"(?:i'm not sure|not sure|not|no|so)(?![\w'])")
+_DATE = re.compile(rf"(?:{_DETAILS[0]})(?![\w'])")
+_MARKS = re.compile(r"[?\u00bf\uff1f\u203d\u2047\u2048\u2049\u2026]|(?<!\S)-(?!\S)")
+# For asking whether words hold a date at all: the day only decides which year a month means.
+_ANY_DAY = date(2000, 1, 1)
 _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 # What Layover says when it needs a town. `_asked_about` reads them back from a stored reply.
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
@@ -210,7 +219,7 @@ class PlaceState:
     asked_about: str | None = None
     asked_within: frozenset[str] | None = None  # the countries a town was asked for in
     planned_in: str | None = None
-    said_month: str | None = None  # the newest unclear yes that spoke of a month
+    doubted: Doubted | None = None  # the newest unclear yes that said more than doubt
 
     @classmethod
     def from_stored(
@@ -222,7 +231,7 @@ class PlaceState:
     ) -> PlaceState:
         offer = pending_offer(messages)
         choices = pending_places(messages)
-        asked_about, planning, within, said_month = (
+        asked_about, planning, within, doubted = (
             _asked_about(messages) if offer or choices or asked_town else (None, False, None, None)
         )
         return cls(
@@ -235,7 +244,7 @@ class PlaceState:
             asked_about=asked_about,
             asked_within=within,
             planned_in=asked_about if planning else None,
-            said_month=said_month,
+            doubted=doubted,
         )
 
 
@@ -250,10 +259,10 @@ def town_asks(text: str) -> list[PlaceAsk]:
 
 def _asked_about(
     messages: Sequence[StoredMessage],
-) -> tuple[str | None, bool, frozenset[str] | None, str | None]:
+) -> tuple[str | None, bool, frozenset[str] | None, Doubted | None]:
     """The traveller's message that led to the latest reply, whether it was about planning, the
-    countries it was narrowed to, and the newest unclear yes on the way that spoke of a month
-    (no brief agent reads those). Only an answer leads back to the message before it: a pick
+    countries it was narrowed to, and the newest unclear yes on the way that said more than
+    doubt (no brief agent reads those). Only an answer leads back to the message before it: a pick
     from "which place?", a town after "which town?", or an unclear yes that was shown the same
     offer again. A reply to a question holds a `not_known` card; a reply to a planning message
     never does."""
@@ -262,7 +271,7 @@ def _asked_about(
         return None, False, None, None
     at = len(replies) - 1
     within: frozenset[str] | None = None
-    said_month: str | None = None
+    doubted: Doubted | None = None
     while True:
         end = replies[at]
         text = next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
@@ -279,8 +288,8 @@ def _asked_about(
             and leads_with_yes(text)
             and read_answer(text, earlier) is None
         )
-        if unclear and said_month is None and _speaks_of_a_month(text):
-            said_month = text
+        if unclear and doubted is None and (read := read_doubt(text)).kind != "nothing":
+            doubted = read
         if not (picked or unclear):
             town, countries = _town_reply(text, before[-1].text, messages[end].text)
             if not town:
@@ -289,16 +298,7 @@ def _asked_about(
                 within = countries if within is None else within & countries
         at -= 1
     planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
-    return text, planning, within, said_month
-
-
-def _speaks_of_a_month(text: str) -> bool:
-    """A month or date, or a month ruled out ("not May"), which leaves no month to save."""
-    # The day given only decides which year a month means, not whether there is one.
-    if travel_time(text, date(2000, 1, 1)) is not None:
-        return True
-    words = fold(text).split()
-    return "not" in words and any(word in MONTHS for word in words)
+    return text, planning, within, doubted
 
 
 def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:
@@ -308,8 +308,7 @@ def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[s
     which, many = _WHICH_TOWN.search(question), _TOO_MANY.search(question)
     if not (which or many or _UNKNOWN.search(question) or _MORE_PLACES.search(question)):
         return False, None
-    # The day given only decides which year a month means, not whether there is one.
-    if travel_time(text, date(2000, 1, 1)) is not None:
+    if travel_time(text, _ANY_DAY) is not None:
         return False, None
     asks = town_asks(text)
     if not asks:
@@ -412,16 +411,58 @@ def _departure_end(words: str, at: int) -> int | None:
     return None
 
 
+@dataclass(frozen=True)
+class Doubted:
+    """What an unclear yes says about when: "nothing", one "date" (in `date`), or "other"."""
+
+    kind: Literal["nothing", "date", "other"]
+    date: str | None = None
+    text: str = ""
+
+
+def read_doubt(text: str) -> Doubted:
+    """Read an unclear yes by the words it may hold, never by the words it may not."""
+    plain = "".join(c for c in unicodedata.normalize("NFC", text) if not _is_symbol(c))
+    spaced = _PUNCTUATION.sub(" ", _MARKS.sub(" ", plain.casefold().replace("\u2019", "'")))
+    words = " ".join(spaced.split())
+    at, dates, denial = 0, list[str](), False
+    while at < len(words):
+        if words[at] == " ":
+            at += 1
+        elif found := _DENIAL.match(words, at):
+            at, denial = found.end(), True
+        elif found := _DOUBT.match(words, at):
+            at = found.end()
+        elif found := _DATE.match(words, at):
+            at = found.end()
+            dates.append(found.group())
+        else:
+            return Doubted("other", text=text)
+    if not dates:
+        return Doubted("nothing")
+    # One date, with no symbol ("June \u274c") or denial that could take it back.
+    said = dates[0]
+    if len(dates) > 1 or denial or plain != unicodedata.normalize("NFC", text):
+        return Doubted("other", text=text)
+    if " or " in f" {said} " or travel_time(said, _ANY_DAY) is None:
+        return Doubted("other", text=text)
+    return Doubted("date", said)
+
+
 def leads_with_yes(text: str) -> bool:
     return _said(text).split(" ")[0] == "yes"
+
+
+def _is_symbol(char: str) -> bool:
+    """Not a letter, number, space or punctuation mark, "£" aside: an emoji or "+"."""
+    return not (char == "\u00a3" or char.isspace() or unicodedata.category(char)[0] in "LNP")
 
 
 def _doubtful(text: str) -> bool:
     """A question mark, or a symbol that isn't "£" or ordinary punctuation (an emoji, "+"):
     the message is never read as a yes."""
     return any(
-        char in "?\u00bf\uff1f\u203d\u2047\u2048\u2049"
-        or not (char == "\u00a3" or char.isspace() or unicodedata.category(char)[0] in "LNP")
+        char in "?\u00bf\uff1f\u203d\u2047\u2048\u2049" or _is_symbol(char)
         for char in unicodedata.normalize("NFC", text)
     )
 

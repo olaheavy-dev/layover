@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
+from random import Random
 
 import pytest
 
+from app.agents.place_steps import PlaceAnswer, answer_reply
+from app.agents.supervisor import not_known
+from app.brief.state import BriefState, Extracted
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
     Answer,
     Named,
+    PlaceState,
     named_place,
     offer_for,
     pending_offer,
@@ -351,3 +357,91 @@ def test_every_listed_places_own_buttons_are_read() -> None:
         if not all(read):
             failed.append(f"{made.name} {read}")
     assert failed == []
+
+
+# An unclear yes is doubt only (A), doubt and one date (B), or anything else (C). Words the
+# messages are built from, by what they are to Layover.
+_DOUBT = ["maybe", "perhaps", "possibly", "probably", "i think"]
+_DENIAL = ["no", "or no", "not sure"]  # doubt only: never beside a date
+_UNKNOWN = ["not", "except", "can't", "autumn", "porto", "rather", "never", "but", "👎"]
+_DATES = ["in June", "June", "in June 2027", "12 to 19 June", "mid June"]
+
+
+async def _month_saved(*unclear: str) -> str | None:
+    """The month saved by "yes" after a May question about Lisbon and the unclear yeses."""
+    offer = offer_for(LISBON, None)
+    messages = [
+        _message(1, "traveller"),
+        _message(2, "layover", *not_known("destination_facts").widgets, offer),
+    ]
+    messages[0] = replace(messages[0], text="What's Lisbon like in May?")
+    for text in unclear:
+        seq = len(messages)
+        messages.append(replace(_message(seq + 1, "traveller"), text=text))
+        messages.append(_message(seq + 2, "layover", offer))
+    state = PlaceState.from_stored(messages, None, (), False)
+
+    async def extract(said: str, brief: BriefState, last: str | None) -> Extracted:
+        raise AssertionError("a plain yes is read by code")
+
+    reply = await answer_reply(
+        PlaceAnswer("yes", LISBON),
+        BriefState(),
+        state,
+        date(2026, 12, 22),
+        extract,
+        not_known("destination_facts"),
+    )
+    assert reply.brief is not None
+    return reply.brief.when
+
+
+@pytest.mark.anyio
+async def test_only_doubt_and_one_date_save_a_month() -> None:
+    """Working: asked about May on 2026-12-22, so May 2027 unless the message names a date.
+    Source: spec 6a, a month is written only when the traveller has clearly given it."""
+    random = Random(430)  # noqa: S311 - a repeatable spread of messages
+    tried = 0
+    for _ in range(3000):
+        kind = random.choice("ABC")
+        words = random.choices(_DOUBT, k=random.randint(1, 3))
+        date_said = random.choice(_DATES)
+        if kind == "A":
+            words += random.choices(_DENIAL, k=random.randint(0, 1))
+        else:
+            words.append(date_said)
+        if kind == "C":
+            words.append(random.choice(_UNKNOWN + _DENIAL + [f"or {date_said}"]))
+        random.shuffle(words)
+        text = "yes, " + " ".join(words)
+        if read_answer(text, offer_for(LISBON, None)) is not None:
+            continue
+        tried += 1
+        saved = await _month_saved(text)
+        if kind == "A":
+            assert saved == "May 2027", text
+        elif kind == "C":
+            assert saved is None, text
+        else:
+            assert "June 2027" in (saved or ""), text
+    assert tried > 2000
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("unclear", "month"),
+    [
+        (["yes, maybe in June", "yes, or no?"], "June 2027"),
+        (["yes, maybe in June", "yes, in the autumn"], None),
+        (["yes, in the autumn", "yes, maybe in June"], "June 2027"),
+        (["yes, in the autumn", "yes, maybe"], None),
+        (["yes \U0001f44e"], "May 2027"),
+        (["yes, June \u274c"], None),
+        (["yes, maybe in June or July"], None),
+        (["yes, maybe June 2025"], None),
+    ],
+)
+async def test_the_newest_unclear_yes_that_says_something_decides(
+    unclear: list[str], month: str | None
+) -> None:
+    assert await _month_saved(*unclear) == month
