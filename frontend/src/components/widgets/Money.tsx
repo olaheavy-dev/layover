@@ -7,6 +7,9 @@ import { ErrorNote, frameState } from "./PlaceParts";
 import { SourceLabel } from "./SourceLabel";
 import { WidgetFrame } from "./WidgetFrame";
 
+// Frankfurter's other rates are its own calculation, which must not read as official (spec 6b).
+const AVERAGE_LINE = "Worked out by Frankfurter, not an official rate";
+
 // The approved edge-states board's line (docs/design/boards/screens/edge-gbp.html).
 const POUNDS_LINE = "This place uses pounds sterling, so there is no exchange rate to show.";
 
@@ -26,7 +29,15 @@ function figuresOf(widget: MoneyWidget) {
   const amount = !poundsOnly && widget.conversion ? formatMoney(widget.conversion.amount) : null;
   const converted =
     !poundsOnly && widget.conversion ? formatMoney(widget.conversion.converted) : null;
-  return { poundsOnly, rate, date, amount, converted };
+  // The Bank publishes euro rates only, so a pound rate is worked out from them and says so
+  // (register, 22 Dec 2026).
+  const rateWords =
+    widget.rate_kind === "official" && widget.rate_publisher
+      ? `Worked out from ${widget.rate_publisher} rates`
+      : widget.rate_publisher
+        ? `${widget.rate_publisher} rate`
+        : "Rate";
+  return { poundsOnly, rate, date, rateWords, amount, converted };
 }
 
 export function Money({
@@ -37,7 +48,7 @@ export function Money({
   variant?: "card" | "row";
 }) {
   if (variant === "row") return <MoneyRow widget={widget} />;
-  const { poundsOnly, rate, date, amount, converted } = figuresOf(widget);
+  const { poundsOnly, rate, date, rateWords, amount, converted } = figuresOf(widget);
   // "Portugal uses the euro", only with the country, the name and its source label together.
   const currencyLine =
     widget.country && widget.currency_name && widget.currency_source ? (
@@ -86,8 +97,11 @@ export function Money({
         )}
         {date ? (
           <p className="text-text-secondary text-sm">
-            {widget.rate_publisher ? `${widget.rate_publisher} rate` : "Rate"} for {date}
+            {rateWords} for {date}
           </p>
+        ) : null}
+        {widget.rate_kind === "average" ? (
+          <p className="text-text-secondary text-sm">{AVERAGE_LINE}</p>
         ) : null}
         {currencyLine}
       </div>
@@ -117,7 +131,7 @@ export function Money({
 // the contract converted under it, and the full card behind "Show details". Nothing is converted
 // here (decision 0011 rule 3).
 function MoneyRow({ widget }: { widget: MoneyWidget }) {
-  const { poundsOnly, rate, date, amount, converted } = figuresOf(widget);
+  const { poundsOnly, rate, date, rateWords, amount, converted } = figuresOf(widget);
   const source = <RowSources labels={widget.sources} />;
   const more = <Money widget={widget} />;
   const currencyLine =
@@ -138,7 +152,7 @@ function MoneyRow({ widget }: { widget: MoneyWidget }) {
         source={null}
         placeholder={{
           detail: [
-            "European Central Bank rate for 18 Nov 2026",
+            "Worked out from European Central Bank rates for 18 Nov 2026",
             {
               group: ["Portugal uses the euro", { source: ["Cached", "Wikidata", "link"] }],
             },
@@ -189,9 +203,10 @@ function MoneyRow({ widget }: { widget: MoneyWidget }) {
             ) : null}
             {date ? (
               <span>
-                {widget.rate_publisher ? `${widget.rate_publisher} rate` : "Rate"} for {date}
+                {rateWords} for {date}
               </span>
             ) : null}
+            {widget.rate_kind === "average" ? <span>{AVERAGE_LINE}</span> : null}
             {currencyLine}
           </span>
         }

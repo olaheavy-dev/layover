@@ -180,11 +180,26 @@ def test_sample_estimates_round_once() -> None:
 def test_unknown_currency_raises() -> None:
     """A currency with no entry in currencies.json is refused, never guessed.
 
-    Working: XYZ is not in the data file, which lists GBP and EUR only.
+    Working: XYZ is not in the data file (CLDR lists no such code).
     Source: backend/src/app/data/currencies.json.
     """
     with pytest.raises(UnknownCurrency):
         to_minor(Decimal("1"), "XYZ")
+
+
+def test_to_minor_currency_exponent_sets_the_minor_unit() -> None:
+    """Each currency rounds to its own minor unit, not always to hundredths.
+
+    Working: the yen has 0 decimal places, so 12.5 rounds half up to 13; the forint also has 0, so
+    40000.4 is 40000. The dirham has 2 (CLDR's DEFAULT), so 1.005 is 100.5 centimes, half up 101.
+    The Kuwaiti dinar has 3, so 1.2345 is 1234.5 fils, half up 1235.
+    Source: CLDR 49 currencyData fractions, `_digits` (JPY 0, HUF 0, KWD 3, DEFAULT 2), in
+    backend/src/app/data/currencies.json; half up is the register line of 21 Nov 2026.
+    """
+    assert to_minor(Decimal("12.5"), "JPY").amount_minor == 13
+    assert to_minor(Decimal("40000.4"), "HUF").amount_minor == 40000
+    assert to_minor(Decimal("1.005"), "MAD").amount_minor == 101
+    assert to_minor(Decimal("1.2345"), "KWD").amount_minor == 1235
 
 
 def test_lisbon_known_costs() -> None:

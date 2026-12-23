@@ -2708,6 +2708,11 @@
           ],
           "default": null
         },
+        "guide_unmatched": {
+          "default": false,
+          "title": "Guide Unmatched",
+          "type": "boolean"
+        },
         "hero_line": {
           "anyOf": [
             {

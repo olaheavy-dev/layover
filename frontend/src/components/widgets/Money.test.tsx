@@ -31,7 +31,9 @@ describe("Money", () => {
     const { container } = render(<Money widget={await sampleOf("money", "filled")} />);
     expect(screen.getByRole("heading", { name: "Money" })).toBeInTheDocument();
     expect(screen.getByText("£1 = €1.15")).toBeInTheDocument();
-    expect(screen.getByText("European Central Bank rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText("Worked out from European Central Bank rates for 18 Nov 2026"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByText("Frankfurter")).toBeInTheDocument();
     // The sample has no conversion, so none is shown.
@@ -68,7 +70,9 @@ describe("Money", () => {
 
   it("names the rate's publisher", async () => {
     render(<Money widget={await sampleOf("money", "conversion")} />);
-    expect(screen.getByText("European Central Bank rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText("Worked out from European Central Bank rates for 18 Nov 2026"),
+    ).toBeInTheDocument();
   });
 
   it("no publisher, plain rate date", async () => {
@@ -76,6 +80,25 @@ describe("Money", () => {
     render(<Money widget={widget} />);
     expect(screen.getByText("Rate for 18 Nov 2026")).toBeInTheDocument();
     expect(screen.queryByText(/European Central Bank/)).not.toBeInTheDocument();
+  });
+
+  it("a rate not from the Bank says Frankfurter worked it out, on card and row", async () => {
+    // Step 3 design, 6b; register, 22 Dec 2026: only an official rate is "worked out from" the
+    // European Central Bank's.
+    const widget = {
+      ...(await sampleOf("money", "filled")),
+      rate_kind: "average" as const,
+      rate_publisher: null,
+    };
+    const line = "Worked out by Frankfurter, not an official rate";
+    const { unmount } = render(<Money widget={widget} />);
+    expect(screen.getByText("Rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(/European Central Bank|[Aa]verage|several/)).not.toBeInTheDocument();
+    unmount();
+    renderRow(<Money variant="row" widget={widget} />);
+    expect(screen.getByText("Rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it("another place reads from its own data", async () => {
@@ -106,10 +129,19 @@ describe("Money", () => {
   it("not_known: the reason and no rate", async () => {
     const { container } = render(<Money widget={await sampleOf("money", "not_known")} />);
     expect(screen.getByText("Not known")).toBeInTheDocument();
-    expect(
-      screen.getByText("the local currency is not in the European Central Bank's reference rates"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("an exchange rate for the Moroccan dirham")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/=/);
+  });
+
+  it("the row's loading placeholder holds the official line's words", async () => {
+    // The placeholder stands for the filled row, so it is as long (#393). Its bars draw each digit
+    // as "o".
+    const { container } = renderRow(
+      <Money variant="row" widget={await sampleOf("money", "loading")} />,
+    );
+    expect(container.textContent).toContain(
+      "Worked out from European Central Bank rates for oo Nov oooo",
+    );
   });
 
   it("loading: a busy status", async () => {
@@ -149,9 +181,7 @@ describe("Money", () => {
     expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.getByText(`${country} uses the ${currency}`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wikidata" })).toBeInTheDocument();
-    expect(
-      screen.getByText("the local currency is not in the European Central Bank's reference rates"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("an exchange rate for the Moroccan dirham")).toBeInTheDocument();
   });
 
   it("filled with no rate still shows the currency line", async () => {
@@ -213,7 +243,9 @@ describe("Money as a fact row", () => {
     renderRow(<Money variant="row" widget={await sampleOf("money", "filled")} />);
     expect(screen.getByRole("heading", { level: 3, name: "Money" })).toBeInTheDocument();
     expect(screen.getByText("£1 = €1.15")).toBeInTheDocument();
-    expect(screen.getByText("European Central Bank rate for 18 Nov 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText("Worked out from European Central Bank rates for 18 Nov 2026"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Portugal uses the euro")).toBeInTheDocument();
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByText("Frankfurter")).toBeInTheDocument();
@@ -248,9 +280,7 @@ describe("Money as a fact row", () => {
   it("the not_known row says Not known", async () => {
     renderRow(<Money variant="row" widget={await sampleOf("money", "not_known")} />);
     expect(screen.getByText("Not known")).toBeInTheDocument();
-    expect(
-      screen.getByText("the local currency is not in the European Central Bank's reference rates"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("an exchange rate for the Moroccan dirham")).toBeInTheDocument();
   });
 
   it("opens the full card in place", async () => {

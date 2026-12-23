@@ -1,7 +1,7 @@
 {
   "kind": "money",
   "state": "not_known",
-  "missing": "the local currency is not in the European Central Bank's reference rates",
+  "missing": "an exchange rate for the Moroccan dirham",
   "sources": [
     {
       "status": "unavailable",

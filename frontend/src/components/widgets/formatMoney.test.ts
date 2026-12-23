@@ -7,7 +7,7 @@ import { formatMoney, shownMoney } from "./format";
 // Every test here states its "Working:" and its "Source:" inside the test; `make check-numeric`
 // (tools/check-numeric-tests.mjs) fails when one is missing. Expected values are worked out by hand.
 // Contract: MoneyValue is an integer number of minor units plus a currency code, with the decimal
-// places of ISO 4217 (backend/src/app/data/currencies.json: two for GBP and EUR).
+// places of ISO 4217 (backend/src/app/data/currencies.json: Unicode CLDR's `_digits`).
 describe("formatMoney", () => {
   it("shows whole pounds without pence", () => {
     // Working: 80000 pence / 100 = 800 remainder 0, so "£800".
@@ -44,8 +44,7 @@ describe("formatMoney", () => {
   it("uses the currency's own symbol, or its code with a space", () => {
     // Working: 2100 / 100 = 21 remainder 0. CHF has no one-character symbol in en-GB.
     // Source: the contract's MoneyValue (integer minor units); currencies.json (EUR has 2 decimals);
-    // the symbols, and CHF's two decimal places (CHF is not in currencies.json), are the en-GB data of
-    // the JavaScript Intl API.
+    // the symbols are the en-GB data of the JavaScript Intl API.
     expect(formatMoney({ amount_minor: 2100, currency: "EUR" })).toBe("€21");
     expect(formatMoney({ amount_minor: 1000, currency: "CHF" })).toBe("CHF 10");
   });
@@ -106,26 +105,55 @@ describe("shownMoney", () => {
 });
 
 describe("the website and the backend agree on decimal places", () => {
-  it("uses the same decimal places as currencies.json", () => {
-    // Working: for each currency in minor_unit_exponents, the number of decimal places that Intl
-    // gives for en-GB (maximumFractionDigits of a currency format) must equal its ISO 4217 exponent.
-    // GBP and EUR: 2 = 2.
-    // Source: backend/src/app/data/currencies.json (ISO 4217 List One, SIX Group). The Intl data is
-    // Node's, which is close to but not always the same as a visitor's browser.
-    const file = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "../../../../backend/src/app/data/currencies.json",
-    );
-    const { minor_unit_exponents: exponents } = JSON.parse(readFileSync(file, "utf8")) as {
-      minor_unit_exponents: Record<string, number>;
-    };
+  const read = (file: string) =>
+    JSON.parse(
+      readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), file), "utf8"),
+    ) as { version: string; licence_notice: string; minor_unit_exponents: Record<string, number> };
+  const backend = () => read("../../../../backend/src/app/data/currencies.json");
+
+  it("shows every currency in currencies.json with its CLDR decimal places", () => {
+    // Working: 1 minor unit of a currency with exponent e is 10^-e of one major unit, so it is
+    // written with exactly e decimal places: GBP (2) "£0.01", JPY (0) "1", KWD (3) "0.001".
+    // Source: backend/src/app/data/currencies.json (Unicode CLDR, `_digits`).
+    const { minor_unit_exponents: exponents } = backend();
     expect(Object.keys(exponents).length).toBeGreaterThan(0);
     for (const [currency, exponent] of Object.entries(exponents)) {
-      const places = new Intl.NumberFormat("en-GB", {
-        style: "currency",
-        currency,
-      }).resolvedOptions().maximumFractionDigits;
-      expect([currency, places]).toEqual([currency, exponent]);
+      const shown = formatMoney({ amount_minor: 1, currency }) ?? "";
+      // The digits after the last point: a symbol may hold a point of its own ("Cg.").
+      expect([currency, /\.(\d+)$/.exec(shown)?.[1]?.length ?? 0]).toEqual([currency, exponent]);
     }
+  });
+
+  it("holds the backend's list, from the same release, with the licence notice", () => {
+    // Working: the website's file is the backend's entries, every one, so that it can tell a
+    // code with 2 places from a code it does not know.
+    // Source: the two files tools/refresh_currencies.py writes together.
+    const all = backend();
+    const web = read("./currencyExponents.json");
+    expect(web.minor_unit_exponents).toEqual(all.minor_unit_exponents);
+    expect([web.version, web.licence_notice]).toEqual([all.version, all.licence_notice]);
+  });
+
+  it("gives null for a code the list does not hold, never 2 places", () => {
+    // Working: ZZZ has no decimal places in the list, so where its point goes is not known.
+    // Source: decision 0011 rule 4; backend/src/app/data/currencies.json.
+    expect(formatMoney({ amount_minor: 100, currency: "ZZZ" })).toBeNull();
+  });
+
+  it.each([
+    ["none", "JPY", 19056, "JP¥19,056"],
+    ["two", "MAD", 132462, "MAD 1,324.62"],
+    ["three", "KWD", 41235, "KWD 41.235"],
+  ])("writes a currency with %s decimal places", (_places, currency, amount_minor, shown) => {
+    // Working: 19056 / 1; 132462 / 100 = 1324 remainder 62; 41235 / 1000 = 41 remainder 235.
+    // Source: CLDR `_digits` (JPY 0, DEFAULT 2, KWD 3); the symbols are en-GB Intl data.
+    expect(formatMoney({ amount_minor, currency })).toBe(shown);
+  });
+
+  it("keeps the decimal point where the list puts it when the browser's data differs", () => {
+    // Working: 4000000 minor units at 2 places is 40,000 rupees; read with the 0 places Node's
+    // Intl (CLDR 48) gives PKR it would say 4,000,000.
+    // Source: CLDR 49 (PKR takes DEFAULT, 2), backend/src/app/data/currencies.json.
+    expect(formatMoney({ amount_minor: 4000000, currency: "PKR" })).toBe("PKR 40,000");
   });
 });

@@ -40,6 +40,7 @@ class NumericTests(unittest.TestCase):
                 "backend/tests/brief/test_budget.py": GOOD_TEST,
                 "backend/tests/brief/test_travel_time.py": GOOD_TEST,
                 "backend/tests/sources/test_daylight.py": GOOD_TEST,
+                "backend/tests/sources/test_exchange_rate.py": GOOD_TEST,
                 "backend/tests/sources/test_time_difference.py": GOOD_TEST,
                 "backend/src/app/money.py": GOOD_MONEY,
                 "backend/src/app/contract/common.py": GOOD_CONTRACT,

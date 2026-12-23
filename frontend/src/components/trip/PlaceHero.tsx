@@ -42,7 +42,7 @@ export function PlaceHero({
   const filled = intro?.state === "filled";
   const hero = filled ? (intro.hero_line ?? null) : null;
   const paragraphs = filled ? (intro.paragraphs ?? []) : [];
-  const wikipedia = filled && intro.intro_source === "wikipedia";
+  const unmatched = filled && intro.intro_source === "wikipedia" && intro.guide_unmatched;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">{kicker}</p>
@@ -108,9 +108,9 @@ export function PlaceHero({
           ))}
         </blockquote>
       ) : null}
-      {wikipedia ? (
+      {unmatched ? (
         <p className="text-text-secondary text-sm">
-          Wikivoyage has no guide for this place, so Layover used Wikipedia.
+          Layover could not match a Wikivoyage guide to this place, so it used Wikipedia.
         </p>
       ) : null}
       {intro && intro.state !== "loading" && intro.sources.length > 0 ? (

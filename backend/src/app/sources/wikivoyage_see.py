@@ -17,14 +17,13 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 import structlog
 from pydantic import BaseModel, ConfigDict, HttpUrl, ValidationError
 
+from app.sources import mediawiki
 from app.sources.errors import SourceFailed
-from app.sources.osm_dining import USER_AGENT
 
 log = structlog.get_logger()
 
@@ -188,31 +187,20 @@ def _listings(wikitext: str) -> dict[str, SeeListing]:
     return found
 
 
-def _read(payload: Any, title: str, qid: str) -> Guide | None:
-    if not isinstance(payload, dict) or isinstance(payload.get("error"), dict):
-        raise SourceFailed("api error")
-    query = payload.get("query")
-    pages = query.get("pages") if isinstance(query, dict) else None
-    if not isinstance(pages, list):
-        raise SourceFailed("unexpected shape")
-    if len(pages) != 1 or not isinstance(pages[0], dict):
+def _read(payload: Any, qid: str) -> Guide | None:
+    entry = mediawiki.page_about(payload, qid)
+    if entry is None:
         return None
-    entry = pages[0]
-    if entry.get("missing"):
-        return None
-    props = entry.get("pageprops")
-    if not isinstance(props, dict) or props.get("wikibase_item") != qid:
-        return None  # a page about another thing: never a guess
     try:
         wikitext = entry["revisions"][0]["slots"]["main"]["content"]
     except (KeyError, IndexError, TypeError) as error:
         raise SourceFailed("unexpected shape") from error
-    if not isinstance(wikitext, str) or not isinstance(entry.get("title"), str):
+    if not isinstance(wikitext, str):
         raise SourceFailed("unexpected shape")
     page_title = entry["title"]
     return Guide(
         title=page_title,
-        url=f"{PAGE_URL}{quote(page_title.replace(' ', '_'), safe='_(),')}",
+        url=mediawiki.page_url(PAGE_URL, page_title),
         listings=_listings(wikitext),
     )
 
@@ -222,15 +210,10 @@ async def guide_for(title: str, qid: str, *, client: httpx.AsyncClient) -> Guide
     place's page). Raises `SourceFailed` on a timeout, any answer other than 200, an API error
     (`ratelimited` included, with no retry) or an answer it cannot read."""
     try:
-        answer = await client.get(
-            API_URL,
-            params=request_params(title),
-            headers={"User-Agent": USER_AGENT},
-            timeout=TIMEOUT_SECONDS,
+        payload = await mediawiki.query(
+            API_URL, request_params(title), client=client, limit_s=TIMEOUT_SECONDS
         )
-        if answer.status_code != 200:
-            raise SourceFailed(f"http {answer.status_code}")
-        return _read(answer.json(), title, qid)
+        return _read(payload, qid)
     except SourceFailed as error:
         log.error("wikivoyage_failed", source=WIKIVOYAGE, error=type(error).__name__)
         raise
