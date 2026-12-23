@@ -16,7 +16,7 @@ def _unavailable(ctx: FactContext) -> PublicHolidays:
         kind="public_holidays",
         state="error",
         place=ctx.place.name,
-        country=ctx.place.country_code,
+        country=ctx.place.country,
         year=when.year,
         month=when.month,
         end_year=last.year if later else None,
@@ -28,7 +28,7 @@ def _unavailable(ctx: FactContext) -> PublicHolidays:
 async def _fetch(ctx: FactContext) -> PublicHolidays:
     when = travel(ctx)
     last = when.last_day or when.day
-    return holidays.national_holidays(
+    card = holidays.national_holidays(
         ctx.place.country_code or "",
         when.year,
         when.month,
@@ -36,6 +36,8 @@ async def _fetch(ctx: FactContext) -> PublicHolidays:
         end_month=last.month,
         place=ctx.place.name,
     )
+    # The list is found by the country's code; the card names the country, as the place does.
+    return card.model_copy(update={"country": ctx.place.country})
 
 
 SOURCE = FactSource(

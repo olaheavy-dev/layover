@@ -66,7 +66,7 @@ def _content(ctx: FactContext, kind: FactKind) -> dict[str, Any]:
         return {
             **({"end_year": last.year, "end_month": last.month} if later else {}),
             "place": place.name,
-            "country": place.country_code,
+            "country": place.country,
             "year": when.year,
             "month": when.month,
             "holidays": [holiday],
