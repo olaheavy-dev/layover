@@ -24,19 +24,35 @@ export function cameraTo(
   }
 }
 
-// How close the map looks at the trip's place. An island gets the wider view, so the whole island
-// shows (spec 6b.6). At zoom 6.5 a wide screen's map holds the
-// largest islands on Layover's list; a town is drawn as close as Explore draws one.
+// How close the map looks at the trip's place. A town is drawn as close as Explore draws one.
 export const TOWN_ZOOM = EXPLORE_PLACE_ZOOM;
+// An island is drawn from further out, so the whole of it shows (spec 6b.6). Layover holds a point
+// for each island, not its outline, so the camera holds an area around the point, wide and tall
+// enough for the large islands on the list (checked on the map at 390, 768, 1024 and 1440 px), and
+// works out the zoom from the free map area. It never goes closer than ISLAND_ZOOM.
+export const ISLAND_SPAN_M = { width: 360_000, height: 300_000 };
 export const ISLAND_ZOOM = 6.5;
-// A phone's map is about 390 px wide: at 6.5 it would cut off Sicily (about 290 km across), so a
-// phone looks from further out, about 430 km across.
-export const PHONE_ISLAND_ZOOM = 5.75;
-const PHONE_QUERY = "(max-width: 639px)";
-const onPhone = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia(PHONE_QUERY).matches;
+// Under a full sheet almost no map is left: the camera stops moving out here.
+const MIN_ISLAND_ZOOM = 4;
+// MapLibre's world is 512 px wide at zoom 0 and doubles with each zoom
+// (https://github.com/maplibre/maplibre-gl-js/blob/main/src/camera/projected_camera.ts); 40,075,016.686 m
+// is the equator on the WGS 84 ellipsoid, the one web maps use.
+const EQUATOR_M = 40_075_016.686;
+const TILE_PX = 512;
+
+/** The part of the map that nothing floats over, in pixels. */
+export type FreeArea = { width: number; height: number };
+
+function islandZoom(lat: number, free?: FreeArea): number {
+  // Before the map has a size (or in a browser that gives none), the closest island view.
+  if (!free || free.width <= 0 || free.height <= 0) return ISLAND_ZOOM;
+  const metresPerPixel = Math.max(
+    ISLAND_SPAN_M.width / free.width,
+    ISLAND_SPAN_M.height / free.height,
+  );
+  const atZoom0 = (EQUATOR_M * Math.cos((lat * Math.PI) / 180)) / TILE_PX;
+  return Math.min(ISLAND_ZOOM, Math.max(MIN_ISLAND_ZOOM, Math.log2(atZoom0 / metresPerPixel)));
+}
 
 // The part of the trip's place the camera reads.
 export type CameraPlace = {
@@ -46,10 +62,8 @@ export type CameraPlace = {
 };
 
 /** Where the camera looks for the trip's place: null when the place has no position. */
-export function placeTarget(place: CameraPlace): CameraTarget | null {
+export function placeTarget(place: CameraPlace, free?: FreeArea): CameraTarget | null {
   if (!place.position) return null;
-  return {
-    center: [place.position.lon, place.position.lat],
-    zoom: place.kind !== "island" ? TOWN_ZOOM : onPhone() ? PHONE_ISLAND_ZOOM : ISLAND_ZOOM,
-  };
+  const { lat, lon } = place.position;
+  return { center: [lon, lat], zoom: place.kind === "island" ? islandZoom(lat, free) : TOWN_ZOOM };
 }

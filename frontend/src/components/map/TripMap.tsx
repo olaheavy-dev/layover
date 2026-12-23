@@ -249,7 +249,12 @@ export function TripMap({
       panned.current = false;
     }
     const chosen = latest.current.place;
-    const toPlace = chosen ? placeTarget(chosen) : null;
+    const box = rootRef.current;
+    const { top = 0, right = 0, bottom = 0, left = 0 } = latest.current.padding;
+    const free = box
+      ? { width: box.clientWidth - left - right, height: box.clientHeight - top - bottom }
+      : undefined;
+    const toPlace = chosen ? placeTarget(chosen, free) : null;
     // A place with no position: only the padding is applied, so the view stays.
     if (panned.current || (chosen && !toPlace)) {
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0, ...latest.current.padding });

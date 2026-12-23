@@ -84,7 +84,7 @@
       "search_topic": null
     },
     "A week in Barcelona": {
-      "intent": "plan_trip",
+      "intent": "itinerary",
       "confident": true,
       "clarifying_question": null,
       "search_places": [
@@ -124,6 +124,30 @@
       "confident": true,
       "clarifying_question": null,
       "search_places": [],
+      "search_topic": null
+    },
+    "A holiday in Barcelona in May": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Barcelona",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "What's Lisbon like in May?": {
+      "intent": "destination_facts",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
       "search_topic": null
     }
   },
@@ -178,16 +202,6 @@
       "feel": null,
       "confirms": false
     },
-    "A week in Barcelona": {
-      "origin_text": null,
-      "when": null,
-      "nights": null,
-      "adults": null,
-      "children": null,
-      "budget_text": null,
-      "feel": null,
-      "confirms": false
-    },
     "Plan it around Porto instead": {
       "origin_text": null,
       "when": null,
@@ -211,6 +225,16 @@
     "Go in June instead": {
       "origin_text": null,
       "when": "June",
+      "nights": null,
+      "adults": null,
+      "children": null,
+      "budget_text": null,
+      "feel": null,
+      "confirms": false
+    },
+    "A holiday in Barcelona in May": {
+      "origin_text": null,
+      "when": "May",
       "nights": null,
       "adults": null,
       "children": null,
