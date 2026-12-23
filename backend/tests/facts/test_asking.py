@@ -1,0 +1,278 @@
+"""The research agent's one tool behind the server (build step 3, spec 6c; #434): the place is
+bound by tested code, a question reuses saved facts, at most four calls are made, and "£500 is"
+is worked out by code.
+
+The sources are fakes: nothing here goes outside. Every figure is worked by hand."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Any
+
+import httpx
+import pytest
+
+from app.brief.travel_time import TravelTime
+from app.contract.common import MoneyValue, SourceLabel
+from app.contract.facts import FactKind
+from app.contract.widgets import Widget
+from app.contract.widgets.climate_chart import ClimateChart
+from app.contract.widgets.money import Conversion, Money
+from app.contract.widgets.public_holidays import PublicHolidays
+from app.facts import FactContext, FactSource, month_params, no_params
+from app.facts.asking import FactAccess, PlaceBinding, bind_place
+from app.mcp.server import build_server
+from app.trips.store import StoredFact
+from mcp import Client
+from tests.facts.places import LISBON, month
+
+pytestmark = pytest.mark.anyio
+
+TODAY = date(2026, 12, 22)
+MAY = month(2027, 5)
+LABEL = SourceLabel(status="live", source="A test", captured_at=datetime(2026, 12, 22, tzinfo=UTC))
+PORTUGAL = LISBON.model_copy(
+    update={"id": "Q45", "name": "Portugal", "kind": "country", "position": None}
+)
+
+
+class Fakes:
+    """Fake fact sources that record what they were asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[str, TravelTime | None]] = []
+
+    def card(self, kind: FactKind, ctx: FactContext) -> Widget:
+        place = ctx.place.name
+        if kind == "climate_chart":
+            return ClimateChart(
+                kind=kind,
+                state="filled",
+                place=place,
+                highlight_month=ctx.when.month if ctx.when else None,
+                sources=[LABEL],
+            )
+        if kind == "public_holidays":
+            return PublicHolidays(kind=kind, state="filled", place=place, sources=[LABEL])
+        return Money(
+            kind="money",
+            state="filled",
+            to_currency="EUR",
+            country="Portugal",
+            rate=Decimal("1.1712"),
+            rate_date=date(2026, 12, 21),
+            rate_kind="official",
+            conversion=Conversion(
+                amount=MoneyValue(amount_minor=10000, currency="GBP"),
+                converted=MoneyValue(amount_minor=11712, currency="EUR"),
+            ),
+            sources=[LABEL],
+        )
+
+    def source(self, kind: FactKind, *, dated: bool = False) -> FactSource:
+        async def fetch(ctx: FactContext) -> Widget:
+            self.asked.append((kind, ctx.when))
+            return self.card(kind, ctx)
+
+        return FactSource(
+            kind=kind,
+            needs_month=dated,
+            max_age=None,
+            timeout_s=5,
+            params=month_params if dated else no_params,
+            fetch=fetch,
+            unavailable=lambda ctx: self.card(kind, ctx),
+        )
+
+    def sources(self) -> Sequence[FactSource]:
+        return (
+            self.source("climate_chart", dated=True),
+            self.source("public_holidays", dated=True),
+            self.source("money"),
+        )
+
+
+@pytest.fixture
+def fakes() -> Fakes:
+    return Fakes()
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[httpx.AsyncClient]:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(500))
+    ) as made:
+        yield made
+
+
+async def no_search(query: Any) -> Any:
+    raise AssertionError("no search here")
+
+
+def server(fakes: Fakes, client: httpx.AsyncClient) -> Any:
+    access = FactAccess(sources=fakes.sources, client=lambda: client, cache=lambda: None)  # type: ignore[arg-type,return-value]
+    return build_server(no_search, facts=access)
+
+
+def binding(**changes: Any) -> PlaceBinding:
+    return PlaceBinding(**{"place": LISBON, "when": MAY, "today": TODAY, **changes})
+
+
+async def ask(made: Any, bound: PlaceBinding, *calls: dict[str, Any]) -> list[dict[str, Any]]:
+    answers = []
+    with bind_place(bound):
+        async with Client(made) as connected:
+            for arguments in calls:
+                result = await connected.call_tool("place_fact", arguments)
+                assert not result.is_error, result.content
+                answers.append(result.structured_content)
+    return answers
+
+
+async def test_the_tool_takes_no_place(fakes: Fakes, client: httpx.AsyncClient) -> None:
+    async with Client(server(fakes, client)) as connected:
+        tools = (await connected.list_tools()).tools
+    tool = next(t for t in tools if t.name == "place_fact")
+    assert sorted(tool.input_schema["properties"]) == ["amount", "kind", "month"]
+
+
+async def test_a_client_with_no_bound_place_gets_nothing(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    async with Client(server(fakes, client)) as connected:
+        result = await connected.call_tool("place_fact", {"kind": "money"})
+    assert result.structured_content == {"status": "no_place"}
+    assert fakes.asked == []
+
+
+async def test_a_card_is_fetched_for_the_bound_place(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding()
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "climate_chart"})
+
+    assert answer["status"] == "shown"
+    assert answer["card"]["highlight_month"] == 5
+    assert "sources" not in answer["card"]
+    assert fakes.asked == [("climate_chart", MAY)]
+    card = bound.cards["climate_chart"]
+    assert isinstance(card, ClimateChart)
+    assert card.about is not None and card.about.id == "Q597"
+    assert bound.asked == ["climate_chart"]
+
+
+async def test_at_most_four_calls_reach_the_sources(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding()
+    answers = await ask(server(fakes, client), bound, *[{"kind": "money"}] * 6)
+
+    assert [a["status"] for a in answers] == ["shown"] * 4 + ["limit"] * 2
+    assert len(fakes.asked) == 4
+    assert len(bound.asked) == 4
+
+
+async def test_a_saved_fact_is_reused_and_reads_back_as_cached(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    saved = StoredFact(
+        "climate_chart",
+        "2027-05",
+        ClimateChart(kind="climate_chart", state="filled", place="Lisbon", sources=[LABEL]),
+        datetime.now(UTC),
+    )
+    bound = binding(saved=(saved,))
+    await ask(server(fakes, client), bound, {"kind": "climate_chart"})
+
+    assert fakes.asked == []
+    assert bound.cards["climate_chart"].sources[0].status == "cached"
+    assert bound.asked == ["climate_chart"]
+
+
+async def test_another_month_is_not_answered_from_the_saved_month(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    saved = StoredFact(
+        "climate_chart",
+        "2027-05",
+        ClimateChart(kind="climate_chart", state="filled", place="Lisbon", sources=[LABEL]),
+        datetime.now(UTC),
+    )
+    bound = binding(saved=(saved,))
+    await ask(server(fakes, client), bound, {"kind": "climate_chart", "month": 9})
+
+    # September after 22 December 2026 is September 2027.
+    assert fakes.asked == [("climate_chart", month(2027, 9))]
+
+
+async def test_the_month_in_the_question_beats_the_models(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(question="What's Lisbon like in June?")
+    await ask(server(fakes, client), bound, {"kind": "climate_chart", "month": 2})
+
+    assert fakes.asked == [("climate_chart", month(2027, 6))]
+
+
+async def test_a_dated_fact_with_no_month_asks_for_one(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(when=None)
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "climate_chart"})
+
+    assert answer == {"status": "needs_month"}
+    assert fakes.asked == []
+    assert bound.needs_month
+
+
+async def test_a_country_refuses_weather_and_answers_money(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(place=PORTUGAL)
+    weather, money = await ask(
+        server(fakes, client), bound, {"kind": "climate_chart"}, {"kind": "money"}
+    )
+
+    assert weather == {"status": "needs_town"}
+    assert money["status"] == "shown"
+    assert [kind for kind, _ in fakes.asked] == ["money"]
+    assert bound.needs_town
+
+
+async def test_an_amount_in_pounds_is_converted_by_code(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    """Working: 500 pounds at 1.1712 euros to the pound is 585.60 euros: 58560 cents.
+    Source: the fake card's rate."""
+    bound = binding()
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "money", "amount": "£500"})
+
+    card = bound.cards["money"]
+    assert isinstance(card, Money) and card.conversion is not None
+    assert card.conversion.amount == MoneyValue(amount_minor=50000, currency="GBP")
+    assert card.conversion.converted == MoneyValue(amount_minor=58560, currency="EUR")
+    assert answer["card"]["conversion"]["converted"]["amount_minor"] == 58560
+
+
+@pytest.mark.parametrize("amount", ["500 euros", "a lot", "£" + "9" * 40])
+async def test_an_amount_code_cannot_read_leaves_the_card_as_it_is(
+    fakes: Fakes, client: httpx.AsyncClient, amount: str
+) -> None:
+    """Working: the card's own conversion is 100 pounds, 10000 pence.
+    Source: the fake card."""
+    bound = binding()
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "money", "amount": amount})
+
+    card = bound.cards["money"]
+    assert isinstance(card, Money) and card.conversion is not None
+    assert card.conversion.amount.amount_minor == 10000
+    assert answer["amount"] == "not_converted"
+
+
+async def test_travel_advice_is_never_fetched(fakes: Fakes, client: httpx.AsyncClient) -> None:
+    (answer,) = await ask(server(fakes, client), binding(), {"kind": "advice_card"})
+
+    assert answer == {"status": "not_available"}
+    assert fakes.asked == []
