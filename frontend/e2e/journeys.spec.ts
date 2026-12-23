@@ -250,7 +250,8 @@ test("/how-it-works shows the two rows, the promises, the drawer and no results"
   ).toHaveCount(6);
   const drawer = page.locator("[data-sources-drawer]");
   await expect(drawer).not.toHaveAttribute("open", "");
-  await drawer.locator("summary").click();
+  // Its own summary: a licence notice inside the drawer has one too.
+  await page.locator("[data-sources-drawer] > summary").click();
   await expect(drawer.getByRole("heading", { level: 3 }).first()).toBeVisible();
   await expect(page.getByText(/No evaluation results yet/)).toBeVisible();
 });
