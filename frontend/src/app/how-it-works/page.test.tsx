@@ -182,7 +182,12 @@ describe("/how-it-works", () => {
 
   it("shows Unicode's notice for the decimal places, as the data file holds it", async () => {
     const item = await entry("Unicode CLDR");
-    expect(item.textContent).toContain(exponents.licence_notice);
+    // Every word as the file holds it; only the line breaks inside a paragraph are let go.
+    const words = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
+    const shown = [...item.querySelector("details")!.querySelectorAll("p")].map((p) => p.textContent).join(" ");
+    expect(words(shown)).toBe(words(exponents.licence_notice));
+    // No line is broken by hand, so the text fits any width.
+    expect(shown).not.toContain("\n");
   });
 
   it("says how a rate is worked out, and cites the European Central Bank", async () => {

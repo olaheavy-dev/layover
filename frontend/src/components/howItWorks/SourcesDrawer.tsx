@@ -74,7 +74,13 @@ export function SourcesDrawer({ sources }: { sources: readonly Source[] }) {
                       aria-hidden="true"
                     />
                   </summary>
-                  <p className="text-xs break-words whitespace-pre-wrap">{source.notice.text}</p>
+                  {/* The licence's own words. Its file breaks lines to suit a terminal; here they
+                      flow, with its paragraphs kept. */}
+                  <div className="flex flex-col gap-2 text-xs break-words">
+                    {source.notice.text.split(/\n{2,}/).map((paragraph, index) => (
+                      <p key={index}>{paragraph.replace(/\n/g, " ")}</p>
+                    ))}
+                  </div>
                 </details>
               ) : null}
             </li>
