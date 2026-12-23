@@ -55,10 +55,10 @@ async def test_pinning_a_fact_card_adds_it_once(
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert trip["pinned"] == [pin]
     [label] = trip["messages"][1]["widgets"][0]["sources"]
-    assert (label["status"], label["source"], label["captured_at"]) == (
-        "live",
-        "sunrise-sunset.org",
-        "2026-11-18T09:00:00Z",
+    assert (label["status"], label["source"], label["data_date"]) == (
+        "cached",
+        "astral (Python library)",
+        "2022-11-05",
     )
 
 
