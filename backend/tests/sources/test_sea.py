@@ -387,3 +387,26 @@ async def test_a_stored_card_reads_as_cached(cache: SourceCache) -> None:
     assert [(s.status, s.captured_at) for s in again.sources] == [
         ("cached", first.sources[0].captured_at)
     ]
+
+
+async def test_an_exact_half_from_the_hourly_values_goes_up(cache: SourceCache) -> None:
+    """Working: Novembers 2023 to 2025 are 90 days. The first 45 have 23 hours at 16 and one at
+    17, a daily mean of 16 + 1/24; the other 45 have one at 16 and 23 at 17, 16 + 23/24. The mean
+    is 16 + (45 x 1 + 45 x 23) / (24 x 90) = 16 + 1,080 / 2,160 = 16.5 exactly, shown as 17.
+    Rounding each daily mean first gives a little under 16.5, and 16.
+    Source: the owner's choice of 22 Dec 2026 (half goes away from zero, register).
+    """
+
+    def hour_value(day: date, hour: int) -> float:
+        first_45 = day.year == 2023 or (day.year == 2024 and day.day <= 15)
+        if first_45:
+            return 17.0 if hour == 0 else 16.0
+        return 16.0 if hour == 0 else 17.0
+
+    provider = OpenMeteo(sea_hour=hour_value)
+    async with provider.client() as client:
+        card = await sea_card(LISBON, 11, date(2026, 11, 5), client=client, cache=cache)
+
+    assert isinstance(card, SeaConditions)
+    assert card.sea_temp_c == 17
+    assert card.averages_period == "November 2023 to November 2025"

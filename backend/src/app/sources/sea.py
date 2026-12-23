@@ -30,6 +30,7 @@ import calendar
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from typing import Any, Literal
 
 import httpx
@@ -40,7 +41,7 @@ from app.contract.place import TripPlace
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.explore.cache import NoSeaHere, SourceCache
 from app.sources import open_meteo
-from app.sources.climate import GAP_KEPT, month_is_complete
+from app.sources.climate import GAP_KEPT, month_is_complete, whole
 from app.sources.errors import SourceFailed
 from app.sources.facts_point import NO_POSITION, facts_point
 from app.sources.osm_dining import distance_metres
@@ -88,20 +89,22 @@ def _and(years: Sequence[int]) -> str:
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
-def sea_average(days: Sequence[tuple[date, Decimal]], month: int) -> tuple[Decimal, str] | None:
+def sea_average(
+    days: Sequence[tuple[date, Decimal | Fraction]], month: int
+) -> tuple[Decimal, str] | None:
     """The mean of the days in `month` and the months they cover, naming any year between the
     first and last that has no day; None with no day."""
     used = [(day, value) for day, value in days if day.month == month]
     if not used:
         return None
-    mean = sum((value for _, value in used), Decimal()) / len(used)
+    # Exact fractions until the one rounding, so an exact half stays a half.
+    mean = sum((Fraction(value) for _, value in used), Fraction()) / len(used)
     first, last = (_month_name(pick(day for day, _ in used)) for pick in (min, max))
     period = first if first == last else f"{first} to {last}"
     years = {day.year for day, _ in used}
     if left_out := [year for year in range(min(years), max(years)) if year not in years]:
         period += f", without {_and(left_out)}"
-    # `+ 0` so a value just below zero is 0, not -0.
-    return mean.quantize(Decimal(1), rounding=ROUND_HALF_UP) + 0, period
+    return whole(mean), period
 
 
 def far_km(km: float) -> int | None:
@@ -117,7 +120,7 @@ def query(position: GeoPoint, window: tuple[date, date]) -> dict[str, str]:
 
 async def daily_sea(
     position: GeoPoint, window: tuple[date, date], *, client: httpx.AsyncClient
-) -> tuple[list[tuple[date, Decimal]], GeoPoint, bool]:
+) -> tuple[list[tuple[date, Fraction]], GeoPoint, bool]:
     """The mean of each day that has all 24 hours, the grid cell the answer is from, and whether
     any hour at all has a value."""
     found, answer = await open_meteo.series(
@@ -126,6 +129,7 @@ async def daily_sea(
         block="hourly",
         variables=(_VARIABLE,),
         client=client,
+        first=True,
     )
     first = window[0]
     expected = [
@@ -145,7 +149,7 @@ async def daily_sea(
         if value is not None:
             hours.setdefault(first + timedelta(days=index // _HOURS), []).append(value)
     days = [
-        (day, sum(values, Decimal()) / len(values))
+        (day, sum(map(Fraction, values), Fraction()) / len(values))
         for day, values in hours.items()
         if len(values) == _HOURS
     ]

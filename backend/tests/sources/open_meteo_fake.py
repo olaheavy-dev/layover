@@ -32,11 +32,14 @@ class OpenMeteo:
         grid: tuple[float, float] | None = None,
         no_hour: Callable[[date, int], bool] = lambda day, hour: False,
         fail_on: int | None = None,
+        sea_hour: Callable[[date, int], float] | None = None,
     ) -> None:
         self.weather, self.sea, self.no_hour = weather, sea, no_hour
         self.status, self.delay = status, delay
         # The sea's grid cell (None: the position asked for), and the one request to refuse.
         self.grid, self.fail_on = grid, fail_on
+        # (day, hour) -> that hour's temperature, in place of `sea`.
+        self.sea_hour = sea_hour
         self.requests: list[httpx.Request] = []
         self.at_once = self.most_at_once = 0
 
@@ -69,7 +72,11 @@ class OpenMeteo:
         hourly = {
             "time": [f"{day.isoformat()}T{hour:02d}:00" for day in days for hour in range(24)],
             "sea_surface_temperature": [
-                None if self.no_hour(day, hour) else self.sea(day)
+                None
+                if self.no_hour(day, hour)
+                else self.sea_hour(day, hour)
+                if self.sea_hour
+                else self.sea(day)
                 for day in days
                 for hour in range(24)
             ],

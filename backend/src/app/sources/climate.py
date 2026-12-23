@@ -119,7 +119,8 @@ def _monthly_values(days: Sequence[DailyWeather], month: int, field: str) -> lis
     ]
 
 
-def _whole(value: Fraction) -> Decimal:
+def whole(value: Fraction) -> Decimal:
+    """`value` to the whole number, half going away from zero: the one rounding of an average."""
     exact = Decimal(value.numerator) / Decimal(value.denominator)
     # `+ 0` so a value just below zero is 0, not -0.
     return exact.quantize(Decimal(1), rounding=ROUND_HALF_UP) + 0
@@ -133,7 +134,7 @@ def _temperature(days: Sequence[DailyWeather], month: int, field: str) -> float 
     years = _monthly_values(days, month, field)
     if len(years) < MIN_YEARS:
         return None
-    return float(_whole(_mean([_mean([Fraction(v) for v in year]) for year in years])))
+    return float(whole(_mean([_mean([Fraction(v) for v in year]) for year in years])))
 
 
 def _rainy_days(days: Sequence[DailyWeather], month: int) -> int | None:
@@ -142,7 +143,7 @@ def _rainy_days(days: Sequence[DailyWeather], month: int) -> int | None:
         return None
     share = _mean([Fraction(sum(v >= RAINY_MM for v in year), len(year)) for year in years])
     length = _FEBRUARY_DAYS if month == 2 else Fraction(calendar.monthrange(2001, month)[1])
-    return int(_whole(share * length))
+    return int(whole(share * length))
 
 
 def monthly_averages(days: Sequence[DailyWeather], months: Sequence[int]) -> list[ClimateMonth]:
