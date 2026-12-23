@@ -685,9 +685,15 @@ async def test_a_card_cancelled_while_queued_keeps_its_calls_counted(
 
         held = [request() for _ in range(5)]
         await five_arrive()
-        with pytest.raises(TimeoutError):
-            async with asyncio.timeout(0.2):
-                await climate.climate_card(LISBON, 5, client=client, cache=cache)
+        card = asyncio.create_task(climate.climate_card(LISBON, 5, client=client, cache=cache))
+        # Cancelled only once all 30 wait their turn, however slowly the database counts them.
+        async with asyncio.timeout(10):
+            while len(open_meteo._QUEUES[client]._waiting) < 30:
+                assert not card.done()
+                await asyncio.sleep(0.005)
+        card.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await card
         assert len(sent) == 5
         release.set()
         await asyncio.gather(*held)
