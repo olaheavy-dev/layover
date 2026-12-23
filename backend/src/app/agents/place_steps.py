@@ -19,7 +19,7 @@ from typing import Literal
 
 from app.agents import brief as brief_agent
 from app.brief.state import BriefState, Extracted, next_step
-from app.brief.travel_time import MONTHS, travel_time
+from app.brief.travel_time import months_named, travel_time
 from app.chat.offer import (
     MORE_PLACES_TEXT,
     PLANNING,
@@ -364,26 +364,36 @@ def _month(
     if extracted.when is not None:
         return brief, extracted, None
     held = travel_time(brief.when, today)
-    source, doubted = answer.rest, places.doubted
+    source = answer.rest
     if travel_time(source, today) is None:
         source = None
-        if doubted is not None and doubted.kind == "date":
-            source = doubted.date
-        elif doubted is not None:
+        said = places.doubts[0] if places.doubts else None
+        if held is not None:
+            # One that can't be read and names no month leaves an earlier one standing.
+            said = next(
+                (d for d in places.doubts if d.kind == "date" or months_named(d.text)), None
+            )
+        if said is not None and said.kind == "date":
+            source = said.date
+        elif said is not None:
             # Something Layover can't read. A held month it speaks of is asked for again.
-            words = fold(doubted.text).split()
-            if held is not None and any(MONTHS.get(word) == held.month for word in words):
-                brief = replace(brief, when=None)
+            if held is not None and held.month in months_named(said.text):
+                brief = replace(brief, when=None, brief_state="editing")
         # A month asked about one country is not saved for a place in another, and what a
         # planning message said about one was the brief agent's to take.
         elif (
-            brief.when is None
+            not places.doubts
+            and brief.when is None
             and places.planned_in is None
             and (places.asked_within is None or place.country in places.asked_within)
         ):
             source = places.asked_about
     when = travel_time(source, today)
     if when is None or when == held:
+        return brief, extracted, None
+    # A bare month that is the held one says nothing new: the held dates stay.
+    same_month = held is not None and (when.year, when.month) == (held.year, held.month)
+    if same_month and not when.dates_set:
         return brief, extracted, None
     return brief, replace(extracted, when=when_text(when)), month_text(when)
 

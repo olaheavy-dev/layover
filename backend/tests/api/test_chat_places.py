@@ -1000,3 +1000,77 @@ async def test_a_clear_yes_with_a_date_wins_when_the_brief_agent_returns_nothing
     reply = await chat.say("yes, but in June", extracted=Extracted())
     assert reply.trip["month_key"] == "2027-06"
     assert "Layover is using June 2027." in reply.text
+
+
+# The held month. Working: today is 2026-12-22, so "12 to 17 May" is 2027-05-12/2027-05-17,
+# "May" 2027-05 and "June" 2027-06. Source: `travel_time`.
+_HELD_DATES = "2027-05-12/2027-05-17"
+
+
+async def held(chat: Chat, when: str, *unclear: str) -> Said:
+    """The reply to "yes" for a place offered while the brief holds `when`."""
+    await plan(chat, "Lisbon then", "Lisbon", when=when)
+    for text in unclear:
+        await chat.say(text)
+    return await chat.say("yes")
+
+
+@pytest.mark.parametrize(
+    ("unclear", "month"),
+    [
+        ("yes, perhaps in May?", _HELD_DATES),
+        ("yes, maybe in June", "2027-06"),
+        ("yes, maybe in May 2028", "2028-05"),
+    ],
+)
+async def test_a_bare_month_that_is_the_held_one_keeps_the_exact_dates(
+    chat: Chat, unclear: str, month: str
+) -> None:
+    assert (await held(chat, "12 to 17 May", unclear)).trip["month_key"] == month
+
+
+@pytest.mark.parametrize(
+    ("unclear", "month"),
+    [
+        ("Yes, may I bring my dog?", "2027-05"),
+        ("yes, that may work for us", "2027-05"),
+        ("yes, but I can't do May", None),
+        ("yes, May is out", None),
+    ],
+)
+async def test_may_as_a_verb_names_no_month(chat: Chat, unclear: str, month: str | None) -> None:
+    assert (await held(chat, "May", unclear)).trip["month_key"] == month
+
+
+async def test_clearing_the_month_of_a_confirmed_brief_reopens_it(chat: Chat) -> None:
+    await plan(chat, "A trip", **full_brief(budget=budget()))
+    confirmed = await chat.say("Confirm")
+    assert confirmed.trip["brief"]["brief_state"] == "confirmed"
+    await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
+    await chat.say("yes, but not May")
+    reply = await chat.say("yes")
+    assert reply.trip["month_key"] is None
+    assert reply.trip["brief"]["brief_state"] == "editing"
+
+
+@pytest.mark.parametrize(
+    ("unclear", "month"),
+    [
+        (["yes, maybe in June", "yes, perhaps with my kids?"], "2027-06"),
+        (["yes, but not May", "yes, perhaps with my kids?"], None),
+        (["yes, maybe in June", "yes, not June", "yes, with my dog?"], "2027-05"),
+        (["yes, perhaps with my kids?"], "2027-05"),
+    ],
+)
+async def test_an_unclear_yes_that_names_no_month_leaves_the_earlier_one_standing(
+    chat: Chat, unclear: list[str], month: str | None
+) -> None:
+    assert (await held(chat, "May", *unclear)).trip["month_key"] == month
+
+
+async def test_with_no_held_month_a_later_unreadable_yes_saves_none(chat: Chat) -> None:
+    """It may take the June back, and code cannot tell: Layover asks."""
+    await ask_about(chat, "What's Lisbon like in May?", "Lisbon")
+    await chat.say("yes, maybe in June")
+    await chat.say("yes, perhaps with my kids?")
+    assert await agreed_month(chat) is None

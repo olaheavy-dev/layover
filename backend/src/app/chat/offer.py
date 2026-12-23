@@ -219,7 +219,7 @@ class PlaceState:
     asked_about: str | None = None
     asked_within: frozenset[str] | None = None  # the countries a town was asked for in
     planned_in: str | None = None
-    doubted: Doubted | None = None  # the newest unclear yes that said more than doubt
+    doubts: tuple[Doubted, ...] = ()  # the unclear yeses that said more than doubt, newest first
 
     @classmethod
     def from_stored(
@@ -231,8 +231,8 @@ class PlaceState:
     ) -> PlaceState:
         offer = pending_offer(messages)
         choices = pending_places(messages)
-        asked_about, planning, within, doubted = (
-            _asked_about(messages) if offer or choices or asked_town else (None, False, None, None)
+        asked_about, planning, within, doubts = (
+            _asked_about(messages) if offer or choices or asked_town else (None, False, None, ())
         )
         return cls(
             current=current,
@@ -244,7 +244,7 @@ class PlaceState:
             asked_about=asked_about,
             asked_within=within,
             planned_in=asked_about if planning else None,
-            doubted=doubted,
+            doubts=doubts,
         )
 
 
@@ -259,19 +259,19 @@ def town_asks(text: str) -> list[PlaceAsk]:
 
 def _asked_about(
     messages: Sequence[StoredMessage],
-) -> tuple[str | None, bool, frozenset[str] | None, Doubted | None]:
+) -> tuple[str | None, bool, frozenset[str] | None, tuple[Doubted, ...]]:
     """The traveller's message that led to the latest reply, whether it was about planning, the
-    countries it was narrowed to, and the newest unclear yes on the way that said more than
-    doubt (no brief agent reads those). Only an answer leads back to the message before it: a pick
-    from "which place?", a town after "which town?", or an unclear yes that was shown the same
-    offer again. A reply to a question holds a `not_known` card; a reply to a planning message
+    countries it was narrowed to, and the unclear yeses on the way that said more than doubt,
+    newest first (no brief agent reads those). Only an answer leads back to the message before it:
+    a pick from "which place?", a town after "which town?", or an unclear yes that was shown the
+    same offer again. A reply to a question holds a `not_known` card; a reply to a planning message
     never does."""
     replies = [i for i, m in enumerate(messages) if m.role == "layover"]
     if not replies:
-        return None, False, None, None
+        return None, False, None, ()
     at = len(replies) - 1
     within: frozenset[str] | None = None
-    doubted: Doubted | None = None
+    doubts: list[Doubted] = []
     while True:
         end = replies[at]
         text = next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
@@ -288,8 +288,8 @@ def _asked_about(
             and leads_with_yes(text)
             and read_answer(text, earlier) is None
         )
-        if unclear and doubted is None and (read := read_doubt(text)).kind != "nothing":
-            doubted = read
+        if unclear and (read := read_doubt(text)).kind != "nothing":
+            doubts.append(read)
         if not (picked or unclear):
             town, countries = _town_reply(text, before[-1].text, messages[end].text)
             if not town:
@@ -298,7 +298,7 @@ def _asked_about(
                 within = countries if within is None else within & countries
         at -= 1
     planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
-    return text, planning, within, doubted
+    return text, planning, within, tuple(doubts)
 
 
 def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:
