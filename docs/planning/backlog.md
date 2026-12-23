@@ -82,7 +82,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 212 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
 | 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
 | 217 | #432 | Weather averages and sea temperature from Open-Meteo | Build 3 | Step 3, wave 1, PR 5 |
-| 218 | #433 | Exchange rate and place introduction | Build 3 | Step 3, wave 1, PR 6 |
 | 219 | #434 | The research agent answers questions about a place | Build 3 | Step 3, wave 1, PR 7 |
 | 220 | #435 | Travel advice from GOV.UK: the card, sections, entry and safety answers | Build 3 | Step 3, wave 2, PR 8 |
 | 221 | #436 | Wikivoyage guides: fetch, store and search by text | Build 3 | Step 3, wave 2, PR 9 |

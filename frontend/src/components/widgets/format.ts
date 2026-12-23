@@ -1,12 +1,20 @@
 import type { components } from "@/lib/api/schema";
 
+import currencyExponents from "./currencyExponents.json";
+
+// Each currency's decimal places, from Unicode CLDR (its licence notice is in the file), written
+// by tools/refresh_currencies.py with the backend's list.
+const EXPONENTS: Record<string, number> = currencyExponents.minor_unit_exponents;
+
 type MoneyValue = components["schemas"]["MoneyValue"];
 type MoneyEstimate = components["schemas"]["MoneyEstimate"];
 
 // The frontend never rounds money (the backend rounds estimates once, to the nearest £10). It
 // shows the contract's minor units as given, with integer division only: BigInt keeps it exact.
-// Source: Intl.NumberFormat gives the currency's symbol and number of decimal places
+// Source: Intl.NumberFormat gives the currency's symbol
 // (https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat).
+// The number of decimal places is the backend's, from the same list: the browser's Intl data may
+// be another release, which would move the decimal point.
 // "GBP" -> "£", "EUR" -> "€". A code Intl doesn't know is shown as the code itself.
 export function currencySymbol(code: string): string {
   try {
@@ -21,11 +29,10 @@ export function currencySymbol(code: string): string {
 }
 
 // Null when the amount is not a whole number of minor units (or too big to be exact) or the
-// currency is not three capital letters: a bad figure is Not known, never a crash or a guess.
+// currency is not in the list: a bad figure is Not known, never a crash or a guess.
 export function formatMoney(money: MoneyValue): string | null {
-  if (!Number.isSafeInteger(money.amount_minor) || !/^[A-Z]{3}$/.test(money.currency)) return null;
-  const formatter = new Intl.NumberFormat("en-GB", { style: "currency", currency: money.currency });
-  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+  const digits = Object.hasOwn(EXPONENTS, money.currency) ? EXPONENTS[money.currency] : undefined;
+  if (!Number.isSafeInteger(money.amount_minor) || digits === undefined) return null;
   const symbol = currencySymbol(money.currency);
   const total = BigInt(money.amount_minor);
   const negative = total < 0n;

@@ -75,9 +75,19 @@ describe("PlaceHero", () => {
     expect(container.querySelector("blockquote")).toBeNull();
   });
 
-  it("says Wikipedia was used when Wikivoyage has no guide", async () => {
+  it("gives no reason for Wikipedia when the guide was found but not quoted", async () => {
+    const intro = { ...(await sampleOf("place_intro", "fallback")), guide_unmatched: false };
+    const { container } = render(<PlaceHero intro={intro} place="Lisbon" sample />);
+    expect(container.textContent).not.toMatch(/used Wikipedia|could not match/);
+  });
+
+  it("says Wikipedia was used when no Wikivoyage guide matched", async () => {
     render(<PlaceHero intro={await sampleOf("place_intro", "fallback")} place="Lisbon" sample />);
-    expect(screen.getByText(/so Layover used Wikipedia/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Layover could not match a Wikivoyage guide to this place, so it used Wikipedia.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("draws the Wikivoyage paragraphs under the hero (owner's answer to P2)", async () => {

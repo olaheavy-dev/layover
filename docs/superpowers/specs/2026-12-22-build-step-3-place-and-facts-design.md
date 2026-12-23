@@ -117,7 +117,7 @@ Weather and sea results are stored once per place and month and shared by every 
 
 **Labels**
 - Calculated values (daylight, time difference) are Cached, dated by the release of the library or time zone data, as `public_holidays` already is. No new label is needed.
-- An average rate says "Average of several providers, not an official rate". An ECB rate names the European Central Bank.
+- A rate not from the Bank says "Worked out by Frankfurter, not an official rate", and is Not known when the currency's own central bank is more than 10% apart. An ECB rate says it is worked out from the European Central Bank's rates ([register](../../decisions/README.md#register), 22 Dec 2026).
 - **Places in the UK:** no travel advice card, no time difference card, and the money card says the place uses pounds.
 - **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times.
 

@@ -1,0 +1,18 @@
+{
+ "provider": "frankfurter",
+ "captured_at": "2026-12-22",
+ "source": "https://frankfurter.dev/",
+ "request": {
+  "method": "GET",
+  "url": "https://api.frankfurter.dev/v2/rates",
+  "params": {
+   "base": "GBP",
+   "quotes": "CUP",
+   "expand": "providers"
+  }
+ },
+ "response": {
+  "status": 200,
+  "body": "[{\"date\":\"2026-12-22\",\"base\":\"GBP\",\"quote\":\"CUP\",\"rate\":30.691,\"providers\":[{\"key\":\"BCC\",\"date\":\"2026-12-22\",\"rate\":1191.83,\"excluded\":true}]}]"
+ }
+}

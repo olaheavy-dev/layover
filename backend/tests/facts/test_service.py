@@ -489,7 +489,11 @@ async def test_every_card_is_about_the_place_and_can_be_sent(
     for source in sources:
         card = source.unavailable(here)
         assert (card.kind, card.state) == (source.kind, "error")
-    assert outside_calls == []
+    # Only the exchange rate and the introduction go outside, and a UK place needs no rate.
+    wiki = ["en.wikivoyage.org"]
+    asked = wiki if place == LONDON else ["api.frankfurter.dev", *wiki]
+    hosts = sorted(request.url.host for request in outside_calls)
+    assert hosts == (asked if which == "registry" else [])
 
 
 async def test_scripted_facts_say_they_are_not_real(ctx: FactContext) -> None:
