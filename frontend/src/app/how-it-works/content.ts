@@ -5,7 +5,7 @@
 import currencies from "@/components/widgets/currencyExponents.json";
 
 // When the terms of every source below were checked (docs/references/data-sources.md).
-export const SOURCES_CHECKED = "19 Nov 2026";
+export const SOURCES_CHECKED = "between 19 Nov and 22 Dec 2026";
 
 // The six promises, as the approved Page 4 pills (docs/design/reviews/how-it-works/review.md, v7).
 // They have no explanation lines (owner's answer to Q1, 14 Dec 2026: "Drop them"); decision 0011 and
@@ -42,7 +42,8 @@ export const SOURCES = [
   {
     name: "Wikivoyage",
     href: "https://en.wikivoyage.org/",
-    gives: "Destination guides, and a short introduction to a place, quoted as written.",
+    gives:
+      "Destination guides, and a short introduction to a place, quoted, without its footnote marks.",
     terms: "Free, no key. The text is CC BY-SA 4.0: Layover credits it and links back.",
     links: [{ label: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" }],
   },
@@ -51,7 +52,7 @@ export const SOURCES = [
     href: "https://open-meteo.com/en/docs",
     gives: "Past weather, for the monthly averages of a place.",
     terms:
-      "Free for non-commercial use, no key. The data is CC BY 4.0. Generated using Copernicus Climate Change Service information 2022. Layover works out the monthly averages from daily and hourly values.",
+      "Free for non-commercial use, no key. The data is CC BY 4.0. Generated using Copernicus Climate Change Service information 2022. Layover works out the monthly averages from daily values.",
     links: [
       { label: "Weather data by Open-Meteo.com", href: "https://open-meteo.com/" },
       { label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" },
@@ -64,12 +65,25 @@ export const SOURCES = [
     href: "https://frankfurter.dev/",
     gives: "Exchange rates: the European Central Bank's first, then Frankfurter's own rate.",
     terms:
-      "Free, no key. The Bank publishes euro rates, so a pound rate is worked out from European Central Bank rates. Any other rate is shown as “Worked out by Frankfurter, not an official rate”.",
+      "Free, no key. The Bank publishes euro rates, so a pound rate is worked out from European Central Bank rates. Any other Frankfurter rate is shown as “Worked out by Frankfurter, not an official rate”.",
     links: [
       {
         label: "European Central Bank terms",
         href: "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html",
       },
+    ],
+  },
+  {
+    name: "Gibraltar and Falkland Islands governments",
+    href: "https://www.gibraltarlaws.gov.gi/legislations/currency-notes-act-2011-2665/download",
+    gives: "That a Gibraltar pound and a Falkland Islands pound are each worth one pound sterling.",
+    terms: "Official pages, read by hand; one fact from each.",
+    links: [
+      {
+        label: "Gibraltar, Currency Notes Act 2011",
+        href: "https://www.gibraltarlaws.gov.gi/legislations/currency-notes-act-2011-2665/download",
+      },
+      { label: "Falkland Islands Government", href: "https://www.gov.fk/finance/currency/" },
     ],
   },
   {
@@ -83,12 +97,12 @@ export const SOURCES = [
     href: "https://open-meteo.com/en/docs/marine-weather-api",
     gives: "Sea surface temperature. The page says accuracy at coastal areas is limited.",
     terms:
-      "Free for non-commercial use, no key. CC BY 4.0: generated using E.U. Copernicus Marine Service Information. Layover works out the monthly averages from daily and hourly values.",
+      "Free for non-commercial use, no key. CC BY 4.0: generated using E.U. Copernicus Marine Service Information. Layover works out the monthly averages from hourly values.",
     links: [
       { label: "Weather data by Open-Meteo.com", href: "https://open-meteo.com/" },
       { label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" },
-      { label: "moi-00017", href: "https://doi.org/10.48670/moi-00017" },
-      { label: "moi-00016", href: "https://doi.org/10.48670/moi-00016" },
+      { label: "Copernicus Marine product 00017", href: "https://doi.org/10.48670/moi-00017" },
+      { label: "Copernicus Marine product 00016", href: "https://doi.org/10.48670/moi-00016" },
     ],
   },
   {
@@ -116,7 +130,8 @@ export const SOURCES = [
     href: "https://data.iana.org/time-zones/tz-link.html",
     gives:
       "The clock rules for places worldwide, through the tzdata package, so Layover can work out the time difference from the UK.",
-    terms: "Offline, public domain. Nothing is sent.",
+    terms:
+      "The time zone data is public domain. The tzdata package is Apache-2.0. Nothing is sent.",
   },
   {
     name: "OpenFreeMap",
@@ -139,7 +154,7 @@ export const SOURCES = [
     gives: "How many decimal places each currency uses.",
     terms: "Unicode License V3. Unicode’s notice is below.",
     links: [{ label: "Unicode License V3", href: currencies.licence_url }],
-    notice: currencies.licence_notice,
+    notice: { label: "Unicode’s notice", text: currencies.licence_notice },
   },
   {
     name: "OpenStreetMap, through Overpass",

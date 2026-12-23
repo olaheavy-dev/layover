@@ -10,7 +10,7 @@ type Source = {
   // The links a licence asks for beside its words.
   links?: readonly { label: string; href: string }[];
   // A licence's own notice, shown in full when asked for.
-  notice?: string;
+  notice?: { label: string; text: string };
 };
 
 // Every data source, its link, what it gives and its terms, in a native `<details>` that starts
@@ -66,11 +66,15 @@ export function SourcesDrawer({ sources }: { sources: readonly Source[] }) {
                 </p>
               ) : null}
               {source.notice ? (
-                <details>
-                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline">
-                    Unicode&apos;s notice
+                <details className="group/notice">
+                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium underline [&::-webkit-details-marker]:hidden">
+                    {source.notice.label}
+                    <ChevronDown
+                      className="size-4 transition-transform duration-(--duration-fast) group-open/notice:rotate-180 motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
                   </summary>
-                  <p className="text-xs break-words whitespace-pre-wrap">{source.notice}</p>
+                  <p className="text-xs break-words whitespace-pre-wrap">{source.notice.text}</p>
                 </details>
               ) : null}
             </li>

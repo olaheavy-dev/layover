@@ -133,9 +133,7 @@ describe("/how-it-works", () => {
     expect(item.textContent).toContain(
       "Generated using Copernicus Climate Change Service information 2022.",
     );
-    expect(item.textContent).toContain(
-      "Layover works out the monthly averages from daily and hourly values.",
-    );
+    expect(item.textContent).toContain("Layover works out the monthly averages from daily values.");
     expect(links(item)).toEqual(
       expect.arrayContaining([
         ["Weather data by Open-Meteo.com", "https://open-meteo.com/"],
@@ -152,13 +150,13 @@ describe("/how-it-works", () => {
       "generated using E.U. Copernicus Marine Service Information",
     );
     expect(item.textContent).toContain(
-      "Layover works out the monthly averages from daily and hourly values.",
+      "Layover works out the monthly averages from hourly values.",
     );
     expect(links(item)).toEqual(
       expect.arrayContaining([
         ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
-        ["moi-00017", "https://doi.org/10.48670/moi-00017"],
-        ["moi-00016", "https://doi.org/10.48670/moi-00016"],
+        ["Copernicus Marine product 00017", "https://doi.org/10.48670/moi-00017"],
+        ["Copernicus Marine product 00016", "https://doi.org/10.48670/moi-00016"],
       ]),
     );
   });
@@ -190,7 +188,9 @@ describe("/how-it-works", () => {
   it("says how a rate is worked out, and cites the European Central Bank", async () => {
     const item = await entry("Frankfurter");
     expect(item.textContent).toContain("European Central Bank");
-    expect(item.textContent).toContain("Worked out by Frankfurter, not an official rate");
+    expect(item.textContent).toContain(
+      "Any other Frankfurter rate is shown as “Worked out by Frankfurter, not an official rate”.",
+    );
   });
 
   it("gives Wikivoyage's and Wikipedia's text licence", async () => {
@@ -202,6 +202,42 @@ describe("/how-it-works", () => {
       ]);
       cleanup();
     }
+  });
+
+  it("lists the two governments whose pound is at par with sterling", async () => {
+    const item = await entry("Gibraltar and Falkland Islands governments");
+    expect(item.textContent).toContain("worth one pound sterling");
+    expect(links(item)).toEqual(
+      expect.arrayContaining([
+        [
+          "Gibraltar, Currency Notes Act 2011",
+          "https://www.gibraltarlaws.gov.gi/legislations/currency-notes-act-2011-2665/download",
+        ],
+        ["Falkland Islands Government", "https://www.gov.fk/finance/currency/"],
+      ]),
+    );
+  });
+
+  it("says Wikivoyage is quoted without its footnote marks", async () => {
+    expect((await entry("Wikivoyage")).textContent).toContain("quoted, without its footnote marks");
+  });
+
+  it("tells the time zone data's licence from the tzdata package's", async () => {
+    expect((await entry("IANA time zone database")).textContent).toContain(
+      "The time zone data is public domain. The tzdata package is Apache-2.0.",
+    );
+  });
+
+  it("marks the notice's disclosure with a chevron", async () => {
+    const item = await entry("Unicode CLDR");
+    const summary = item.querySelector("summary")!;
+    expect(summary).toHaveTextContent("Unicode’s notice");
+    expect(summary.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+  });
+
+  it("says over which days the terms were checked", async () => {
+    const { container } = await open();
+    expect(container.textContent).toContain("checked between 19 Nov and 22 Dec 2026");
   });
 
   it("no longer names sunrise-sunset.org as a source", async () => {
