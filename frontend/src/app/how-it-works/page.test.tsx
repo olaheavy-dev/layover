@@ -184,7 +184,9 @@ describe("/how-it-works", () => {
     const item = await entry("Unicode CLDR");
     // Every word as the file holds it; only the line breaks inside a paragraph are let go.
     const words = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
-    const shown = [...item.querySelector("details")!.querySelectorAll("p")].map((p) => p.textContent).join(" ");
+    const shown = [...item.querySelector("details")!.querySelectorAll("p")]
+      .map((p) => p.textContent)
+      .join(" ");
     expect(words(shown)).toBe(words(exponents.licence_notice));
     // No line is broken by hand, so the text fits any width.
     expect(shown).not.toContain("\n");
