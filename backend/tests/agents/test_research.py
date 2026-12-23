@@ -44,7 +44,7 @@ from app.llm.maf import scripted
 from app.mcp.server import build_server
 from app.tools.place_match import PlaceAsk, about_place, places
 from app.trips.store import StoredFact
-from tests.facts.places import LISBON
+from tests.facts.places import LISBON, month
 
 pytestmark = pytest.mark.anyio
 
@@ -382,3 +382,69 @@ async def test_the_scripted_answers_pass_the_check(run: Run) -> None:
         current = listed("Barcelona", "Spain") if name == "Barcelona" else LISBON
         reply = await run(text, entry, name, current=current)
         assert reply.text == entry["sentences"], text
+
+
+# --- The real model (recorded; `make record-agents`) ---------------------------------------------
+# These prove what a script can't: that the model calls the tool for the right fact and answers in
+# the structured form. The words it writes are not asserted: the figure check decides about them.
+
+
+async def recorded(
+    models: AgentModels, server: MCPServer, question: str, place: TripPlace
+) -> tuple[Reply, list[str]]:
+    asked: list[str] = []
+    reply = await research(
+        question,
+        place,
+        month(2027, 5),
+        models=models,
+        server=server,
+        on_tool=asked.append,
+        today=TODAY,
+    )
+    return reply, asked
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_the_model_gets_the_weather_for_the_question(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    reply, asked = await recorded(models, facts_server, "What's the weather like in May?", LISBON)
+
+    assert "climate_chart" in asked
+    assert "climate_chart" in kinds(reply)
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_the_model_answers_a_countrys_currency(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    portugal = about_place(next(p for p in places() if p.name == "Portugal"))
+
+    reply, asked = await recorded(
+        models, facts_server, "What currency does Portugal use?", portugal
+    )
+
+    assert asked == ["money"]
+    assert kinds(reply) == ["money"]
+
+
+@pytest.mark.vcr
+@pytest.mark.block_network
+@pytest.mark.usefixtures("cassette_needed")
+async def test_the_model_passes_an_amount_in_pounds_to_the_tool(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """Working: the fixtures give one euro to the pound, so 500 pounds is 500 euros: 50000
+    cents. Source: data/scripted_facts.json."""
+    reply, _ = await recorded(models, facts_server, "How much is £500 in Lisbon?", LISBON)
+
+    (card,) = reply.widgets
+    assert isinstance(card, Money)
+    assert card.conversion is not None
+    assert card.conversion.amount.amount_minor == 50000
+    assert card.conversion.converted.amount_minor == 50000
