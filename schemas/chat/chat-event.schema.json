@@ -3388,6 +3388,19 @@
           "default": null,
           "title": "Averages Period"
         },
+        "distance_km": {
+          "anyOf": [
+            {
+              "minimum": 15,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Distance Km"
+        },
         "kind": {
           "const": "sea_conditions",
           "title": "Kind",

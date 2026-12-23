@@ -91,7 +91,8 @@ _EARTH_RADIUS_METRES = 6_371_000
 
 
 def distance_metres(a: GeoPoint, b: GeoPoint) -> float:
-    """Great-circle (haversine) distance. It only orders venues and is never shown."""
+    """Great-circle (haversine) distance. It orders venues, and says how far a sea reading is
+    (`app.sources.sea`)."""
     lat_a, lat_b = math.radians(a.lat), math.radians(b.lat)
     d_lat, d_lon = lat_b - lat_a, math.radians(b.lon - a.lon)
     h = math.sin(d_lat / 2) ** 2 + math.cos(lat_a) * math.cos(lat_b) * math.sin(d_lon / 2) ** 2

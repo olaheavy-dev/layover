@@ -1,15 +1,13 @@
-"""Typical sea temperature. Unavailable until #432 adds the Open-Meteo Marine source."""
+"""The average sea temperature since late 2022 (`app.sources.sea`); no card inland."""
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from app.contract.common import SourceLabel
 from app.contract.widgets.sea_conditions import SeaConditions
+from app.explore.cache import NoSeaHere
 from app.facts import FactContext, FactSource, month_params, travel
-from app.sources.facts_point import NO_POSITION, facts_point
-
-SOURCE_NAME = "Open-Meteo Marine"
+from app.sources import climate, sea
+from app.sources.facts_point import facts_point
 
 
 def _unavailable(ctx: FactContext) -> SeaConditions:
@@ -19,27 +17,24 @@ def _unavailable(ctx: FactContext) -> SeaConditions:
         place=ctx.place.name,
         month=travel(ctx).month,
         measured_at=facts_point(ctx.place)[1],
-        sources=[SourceLabel(status="unavailable", source=SOURCE_NAME)],
+        sources=[SourceLabel(status="unavailable", source=sea.SOURCE)],
     )
 
 
-async def _fetch(ctx: FactContext) -> SeaConditions:
-    if facts_point(ctx.place)[0] is None:
-        return SeaConditions(
-            kind="sea_conditions",
-            state="not_known",
-            place=ctx.place.name,
-            month=travel(ctx).month,
-            missing=NO_POSITION,
-            sources=[SourceLabel(status="unavailable", source=SOURCE_NAME)],
-        )
-    return _unavailable(ctx)
+async def _fetch(ctx: FactContext) -> SeaConditions | None:
+    found = await sea.sea_card(
+        ctx.place, travel(ctx).month, ctx.today, client=ctx.client, cache=ctx.cache
+    )
+    if isinstance(found, NoSeaHere):
+        return None
+    return found or _unavailable(ctx)  # over Open-Meteo's limit, never "no sea here"
 
 
 SOURCE = FactSource(
     kind="sea_conditions",
     needs_month=True,
-    max_age=timedelta(days=90),
+    max_age=sea.KEPT_FOR,
+    not_known_max_age=climate.GAP_KEPT,
     timeout_s=15.0,
     params=month_params,
     fetch=_fetch,
