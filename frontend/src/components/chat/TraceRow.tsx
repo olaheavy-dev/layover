@@ -18,9 +18,12 @@ const NAMES_SHOWN = 3;
 // the row is not drawn: never "0 checks".
 export function TraceRow({
   sources,
+  checked = [],
   pending = false,
 }: {
   sources: TraceSource[];
+  // What was looked up to answer a question about a place, one line each (live replies only).
+  checked?: string[];
   // A reply is still being written: a pill in the row's place says so, the same size as the row so
   // the log does not move when the row replaces it (#324). The words are the owner's answer Q2 of
   // 14 Dec 2026; they never name what is being checked.
@@ -80,6 +83,11 @@ export function TraceRow({
       </button>
       {open ? (
         <ul id={listId} className="flex flex-col gap-1.5 pt-1 pb-1">
+          {checked.map((line, index) => (
+            <li key={`${index}-${line}`} className="text-text-secondary">
+              {line}
+            </li>
+          ))}
           {sources.map((source) => (
             <li key={source.name}>
               <SourceLabel label={source.label} />

@@ -480,3 +480,39 @@ describe("the trip_update event (schemas/chat)", () => {
     expect($defs.TripUpdateValue.required.sort()).toEqual(Object.keys(fields).sort());
   });
 });
+
+describe("chatReducer and the steps of a reply", () => {
+  const replyAfter = (events: Record<string, unknown>[]) => {
+    let state = chatReducer(initialChat([]), {
+      type: "send",
+      message: { id: "m-1", text: "What currency is used in Lisbon?" },
+      replyId: "r-1",
+    });
+    for (const event of events) {
+      state = chatReducer(state, { type: "event", event: event as unknown as BaseEvent });
+    }
+    return state.messages.at(-1);
+  };
+  const started = (name: string, description?: string) => ({
+    type: "SUBAGENT_STARTED",
+    subagentRunId: name,
+    name,
+    description,
+  });
+
+  it("keeps a line for each fact looked up", () => {
+    const reply = replyAfter([
+      started("place_fact", "Checked money in Lisbon"),
+      started("place_fact", "Checked daylight in Lisbon"),
+    ]);
+    expect(reply).toMatchObject({
+      role: "layover",
+      checks: ["Checked money in Lisbon", "Checked daylight in Lisbon"],
+    });
+  });
+
+  it("adds nothing for the graph's own steps", () => {
+    const reply = replyAfter([started("research", "Answers your question about a place")]);
+    expect(reply).toMatchObject({ role: "traveller" });
+  });
+});

@@ -31,7 +31,9 @@ export type ChatMessage =
   | { id: string; role: "traveller"; text: string; unsent?: boolean }
   // `seq` is the reply's position in the saved trip (what a pin points at): set on a saved reply,
   // and on a live one from the stream's `reply_saved` event. Unset means no "Add to trip".
-  | { id: string; role: "layover"; parts: ChatPart[]; seq?: number };
+  // `checks` are the steps the run said it took to answer (one for each fact looked up). They are
+  // of the live stream only: a reloaded reply has none.
+  | { id: string; role: "layover"; parts: ChatPart[]; seq?: number; checks?: string[] };
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
@@ -178,6 +180,19 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
       return { ...state, run: { ...state.run, finished: true } };
     case "RUN_ERROR":
       return { ...state, run: { ...state.run, errored: true } };
+    case "SUBAGENT_STARTED": {
+      const line = e.description;
+      if (e.name !== "place_fact" || typeof line !== "string") return state;
+      const next = withReply(state, (parts) => parts);
+      return {
+        ...next,
+        messages: next.messages.map((m, i) =>
+          i === next.messages.length - 1 && m.role === "layover"
+            ? { ...m, checks: [...(m.checks ?? []), line] }
+            : m,
+        ),
+      };
+    }
     case "TEXT_MESSAGE_START": {
       const id = String(e.messageId);
       return withReply(state, (parts) =>
