@@ -282,6 +282,11 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
     return matches
 
 
+def is_listed(name: str) -> bool:
+    """Whether the words are a listed place's name or alias."""
+    return fold(name) in _index(places())
+
+
 def countries_of(ask: PlaceAsk) -> frozenset[str]:
     """The countries of the places one name could mean; none for a name the list doesn't have."""
     return frozenset(place.country for place in _candidates(ask))
