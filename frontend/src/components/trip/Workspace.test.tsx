@@ -743,4 +743,50 @@ describe("Workspace: a trip's place", () => {
     expect(within(panel()).getByRole("heading", { name: "Porto" })).toBeInTheDocument();
     expect(within(panel()).queryByRole("heading", { name: "Money" })).not.toBeInTheDocument();
   });
+
+  const update = (place: object, monthKey: string) => ({
+    events: [
+      { type: "RUN_STARTED", threadId: TRIP_ID, runId: "r1" },
+      {
+        type: "CUSTOM",
+        name: "trip_update",
+        value: { place, name: "Lisbon, June 2027", monthKey },
+      },
+      { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
+    ] as never,
+  });
+  const say = async (text: string) => {
+    fireEvent.change(screen.getByLabelText("Message to Layover"), { target: { value: text } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+  };
+
+  // The reply that changes the month brings no brief card: the panel reads the saved one.
+  it("reads the saved brief again on a trip_update, and keeps the focus and the typing", async () => {
+    renderPlace({ replies: [update(LISBON, "2027-06")] });
+    server.state.trip = { place: LISBON, facts: [], month_key: "2027-06", brief: brief("June") };
+    await say("Go in June instead");
+    const composer = screen.getByLabelText("Message to Layover");
+    composer.focus();
+    fireEvent.change(composer, { target: { value: "and for two" } });
+    await waitFor(() => expect(within(panel()).getByText("June")).toBeInTheDocument());
+    expect(within(panel()).queryByText("May 2027")).not.toBeInTheDocument();
+    expect(composer).toHaveFocus();
+    expect(composer).toHaveValue("and for two");
+  });
+
+  it("quotes the saved brief's words in the month note after a trip_update", async () => {
+    renderPlace({ replies: [update(LISBON, null as never)] });
+    server.state.trip = {
+      place: LISBON,
+      facts: [],
+      month_key: null,
+      brief: brief("sometime warm"),
+    };
+    await say("Sometime warm instead");
+    expect(
+      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+    ).toBeInTheDocument();
+  });
 });

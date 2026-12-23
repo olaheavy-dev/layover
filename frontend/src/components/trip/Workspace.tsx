@@ -124,6 +124,33 @@ export function Workspace({
     [initialName],
   );
   const working = !sample && chat?.tripId !== undefined && chat.tripId !== null;
+  // Counts each brief taken on, so a slow read never puts an older one over a newer one.
+  const briefSeq = useRef(0);
+  const onBriefChange = useCallback((next: BriefWidget) => {
+    briefSeq.current += 1;
+    setBrief(next);
+  }, []);
+  // A change the chat says may come with no brief card (a new month, a "yes" that brings one): the
+  // panel reads the saved brief from the trip. A failed read keeps the brief it shows.
+  const tripId = chat?.tripId;
+  const onChatTripUpdate = useCallback(
+    (update: TripUpdate) => {
+      onTripUpdate(update);
+      if (!tripId) return;
+      const seq = ++briefSeq.current;
+      void (async () => {
+        try {
+          const response = await fetch(`/api/v1/trips/${encodeURIComponent(tripId)}`);
+          if (!response.ok) return;
+          const trip = (await response.json()) as TripNow;
+          if (briefSeq.current === seq) setBrief(trip.brief ?? null);
+        } catch {
+          // The next trip_update, or a reload, reads it again.
+        }
+      })();
+    },
+    [onTripUpdate, tripId],
+  );
   const tripPlace = current.place;
   const name = current.name;
   const placeName = tripPlace?.name ?? samplePlace;
@@ -131,6 +158,7 @@ export function Workspace({
   const onStale = useCallback(
     (trip: TripNow) => {
       // The brief too: the month's note quotes its words.
+      briefSeq.current += 1;
       setBrief(trip.brief ?? null);
       onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key });
     },
@@ -279,8 +307,8 @@ export function Workspace({
         >
           <ChatColumn
             place={placeName}
-            onBriefChange={setBrief}
-            onTripUpdate={onTripUpdate}
+            onBriefChange={onBriefChange}
+            onTripUpdate={onChatTripUpdate}
             chat={
               chat
                 ? {
