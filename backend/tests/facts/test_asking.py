@@ -159,7 +159,8 @@ async def test_a_card_is_fetched_for_the_bound_place(
     assert fakes.asked == [("climate_chart", MAY)]
     card = bound.cards["climate_chart"]
     assert isinstance(card, ClimateChart)
-    assert card.about is not None and card.about.id == "Q597"
+    assert card.about is not None
+    assert card.about.id == "Q597"
     assert bound.asked == ["climate_chart"]
 
 
@@ -250,7 +251,8 @@ async def test_an_amount_in_pounds_is_converted_by_code(
     (answer,) = await ask(server(fakes, client), bound, {"kind": "money", "amount": "£500"})
 
     card = bound.cards["money"]
-    assert isinstance(card, Money) and card.conversion is not None
+    assert isinstance(card, Money)
+    assert card.conversion is not None
     assert card.conversion.amount == MoneyValue(amount_minor=50000, currency="GBP")
     assert card.conversion.converted == MoneyValue(amount_minor=58560, currency="EUR")
     assert answer["card"]["conversion"]["converted"]["amount_minor"] == 58560
@@ -266,7 +268,8 @@ async def test_an_amount_code_cannot_read_leaves_the_card_as_it_is(
     (answer,) = await ask(server(fakes, client), bound, {"kind": "money", "amount": amount})
 
     card = bound.cards["money"]
-    assert isinstance(card, Money) and card.conversion is not None
+    assert isinstance(card, Money)
+    assert card.conversion is not None
     assert card.conversion.amount.amount_minor == 10000
     assert answer["amount"] == "not_converted"
 
