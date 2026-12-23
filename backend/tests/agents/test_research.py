@@ -364,3 +364,21 @@ async def test_a_place_layover_does_not_have_is_not_answered_about_another(run: 
     assert kinds(reply) == ["not_known"]
     assert reply.text == "Layover doesn't have that place."
     assert run.asked == []
+
+
+async def test_the_scripted_answers_pass_the_check(run: Run) -> None:
+    """The website's browser tests show the scripted words only if they pass the check against
+    the fixtures. Working: the fixtures' high is 20 in every month.
+    Source: data/scripted_facts.json."""
+    script = scripted.load_script()
+    asked = {
+        text
+        for text, entry in script["classifier"].items()
+        if entry["intent"] == "destination_facts"
+    }
+    assert asked == set(script["research"])
+    for text, entry in script["research"].items():
+        name = "Barcelona" if "Barcelona" in text else "Lisbon"
+        current = listed("Barcelona", "Spain") if name == "Barcelona" else LISBON
+        reply = await run(text, entry, name, current=current)
+        assert reply.text == entry["sentences"], text

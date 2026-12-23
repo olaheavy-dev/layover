@@ -149,6 +149,18 @@
         }
       ],
       "search_topic": null
+    },
+    "What's Lisbon like in September?": {
+      "intent": "destination_facts",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
+      "search_topic": null
     }
   },
   "brief": {
@@ -241,6 +253,54 @@
       "budget_text": null,
       "feel": null,
       "confirms": false
+    }
+  },
+  "research": {
+    "What's Barcelona like?": {
+      "sentences": "Here is an introduction to Barcelona.",
+      "show": [
+        "place_intro"
+      ],
+      "about": "facts",
+      "tool_calls": [
+        {
+          "name": "place_fact",
+          "arguments": {
+            "kind": "place_intro"
+          }
+        }
+      ]
+    },
+    "What's Lisbon like in May?": {
+      "sentences": "Highs are about 20°C in May.",
+      "show": [
+        "climate_chart"
+      ],
+      "about": "facts",
+      "tool_calls": [
+        {
+          "name": "place_fact",
+          "arguments": {
+            "kind": "climate_chart"
+          }
+        }
+      ]
+    },
+    "What's Lisbon like in September?": {
+      "sentences": "Highs are about 20°C in September.",
+      "show": [
+        "climate_chart"
+      ],
+      "about": "facts",
+      "tool_calls": [
+        {
+          "name": "place_fact",
+          "arguments": {
+            "kind": "climate_chart",
+            "month": 9
+          }
+        }
+      ]
     }
   }
 }
