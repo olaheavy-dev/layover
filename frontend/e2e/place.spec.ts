@@ -235,10 +235,6 @@ test.describe("a trip's place", () => {
     // The brief says the new month without a reload, though the reply holds no brief card.
     await expect(brief(page)).toContainText("June · 4 nights");
     await expect(brief(page)).not.toContainText("May");
-    // And still says it after a reload, where the chat's older brief cards count for nothing.
-    await page.reload();
-    await open(page, "Trip");
-    await expect(brief(page)).toContainText("June · 4 nights");
     await expect(panel(page).getByText("Loading Daylight")).toBeAttached();
     await expect(panel(page).getByText(may)).toHaveCount(0);
 
@@ -250,6 +246,11 @@ test.describe("a trip's place", () => {
         .first(),
     ).toBeVisible();
     await expect(panel(page).getByText(may)).toHaveCount(0);
+
+    // The brief still says June after a reload, where the chat's older brief cards count for nothing.
+    await page.reload();
+    await open(page, "Trip");
+    await expect(brief(page)).toContainText("June · 4 nights");
   });
 
   test("change the place and go back: the facts follow", async ({ page }) => {
