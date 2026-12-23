@@ -165,6 +165,42 @@ test.describe("a trip's place", () => {
     await expect(page.getByText(/^\d+ new cards in your trip\.$/)).toHaveCount(1);
   });
 
+  test("a long sea period fits the row and the card", async ({ page }) => {
+    // The longest period the backend writes, with a year left out (app/sources/sea.py).
+    const period = "February 2023 to February 2026, without 2025";
+    await page.route("**/api/v1/trips/*/facts", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      await route.fulfill({ response, body: body.replaceAll("a sample period", period) });
+    });
+    await agreeToLisbon(page);
+    const text = panel(page).getByText(`Averages for ${period}`);
+    await expect(text.first()).toBeVisible();
+    const fits = () =>
+      page.evaluate((wanted) => {
+        const lines = [...document.querySelectorAll("span")].filter(
+          (el) => el.textContent === wanted && el.getClientRects().length > 0,
+        );
+        const inside = lines.every((line) => {
+          const box = line.getBoundingClientRect();
+          const around = line.closest("li, article, section")!.getBoundingClientRect();
+          return box.left >= around.left && box.right <= around.right;
+        });
+        const root = document.documentElement;
+        return { lines: lines.length, inside, sideways: root.scrollWidth - root.clientWidth };
+      }, `Averages for ${period}`);
+    expect(await fits()).toEqual({ lines: 1, inside: true, sideways: 0 });
+
+    // The row's details open the full card, which says the period again.
+    const row = panel(page)
+      .locator("li[data-fact-row]")
+      .filter({ has: page.getByText(`Averages for ${period}`) });
+    await row.getByRole("button", { name: /details/i }).click();
+    await expect(text).toHaveCount(2);
+    expect(await fits()).toEqual({ lines: 2, inside: true, sideways: 0 });
+    await row.screenshot({ path: test.info().outputPath("long-sea-period.png") });
+  });
+
   test("a new month never shows the old month's cards", async ({ page }) => {
     await agreeToLisbon(page);
     const may = /\b(1|15) May\b/;
