@@ -28,9 +28,9 @@ export function PlaceIntro({ widget }: { widget: Intro }) {
               <p key={index}>{text}</p>
             ))}
           </blockquote>
-          {widget.intro_source === "wikipedia" ? (
+          {widget.intro_source === "wikipedia" && widget.guide_unmatched ? (
             <p className="text-text-secondary text-sm">
-              Wikivoyage has no guide for this place, so Layover used Wikipedia.
+              Layover could not match a Wikivoyage guide to this place, so it used Wikipedia.
             </p>
           ) : null}
         </div>

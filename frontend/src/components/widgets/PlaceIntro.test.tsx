@@ -40,9 +40,18 @@ describe("PlaceIntro", () => {
   it("fallback: says Wikipedia was used and shows the Fallback label", async () => {
     render(<PlaceIntro widget={await sampleOf("place_intro", "fallback")} />);
     expect(
-      screen.getByText("Wikivoyage has no guide for this place, so Layover used Wikipedia."),
+      screen.getByText(
+        "Layover could not match a Wikivoyage guide to this place, so it used Wikipedia.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Fallback")).toBeInTheDocument();
+    expect(screen.getByText("Wikipedia, Lisbon")).toBeInTheDocument();
+  });
+
+  it("fallback for a guide that was found but not quoted gives no reason", async () => {
+    const widget = { ...(await sampleOf("place_intro", "fallback")), guide_unmatched: false };
+    const { container } = render(<PlaceIntro widget={widget} />);
+    expect(container.textContent).not.toMatch(/used Wikipedia|could not match/);
     expect(screen.getByText("Wikipedia, Lisbon")).toBeInTheDocument();
   });
 

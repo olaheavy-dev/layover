@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from app.sources.currency import CountryCurrency, currency_for
+from app.sources.currency import CountryCurrency, currencies_at, currency_for
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
 
 DATA = Path(__file__).resolve().parents[2] / "src" / "app" / "data" / "country_currencies.json"
@@ -327,3 +327,77 @@ def test_live_wikidata_rewrites_the_recording() -> None:
     today = date.today()
     current = [r["code"] for r in rows if r["country"] == "Q45" and tool.is_current(r, today)]
     assert current == ["EUR"]
+
+
+def test_currencies_at_a_countrys_code_gives_that_country() -> None:
+    """PT is Portugal, which uses the euro.
+
+    Working: country_codes.json gives Q45 the code PT; country_currencies.json gives Q45 one
+    currency, EUR "euro", downloaded on the file's date.
+    Source: backend/src/app/data/country_codes.json and country_currencies.json (Wikidata, CC0).
+    """
+    found = currencies_at("PT")
+    assert found is not None
+    assert (found.name, [c.code for c in found.currencies]) == ("Portugal", ["EUR"])
+    assert found.source.data_date == DOWNLOADED
+
+
+@pytest.mark.parametrize(
+    ("code", "name", "currency"),
+    [
+        ("HK", "Hong Kong", "HKD"),
+        ("BQ", "Caribbean Netherlands", "USD"),
+        ("GL", "Greenland", "DKK"),
+        ("CW", "Curaçao", "XCG"),
+    ],
+)
+def test_currencies_at_a_territorys_code_gives_the_territory(
+    code: str, name: str, currency: str
+) -> None:
+    """A place with its own code gets its territory's currency and name, not the country's.
+
+    Working: each code is in country_codes.json `own` and in no country's `codes`; the territory
+    file holds Wikidata's current currency of the item with that code.
+    Source: backend/src/app/data/territory_currencies.json (Wikidata, CC0).
+    """
+    found = currencies_at(code)
+    assert found is not None
+    assert (found.name, [c.code for c in found.currencies]) == (name, [currency])
+    assert found.source.source == "Wikidata"
+    assert found.source.status == "cached"
+
+
+def test_currencies_at_keeps_two_or_none_and_knows_no_other_code() -> None:
+    """Working: Panama has PAB and USD; Saint Helena's entry has none; ZZ is no code.
+    Source: backend/src/app/data/country_currencies.json."""
+    panama, helena = currencies_at("PA"), currencies_at("SH")
+    assert panama is not None
+    assert [c.code for c in panama.currencies] == ["PAB", "USD"]
+    assert helena is not None
+    assert helena.currencies == ()
+    assert currencies_at("ZZ") is None
+
+
+def test_every_code_a_place_can_have_is_in_a_currency_file() -> None:
+    """Working: every value of `codes` and `own` in country_codes.json has an entry.
+    Source: backend/src/app/data/country_codes.json."""
+    codes = json.loads((DATA.parent / "country_codes.json").read_text(encoding="utf-8"))
+    for code in {*codes["codes"].values(), *codes["own"].values()}:
+        assert currencies_at(code) is not None, code
+
+
+def test_every_named_currency_has_a_minor_unit() -> None:
+    """A conversion can be rounded for every currency either file names.
+
+    Working: each code has an exponent in currencies.json.
+    Source: backend/src/app/data/currencies.json (Unicode CLDR).
+    """
+    exponents = json.loads((DATA.parent / "currencies.json").read_text(encoding="utf-8"))[
+        "minor_unit_exponents"
+    ]
+    territories = json.loads(
+        (DATA.parent / "territory_currencies.json").read_text(encoding="utf-8")
+    )["territories"]
+    for entry in [*json.loads(DATA.read_text(encoding="utf-8"))["countries"], *territories]:
+        for currency in entry["currencies"]:
+            assert currency["code"] in exponents, entry["name"]

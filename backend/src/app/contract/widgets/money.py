@@ -24,8 +24,8 @@ class Money(PlaceWidget):
     to_currency: Currency | None = None
     rate: Decimal | None = Field(default=None, gt=0)
     rate_date: date | None = None
-    # "official": one central bank's reference rate. "average": several providers', and the card
-    # says it is not an official rate.
+    # "official": the European Central Bank's reference rate, or a par with sterling its government
+    # states. "average": Frankfurter's own rate, and the card says it is not an official one.
     rate_kind: Literal["official", "average"] | None = None
     conversion: Conversion | None = None
     # "Portugal uses the euro": the country, the currency's English name and where Layover learned

@@ -1,0 +1,359 @@
+{
+ "source": "https://api.frankfurter.dev/v2/providers",
+ "terms": "Frankfurter states no licence or terms for this list. Its API is free for commercial use (https://frankfurter.dev/, read 22 Dec 2026). No provider's figure is kept here.",
+ "checked": "2026-12-22",
+ "banks": {
+  "AED": [
+   "CBUAE"
+  ],
+  "AFN": [
+   "DAB"
+  ],
+  "ALL": [
+   "BSH"
+  ],
+  "AMD": [
+   "CBA"
+  ],
+  "AOA": [
+   "BNA"
+  ],
+  "ARS": [
+   "BCRA"
+  ],
+  "AUD": [
+   "RBA"
+  ],
+  "AZN": [
+   "CBAR"
+  ],
+  "BAM": [
+   "CBBH"
+  ],
+  "BBD": [
+   "CBB"
+  ],
+  "BDT": [
+   "BB"
+  ],
+  "BIF": [
+   "BRB"
+  ],
+  "BOB": [
+   "BCBO"
+  ],
+  "BRL": [
+   "BCB"
+  ],
+  "BTN": [
+   "RMA"
+  ],
+  "BWP": [
+   "BOB"
+  ],
+  "BYN": [
+   "NBRB"
+  ],
+  "BZD": [
+   "CBBZ"
+  ],
+  "CAD": [
+   "BOC"
+  ],
+  "CDF": [
+   "BCCCD"
+  ],
+  "CLP": [
+   "BCCH"
+  ],
+  "CNY": [
+   "CFETS"
+  ],
+  "COP": [
+   "BANREP"
+  ],
+  "CRC": [
+   "BCCR"
+  ],
+  "CUP": [
+   "BCC"
+  ],
+  "CVE": [
+   "BCVCV"
+  ],
+  "CZK": [
+   "CNB"
+  ],
+  "DKK": [
+   "DNB"
+  ],
+  "DOP": [
+   "BCRD"
+  ],
+  "DZD": [
+   "BOA"
+  ],
+  "EGP": [
+   "CBE"
+  ],
+  "ETB": [
+   "NBE"
+  ],
+  "EUR": [
+   "BBK",
+   "BDI",
+   "BDP",
+   "BNB",
+   "ECB",
+   "HNB",
+   "LB"
+  ],
+  "FJD": [
+   "RBF"
+  ],
+  "GBP": [
+   "BOE"
+  ],
+  "GEL": [
+   "NBG"
+  ],
+  "GHS": [
+   "BOG"
+  ],
+  "GMD": [
+   "CBG"
+  ],
+  "GNF": [
+   "BCRG"
+  ],
+  "HKD": [
+   "HKMA"
+  ],
+  "HNL": [
+   "BCH"
+  ],
+  "HUF": [
+   "MNB"
+  ],
+  "IDR": [
+   "BI"
+  ],
+  "ILS": [
+   "BOI",
+   "PMA"
+  ],
+  "IQD": [
+   "CBI"
+  ],
+  "IRR": [
+   "CBIIR"
+  ],
+  "ISK": [
+   "SBI"
+  ],
+  "JMD": [
+   "BOJA"
+  ],
+  "JPY": [
+   "BOJ"
+  ],
+  "KES": [
+   "CBK"
+  ],
+  "KGS": [
+   "NBKR"
+  ],
+  "KHR": [
+   "NBC"
+  ],
+  "KWD": [
+   "CBKKW"
+  ],
+  "KZT": [
+   "NBK"
+  ],
+  "LAK": [
+   "BOL"
+  ],
+  "LBP": [
+   "BDL"
+  ],
+  "LKR": [
+   "CBSL"
+  ],
+  "LRD": [
+   "CBLLR"
+  ],
+  "LYD": [
+   "CBL"
+  ],
+  "MAD": [
+   "BAM"
+  ],
+  "MDL": [
+   "NBM"
+  ],
+  "MGA": [
+   "BFM"
+  ],
+  "MKD": [
+   "NBRM"
+  ],
+  "MMK": [
+   "CBM"
+  ],
+  "MNT": [
+   "BOM"
+  ],
+  "MOP": [
+   "AMCM"
+  ],
+  "MUR": [
+   "BOMU"
+  ],
+  "MVR": [
+   "MMA"
+  ],
+  "MWK": [
+   "RBM"
+  ],
+  "MXN": [
+   "BANXICO"
+  ],
+  "MYR": [
+   "BNM"
+  ],
+  "MZN": [
+   "BM"
+  ],
+  "NGN": [
+   "CBN"
+  ],
+  "NIO": [
+   "BCN"
+  ],
+  "NOK": [
+   "NB"
+  ],
+  "NPR": [
+   "NRB"
+  ],
+  "NZD": [
+   "RBNZ"
+  ],
+  "OMR": [
+   "CBO"
+  ],
+  "PEN": [
+   "BCRP"
+  ],
+  "PHP": [
+   "BSP"
+  ],
+  "PKR": [
+   "SBP"
+  ],
+  "PLN": [
+   "NBP"
+  ],
+  "PYG": [
+   "BCP"
+  ],
+  "RON": [
+   "BNR"
+  ],
+  "RSD": [
+   "NBS"
+  ],
+  "RUB": [
+   "CBR"
+  ],
+  "RWF": [
+   "BNRRW"
+  ],
+  "SAR": [
+   "SAMA"
+  ],
+  "SCR": [
+   "CBSSC"
+  ],
+  "SEK": [
+   "RB"
+  ],
+  "SGD": [
+   "MAS"
+  ],
+  "SRD": [
+   "CBVS"
+  ],
+  "STN": [
+   "BCSTP"
+  ],
+  "THB": [
+   "BOT"
+  ],
+  "TJS": [
+   "NBT"
+  ],
+  "TND": [
+   "BCT"
+  ],
+  "TOP": [
+   "NRBT"
+  ],
+  "TRY": [
+   "TCMB"
+  ],
+  "TTD": [
+   "CBTT"
+  ],
+  "TWD": [
+   "CBC"
+  ],
+  "TZS": [
+   "BOTA"
+  ],
+  "UAH": [
+   "NBU"
+  ],
+  "UGX": [
+   "BOU"
+  ],
+  "USD": [
+   "FRED"
+  ],
+  "UYU": [
+   "BCU"
+  ],
+  "UZS": [
+   "CBU"
+  ],
+  "VES": [
+   "BCV"
+  ],
+  "VUV": [
+   "RBV"
+  ],
+  "WST": [
+   "CBS"
+  ],
+  "XOF": [
+   "BCEAO"
+  ],
+  "ZAR": [
+   "SARB"
+  ],
+  "ZMW": [
+   "BOZ"
+  ]
+ },
+ "apart": [
+  {
+   "code": "CUP",
+   "bank": "BCC",
+   "over_percent": 10,
+   "checked": "2026-12-22",
+   "source": "https://api.frankfurter.dev/v2/rates?base=GBP&expand=providers"
+  }
+ ]
+}

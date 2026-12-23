@@ -29,5 +29,8 @@ class PlaceIntro(PlaceWidget):
     hero_line: str | None = None
     paragraphs: list[str] = Field(default_factory=list)
     intro_source: Literal["wikivoyage", "wikipedia"] | None = None
+    # Wikipedia is quoted because Wikivoyage has no page that matches the place. False when the
+    # guide was found but not quoted, and then the card gives no reason.
+    guide_unmatched: bool = False
     # Only the sample trip fills this until the photo source is chosen (#342).
     photo: PlacePhoto | None = None

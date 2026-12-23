@@ -30,6 +30,24 @@ describe("SharedDossier", () => {
     }
   });
 
+  it.each([true, false])(
+    "says why Wikipedia is quoted only when no guide matched (%s)",
+    async (unmatched) => {
+      const { container } = await open((trip) => ({
+        ...trip,
+        place_widgets: trip.place_widgets.map((widget) =>
+          widget.kind === "place_intro"
+            ? { ...widget, intro_source: "wikipedia" as const, guide_unmatched: unmatched }
+            : widget,
+        ),
+      }));
+      expect(/could not match a Wikivoyage guide/.test(container.textContent ?? "")).toBe(
+        unmatched,
+      );
+      expect(container.textContent).not.toMatch(/has no guide/);
+    },
+  );
+
   it("a trip without advice shows no FCDO row", async () => {
     // A UK trip has no FCDO advice (decision 0022): the row is left out, not shown empty.
     await open((trip) => ({
