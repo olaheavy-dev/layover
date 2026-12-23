@@ -719,3 +719,108 @@ async def test_the_departure_in_the_message_that_brought_the_offer_survives_the_
     reply = await chat.say("yes")
     assert reply.kinds == ["choices"]
     assert reply.place == "Lisbon"
+
+
+# A town question keeps the month of the question that led to it. Working: the test's today is
+# 2026-12-22, so "May" is 2027-05 and "June" is 2027-06. Source: `travel_time` reads a month
+# with no year as its next occurrence.
+
+
+async def ask_about(chat: Chat, text: str, *places: str) -> Said:
+    return await chat.say(text, "destination_facts", places)
+
+
+async def agreed_month(chat: Chat, answer: str = "yes") -> str | None:
+    reply = await chat.say(answer)
+    assert reply.place is not None
+    month: str | None = reply.trip["month_key"]
+    return month
+
+
+async def test_a_town_answer_keeps_the_questions_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    offered = await chat.say("Porto")
+    assert offered.trip["month_key"] is None  # a question alone never writes it
+    assert await agreed_month(chat, "Yes, use Porto") == "2027-05"
+
+
+async def test_a_town_answer_then_which_one_keeps_the_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    which = await chat.say("Lagos")
+    assert which.kinds == ["choices"]
+    reply = await chat.say("Lagos, Portugal")
+    if reply.place is None:  # a question's "which one?" is followed by the offer
+        reply = await chat.say("yes")
+    assert (reply.place, reply.trip["month_key"]) == ("Lagos", "2027-05")
+
+
+async def test_two_town_questions_in_a_row_keep_the_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    again = await chat.say("Sorrento", "plan_trip", ["Sorrento"])
+    assert "larger town nearby" in again.text
+    await chat.say("Porto")
+    assert await agreed_month(chat) == "2027-05"
+
+
+async def test_an_unknown_place_then_a_town_keeps_the_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Positano like in May?", "Positano")
+    await chat.say("Porto")
+    assert await agreed_month(chat) == "2027-05"
+
+
+async def test_a_month_in_the_town_answer_wins(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await ask_about(chat, "Porto, in June", "Porto")
+    assert await agreed_month(chat) == "2027-06"
+
+
+@pytest.mark.parametrize("country", ["Portugal", "Japan"])
+async def test_a_new_request_takes_no_month_from_an_earlier_town_question(
+    chat: Chat, country: str
+) -> None:
+    await ask_about(chat, "What's Japan like in May?", "Japan")
+    await plan(chat, f"A holiday in {country}", country)
+    await chat.say("Porto")
+    assert await agreed_month(chat) is None
+
+
+async def test_another_country_as_the_answer_takes_no_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say("Spain")
+    await chat.say("Seville")
+    assert await agreed_month(chat) is None
+
+
+async def test_a_pick_outside_the_country_asked_about_takes_no_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say("Lagos")
+    reply = await chat.say("Lagos, Nigeria")
+    if reply.place is None:
+        reply = await chat.say("yes")
+    assert (reply.place, reply.trip["month_key"]) == ("Lagos", None)
+
+
+async def test_a_trip_with_a_place_takes_no_month_from_an_older_question(chat: Chat) -> None:
+    await plan(chat, "Lisbon please", "Lisbon")
+    await chat.say("yes")
+    await ask_about(chat, "What's Japan like in May?", "Japan")
+    await plan(chat, "A trip to Spain", "Spain")
+    changed = await chat.say("Seville")
+    assert changed.offer.question == "Change this trip from Lisbon to Seville?"
+    swapped = await chat.say("yes")
+    assert (swapped.place, swapped.trip["month_key"]) == ("Seville", None)
+
+
+async def test_after_not_yet_a_new_request_takes_no_month(chat: Chat) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say("Porto")
+    await chat.say("Not yet")
+    await plan(chat, "A trip to Porto", "Porto")
+    assert await agreed_month(chat) is None
+
+
+@pytest.mark.parametrize("answer", ["Porto, Portugal", "Porto in Portugal", "porto."])
+async def test_a_town_written_with_its_country_keeps_the_month(chat: Chat, answer: str) -> None:
+    await ask_about(chat, "What's Portugal like in May?", "Portugal")
+    await chat.say(answer)
+    assert await agreed_month(chat) == "2027-05"

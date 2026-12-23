@@ -27,7 +27,7 @@ from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.place_offer import PlaceOffer
 from app.tools.airports import Choose, Found, find_departure
 from app.tools.folding import fold
-from app.tools.place_match import list_label
+from app.tools.place_match import PlaceAsk, countries_of, list_label
 from app.trips.store import StoredMessage, StoredTrip
 from app.trips.stored_widgets import read_stored_widget
 
@@ -107,6 +107,17 @@ _POLITE = re.compile(
     r"|okay|ok|sure|and|but|also|we are|we're)(?![\w'])"
 )
 _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
+# What Layover says when it needs a town. `_asked_about` reads them back from a stored reply.
+WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
+UNKNOWN_TEXT = "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+MORE_PLACES_TEXT = "Name one place at a time, or say “{out}”."
+TOO_MANY_TEXT = (
+    "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
+)
+_WHICH_TOWN, _UNKNOWN, _MORE_PLACES, _TOO_MANY = (
+    re.compile(re.escape(text.split("{out}")[0]).replace(r"\{name\}", "(.+?)"))
+    for text in (WHICH_TOWN_TEXT, UNKNOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT)
+)
 _PUNCTUATION = re.compile(r"(?<!\d)[,.]|[,.](?!\d)|[!;:\u2013\u2014]")
 _WORD = re.compile(r"[\w'\u2019]+")
 
@@ -197,6 +208,7 @@ class PlaceState:
     # The traveller's message that the open offer, "which place?" or "which town?" answered,
     # and the same message when it was about planning (only then is a departure read from it).
     asked_about: str | None = None
+    asked_within: frozenset[str] | None = None  # the countries a town was asked for in
     planned_in: str | None = None
 
     @classmethod
@@ -209,8 +221,8 @@ class PlaceState:
     ) -> PlaceState:
         offer = pending_offer(messages)
         choices = pending_places(messages)
-        asked_about, planning = (
-            _asked_about(messages) if offer or choices or asked_town else (None, False)
+        asked_about, planning, within = (
+            _asked_about(messages) if offer or choices or asked_town else (None, False, None)
         )
         return cls(
             current=current,
@@ -220,19 +232,33 @@ class PlaceState:
             asked_town=asked_town,
             offered=offered_places(messages),
             asked_about=asked_about,
+            asked_within=within,
             planned_in=asked_about if planning else None,
         )
 
 
-def _asked_about(messages: Sequence[StoredMessage]) -> tuple[str | None, bool]:
-    """The traveller's message the latest reply answered, and whether it was about planning.
-    Only two messages lead back to the one before them: a pick from "which place?", and an
-    unclear yes that was shown the same offer again. A reply to a question holds a `not_known`
-    card; a reply to a planning message never does."""
+def town_asks(text: str) -> list[PlaceAsk]:
+    """A reply to "which town?" as a name, with its country when written "Name, Country" or
+    "Name in Country"."""
+    parts = re.split(r",| in ", text.strip().rstrip(".!?"), maxsplit=1)
+    if any(len(part) > 100 for part in parts):
+        return []
+    return [PlaceAsk(name=parts[0], country=parts[1] if len(parts) > 1 else None)]
+
+
+def _asked_about(
+    messages: Sequence[StoredMessage],
+) -> tuple[str | None, bool, frozenset[str] | None]:
+    """The traveller's message that led to the latest reply, whether it was about planning, and
+    the countries it was narrowed to. Only an answer leads back to the message before it: a pick
+    from "which place?", a town after "which town?", or an unclear yes that was shown the same
+    offer again. A reply to a question holds a `not_known` card; a reply to a planning message
+    never does."""
     replies = [i for i, m in enumerate(messages) if m.role == "layover"]
     if not replies:
-        return None, False
+        return None, False, None
     at = len(replies) - 1
+    within: frozenset[str] | None = None
     while True:
         end = replies[at]
         text = next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
@@ -250,10 +276,44 @@ def _asked_about(messages: Sequence[StoredMessage]) -> tuple[str | None, bool]:
             and read_answer(text, earlier) is None
         )
         if not (picked or unclear):
-            break
+            town, countries = _town_reply(text, before[-1].text, messages[end].text)
+            if not town:
+                break
+            if countries is not None:
+                within = countries if within is None else within & countries
         at -= 1
     planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
-    return text, planning
+    return text, planning, within
+
+
+def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:
+    """Whether `text` answers the town that `question` asked for, and is not a new message; and
+    the countries the question was about. A message with a month or date of its own never leads
+    back: that one wins."""
+    which, many = _WHICH_TOWN.search(question), _TOO_MANY.search(question)
+    if not (which or many or _UNKNOWN.search(question) or _MORE_PLACES.search(question)):
+        return False, None
+    # The day given only decides which year a month means, not whether there is one.
+    if travel_time(text, date(2000, 1, 1)) is not None:
+        return False, None
+    asks = town_asks(text)
+    if not asks:
+        return False, None
+    name = asks[0].name
+    asked = frozenset[str]()
+    if which:
+        for one in re.split(r", | or ", which[1]):
+            asked |= countries_of(PlaceAsk(name=one))
+    found = countries_of(asks[0])
+    if many and fold(name) != fold(many[1]):
+        return False, None
+    if found:
+        return (not which or bool(found & asked)), (asked if which else None)
+    # A name the list doesn't have, asked for again: a bare name such as "Sorrento", not a
+    # sentence.
+    words = name.split()
+    bare = 0 < len(words) <= 3 and not any(w[0].islower() for w in words) and "?" not in text
+    return bare and bool(_UNKNOWN.search(reply)), (asked if which else None)
 
 
 def which_place(places: Sequence[TripPlace], sets_place: bool) -> Choices:
