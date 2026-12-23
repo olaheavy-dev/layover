@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 
-import { ISLAND_ZOOM, TOWN_ZOOM } from "./camera";
+import { ISLAND_ZOOM, PHONE_ISLAND_ZOOM, TOWN_ZOOM } from "./camera";
 import { MAP_LOAD_TIMEOUT_MS, WELCOME_BOUNDS } from "./mapConfig";
 import { TripMap } from "./TripMap";
 
@@ -673,6 +673,17 @@ describe("TripMap and the trip's place", () => {
       expect(map.flights.at(-1)).toMatchObject({ center: [-16.61, 28.27], zoom: ISLAND_ZOOM }),
     );
     expect(ISLAND_ZOOM).toBeLessThan(TOWN_ZOOM);
+  });
+
+  it("shows more around an island on a phone, so the whole of a large one fits", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 639px)" }));
+    render(<TripMap trip={empty} padding={{}} place={tenerife} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    expect(map.flights.at(-1)).toMatchObject({ zoom: PHONE_ISLAND_ZOOM });
+    expect(PHONE_ISLAND_ZOOM).toBeLessThan(ISLAND_ZOOM);
+    vi.unstubAllGlobals();
   });
 
   it("keeps the view for a place with no position", async () => {

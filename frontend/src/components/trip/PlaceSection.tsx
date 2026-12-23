@@ -1,8 +1,8 @@
-import { placesOf, PlaceList } from "@/components/widgets/MapWidget";
-import { SourceLabel } from "@/components/widgets/SourceLabel";
+import { placesOf } from "@/components/widgets/MapWidget";
 import { ROW_KINDS, Widget, type Variant } from "@/components/widgets/Widget";
 
 import { ExploreBridge } from "./ExploreBridge";
+import { MapPlaces } from "./MapPlaces";
 import { PlaceHero } from "./PlaceHero";
 import type { placeParts } from "./sections";
 
@@ -60,22 +60,10 @@ export function PlaceSection({
           )}
         </div>
       ) : null}
-      {parts.map && places.length > 0
-        ? wrap(
-            parts.map,
-            "card",
-            <div className="flex flex-col gap-2">
-              <h3 className="font-display text-lg font-semibold">Places on the map</h3>
-              <PlaceList places={places} />
-              <div className="text-text-secondary flex flex-col gap-1 text-xs">
-                {parts.map.sources.map((label, index) => (
-                  <SourceLabel key={index} label={label} />
-                ))}
-              </div>
-            </div>,
-          )
+      {parts.map && (places.length > 0 || parts.map.state === "loading")
+        ? wrap(parts.map, "card", <MapPlaces widget={parts.map} />)
         : parts.map
-          ? // Loading, error or not known: the card says so, as it always did.
+          ? // Error or not known: the card says so, as it always did.
             wrap(parts.map, "card", <Widget widget={parts.map} />)
           : null}
       {flights}

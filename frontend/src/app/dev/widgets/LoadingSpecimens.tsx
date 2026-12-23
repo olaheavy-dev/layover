@@ -1,4 +1,5 @@
 import { TraceRow } from "@/components/chat/TraceRow";
+import { MapPlaces } from "@/components/trip/MapPlaces";
 import { ComparisonTable } from "@/components/widgets/ComparisonTable";
 import { Widget } from "@/components/widgets/Widget";
 import type { SampleWidget } from "@/lib/samples";
@@ -66,6 +67,23 @@ function RowPair({ kind, name, samples }: { kind: string; name: string; samples:
   );
 }
 
+// The trip panel's list of the map's places, for a trip with a place and no hotel or stops yet.
+function MapPlacesPair({ samples }: { samples: SampleWidget[] }) {
+  const map = samples.find((s) => s.kind === "map" && s.state === "filled")?.widget;
+  if (map?.kind !== "map") return null;
+  const filled = { ...map, hotel: null, stops: [] };
+  return (
+    <>
+      <div data-specimen="map-places-loading">
+        <MapPlaces widget={{ ...filled, state: "loading" }} />
+      </div>
+      <div data-specimen="map-places-filled">
+        <MapPlaces widget={filled} />
+      </div>
+    </>
+  );
+}
+
 // Each specimen is a loading placeholder and the filled content that replaces it, side by side, so
 // a browser test can measure that the height does not change (#324, e2e/loading.spec.ts). The
 // figures are the sample's, never real fares.
@@ -105,6 +123,9 @@ export function LoadingSpecimens({
           <CardPair kind={kind} samples={samples} />
         </Specimen>
       ))}
+      <Specimen name="map places" title="map places (trip panel) · loading, then filled">
+        <MapPlacesPair samples={samples} />
+      </Specimen>
       <Specimen
         name="compared-place card"
         title="compared-place cards · all loading, then all filled"

@@ -69,6 +69,14 @@ for (const width of WIDTHS) {
     });
   }
 
+  // The trip panel's list of the map's places (#369).
+  test(`map places keep their height from loading to filled (${width})`, async ({ page }) => {
+    await open(page);
+    const before = await heights(page, "map-places-loading", "> div");
+    const after = await heights(page, "map-places-filled", "> div");
+    expect(Math.abs(before[0]! - after[0]!)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+  });
+
   test(`compared-place card keeps its height from loading to filled (${width})`, async ({
     page,
   }) => {
