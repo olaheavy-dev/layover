@@ -2,9 +2,8 @@
  * The facts route (`POST /v1/trips/{id}/facts`): the website asks for the cards of the trip's
  * place and reads them as server-sent events, each as it arrives.
  *
- * The widgets and the place are the generated contract's types. The four events around them are
- * not in `schema.d.ts`, because no OpenAPI route names them (the route streams), so their envelope
- * is written here and pinned to `schemas/facts/` by facts.test.ts.
+ * The events, the widgets and the place are the generated contract's types. What arrives is still
+ * checked before it is used: anything that is not one of the four events is left out.
  */
 import type { components } from "@/lib/api/schema";
 import type { ChatWidget } from "@/lib/chat/client";
@@ -22,8 +21,8 @@ export const FACT_KINDS = [
   "public_holidays",
   "money",
   "advice_card",
-] as const;
-export type FactKind = (typeof FACT_KINDS)[number];
+] as const satisfies readonly components["schemas"]["FactAbsent"]["kind"][];
+export type FactKind = components["schemas"]["FactAbsent"]["kind"];
 
 // The facts that need the traveller's month (spec 6b.5; `DATED_KINDS`, contract/facts.py).
 export const DATED_KINDS: ReadonlySet<FactKind> = new Set([
@@ -36,12 +35,9 @@ export const DATED_KINDS: ReadonlySet<FactKind> = new Set([
 
 export type FactWidget = Extract<ChatWidget, { kind: FactKind }>;
 
+type Schemas = components["schemas"];
 export type FactEvent =
-  // The travel month the run is for, so a run for another month is told apart (#431).
-  | { type: "start"; place_id: string; month_key: string | null; kinds: FactKind[] }
-  | { type: "fact"; place_id: string; widget: ChatWidget }
-  | { type: "absent"; place_id: string; kind: FactKind }
-  | { type: "done"; place_id: string };
+  Schemas["FactsStart"] | Schemas["FactReady"] | Schemas["FactAbsent"] | Schemas["FactsDone"];
 
 export function isFactKind(value: unknown): value is FactKind {
   return (FACT_KINDS as readonly unknown[]).includes(value);

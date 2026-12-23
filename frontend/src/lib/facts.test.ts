@@ -84,12 +84,12 @@ describe("the facts contract (schemas/facts)", () => {
       "fact",
       "start",
     ]);
-    // `month_key` is the agreed shape of #431, which adds it to the contract. Once that is merged,
-    // add it to this list.
-    const required = (events.$defs.FactsStart.required as string[]).filter(
-      (f) => f !== "month_key",
-    );
-    expect(required.sort()).toEqual(["kinds", "place_id", "type"]);
+    expect(events.$defs.FactsStart.required.sort()).toEqual([
+      "kinds",
+      "month_key",
+      "place_id",
+      "type",
+    ]);
     expect(events.$defs.FactReady.required.sort()).toEqual(["place_id", "type", "widget"]);
     expect(events.$defs.FactAbsent.required.sort()).toEqual(["kind", "place_id", "type"]);
     expect(events.$defs.FactsDone.required.sort()).toEqual(["place_id", "type"]);
