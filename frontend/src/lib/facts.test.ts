@@ -75,6 +75,20 @@ describe("streamFacts", () => {
   });
 });
 
+describe("streamFacts, a kind the website does not know", () => {
+  it("drops that kind from a start and keeps the rest", async () => {
+    const start = {
+      type: "start",
+      place_id: "Q597",
+      month_key: "2027-06",
+      kinds: ["map", "new_kind", "money"],
+    };
+    expect(await read(streamFacts(TRIP, undefined, answer([frame(start)])))).toEqual([
+      { ...start, kinds: ["map", "money"] },
+    ]);
+  });
+});
+
 describe("the facts contract (schemas/facts)", () => {
   it("has the website's event types and required fields", () => {
     const events = schema("fact-event.schema.json");

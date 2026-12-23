@@ -257,6 +257,8 @@ export function useTripFacts(
         try {
           let finished = false;
           let stale = false;
+          // No card is taken before a start says which place and month the run is for.
+          let started = false;
           for await (const event of streamFacts(tripId, job.kind, send)) {
             if (signal.aborted) return;
             // A run for another place or month than the page's: none of its cards are shown.
@@ -267,7 +269,8 @@ export function useTripFacts(
               stale = true;
               break;
             }
-            if (event.place_id !== placeId) continue;
+            started ||= event.type === "start";
+            if (!started || event.place_id !== placeId) continue;
             const waiting = queued();
             change((current) => applied(current, event, job.kind === undefined, waiting));
             finished ||= event.type === "done";

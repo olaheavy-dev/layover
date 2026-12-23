@@ -67,10 +67,10 @@ function factEvent(value: unknown): FactEvent | null {
   if (typeof event.place_id !== "string" || event.place_id === "") return null;
   switch (event.type) {
     case "start":
+      // A kind the website does not know is left out on its own: the month still has to be read.
       return (typeof event.month_key === "string" || event.month_key === null) &&
-        Array.isArray(event.kinds) &&
-        event.kinds.every(isFactKind)
-        ? (event as FactEvent)
+        Array.isArray(event.kinds)
+        ? ({ ...event, kinds: event.kinds.filter(isFactKind) } as FactEvent)
         : null;
     case "fact": {
       const widget = event.widget as { kind?: unknown } | null | undefined;

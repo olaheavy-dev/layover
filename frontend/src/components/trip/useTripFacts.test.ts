@@ -366,3 +366,33 @@ describe("useTripFacts, what counts as new after a place change", () => {
     expect(view.result.current.newCount).toBe(1);
   });
 });
+
+describe("useTripFacts, a start it can't use", () => {
+  it("still tells a run for another month by a start naming an unknown kind", async () => {
+    const view = await hook();
+    server.state.trip = { place: LISBON, month_key: "2027-06", facts: [] };
+    await say(
+      0,
+      startOf(LISBON, "2027-06", "daylight", "new_kind" as string),
+      fact(card("daylight", LISBON, { day: "2027-06-15" })),
+    ).catch(() => {});
+    await settle();
+    expect(view.result.current.widgets).toEqual([]);
+    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+  });
+
+  it("takes no card before a valid start", async () => {
+    const view = await hook();
+    await say(
+      0,
+      { type: "start", place_id: LISBON.id, kinds: ["daylight"] },
+      fact(card("daylight")),
+      { type: "absent", place_id: LISBON.id, kind: "money" },
+      done(),
+    );
+    server.streams[0]!.close();
+    await settle();
+    expect(view.result.current.widgets).toEqual([]);
+    expect(view.result.current.dropped).toBe(true);
+  });
+});
