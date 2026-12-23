@@ -32,7 +32,6 @@ from app.chat.offer import (
     month_text,
     named_place,
     offer_for,
-    offered_places,
     pending_offer,
     pending_places,
     pick_place,
@@ -206,7 +205,9 @@ def names_another_departure(
     return False
 
 
-def _read_by_code(text: str, before: Sequence[StoredMessage], today: date) -> bool:
+def _read_by_code(
+    text: str, before: Sequence[StoredMessage], offered: Sequence[TripPlace], today: date
+) -> bool:
     """Whether a message was an answer about the place that no brief agent read."""
     offer = pending_offer(before)
     if offer is not None:
@@ -216,7 +217,7 @@ def _read_by_code(text: str, before: Sequence[StoredMessage], today: date) -> bo
     choices = pending_places(before)
     if choices is not None and pick_place(text, choices) is not None:
         return True
-    if named_place(text, offered_places(before)) is not None:
+    if named_place(text, offered) is not None:
         return True
     return (
         bool(before)
@@ -234,7 +235,9 @@ def _airports_on(message: StoredMessage) -> tuple[Departure, ...]:
     return ()
 
 
-def open_airport_question(messages: Sequence[StoredMessage], today: date) -> tuple[Departure, ...]:
+def open_airport_question(
+    messages: Sequence[StoredMessage], offered: Sequence[TripPlace], today: date
+) -> tuple[Departure, ...]:
     """The newest "which airport?" card nothing has answered or replaced, for a brief with no
     departure. A question about the place in between doesn't close it."""
     for at in range(len(messages) - 1, -1, -1):
@@ -250,7 +253,7 @@ def open_airport_question(messages: Sequence[StoredMessage], today: date) -> tup
             if any(problem in message.text for problem in _DEPARTURE_PROBLEMS):
                 return ()
             continue
-        if _read_by_code(message.text, messages[:end], today):
+        if _read_by_code(message.text, messages[:end], offered, today):
             continue
         reply = next((m for m in messages[end + 1 :] if m.role == "layover"), None)
         side = reply is not None and any(
@@ -456,7 +459,13 @@ def _departure(brief: BriefState, places: PlaceState, said: str | None = None) -
     if brief.origin is not None or brief.pending_choices:
         return Extracted()
     planned = _departure_said(places.planned_in)
-    return planned if planned.origin is not None else reopened(brief, places, said)
+    if not isinstance(planned.origin, Choose):
+        return reopened(brief, places, said)
+    # An unclear yes since then may name another: then it is asked again from nothing.
+    newer = (d.text for d in places.doubts if d.kind == "other")
+    if any(names_another_departure(text, planned.origin.options) for text in newer):
+        return Extracted()
+    return planned
 
 
 def _against(said: Doubted, held: TravelTime, today: date) -> bool:

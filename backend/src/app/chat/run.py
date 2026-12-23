@@ -248,7 +248,9 @@ async def run_chat(
             asked_town=bool(stored and stored.open_question == "place"),
         )
         if brief.origin is None:
-            places = replace(places, airports=open_airport_question(messages, today))
+            places = replace(
+                places, airports=open_airport_question(messages, places.offered, today)
+            )
         turn = Turn(
             text,
             history_of(messages),

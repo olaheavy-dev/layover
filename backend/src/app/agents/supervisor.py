@@ -279,9 +279,7 @@ class Supervisor:
         answer = self._place_answer(turn)
         if answer is not None:
             return Routed(turn, "place", answer=answer)
-        # An airport question hidden behind a question about the place is still answered.
-        asked = turn.brief.pending_choices or turn.places.airports
-        picked = match_choice(turn.text, asked)
+        picked = match_choice(turn.text, turn.brief.pending_choices)
         if picked is not None:
             return Routed(turn, "brief", intent="plan_trip", picked=picked)
         if turn.brief.brief_state == "waiting" and is_confirmation(turn.text):

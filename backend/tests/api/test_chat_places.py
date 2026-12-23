@@ -1205,12 +1205,64 @@ async def test_a_picked_airport_does_not_come_back(chat: Chat) -> None:
     assert reply.trip["brief"]["origin"] == "London Heathrow (LHR)"
 
 
-async def test_an_airport_typed_while_the_place_is_asked_answers_the_airport(chat: Chat) -> None:
-    """The brief takes it, with no model call; the place offer lapses."""
+# An airport question that isn't in Layover's latest reply can be shown again, never answered.
+
+
+async def hidden_behind(chat: Chat, what: str) -> None:
+    """London's airports asked, then another question in the latest reply."""
     await from_london(chat)
-    await plan(chat, "A trip to Lisbon", "Lisbon")
-    reply = await chat.say("Heathrow")
-    assert chat.calls == []
-    assert reply.trip["brief"]["origin"] == "London Heathrow (LHR)"
-    assert reply.place is None
-    assert "place_offer" not in reply.kinds
+    if what == "an offer":
+        await plan(chat, "A trip to Lisbon", "Lisbon")
+    elif what == "which one":
+        await plan(chat, "Lisbon or Porto", "Lisbon", "Porto")
+    elif what == "a town question":
+        await plan(chat, "A trip to Portugal", "Portugal")
+    else:
+        app_reply = Classified(
+            IntentResult(intent=None, confident=False, clarifying_question="Which one?"), ()
+        )
+
+        async def classify(text: str, history: Sequence[TurnSummary]) -> Classified:
+            return app_reply
+
+        async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
+            raise AssertionError("a clarifying question reads no brief")
+
+        chat.app.state.team = Team(classify, extract)
+        chat.count += 1
+        url = f"/v1/trips/{chat.trip_id}/chat"
+        await chat.client.post(url, json=body("Hmm", f"m-{chat.count}"))
+
+
+@pytest.mark.parametrize("text", ["either", "any"])
+@pytest.mark.parametrize(
+    "latest", ["an offer", "which one", "a town question", "a clarifying question"]
+)
+async def test_a_hidden_airport_question_is_never_answered(
+    chat: Chat, latest: str, text: str
+) -> None:
+    await hidden_behind(chat, latest)
+    reply = await chat.say(text, "plan_trip", extracted=Extracted())
+    assert chat.calls[0] == "classify"
+    assert (reply.trip["brief"] or {}).get("origin") is None
+
+
+@pytest.mark.parametrize("airport", ["Heathrow", "Stansted"])
+@pytest.mark.parametrize("latest", ["an offer", "a town question"])
+async def test_an_airport_typed_at_a_place_question_goes_the_normal_route(
+    chat: Chat, latest: str, airport: str
+) -> None:
+    await hidden_behind(chat, latest)
+    reply = await chat.say(
+        airport, "plan_trip", extracted=Extracted(origin=find_departure(airport))
+    )
+    assert chat.calls == ["classify", f"extract: {airport}"]
+    assert airport in reply.trip["brief"]["origin"]
+
+
+async def test_a_departure_said_in_a_newer_yes_drops_the_planned_one(chat: Chat) -> None:
+    await plan(chat, "Lisbon from London", "Lisbon")
+    await chat.say("yes, from Glasgow?")
+    reply = await chat.say("yes")
+    assert reply.place == "Lisbon"
+    assert airports(reply) == []
