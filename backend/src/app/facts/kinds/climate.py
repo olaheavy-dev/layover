@@ -32,7 +32,9 @@ SOURCE = FactSource(
     needs_month=True,
     max_age=None,
     not_known_max_age=climate.GAP_KEPT,
-    timeout_s=20.0,  # many requests for one place (design, section 5)
+    # Many requests for one place, and the wait behind the sea's and another trip's
+    # (`app.sources.open_meteo`): two places at once take 45 s at 3 s an answer.
+    timeout_s=50.0,
     params=month_params,
     fetch=_fetch,
     unavailable=_unavailable,

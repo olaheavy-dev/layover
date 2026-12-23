@@ -27,15 +27,17 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.contract.place import TripPlace
 from app.contract.widgets.climate_chart import ClimateChart
 from app.explore.cache import NoSeaHere, SourceCache
 from app.explore.models import SourceCacheRow, SourceCall
 from app.facts import FactContext
 from app.facts.kinds import climate as climate_kind
 from app.facts.kinds import sea as sea_kind
+from app.facts.service import gather
 from app.sources import climate, open_meteo, sea
 from app.sources.errors import SourceFailed
-from tests.facts.places import LISBON, NOWHERE, month
+from tests.facts.places import LISBON, NOWHERE, ROME, month
 from tests.recorded_check import RECORDED_DIR, load_recording
 from tests.sources.open_meteo_fake import OpenMeteo
 
@@ -579,3 +581,149 @@ def test_no_sea_is_an_answer_that_can_be_stored() -> None:
     Source: the step 3 wave 1 plan, task 5.
     """
     assert sea.SeaAnswer(state="empty", sources=[], found=NoSeaHere()).model_dump(mode="json")
+
+
+class Uncached:
+    """A cache that keeps nothing and allows every call, so the queue alone decides the time."""
+
+    async def through(self, *args: Any, **kwargs: Any) -> Any:
+        return await args[3]()
+
+
+Arrived = tuple[float, str]  # seconds after the start, and the card's state
+
+
+async def cards_on_a_fake_clock(
+    monkeypatch: pytest.MonkeyPatch, *places: TripPlace
+) -> tuple[list[dict[str, Arrived]], int]:
+    """Gather the weather and sea cards for every place at once, each request taking 3 seconds
+    of a clock the test moves on a second at a time, so no real time passes. The weather source
+    is listed first, so its requests are queued first. December 2027 asked on 5 Jan 2027: 31
+    weather requests and 5 sea (Decembers 2022 to 2026) for each place."""
+    loop = asyncio.get_running_loop()
+    now = 1_000.0
+    monkeypatch.setattr(loop, "time", lambda: now)
+    provider = OpenMeteo(delay=3)
+    found: list[dict[str, Arrived]] = [{} for _ in places]
+
+    async with provider.client() as client:
+
+        async def trip(index: int, place: TripPlace) -> None:
+            ctx = FactContext(place, month(2027, 12), client, Uncached(), date(2027, 1, 5))  # type: ignore[arg-type]
+            async for kind, card in gather(ctx, [climate_kind.SOURCE, sea_kind.SOURCE]):
+                assert card is not None
+                found[index][kind] = (now - 1_000.0, card.state)
+
+        trips = [asyncio.create_task(trip(i, place)) for i, place in enumerate(places)]
+        while not all(task.done() for task in trips):
+            for _ in range(200):  # let everything due at this second happen
+                await asyncio.sleep(0)
+            now += 1
+        await asyncio.gather(*trips)
+    return found, provider.most_at_once
+
+
+async def test_the_sea_goes_ahead_of_the_weathers_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Working: 5 weather requests are sent at 0 s. The 5 freed at 3 s go to the sea, which is
+    done at 6 s, inside its 15. The other 26 weather requests take 6 rounds from 6 s: done at
+    24 s, inside 50.
+    Source: the sources' own limits (`app.facts.kinds`) and 5 requests at once (design, 5).
+    """
+    found, most_at_once = await cards_on_a_fake_clock(monkeypatch, LISBON)
+
+    assert found == [{"sea_conditions": (6, "filled"), "climate_chart": (24, "filled")}]
+    assert most_at_once == 5
+
+
+async def test_two_trips_at_once_fit_their_time_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Working: 5 weather requests of the first trip are sent at 0 s, its sea at 3 s (done at
+    6 s) and the second's at 6 s (done at 9 s). 26 + 31 = 57 weather requests are left, 12
+    rounds from 9 s: the first trip's 26 end in the 6th, at 27 s, the last in the 12th, at 45 s.
+    Source: the sources' own limits (`app.facts.kinds`) and 5 requests at once (design, 5).
+    """
+    found, most_at_once = await cards_on_a_fake_clock(monkeypatch, LISBON, ROME)
+
+    assert found == [
+        {"sea_conditions": (6, "filled"), "climate_chart": (27, "filled")},
+        {"sea_conditions": (9, "filled"), "climate_chart": (45, "filled")},
+    ]
+    assert most_at_once == 5
+
+
+async def test_a_card_cancelled_while_queued_keeps_its_calls_counted(
+    db_session: AsyncSession, cache: SourceCache
+) -> None:
+    """Working: 5 requests are held, so May's weather card waits and is cancelled with none of
+    its 30 requests sent. Its 210 calls stay counted, as all of a card's calls are counted before
+    any is sent. The 5 places are free again afterwards.
+    Source: `app.explore.cache`'s docstring, read 23 Dec 2026.
+    """
+    release = asyncio.Event()
+    sent: list[httpx.Request] = []
+    arrived = asyncio.Semaphore(0)  # one for each request that reaches the provider
+
+    async def five_arrive() -> None:
+        for _ in range(5):
+            await arrived.acquire()
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        arrived.release()
+        await release.wait()
+        return httpx.Response(200, json={"daily": {"time": []}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+
+        def request() -> asyncio.Task[Any]:
+            return asyncio.create_task(
+                open_meteo.series(
+                    open_meteo.ARCHIVE_URL, {}, block="daily", variables=(), client=client
+                )
+            )
+
+        held = [request() for _ in range(5)]
+        await five_arrive()
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(0.2):
+                await climate.climate_card(LISBON, 5, client=client, cache=cache)
+        assert len(sent) == 5
+        release.set()
+        await asyncio.gather(*held)
+
+        release.clear()
+        again = [request() for _ in range(5)]
+        async with asyncio.timeout(1):
+            await five_arrive()
+        release.set()
+        await asyncio.gather(*again)
+
+    costs = (await db_session.scalars(select(SourceCall.cost))).all()
+    assert list(costs) == [210]
+
+
+async def test_a_place_given_to_a_wait_just_cancelled_is_passed_on() -> None:
+    """Working: one place, held. A wait is queued, the place is freed to it, and it is cancelled
+    before it runs. The next request still gets the place.
+    Source: `app.sources.open_meteo.Queue`'s docstring.
+    """
+    queue = open_meteo.Queue(1)
+    release = asyncio.Event()
+
+    async def hold() -> None:
+        async with queue.place(first=False):
+            await release.wait()
+
+    holder = asyncio.create_task(hold())
+    await asyncio.sleep(0)
+    waiter = asyncio.create_task(hold())
+    await asyncio.sleep(0)
+    release.set()
+    await asyncio.sleep(0)  # the holder leaves; the waiter has its place but has not run
+    waiter.cancel()
+    await asyncio.gather(holder, waiter, return_exceptions=True)
+    assert waiter.cancelled()
+
+    async with asyncio.timeout(1), queue.place(first=False):
+        pass

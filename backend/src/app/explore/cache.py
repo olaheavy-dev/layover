@@ -13,7 +13,8 @@ caller shows the section as Unavailable, never as an empty list.
 
 Open-Meteo (#432) shares the cache with its own rules: a `ttl` of its own (see `KeptFor`)
 and `limits`, a count of calls over the last minute, hour and day (`source_calls`). All of one
-card's calls are counted before any is sent, so a card is fetched whole or not at all.
+card's calls are counted before any is sent, so a card is fetched whole or not at all; calls of a
+card that then fails or runs out of time are not given back.
 """
 
 from __future__ import annotations

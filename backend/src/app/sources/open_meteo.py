@@ -7,6 +7,12 @@ for more than 2 weeks at one place (or more than 10 variables) counts as several
 to whole calls and stops at 90% of each limit, counting both APIs together, as Open-Meteo does
 not say they are counted apart. At 9,000 a day a month cannot reach 300,000.
 
+At most 5 requests are in the air at once, and the sea's go ahead of the weather's in the queue
+(`Queue`): a place's weather is about 30 requests and its sea about 5, and the sea card has the
+shorter time limit. At 3 seconds an answer, one place's sea is done in 6 seconds and its weather
+in 24; two places at once, in 9 and 45. A card's time limit includes its wait, so those are the
+weather card's 50 seconds, which stays inside the 60 the website's proxy gives the request.
+
 A request carries a position, dates and the names of variables, nothing else. No failure message
 holds the address, which has the position in it (the app also logs `httpx` at WARNING only).
 """
@@ -14,8 +20,11 @@ holds the address, which has the position in it (the app also logs `httpx` at WA
 from __future__ import annotations
 
 import asyncio
+import heapq
+import itertools
 import json
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
+from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -40,8 +49,46 @@ DAYS_PER_CALL = 14
 
 Window = tuple[date, date]  # first and last day, both asked for
 
-# One queue for each client, so for the app's one client: at most five requests in the air.
-_SLOTS: WeakKeyDictionary[httpx.AsyncClient, asyncio.Semaphore] = WeakKeyDictionary()
+
+class Queue:
+    """`size` places for requests in the air. A free place goes to the longest waiting of the
+    `first` requests, then to the longest waiting of the rest. A cancelled wait takes no place:
+    one already given to it is passed on."""
+
+    def __init__(self, size: int) -> None:
+        self._free = size
+        self._order = itertools.count()
+        self._waiting: list[tuple[bool, int, asyncio.Future[None]]] = []  # a heap
+
+    @asynccontextmanager
+    async def place(self, *, first: bool) -> AsyncIterator[None]:
+        if self._free:
+            self._free -= 1
+        else:
+            turn: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+            heapq.heappush(self._waiting, (not first, next(self._order), turn))
+            try:
+                await turn
+            except asyncio.CancelledError:
+                if not turn.cancelled():
+                    self._give_back()
+                raise
+        try:
+            yield
+        finally:
+            self._give_back()
+
+    def _give_back(self) -> None:
+        while self._waiting:
+            *_, turn = heapq.heappop(self._waiting)
+            if not turn.done():  # a done one was cancelled while it waited
+                turn.set_result(None)
+                return
+        self._free += 1
+
+
+# One queue for each client, so for the app's one client.
+_QUEUES: WeakKeyDictionary[httpx.AsyncClient, Queue] = WeakKeyDictionary()
 
 
 def request_cost(days: int) -> int:
@@ -81,12 +128,13 @@ async def series(
     block: str,
     variables: Sequence[str],
     client: httpx.AsyncClient,
+    first: bool = False,
 ) -> tuple[dict[str, list[Any]], dict[str, Any]]:
     """`block`'s `time` and `variables` lists from one request, and the whole answer, decimals as
-    `Decimal`."""
-    slots = _SLOTS.setdefault(client, asyncio.Semaphore(MAX_AT_ONCE))
+    `Decimal`. `first`: ahead of the queue's other requests."""
+    queue = _QUEUES.setdefault(client, Queue(MAX_AT_ONCE))
     try:
-        async with slots:
+        async with queue.place(first=first):
             response = await client.get(url, params=params, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError as error:
         raise SourceFailed(f"open-meteo {type(error).__name__}") from None
