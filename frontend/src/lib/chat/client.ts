@@ -127,6 +127,10 @@ export type ChatState = {
   tripId: string | null;
   // Set while a run is going: whether RUN_STARTED, RUN_FINISHED or RUN_ERROR has arrived.
   run: { started: boolean; finished: boolean; errored: boolean; replyId: string } | null;
+  // For the trip panel, from the live stream only, never the saved history: how many replies the
+  // server has said it saved, and the newest brief card a reply has brought.
+  savedReplies: number;
+  liveBrief: Extract<ChatWidget, { kind: "brief_summary" }> | null;
 };
 
 export type ChatAction =
@@ -135,7 +139,16 @@ export type ChatAction =
   | { type: "ended"; error: boolean; status?: number; stopped?: boolean };
 
 export function initialChat(messages: ChatMessage[], tripId: string | null = null): ChatState {
-  return { messages, status: "idle", failure: null, tripId, run: null, tripUpdate: null };
+  return {
+    messages,
+    status: "idle",
+    failure: null,
+    tripId,
+    run: null,
+    tripUpdate: null,
+    savedReplies: 0,
+    liveBrief: null,
+  };
 }
 
 // The reply being written: the last message when it is this run's, otherwise a new one.
@@ -192,7 +205,8 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
         return state;
       }
       const widget = content as ChatWidget;
-      return withReply(state, (parts) =>
+      const next = widget.kind === "brief_summary" ? { ...state, liveBrief: widget } : state;
+      return withReply(next, (parts) =>
         parts.some((part) => part.id === id)
           ? parts.map((part) => (part.id === id ? { type: "widget", id, widget } : part))
           : [...parts, { type: "widget", id, widget }],
@@ -218,6 +232,7 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
         const last = next.messages.length - 1;
         return {
           ...next,
+          savedReplies: state.savedReplies + 1,
           messages: next.messages.map((m, i) =>
             i === last && m.role === "layover" ? { ...m, seq } : m,
           ),
@@ -371,6 +386,8 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
     failure: state.failure,
     tripId: state.tripId,
     tripUpdate: state.tripUpdate,
+    savedReplies: state.savedReplies,
+    liveBrief: state.liveBrief,
     send,
     retry,
     stop,

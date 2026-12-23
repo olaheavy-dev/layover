@@ -35,6 +35,7 @@ import { NewTripLink, TripHeader } from "./TripHeader";
 import { TripPanel } from "./TripPanel";
 import { PinnedCards, pinnedCardId } from "./PinnedCards";
 import { PeekBar, type SheetHeight } from "./TripSheet";
+import { useSavedTrip } from "./useSavedTrip";
 import { useTripFacts, type TripNow } from "./useTripFacts";
 import { factCardId, WorkingPlace } from "./WorkingPlace";
 
@@ -86,8 +87,8 @@ export function Workspace({
   sample: boolean;
   mapTrip: MapTrip;
   // The panel's content, made on the server (the sample trip). A working trip gives `initialBrief`
-  // instead: its panel is the Brief, which follows the chat, so a brief confirmed there is
-  // confirmed here too.
+  // instead, the saved trip's brief: its panel reads it again after every saved reply, so a brief
+  // confirmed in the chat is confirmed here too.
   canvas?: React.ReactNode;
   initialBrief?: BriefWidget | null;
   // The side answers already added to a working trip (read again after a reload).
@@ -124,53 +125,29 @@ export function Workspace({
     [initialName],
   );
   const working = !sample && chat?.tripId !== undefined && chat.tripId !== null;
-  // Counts each brief taken on, so a slow read never puts an older one over a newer one.
-  const briefSeq = useRef(0);
-  const onBriefChange = useCallback((next: BriefWidget) => {
-    briefSeq.current += 1;
-    setBrief(next);
-  }, []);
-  // A change the chat says may come with no brief card (a new month, a "yes" that brings one): the
-  // panel reads the saved brief from the trip. A failed read keeps the brief it shows.
-  const tripId = chat?.tripId;
-  const onChatTripUpdate = useCallback(
-    (update: TripUpdate) => {
-      onTripUpdate(update);
-      if (!tripId) return;
-      const seq = ++briefSeq.current;
-      void (async () => {
-        try {
-          const response = await fetch(`/api/v1/trips/${encodeURIComponent(tripId)}`);
-          if (!response.ok) return;
-          const trip = (await response.json()) as TripNow;
-          if (briefSeq.current === seq) setBrief(trip.brief ?? null);
-        } catch {
-          // The next trip_update, or a reload, reads it again.
-        }
-      })();
+  // The saved trip is the panel's source for the brief: as read with the page, then after every
+  // saved reply. A card a reply brings shows at once, until that read has answered.
+  const tripId = chat?.tripId ?? "";
+  const { afterReply, readTrip, settled } = useSavedTrip(tripId, (trip) =>
+    setBrief(trip.brief ?? null),
+  );
+  const onBriefChange = useCallback(
+    (next: BriefWidget) => {
+      if (!settled()) setBrief(next);
     },
-    [onTripUpdate, tripId],
+    [settled],
   );
   const tripPlace = current.place;
   const name = current.name;
   const placeName = tripPlace?.name ?? samplePlace;
-  // The trip turned out to have moved on: a change the chat did not say, or another tab's.
+  // The trip turned out to have moved on: a change the chat did not say, or another tab's. The
+  // read that found it has already given the brief.
   const onStale = useCallback(
-    (trip: TripNow) => {
-      // The brief too: the month's note quotes its words.
-      briefSeq.current += 1;
-      setBrief(trip.brief ?? null);
-      onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key });
-    },
+    (trip: TripNow) =>
+      onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key }),
     [onTripUpdate],
   );
-  const facts = useTripFacts(
-    chat?.tripId ?? "",
-    tripPlace,
-    initialFacts,
-    current.monthKey,
-    onStale,
-  );
+  const facts = useTripFacts(tripId, tripPlace, initialFacts, current.monthKey, onStale, readTrip);
   const workingMap = useMemo(() => mapOfPlace(tripPlace), [tripPlace]);
   const mapTrip = tripPlace ? workingMap : givenMapTrip;
   // "8 ready" counts the facts the panel shows; the map is not a fact.
@@ -308,7 +285,8 @@ export function Workspace({
           <ChatColumn
             place={placeName}
             onBriefChange={onBriefChange}
-            onTripUpdate={onChatTripUpdate}
+            onTripUpdate={onTripUpdate}
+            onReplySaved={afterReply}
             chat={
               chat
                 ? {
@@ -404,7 +382,7 @@ export function Workspace({
   );
 }
 
-// A working trip's panel: the newest brief the chat shows, then the trip's place with its facts
+// A working trip's panel: the trip's brief, then the trip's place with its facts
 // and the cards added from the chat, or the empty panel before any of them. Before there is a place,
 // an added card has a section of its own. The brief's buttons are off here (`locked`): they belong
 // to the chat, which is where the traveller answers, and a button that did nothing would only look

@@ -169,7 +169,8 @@ function applied(state: State, event: FactEvent, full: boolean, queued: FactKind
   }
 }
 
-type Job = { kind?: FactKind; reread: boolean };
+// `changed` marks the read that follows a new place or month.
+type Job = { kind?: FactKind; reread: boolean; changed?: boolean };
 
 /**
  * The fact cards of the trip's place. It shows the saved ones at once and asks the facts route for
@@ -184,6 +185,8 @@ export function useTripFacts(
   // Called when the trip turns out to have another place or month than the page: the change was
   // missed, or made in another tab. The page takes them on, and what is due loads.
   onStale?: (trip: TripNow) => void,
+  // How the trip is read, when the page shares its reads (`useSavedTrip`).
+  readTrip?: (afterChange: boolean) => Promise<WorkingTrip>,
 ): {
   widgets: components["schemas"]["SampleWidget"]["widget"][];
   loading: ReadonlySet<FactKind>;
@@ -219,8 +222,10 @@ export function useTripFacts(
   const moved = useRef(false);
   const retryRef = useRef<(kind?: FactKind) => void>(() => {});
   const staleRef = useRef(onStale);
+  const readRef = useRef(readTrip);
   useEffect(() => {
     staleRef.current = onStale;
+    readRef.current = readTrip;
   });
 
   useEffect(() => {
@@ -230,7 +235,7 @@ export function useTripFacts(
     const { signal } = controller;
     const send: typeof fetch = (input, init) => fetch(input, { ...init, signal });
     // The saved facts came with the page; after a change they are read from the trip again.
-    const jobs: Job[] = [{ reread: moved.current }];
+    const jobs: Job[] = [{ reread: moved.current, changed: true }];
     let busy = false;
 
     const change = (next: (current: State) => State) =>
@@ -243,13 +248,17 @@ export function useTripFacts(
       change((current) => ({ ...current, loading: NONE, dropped: true }));
     };
 
+    async function ownRead(): Promise<WorkingTrip> {
+      const response = await send(`/api/v1/trips/${encodeURIComponent(tripId)}`);
+      if (!response.ok) throw new FactsError(response.status);
+      return (await response.json()) as WorkingTrip;
+    }
+
     // Takes the saved facts from the trip. When the trip has another place or month than the page,
     // the page is told, and nothing more is asked for this one.
     async function reread(job: Job): Promise<"same" | "stop"> {
       try {
-        const response = await send(`/api/v1/trips/${encodeURIComponent(tripId)}`);
-        if (!response.ok) throw new FactsError(response.status);
-        const trip = (await response.json()) as WorkingTrip;
+        const trip = await (readRef.current?.(job.changed === true) ?? ownRead());
         if (signal.aborted) return "stop";
         if ((trip.place?.id ?? null) !== placeId || (trip.month_key ?? null) !== monthKey) {
           jobs.length = 0;
