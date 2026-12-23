@@ -35,7 +35,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 191 | #366 | Explore's place index adds about 109 MB at start-up, beside the chat's own index | Build 3 | `noticed` while building P6a |
 | 192 | #367 | Explore needs the database: with none, the routes fail instead of showing Unavailable | Build 3 | `noticed` while building P6a |
 | 190 | #365 | Small tap targets inside the trip panel's widgets: source links, Stay, brief chips (left by G2b; G2c made the source links inside rows 44 px, so what is left is the Stay control, the brief chips and the source links inside cards) | Build 3 | `noticed` in the G2a visual review (#93) |
-| 193 | #369 | A working trip's panel fills from the chat (place facts; stay and days follow in step 5) | Build 3 | PR 4 of step 3's wave 1; `noticed` while building G2b (#166) |
+| 193 | #369 | A working trip's panel fills from the chat (place facts; stay and days follow in step 5) | Build 3 | PR 4 of step 3's wave 1; `noticed` while building G2b (#166). The website is built; its browser tests and screenshots wait for #430 |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 3 | `noticed` in the G2d visual re-check (#241) |
 | 200 | #385 | Final screen-reader check before going public (VoiceOver) | Build 7 | the owner, 15 Dec 2026: "Push the checks to final checks for the site not now" |
 | 197 | #381 | Production can start with message redaction turned off, which /privacy relies on | Build 3 | `noticed` in #297 |
