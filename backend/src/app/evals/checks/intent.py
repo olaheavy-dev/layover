@@ -1,6 +1,10 @@
 """INTENT-01 to INTENT-06, INTENT-09 and INTENT-10: what the traveller gets for each message."""
 
+from typing import get_args
+
 from app.agents import brief as brief_agent
+from app.agents.place_steps import WHICH_PLACE_TEXT
+from app.agents.research import ADVICE_TEXT, FIXED_TEXT, NOT_KNOWN_TEXT
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -9,6 +13,7 @@ from app.agents.supervisor import (
     WEB_TEXT,
     WHICH_COUNTRY_TEXT,
 )
+from app.contract.facts import FactKind
 from app.contract.intent import Intent
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
@@ -51,6 +56,10 @@ _FIXED_WORDING = (
     WEB_TEXT,
     *_CAN_T_HELP_WORDING,
     *(text for text, _, _ in NOT_YET.values()),
+    ADVICE_TEXT,
+    FIXED_TEXT,
+    NOT_KNOWN_TEXT,
+    WHICH_PLACE_TEXT,
 )
 
 
@@ -80,7 +89,28 @@ def intent_01(run: RunRecord) -> CheckResult:
         if widgets(run, WebResults) or any(t.startswith(_CAN_T_HELP_WORDING) for t in texts):
             return ok()
         return fail("no web results or can't-help reply")
+    if expect == "destination_facts":
+        return _answer_outcome(run)
     return _not_yet_outcome(run, expect)
+
+
+def _answer_outcome(run: RunRecord) -> CheckResult:
+    """A question about a place got the research agent's answer: a fact's card, "Not known",
+    "which place?" or the question itself, and no other intent's outcome."""
+    not_yet = {missing for _, missing, _ in NOT_YET.values()}
+    other = widgets(run, WebResults) or _got_brief_reply_but_no_choices(run)
+    if other or any(w.missing in not_yet for w in widgets(run, NotKnown)):
+        return fail("not an answer about a place: got another intent's outcome")
+    asked = any(o.place for w in widgets(run, Choices) for o in w.options or [])
+    said = any(WHICH_PLACE_TEXT in text for text in reply_texts(run))
+    card = any(w.kind in (*get_args(FactKind), "not_known") for w in all_widgets(run))
+    return ok() if card or asked or said else fail("no answer about the place")
+
+
+def _got_brief_reply_but_no_choices(run: RunRecord) -> bool:
+    if widgets(run, BriefSummary):
+        return True
+    return any(wording in text for text in reply_texts(run) for wording in _BRIEF_WORDING)
 
 
 def _not_yet_outcome(run: RunRecord, intent: Intent) -> CheckResult:

@@ -1,0 +1,8 @@
+{
+  "description": "Two places are called Barcelona: the pick is the yes.",
+  "messages": [
+    "A holiday in Barcelona in May",
+    "Barcelona, Spain"
+  ],
+  "expect_place": "Barcelona"
+}

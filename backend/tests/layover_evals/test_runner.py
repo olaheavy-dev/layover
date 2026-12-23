@@ -38,11 +38,11 @@ TRAVELLERS = REPO_ROOT / "evals" / "travellers"
 
 def test_parses_all_cases() -> None:
     cases = parse_cases(CASES_MD)
-    assert len(cases) == 58
+    assert len(cases) == 63
     assert all(re.fullmatch(r"[A-Z]+-\d{2,}", c.case_id) for c in cases)
     judged = sorted(c.case_id for c in cases if c.scored_by == "judge")
     assert judged == ["COMPARE-06", "ITIN-02", "ITIN-05"]
-    assert sum(c.scored_by == "code" for c in cases) == 55
+    assert sum(c.scored_by == "code" for c in cases) == 60
 
 
 def test_reads_the_same_ids_as_the_id_checker(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -90,7 +90,8 @@ def test_widget_schema_check_runs() -> None:
         result = run_case(_by_id()[f"WIDGET-{n:02d}"], steps)
         assert result.outcome is Outcome.SCHEMA_PASS, (n, result.detail)
         if _by_id()[f"WIDGET-{n:02d}"].status == "built":
-            assert result.line() == "SCHEMA PASS; full case built (run with --step 2)"
+            step = 2 if n in (1, 15, 16) else 3
+            assert result.line() == f"SCHEMA PASS; full case built (run with --step {step})"
         else:
             assert result.line() == f"SCHEMA PASS (full case needs step {steps[f'WIDGET-{n:02d}']})"
 
@@ -139,11 +140,12 @@ def test_unbuilt_cases_not_run() -> None:
 
 def test_every_case_has_a_result_and_a_step() -> None:
     results = run_cases(parse_cases(CASES_MD), build_step_map(DIRECTION_MD))
-    assert len(results) == 58
+    assert len(results) == 63
     assert not [r for r in results if r.outcome is Outcome.FAIL]
-    assert not [r for r in results if r.outcome is Outcome.PASS]  # no case is fully checked yet
+    # Only WIDGET-22 is fully checked without a model (checks/code_only.py).
+    assert [r.case.case_id for r in results if r.outcome is Outcome.PASS] == ["WIDGET-22"]
     schema_passed = [r.case.case_id for r in results if r.outcome is Outcome.SCHEMA_PASS]
-    assert schema_passed == [f"WIDGET-{n:02d}" for n in range(1, 23)]
+    assert schema_passed == [f"WIDGET-{n:02d}" for n in range(1, 22)]
 
 
 def test_traveller_files_parse() -> None:

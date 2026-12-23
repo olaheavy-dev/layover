@@ -1,6 +1,6 @@
-"""The step 2 evaluation run: size, estimate, a measured trial, the full set, and the report.
+"""The step 2 and 3 runs on the real models: size, estimate, a trial, the full set, the report.
 
-`python -m app.evals.runner --step 2` calls `main` here. The flow, in order:
+`python -m app.evals.runner --step N` calls `main` here. The flow, in order:
 
 1. Build the trip set: every built case's scripts x 3 runs x 2 models x 2 designs.
 2. Print its size and an estimate before any call. Before the trial the estimate uses the gateway's
@@ -27,7 +27,7 @@ import threading
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -105,6 +105,7 @@ class Plan:
     runs: int
     models: tuple[str, ...]
     designs: tuple[str, ...]
+    step: int = 2
 
     @property
     def trips(self) -> int:
@@ -446,7 +447,7 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
     if status == "not run" and not outcome.results and outcome.trips_run > 0:
         status = "not run (only the trial ran: the cost shown is the trial's)"
     lines = [
-        "# Evaluation report: build step 2",
+        f"# Evaluation report: build step {outcome.plan.step}",
         "",
         f"Status: {status}",
         f"Date: {date}",
@@ -548,7 +549,7 @@ def render_report(outcome: Step2Outcome, *, date: str, commit: str, command: str
     return "\n".join(lines) + "\n"
 
 
-def load_plan(travellers: Path, case_ids: Sequence[str]) -> Plan:
+def load_plan(travellers: Path, case_ids: Sequence[str], *, step: int = 2) -> Plan:
     """The scripts of each case: every file whose name starts with the case ID in lower case."""
     from app.evals.travellers import load_traveller
 
@@ -557,7 +558,7 @@ def load_plan(travellers: Path, case_ids: Sequence[str]) -> Plan:
         files = sorted(travellers.glob(f"{case_id.lower()}-*.json"))
         if files:
             scripts[case_id] = [(f.name, load_traveller(f)) for f in files]
-    return build_plan(scripts)
+    return replace(build_plan(scripts), step=step)
 
 
 def print_dry_run(

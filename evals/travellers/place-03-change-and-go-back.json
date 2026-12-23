@@ -1,0 +1,12 @@
+{
+  "description": "A place is agreed, changed for another, and changed back.",
+  "messages": [
+    "A holiday in Lisbon in May",
+    "Yes, use Lisbon",
+    "Plan it around Porto instead",
+    "Yes, change to Porto",
+    "Go back to Lisbon",
+    "Yes, change to Lisbon"
+  ],
+  "expect_place": "Lisbon"
+}
