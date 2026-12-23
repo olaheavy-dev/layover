@@ -11,9 +11,6 @@ import { WidgetFrame } from "./WidgetFrame";
 const AVERAGE_LINE = "Worked out by Frankfurter, not an official rate";
 
 // The approved edge-states board's line (docs/design/boards/screens/edge-gbp.html).
-// Frankfurter's other rates are a blend, which must not read as an official one (spec 6b).
-const AVERAGE_LINE = "Average of several providers, not an official rate";
-
 const POUNDS_LINE = "This place uses pounds sterling, so there is no exchange rate to show.";
 
 type MoneyWidget = components["schemas"]["Money"];
