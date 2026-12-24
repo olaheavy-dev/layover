@@ -31,7 +31,9 @@ export type ChatMessage =
   | { id: string; role: "traveller"; text: string; unsent?: boolean }
   // `seq` is the reply's position in the saved trip (what a pin points at): set on a saved reply,
   // and on a live one from the stream's `reply_saved` event. Unset means no "Add to trip".
-  | { id: string; role: "layover"; parts: ChatPart[]; seq?: number };
+  // `checks` are the steps the run said it took to answer (one for each fact looked up). They are
+  // of the live stream only: a reloaded reply has none.
+  | { id: string; role: "layover"; parts: ChatPart[]; seq?: number; checks?: string[] };
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
@@ -95,27 +97,29 @@ export class LayoverAgent extends HttpAgent {
 type TripPlace = components["schemas"]["TripPlace"];
 
 // The CUSTOM event "trip_update" (`TripUpdateValue`, contract/chat.py): the trip's full current
-// state after a change. A null `monthKey` means the month was cleared. The type is not in
+// state after a change. A null `monthKey` means there is no travel month: `passedKey` says when
+// that is because the trip's month is over. The type is not in
 // schema.d.ts, because no OpenAPI route names the chat's events.
 export type TripUpdate = {
   place: TripPlace | null;
   name: string | null;
   monthKey: string | null;
+  passedKey: string | null;
 };
 
 const textOrNull = (value: unknown) => value === null || typeof value === "string";
 
-// The update, or null when it is not as the contract sends it: all three fields, every time.
+// The update, or null when it is not as the contract sends it: every field, every time.
 function tripUpdateOf(value: unknown): TripUpdate | null {
   if (typeof value !== "object" || value === null) return null;
-  const { place, name, monthKey } = value as Record<string, unknown>;
-  if (!textOrNull(name) || !textOrNull(monthKey)) return null;
+  const { place, name, monthKey, passedKey } = value as Record<string, unknown>;
+  if (![name, monthKey, passedKey].every(textOrNull)) return null;
   if (place !== null) {
     const p = place as Record<string, unknown> | undefined;
     const texts = [p?.id, p?.name, p?.country, p?.kind];
     if (!texts.every((text) => typeof text === "string")) return null;
   }
-  return { place, name, monthKey } as TripUpdate;
+  return { place, name, monthKey, passedKey } as TripUpdate;
 }
 
 export type ChatState = {
@@ -178,6 +182,19 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
       return { ...state, run: { ...state.run, finished: true } };
     case "RUN_ERROR":
       return { ...state, run: { ...state.run, errored: true } };
+    case "SUBAGENT_STARTED": {
+      const line = e.description;
+      if (e.name !== "place_fact" || typeof line !== "string") return state;
+      const next = withReply(state, (parts) => parts);
+      return {
+        ...next,
+        messages: next.messages.map((m, i) =>
+          i === next.messages.length - 1 && m.role === "layover"
+            ? { ...m, checks: [...(m.checks ?? []), line] }
+            : m,
+        ),
+      };
+    }
     case "TEXT_MESSAGE_START": {
       const id = String(e.messageId);
       return withReply(state, (parts) =>

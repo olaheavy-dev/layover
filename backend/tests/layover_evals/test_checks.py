@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 import pytest
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT, QUESTIONS, SUMMARY_TEXT
+from app.agents.place_steps import WHICH_PLACE_TEXT
+from app.agents.research import nothing_found
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -39,7 +41,8 @@ from app.contract.widgets.choices import ChoiceOption, Choices
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
 from app.evals.cases import CASES_MD, parse_cases
-from app.evals.checks import CHECKS, CheckResult, RunRecord
+from app.evals.checks import STEP_2_CHECKS as CHECKS
+from app.evals.checks import CheckResult, RunRecord
 from app.tools.airports import find_departure
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
 from app.trips.store import StoredTrip
@@ -188,6 +191,12 @@ def _not_yet(intent: Intent) -> list[ChatEvent]:
     return turn(text, not_known_widget(missing=missing, reason=reason))
 
 
+def _no_answer() -> list[ChatEvent]:
+    """The research agent's "Not known" when no source gives an answer."""
+    reply = nothing_found()
+    return turn(reply.text, *reply.widgets)
+
+
 def _intent_record(
     expect: Intent | None, events: list[ChatEvent], created: bool = True
 ) -> RunRecord:
@@ -207,7 +216,8 @@ def _passing() -> list[tuple[str, RunRecord]]:
         ("INTENT-01", _intent_record("not_travel", turn(DECLINE_TEXT, created=False))),
         ("INTENT-01", _intent_record("unsupported_travel", turn(WEB_TEXT, web_widget()))),
         ("INTENT-01", _intent_record("unsupported_travel", turn(CANT_HELP_TEXT))),
-        ("INTENT-01", _intent_record("destination_facts", _not_yet("destination_facts"))),
+        ("INTENT-01", _intent_record("destination_facts", _no_answer())),
+        ("INTENT-01", _intent_record("destination_facts", turn(WHICH_PLACE_TEXT))),
         ("INTENT-01", _intent_record("itinerary", _not_yet("itinerary"))),
         ("INTENT-01", _intent_record("fares_and_transport", _not_yet("fares_and_transport"))),
         ("INTENT-02", record(turn(DECLINE_TEXT, created=False))),
@@ -325,16 +335,16 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
         (
             "INTENT-01",
             _intent_record("destination_facts", turn(CANT_HELP_TEXT)),
-            "not the not-yet answer",
+            "no answer about the place",
         ),
         (
             "INTENT-01",
             _intent_record("destination_facts", _not_yet("itinerary")),
-            "not the not-yet answer",
+            "not an answer about a place",
         ),
         (
             "INTENT-01",
-            _intent_record("fares_and_transport", _not_yet("destination_facts")),
+            _intent_record("fares_and_transport", _no_answer()),
             "not the not-yet answer",
         ),
         (
@@ -565,8 +575,7 @@ def test_checks_has_exactly_the_step_2_cases() -> None:
 def test_every_check_has_a_case_row_marked_built() -> None:
     status = {c.case_id: c.status for c in parse_cases(CASES_MD)}
     assert {case_id: status[case_id] for case_id in CHECKS} == dict.fromkeys(CHECKS, "built")
-    # The two cases that need step 3 stay planned.
-    assert status["INTENT-07"] == "planned"
+    # The advice case needs the advice work of step 3's second wave.
     assert status["INTENT-08"] == "planned"
 
 

@@ -7,15 +7,18 @@ selects it and production refuses that setting (app/settings.py).
 
 Its tools:
 
-- through Layover's MCP server: `find_departure`, and `web_search` (place, topic and country from
-  Layover's lists; the server builds the query, so the agent can't send free text);
-- as functions: `update_brief`, a thin wrapper over the brief's `next_step`, and `parse_budget`.
+- through Layover's MCP server: `find_departure`, `web_search` (place, topic and country from
+  Layover's lists; the server builds the query, so the agent can't send free text) and
+  `place_fact`, the research agent's tool;
+- as functions: `update_brief`, a thin wrapper over the brief's `next_step`, `parse_budget`, and
+  `ask_about`, which has Layover's code choose the place that `place_fact` answers about.
 
 It gives the same events as the team's graph (`app.llm.maf.graph.GraphEvent`), so `run_chat` saves
 the same trip and sends the same `ChatEvent`s. The agent's answer only names an outcome; the
 replies are the same fixed wording and widgets the team uses, built by the same code from what the
-tools returned (the brief step, the search result). The one exception is `clarify`, which shows the
-model's own question, as the team's classifier does.
+tools returned (the brief step, the search result). The exceptions are `clarify`, which shows the
+model's own question, as the team's classifier does. A `facts` reply is written by the same code
+as the research agent's. The baseline offers no place for the trip.
 """
 
 from __future__ import annotations
@@ -32,6 +35,8 @@ from app.agents import brief as brief_agent
 from app.agents.brief import BriefExtraction
 from app.agents.classifier import conversation
 from app.agents.models import ANONYMOUS, AgentModels
+from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place, which_reply
+from app.agents.research import ResearchReply, advice_reply, asks_advice, compose
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -44,6 +49,7 @@ from app.agents.supervisor import (
     SearchFn,
     Turn,
     WebSearchFailed,
+    checked_lines,
     not_known,
 )
 from app.brief.state import (
@@ -54,8 +60,13 @@ from app.brief.state import (
     match_choice,
     next_step,
 )
+from app.brief.travel_time import travel_time
+from app.chat.offer import month_text
+from app.contract.facts import FactKind
 from app.contract.intent import Intent
+from app.contract.place import TripPlace
 from app.contract.widgets.web_results import WebResults
+from app.facts.asking import PlaceBinding, bind_place
 from app.llm.core.errors import SchemaMismatch
 from app.llm.maf.graph import GraphEvent
 from app.llm.maf.mcp import mcp_tools
@@ -63,13 +74,14 @@ from app.llm.maf.prompts import load_prompt
 from app.mcp.server import build_server
 from app.tools.airports import Found
 from app.tools.query_check import SearchRefused, bind_trip
-from app.tools.search_query import NotSearchable, SearchQuery
+from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery
 
 FEATURE = "baseline"
-Outcome = Literal["brief", "web_search", "decline", "not_yet", "clarify"]
+Outcome = Literal["brief", "web_search", "facts", "decline", "not_yet", "clarify"]
 ROUTE_OF: dict[Outcome, Route] = {
     "brief": "brief",
     "web_search": "search",
+    "facts": "research",
     "decline": "decline",
     "not_yet": "not_yet",
     "clarify": "clarify",
@@ -77,14 +89,26 @@ ROUTE_OF: dict[Outcome, Route] = {
 
 
 class BaselineAnswer(BaseModel):
-    """What the agent decided. Only the outcome, the intent for `not_yet` and the question for
-    `clarify` are read: the reply's words come from Layover's fixed wording."""
+    """What the agent decided. Only the outcome, the intent for `not_yet`, the question for
+    `clarify` and, for `facts`, which facts answer are read: every other word is Layover's own."""
 
     model_config = ConfigDict(extra="forbid")
 
     outcome: Outcome
     intent: Intent | None
     question: str | None
+    show: list[FactKind]  # "facts" only
+    about: Literal["facts", "entry_or_safety", "other"] | None
+
+
+class PlaceChosen(BaseModel):
+    """What `ask_about` tells the agent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["chosen", "unclear"]
+    name: str | None
+    country: str | None
 
 
 class BaselineError(Exception):
@@ -124,6 +148,19 @@ class _Run:
         self.web: WebResults | SearchRefused | None = None
         self.not_searchable: NotSearchable | None = None
         self._routed = False
+        # What `place_fact` answers about. Bound before the MCP client connects and filled in by
+        # `ask_about`; with no name given it stays the trip's place.
+        current = turn.places.current
+        start = turn.places.answered or current
+        held = current is not None and start is not None and current.id == start.id
+        self.facts = PlaceBinding(
+            place=start,
+            when=travel_time(turn.brief.when, turn.today),
+            today=turn.today,
+            saved=turn.saved if held else (),
+            question=turn.text,
+        )
+        self.unclear: Reply | None = None  # why `ask_about` could choose no place
 
     async def route(self, route: Route) -> None:
         if self._routed:
@@ -131,6 +168,23 @@ class _Run:
         self._routed = True
         if self.turn.routed is not None:
             await self.turn.routed(route)
+
+    def choose(self, name: str, country: str | None) -> PlaceChosen:
+        # A new place starts again: the reply never mixes two places' facts.
+        self.facts.cards.clear()
+        self.facts.asked.clear()
+        self.facts.missing.clear()
+        self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
+        self.facts.month_passed = False
+        target = asked_place([PlaceAsk(name=name, country=country)], self.turn.places)
+        if not isinstance(target, TripPlace):
+            self.unclear, self.facts.place = target, None
+            return PlaceChosen(status="unclear", name=None, country=None)
+        current = self.turn.places.current
+        held = current is not None and current.id == target.id
+        self.unclear, self.facts.place = None, target
+        self.facts.saved = self.turn.saved if held else ()
+        return PlaceChosen(status="chosen", name=target.name, country=target.country)
 
     def observe(self, refused: NotSearchable) -> None:
         self.not_searchable = refused
@@ -183,6 +237,30 @@ def update_brief_tool(run: _Run) -> Callable[[BriefExtraction], Awaitable[BriefS
     return update_brief
 
 
+def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChosen]]:
+    async def ask_about(place: str, country: str | None) -> PlaceChosen:
+        """Choose the place a question is about, before `place_fact`: the place as the traveller
+        wrote it, and its country only when they or a recent turn say it."""
+        await run.route("research")
+        return run.choose(place, country)
+
+    return ask_about
+
+
+def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
+    """The research agent's replies, from the same tested code."""
+    if asks_advice(run.turn.text):
+        return advice_reply()
+    if run.unclear is not None:
+        return run.unclear if run.unclear.text else replace(run.unclear, text=NO_SUCH_PLACE_TEXT)
+    place = run.facts.place
+    if place is None:
+        return which_reply(WHICH_PLACE_TEXT)
+    said = ResearchReply(show=answer.show, about=answer.about or "facts")
+    reply = compose(said, run.facts, place)
+    return replace(reply, checked=checked_lines(run.facts.asked, place))
+
+
 def _route_of(answer: BaselineAnswer) -> Route:
     if answer.outcome == "not_yet" and answer.intent not in NOT_YET:
         return "clarify"  # nothing says which "not yet" it is, so it asks
@@ -198,6 +276,9 @@ def _message(turn: Turn) -> str:
     if turn.brief.pending_choices:
         labels = ", ".join(o.label for o in turn.brief.pending_choices)
         lines.append(f"Airports offered for the traveller to pick from: {labels}")
+    place, when = turn.places.current, travel_time(turn.brief.when, turn.today)
+    lines.append(f"Trip's place: {f'{place.name}, {place.country}' if place else '(none)'}")
+    lines.append(f"Trip's travel month: {month_text(when) if when else 'not set'}")
     lines.append(conversation(turn.text, turn.history))
     return "\n".join(lines)
 
@@ -244,10 +325,18 @@ class Baseline:
         if self.search is not None:
             allowed.append("web_search")
         try:
-            with bind_trip(run.turn.trip_id) if run.turn.trip_id else nullcontext():
-                async with mcp_tools(server, allowed=allowed) as tools:
+            with (
+                bind_trip(run.turn.trip_id) if run.turn.trip_id else nullcontext(),
+                bind_place(run.facts),
+            ):
+                # `place_fact` is on the app's server, which holds the fact sources; the search
+                # may be on a server built for this run.
+                async with (
+                    mcp_tools(server, allowed=allowed) as tools,
+                    mcp_tools(self.server, allowed=["place_fact"]) as facts,
+                ):
                     agent = gateway.agent(
-                        [tools, update_brief_tool(run), parse_budget],
+                        [tools, facts, update_brief_tool(run), ask_about_tool(run), parse_budget],
                         instructions=prompt.text,
                         name="baseline",
                     )
@@ -256,7 +345,7 @@ class Baseline:
                             _message(run.turn), options={"response_format": BaselineAnswer}
                         )
             value = response.value
-        except SchemaMismatch:
+        except* SchemaMismatch:  # the MCP client's task group wraps what is raised inside it
             raise BaselineError("SchemaMismatch") from None
         if not isinstance(value, BaselineAnswer):
             raise BaselineError("no structured answer")
@@ -288,6 +377,8 @@ class Baseline:
             if result.state == "error":
                 raise WebSearchFailed
             return Reply(CANT_HELP_TEXT)
+        if outcome == "facts":
+            return _facts_reply(run, answer)
         if outcome == "decline":
             return Reply(DECLINE_TEXT)
         if outcome == "not_yet" and answer.intent in NOT_YET:

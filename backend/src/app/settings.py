@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     # must be priced in app/llm/prices.py under "anthropic:<id>".
     classifier_model: str = "claude-haiku-5-5"
     brief_model: str = "claude-haiku-5-5"
+    research_model: str = "claude-haiku-5-5"
     # The evaluations run every case on this model too, for the side-by-side report (owner, 29 Nov
     # 2026). Never used by the website.
     comparison_model: str = "claude-sonnet-5-5"

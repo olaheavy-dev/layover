@@ -7,7 +7,7 @@ import { ChatActions } from "@/components/chat/actions";
 import { PinsProvider, usePins } from "@/components/chat/pins";
 import { Canvas } from "@/components/layout/Canvas";
 import { ChatColumn, type BriefWidget } from "@/components/layout/ChatColumn";
-import { PhoneTabs, type PhoneView } from "@/components/layout/PhoneTabs";
+import { PhoneTabs, useUnseen, type PhoneView } from "@/components/layout/PhoneTabs";
 import type { SectionId } from "@/components/layout/SectionIndex";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { TripStrip } from "@/components/layout/TripStrip";
@@ -82,6 +82,7 @@ export function Workspace({
   initialPlace = null,
   initialFacts = NO_FACTS,
   initialMonthKey = null,
+  initialPassedKey = null,
   initialView,
   chat,
 }: {
@@ -102,6 +103,7 @@ export function Workspace({
   initialPlace?: TripPlace | null;
   initialFacts?: ChatWidget[];
   initialMonthKey?: string | null;
+  initialPassedKey?: string | null;
   // A trip link opens on the Trip tab when there is a trip to show (the board's first screen).
   initialView: PhoneView;
   chat?: Pick<ChatConnection, "tripId" | "initialMessages" | "fetch">;
@@ -117,6 +119,7 @@ export function Workspace({
     place: initialPlace,
     name: initialName,
     monthKey: initialMonthKey,
+    passedKey: initialPassedKey,
   });
   // The place, name and month the page shows, for comparing before the next render.
   const shown = useRef(current);
@@ -124,7 +127,7 @@ export function Workspace({
   const takeOn = useCallback((next: typeof current) => {
     const last = shown.current;
     const moved = last.place?.id !== next.place?.id || last.monthKey !== next.monthKey;
-    if (!moved && last.name === next.name) return false;
+    if (!moved && last.name === next.name && last.passedKey === next.passedKey) return false;
     shown.current = next;
     setCurrent(next);
     document.title = `${next.name} · Layover`;
@@ -142,14 +145,16 @@ export function Workspace({
     setSavedPins(pinnedCardsOf(trip));
     takeFacts.current(trip, number);
     const name = trip.name ?? trip.place?.name ?? tripNameOf(trip);
-    return takeOn({ place: trip.place, name, monthKey: trip.month_key });
+    const { place, month_key: monthKey, passed_key: passedKey } = trip;
+    return takeOn({ place, name, monthKey, passedKey });
   };
   const { afterReply, readTrip, settled, updated, count } = useSavedTrip(tripId, takeTrip);
   const onTripUpdate = useCallback(
     (update: TripUpdate) => {
       updated();
       const name = update.name ?? update.place?.name ?? initialName;
-      takeOn({ place: update.place, name, monthKey: update.monthKey });
+      const { place, monthKey, passedKey } = update;
+      takeOn({ place, name, monthKey, passedKey });
     },
     [initialName, takeOn, updated],
   );
@@ -262,6 +267,18 @@ export function Workspace({
     card?.focus({ preventScroll: true });
   }, [viewing]);
 
+  // The Trip tab and "View trip" open at the place when it has cards not yet seen; with none, the
+  // panel stays where the traveller left it.
+  const unseen = useUnseen(view, working ? facts.newCount : undefined, tripPlace?.id);
+  const [goTo, setGoTo] = useState<{ id: SectionId; n: number }>();
+  const changeView = (next: PhoneView) => {
+    if (next === "trip" && unseen > 0 && tripPlace) {
+      setSheetHeight((height) => (height === "peek" ? "half" : height));
+      setGoTo((last) => ({ id: "place", n: (last?.n ?? 0) + 1 }));
+    }
+    setView(next);
+  };
+
   const page = (
     <div className="bg-bg-primary text-text-primary trip:grid trip:grid-cols-[var(--width-chat-column)_minmax(0,1fr)] trip:grid-rows-[auto_minmax(0,1fr)] flex h-dvh flex-col overflow-hidden">
       {/* The header carries the sample label below 1280 px, outside the tab panels, so it shows on
@@ -279,7 +296,7 @@ export function Workspace({
       </div>
       <PhoneTabs
         view={view}
-        onViewChange={setView}
+        onViewChange={changeView}
         readyCount={working ? undefined : readyCount}
         newCount={working ? facts.newCount : undefined}
         placeId={tripPlace?.id}
@@ -320,7 +337,7 @@ export function Workspace({
               <TripStrip
                 name={name}
                 factsReady={readyCount > 0 ? readyCount : undefined}
-                onViewTrip={() => setView("trip")}
+                onViewTrip={() => changeView("trip")}
               />
             }
           />
@@ -364,6 +381,8 @@ export function Workspace({
                     place={tripPlace}
                     facts={facts}
                     monthKey={current.monthKey}
+                    goTo={goTo}
+                    passedKey={current.passedKey}
                   />
                 )}
               </TripPanel>
@@ -414,17 +433,22 @@ function BriefPanel({
   place,
   facts,
   monthKey,
+  goTo,
+  passedKey,
 }: {
   brief: BriefWidget | null;
   place: TripPlace | null;
   facts: ReturnType<typeof useTripFacts>;
   monthKey: string | null;
+  goTo?: { id: SectionId; n: number };
+  passedKey: string | null;
 }) {
   const cards = usePins()?.cards ?? [];
   const pinned = pinnedFor(cards, place?.id);
   if (!brief && !place && pinned.length === 0) return <Canvas />;
   return (
     <Canvas
+      goTo={goTo}
       place={place?.name}
       sections={[
         ...(brief ? (["brief"] as const) : []),
@@ -450,6 +474,7 @@ function BriefPanel({
           dropped={facts.dropped}
           retry={facts.retry}
           monthKey={monthKey}
+          passedKey={passedKey}
           when={brief?.when ?? null}
           pinned={cards}
         />

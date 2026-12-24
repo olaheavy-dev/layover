@@ -58,6 +58,7 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
       initialPlace={trip.place}
       initialFacts={factsOf(trip)}
       initialMonthKey={trip.month_key}
+      initialPassedKey={trip.passed_key}
       chat={{ tripId: trip.id, initialMessages: toChatMessages(trip.messages) }}
     />
   );

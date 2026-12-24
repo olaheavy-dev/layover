@@ -39,7 +39,8 @@ export function ComparisonStrip({ trip }: { trip: Trip | null }) {
                     <span>Stay</span> <NotKnownValue />
                   </p>
                 )}
-                <div className="flex flex-col text-[0.6875rem] leading-snug sm:text-xs [&>span]:flex-wrap [&>span]:text-[0.6875rem] sm:[&>span]:text-xs">
+                {/* The name is often on its own row here: no padding between it and the status. */}
+                <div className="flex flex-col text-[0.6875rem] leading-snug sm:text-xs [&>span]:flex-wrap [&>span]:text-[0.6875rem] sm:[&>span]:text-xs [&>span>span]:min-h-0 [&>span>span]:pb-0">
                   {card.known_costs?.source ? (
                     <SourceLabel label={card.known_costs.source} />
                   ) : (

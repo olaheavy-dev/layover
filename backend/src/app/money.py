@@ -28,12 +28,17 @@ def _exponents() -> dict[str, int]:
     return {code: int(exp) for code, exp in data["minor_unit_exponents"].items()}
 
 
-def _scale(currency: str) -> Decimal:
-    """Minor units per major unit: 100 for GBP and EUR."""
+def decimal_places(currency: str) -> int:
+    """The currency's minor-unit exponent: 2 for GBP, 3 for KWD."""
     try:
-        return Decimal(10) ** _exponents()[currency]
+        return _exponents()[currency]
     except KeyError:
         raise UnknownCurrency(currency) from None
+
+
+def _scale(currency: str) -> Decimal:
+    """Minor units per major unit: 100 for GBP and EUR."""
+    return Decimal(10) ** decimal_places(currency)
 
 
 def exact(amount: MoneyValue) -> Decimal:

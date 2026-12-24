@@ -8,6 +8,9 @@ One server serves Layover's tools to any MCP client:
   can't send free text. It runs only against the trip the server bound with `bind_trip` before the
   run; a client can't name a trip (extra arguments are ignored), so a client with no bound trip is
   refused. `raw_search` is never served.
+- `place_fact(kind, month, amount)`: one of the trip panel's facts (app/facts/asking.py), for the
+  place the server bound with `bind_place` before the run. A client names no place, at most four
+  calls are answered for one question, and nothing is saved.
 
 Keys come from settings only, through the search the server is built with; no tool takes a key,
 a link or a trip. Layover's agents connect in process (`mcp.Client(server)`, the MCP Python SDK
@@ -21,12 +24,15 @@ chat routes until step 7's limits. An HTTP client has no bound trip, so its sear
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.contract.facts import FactKind
 from app.contract.widgets.web_results import WebResults
+from app.facts import asking
 from app.problems import problem_response
 from app.tools.airports import DepartureAnswer, departure_answer
 from app.tools.query_check import SearchRefused
@@ -39,20 +45,35 @@ WEB_SEARCH_DESCRIPTION = (
     "region or country outside the UK. topic: one of " + ", ".join(TOPICS) + ". country: the "
     "place's country, when its name could mean places in more than one country."
 )
-TOOLS = ("find_departure", "web_search")
+PLACE_FACT_DESCRIPTION = (
+    "Get one fact about the place this question is about; Layover has already chosen the place. "
+    "kind: map, place_intro (what the place is), climate_chart (typical weather), "
+    "sea_conditions (sea temperature), daylight (sunrise and sunset), time_difference, "
+    "public_holidays or money (currency and exchange rate). month: 1 to 12, only for a month "
+    "the question names; call once for each month. With no month, the trip's month is used, and "
+    "time_difference uses today's date. amount: only for money, a sum in pounds exactly as the "
+    'question writes it, such as "£500". Never add, multiply or convert it.'
+)
+TOOLS = ("find_departure", "web_search", "place_fact")
 RETRY_AFTER = {"Retry-After": "300"}
 
 SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 
 
 def build_server(
-    search: SearchFn, *, on_not_searchable: Callable[[NotSearchable], None] | None = None
+    search: SearchFn,
+    *,
+    on_not_searchable: Callable[[NotSearchable], None] | None = None,
+    facts: asking.FactAccess | None = None,
 ) -> MCPServer:
     """`on_not_searchable` (the baseline's) is told why a question could not be searched, so its
-    reply can use the same fixed wording as the team's."""
+    reply can use the same fixed wording as the team's. Without `facts`, `place_fact` answers
+    that there is no place."""
     server = MCPServer(
         "layover",
-        instructions="Layover's tools: UK departure airports and a checked web search.",
+        instructions=(
+            "Layover's tools: UK departure airports, a checked web search and facts about a place."
+        ),
     )
 
     @server.tool(name="find_departure")
@@ -79,6 +100,14 @@ def build_server(
                 on_not_searchable(query)
             return query
         return await search(query)
+
+    @server.tool(name="place_fact", description=PLACE_FACT_DESCRIPTION)
+    async def place_fact(
+        kind: FactKind,
+        month: Annotated[int | None, Field(ge=1, le=12)] = None,
+        amount: str | None = None,
+    ) -> dict[str, Any]:
+        return await asking.place_fact(facts, kind, month, amount)
 
     return server
 

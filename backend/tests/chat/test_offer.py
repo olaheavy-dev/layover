@@ -8,14 +8,15 @@ from random import Random
 
 import pytest
 
-from app.agents.place_steps import PlaceAnswer, answer_reply
-from app.agents.supervisor import not_known
+from app.agents.place_steps import PlaceAnswer, Reply, answer_reply
+from app.agents.research import nothing_found
 from app.brief.state import BriefState, Extracted
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
     Answer,
     Named,
     PlaceState,
+    asked_a_town,
     named_place,
     offer_for,
     pending_offer,
@@ -367,12 +368,16 @@ _UNKNOWN = ["not", "except", "can't", "autumn", "porto", "rather", "never", "but
 _DATES = ["in June", "June", "in June 2027", "12 to 19 June", "mid June"]
 
 
+async def _not_asked(place: TripPlace) -> Reply:
+    raise AssertionError("a yes is not answered by the research agent")
+
+
 async def _month_saved(*unclear: str) -> str | None:
     """The month saved by "yes" after a May question about Lisbon and the unclear yeses."""
     offer = offer_for(LISBON, None)
     messages = [
         _message(1, "traveller"),
-        _message(2, "layover", *not_known("destination_facts").widgets, offer),
+        _message(2, "layover", *nothing_found().widgets, offer),
     ]
     messages[0] = replace(messages[0], text="What's Lisbon like in May?")
     for text in unclear:
@@ -390,7 +395,7 @@ async def _month_saved(*unclear: str) -> str | None:
         state,
         date(2026, 12, 22),
         extract,
-        not_known("destination_facts"),
+        _not_asked,
     )
     assert reply.brief is not None
     return reply.brief.when
@@ -445,3 +450,29 @@ async def test_the_newest_unclear_yes_that_says_something_decides(
     unclear: list[str], month: str | None
 ) -> None:
     assert await _month_saved(*unclear) == month
+
+
+# Replies saved before 24 Dec 2026 hold the old words for a place the list does not have (#465).
+_OLD_UNKNOWN = (
+    "Layover doesn't have that place. Tell Layover a larger town nearby, or say "
+    "“carry on without a place”."
+)
+_NEW_UNKNOWN = (
+    "Layover can't find that place. Try a larger town nearby, or say “carry on without a place”."
+)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(_OLD_UNKNOWN, _OLD_UNKNOWN), (_OLD_UNKNOWN, _NEW_UNKNOWN), (_NEW_UNKNOWN, _NEW_UNKNOWN)],
+)
+def test_a_stored_reply_for_an_unknown_place_is_still_read(first: str, second: str) -> None:
+    """A second unknown name answers "which town?", so it leads back to the first message."""
+    assert asked_a_town(first)
+    said = ["A trip to Positano in May", first, "Zzyzx", second]
+    messages = [
+        replace(_message(seq, "traveller" if seq % 2 else "layover"), text=text)
+        for seq, text in enumerate(said, start=1)
+    ]
+    state = PlaceState.from_stored(messages, None, (), asked_town=True)
+    assert state.asked_about == "A trip to Positano in May"

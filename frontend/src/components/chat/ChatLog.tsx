@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw, WifiOff } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { AddToTrip } from "@/components/widgets/AddToTrip";
 import { CardSlot } from "@/components/widgets/CardSlot";
@@ -61,6 +62,7 @@ export function ChatLog({
             <LayoverMessage
               seq={message.seq}
               parts={message.parts}
+              checks={message.checks}
               finished={!(busy && index === messages.length - 1)}
             />
           </ChatActions>
@@ -105,9 +107,11 @@ function TravellerMessage({ text, unsent }: { text: string; unsent?: boolean }) 
 function LayoverMessage({
   seq,
   parts,
+  checks,
   finished,
 }: {
   seq?: number;
+  checks?: string[];
   parts: Extract<ChatMessage, { role: "layover" }>["parts"];
   finished: boolean;
 }) {
@@ -118,9 +122,10 @@ function LayoverMessage({
     ? traceSources(parts.flatMap((part) => (part.type === "widget" ? [part.widget] : [])))
     : [];
   return (
-    <div className="flex flex-col gap-2 self-stretch">
+    // The chat stops at the start of a reply taller than itself (ChatColumn).
+    <div data-reply className="flex flex-col gap-2 self-stretch">
       <span className="text-text-secondary text-xs font-medium">Layover</span>
-      <TraceRow sources={sources} />
+      <TraceRow sources={sources} checked={checks} />
       {parts.map((part) =>
         part.type === "text" ? (
           <p key={part.id} className="text-sm whitespace-pre-wrap">
@@ -158,10 +163,49 @@ function LayoverMessage({
 
 function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: () => void }) {
   const notSent = failure === "lost" || failure === "refused";
+  const notice = useRef<HTMLDivElement>(null);
+  const shown = useRef(false);
+  // Each time the notice is, or becomes, not held at the foot (a short window, or one turned short),
+  // it is brought into view once: its button at the foot of the view, which can be smaller than the
+  // notice. A notice behind the phone's Trip tab has no size until the chat is opened, so it waits.
+  useEffect(() => {
+    const element = notice.current;
+    if (!element) return;
+    let frame = 0;
+    const look = () => {
+      cancelAnimationFrame(frame);
+      // After the chat has made its own move, and put its place back.
+      frame = requestAnimationFrame(() => {
+        // Held at the foot it is in view anyway, and owes a move when it next is not.
+        if (getComputedStyle(element).position === "sticky") {
+          shown.current = false;
+          return;
+        }
+        // jsdom gives no element a size.
+        if (shown.current || element.clientHeight === 0) return;
+        shown.current = true;
+        element.scrollIntoView({ block: "end" });
+      });
+    };
+    look();
+    // A change of the window's height alone does not resize the notice.
+    window.addEventListener("resize", look);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(look);
+    observer?.observe(element);
+    return () => {
+      window.removeEventListener("resize", look);
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   return (
+    // With room, held at the foot of the chat's view, so a partial answer never looks complete,
+    // wherever the chat is scrolled. In a short window it would hide the answer and itself.
     <div
+      ref={notice}
+      data-failure
       role={failure === "stopped" ? "status" : "alert"}
-      className="border-border-primary bg-bg-primary flex gap-2 rounded-md border p-3 text-sm"
+      className="border-border-primary bg-bg-primary roomy:sticky bottom-0 z-10 flex gap-2 rounded-md border p-3 text-sm"
     >
       {failure === "lost" ? (
         <WifiOff className="mt-0.5 size-4 flex-none" aria-hidden="true" />

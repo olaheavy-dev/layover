@@ -444,18 +444,22 @@ describe("the trip_update event", () => {
   };
 
   it("keeps the place, the name and the month, with their nulls", () => {
-    const update = { place: lisbon, name: "Lisbon, May 2027", monthKey: "2027-05" };
+    const update = {
+      place: lisbon,
+      name: "Lisbon, May 2027",
+      monthKey: "2027-05",
+      passedKey: null,
+    };
     expect(after(update)).toEqual(update);
-    expect(after({ place: null, name: null, monthKey: null })).toEqual({
-      place: null,
-      name: null,
-      monthKey: null,
-    });
+    const passed = { place: null, name: null, monthKey: null, passedKey: "2026-12" };
+    expect(after(passed)).toEqual(passed);
   });
 
   it("ignores one that is missing a field or has a broken place", () => {
     expect(after({ place: lisbon, name: "Lisbon" })).toBeNull();
-    expect(after({ place: { name: "Lisbon" }, name: null, monthKey: null })).toBeNull();
+    const broken = { place: { name: "Lisbon" }, name: null, monthKey: null, passedKey: null };
+    expect(after(broken)).toBeNull();
+    expect(after({ place: null, name: null, monthKey: null })).toBeNull();
     expect(after(null)).toBeNull();
   });
 });
@@ -468,7 +472,12 @@ describe("the trip_update event (schemas/chat)", () => {
     ),
   );
   // Typed by the website's type, so a renamed field there fails to compile here.
-  const fields: Record<keyof TripUpdate, null> = { place: null, name: null, monthKey: null };
+  const fields: Record<keyof TripUpdate, null> = {
+    place: null,
+    name: null,
+    monthKey: null,
+    passedKey: null,
+  };
 
   it("has the website's envelope and field names", () => {
     expect($defs.TripUpdate.properties.type.const).toBe("CUSTOM");
@@ -478,5 +487,41 @@ describe("the trip_update event (schemas/chat)", () => {
       Object.keys(fields).sort(),
     );
     expect($defs.TripUpdateValue.required.sort()).toEqual(Object.keys(fields).sort());
+  });
+});
+
+describe("chatReducer and the steps of a reply", () => {
+  const replyAfter = (events: Record<string, unknown>[]) => {
+    let state = chatReducer(initialChat([]), {
+      type: "send",
+      message: { id: "m-1", text: "What currency is used in Lisbon?" },
+      replyId: "r-1",
+    });
+    for (const event of events) {
+      state = chatReducer(state, { type: "event", event: event as unknown as BaseEvent });
+    }
+    return state.messages.at(-1);
+  };
+  const started = (name: string, description?: string) => ({
+    type: "SUBAGENT_STARTED",
+    subagentRunId: name,
+    name,
+    description,
+  });
+
+  it("keeps a line for each fact looked up", () => {
+    const reply = replyAfter([
+      started("place_fact", "Checked money in Lisbon"),
+      started("place_fact", "Checked daylight in Lisbon"),
+    ]);
+    expect(reply).toMatchObject({
+      role: "layover",
+      checks: ["Checked money in Lisbon", "Checked daylight in Lisbon"],
+    });
+  });
+
+  it("adds nothing for the graph's own steps", () => {
+    const reply = replyAfter([started("research", "Answers your question about a place")]);
+    expect(reply).toMatchObject({ role: "traveller" });
   });
 });

@@ -1,0 +1,172 @@
+interactions:
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Place:
+      Lisbon, Portugal (town)\\nTrip's travel month: May 2027\\nLatest message from
+      the traveller: What's the weather like in May?\"}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"The
+      model's structured answer: which facts answer, and what the question is about.\",\"properties\":{\"show\":{\"items\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"type\":\"string\"},\"title\":\"Show\",\"type\":\"array\"},\"about\":{\"enum\":[\"facts\",\"entry_or_safety\",\"other\"],\"title\":\"About\",\"type\":\"string\"}},\"required\":[\"show\",\"about\"],\"title\":\"ResearchReply\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      pick the facts that answer one question about one place, for Layover, a holiday
+      planner for people who live in the UK. Layover's code has already chosen the
+      place, and writes the answer itself from the cards your tool calls return. You
+      never write to the traveller. You get the place, the trip's travel month, the
+      earlier turns and the traveller's latest message.\\n\\nCall `place_fact` for
+      what the question needs, and nothing more: at most four calls.\\n\\n- `map`:
+      where the place is\\n- `place_intro`: what the place is, or what it is like\\n-
+      `climate_chart`: typical weather, temperature and rain\\n- `sea_conditions`:
+      sea temperature and swimming\\n- `daylight`: sunrise, sunset and hours of daylight\\n-
+      `time_difference`: the time difference from the UK\\n- `public_holidays`: public
+      holidays\\n- `money`: currency and exchange rate\\n\\nPass `month` (1 to 12)
+      only for a month the question names. For two months, call once for each. Pass
+      `amount` only for money, as a sum in pounds exactly as the message writes it,
+      such as \\\"\xA3500\\\". Never add, multiply or convert.\\n\\nThen give the
+      structured result:\\n\\n- `show`: the kinds of the cards that answer the question,
+      the most useful first.\\n- `about`: `entry_or_safety` for a question about visas,
+      documents, entry rules, length of stay, health, crime, safety or walking at
+      night (call no tool); `other` when none of the facts can answer (call no tool);
+      otherwise `facts`. Those questions are never `facts`.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"place_fact\",\"description\":\"Get
+      one fact about the place this question is about; Layover has already chosen
+      the place. kind: map, place_intro (what the place is), climate_chart (typical
+      weather), sea_conditions (sea temperature), daylight (sunrise and sunset), time_difference,
+      public_holidays or money (currency and exchange rate). month: 1 to 12, only
+      for a month the question names; call once for each month. With no month, the
+      trip's month is used, and time_difference uses today's date. amount: only for
+      money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '3434'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.27.0
+      x-stainless-arch:
+      - arm64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - MacOS
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.5
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011CiLS5K2695MYQZbfKv7qf","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"CAQSgggKEAgkGAI4AUIIdGhpbmtpbmcSDFfiqPQdj0Zm6Zy8wRoMyLgmYeTFG31S2A7xIjCI/Pa165OouZsqaWPweANfwCUJu5vKUTh639BETOX4p9V+1uxVOxaTfcvv+76uNLAqnwcWqdk9BxNl3UvjheXR6Bkc+LVTm32/t4pw9BOHispBncrRONzJaueZFaJjEvvmELGKI+0V9DMOf8UUCeKUwVWM2i+aQvf+/ffXmmiNVMMlnqfux5T7N9JX8HYOETzaTSUb4WElllvkoZ7TeA7o0SafzlXbG7mHxZUBdtY2GhHm8w3ilrOeb8iTbgQD2WBb+NFdzWsr3DxXhUb9gCh06WxqeMgFBUkGy2Owx374G+NRpCv5DKcDan4pksufAittACvWJQsuC4nQ3dDg1MY5bMs/WhD8H0Q1Fy7dpMqjzi5ULZOkis8sWdGTeKjZidYo87RNi07xJ5srSF1aIKQe4CtZ3ThEIvBMVii2yUEdhsBPXutWhZPFHBKXU0vQg/s/FTNGFH9CKH9DAUvPwY3RvKpqkITCxbypOJXpsBsL/jxRpAsROK1hHO/CuQo+tGwhicHcowyJbde55IH6QZLTnx2CETaPanOI4B4kXXEBtIwbwXE59AglAh9B1uVXseH7shsdVVtaoko/xj3rJdVTeDNxED8rBQwrJo5ZNgtORWj+yujbq1Ms6uqUubSDxHPq86ZxbaAg3oIgWHX0S3HUdb8xrLTzDQBqmfUHvOSss81FF7/fLoyrVndDbuENhx5Jx+zS61GCpVWOiRmVBgnkgzKFGXXzYlIgvE0v7G7mtO6lXg6uU+xyP9DX3nQJ2NcCAUHiw0RDHdKIkvdoJRCqFpr88/H7PGkHxJwE1SQ1wMy4aU1d+vPX3P/d/ODirzPIU4fkKH9DPouO3arl56FgbLkOlCo4d4OrKLN+1edXsUUvyHDEMghI9V/0JJRf9dXN3VWGDagVsfvNxbWlsN+6OePs6VYxf6E4B3zxOt9efUu81sECGdUELDJu0ccfixGDU9mR/uqVQyBpXjJMITcZWutGQhq1Ejr/mpAmvXgLpJ3o04JkDUhQPyvFi/FGlPAVgV6pMPZVWLNO0XEK/lcY6jg/vr4ZPEO5PS7SdPUrx1RBG+Z493w4qYf/ruUeeGH8YU3VfU4L/FV0mBS7rkoYW+ZWzB98PQcHdCxa9S5X5I77buNIghTqMh8CmSgeX8NIyiTN3S8fExF8isc5A3UJt4WIV+p6mSfqOXimu58z28CPCRJGCCnH2vSj2u9AcQ79edcXDb06ugOfty/3pAlYck9satka9AQKYhIMm+Llq4f9hwunCOMNEHzsx7kK2D58ARyRxHcSpcagPWnHFmHI7jAYAQ=="},{"type":"tool_use","id":"toolu_01TVe8uW8saR4JQqkwXRHNqw","name":"place_fact","input":{"kind":"climate_chart","month":5},"caller":{"type":"direct"}}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1646,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":204,"output_tokens_details":{"thinking_tokens":129},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+- request:
+    body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Place:
+      Lisbon, Portugal (town)\\nTrip's travel month: May 2027\\nLatest message from
+      the traveller: What's the weather like in May?\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSgggKEAgkGAI4AUIIdGhpbmtpbmcSDFfiqPQdj0Zm6Zy8wRoMyLgmYeTFG31S2A7xIjCI/Pa165OouZsqaWPweANfwCUJu5vKUTh639BETOX4p9V+1uxVOxaTfcvv+76uNLAqnwcWqdk9BxNl3UvjheXR6Bkc+LVTm32/t4pw9BOHispBncrRONzJaueZFaJjEvvmELGKI+0V9DMOf8UUCeKUwVWM2i+aQvf+/ffXmmiNVMMlnqfux5T7N9JX8HYOETzaTSUb4WElllvkoZ7TeA7o0SafzlXbG7mHxZUBdtY2GhHm8w3ilrOeb8iTbgQD2WBb+NFdzWsr3DxXhUb9gCh06WxqeMgFBUkGy2Owx374G+NRpCv5DKcDan4pksufAittACvWJQsuC4nQ3dDg1MY5bMs/WhD8H0Q1Fy7dpMqjzi5ULZOkis8sWdGTeKjZidYo87RNi07xJ5srSF1aIKQe4CtZ3ThEIvBMVii2yUEdhsBPXutWhZPFHBKXU0vQg/s/FTNGFH9CKH9DAUvPwY3RvKpqkITCxbypOJXpsBsL/jxRpAsROK1hHO/CuQo+tGwhicHcowyJbde55IH6QZLTnx2CETaPanOI4B4kXXEBtIwbwXE59AglAh9B1uVXseH7shsdVVtaoko/xj3rJdVTeDNxED8rBQwrJo5ZNgtORWj+yujbq1Ms6uqUubSDxHPq86ZxbaAg3oIgWHX0S3HUdb8xrLTzDQBqmfUHvOSss81FF7/fLoyrVndDbuENhx5Jx+zS61GCpVWOiRmVBgnkgzKFGXXzYlIgvE0v7G7mtO6lXg6uU+xyP9DX3nQJ2NcCAUHiw0RDHdKIkvdoJRCqFpr88/H7PGkHxJwE1SQ1wMy4aU1d+vPX3P/d/ODirzPIU4fkKH9DPouO3arl56FgbLkOlCo4d4OrKLN+1edXsUUvyHDEMghI9V/0JJRf9dXN3VWGDagVsfvNxbWlsN+6OePs6VYxf6E4B3zxOt9efUu81sECGdUELDJu0ccfixGDU9mR/uqVQyBpXjJMITcZWutGQhq1Ejr/mpAmvXgLpJ3o04JkDUhQPyvFi/FGlPAVgV6pMPZVWLNO0XEK/lcY6jg/vr4ZPEO5PS7SdPUrx1RBG+Z493w4qYf/ruUeeGH8YU3VfU4L/FV0mBS7rkoYW+ZWzB98PQcHdCxa9S5X5I77buNIghTqMh8CmSgeX8NIyiTN3S8fExF8isc5A3UJt4WIV+p6mSfqOXimu58z28CPCRJGCCnH2vSj2u9AcQ79edcXDb06ugOfty/3pAlYck9satka9AQKYhIMm+Llq4f9hwunCOMNEHzsx7kK2D58ARyRxHcSpcagPWnHFmHI7jAYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01TVe8uW8saR4JQqkwXRHNqw\",\"name\":\"place_fact\",\"input\":{\"kind\":\"climate_chart\",\"month\":5}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01TVe8uW8saR4JQqkwXRHNqw\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":
+      \\\"shown\\\", \\\"card\\\": {\\\"state\\\": \\\"filled\\\", \\\"kind\\\": \\\"climate_chart\\\",
+      \\\"place\\\": \\\"Lisbon\\\", \\\"highlight_month\\\": 5, \\\"averages_period\\\":
+      \\\"1991-2020\\\", \\\"months\\\": [{\\\"month\\\": 4, \\\"high_c\\\": 20.0,
+      \\\"low_c\\\": 10.0, \\\"rainy_days\\\": 5}, {\\\"month\\\": 5, \\\"high_c\\\":
+      20.0, \\\"low_c\\\": 10.0, \\\"rainy_days\\\": 5}, {\\\"month\\\": 6, \\\"high_c\\\":
+      20.0, \\\"low_c\\\": 10.0, \\\"rainy_days\\\": 5}]}}\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"The
+      model's structured answer: which facts answer, and what the question is about.\",\"properties\":{\"show\":{\"items\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"type\":\"string\"},\"title\":\"Show\",\"type\":\"array\"},\"about\":{\"enum\":[\"facts\",\"entry_or_safety\",\"other\"],\"title\":\"About\",\"type\":\"string\"}},\"required\":[\"show\",\"about\"],\"title\":\"ResearchReply\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
+      pick the facts that answer one question about one place, for Layover, a holiday
+      planner for people who live in the UK. Layover's code has already chosen the
+      place, and writes the answer itself from the cards your tool calls return. You
+      never write to the traveller. You get the place, the trip's travel month, the
+      earlier turns and the traveller's latest message.\\n\\nCall `place_fact` for
+      what the question needs, and nothing more: at most four calls.\\n\\n- `map`:
+      where the place is\\n- `place_intro`: what the place is, or what it is like\\n-
+      `climate_chart`: typical weather, temperature and rain\\n- `sea_conditions`:
+      sea temperature and swimming\\n- `daylight`: sunrise, sunset and hours of daylight\\n-
+      `time_difference`: the time difference from the UK\\n- `public_holidays`: public
+      holidays\\n- `money`: currency and exchange rate\\n\\nPass `month` (1 to 12)
+      only for a month the question names. For two months, call once for each. Pass
+      `amount` only for money, as a sum in pounds exactly as the message writes it,
+      such as \\\"\xA3500\\\". Never add, multiply or convert.\\n\\nThen give the
+      structured result:\\n\\n- `show`: the kinds of the cards that answer the question,
+      the most useful first.\\n- `about`: `entry_or_safety` for a question about visas,
+      documents, entry rules, length of stay, health, crime, safety or walking at
+      night (call no tool); `other` when none of the facts can answer (call no tool);
+      otherwise `facts`. Those questions are never `facts`.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"place_fact\",\"description\":\"Get
+      one fact about the place this question is about; Layover has already chosen
+      the place. kind: map, place_intro (what the place is), climate_chart (typical
+      weather), sea_conditions (sea temperature), daylight (sunrise and sunset), time_difference,
+      public_holidays or money (currency and exchange rate). month: 1 to 12, only
+      for a month the question names; call once for each month. With no month, the
+      trip's month is used, and time_difference uses today's date. amount: only for
+      money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-beta:
+      - mcp-client-2025-04-04
+      anthropic-version:
+      - '2023-06-01'
+      connection:
+      - keep-alive
+      content-length:
+      - '5564'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - agent-framework-python/1.27.0
+      x-stainless-arch:
+      - arm64
+      x-stainless-async:
+      - async:asyncio
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - MacOS
+      x-stainless-package-version:
+      - 1.17.0
+      x-stainless-read-timeout:
+      - '60.0'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.14.5
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages?beta=true
+  response:
+    body:
+      string: '{"model":"claude-haiku-5-5","id":"msg_011CiLS5WmHDMw5QwuRSnX94","type":"message","role":"assistant","content":[{"type":"text","text":"{\"show\":[\"climate_chart\"],\"about\":\"facts\"}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2038,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":22,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+    headers:
+      content-type:
+      - application/json
+    status:
+      code: 200
+      message: OK
+version: 1

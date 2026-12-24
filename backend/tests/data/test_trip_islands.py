@@ -1,6 +1,7 @@
 """The reviewed island list (`app/data/trip_islands.json`, step 3 design, section 11).
 
-The file is made by `tools/refresh_trip_islands.py`; no position or name in it is typed.
+The file is made by `tools/refresh_trip_islands.py`; no position or name in it is typed, except a
+`town_name` the owner chose in the reviewed list. `source` covers the positions and the other names.
 """
 
 import importlib.util
@@ -13,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from app.tools.place_match import OnePlace, PlaceAsk, about_place, match
 from tests.recorded_check import Recording, find_secrets, load_recording
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -70,6 +72,17 @@ def test_ibiza_uses_ibiza_town() -> None:
     """The owner's rule is the main coastal town (spec section 11)."""
     [ibiza] = [row for row in ISLANDS if row["island_id"] == "Q52631"]
     assert ibiza["town_id"] == "Q473914"
+    # The owner chose "Ibiza Town" (24 Dec 2026): Wikidata's "Ibiza" reads as the whole island.
+    assert ibiza["town_name"] == "Ibiza Town"
+
+
+def test_a_traveller_saying_ibiza_still_gets_the_island() -> None:
+    found = match([PlaceAsk(name="Ibiza")])
+    assert isinstance(found, OnePlace)
+    ibiza = about_place(found.place)
+    assert (ibiza.id, ibiza.name, ibiza.kind) == ("Q52631", "Ibiza", "island")
+    assert ibiza.facts_at is not None
+    assert ibiza.facts_at.name == "Ibiza Town"
 
 
 def test_a_city_state_uses_its_own_position() -> None:

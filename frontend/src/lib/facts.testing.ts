@@ -66,7 +66,7 @@ export function fakeFacts() {
   const refusals: number[] = [];
   const state: { trip: object } = { trip: { place: LISBON, facts: [] } };
   // The travel month of a trip that does not say (`state.trip` may override it, also with null).
-  const defaults = { month_key: "2027-05", messages: [], pinned: [] };
+  const defaults = { month_key: "2027-05", passed_key: null, messages: [], pinned: [] };
   const encoder = new TextEncoder();
   const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     if (!init || init.method === undefined || init.method === "GET") {

@@ -14,7 +14,15 @@ from itertools import product
 
 import pytest
 
-from app.brief.travel_time import TravelTime, month_key, travel_time
+from app.brief.travel_time import (
+    MonthPassed,
+    TravelTime,
+    YearNotClear,
+    month_asked,
+    month_key,
+    passed_key,
+    travel_time,
+)
 
 TODAY = date(2026, 12, 22)
 
@@ -542,3 +550,120 @@ def test_a_sweep_of_two_months_and_a_year() -> None:
         if travel_time(when, today) != expected:
             wrong.append(when)
     assert wrong == []
+
+
+@pytest.mark.parametrize(
+    ("today", "when", "passed"),
+    [
+        (TODAY, "November 2026", "2026-11"),
+        (TODAY, "12 May 2026", "2026-05"),
+        (TODAY, "12 to 17 May 2026", "2026-05"),
+        # The stay is named by the month it starts in.
+        (TODAY, "28 October 2026 to 3 November 2026", "2026-10"),
+        (TODAY, "January this year", "2026-01"),
+        (date(2027, 1, 2), "December 2026", "2026-12"),
+        # The month of today has not passed, a day of it that has included.
+        (TODAY, "December 2026", None),
+        # A day, not a month: the key is the last day of the stay.
+        (TODAY, "12 December 2026", "2026-12-12"),
+        (TODAY, "28 November to 3 December 2026", "2026-12-03"),
+        # With no year, a month is the next one.
+        (TODAY, "May", None),
+        (date(2027, 1, 2), "December", None),
+        (TODAY, "May 2027", None),
+        # No month to name.
+        (TODAY, "around Easter", None),
+        (TODAY, "2025", None),
+        (TODAY, "", None),
+        (TODAY, None, None),
+    ],
+)
+def test_the_key_of_a_past_date(today: date, when: str | None, passed: str | None) -> None:
+    """Working: TODAY is 22 December 2026, so a month of 2026 before December is over, and
+    December 2026 is over on 2 January 2027. The stay from 28 November to 3 December ends in the
+    month of today.
+
+    Source: the owner's answer of 24 December 2026 (register, "Say it has passed").
+    """
+    assert passed_key(when, today) == passed
+    if passed is not None:
+        assert travel_time(when, today) is None
+
+
+def _asked(
+    question: str, month: int | None, trip: TravelTime | None = None
+) -> TravelTime | str | None:
+    try:
+        return month_asked(question, month, TODAY, trip)
+    except MonthPassed:
+        return "passed"
+    except YearNotClear:
+        return "unclear"
+
+
+@pytest.mark.parametrize(
+    ("question", "month", "expected"),
+    [
+        # "Last" directly before the month is plainly past.
+        ("What were the holidays last May?", 5, "passed"),
+        ("What were the holidays last May?", None, "passed"),
+        ("Was it hot last October?", 10, "passed"),
+        ("Last May we went. Was it warm?", None, "passed"),
+        ("Last May was wet, what about May 2027?", 5, middle(2027, 5)),
+        ("Is it warm last May?", 5, "passed"),
+        # The month is also named without "last": that one may be the question's.
+        ("It rained last May. Is May warm?", 5, middle(2027, 5)),
+        ("We went last May and loved it. How warm is May?", 5, middle(2027, 5)),
+        ("Last May was lovely. What's May like?", 5, middle(2027, 5)),
+        ("Last May was wet. Will May be better?", 5, middle(2027, 5)),
+        ("Is May warm? It rained last May.", 5, middle(2027, 5)),
+        # Here "last" is not about a past month.
+        ("Holidays in the last week of May?", 5, middle(2027, 5)),
+        ("Holidays in the last days of October?", 10, middle(2027, 10)),
+        ("At last May is coming, any holidays?", 5, middle(2027, 5)),
+        ("Is the last May bank holiday busy?", 5, middle(2027, 5)),
+        # A past year cut off by a comma may not be the month's.
+        ("We loved it last year, October this time?", 10, "unclear"),
+        ("Unlike last year, October suits us. Is it warm?", 10, "unclear"),
+        ("We went in 2019, October this time?", 10, "unclear"),
+        ("We go in 2027, October. Is it warm?", 10, middle(2027, 10)),
+        ("Was it warm last year in May?", 5, "passed"),
+        ("Was it warm in May last year?", 5, "passed"),
+        # With no month asked for, a past first month does not hide a later one.
+        ("We went in May 2019. Weather in October 2027?", None, middle(2027, 10)),
+        ("We went in May 2019. Weather in October 2027?", 5, "passed"),
+        ("Last May was wet. Is October warm?", None, middle(2027, 10)),
+        ("We went in May 2019. Is October warm?", None, "passed"),
+        ("Porto in May 2019, or October?", None, "passed"),
+    ],
+)
+def test_the_month_a_question_asks_about(
+    question: str, month: int | None, expected: TravelTime | str
+) -> None:
+    """Working: TODAY is 22 December 2026, so the next May and October are in 2027, and May 2019,
+    May 2025 and "last May" are over.
+
+    Source: the owner's rule of 24 December 2026 (register): a year is never guessed.
+    """
+    assert _asked(question, month) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "trip", "expected"),
+    [
+        # "Last May" here is not read as a month, so the question is about the trip.
+        ("Last May it rained. Will it rain on our trip?", middle(2027, 9), None),
+        ("Last May we went. Was it warm?", None, "passed"),
+        # A "last" month that is read as one is still past, trip or no trip.
+        ("Was it hot last October?", middle(2027, 9), "passed"),
+    ],
+)
+def test_a_last_month_beside_a_trip(
+    question: str, trip: TravelTime | None, expected: str | None
+) -> None:
+    """Working: with no month from the model, None means the trip's month is used (September
+    2027 here); "passed" means Layover says it looks ahead.
+
+    Source: the owner's rule of 24 December 2026 (register): a year is never guessed.
+    """
+    assert _asked(question, None, trip) == expected

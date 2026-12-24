@@ -107,4 +107,11 @@ describe("TraceRow pending pill", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("Show also lists what was looked up to answer", () => {
+    render(<TraceRow sources={[source("Frankfurter")]} checked={["Checked money in Lisbon"]} />);
+    expect(screen.queryByText("Checked money in Lisbon")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Show/ }));
+    expect(screen.getByText("Checked money in Lisbon")).toBeInTheDocument();
+  });
 });

@@ -1147,6 +1147,7 @@ export interface components {
             instead?: string | null;
             /** Link */
             link?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
         };
         /** Passage */
         Passage: {
@@ -1804,6 +1805,8 @@ export interface components {
             name: string | null;
             /** Month Key */
             month_key: string | null;
+            /** Passed Key */
+            passed_key: string | null;
             /** Facts */
             facts: (components["schemas"]["BriefSummary"] | components["schemas"]["ComparisonTable"] | components["schemas"]["FareCard"] | components["schemas"]["ClimateChart"] | components["schemas"]["SeaConditions"] | components["schemas"]["Daylight"] | components["schemas"]["Money"] | components["schemas"]["AdviceCard"] | components["schemas"]["PlaceIntro"] | components["schemas"]["Map"] | components["schemas"]["ItineraryDay"] | components["schemas"]["HotelList"] | components["schemas"]["CostEstimate"] | components["schemas"]["BookingApproval"] | components["schemas"]["WebResults"] | components["schemas"]["NotKnown"] | components["schemas"]["PublicHolidays"] | components["schemas"]["TimeDifference"] | components["schemas"]["FareList"] | components["schemas"]["TransportRoute"] | components["schemas"]["Choices"] | components["schemas"]["PlaceOffer"] | components["schemas"]["Passages"] | components["schemas"]["Unloadable"])[];
         };
