@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 
 import { CONTAINER, ORDER, SectionIndex, type SectionId } from "./SectionIndex";
+import { useRestoredScroll } from "./useRestoredScroll";
 
 // The right-hand side on desktop, the Trip tab on a phone. One canvas that scrolls, with the
 // section index sticky at the top. With no children it shows the empty state from the welcome
@@ -180,12 +181,11 @@ export function Canvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, leading]);
 
-  // Next keeps a page the traveller left in a hidden Activity: the canvas loses its place there,
-  // and this runs again when the page is back.
-  const lastTop = useRef(0);
-  useLayoutEffect(() => {
-    if (scroller.current && lastTop.current > 0) scroller.current.scrollTop = lastTop.current;
-  }, []);
+  // The canvas's place while it could be seen.
+  const lastTop = useRef<number | null>(null);
+  useRestoredScroll(scroller, (box) => {
+    if (lastTop.current !== null) box.scrollTop = lastTop.current;
+  });
 
   useEffect(() => {
     const root = scroller.current;
@@ -225,6 +225,8 @@ export function Canvas({
     went.current = goTo.n;
     scrollToSection(root, target);
     pinnedTop.current = root.scrollTop;
+    // The request wins over the place kept from before the canvas was hidden.
+    lastTop.current = root.scrollTop;
     pin(goTo.id);
     report?.(goTo.id, "scroll");
     // Only a new request moves the canvas.

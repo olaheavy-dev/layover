@@ -102,7 +102,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
               : {})}
             className={
               started
-                ? "flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 has-data-failure:scroll-pb-36"
+                ? "roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3"
                 : "contents"
             }
           >
@@ -138,7 +138,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
             {/* A failure notice stays at the foot of the view (`ChatNow`). */}
             <div
               className={`text-left ${first("order-2")} ${started ? "mt-3" : ""} ${
-                chat.status === "error" ? "sticky bottom-0 z-10" : ""
+                chat.status === "error" ? "roomy:sticky bottom-0 z-10" : ""
               }`}
             >
               <ChatNow status={chat.status} failure={chat.failure} onRetry={chat.retry} />

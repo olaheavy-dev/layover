@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { newTrip } from "./chat";
@@ -424,6 +425,138 @@ test("a control focused under a failure notice comes out above it", async ({ pag
       return box.y + box.height - (await notice.boundingBox())!.y;
     })
     .toBeLessThanOrEqual(0);
+});
+
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const UNFINISHED = "Layover could not finish this answer.";
+const position = (element: Locator) => element.evaluate((el) => getComputedStyle(el).position);
+const welcomeChat = (page: Page) =>
+  page.getByRole("region", { name: "Chat messages and examples" });
+// How far a box's foot is below the foot of the view it scrolls in.
+const under = async (element: Locator, view: Locator) => {
+  const box = (await element.boundingBox())!;
+  const around = (await view.boundingBox())!;
+  return box.y + box.height - (around.y + around.height);
+};
+
+// A reply that failed on a trip, or a first reply that failed on the welcome page.
+async function failedReply(page: Page, where: "trip" | "welcome", window: object) {
+  if (where === "trip") {
+    await page.setViewportSize(PHONE);
+    await lisbon(page);
+    await page.setViewportSize(window as { width: number; height: number });
+    await stageReply(page, "cards", true);
+    await say(page, LISBON_IN_SEPTEMBER);
+    await next(page);
+    await expect(replyCard(page).last()).toBeAttached();
+  } else {
+    await page.setViewportSize(window as { width: number; height: number });
+    await page.goto("/");
+    await stageReply(page, "the end", true);
+    await page.getByLabel("Message to Layover").fill(ABOUT_LISBON);
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(log(page).getByRole("button", { name: "Yes, use Lisbon" })).toBeAttached();
+  }
+  await next(page);
+  await expect(page.getByText(UNFINISHED)).toBeAttached();
+  return where === "trip" ? chat(page) : welcomeChat(page);
+}
+
+for (const where of ["trip", "welcome"] as const) {
+  for (const size of [
+    { width: 844, height: 390 },
+    { width: 720, height: 450 },
+  ]) {
+    test(`in a short window the notice scrolls with the chat (${where}, ${size.width}x${size.height})`, async ({
+      page,
+    }, info) => {
+      onlyOnce(info, size.width);
+      const view = await failedReply(page, where, size);
+      const notice = page.locator("[data-failure]");
+      expect(await position(notice)).not.toBe("sticky");
+      const button = page.getByRole("button", { name: "Try again" });
+      // Brought into view once: its button ends at the foot of the view (in a phone held sideways
+      // the chat is smaller than the notice).
+      await expect.poll(() => under(button, view)).toBeLessThanOrEqual(1);
+      await expect.poll(() => under(button, view)).toBeGreaterThan(-24);
+      // And the traveller can move off it: it covers nothing and does not pull them back.
+      await view.evaluate((box) => (box.scrollTop = 0));
+      await settle(page);
+      expect(await view.evaluate((box) => box.scrollTop)).toBe(0);
+    });
+  }
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`with room, the notice stays at the very foot and passes axe (${where}, ${colorScheme})`, async ({
+      page,
+    }, info) => {
+      onlyOnce(info, 390);
+      await page.emulateMedia({ colorScheme });
+      const view = await failedReply(page, where, PHONE);
+      const notice = page.locator("[data-failure]");
+      expect(await position(notice)).toBe("sticky");
+      // Scrolled away: nothing of the reply shows under the notice.
+      await view.evaluate((box) => (box.scrollTop = 0));
+      await settle(page);
+      await expect.poll(() => under(notice, view)).toBeGreaterThanOrEqual(-1);
+      const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+      expect(violations.map(({ id, help }) => ({ id, help }))).toEqual([]);
+    });
+  }
+}
+
+test.describe("a box behind the other tab keeps its place on Back", () => {
+  test.beforeEach(async ({ page }, info) => {
+    onlyOnce(info, 390);
+    await page.setViewportSize(PHONE);
+    await lisbon(page);
+  });
+  const leaveFromHere = async (page: Page) => {
+    await settle(page);
+    await leaveAndReturn(page);
+    await settle(page);
+  };
+
+  test("the chat, left on the Trip tab", async ({ page }) => {
+    await say(page, LISBON_IN_SEPTEMBER);
+    await finished(page);
+    await startsInView(page);
+    const held = await scrollTop(page);
+    await open(page, "Trip");
+    await leaveFromHere(page);
+    await open(page, "Chat");
+    await expect.poll(() => scrollTop(page)).toBe(held);
+  });
+
+  test("the panel, left on the Chat tab", async ({ page }) => {
+    await page.getByRole("button", { name: "View trip" }).click();
+    await atThePlace(page);
+    await panel(page).evaluate((el) => (el.scrollTop += 500));
+    const left = await panel(page).evaluate((el) => el.scrollTop);
+    await settle(page);
+    await open(page, "Chat");
+    await leaveFromHere(page);
+    await open(page, "Trip");
+    await expect.poll(() => panel(page).evaluate((el) => el.scrollTop)).toBe(left);
+  });
+});
+
+test("a small scroll while the answer arrives still stops it at its first line", async ({
+  page,
+}, info) => {
+  onlyOnce(info, 390);
+  await page.setViewportSize(PHONE);
+  await lisbon(page);
+  await stageReply(page);
+  await say(page, LISBON_IN_SEPTEMBER);
+  await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+  await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+  await chat(page).hover();
+  await page.mouse.wheel(0, -20);
+  await expect.poll(() => fromEnd(page)).toBeGreaterThan(10);
+  await next(page);
+  await expect(replyCard(page).last()).toBeVisible();
+  await startsInView(page);
 });
 
 test("on the welcome page, a failed first reply says so in view", async ({ page }, info) => {

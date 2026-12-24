@@ -192,7 +192,7 @@ function ChatFrame({
         tabIndex={0}
         onScroll={onScroll}
         // The foot's padding keeps a focused control clear of a failure notice (WCAG 2.4.11).
-        className="trip:px-5 flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 has-data-failure:scroll-pb-36 sm:px-6"
+        className="trip:px-5 roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 sm:px-6"
       >
         <h2 className="sr-only">Chat</h2>
         <div

@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+
+import { useRestoredScroll } from "@/components/layout/useRestoredScroll";
 
 // How close to the bottom (in pixels) the traveller must be for a new message to scroll the chat:
 // someone who scrolled up to reread is left where they are.
@@ -38,7 +40,8 @@ export function useChatScroll(
   const replying = useRef(unread);
   const wasBusy = useRef(busy);
   // The reply the traveller has had, which is never scrolled back to: the chat stopped at it, or
-  // showed it whole once finished, or the traveller scrolled with it there.
+  // showed it whole once finished, or the traveller scrolled with it there (finished, or already
+  // taller than the box).
   const read = useRef<Element | null>(null);
   // Where the box was last, while it could be seen. A scroll event that says the same place is the
   // chat's own (and may arrive after the reply has grown).
@@ -49,12 +52,9 @@ export function useChatScroll(
     top.current = box.scrollTop;
   };
 
-  // Next keeps a page the traveller left in a hidden Activity: the box loses its place there, and
-  // this runs again when the page is back.
-  useLayoutEffect(() => {
-    const box = scroller.current;
-    if (box && top.current !== null) box.scrollTop = top.current;
-  }, []);
+  useRestoredScroll(scroller, (box) => {
+    if (top.current !== null) moveTo(box, top.current);
+  });
 
   useEffect(() => {
     // A new message takes the chat to the newest turn, wherever it was.
@@ -90,7 +90,11 @@ export function useChatScroll(
     const clamped = top.current !== null && box.scrollTop < top.current && box.scrollTop >= end - 1;
     top.current = box.scrollTop;
     atBottom.current = end - box.scrollTop < STICK_TO_BOTTOM_PX;
-    if (!clamped) read.current = newestReply(box) ?? read.current;
+    // A nudge while a short reply is still arriving is not reading it.
+    const reply = newestReply(box);
+    if (!clamped && reply && (!busy || reply.getBoundingClientRect().height > box.clientHeight)) {
+      read.current = reply;
+    }
   };
 
   return { scroller, onScroll };

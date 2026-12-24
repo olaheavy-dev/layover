@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw, WifiOff } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { AddToTrip } from "@/components/widgets/AddToTrip";
 import { CardSlot } from "@/components/widgets/CardSlot";
@@ -162,13 +163,29 @@ function LayoverMessage({
 
 function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: () => void }) {
   const notSent = failure === "lost" || failure === "refused";
+  const notice = useRef<HTMLDivElement>(null);
+  const shown = useRef(false);
+  // In a short window the notice is not held at the foot, so it is brought into view, once: its
+  // button at the foot of the view, which can be smaller than the notice.
+  useEffect(() => {
+    const element = notice.current;
+    if (shown.current || !element || getComputedStyle(element).position === "sticky") return;
+    // After the chat has made its own move for this draw.
+    const frame = requestAnimationFrame(() => {
+      shown.current = true;
+      // jsdom has no scrollIntoView.
+      element.scrollIntoView?.({ block: "end" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
-    // Held at the foot of the chat's view, so a partial answer never looks complete, wherever the
-    // chat is scrolled.
+    // With room, held at the foot of the chat's view, so a partial answer never looks complete,
+    // wherever the chat is scrolled. In a short window it would hide the answer and itself.
     <div
+      ref={notice}
       data-failure
       role={failure === "stopped" ? "status" : "alert"}
-      className="border-border-primary bg-bg-primary sticky bottom-0 z-10 flex gap-2 rounded-md border p-3 text-sm"
+      className="border-border-primary bg-bg-primary roomy:sticky bottom-0 z-10 flex gap-2 rounded-md border p-3 text-sm"
     >
       {failure === "lost" ? (
         <WifiOff className="mt-0.5 size-4 flex-none" aria-hidden="true" />
