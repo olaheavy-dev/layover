@@ -1792,6 +1792,10 @@ class DisputedPlaces(unittest.TestCase):
             self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["formerly"], document["formerly"])
             self.assertEqual(r.load_document(out)["formerly"], document["formerly"])
 
+    def test_a_country_that_was_a_data_error_is_not_a_former_one(self) -> None:
+        table = {"places": [{**entry("Q128499", "Ukraine"), "match": "error"}]}
+        self.assertEqual(r.formerly(table), {})
+
     def test_applying_the_table_prints_the_moves_and_each_new_place_in_two_countries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out, table = Path(tmp) / "places.json", Path(tmp) / "disputed-places.json"
@@ -1834,12 +1838,14 @@ class DisputedPlaces(unittest.TestCase):
         table = r.load_disputed(REAL_DISPUTED)
         self.assertEqual(len({row["wikidata"] for row in table["places"]}), len(table["places"]))
         for row in table["places"]:
-            self.assertRegex(row["page"], r"^https://www\.gov\.uk/foreign-travel-advice/[a-z-]+$", row)
+            # A dispute rests on a GOV.UK page; a plain error in Wikidata (owner, 24 Dec 2026) on the item itself.
+            source = rf"^https://www\.wikidata\.org/wiki/{row['wikidata']}$" if row["match"] == "error" else r"^https://www\.gov\.uk/foreign-travel-advice/[a-z-]+$"
+            self.assertRegex(row["page"], source, row)
             self.assertTrue(row["quote"].strip(), row)
             self.assertRegex(row["read"], r"^\d{4}-\d{2}-\d{2}$")
             self.assertTrue(row["drops"], row)
             # How the page covers the place: it names it, its position falls in the area, or the owner read it so.
-            self.assertIn(row["match"], {"named", "position", "owner"}, row)
+            self.assertIn(row["match"], {"named", "position", "owner", "error"}, row)
             if row["match"] != "named":
                 self.assertTrue(row["note"].strip(), row)
             self.assertNotIn(row["take"], row["drops"], row)

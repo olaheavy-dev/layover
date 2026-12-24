@@ -782,6 +782,40 @@ describe("Workspace: a trip's place", () => {
     expect(within(panel()).getByText("Loading Money")).toBeInTheDocument();
   });
 
+  // Jerusalem is one ID under Israel and under Palestine (owner, 24 Dec 2026).
+  it("a trip_update to the other listing changes the panel, and a new card can be added", async () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    const palestine = { ...israel, country: "Palestine" };
+    const value = { place: palestine, name: "Jerusalem", monthKey: "2027-05", passedKey: null };
+    const events = [
+      { type: "RUN_STARTED", threadId: TRIP_ID, runId: "r1" },
+      { type: "CUSTOM", name: "trip_update", value },
+      {
+        type: "ACTIVITY_SNAPSHOT",
+        messageId: "card-1",
+        activityType: "daylight",
+        content: card("daylight", palestine),
+      },
+      { type: "CUSTOM", name: "reply_saved", value: { messageSeq: 4 } },
+      { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
+    ];
+    renderPlace({
+      place: israel,
+      facts: [card("money", israel)] as never[],
+      replies: [{ events: events as never }],
+    });
+    server.state.trip = { place: palestine, name: "Jerusalem", facts: [] };
+    fireEvent.change(screen.getByLabelText("Message to Layover"), {
+      target: { value: "Yes, change to Jerusalem, Palestine" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    // Israel's money card is gone; the other listing's is on its way.
+    await waitFor(() => expect(within(panel()).getByText("Loading Money")).toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "Add to trip" })).toBeInTheDocument();
+  });
+
   // The panel's brief has one source, the saved trip: it is read again after every saved reply.
   const saved = (messageSeq: number) => ({
     type: "CUSTOM",

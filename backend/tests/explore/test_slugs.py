@@ -3,8 +3,8 @@
 Expected failure before `app.explore.places` exists: the import fails.
 
 Working (counted on 24 Dec 2026 in backend/src/app/data/places.json, Wikidata, CC0): the file lists
-38,434 entries; 17 Wikidata IDs appear under more than one country (for example Q642083, Arnedo,
-under Argentina and Spain), so an entry is a (country, QID) pair. A slug is the lower-case ASCII
+38,429 entries; 13 Wikidata IDs appear under more than one country (for example Q1218, Jerusalem,
+under Israel and Palestine), so an entry is a (country, QID) pair. A slug is the lower-case ASCII
 of the name; a name shared across countries adds "-{country}"; a slug still shared inside one
 country adds "-{qid}" in lower case.
 """

@@ -1,7 +1,7 @@
 """The place list as Explore reads it (issue #326, P6a).
 
 Working (counted on 24 Dec 2026 in backend/src/app/data/places.json, Wikidata, CC0): 1,768 of the
-38,434 entries have no position, for example Dibër Municipality (Q13037427) and Akrotiri and
+38,429 entries have no position, for example Dibër Municipality (Q13037427) and Akrotiri and
 Dhekelia (Q37362). A place with no position is `None`, never 0, 0.
 """
 

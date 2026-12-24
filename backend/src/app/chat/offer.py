@@ -157,6 +157,14 @@ class Answer:
     rest: str | None = None  # what followed a "yes", for the brief agent
 
 
+def told_apart(place: TripPlace, other: TripPlace | None) -> str:
+    """The place's name, with its country when `other` is another place of the same name (owner,
+    24 Dec 2026: "Add the countries")."""
+    if other is None or fold(place.name) != fold(other.name) or same_place(place, other):
+        return place.name
+    return f"{place.name}, {place.country}"
+
+
 def offer_for(place: TripPlace, current: TripPlace | None) -> PlaceOffer:
     question, yes, no, replaces = (
         f"Plan this trip around {place.name}?",
@@ -165,8 +173,9 @@ def offer_for(place: TripPlace, current: TripPlace | None) -> PlaceOffer:
         None,
     )
     if current is not None:
-        question = f"Change this trip from {current.name} to {place.name}?"
-        yes, no, replaces = f"Yes, change to {place.name}", f"Keep {current.name}", current.name
+        old, new = told_apart(current, place), told_apart(place, current)
+        question = f"Change this trip from {old} to {new}?"
+        yes, no, replaces = f"Yes, change to {new}", f"Keep {old}", current.name
     return PlaceOffer(
         kind="place_offer",
         state="filled",
@@ -419,7 +428,9 @@ def pick_place(text: str, choices: Choices) -> ChoiceOption | None:
         return None
     words = fold(text)
     for option in options:
-        if words == fold(option.label):
+        # The label, or "Name in Country", as `town_asks` reads it.
+        named_in = fold(f"{option.place.name} in {option.place.country}") if option.place else None
+        if words in (fold(option.label), named_in):
             return option
     if choices.sets_place and words in _NO:
         return next(o for o in options if o.place is None)
@@ -546,13 +557,18 @@ def read_answer(text: str, offer: PlaceOffer) -> Answer | None:
         return Answer("no")
     words = [(m.group().casefold().replace("\u2019", "'"), m.end()) for m in _WORD.finditer(text)]
     said = " ".join(word for word, _ in words)
-    if said in _NO or said == _said(offer.no_label or ""):
+    # On a swap the short form is read too: "Keep Jerusalem" where the button names the country.
+    keep = _said(f"Keep {offer.replaces}") if offer.replaces else ""
+    if said in _NO or said in (_said(offer.no_label or ""), keep):
         return Answer("no")
     if _doubtful(text):
         return None
     if _is_whole_yes(text, offer):
         return Answer("yes")
-    for yes in (_said(offer.yes_label or ""), *_YES):
+    short = ""
+    if offer.replaces and offer.place is not None:
+        short = _said(f"Yes, change to {offer.place.name}")
+    for yes in (_said(offer.yes_label or ""), *([short] if short else []), *_YES):
         if said == yes:
             return Answer("yes")
         count = len(yes.split())
@@ -581,16 +597,22 @@ class Named:
 
 def named_place(text: str, places: Sequence[TripPlace]) -> Named | None:
     """The one offered place a message names that way, or None."""
+    # A button's words, which name the country where two places share the name.
     tapped = any(
-        text.strip() in (f"Yes, use {place.name}", f"Yes, change to {place.name}")
+        text.strip() in (f"Yes, use {name}", f"Yes, change to {name}")
         for place in places
+        for name in (place.name, f"{place.name}, {place.country}")
     )
     if not tapped and _doubtful(text):
         return None
     found = re.fullmatch(r"(yes )?(use|change to) (.+)", fold(text))
     if found is None:
         return None
-    named = [place for place in places if fold(place.name) == found[3]]
+    named = [
+        place
+        for place in places
+        if found[3] in (fold(place.name), fold(f"{place.name}, {place.country}"))
+    ]
     # One place offered before and after it moved country is one place; Jerusalem's two are not.
     if not named or not all(same_place(named[-1], place) for place in named):
         return None

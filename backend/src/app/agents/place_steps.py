@@ -38,6 +38,7 @@ from app.chat.offer import (
     pick_place,
     read_answer,
     should_offer,
+    told_apart,
     town_asks,
     trip_name,
     when_text,
@@ -72,6 +73,7 @@ from app.tools.place_match import (
     trip_place,
 )
 from app.tools.place_match import match as match_places
+from app.tools.search_query import NotSearchable, SearchQuery, build_query
 from app.trips.store import StoredMessage
 from app.trips.stored_widgets import read_stored_widget
 
@@ -206,6 +208,28 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
         case TooManyPlaces(name=name):
             return which_reply(MANY_NAMED_TEXT.format(name=name))
     return which_reply(ASK_ONE_TEXT)
+
+
+def search_for(
+    asks: Sequence[PlaceAsk], topic: str | None, current: TripPlace | None
+) -> SearchQuery | NotSearchable | Choices:
+    """What to search. A name in several countries means the trip's own place when it is one of
+    them; else a place with several listings (Jerusalem) is asked about by its listings."""
+    query = build_query(asks, topic)
+    if not isinstance(query, NotSearchable) or query.reason != "which_country":
+        return query
+    meant: Sequence[Place] = ()
+    match match_places(asks):
+        case OnePlace(place=one):
+            meant = [one]
+        case SeveralPlaces(places=several):
+            meant = several
+    for place in meant:
+        if current is not None and same_place(current, about_place(place)):
+            return SearchQuery(place=place, topic=topic or "")
+    if len(meant) > 1 and len({place.id for place in meant}) == 1:
+        return which_place([about_place(place) for place in meant], sets_place=False)
+    return query
 
 
 def without_departure(
@@ -462,6 +486,10 @@ def with_answer(reply: Reply, question: Question, brief: BriefState) -> Reply:
 
 def _not_wanted(places: PlaceState, refused: Sequence[TripPlace]) -> str:
     names = list(dict.fromkeys(place.name for place in refused))
+    current = places.current
+    # The trip's own name refused ("Keep Jerusalem, Israel"): say which stays, and no "use".
+    if current is not None and any(told_apart(current, place) != current.name for place in refused):
+        return STAYS_TEXT.format(name=f"{current.name}, {current.country}")
     use = " or ".join(f"“use {name}”" for name in names)
     same_name = len(refused) > 1 and len(names) == 1
     if places.current:
@@ -610,12 +638,12 @@ async def _yes(
     if current is not None and same_place(current, place):
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
-    lead = SET_TEXT.format(name=place.name)
+    lead = SET_TEXT.format(name=told_apart(place, current))
     brief, extracted, month = _month(answer, place, brief, extracted, places, today)
     if month:
         lead = f"{lead} {MONTH_TEXT.format(month=month)}"
     # Another listing of the same place keeps no cards of its own to go back to.
     if current is not None and current.id != place.id:
-        lead = f"{lead} {KEPT_TEXT.format(name=current.name)}"
+        lead = f"{lead} {KEPT_TEXT.format(name=told_apart(current, place))}"
     reply = brief_reply(brief, extracted, place, today, lead=lead)
     return replace(reply, set_place=place)

@@ -128,7 +128,7 @@
     {"wikidata": "Q45", "name": "Portugal", "currencies": [{"code": "EUR", "name": "euro"}]},
     {"wikidata": "Q574", "name": "Timor-Leste", "currencies": [{"code": "USD", "name": "United States dollar"}]},
     {"wikidata": "Q5785", "name": "Cayman Islands", "currencies": [{"code": "KYD", "name": "Cayman Islands dollar"}]},
-    {"wikidata": "Q6250","read": "2026-12-24", "name": "Western Sahara", "currencies": [{"code": "MAD", "name": "Moroccan dirham"}]},
+    {"wikidata": "Q6250", "read": "2026-12-24", "name": "Western Sahara", "currencies": [{"code": "MAD", "name": "Moroccan dirham"}]},
     {"wikidata": "Q657", "name": "Chad", "currencies": [{"code": "XAF", "name": "Central African CFA franc"}]},
     {"wikidata": "Q664", "name": "New Zealand", "currencies": [{"code": "NZD", "name": "New Zealand dollar"}]},
     {"wikidata": "Q668", "name": "India", "currencies": [{"code": "INR", "name": "Indian rupee"}]},

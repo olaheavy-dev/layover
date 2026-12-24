@@ -72,6 +72,20 @@ describe("a working trip's place section", () => {
     expect(parts.map?.state).toBe("loading");
   });
 
+  it("leaves out a card pinned under the other listing of the place", () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    const pin = {
+      message_seq: 2,
+      widget_index: 0,
+      widget: card("money", israel),
+      place_id: israel.id,
+      place_name: "Jerusalem",
+    };
+    expect(workingPlace([], new Set(), israel, [pin]).pinned).toHaveLength(1);
+    const palestine = { ...israel, country: "Palestine" };
+    expect(workingPlace([], new Set(), palestine, [pin]).pinned).toHaveLength(0);
+  });
+
   it("shows pins of this place or of none, and one card once", () => {
     const widget = card("money");
     const pin = (seq: number, place: typeof LISBON | null) => ({

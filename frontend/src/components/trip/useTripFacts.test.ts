@@ -166,6 +166,17 @@ describe("useTripFacts", () => {
     expect(server.streams).toHaveLength(2);
   });
 
+  it("takes no card of another listing from a run, and reads the trip", async () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    const palestine = { ...israel, country: "Palestine" };
+    const view = await hook([], { place: israel, monthKey: "2027-05" });
+    // Another tab has changed the listing: the run is about Jerusalem, Palestine.
+    server.state.trip = { place: palestine, facts: [] };
+    await say(0, start(israel, "money"), fact(card("money", palestine), palestine));
+    expect(view.result.current.widgets).toEqual([]);
+    expect(onRead).toHaveBeenCalledWith(expect.objectContaining({ place: palestine }));
+  });
+
   it("a new month puts the dated cards back to loading and asks again", async () => {
     const view = await hook([card("money"), card("daylight"), card("sea_conditions")]);
     server.state.trip = { place: LISBON, month_key: "2027-06", facts: [card("money")] };

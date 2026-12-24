@@ -192,3 +192,28 @@ def test_every_table_row_quotes_a_place_in_the_list() -> None:
     )
     for row in table["places"]:
         assert _listed(row["wikidata"]) == ([row["take"]] if row["take"] else []), row["name"]
+
+
+@pytest.mark.parametrize(
+    ("place_id", "name", "country", "wrong"),
+    [
+        ("Q958144", "Didim", "Turkey", "Greece"),
+        ("Q642083", "Arnedo", "Spain", "Argentina"),
+        ("Q55614362", "Imvepi Refugee Settlement", "Uganda", "South Sudan"),
+        ("Q2298534", "Tel Sheva", "Israel", "Jordan"),
+        ("Q2298534", "Tel Sheva", "Israel", "Palestine"),
+    ],
+)
+def test_a_wrong_extra_country_in_wikidata_is_gone(
+    place_id: str, name: str, country: str, wrong: str
+) -> None:
+    """Owner, 24 Dec 2026: "Correct the four". Each item's own description and position on
+    Wikidata (read 24 Dec 2026) puts it in `country`; `wrong` was never right, so it is not a
+    former country."""
+    assert _listed(place_id) == [country]
+    matched = match([PlaceAsk(name=name)])
+    assert isinstance(matched, OnePlace)
+    assert matched.place.country == country
+    named = match([PlaceAsk(name=name, country=wrong)])
+    assert isinstance(named, NoPlace)
+    assert named.reason == "unknown"

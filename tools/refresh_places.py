@@ -622,6 +622,8 @@ def formerly(table: Row) -> dict[str, list[str]]:
     A place left out passes them to the entry that is the same area (`same_as`)."""
     found: dict[str, set[str]] = {}
     for entry in table.get("places", []):
+        if entry.get("match") == "error":
+            continue  # a wrong country in Wikidata was never right, so nobody should find the place by it
         found.setdefault(entry["wikidata"] if entry["take"] is not None else entry["same_as"], set()).update(entry["drops"])
     return {qid: sorted(found[qid]) for qid in sorted(found)}
 

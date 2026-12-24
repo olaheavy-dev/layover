@@ -91,7 +91,10 @@ export function AddToTrip({
   const offered = pins !== null && seq !== undefined && canAddToTrip(widget, pins.place);
   const elsewhere = pins !== null && seq !== undefined ? pins.savedWith(seq, index) : null;
   // The server may save a press under a place this page does not show yet (changed in another tab).
-  const savedAway = !pinned && elsewhere !== null && (!offered || sentFor === pins?.place?.id);
+  const savedAway =
+    !pinned &&
+    elsewhere !== null &&
+    (!offered || sentFor === (pins?.place ? listingOf(pins.place) : null));
   useEffect(() => {
     if (moveFocus.current && (pinned || savedAway)) {
       moveFocus.current = false;
@@ -143,7 +146,7 @@ export function AddToTrip({
     setBusy(true);
     setFailed(false);
     moveFocus.current = true;
-    const at = pins!.place?.id ?? null;
+    const at = pins!.place ? listingOf(pins!.place) : null;
     const ok = await pins!.pin(seq, index, widget);
     if (!ok) moveFocus.current = false;
     setSentFor(ok ? at : null);

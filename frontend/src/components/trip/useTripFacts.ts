@@ -356,6 +356,12 @@ export function useTripFacts(
             }
             started ||= event.type === "start";
             if (!started || event.place_id !== placeId) continue;
+            // A card of another listing: the place changed elsewhere. As a stale run, read the
+            // trip again.
+            if (event.type === "fact" && !isAbout(event.widget, placeRef.current!)) {
+              stale = true;
+              break;
+            }
             streaming = true;
             if (event.type === "fact" && isFact(event.widget)) {
               answered.add(event.widget.kind);
