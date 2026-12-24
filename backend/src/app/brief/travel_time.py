@@ -284,7 +284,10 @@ def travel_time_in(month: int, text: str, today: date) -> TravelTime | None:
     not past; None when all are. A month that `text` does not clearly offer is read on its own,
     as the next one. Text of any length is read, as `months_named` does."""
     tokens = _tidy(_TOKEN.findall(text.lower()))
-    mentions = _months_written(tokens, every=True)
+    mentions = _months_written(tokens)
+    if all(mention.month != month for mention in mentions):
+        # Only now can a bare "may" be the month: in "We may fly in May" the first one is a verb.
+        mentions = _months_written(tokens, every=True)
     named = [at for at, mention in enumerate(mentions) if mention.month == month]
     if not named:
         name = next(name for name, number in MONTHS.items() if number == month)

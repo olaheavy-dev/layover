@@ -308,6 +308,13 @@ async def test_two_months_keep_a_card_each(fakes: Fakes, client: httpx.AsyncClie
         ("Public holidays in April 2028, or May?", 5, month(2028, 5)),
         ("Public holidays in April 2028 vs May?", 5, month(2028, 5)),
         ("Public holidays in February 2028 or March?", 3, month(2028, 3)),
+        # The verb "may" is not the month when the month is written too.
+        ("We may fly in March 2028 or May 2029. Which holidays?", 5, month(2029, 5)),
+        (
+            "We may fly on 3 April or 9 May 2028. Which holidays?",
+            5,
+            TravelTime(2028, 5, date(2028, 5, 9), None, dates_set=True),
+        ),
         # A past trip's year is not the year of the month asked about.
         ("I went in May 2026, what about holidays in October?", 10, month(2027, 10)),
         ("We loved it in October 2025. Any holidays in May?", 5, month(2027, 5)),
