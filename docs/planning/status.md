@@ -177,7 +177,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 1. **The owner tries wave 1,** then says whether wave 2 starts (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
 2. **Sort Dependabot's five new pull requests** (#457 to #461, see "Open pull requests").
 3. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
-4. **Triage the new `noticed` issues:** #412, #414, #420, #422, #440, #447, #450, #453, #454 and #455. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+4. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454 and #455. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 5. **Update `orjson` when a fixed version is released (#426):** its four Dependabot alerts were dismissed on 22 Dec 2026 because no fix existed, so GitHub will not remind anyone.
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").

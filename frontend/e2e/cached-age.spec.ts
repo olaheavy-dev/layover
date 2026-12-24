@@ -110,7 +110,9 @@ test.describe("Cached label tooltip with a mouse", () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await expect(tooltip).toBeVisible();
     const to = (await tooltip.boundingBox())!;
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 40 });
+    // Few steps: each waits for the browser, and on a busy machine 40 of them spent longer in the
+    // 16 px gap than the close delay (#440). Five, about 7 px apart, still stop inside the gap.
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
     // Longer than the close delay, so a tooltip that closed on the way would be gone by now.
     await page.waitForTimeout(600);
     await expect(tooltip).toBeVisible();
