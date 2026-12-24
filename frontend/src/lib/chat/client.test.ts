@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { nth } from "@/components/widgets/testing";
 
 import type { BaseEvent } from "@ag-ui/core";
 
-import { chatReducer, initialChat, useChat, type ChatMessage } from "./client";
+import { chatReducer, initialChat, useChat, type ChatMessage, type TripUpdate } from "./client";
 import { fakeFetch, sampleRun, tripCreated, withTripCreated } from "./testing";
 
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
@@ -413,5 +416,67 @@ describe("a streamed reply's saved position (reply_saved)", () => {
     });
     const replies = result.current.messages.filter((m) => m.role === "layover");
     expect(replies.map((m) => m.role === "layover" && m.seq)).toEqual([2, 6]);
+  });
+});
+
+// The CUSTOM event "trip_update" (step 3): the trip's full current state, all three fields always.
+describe("the trip_update event", () => {
+  const lisbon = {
+    id: "Q597",
+    name: "Lisbon",
+    country: "Portugal",
+    country_code: "PT",
+    kind: "town",
+    position: { lat: 38.708, lon: -9.139 },
+    facts_at: null,
+  };
+  const after = (value: unknown) => {
+    let state = chatReducer(initialChat([], "AbCdEfGhIjKlMnOpQrStUv"), {
+      type: "send",
+      message: { id: "m1", text: "Yes, use Lisbon" },
+      replyId: "r1",
+    });
+    state = chatReducer(state, {
+      type: "event",
+      event: { type: "CUSTOM", name: "trip_update", value } as never,
+    });
+    return state.tripUpdate;
+  };
+
+  it("keeps the place, the name and the month, with their nulls", () => {
+    const update = { place: lisbon, name: "Lisbon, May 2027", monthKey: "2027-05" };
+    expect(after(update)).toEqual(update);
+    expect(after({ place: null, name: null, monthKey: null })).toEqual({
+      place: null,
+      name: null,
+      monthKey: null,
+    });
+  });
+
+  it("ignores one that is missing a field or has a broken place", () => {
+    expect(after({ place: lisbon, name: "Lisbon" })).toBeNull();
+    expect(after({ place: { name: "Lisbon" }, name: null, monthKey: null })).toBeNull();
+    expect(after(null)).toBeNull();
+  });
+});
+
+describe("the trip_update event (schemas/chat)", () => {
+  const { $defs } = JSON.parse(
+    readFileSync(
+      path.resolve(process.cwd(), "..", "schemas", "chat", "chat-event.schema.json"),
+      "utf8",
+    ),
+  );
+  // Typed by the website's type, so a renamed field there fails to compile here.
+  const fields: Record<keyof TripUpdate, null> = { place: null, name: null, monthKey: null };
+
+  it("has the website's envelope and field names", () => {
+    expect($defs.TripUpdate.properties.type.const).toBe("CUSTOM");
+    expect($defs.TripUpdate.properties.name.const).toBe("trip_update");
+    expect($defs.TripUpdate.required.sort()).toEqual(["name", "type", "value"]);
+    expect(Object.keys($defs.TripUpdateValue.properties).sort()).toEqual(
+      Object.keys(fields).sort(),
+    );
+    expect($defs.TripUpdateValue.required.sort()).toEqual(Object.keys(fields).sort());
   });
 });

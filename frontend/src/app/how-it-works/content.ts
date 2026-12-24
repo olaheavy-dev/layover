@@ -2,8 +2,10 @@
 // (docs/design/reviews/how-it-works/review.md). The data sources list
 // (docs/references/data-sources.md) is the record of the sources and their terms.
 
+import currencies from "@/components/widgets/currencyExponents.json";
+
 // When the terms of every source below were checked (docs/references/data-sources.md).
-export const SOURCES_CHECKED = "19 Nov 2026";
+export const SOURCES_CHECKED = "between 19 Nov and 22 Dec 2026";
 
 // The six promises, as the approved Page 4 pills (docs/design/reviews/how-it-works/review.md, v7).
 // They have no explanation lines (owner's answer to Q1, 14 Dec 2026: "Drop them"); decision 0011 and
@@ -40,21 +42,49 @@ export const SOURCES = [
   {
     name: "Wikivoyage",
     href: "https://en.wikivoyage.org/",
-    gives: "Destination guides.",
+    gives:
+      "Destination guides, and a short introduction to a place, quoted, without its footnote marks.",
     terms: "Free, no key. The text is CC BY-SA 4.0: Layover credits it and links back.",
+    links: [{ label: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" }],
   },
   {
     name: "Open-Meteo",
     href: "https://open-meteo.com/en/docs",
-    gives: "Weather forecasts and history.",
+    gives: "Past weather, for the monthly averages of a place.",
     terms:
-      "Free for non-commercial use, no key. The data is CC BY 4.0, with a credit link next to it.",
+      "Free for non-commercial use, no key. The data is CC BY 4.0. Generated using Copernicus Climate Change Service information 2022. Layover works out the monthly averages from daily values.",
+    links: [
+      { label: "Weather data by Open-Meteo.com", href: "https://open-meteo.com/" },
+      { label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" },
+      { label: "ERA5", href: "https://doi.org/10.24381/cds.adbb2d47" },
+      { label: "ERA5-Land", href: "https://doi.org/10.24381/CDS.E2161BAC" },
+    ],
   },
   {
     name: "Frankfurter",
     href: "https://frankfurter.dev/",
-    gives: "European Central Bank exchange rates.",
-    terms: "Free, no key. Daily reference rates.",
+    gives: "Exchange rates: the European Central Bank's first, then Frankfurter's own rate.",
+    terms:
+      "Free, no key. The Bank publishes euro rates, so a pound rate is worked out from European Central Bank rates. Any other Frankfurter rate is shown as “Worked out by Frankfurter, not an official rate”.",
+    links: [
+      {
+        label: "European Central Bank terms",
+        href: "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html",
+      },
+    ],
+  },
+  {
+    name: "Gibraltar and Falkland Islands governments",
+    href: "https://www.gibraltarlaws.gov.gi/legislations/currency-notes-act-2011-2665/download",
+    gives: "That a Gibraltar pound and a Falkland Islands pound are each worth one pound sterling.",
+    terms: "Official pages, read by hand; one fact from each.",
+    links: [
+      {
+        label: "Gibraltar, Currency Notes Act 2011",
+        href: "https://www.gibraltarlaws.gov.gi/legislations/currency-notes-act-2011-2665/download",
+      },
+      { label: "Falkland Islands Government", href: "https://www.gov.fk/finance/currency/" },
+    ],
   },
   {
     name: "OurAirports",
@@ -65,23 +95,43 @@ export const SOURCES = [
   {
     name: "Open-Meteo Marine",
     href: "https://open-meteo.com/en/docs/marine-weather-api",
-    gives:
-      "Sea surface temperature, waves and swell. The page says accuracy at coastal areas is limited.",
-    terms: "Free for non-commercial use, no key. CC BY 4.0: Layover credits the model providers.",
+    gives: "Sea surface temperature. The page says accuracy at coastal areas is limited.",
+    terms:
+      "Free for non-commercial use, no key. CC BY 4.0: generated using E.U. Copernicus Marine Service Information. Layover works out the monthly averages from hourly values.",
+    links: [
+      { label: "Weather data by Open-Meteo.com", href: "https://open-meteo.com/" },
+      { label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" },
+      { label: "Copernicus Marine product 00017", href: "https://doi.org/10.48670/moi-00017" },
+      { label: "Copernicus Marine product 00016", href: "https://doi.org/10.48670/moi-00016" },
+    ],
   },
   {
-    name: "sunrise-sunset.org",
-    href: "https://sunrise-sunset.org/api",
-    gives: "Sunrise, sunset, twilight and golden hour for any date and place, in local time.",
+    name: "astral",
+    href: "https://sffjunkie.github.io/astral/",
+    gives:
+      "Sunrise, sunset and day length. Layover calculates them on its own server, using the US Naval Observatory's definition.",
+    terms: "Nothing is sent. Apache-2.0.",
+  },
+  {
+    name: "timezonefinder",
+    href: "https://timezonefinder.readthedocs.io/",
+    gives: "The time zone of a place, for the time difference.",
     terms:
-      "No sign-up or key. Layover shows a visible link to sunrise-sunset.org where the data is shown.",
+      "The zone map is © OpenStreetMap contributors, under the Open Database License, built by timezone-boundary-builder. Nothing is sent.",
+    links: [
+      {
+        label: "OpenStreetMap copyright and licence",
+        href: "https://www.openstreetmap.org/copyright",
+      },
+    ],
   },
   {
     name: "IANA time zone database",
     href: "https://data.iana.org/time-zones/tz-link.html",
     gives:
-      "The history of local time for places worldwide, so Layover can work out the time difference from the UK.",
-    terms: "Offline, public domain.",
+      "The clock rules for places worldwide, through the tzdata package, so Layover can work out the time difference from the UK.",
+    terms:
+      "The time zone data is public domain. The tzdata package is Apache-2.0. Nothing is sent.",
   },
   {
     name: "OpenFreeMap",
@@ -92,9 +142,19 @@ export const SOURCES = [
   {
     name: "Wikipedia and Wikidata",
     href: "https://www.mediawiki.org/wiki/Wikimedia_APIs",
-    gives: "Article summaries, and structured facts such as population and languages.",
+    gives:
+      "Article summaries, an introduction where no Wikivoyage guide can be quoted, and structured facts such as population and languages.",
     terms:
-      "No key. Wikipedia text is CC BY-SA, with a credit and a link to the page. Wikidata is CC0.",
+      "No key. Wikipedia text is CC BY-SA 4.0, with a credit and a link to the page. Wikidata is CC0.",
+    links: [{ label: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" }],
+  },
+  {
+    name: "Unicode CLDR",
+    href: "https://cldr.unicode.org/",
+    gives: "How many decimal places each currency uses.",
+    terms: "Unicode License V3. Unicode’s notice is below.",
+    links: [{ label: "Unicode License V3", href: currencies.licence_url }],
+    notice: { label: "Unicode’s notice", text: currencies.licence_notice },
   },
   {
     name: "OpenStreetMap, through Overpass",

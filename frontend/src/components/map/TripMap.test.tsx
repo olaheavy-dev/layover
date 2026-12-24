@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 
+import { TOWN_ZOOM } from "./camera";
 import { MAP_LOAD_TIMEOUT_MS, WELCOME_BOUNDS } from "./mapConfig";
 import { TripMap } from "./TripMap";
 
@@ -635,5 +636,119 @@ describe("TripMap marks", () => {
     await waitFor(() => expect(onOverlayHeight).toHaveBeenCalledWith(96));
     // The sheet's 300 px plus the controls' 96 px.
     await waitFor(() => expect(map.fits.at(-1)?.[1]).toMatchObject({ padding: { bottom: 396 } }));
+  });
+});
+
+// Step 3 (spec 6b.6): after a yes the map moves to the place, even if the traveller had moved it.
+describe("TripMap and the trip's place", () => {
+  beforeEach(() => {
+    FakeMap.instances = [];
+    FakeMarker.instances = [];
+    FakeMap.throwOnCreate = false;
+  });
+
+  const lisbonPlace = { id: "Q597", kind: "town", position: { lat: 38.708, lon: -9.139 } } as const;
+  const empty = { place_widgets: [] } as never;
+
+  it("moves to the place after a yes, though the traveller has dragged the map", async () => {
+    const { rerender } = render(<TripMap trip={empty} padding={{}} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    act(() => map.emit("dragstart"));
+    rerender(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    expect(map.flights[0]).toMatchObject({ center: [-9.139, 38.708], zoom: TOWN_ZOOM });
+    expect(map.flights[0]).not.toHaveProperty("essential");
+  });
+
+  // An island's zoom comes from the free map area, its width and its height (spec 6b.6).
+  // Working: MapLibre's tiles are 512 px, so a pixel at zoom z covers
+  // 40,075,016.686 m × cos(latitude) / (512 × 2^z). The camera must hold 360 km by 300 km, so a
+  // pixel covers the larger of 360,000 m / free width and 300,000 m / free height, and
+  // z = log2(40,075,016.686 × cos(latitude) / (512 × metres per pixel)), never closer than 6.5.
+  // Sizes: the free map at 390, 768, 1024 and 1440 px wide (390×240, 768×250, 1024×210, 570×840).
+  // At 390, 768 and 1024 the height decides: 300,000/240 = 1,250, /250 = 1,200, /210 = 1,428.6 m.
+  // At 1440 the width decides (631.6 m), which gives more than 6.5.
+  // Source: https://wiki.openstreetmap.org/wiki/Zoom_levels (the formula, for 256 px tiles),
+  // src/camera/projected_camera.ts in maplibre/maplibre-gl-js (MapLibre's world is 512 px × 2^z); each
+  // island's latitude is its Wikidata position in trip_islands.json.
+  const ISLANDS = [
+    ["Sicily", 37.5667, 14.2667, [5.633, 5.692, 5.441, 6.5]],
+    ["Sardinia", 40.0, 9.0, [5.584, 5.643, 5.391, 6.5]],
+    ["Crete", 35.3097, 24.8933, [5.675, 5.734, 5.483, 6.5]],
+    ["Tenerife", 28.2686, -16.6056, [5.785, 5.844, 5.593, 6.5]],
+  ] as const;
+  // The map's box, and what the sheet (below 1280 px) or the panel (from it) covers of it.
+  const LAYOUTS = [
+    { at: 390, width: 390, height: 640, padding: { bottom: 400 } },
+    { at: 768, width: 768, height: 650, padding: { bottom: 400 } },
+    { at: 1024, width: 1024, height: 510, padding: { bottom: 300 } },
+    { at: 1440, width: 1010, height: 840, padding: { left: 440 } },
+  ];
+  it.each(
+    ISLANDS.flatMap(([name, lat, lon, zooms]) =>
+      LAYOUTS.map((layout, index) => ({ name, lat, lon, zoom: zooms[index]!, ...layout })),
+    ),
+  )("holds the whole of $name at $at px", async ({ lat, lon, zoom, width, height, padding }) => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+    const island = { id: "island", kind: "island", position: { lat, lon } };
+    render(<TripMap trip={empty} padding={padding} place={island} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    const flown = map.flights.at(-1) as { center: number[]; zoom: number };
+    expect(flown.center).toEqual([lon, lat]);
+    expect(flown.zoom).toBeCloseTo(zoom, 2);
+    vi.restoreAllMocks();
+  });
+
+  // Working: as above, for Sicily. 1010×840 less the panel's 440 is 570×840: 6.5 (the closest).
+  // At 640×650 the free map is 200×650: 360,000/200 = 1,800 m a pixel, so
+  // log2(40,075,016.686 × cos(37.5667°) / 512 / 1,800) = 5.107.
+  it("zooms an island again when the window changes size under the same padding", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1010);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(840);
+    const island = { id: "island", kind: "island", position: { lat: 37.5667, lon: 14.2667 } };
+    render(<TripMap trip={empty} padding={{ left: 440 }} place={island} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    width.mockReturnValue(640);
+    height.mockReturnValue(650);
+    act(() => map.emit("resize"));
+    await waitFor(() =>
+      expect((map.flights.at(-1) as { zoom: number }).zoom).toBeCloseTo(5.107, 2),
+    );
+    vi.restoreAllMocks();
+  });
+
+  // A phone on its side, the sheet at half, leaves a strip of map. 844×240 less 180: 844×60, so
+  // 300,000/60 = 5,000 m a pixel and Sicily's zoom is log2(40,075,016.686 × cos(37.5667°) / 512 /
+  // 5,000) = 3.633.
+  it("zooms out far enough for an island on a phone on its side", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(844);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(240);
+    const island = { id: "island", kind: "island", position: { lat: 37.5667, lon: 14.2667 } };
+    render(<TripMap trip={empty} padding={{ bottom: 180 }} place={island} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    expect((map.flights.at(-1) as { zoom: number }).zoom).toBeCloseTo(3.633, 2);
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the view for a place with no position", async () => {
+    const { rerender } = render(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.flights.length).toBeGreaterThan(0));
+    const moves = map.flights.length + map.fits.length;
+    rerender(
+      <TripMap trip={empty} padding={{}} place={{ id: "Q1", kind: "town", position: null }} />,
+    );
+    await waitFor(() => expect(map.paddings.length).toBeGreaterThan(0));
+    expect(map.flights.length + map.fits.length).toBe(moves);
   });
 });

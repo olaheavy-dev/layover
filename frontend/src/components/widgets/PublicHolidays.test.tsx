@@ -154,3 +154,29 @@ describe("PublicHolidays", () => {
     expect(screen.queryByText(/No public holidays/)).toBeNull();
   });
 });
+
+// Step 3: dates that touch a later month carry `end_year` and `end_month` (spec 6b.4).
+describe("PublicHolidays across months", () => {
+  const over = async (state: "filled" | "empty", end: { end_year: number; end_month: number }) => ({
+    ...(await sampleOf("public_holidays", state)),
+    year: 2026,
+    month: 12,
+    ...end,
+  });
+
+  it("names both months, across a year", async () => {
+    render(<PublicHolidays widget={await over("filled", { end_year: 2027, end_month: 1 })} />);
+    expect(screen.getByText(/December 2026 to January 2027/)).toBeInTheDocument();
+  });
+
+  it("says there are none in the whole period", async () => {
+    const widget = {
+      ...(await over("empty", { end_year: 2027, end_month: 1 })),
+      has_regions: false,
+    };
+    render(<PublicHolidays widget={widget} />);
+    expect(
+      screen.getByText("No public holidays in December 2026 to January 2027."),
+    ).toBeInTheDocument();
+  });
+});

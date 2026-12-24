@@ -11,16 +11,25 @@ export type Pin = components["schemas"]["Pin"];
 
 // A pinned side answer with the stored widget it points at, found again in the trip's messages
 // (a pin holds a position, never a copy).
-export type PinnedCard = { message_seq: number; widget_index: number; widget: ChatWidget };
+export type PinnedCard = {
+  message_seq: number;
+  widget_index: number;
+  widget: ChatWidget;
+  // The place it was saved with; null or unset for a card pinned before the trip had one.
+  place_id?: string | null;
+  place_name?: string | null;
+};
 
 // A working trip's name before any brief has one.
 export const UNNAMED_TRIP = "A new trip";
 
 /**
- * The trip's name: the saved brief's, or else the last brief the chat showed (the sample routes
+ * The trip's name: the one the server gives (the place, and the month once there is one), or else
+ * the saved brief's, or else the last brief the chat showed (the sample routes
  * save each reply's widgets but not the brief itself), or else "A new trip".
  */
 export function tripNameOf(trip: WorkingTrip): string {
+  if (trip.name) return trip.name;
   if (trip.brief?.trip_name) return trip.brief.trip_name;
   for (const message of [...trip.messages].reverse()) {
     for (const widget of [...message.widgets].reverse()) {
@@ -81,6 +90,11 @@ export function toChatMessages(messages: WorkingMessage[]): ChatMessage[] {
   });
 }
 
+/** The saved facts of the trip's place, as stored copies: Live reads Cached (decision 0025). */
+export function factsOf(trip: Pick<WorkingTrip, "facts">): ChatWidget[] {
+  return readBackAll(trip.facts);
+}
+
 /**
  * The pinned cards of a trip: each pin looked up in its message. A pin whose widget is gone, or
  * that no longer loads, is left out (a card that cannot be read is not shown as a fact).
@@ -90,7 +104,13 @@ export function pinnedCardsOf(trip: Pick<WorkingTrip, "messages" | "pinned">): P
     const widget = trip.messages.find((m) => m.seq === pin.message_seq)?.widgets[pin.widget_index];
     if (!widget || widget.kind === "unloadable") return [];
     return [
-      { message_seq: pin.message_seq, widget_index: pin.widget_index, widget: readBackAll(widget) },
+      {
+        message_seq: pin.message_seq,
+        widget_index: pin.widget_index,
+        widget: readBackAll(widget),
+        place_id: pin.place_id ?? null,
+        place_name: pin.place_name ?? null,
+      },
     ];
   });
 }

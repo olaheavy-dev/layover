@@ -98,4 +98,19 @@ describe("Privacy", () => {
       "/privacy",
     );
   });
+
+  it("names the sources of a place's facts and what each receives", () => {
+    render(<Privacy />);
+    const services = (document.getElementById("services") as HTMLElement).textContent ?? "";
+    expect(services).toContain("Wikivoyage or Wikipedia");
+    expect(services).toContain("Open-Meteo");
+    expect(services).toContain("Frankfurter");
+    expect(services).toContain(
+      "the place's map position, dates, a currency code or the title of its page",
+    );
+    expect(services).toContain("never your words or your trip");
+    expect((document.getElementById("kept") as HTMLElement).textContent).toContain(
+      "the place you choose and the facts shown about it",
+    );
+  });
 });

@@ -1,8 +1,10 @@
 import { CircleAlert } from "lucide-react";
+import { useId } from "react";
 
 import type { components } from "@/lib/api/schema";
 
 import { CardSlotOutlet } from "./CardSlot";
+import { RetryButton } from "./FactContext";
 import { LoadingRegion } from "./InChatLog";
 import { NotKnown } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
@@ -52,6 +54,7 @@ export function WidgetFrame({
   loadingFooter?: { sources?: [status: string, name: string][]; note?: React.ReactNode };
   children?: React.ReactNode;
 }) {
+  const titleId = useId();
   let body: React.ReactNode;
   switch (state) {
     case "loading":
@@ -97,11 +100,18 @@ export function WidgetFrame({
           {kicker}
         </p>
       ) : null}
-      <h3 data-widget-title className="font-display text-lg font-semibold">
+      {/* Focusable by script: "Try again" moves focus here (FactContext.tsx). */}
+      <h3
+        id={titleId}
+        data-widget-title
+        tabIndex={-1}
+        className="font-display scroll-mt-16 text-lg font-semibold"
+      >
         {title}
       </h3>
       {notice}
       {body}
+      <RetryButton describedBy={titleId} />
       <CardSlotOutlet />
       {state === "loading" && loadingFooter ? (
         <footer className="border-border-primary flex flex-col gap-1 border-t pt-2">

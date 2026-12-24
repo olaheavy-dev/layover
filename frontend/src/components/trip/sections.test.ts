@@ -1,6 +1,8 @@
 import type { Trip } from "@/lib/samples";
 
-import { PLACE_ORDER, placeParts } from "./sections";
+import { card, LISBON, PORTO } from "@/lib/facts.testing";
+
+import { PINNED_TITLE, PLACE_ORDER, placeParts, workingPlace } from "./sections";
 
 const w = (kind: string, extra: object = {}) => ({ kind, state: "filled", sources: [], ...extra });
 const trip = (kinds: object[]) => ({ place_widgets: kinds }) as unknown as Trip;
@@ -28,5 +30,59 @@ describe("the place section's parts", () => {
     const parts = placeParts(trip([w("fare_card")]));
     expect(parts.map).toBeNull();
     expect(parts.intro).toBeNull();
+  });
+});
+
+// Step 3: a working trip's place section, filled from the facts route.
+describe("a working trip's place section", () => {
+  const facts = [
+    "time_difference",
+    "map",
+    "money",
+    "place_intro",
+    "public_holidays",
+    "sea_conditions",
+    "advice_card",
+    "daylight",
+    "climate_chart",
+  ].map((kind) => card(kind as "money"));
+
+  it("puts the cards in the approved order", () => {
+    const parts = workingPlace(facts, new Set(), LISBON, []);
+    expect(parts.cards.map((widget) => widget.kind)).toEqual([
+      "advice_card",
+      "climate_chart",
+      "money",
+      "sea_conditions",
+      "daylight",
+      "public_holidays",
+      "time_difference",
+    ]);
+    expect(parts.intro?.kind).toBe("place_intro");
+    expect(parts.map?.kind).toBe("map");
+    expect(PINNED_TITLE).toBe("Added from the chat");
+  });
+
+  it("holds a loading card in its place for each fact on its way", () => {
+    const parts = workingPlace([card("daylight")], new Set(["money", "map"]), LISBON, []);
+    expect(parts.cards.map((widget) => [widget.kind, widget.state])).toEqual([
+      ["money", "loading"],
+      ["daylight", "filled"],
+    ]);
+    expect(parts.map?.state).toBe("loading");
+  });
+
+  it("shows pins of this place or of none, and one card once", () => {
+    const widget = card("money");
+    const pin = (seq: number, place: typeof LISBON | null) => ({
+      message_seq: seq,
+      widget_index: 0,
+      widget,
+      place_id: place?.id ?? null,
+      place_name: place?.name ?? null,
+    });
+    const pinned = [pin(2, null), pin(2, LISBON), pin(4, PORTO), pin(6, LISBON)];
+    const parts = workingPlace([], new Set(), LISBON, pinned);
+    expect(parts.pinned.map((p) => p.message_seq)).toEqual([2, 6]);
   });
 });

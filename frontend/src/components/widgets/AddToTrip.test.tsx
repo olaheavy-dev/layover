@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { PinsProvider, usePins } from "@/components/chat/pins";
 import type { ChatWidget } from "@/lib/chat/client";
+import type { TripPlace } from "@/lib/facts";
+import { LISBON } from "@/lib/facts.testing";
 
 import { AddToTrip } from "./AddToTrip";
 import { sampleOf } from "./testing";
@@ -29,11 +31,17 @@ function renderButton(
   widget: ChatWidget,
   send = reply(200, [PIN]),
   seq?: number | null,
-  place: string | undefined = "Lisbon",
+  place: TripPlace | null = LISBON,
 ) {
+  // The samples do not say which place they are about; a working trip's cards do.
+  const about = { id: LISBON.id, country: LISBON.country };
   render(
-    <PinsProvider tripId={TRIP} initial={[]} place={place} onView={onView} send={send}>
-      <AddToTrip seq={seq === null ? undefined : (seq ?? 2)} index={0} widget={widget} />
+    <PinsProvider tripId={TRIP} initial={[]} place={place ?? undefined} onView={onView} send={send}>
+      <AddToTrip
+        seq={seq === null ? undefined : (seq ?? 2)}
+        index={0}
+        widget={{ about, ...widget } as ChatWidget}
+      />
     </PinsProvider>,
   );
   return send;
@@ -73,13 +81,20 @@ describe("AddToTrip", () => {
     render(
       <PinsProvider
         tripId={TRIP}
-        place="Lisbon"
+        place={LISBON}
         onView={onView}
         initial={[
           { message_seq: 2, widget_index: 0, widget: await sampleOf("daylight", "filled") },
         ]}
       >
-        <AddToTrip seq={2} index={0} widget={await sampleOf("daylight", "filled")} />
+        <AddToTrip
+          seq={2}
+          index={0}
+          widget={{
+            ...(await sampleOf("daylight", "filled")),
+            about: { id: LISBON.id, country: LISBON.country },
+          }}
+        />
       </PinsProvider>,
     );
     expect(screen.getByText("Already in your trip")).toBeInTheDocument();
@@ -141,30 +156,11 @@ describe("AddToTrip", () => {
   });
 
   it("offers nothing before a place is chosen", async () => {
-    renderButton(await sampleOf("daylight", "filled"), undefined, undefined, "");
+    renderButton(await sampleOf("daylight", "filled"), undefined, undefined, null);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("offers it on a card about the chosen place, ignoring case and spaces", async () => {
-    renderButton(await sampleOf("daylight", "filled"), undefined, undefined, "  LISBON ");
-    expect(screen.getByRole("button", { name: "Add to trip" })).toBeInTheDocument();
-  });
-
-  it("offers nothing on a card about another place", async () => {
-    renderButton(await sampleOf("daylight", "filled"), undefined, undefined, "Porto");
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("offers nothing when the names only share a part (no substring match)", async () => {
-    // The sample daylight card is about "Lisbon".
-    renderButton(await sampleOf("daylight", "filled"), undefined, undefined, "Lisbo");
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("offers nothing on a card that names no place (money carries only a country)", async () => {
-    renderButton(await sampleOf("money", "filled"));
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
+  // Which card is about the trip's place (by ID, and advice by country) is in pins.test.tsx.
 
   it("says where the card goes", async () => {
     renderButton(await sampleOf("daylight", "filled"));
@@ -231,13 +227,16 @@ describe("AddToTrip", () => {
           releases.push((body) => resolve(new Response(JSON.stringify(body), { status: 200 })));
         }),
     );
-    const widget = await sampleOf("daylight", "filled");
+    const widget = {
+      ...(await sampleOf("daylight", "filled")),
+      about: { id: LISBON.id, country: LISBON.country },
+    };
     function Held() {
       const pins = usePins();
       return <p data-testid="held">{pins?.cards.map((c) => c.widget_index).join(",")}</p>;
     }
     render(
-      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
+      <PinsProvider tripId={TRIP} initial={[]} place={LISBON} send={send}>
         <AddToTrip seq={2} index={0} widget={widget} />
         <AddToTrip seq={2} index={1} widget={widget} />
         <Held />
@@ -251,12 +250,5 @@ describe("AddToTrip", () => {
     await act(async () => releases[1]!([pin(0), pin(1)]));
     await act(async () => releases[0]!([pin(0)]));
     expect(screen.getByTestId("held")).toHaveTextContent("0,1");
-  });
-
-  it("offers nothing on a travel advice card (its place is a country)", async () => {
-    // Left out on purpose until #369 records a place: whether a country-level card is about the
-    // place is the owner's to say. Source: schemas/samples/widgets/advice_card (place "Portugal").
-    renderButton(await sampleOf("advice_card", "filled"), undefined, undefined, "Portugal");
-    expect(screen.queryByRole("button", { name: "Add to trip" })).not.toBeInTheDocument();
   });
 });

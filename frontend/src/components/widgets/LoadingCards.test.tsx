@@ -8,9 +8,11 @@ import { FareList } from "./FareList";
 import { HotelList } from "./HotelList";
 import { ItineraryDay } from "./ItineraryDay";
 import { sampleOf, TEST_NOW } from "./testing";
+import { TimeDifference } from "./TimeDifference";
 import { TransportRoute } from "./TransportRoute";
 import { WebResults } from "./WebResults";
 import { WidgetFrame } from "./WidgetFrame";
+import { TextBar } from "./WidgetParts";
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -125,5 +127,26 @@ describe("WidgetFrame loading footer", () => {
       />,
     );
     expect(container.querySelector("footer")).toBeNull();
+  });
+});
+
+// A placeholder wraps where its text will only if it is as wide: "o" is wider than a digit, which
+// put the daylight row's sunrise and sunset on two lines in Linux's fonts.
+describe("TextBar", () => {
+  it("swaps each digit and pound sign for a space as wide as a figure, and leaves the words", () => {
+    const { container } = render(<TextBar>Sunrise 06:25, £5 at 17°C</TextBar>);
+    expect(container.textContent).toBe(
+      "Sunrise \u2007\u2007:\u2007\u2007, \u2007\u2007 at \u2007\u2007ºC",
+    );
+  });
+});
+
+describe("the time card's placeholder", () => {
+  it("is as long as the card of its own place, whatever its name", async () => {
+    const sample = await sampleOf("time_difference", "loading");
+    const { container } = render(
+      <TimeDifference widget={{ ...sample, place: "Santa Cruz de Tenerife" }} />,
+    );
+    expect(container.textContent).toContain("Santa Cruz de Tenerife is ahead of the UK on");
   });
 });

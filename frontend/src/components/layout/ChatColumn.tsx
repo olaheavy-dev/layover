@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { ChatMessage, ChatWidget } from "@/lib/chat/client";
+import type { ChatWidget, TripUpdate } from "@/lib/chat/client";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
@@ -21,15 +21,28 @@ export function ChatColumn({
   chat,
   place,
   onBriefChange,
+  onTripUpdate,
+  onReplySaved,
 }: {
   strip?: React.ReactNode;
   chat?: ChatConnection;
   place?: string;
-  // Told the newest brief the chat shows, whenever it changes, so the trip panel shows the same one.
+  // Told each brief card a reply brings, as it arrives. Cards of the saved history are not told.
   onBriefChange?: (brief: BriefWidget) => void;
+  // Told when the chat says the trip's place, name or month changed.
+  onTripUpdate?: (update: TripUpdate) => void;
+  // Told when the server says it has saved a reply.
+  onReplySaved?: () => void;
 }) {
   return chat ? (
-    <ConnectedChat strip={strip} chat={chat} place={place} onBriefChange={onBriefChange} />
+    <ConnectedChat
+      strip={strip}
+      chat={chat}
+      place={place}
+      onBriefChange={onBriefChange}
+      onTripUpdate={onTripUpdate}
+      onReplySaved={onReplySaved}
+    />
   ) : (
     <OfflineChat strip={strip} place={place} />
   );
@@ -37,34 +50,45 @@ export function ChatColumn({
 
 export type BriefWidget = Extract<ChatWidget, { kind: "brief_summary" }>;
 
-// The newest brief a conversation shows (an older one stays in the log as a record).
-export function latestBrief(messages: ChatMessage[]): BriefWidget | null {
-  for (const message of [...messages].reverse()) {
-    if (message.role !== "layover") continue;
-    for (const part of [...message.parts].reverse()) {
-      if (part.type === "widget" && part.widget.kind === "brief_summary") return part.widget;
-    }
-  }
-  return null;
-}
-
 function ConnectedChat({
   strip,
   chat,
   place,
   onBriefChange,
+  onTripUpdate,
+  onReplySaved,
 }: {
   strip?: React.ReactNode;
   chat: ChatConnection;
   place?: string;
   onBriefChange?: (brief: BriefWidget) => void;
+  onTripUpdate?: (update: TripUpdate) => void;
+  onReplySaved?: () => void;
 }) {
-  const { messages, status, failure, busy, send, retry, stop, answer, composerRef } =
-    useConnectedChat<HTMLTextAreaElement>(chat);
-  const brief = latestBrief(messages);
+  const {
+    messages,
+    status,
+    failure,
+    busy,
+    tripUpdate,
+    savedReplies,
+    liveBrief,
+    send,
+    retry,
+    stop,
+    answer,
+    composerRef,
+  } = useConnectedChat<HTMLTextAreaElement>(chat);
+  // First, so the read of the saved trip starts before anything else the reply says is taken on.
   useEffect(() => {
-    if (brief) onBriefChange?.(brief);
-  }, [brief, onBriefChange]);
+    if (savedReplies > 0) onReplySaved?.();
+  }, [savedReplies, onReplySaved]);
+  useEffect(() => {
+    if (tripUpdate) onTripUpdate?.(tripUpdate);
+  }, [tripUpdate, onTripUpdate]);
+  useEffect(() => {
+    if (liveBrief) onBriefChange?.(liveBrief);
+  }, [liveBrief, onBriefChange]);
 
   return (
     <ChatFrame

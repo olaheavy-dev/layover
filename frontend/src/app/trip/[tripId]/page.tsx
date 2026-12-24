@@ -9,7 +9,7 @@ import { Workspace } from "@/components/trip/Workspace";
 import { TimeProvider } from "@/components/widgets/TimeContext";
 import { workingTripId } from "@/lib/links";
 import { getSampleTrip, SAMPLE_TODAY, SAMPLE_TRIP_ID } from "@/lib/samples";
-import { pinnedCardsOf, toChatMessages, tripNameOf } from "@/lib/trips";
+import { factsOf, pinnedCardsOf, toChatMessages, tripNameOf } from "@/lib/trips";
 import { getWorkingTrip } from "@/lib/workingTrip";
 
 // One API call per request, shared by the title and the page.
@@ -42,11 +42,12 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
   const trip = await workingTrip(tripId);
   if (!trip) notFound();
   const name = tripNameOf(trip);
-  // A working trip: the chat, connected, with the messages so far, and the brief over the map. A
-  // trip with only a brief has no places, so the map shows the Europe view and the panel shows
-  // only Brief. The rest of the trip joining the panel as the chat builds it is #369.
+  // A working trip: the chat, connected, with the messages so far, and the panel over the map. A
+  // trip with no place yet shows the Europe view and only the brief and the added cards; a trip with
+  // a place shows its facts and fetches the rest. Keyed by the trip, so another trip starts afresh.
   return (
     <Workspace
+      key={trip.id}
       name={name}
       sample={false}
       mapTrip={{ place_widgets: [] }}
@@ -54,6 +55,9 @@ export default async function TripPage({ params }: { params: Promise<{ tripId: s
       initialView="chat"
       initialBrief={trip.brief}
       initialPinned={pinnedCardsOf(trip)}
+      initialPlace={trip.place}
+      initialFacts={factsOf(trip)}
+      initialMonthKey={trip.month_key}
       chat={{ tripId: trip.id, initialMessages: toChatMessages(trip.messages) }}
     />
   );

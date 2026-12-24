@@ -177,6 +177,9 @@ export function ClimateChart({
   } else if (widget.state === "filled" || widget.state === "not_known") {
     body = (
       <div className="flex flex-col gap-3">
+        {widget.measured_at ? (
+          <p className="text-text-secondary text-sm">Weather at {widget.measured_at}</p>
+        ) : null}
         {highlightSummary ? <p>{highlightSummary}</p> : null}
         <Chart
           months={months}
@@ -323,6 +326,9 @@ function ClimateRow({ widget }: { widget: Climate }) {
       label={label}
       detail={
         <span className="flex flex-col gap-0.5">
+          {widget.measured_at && months.length > 0 ? (
+            <span>Weather at {widget.measured_at}</span>
+          ) : null}
           {sentence ? <span>{sentence}</span> : null}
           {periodRange && months.length > 0 ? (
             <span className="text-xs">Averages for {periodRange}</span>

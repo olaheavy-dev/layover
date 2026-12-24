@@ -92,13 +92,45 @@ export class LayoverAgent extends HttpAgent {
   }
 }
 
+type TripPlace = components["schemas"]["TripPlace"];
+
+// The CUSTOM event "trip_update" (`TripUpdateValue`, contract/chat.py): the trip's full current
+// state after a change. A null `monthKey` means the month was cleared. The type is not in
+// schema.d.ts, because no OpenAPI route names the chat's events.
+export type TripUpdate = {
+  place: TripPlace | null;
+  name: string | null;
+  monthKey: string | null;
+};
+
+const textOrNull = (value: unknown) => value === null || typeof value === "string";
+
+// The update, or null when it is not as the contract sends it: all three fields, every time.
+function tripUpdateOf(value: unknown): TripUpdate | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { place, name, monthKey } = value as Record<string, unknown>;
+  if (!textOrNull(name) || !textOrNull(monthKey)) return null;
+  if (place !== null) {
+    const p = place as Record<string, unknown> | undefined;
+    const texts = [p?.id, p?.name, p?.country, p?.kind];
+    if (!texts.every((text) => typeof text === "string")) return null;
+  }
+  return { place, name, monthKey } as TripUpdate;
+}
+
 export type ChatState = {
+  // The newest "trip_update" the chat has heard, or null before any.
+  tripUpdate: TripUpdate | null;
   messages: ChatMessage[];
   status: ChatStatus;
   failure: ChatFailure | null;
   tripId: string | null;
   // Set while a run is going: whether RUN_STARTED, RUN_FINISHED or RUN_ERROR has arrived.
   run: { started: boolean; finished: boolean; errored: boolean; replyId: string } | null;
+  // For the trip panel, from the live stream only, never the saved history: how many replies the
+  // server has said it saved, and the newest brief card a reply has brought.
+  savedReplies: number;
+  liveBrief: Extract<ChatWidget, { kind: "brief_summary" }> | null;
 };
 
 export type ChatAction =
@@ -107,7 +139,16 @@ export type ChatAction =
   | { type: "ended"; error: boolean; status?: number; stopped?: boolean };
 
 export function initialChat(messages: ChatMessage[], tripId: string | null = null): ChatState {
-  return { messages, status: "idle", failure: null, tripId, run: null };
+  return {
+    messages,
+    status: "idle",
+    failure: null,
+    tripId,
+    run: null,
+    tripUpdate: null,
+    savedReplies: 0,
+    liveBrief: null,
+  };
 }
 
 // The reply being written: the last message when it is this run's, otherwise a new one.
@@ -164,7 +205,8 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
         return state;
       }
       const widget = content as ChatWidget;
-      return withReply(state, (parts) =>
+      const next = widget.kind === "brief_summary" ? { ...state, liveBrief: widget } : state;
+      return withReply(next, (parts) =>
         parts.some((part) => part.id === id)
           ? parts.map((part) => (part.id === id ? { type: "widget", id, widget } : part))
           : [...parts, { type: "widget", id, widget }],
@@ -177,6 +219,10 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
       if (e.name === "trip_created" && state.tripId === null && isTripId(value?.tripId)) {
         return { ...state, tripId: value.tripId };
       }
+      if (e.name === "trip_update") {
+        const update = tripUpdateOf(e.value);
+        return update ? { ...state, tripUpdate: update } : state;
+      }
       // The reply that follows is the saved one at this position (a pin points at it). A position
       // that is not a whole number from 1 is ignored: the reply then has none, and no button.
       if (e.name === "reply_saved") {
@@ -186,6 +232,7 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
         const last = next.messages.length - 1;
         return {
           ...next,
+          savedReplies: state.savedReplies + 1,
           messages: next.messages.map((m, i) =>
             i === last && m.role === "layover" ? { ...m, seq } : m,
           ),
@@ -338,6 +385,9 @@ export function useChat(tripId: string | null, options: UseChatOptions = {}) {
     status: state.status,
     failure: state.failure,
     tripId: state.tripId,
+    tripUpdate: state.tripUpdate,
+    savedReplies: state.savedReplies,
+    liveBrief: state.liveBrief,
     send,
     retry,
     stop,

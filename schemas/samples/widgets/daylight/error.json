@@ -7,7 +7,7 @@
   "sources": [
     {
       "status": "unavailable",
-      "source": "sunrise-sunset.org"
+      "source": "astral (Python library)"
     }
   ]
 }

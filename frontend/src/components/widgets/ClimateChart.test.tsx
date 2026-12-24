@@ -221,3 +221,17 @@ describe("ClimateChart as a fact row", () => {
     expect(screen.getByText("The temperatures still show.")).toBeInTheDocument();
   });
 });
+
+describe("ClimateChart for an island", () => {
+  it("says which town the weather is at, on the card and the row", async () => {
+    const widget = {
+      ...(await sampleOf("climate_chart", "filled")),
+      measured_at: "Santa Cruz de Tenerife",
+    };
+    const { unmount } = render(<ClimateChart widget={widget} />);
+    expect(screen.getByText("Weather at Santa Cruz de Tenerife")).toBeInTheDocument();
+    unmount();
+    renderRow(<ClimateChart widget={widget} variant="row" />);
+    expect(screen.getByText("Weather at Santa Cruz de Tenerife")).toBeInTheDocument();
+  });
+});

@@ -1,9 +1,12 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useContext } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 
 import { fakeFetch, sampleRun } from "@/lib/chat/testing";
+import type { TripPlace } from "@/lib/facts";
+import { FACTS_WAIT_MS } from "./useTripFacts";
+import { card, fakeFacts, LISBON, PORTO } from "@/lib/facts.testing";
 
 import { Workspace } from "./Workspace";
 
@@ -383,6 +386,7 @@ describe("Workspace: Add to trip", () => {
   const TRIP_ID = "AbCdEfGhIjKlMnOpQrStUv";
   const daylight = {
     kind: "daylight",
+    about: { id: LISBON.id, country: LISBON.country },
     state: "filled",
     place: "Lisbon",
     day: "2027-05-15",
@@ -390,11 +394,11 @@ describe("Workspace: Add to trip", () => {
     sunrise: "06:20:00",
     sunset: "20:40:00",
     day_length_minutes: 860,
-    sources: [{ status: "live", source: "sunrise-sunset.org" }],
+    sources: [{ status: "cached", source: "astral (Python library)" }],
   } as never;
 
   function renderPinned(
-    place: string | undefined,
+    place: TripPlace | undefined,
     pinned = [{ message_seq: 2, widget_index: 0, widget: daylight }],
   ) {
     render(
@@ -403,7 +407,7 @@ describe("Workspace: Add to trip", () => {
         sample={false}
         mapTrip={trip}
         readyCount={0}
-        place={place}
+        initialPlace={place}
         initialView="chat"
         initialPinned={pinned}
         chat={{
@@ -429,7 +433,7 @@ describe("Workspace: Add to trip", () => {
 
   it("View on a phone opens the Trip tab and focuses the pinned card", () => {
     stubWide(false);
-    renderPinned("Lisbon");
+    renderPinned(LISBON);
     expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(screen.getByRole("tab", { name: "Trip" })).toHaveAttribute("aria-selected", "true");
@@ -438,7 +442,7 @@ describe("Workspace: Add to trip", () => {
 
   it("View on a wide screen focuses the pinned card in the panel, opening the panel if hidden", () => {
     stubWide(true);
-    renderPinned("Lisbon");
+    renderPinned(LISBON);
     fireEvent.click(screen.getByRole("button", { name: "Hide trip details" }));
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(screen.getByRole("button", { name: "Hide trip details" })).toBeInTheDocument();
@@ -453,9 +457,14 @@ describe("Workspace: Add to trip", () => {
       kind: "daylight",
       pinned_at: "2026-12-15T09:00:00Z",
     };
-    const send = vi.fn(async () => new Response(JSON.stringify([pin]), { status: 200 }));
+    const facts = fakeFacts();
+    const send = vi.fn(async (url: string, init?: RequestInit) =>
+      url.endsWith("/pinned")
+        ? new Response(JSON.stringify([{ ...pin, place_id: LISBON.id }]), { status: 200 })
+        : facts.fetch(url, init),
+    );
     vi.stubGlobal("fetch", send);
-    renderPinned("Lisbon", []);
+    renderPinned(LISBON, []);
     const panel = screen.getByRole("region", { name: "Your trip" });
     expect(
       within(panel).queryByRole("heading", { name: "Added from the chat" }),
@@ -468,5 +477,586 @@ describe("Workspace: Add to trip", () => {
     expect(document.getElementById("pinned-2-0")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(document.getElementById("pinned-2-0")).toHaveFocus();
+  });
+});
+
+// Step 3: the panel of a working trip with a place (spec 6f).
+describe("Workspace: a trip's place", () => {
+  const TRIP_ID = "AbCdEfGhIjKlMnOpQrStUv";
+  let server: ReturnType<typeof fakeFacts>;
+  beforeEach(() => {
+    server = fakeFacts();
+    vi.stubGlobal("fetch", server.fetch);
+  });
+
+  const brief = (when: string | null) =>
+    ({
+      kind: "brief_summary",
+      state: "filled",
+      brief_state: "confirmed",
+      sources: [],
+      when,
+    }) as never;
+
+  function renderPlace({
+    place = LISBON,
+    facts = [] as never[],
+    monthKey = "2027-05" as string | null,
+    when = "May 2027" as string | null,
+    replies = [] as Parameters<typeof fakeFetch>[0],
+    chatFetch = undefined as ReturnType<typeof fakeFetch>["fetch"] | undefined,
+  } = {}) {
+    const chat = chatFetch ? { fetch: chatFetch } : fakeFetch(replies);
+    render(
+      <Workspace
+        name={place.name}
+        sample={false}
+        mapTrip={trip}
+        readyCount={0}
+        initialView="chat"
+        initialBrief={brief(when)}
+        initialPlace={place}
+        initialFacts={facts}
+        initialMonthKey={monthKey}
+        chat={{ tripId: TRIP_ID, fetch: chat.fetch }}
+      />,
+    );
+  }
+  const panel = () => screen.getByRole("region", { name: "Your trip" });
+  const stream = async (...events: object[]) => {
+    await waitFor(() => expect(server.streams.length).toBeGreaterThan(0));
+    await act(async () => server.streams.at(-1)!.send(...events));
+  };
+  const start = (...kinds: string[]) => ({
+    type: "start",
+    place_id: LISBON.id,
+    month_key: "2027-05",
+    kinds,
+  });
+  const fact = (widget: object) => ({ type: "fact", place_id: LISBON.id, widget });
+  const done = { type: "done", place_id: LISBON.id };
+
+  it("fills the place's section and announces the new cards once, as a count", async () => {
+    renderPlace();
+    expect(within(panel()).getByRole("heading", { name: "Lisbon" })).toBeInTheDocument();
+    await stream(start("money", "daylight"));
+    await waitFor(() => expect(within(panel()).getByText("Loading Money")).toBeInTheDocument());
+    // Loading cards are not announced one by one.
+    expect(within(panel()).queryByRole("status")).not.toBeInTheDocument();
+    await stream(fact(card("money")), fact(card("daylight")), done);
+    expect(await screen.findByText("2 new cards in your trip.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("tab", { name: "Trip 2 new" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Trip 2 new" }));
+    expect(screen.getByRole("tab", { name: "Trip" })).toBeInTheDocument();
+  });
+
+  it("asks when the traveller would go, with no month", () => {
+    renderPlace({ monthKey: null, when: null });
+    expect(
+      within(panel()).getByText(
+        "Tell Layover when you would go to see the weather, daylight and holidays.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says which words it can't read a month from", () => {
+    renderPlace({ monthKey: null, when: "sometime warm" });
+    expect(
+      within(panel()).getByText("Layover can't read a month from 'sometime warm'."),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing about the month once there is one", () => {
+    renderPlace();
+    expect(within(panel()).queryByText(/when you would go|read a month/)).not.toBeInTheDocument();
+  });
+
+  it("says when the place is not on the map", () => {
+    renderPlace({ place: { ...LISBON, position: null } });
+    expect(within(panel()).getByText("Lisbon is not on the map.")).toBeInTheDocument();
+  });
+
+  it("offers Try again after a dropped stream, keeping the finished cards", async () => {
+    renderPlace();
+    await stream(start("money", "daylight"), fact(card("money")));
+    await act(async () => server.streams[0]!.drop());
+    expect(
+      await within(panel()).findByText("Layover could not finish getting this place's facts."),
+    ).toBeInTheDocument();
+    expect(within(panel()).getByRole("heading", { name: "Money" })).toBeInTheDocument();
+    server.state.trip = { place: LISBON, facts: [card("money")] };
+    // The panel's button is told apart from a card's own "Try again".
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: "Try again to get all the facts" }),
+    );
+    await waitFor(() => expect(server.streams).toHaveLength(2));
+    expect(within(panel()).getByRole("heading", { name: "Lisbon" })).toHaveFocus();
+  });
+
+  it("a sea card arriving does not remount the other rows", async () => {
+    renderPlace();
+    await stream(start("daylight"), fact(card("daylight")));
+    const details = await within(panel()).findByRole("button", { name: /details/i });
+    fireEvent.click(details);
+    details.focus();
+    await stream(fact(card("sea_conditions")), done);
+    await within(panel()).findByRole("heading", { name: /^Sea/ });
+    expect(details).toBeInTheDocument();
+    expect(details).toHaveAttribute("aria-expanded", "true");
+    expect(details).toHaveFocus();
+  });
+
+  it("takes on a month another tab set, when a card is retried", async () => {
+    renderPlace();
+    await stream(
+      start("money"),
+      fact(card("money", LISBON, { state: "error", sources: [] })),
+      done,
+    );
+    await act(async () => server.streams[0]!.close());
+    server.state.trip = {
+      place: LISBON,
+      name: "Lisbon, June 2027",
+      month_key: "2027-06",
+      facts: [],
+    };
+    fireEvent.click(await within(panel()).findByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lisbon, June 2027"),
+    );
+  });
+
+  it("takes on the brief with the month, so the note quotes the trip's words", async () => {
+    renderPlace();
+    await stream(
+      start("money"),
+      fact(card("money", LISBON, { state: "error", sources: [] })),
+      done,
+    );
+    await act(async () => server.streams[0]!.close());
+    server.state.trip = {
+      place: LISBON,
+      month_key: null,
+      brief: brief("sometime warm"),
+      facts: [],
+    };
+    fireEvent.click(await within(panel()).findByRole("button", { name: "Try again" }));
+    expect(
+      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps focus on the map card's heading through failed, loading and filled", async () => {
+    renderPlace();
+    const centre = { name: "Lisbon", lat: 38.708, lon: -9.139, url: "https://example.com/map" };
+    const good = card("map", LISBON, { centre, hotel: null, stops: [] });
+    await stream(start("map"), fact({ ...good, state: "error", centre: null, sources: [] }), done);
+    await act(async () => server.streams[0]!.close());
+    const heading = () => within(panel()).getByRole("heading", { name: "Places on the map" });
+    const failed = await within(panel()).findByText("The map could not load. No places are shown.");
+    expect(failed).toBeInTheDocument();
+    const before = heading();
+    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
+    expect(before).toHaveFocus();
+    await within(panel()).findByText("Loading the places on the map");
+    expect(before).toHaveFocus();
+    await waitFor(() => expect(server.streams).toHaveLength(2));
+    await act(async () => server.streams[1]!.send(start("map"), fact(good), done));
+    await within(panel()).findByRole("list", { name: "Places on the map" });
+    expect(before).toHaveFocus();
+    expect(before).toBeInTheDocument();
+  });
+
+  it("retries one failed card", async () => {
+    renderPlace();
+    await stream(
+      start("money"),
+      fact(card("money", LISBON, { state: "error", sources: [] })),
+      done,
+    );
+    await act(async () => server.streams[0]!.close());
+    const retry = await within(panel()).findByRole("button", { name: "Try again" });
+    // Several cards can offer it, so each says which card it is for.
+    expect(retry).toHaveAccessibleDescription("Money");
+    fireEvent.click(retry);
+    await waitFor(() => expect(server.streams[1]?.body).toEqual({ retry: "money" }));
+    expect(within(panel()).getByRole("heading", { name: "Money" })).toHaveFocus();
+  });
+
+  it("View on an answer the panel already holds focuses that card", async () => {
+    stubWide(false);
+    const money = card("money");
+    const chat = fakeFetch([]);
+    render(
+      <Workspace
+        name="Lisbon"
+        sample={false}
+        mapTrip={trip}
+        readyCount={0}
+        initialView="chat"
+        initialPlace={LISBON}
+        initialFacts={[money]}
+        initialMonthKey="2027-05"
+        chat={{
+          tripId: TRIP_ID,
+          fetch: chat.fetch,
+          initialMessages: [
+            {
+              id: "saved-2",
+              role: "layover",
+              seq: 2,
+              parts: [{ type: "widget", id: "saved-2-0", widget: money }],
+            },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(document.getElementById("fact-money")).toHaveFocus();
+  });
+
+  it("a trip_update changes the title, the place and its cards without a page load", async () => {
+    renderPlace({
+      facts: [card("money")] as never[],
+      replies: [
+        {
+          events: [
+            { type: "RUN_STARTED", threadId: TRIP_ID, runId: "r1" },
+            {
+              type: "CUSTOM",
+              name: "trip_update",
+              value: { place: PORTO, name: "Porto, May 2027", monthKey: "2027-05" },
+            },
+            { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
+          ] as never,
+        },
+      ],
+    });
+    // The read after the change says what the update said, as the saved trip does.
+    server.state.trip = { place: PORTO, name: "Porto, May 2027", facts: [] };
+    fireEvent.change(screen.getByLabelText("Message to Layover"), {
+      target: { value: "Yes, change to Porto" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Porto, May 2027"),
+    );
+    expect(within(panel()).getByRole("heading", { name: "Porto" })).toBeInTheDocument();
+    // Lisbon's money card is gone; Porto's is on its way.
+    expect(within(panel()).getByText("Loading Money")).toBeInTheDocument();
+  });
+
+  // The panel's brief has one source, the saved trip: it is read again after every saved reply.
+  const saved = (messageSeq: number) => ({
+    type: "CUSTOM",
+    name: "reply_saved",
+    value: { messageSeq },
+  });
+  const moved = (monthKey: string | null, name = "Lisbon, June 2027", place: object = LISBON) => ({
+    type: "CUSTOM",
+    name: "trip_update",
+    value: { place, name, monthKey },
+  });
+  const shown = (content: object) => ({
+    type: "ACTIVITY_SNAPSHOT",
+    messageId: `card-${Math.random()}`,
+    activityType: "brief_summary",
+    content,
+  });
+  const reply = (...events: object[]) => ({
+    events: [
+      { type: "RUN_STARTED", threadId: TRIP_ID, runId: "r1" },
+      ...events,
+      { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
+    ] as never,
+  });
+  const say = async (text: string) => {
+    fireEvent.change(screen.getByLabelText("Message to Layover"), { target: { value: text } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+  };
+  const nights = (count: number, when = "May 2027") => ({
+    ...(brief(when) as object),
+    nights: count,
+  });
+  // A chip of the panel's brief ("May 2027 · 6 nights").
+  const inBrief = (text: string) => {
+    const section = document.getElementById("brief");
+    return section ? within(section).queryByText(new RegExp(text)) : null;
+  };
+  const findInBrief = (text: string) => waitFor(() => expect(inBrief(text)).toBeInTheDocument());
+  const saveTrip = {
+    place: LISBON,
+    name: "Lisbon",
+    month_key: "2027-05",
+    facts: [],
+    messages: [],
+    pinned: [],
+  };
+  // Holds back the next reads of the trip, each until the test answers it.
+  const holdReads = (count: number) => {
+    const answers: ((body: object, status?: number) => void)[] = [];
+    const real = server.fetch.getMockImplementation()!;
+    server.fetch.mockImplementation((url, init) => {
+      if (init?.method === "POST" || answers.length >= count) return real(url, init);
+      server.reads.push(String(url));
+      return new Promise<Response>((resolve) =>
+        answers.push((body, status = 200) =>
+          resolve(new Response(JSON.stringify({ ...saveTrip, ...body }), { status })),
+        ),
+      );
+    });
+    return answers;
+  };
+  const tripReads = () => server.reads.filter((url) => url === `/api/v1/trips/${TRIP_ID}`);
+
+  // A reload: the history holds an older brief card, and the saved trip has moved on.
+  it.each([
+    ["September 2027", { when: "September 2027", nights: 4 }],
+    ["6 nights", { when: "May 2027", nights: 6 }],
+  ])("after a reload, shows the saved brief (%s), not a card from the history", (text, fields) => {
+    render(
+      <Workspace
+        name="Porto"
+        sample={false}
+        mapTrip={trip}
+        readyCount={0}
+        initialView="chat"
+        initialBrief={{ ...(brief("May 2027") as object), ...fields } as never}
+        initialPlace={PORTO}
+        chat={{
+          tripId: TRIP_ID,
+          initialMessages: [
+            {
+              id: "saved-2",
+              role: "layover",
+              seq: 2,
+              parts: [{ type: "widget", id: "saved-2-0", widget: nights(4) as never }],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(inBrief(text)).toBeInTheDocument();
+  });
+
+  it("reads the saved brief after a saved reply that holds no card and changes no place", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { place: LISBON, facts: [], brief: nights(6) };
+    await say("Change to Porto for 6 nights");
+    await findInBrief("6 nights");
+    expect(tripReads()).toHaveLength(1);
+  });
+
+  it("reads the trip once when the month changes too, and keeps the focus and the typing", async () => {
+    renderPlace({ replies: [reply(saved(4), moved("2027-06"))] });
+    server.state.trip = { place: LISBON, facts: [], month_key: "2027-06", brief: brief("June") };
+    await say("Go in June instead");
+    const composer = screen.getByLabelText("Message to Layover");
+    composer.focus();
+    fireEvent.change(composer, { target: { value: "and for two" } });
+    await findInBrief("June");
+    await waitFor(() => expect(server.streams.length).toBeGreaterThan(0));
+    expect(inBrief("May 2027")).not.toBeInTheDocument();
+    expect(composer).toHaveFocus();
+    expect(composer).toHaveValue("and for two");
+    expect(tripReads()).toHaveLength(1);
+  });
+
+  it("quotes the saved brief's words in the month note after a saved reply", async () => {
+    renderPlace({ replies: [reply(saved(4), moved(null))] });
+    server.state.trip = {
+      place: LISBON,
+      facts: [],
+      month_key: null,
+      brief: brief("sometime warm"),
+    };
+    await say("Sometime warm instead");
+    expect(
+      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the brief loses its month", { ...(brief(null) as object), nights: 4 }, true],
+    ["the month was its only field", null, false],
+  ])("after a cleared month (%s), the panel says what is saved", async (_, next, kept) => {
+    renderPlace({ replies: [reply(saved(4), moved(null, "Lisbon"))] });
+    server.state.trip = { place: LISBON, facts: [], month_key: null, brief: next };
+    await say("yes, maybe not May");
+    await waitFor(() => expect(inBrief("May 2027")).not.toBeInTheDocument());
+    expect(within(panel()).queryByRole("heading", { name: "Brief" }) !== null).toBe(kept);
+  });
+
+  it("shows a live card at once, and settles it with the read", async () => {
+    const answers = holdReads(1);
+    renderPlace({ replies: [reply(saved(4), shown(nights(5)))] });
+    await say("Five nights");
+    await findInBrief("5 nights");
+    await act(async () => answers[0]!({ brief: nights(6) }));
+    await findInBrief("6 nights");
+  });
+
+  it("keeps a read that came back over a card of the same reply that arrives after it", async () => {
+    let finish!: () => void;
+    const encoder = new TextEncoder();
+    const event = (value: object) => encoder.encode(`data: ${JSON.stringify(value)}\n\n`);
+    const slow = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(stream) {
+            stream.enqueue(event({ type: "RUN_STARTED", threadId: TRIP_ID, runId: "r1" }));
+            stream.enqueue(event(saved(4)));
+            finish = () => {
+              stream.enqueue(event(shown(nights(5))));
+              stream.enqueue(event({ type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" }));
+              stream.close();
+            };
+          },
+        }),
+        { status: 200, headers: { "content-type": "text/event-stream" } },
+      );
+    server.state.trip = { place: LISBON, facts: [], brief: nights(6) };
+    renderPlace({ chatFetch: slow });
+    await say("Five nights");
+    await findInBrief("6 nights");
+    await act(async () => finish());
+    expect(inBrief("6 nights")).toBeInTheDocument();
+  });
+
+  it("keeps the newer of two quick replies when the older read comes back last", async () => {
+    const answers = holdReads(2);
+    renderPlace({ replies: [reply(saved(4)), reply(saved(6))] });
+    await say("Five nights");
+    await say("No, six");
+    await act(async () => answers[1]!({ brief: nights(6) }));
+    await act(async () => answers[0]!({ brief: nights(5) }));
+    await findInBrief("6 nights");
+    expect(inBrief("5 nights")).not.toBeInTheDocument();
+  });
+
+  const porto = {
+    place: PORTO,
+    name: "Porto, June 2027",
+    month_key: "2027-06",
+    brief: brief("June"),
+  };
+  const title = () => screen.getByRole("heading", { level: 1 });
+
+  // The connection drops after reply_saved, before trip_update: the read carries the whole trip.
+  it("applies the place, name, month and cards of the read, with no trip_update", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { ...porto, facts: [card("money", PORTO)] };
+    await say("Yes, change to Porto in June");
+    await waitFor(() => expect(title()).toHaveTextContent("Porto, June 2027"));
+    expect(within(panel()).getByRole("heading", { name: "Porto" })).toBeInTheDocument();
+    expect(await within(panel()).findByRole("heading", { name: "Money" })).toBeInTheDocument();
+    expect(within(panel()).queryByRole("heading", { name: "Lisbon" })).not.toBeInTheDocument();
+    await findInBrief("June");
+    // One read, and one run for the new place.
+    await waitFor(() => expect(server.streams.length).toBeGreaterThan(1));
+    expect(tripReads()).toHaveLength(1);
+    expect(server.streams).toHaveLength(2);
+  });
+
+  it("starts nothing for a read that changes nothing", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { place: { ...LISBON }, name: "Lisbon", brief: brief("May 2027") };
+    await waitFor(() => expect(server.streams).toHaveLength(1));
+    await say("Thanks");
+    expect(tripReads()).toHaveLength(1);
+    expect(server.streams).toHaveLength(1);
+  });
+
+  it("never puts an older read over a newer trip_update", async () => {
+    const answers = holdReads(2);
+    renderPlace({
+      replies: [reply(saved(4)), reply(saved(6), moved("2027-06", "Lisbon, June 2027"))],
+    });
+    await say("Six nights");
+    await say("Go in June instead");
+    await act(async () => answers[0]!({ name: "Lisbon", month_key: "2027-05" }));
+    expect(title()).toHaveTextContent("Lisbon, June 2027");
+  });
+
+  it("keeps a card the run brought over an older one a slow read holds", async () => {
+    const answers = holdReads(1);
+    renderPlace({ replies: [reply(saved(4))] });
+    await say("Six nights");
+    const failed = card("money", LISBON, { state: "error", sources: [] });
+    await stream(start("money"), fact(card("money")), done);
+    await within(panel()).findByRole("heading", { name: "Money" });
+    await act(async () => answers[0]!({ name: "Lisbon", month_key: "2027-05", facts: [failed] }));
+    expect(within(panel()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  // The place and month are unchanged, so no run asks for the card: it comes with the page's read.
+  it("shows a card a reply's read brings, and announces it", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    await stream(start(), done);
+    await act(async () => server.streams[0]!.close());
+    await waitFor(() => expect(tripReads()).toHaveLength(1));
+    server.state.trip = { place: LISBON, name: "Lisbon", facts: [card("money")] };
+    await say("Thanks");
+    expect(await within(panel()).findByRole("heading", { name: "Money" })).toBeInTheDocument();
+    expect(await screen.findByText("1 new card in your trip.")).toHaveAttribute("role", "status");
+  });
+
+  it("leaves a loading card to the run that is bringing it, whatever a read holds", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    await stream(start("money"));
+    await within(panel()).findByText("Loading Money");
+    const old = card("money", LISBON, { state: "error", sources: [] });
+    server.state.trip = { place: LISBON, name: "Lisbon", facts: [old] };
+    await say("Thanks");
+    await waitFor(() => expect(tripReads()).toHaveLength(1));
+    expect(within(panel()).getByText("Loading Money")).toBeInTheDocument();
+    expect(within(panel()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("shows a card another tab added", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = {
+      place: LISBON,
+      messages: [{ seq: 2, role: "layover", text: "", widgets: [card("daylight")] }],
+      pinned: [{ message_seq: 2, widget_index: 0, place_id: LISBON.id }],
+    };
+    await say("Thanks");
+    expect(
+      await within(panel()).findByRole("heading", { name: "Added from the chat" }),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the place's section when the saved trip has no place", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { place: null, name: "A new trip", month_key: null, brief: null };
+    await say("Start again");
+    await waitFor(() => expect(title()).toHaveTextContent("A new trip"));
+    expect(within(panel()).queryByRole("heading", { name: "Lisbon" })).not.toBeInTheDocument();
+  });
+
+  it("tries a failed read again, so the title and the brief do not stay apart", async () => {
+    const answers = holdReads(1);
+    renderPlace({ replies: [reply(saved(4), moved("2027-06"))] });
+    server.state.trip = { place: LISBON, facts: [], month_key: "2027-06", brief: brief("June") };
+    await say("Go in June instead");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lisbon, June 2027");
+    await act(async () => answers[0]!({}, 503));
+    await findInBrief("June");
+  });
+
+  it("tries again after a wait when the only read fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const answers = holdReads(1);
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { place: LISBON, facts: [], brief: nights(6) };
+    await say("Six nights");
+    await act(async () => answers[0]!({}, 503));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
+    await findInBrief("6 nights");
+    vi.useRealTimers();
   });
 });

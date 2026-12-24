@@ -4,6 +4,7 @@ import path from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { PinsProvider } from "@/components/chat/pins";
+import { LISBON } from "@/lib/facts.testing";
 import { ChatColumn } from "@/components/layout/ChatColumn";
 import type { ChatMessage } from "@/lib/chat/client";
 import { fakeFetch, sampleRun, withTripCreated } from "@/lib/chat/testing";
@@ -481,7 +482,9 @@ describe("Add to trip in the chat", () => {
       path.resolve(process.cwd(), "..", "schemas", "samples", "widgets", "daylight", "filled.json"),
       "utf8",
     ),
-  ) as { kind: string };
+  ) as { kind: string; about?: object };
+  // The sample does not say which place it is about; a working trip's cards do.
+  daylight.about = { id: LISBON.id, country: LISBON.country };
   // A reply as the backend streams it: its saved position first (when it has one), then the card.
   const factRun = (seq: number | null, run = "r1") =>
     [
@@ -510,7 +513,7 @@ describe("Add to trip in the chat", () => {
   ) {
     const fake = fakeFetch(replies);
     render(
-      <PinsProvider tripId={TRIP} initial={[]} place="Lisbon" send={send}>
+      <PinsProvider tripId={TRIP} initial={[]} place={LISBON} send={send}>
         <ChatColumn chat={{ tripId: TRIP, fetch: fake.fetch }} />
       </PinsProvider>,
     );

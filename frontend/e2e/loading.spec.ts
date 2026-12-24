@@ -22,7 +22,7 @@ const ROW_KINDS = [
   "climate_chart",
 ] as const;
 
-// The nine widgets that load as a whole card (#393), each measured loading against filled.
+// The widgets that load as a whole card (#393), each measured loading against filled.
 const CARD_KINDS = [
   "cost_estimate",
   "fare_list",
@@ -33,6 +33,8 @@ const CARD_KINDS = [
   "web_results",
   "choices",
   "booking_approval",
+  "public_holidays",
+  "time_difference",
 ] as const;
 
 // "Same height" for a card: within 1 px. The placeholder is built from invisible text in the same
@@ -54,6 +56,32 @@ async function heights(page: Page, specimen: string, selector: string) {
   return boxes;
 }
 
+// The placeholders drawn for the trip panel also hold at the narrowest and widest common phones:
+// a text near the wrapping edge can be the same height at one width and not at the next (#369).
+const PHONE_SPECIMENS = [
+  "row-money",
+  "row-daylight",
+  "row-sea_conditions",
+  "card-public_holidays",
+  "card-time_difference",
+  "intro",
+  "map-places",
+];
+for (const width of [360, 430]) {
+  test(`the trip panel's placeholders keep their filled height (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(GALLERY);
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of PHONE_SPECIMENS) {
+      const height = async (state: string) =>
+        (await page.locator(`[data-specimen="${name}-${state}"]`).boundingBox())!.height;
+      expect
+        .soft(Math.abs((await height("loading")) - (await height("filled"))), name)
+        .toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+    }
+  });
+}
+
 for (const width of WIDTHS) {
   const open = async (page: Page) => {
     await page.setViewportSize({ width, height: 900 });
@@ -68,6 +96,24 @@ for (const width of WIDTHS) {
       expect(before).toEqual(after);
     });
   }
+
+  // The trip panel's list of the map's places (#369).
+  test(`map places keep their height from loading to filled (${width})`, async ({ page }) => {
+    await open(page);
+    const before = await heights(page, "map-places-loading", "> div");
+    const after = await heights(page, "map-places-filled", "> div");
+    expect(Math.abs(before[0]! - after[0]!)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+  });
+
+  // The introduction's length varies: the placeholder holds the usual one (#369).
+  test(`the place introduction keeps its height at the usual length (${width})`, async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await heights(page, "intro-loading", "> div");
+    const after = await heights(page, "intro-filled", "> div");
+    expect(Math.abs(before[0]! - after[0]!)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+  });
 
   test(`compared-place card keeps its height from loading to filled (${width})`, async ({
     page,

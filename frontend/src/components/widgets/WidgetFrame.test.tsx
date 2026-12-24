@@ -1,7 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { InChatLog } from "./InChatLog";
 import { errorBox } from "./testing";
+import { RetryContext } from "./FactContext";
 import { WidgetFrame } from "./WidgetFrame";
 
 const NOW = new Date("2026-11-18T09:00:00Z");
@@ -174,5 +176,43 @@ describe("WidgetFrame look (3b)", () => {
     expect(heading).toHaveClass("text-status-warning");
     expect(heading.querySelector("svg")).toBeInTheDocument();
     expect(container.querySelector(".rounded-full")).toBeNull();
+  });
+});
+
+// Step 3 (spec 6f): after "Try again" the keyboard is on the card's heading, not lost when the
+// button goes.
+describe("WidgetFrame, Try again", () => {
+  function Card({ onRetry }: { onRetry: () => void }) {
+    const [state, setState] = useState<"error" | "loading">("error");
+    return (
+      <RetryContext
+        value={
+          state === "error"
+            ? () => {
+                onRetry();
+                setState("loading");
+              }
+            : null
+        }
+      >
+        <WidgetFrame title="Money" state={state} sources={[]} />
+      </RetryContext>
+    );
+  }
+
+  it("retries, and moves focus to the card's heading", () => {
+    const onRetry = vi.fn();
+    render(<Card onRetry={onRetry} />);
+    const button = screen.getByRole("button", { name: "Try again" });
+    button.focus();
+    fireEvent.click(button);
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Money" })).toHaveFocus();
+  });
+
+  it("has no button where nothing can retry", () => {
+    render(<WidgetFrame title="Money" state="error" sources={[]} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

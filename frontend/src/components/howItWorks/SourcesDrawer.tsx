@@ -2,7 +2,16 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 
 import { SOURCES_CHECKED } from "@/app/how-it-works/content";
 
-type Source = { name: string; href: string; gives: string; terms: string };
+type Source = {
+  name: string;
+  href: string;
+  gives: string;
+  terms: string;
+  // The links a licence asks for beside its words.
+  links?: readonly { label: string; href: string }[];
+  // A licence's own notice, shown in full when asked for.
+  notice?: { label: string; text: string };
+};
 
 // Every data source, its link, what it gives and its terms, in a native `<details>` that starts
 // closed (Page 4 review v7; parity row HW07). The count is the length of the list it is given.
@@ -43,6 +52,37 @@ export function SourcesDrawer({ sources }: { sources: readonly Source[] }) {
               <p className="text-sm">
                 <span className="font-medium">Terms</span> {source.terms}
               </p>
+              {source.links ? (
+                <p className="flex flex-wrap gap-x-4 text-sm">
+                  {source.links.map((link) => (
+                    <a
+                      key={link.href}
+                      href={link.href}
+                      className="text-text-link inline-flex min-h-11 min-w-11 items-center underline"
+                    >
+                      {link.label}
+                    </a>
+                  ))}
+                </p>
+              ) : null}
+              {source.notice ? (
+                <details className="group/notice">
+                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium underline [&::-webkit-details-marker]:hidden">
+                    {source.notice.label}
+                    <ChevronDown
+                      className="size-4 transition-transform duration-(--duration-fast) group-open/notice:rotate-180 motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  {/* The licence's own words. Its file breaks lines to suit a terminal; here they
+                      flow, with its paragraphs kept. */}
+                  <div className="flex flex-col gap-2 text-xs break-words">
+                    {source.notice.text.split(/\n{2,}/).map((paragraph, index) => (
+                      <p key={index}>{paragraph.replace(/\n/g, " ")}</p>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
             </li>
           ))}
         </ul>

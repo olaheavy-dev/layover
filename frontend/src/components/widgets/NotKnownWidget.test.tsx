@@ -84,3 +84,25 @@ describe("NotKnownWidget look (3b)", () => {
     expect(screen.getByText("What Layover can do")).not.toHaveClass("uppercase");
   });
 });
+
+describe("NotKnownWidget with a travel advice link", () => {
+  it("links to the official travel advice", async () => {
+    render(
+      <NotKnownWidget
+        widget={{
+          ...(await sampleOf("not_known", "not_known")),
+          link: "https://www.gov.uk/foreign-travel-advice",
+        }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Read the official travel advice" })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice",
+    );
+  });
+
+  it("draws no link without one", async () => {
+    render(<NotKnownWidget widget={await sampleOf("not_known", "not_known")} />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});

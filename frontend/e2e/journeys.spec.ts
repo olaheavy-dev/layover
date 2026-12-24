@@ -250,7 +250,8 @@ test("/how-it-works shows the two rows, the promises, the drawer and no results"
   ).toHaveCount(6);
   const drawer = page.locator("[data-sources-drawer]");
   await expect(drawer).not.toHaveAttribute("open", "");
-  await drawer.locator("summary").click();
+  // Its own summary: a licence notice inside the drawer has one too.
+  await page.locator("[data-sources-drawer] > summary").click();
   await expect(drawer.getByRole("heading", { level: 3 }).first()).toBeVisible();
   await expect(page.getByText(/No evaluation results yet/)).toBeVisible();
 });
@@ -417,11 +418,11 @@ test.describe("the chat", () => {
 
   test("a working trip with no chosen place offers no Add to trip", async ({ page }) => {
     // Owner, 15 Dec 2026: "Add to trip" shows only when the trip has a chosen place and the card is
-    // about it. A working trip has no chosen place yet (#369), so a fact card in the chat has no
-    // button. The scripted backend has no reply that holds a fact card, so the page is a real trip
-    // and the follow-up's stream is answered here with a daylight card (the shared sample). The pin
-    // flow itself (button, helper line, View, focus) is in AddToTrip.test.tsx and Workspace.test.tsx
-    // with a chosen place, because no browser journey can give a working trip one yet.
+    // about it. This trip has agreed to none (e2e/place.spec.ts does). The scripted backend has no
+    // reply that holds a fact card, so the page is a real trip and the follow-up's stream is
+    // answered here with a daylight card (the shared sample). The pin flow itself (button, helper
+    // line, View, focus) is in AddToTrip.test.tsx and Workspace.test.tsx, because no browser
+    // journey can put a fact card in the chat of a trip with a place yet.
     const tripId = await newTrip(page);
     const daylight = JSON.parse(
       readFileSync(

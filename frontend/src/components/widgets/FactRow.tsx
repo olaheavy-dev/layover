@@ -1,12 +1,13 @@
 "use client";
 
 import { ChevronDown, CircleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 
 import type { components } from "@/lib/api/schema";
 
 import { HIDE_WIDGET_TITLE } from "@/components/trip/FoldedStrip";
 
+import { AnchorContext, RetryButton, RetryContext } from "./FactContext";
 import { useLoadingRole } from "./InChatLog";
 import { NotKnownValue } from "./NotKnown";
 import { SourceLabel, SourceNotKnown } from "./SourceLabel";
@@ -136,15 +137,19 @@ export function FactRow({
   const labelId = useId();
   const buttonId = useId();
   const moreId = useId();
+  const anchor = useContext(AnchorContext);
   return (
     <li
       data-fact-row
+      id={anchor}
+      // "View" in the chat brings an anchored row into view and focuses it.
+      tabIndex={anchor ? -1 : undefined}
       className="border-border-primary flex flex-col gap-2 border-b py-3 first:pt-0 last:border-b-0"
       aria-busy={loading || undefined}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
-          <h3 id={labelId} className="text-base font-semibold">
+          <h3 id={labelId} tabIndex={-1} className="scroll-mt-16 text-base font-semibold">
             {label}
           </h3>
           {detail ? (
@@ -212,6 +217,7 @@ export function FactRow({
       ) : (
         extra
       )}
+      <RetryButton describedBy={labelId} />
       {loading ? (
         // Where a filled row has its 44 px "Show details" button and the (empty) box its details
         // open in: every row kind but a climate row with no months has them, so the row does not
@@ -245,7 +251,10 @@ export function FactRow({
             />
           </button>
           <div id={moreId} className={HIDE_WIDGET_TITLE}>
-            {open ? more : null}
+            {/* The card inside a row has no "Try again" or anchor of its own: the row has them. */}
+            <RetryContext value={null}>
+              <AnchorContext value={undefined}>{open ? more : null}</AnchorContext>
+            </RetryContext>
           </div>
         </>
       ) : null}

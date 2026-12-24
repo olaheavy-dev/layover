@@ -19,7 +19,7 @@ describe("SourcesDrawer", () => {
     }
     expect(screen.getAllByText("Gives")).toHaveLength(SOURCES.length);
     expect(screen.getAllByText("Terms")).toHaveLength(SOURCES.length);
-    expect(screen.getByText(/checked 19 Nov 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/checked between 19 Nov and 22 Dec 2026/)).toBeInTheDocument();
     expectNoEmDash(container);
   });
 

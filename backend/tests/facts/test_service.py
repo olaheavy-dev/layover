@@ -568,3 +568,14 @@ async def test_scripted_facts_say_they_are_not_real(ctx: FactContext) -> None:
         assert card is not None, kind
         assert card.state == "filled", kind
         assert [s.source for s in card.sources] == ["Layover scripted sample, not real data"]
+
+
+@pytest.mark.parametrize("sources", [registry.SOURCES, scripted.SOURCES])
+async def test_holidays_name_the_country_from_the_place(
+    ctx: FactContext, sources: tuple[FactSource, ...]
+) -> None:
+    """The card says "Portugal", the name in the place's record, never its code "PT"."""
+    [source] = [s for s in sources if s.kind == "public_holidays"]
+    for card in (await source.fetch(ctx), source.unavailable(ctx)):
+        assert isinstance(card, PublicHolidays)
+        assert card.country == LISBON.country

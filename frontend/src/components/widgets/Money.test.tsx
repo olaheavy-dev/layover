@@ -135,12 +135,12 @@ describe("Money", () => {
 
   it("the row's loading placeholder holds the official line's words", async () => {
     // The placeholder stands for the filled row, so it is as long (#393). Its bars draw each digit
-    // as "o".
+    // as a figure space.
     const { container } = renderRow(
       <Money variant="row" widget={await sampleOf("money", "loading")} />,
     );
     expect(container.textContent).toContain(
-      "Worked out from European Central Bank rates for oo Nov oooo",
+      "Worked out from European Central Bank rates for \u2007\u2007 Nov \u2007\u2007\u2007\u2007",
     );
   });
 
@@ -287,5 +287,32 @@ describe("Money as a fact row", () => {
     renderRow(<Money variant="row" widget={await sampleOf("money", "filled")} />);
     fireEvent.click(screen.getByRole("button", { name: "Show details Money" }));
     expect(document.querySelector("[data-widget]")).not.toBeNull();
+  });
+});
+
+// Step 3: an average rate says it is not official; an ECB rate names the bank (spec 6b).
+describe("Money rate kinds", () => {
+  const LINE = "Worked out by Frankfurter, not an official rate";
+
+  it("says Frankfurter's own rate is not an official one, on the card and the row", async () => {
+    const widget = {
+      ...(await sampleOf("money", "filled")),
+      rate_kind: "average" as const,
+      rate_publisher: null,
+    };
+    const { unmount } = render(<Money widget={widget} />);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    expect(screen.getByText(/^Rate for /)).toBeInTheDocument();
+    unmount();
+    renderRow(<Money widget={widget} variant="row" />);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+  });
+
+  it("says nothing of the kind for an official rate", async () => {
+    render(<Money widget={await sampleOf("money", "filled")} />);
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/^Worked out from European Central Bank rates for /),
+    ).toBeInTheDocument();
   });
 });

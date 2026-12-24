@@ -1,5 +1,8 @@
+import { shownWith } from "@/components/chat/pins";
 import type { SectionId } from "@/components/layout/SectionIndex";
+import type { FactKind, FactWidget, TripPlace } from "@/lib/facts";
 import type { Trip } from "@/lib/samples";
+import type { PinnedCard } from "@/lib/trips";
 
 // The place's fact cards, in the order of the information architecture ("Working trip", item 3):
 // cost and fares first because the brief has a budget, then FCDO advice because it can stop a trip.
@@ -46,6 +49,48 @@ export function placeParts(trip: Pick<Trip, "place_widgets">): {
     intro: intro?.kind === "place_intro" ? intro : null,
     cards: sortedBy(PLACE_ORDER, cards),
     map: map?.kind === "map" ? map : null,
+  };
+}
+
+// The heading of the cards the traveller added, at the end of the place section (spec 6f).
+export const PINNED_TITLE = "Added from the chat";
+
+// A card on its way: the widget's own loading state, with only what it needs to say whose it is.
+function loadingCard(kind: FactKind, place: TripPlace): PlaceWidget {
+  return {
+    kind,
+    state: "loading",
+    sources: [],
+    place: kind === "advice_card" || kind === "money" ? place.country : place.name,
+    about: { id: place.id, country: place.country },
+  } as unknown as PlaceWidget;
+}
+
+// The pins the panel shows: those of the trip's place or of none, each card once.
+export function pinnedFor(pinned: PinnedCard[], placeId: string | undefined): PinnedCard[] {
+  const seen = new Set<string>();
+  return pinned.filter((card) => {
+    const key = `${card.message_seq}:${card.widget_index}`;
+    if (!shownWith(card, placeId) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * A working trip's place section: the facts that have arrived and a loading card for each one on
+ * its way, in the same order as the sample trip's, then the cards added from the chat.
+ */
+export function workingPlace(
+  facts: PlaceWidget[] | FactWidget[],
+  loading: ReadonlySet<FactKind>,
+  place: TripPlace,
+  pinned: PinnedCard[],
+) {
+  const coming = [...loading].map((kind) => loadingCard(kind, place));
+  return {
+    ...placeParts({ place_widgets: [...(facts as PlaceWidget[]), ...coming] }),
+    pinned: pinnedFor(pinned, place.id),
   };
 }
 

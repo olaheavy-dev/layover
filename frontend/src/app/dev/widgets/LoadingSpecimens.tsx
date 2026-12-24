@@ -1,4 +1,6 @@
 import { TraceRow } from "@/components/chat/TraceRow";
+import { MapPlaces } from "@/components/trip/MapPlaces";
+import { IntroLoading, IntroQuote, IntroSources, USUAL_INTRO } from "@/components/trip/PlaceHero";
 import { ComparisonTable } from "@/components/widgets/ComparisonTable";
 import { Widget } from "@/components/widgets/Widget";
 import type { SampleWidget } from "@/lib/samples";
@@ -28,6 +30,8 @@ const CARD_KINDS = [
   "web_results",
   "choices",
   "booking_approval",
+  "public_holidays",
+  "time_difference",
 ] as const;
 
 // A widget's row from the shared samples, loading and then filled: the real data, so no figure is
@@ -35,8 +39,16 @@ const CARD_KINDS = [
 function CardPair({ kind, samples }: { kind: string; samples: SampleWidget[] }) {
   const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
   const loading = pick("loading");
-  const filled = pick("filled");
-  if (!loading || !filled) return null;
+  const sample = pick("filled");
+  if (!loading || !sample) return null;
+  // The shapes the placeholders reserve (#369): a month with one holiday, and a place an hour
+  // ahead of the UK, as most places on the list are not on UK time.
+  const filled =
+    sample.kind === "public_holidays"
+      ? { ...sample, holidays: sample.holidays?.slice(0, 1) }
+      : sample.kind === "time_difference"
+        ? { ...sample, place_offset_minutes: 120, difference_minutes: 60 }
+        : sample;
   return (
     <>
       <div data-specimen={`card-${kind}-loading`}>
@@ -52,7 +64,9 @@ function CardPair({ kind, samples }: { kind: string; samples: SampleWidget[] }) 
 function RowPair({ kind, name, samples }: { kind: string; name: string; samples: SampleWidget[] }) {
   const pick = (state: string) => samples.find((s) => s.kind === kind && s.state === state)?.widget;
   const loading = pick("loading");
-  const filled = pick("filled");
+  // A live exchange rate comes with its converted amount (the backend always sends one).
+  const converted = samples.find((s) => s.widget.kind === "money" && "conversion" in s.widget);
+  const filled = kind === "money" && converted ? converted.widget : pick("filled");
   if (!loading || !filled) return null;
   return (
     <>
@@ -62,6 +76,44 @@ function RowPair({ kind, name, samples }: { kind: string; name: string; samples:
       <ul data-specimen={`${name}-filled`}>
         <Widget widget={filled} variant="row" />
       </ul>
+    </>
+  );
+}
+
+// The trip panel's list of the map's places, for a trip with a place and no hotel or stops yet.
+function MapPlacesPair({ samples }: { samples: SampleWidget[] }) {
+  const map = samples.find((s) => s.kind === "map" && s.state === "filled")?.widget;
+  if (map?.kind !== "map") return null;
+  // A working trip's centre has no page to link to (`mapOfPlace` and the map fact).
+  const centre = map.centre ? { ...map.centre, url: "" } : map.centre;
+  const filled = { ...map, centre, hotel: null, stops: [] };
+  return (
+    <>
+      <div data-specimen="map-places-loading">
+        <MapPlaces widget={{ ...filled, state: "loading" }} />
+      </div>
+      <div data-specimen="map-places-filled">
+        <MapPlaces widget={filled} />
+      </div>
+    </>
+  );
+}
+
+// The place's introduction, loading and then filled with one of the usual length.
+function IntroPair() {
+  return (
+    <>
+      <div data-specimen="intro-loading">
+        <IntroLoading place="Lisbon" />
+      </div>
+      <div data-specimen="intro-filled">
+        <div className="flex flex-col gap-3">
+          <IntroQuote paragraphs={USUAL_INTRO} />
+          <IntroSources
+            labels={[{ status: "cached", source: "Wikivoyage, Lisbon", date_kind: "downloaded" }]}
+          />
+        </div>
+      </div>
     </>
   );
 }
@@ -105,6 +157,12 @@ export function LoadingSpecimens({
           <CardPair kind={kind} samples={samples} />
         </Specimen>
       ))}
+      <Specimen name="intro" title="place introduction (trip panel) · loading, then filled">
+        <IntroPair />
+      </Specimen>
+      <Specimen name="map places" title="map places (trip panel) · loading, then filled">
+        <MapPlacesPair samples={samples} />
+      </Specimen>
       <Specimen
         name="compared-place card"
         title="compared-place cards · all loading, then all filled"
