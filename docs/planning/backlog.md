@@ -73,12 +73,11 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
-| 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
+| 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo; decided 24 Dec 2026: follow GOV.UK (register) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
-| 212 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
 | 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
 | 220 | #435 | Travel advice from GOV.UK: the card, sections, entry and safety answers | Build 3 | Step 3, wave 2, PR 8 |
 | 221 | #436 | Wikivoyage guides: fetch, store and search by text | Build 3 | Step 3, wave 2, PR 9 |
@@ -86,18 +85,19 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
-| 228 | #442 | Month reader: "this year" after "may" or "march" can be misread in a full sentence | Build 3 | `review-followup` from #441 during step 3 |
 | 229 | #443 | Daylight: say when the sun does not set that day, or sets after midnight | Build 3 | `review-followup` during step 3; the "next day" half is done in #465, the day with no sunset is left |
 | 230 | #444 | Saved daylight and time difference cards keep old clock rules after a tzdata update | Build 3 | `review-followup` during step 3 |
 | 231 | #451 | Airport question after a place question: four small gaps | Build 3 | `review-followup` during step 3 |
-| 232 | #463 | Questions about a place: "last October" and a second "next December" lose their meaning | Build 3 | `review-followup` from #462 during step 3; "last October" is fixed in #465, the phrases in its comments are left |
-| 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; the owner decides it before wave 2 |
+| 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; decided 24 Dec 2026: Layover's own code writes it |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 3 | `noticed` during step 3 |
 | 236 | #450 | The chat can say a message was not sent when it was saved | Build 3 | `noticed` during step 3 |
 | 237 | #454 | The lines showing what Layover checked are lost on reload | Build 3 | `noticed` during step 3 |
 | 238 | #455 | The cost and weather rows change height when they load on a 360 px phone | Build 3 | `noticed` while building #369 during step 3 |
 | 239 | #469 | Back from a new trip opens the trip again, not the home page | Build 3 | `noticed` in the review of #466 |
 | 240 | #470 | The chat has almost no room in a short window or at 200% zoom | Build 3 | `noticed` in the review of #466; needs a design choice |
+| 241 | #472 | "We will next year go in October" is read as this year | Build 3 | `noticed` in the review of #442 and #463 |
+| 242 | #473 | An empty month in Slovakia says regional holidays may apply | Build 3 | `noticed` in the update to `holidays` 0.111 |
+| 243 | #474 | Move off meteorjson before 31 May 2027 | Build 7 | `noticed` in the dependency review; its makers maintain it until then |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
