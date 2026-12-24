@@ -389,6 +389,7 @@ def test_next_and_next_year_mean_the_same_with_days(when: str, expected: TravelT
         "except 12 to 17 August",
         "not this December",
         "not next December 23",
+        "not this coming May",
     ],
 )
 def test_a_past_or_ruled_out_date_gives_none(when: str) -> None:
@@ -667,3 +668,283 @@ def test_a_last_month_beside_a_trip(
     Source: the owner's rule of 24 December 2026 (register): a year is never guessed.
     """
     assert _asked(question, None, trip) == expected
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("last year it was May, this year June", middle(2027, 6)),
+        ("May last year but June this year", middle(2027, 6)),
+        ("we may this year go to Spain", None),
+        ("Can we do it May this year?", middle(2027, 5)),
+        ("this coming May", middle(2027, 5)),
+    ],
+)
+def test_this_year_after_may_belongs_to_the_right_word(
+    when: str, expected: TravelTime | None
+) -> None:
+    """Working: today is 5 Jan 2027, so "this year" is 2027. "May" of "last year" is over, and
+    "this year" is June's. After "we", "may this year go" is the verb. "this coming May" is May
+    2027.
+
+    Source: issue #442, its table and first comment.
+    """
+    assert travel_time(when, date(2027, 1, 5)) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "month", "trip", "expected"),
+    [
+        ("Holidays next December?", 12, None, middle(2027, 12)),
+        ("Holidays in May or next December?", 12, None, middle(2027, 12)),
+        ("Holidays in May or next December?", 5, None, middle(2027, 5)),
+        ("Holidays in May or this December?", 12, None, middle(2026, 12)),
+        ("Holidays on 3 May or next December 23?", 12, None, days(date(2027, 12, 23))),
+        # 3 December 2026 is over, and "this" does not move it a year.
+        ("Holidays in May or this December 3?", 12, None, "passed"),
+        ("Is it warm this coming May?", 5, middle(2028, 5), middle(2027, 5)),
+        ("Is it warm this coming May?", None, middle(2028, 5), middle(2027, 5)),
+        ("This coming May I want to go. Is it warm?", 5, middle(2028, 5), middle(2027, 5)),
+    ],
+)
+def test_next_and_coming_say_which_month_is_meant(
+    question: str, month: int | None, trip: TravelTime | None, expected: TravelTime | str
+) -> None:
+    """Working: today is 22 Dec 2026. "next December" is December 2027 whether or not another
+    month comes first; "this December" is December 2026; "this coming May" is May 2027, the next
+    one to come, even with a trip in May 2028.
+
+    Source: issues #442 and #463.
+    """
+    assert _asked(question, month, trip) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "month", "expected"),
+    [
+        ("What were the holidays last October?", 10, "passed"),
+        ("Was it warm last mid May?", 5, "passed"),
+        ("Was it warm last mid-May?", None, "passed"),
+        ("Was it busy last early June?", 6, "passed"),
+        ("The last May we were there it rained. Any holidays?", 5, "passed"),
+        ("Is the last May bank holiday busy?", None, middle(2027, 5)),
+        ("Is the last early May bank holiday busy?", 5, middle(2027, 5)),
+        ("Is the last May weekend busy?", 5, middle(2027, 5)),
+        # "last" as a verb.
+        ("Does the season last May to October?", 5, middle(2027, 5)),
+        ("Will the rains last October to December?", None, middle(2027, 10)),
+        ("Where did you go last May to June?", 5, "passed"),
+        ("At long last October is here. Any holidays?", 10, middle(2027, 10)),
+        # "Is May" names the month.
+        ("It rained last October. Is May warm?", None, middle(2027, 5)),
+        ("It rained last October. Is May warm?", 5, middle(2027, 5)),
+        # The verb "may" is not a second naming of the month.
+        ("Was it hot last May? I may go again.", 5, "passed"),
+        ("Was it hot last May? I may go again.", None, "passed"),
+        ("Was it hot last May? May I ask again?", 5, "passed"),
+    ],
+)
+def test_more_ways_to_say_a_past_month_or_not(
+    question: str, month: int | None, expected: TravelTime | str
+) -> None:
+    """Working: today is 22 Dec 2026, so "last" May, June and October are over, and the next May
+    and October are in 2027.
+
+    Source: issues #442 and #463, with their comments; the owner's answer on "The last May bank
+    holiday" (the coming May).
+    """
+    assert _asked(question, month) == expected
+
+
+@pytest.mark.parametrize(
+    "text", ["last mid may " * 500, "i may this year go " * 300, "last may to june " * 2000]
+)
+def test_a_long_question_is_quick(text: str) -> None:
+    """Working: a question has no length limit here, so it must still be read well under a
+    second.
+
+    Source: pre-push review of #429, finding 2.
+    """
+    started = time.perf_counter()
+    _asked(text, None)
+    assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    ("question", "month", "expected"),
+    [
+        # "do", "can" or "will" earlier in the sentence does not make "last" a verb.
+        ("Can you tell me what the holidays were last October to December?", 10, "passed"),
+        ("Can you tell me what the weather was like last May to June?", 5, "passed"),
+        ("Do you have the holidays for last October to December", 10, "passed"),
+        ("Will it be as warm as last May to June?", 5, "passed"),
+        ("Do ferries run like last May to June?", 5, "passed"),
+        ("Does the ferry run last May to June?", 5, "passed"),
+        ("Do you have weather for last May to June?", 5, "passed"),
+        ("Will you check the weather last May to June?", 5, "passed"),
+        ("What did it do last May to June?", 5, "passed"),
+        # "does", a short subject, "last".
+        ("Will the snow last March to April?", 3, middle(2027, 3)),
+        ("Does the season last mid-May to mid-October?", 5, middle(2027, 5)),
+        ("Does the season last mid-May to mid-October?", None, middle(2027, 5)),
+        ("Does the season last late May to early October?", 5, middle(2027, 5)),
+        ("Does the snow last late November to mid March?", None, middle(2027, 11)),
+        ("Will the warm weather last late September?", 9, middle(2027, 9)),
+        ("Was it warm last mid-May to mid-June?", 5, "passed"),
+        # "The last May" is past only when a pronoun follows.
+        ("Is the last May half term busy?", 5, middle(2027, 5)),
+        ("Is the last September ferry running?", 9, middle(2027, 9)),
+        ("Is the last June Saturday a holiday?", 6, middle(2027, 6)),
+        ("Is the last May long weekend busy?", 5, middle(2027, 5)),
+        ("Are the last October days warm?", 10, middle(2027, 10)),
+        ("Is the last-May bank holiday busy?", 5, middle(2027, 5)),
+        ("The last October we could get flights", 10, "passed"),
+        # "Is May" names the month at the start of a clause or in a question.
+        ("How warm is May?", None, middle(2027, 5)),
+        ("It rained last October. How warm is May?", None, middle(2027, 5)),
+        # "It" after "do" or "repeat" is the thing done, so "May" and "March" are months.
+        ("We want to do it May next year we think", 5, middle(2027, 5)),
+        ("We want to repeat it March next year like before", 3, middle(2027, 3)),
+        ("It was hot last May. Is it May that is best?", 5, middle(2027, 5)),
+    ],
+)
+def test_the_new_rules_keep_to_their_own_shapes(
+    question: str, month: int | None, expected: TravelTime | str
+) -> None:
+    """Working: today is 22 Dec 2026, so "last" May, June and October are over, and the next
+    March, May, June, September, October and November are in 2027.
+
+    Source: review round 1 of the #442 and #463 change; the readings of `origin/main` at 51e61fc.
+    """
+    assert _asked(question, month) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "when", "expected"),
+    [
+        # "coming" is not part of the month after people.
+        (TODAY, "Some friends coming may need a cot", None),
+        (TODAY, "My mum is coming may I add her?", None),
+        (TODAY, "The people coming may want a pool", None),
+        (TODAY, "How about coming May?", middle(2027, 5)),
+        (TODAY, "In the coming May", middle(2027, 5)),
+        # At the start, "coming" is about May only when nothing follows it: else "may" is the verb.
+        (TODAY, "Coming May?", middle(2027, 5)),
+        (TODAY, "Coming May, is it warm?", middle(2027, 5)),
+        (TODAY, "Coming may not be possible until June", middle(2027, 6)),
+        (TODAY, "Coming may depend on work, so June", middle(2027, 6)),
+        (TODAY, "Coming may be easier in June", middle(2027, 6)),
+        # "Is it May" asks about the month, whoever comes after it.
+        (TODAY, "Is it May next year we are going?", middle(2027, 5)),
+        (TODAY, "Is it May 2028 we are going?", middle(2028, 5)),
+        (TODAY, "Is it May we are going?", middle(2027, 5)),
+        (TODAY, "So is it May next year we are going?", middle(2027, 5)),
+        (TODAY, "Isn't it May next year we are going?", middle(2027, 5)),
+        (TODAY, "Going with the kids, is it May next year they are off?", middle(2027, 5)),
+        (TODAY, "It may next year be cheaper, so June", middle(2027, 6)),
+        (TODAY, "Whatever it is it may rain in June", middle(2027, 6)),
+        (TODAY, "What time is it, may I ask?", None),
+        # "coming" rules a month out only in "not this coming May".
+        (TODAY, "Grandma isn't coming in June", middle(2027, 6)),
+        (TODAY, "The kids are not coming this June", middle(2027, 6)),
+        (TODAY, "Grandma isn't coming June", middle(2027, 6)),
+        # "is" before May or March inside a sentence does not name a month.
+        (TODAY, "My wife's name is May and we want somewhere warm", None),
+        (TODAY, "Our budget is march madness", None),
+        # A month of last year is dropped only when "last year" is its own.
+        (
+            date(2027, 1, 5),
+            "We booked last year for June and my passport expires in October this year",
+            middle(2027, 6),
+        ),
+        (
+            TODAY,
+            "We moved our trip from last year to June, my passport expires in October next year",
+            middle(2027, 6),
+        ),
+        (
+            TODAY,
+            "Rebooked from last year for May 12, passport runs out October next year",
+            days(date(2027, 5, 12)),
+        ),
+        (date(2027, 1, 5), "Like last year June, returning in July this year", middle(2027, 7)),
+        (
+            date(2027, 1, 5),
+            "We loved it last year so 28 May, home by 3 June this year",
+            days(date(2027, 5, 28)),
+        ),
+    ],
+)
+def test_the_brief_keeps_its_reading(today: date, when: str, expected: TravelTime | None) -> None:
+    """Working: from 22 Dec 2026 and 5 Jan 2027 alike, the next May, June and July are in 2027. A
+    verb "may" or "march" names no month.
+
+    Source: review round 1 of the #442 and #463 change; the readings of `origin/main` at 51e61fc.
+    """
+    assert travel_time(when, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "question", "month", "expected"),
+    [
+        (TODAY, "Shops open this December 1 or December 28?", 12, days(date(2026, 12, 28))),
+        (
+            date(2027, 1, 5),
+            "Is it open this January 2 or this January 8?",
+            1,
+            days(date(2027, 1, 8)),
+        ),
+        (
+            date(2027, 1, 5),
+            "Is it busy this January 2? What about later in January?",
+            1,
+            middle(2027, 1),
+        ),
+    ],
+)
+def test_a_past_day_does_not_hide_a_later_one(
+    today: date, question: str, month: int, expected: TravelTime
+) -> None:
+    """Working: 1 December 2026 is before 22 December 2026 and the 28th is not; 2 January 2027 is
+    before 5 January 2027, and the 8th and January itself are not.
+
+    Source: re-review of the #442 and #463 change, N1.
+    """
+    assert month_asked(question, month, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("Last year May to June, this year July", middle(2027, 7)),
+        ("Last year in May and June it rained. September this year?", middle(2027, 9)),
+        ("Last year May or June, this year July", middle(2027, 7)),
+        # A joined month with its own "this year" stays.
+        ("May last year and June this year", middle(2027, 6)),
+    ],
+)
+def test_months_joined_to_one_of_last_year_go_with_it(when: str, expected: TravelTime) -> None:
+    """Working: today is 5 Jan 2027, so "this year" is 2027.
+
+    Source: re-review of the #442 and #463 change, N2.
+    """
+    assert travel_time(when, date(2027, 1, 5)) == expected
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "Can we move it may next year we have time",
+        "We can take it May next year we think",
+        "Can we have it may next year we have time",
+        "We want it May next year we think",
+        "Is it May next year that the festival is on?",
+    ],
+)
+def test_it_as_an_object_leaves_may_a_month(when: str) -> None:
+    """Working: today is 22 Dec 2026, so May "next year" is May 2027.
+
+    Source: re-review of the #442 and #463 change, N4; the reading of `origin/main` at 51e61fc.
+    """
+    assert travel_time(when, TODAY) == middle(2027, 5)
+    assert _asked(when, 5) == middle(2027, 5)
