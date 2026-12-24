@@ -493,3 +493,91 @@ describe("useTripFacts, a finished run that leaves expected cards out", () => {
     expect(server.reads).toEqual([]);
   });
 });
+
+// A failed card is not an answer: another run may have saved a good one that the route then has no
+// reason to send.
+describe("useTripFacts, a failed card another run has since fixed", () => {
+  const OTHERS = [
+    "map",
+    "place_intro",
+    "climate_chart",
+    "daylight",
+    "time_difference",
+    "public_holidays",
+  ] as const;
+  const failed = () => card("money", LISBON, { state: "error", sources: [] });
+  const withMoney = (money: FactWidget) => [...OTHERS.map((kind) => card(kind)), money];
+  const moneyOf = (widgets: { kind: string }[]) =>
+    widgets.find((widget) => widget.kind === "money") as { state: string } | undefined;
+  const nothingMore = () =>
+    act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS * 3)));
+
+  async function retriedMoney() {
+    const view = await hook(OTHERS.map((kind) => card(kind)));
+    await say(0, start(LISBON, "money"), fact(failed()), done());
+    server.streams[0]!.close();
+    await settle();
+    expect(server.reads).toEqual([]);
+    return view;
+  }
+
+  it("takes the good card on Try again, though the route sends nothing", async () => {
+    const view = await retriedMoney();
+    server.state.trip = { place: LISBON, facts: withMoney(card("money")) };
+    act(() => view.result.current.retry("money"));
+    await settle();
+    await say(1, start(LISBON), done());
+    expect(moneyOf(view.result.current.widgets)?.state).toBe("filled");
+    expect(view.result.current.dropped).toBe(false);
+    expect(view.result.current.loading.size).toBe(0);
+  });
+
+  it("takes the good card when the page opened with the failed one", async () => {
+    const view = await hook(withMoney(failed()));
+    server.state.trip = { place: LISBON, facts: withMoney(card("money")) };
+    await say(0, start(LISBON), done());
+    expect(server.reads).toHaveLength(1);
+    expect(moneyOf(view.result.current.widgets)?.state).toBe("filled");
+    expect(view.result.current.dropped).toBe(false);
+  });
+
+  it("shows a card that is still failed once, reading no more than the run needs", async () => {
+    const view = await retriedMoney();
+    server.state.trip = { place: LISBON, facts: withMoney(failed()) };
+    act(() => view.result.current.retry("money"));
+    await settle();
+    await say(1, start(LISBON), done());
+    await nothingMore();
+    expect(view.result.current.widgets.filter((w) => w.kind === "money")).toHaveLength(1);
+    expect(moneyOf(view.result.current.widgets)?.state).toBe("error");
+    expect(view.result.current.loading.size).toBe(0);
+    expect(view.result.current.dropped).toBe(false);
+    // One read before the retry, one for its run that sent nothing.
+    expect(server.reads).toHaveLength(2);
+    expect(server.streams).toHaveLength(2);
+  });
+
+  it("does not read after a run that sends the failed card again", async () => {
+    const view = await retriedMoney();
+    server.state.trip = { place: LISBON, facts: withMoney(failed()) };
+    act(() => view.result.current.retry("money"));
+    await settle();
+    await say(1, start(LISBON, "money"), fact(failed()), done());
+    await nothingMore();
+    expect(moneyOf(view.result.current.widgets)?.state).toBe("error");
+    expect(server.reads).toHaveLength(1);
+    expect(server.streams).toHaveLength(2);
+  });
+});
+
+describe("useTripFacts, reads that answer out of order", () => {
+  it("leaves a newer read's card when an older read is taken after it", async () => {
+    const view = await hook([card("money")]);
+    const failed = card("money", LISBON, { state: "error", sources: [] });
+    const trip = (money: FactWidget) =>
+      ({ place: LISBON, month_key: "2027-05", facts: [money] }) as never;
+    act(() => view.result.current.take(trip(card("money")), 5));
+    act(() => view.result.current.take(trip(failed), 4));
+    expect((view.result.current.widgets[0] as { state: string }).state).toBe("filled");
+  });
+});

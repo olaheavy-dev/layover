@@ -245,9 +245,16 @@ export function useTripFacts(
     // The saved facts came with the page; after a change they are read from the trip again.
     const jobs: Job[] = [{ reread: moved.current, changed: true }];
     let busy = false;
-    // The kinds there is an answer for, and how many reads had been asked for when the stream
-    // brought each: a read asked for before that holds an older card.
-    const have = new Set(Object.keys(heldRef.current) as FactKind[]);
+    // The kinds with a good card, or none to have. A failed card is not one: another run may have
+    // fixed it since. `answered` are the kinds the run going has sent, failed or not. `streamed`
+    // is how many reads had been asked for when the stream brought each card: a read asked for
+    // before that holds an older one.
+    const have = new Set(
+      Object.values(heldRef.current)
+        .filter((card) => card.state !== "error")
+        .map((card) => card.kind),
+    );
+    const answered = new Set<FactKind>();
     const streamed = new Map<FactKind, number>();
     let lastTaken = 0;
     // The retry that is being asked, and whether a run's events are coming in.
@@ -279,7 +286,9 @@ export function useTripFacts(
       );
       const coming = streaming;
       const running = busy;
-      if (!coming) for (const card of saved) have.add(card.kind);
+      if (!coming) {
+        for (const card of saved) if (card.state !== "error") have.add(card.kind);
+      }
       change((current) => {
         // While a run's events are coming in, a card still loading is left to the run.
         const cards = coming ? saved.filter((card) => !current.loading.has(card.kind)) : saved;
@@ -320,6 +329,7 @@ export function useTripFacts(
     async function run(job: Job): Promise<void> {
       change((current) => ({ ...current, dropped: false, arrived: 0, announced: 0 }));
       asking = job.kind;
+      answered.clear();
       if (job.reread && (await reread(job)) === "stop") return;
       for (let waits = 0; waits <= MAX_WAITS; waits += 1) {
         try {
@@ -341,7 +351,9 @@ export function useTripFacts(
             if (!started || event.place_id !== placeId) continue;
             streaming = true;
             if (event.type === "fact" && isFact(event.widget)) {
-              have.add(event.widget.kind);
+              answered.add(event.widget.kind);
+              if (event.widget.state === "error") have.delete(event.widget.kind);
+              else have.add(event.widget.kind);
               streamed.set(event.widget.kind, readerRef.current.count());
             } else if (event.type === "absent") have.add(event.kind);
             else if (event.type === "done") {
@@ -349,9 +361,12 @@ export function useTripFacts(
               streaming = false;
               asking = undefined;
               // The route sends nothing for a card another run has already saved: when one that
-              // can be expected is missing, the trip is read, once for this run.
-              const expected = [...expectedOf(placeRef.current!, monthKey)];
-              const missing = expected.filter((k) => !have.has(k) && !queued().includes(k));
+              // can be expected is missing or failed, the trip is read, once for this run. A
+              // "Try again" run was asked for its one card only.
+              const expected = job.kind ? [job.kind] : [...expectedOf(placeRef.current!, monthKey)];
+              const missing = expected.filter(
+                (k) => !have.has(k) && !answered.has(k) && !queued().includes(k),
+              );
               if (missing.length > 0 && (await reread(job)) === "stop") return;
             }
             const waiting = queued();
