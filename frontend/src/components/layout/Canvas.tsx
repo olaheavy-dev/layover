@@ -37,11 +37,18 @@ export function readingBand(height: number): string {
   return `-48px 0px ${bottom === 0 ? "0px" : `-${bottom}px`} 0px`;
 }
 
-// Scrolls the canvas so a section's top sits just under the sticky index.
+// The space left between the sticky index and the top of a section it scrolls to.
+const SECTION_GAP_PX = 12;
+
+// Scrolls the canvas so a section's top sits a little below the sticky index.
 function scrollToSection(root: HTMLElement, target: HTMLElement) {
   const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
   const top =
-    root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
+    root.scrollTop +
+    target.getBoundingClientRect().top -
+    root.getBoundingClientRect().top -
+    bar -
+    SECTION_GAP_PX;
   // jsdom has no scrollTo.
   root.scrollTo?.({ top });
 }

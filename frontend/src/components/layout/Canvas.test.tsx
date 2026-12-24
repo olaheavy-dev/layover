@@ -225,6 +225,21 @@ describe("Canvas index links", () => {
     },
   );
 
+  it("scrolls a section to a little below the sticky index", () => {
+    const link = setup();
+    const tops: Record<string, number> = { compare: 300 };
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const height = this.tagName === "NAV" ? 45 : 0;
+      return { top: tops[this.id] ?? 0, height } as DOMRect;
+    });
+    fireEvent.click(link);
+    spy.mockRestore();
+    // Working: 300 px down, less the 45 px index and 12 px of space = 243.
+    expect(HTMLElement.prototype.scrollTo).toHaveBeenCalledWith({ top: 243 });
+  });
+
   it("leaves a middle-button click to the browser", () => {
     const link = setup();
     expect(fireEvent.click(link, { button: 1 })).toBe(true);
