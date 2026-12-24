@@ -22,7 +22,7 @@ from app.contract.widgets.place_intro import PlaceIntro
 from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.contract.widgets.time_difference import TimeDifference
-from app.money import exact
+from app.money import decimal_places, exact
 
 _MONTHS = (
     "January",
@@ -254,8 +254,7 @@ def _amount(value: MoneyValue) -> str:
     gap = " " if symbol.isascii() and symbol.isalpha() else ""
     if major == major.to_integral_value():
         return f"{symbol}{gap}{int(major):,}"
-    digits = -int(major.as_tuple().exponent)
-    return f"{symbol}{gap}{major:,.{max(digits, 2)}f}"
+    return f"{symbol}{gap}{major:,.{decimal_places(value.currency)}f}"
 
 
 def money_sentence(card: Money, place: str) -> str:

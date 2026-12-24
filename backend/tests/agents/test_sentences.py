@@ -10,6 +10,7 @@ from datetime import date, time
 from decimal import Decimal
 from typing import Any
 
+import pytest
 from pydantic import TypeAdapter
 
 from app.agents.sentences import sentence
@@ -562,3 +563,38 @@ def test_a_map_unavailable() -> None:
     Source: the figures written in this test.
     """
     assert say("map", "error") == ("Layover couldn't get the map of Lisbon.")
+
+
+@pytest.mark.parametrize(
+    ("currency", "shown"),
+    [
+        ("BHD", "0.100"),
+        ("JOD", "0.100"),
+        ("KWD", "0.100"),
+        ("LYD", "0.100"),
+        ("OMR", "0.100"),
+        ("TND", "0.100"),
+        ("CLF", "0.0100"),
+        ("UYW", "0.0100"),
+    ],
+)
+def test_a_sum_has_its_currencys_own_decimal_places(currency: str, shown: str) -> None:
+    """Working: 100 minor units is 0.100 with three decimal places (BHD, JOD, KWD, LYD, OMR,
+    TND) and 0.0100 with four (CLF, UYW), as the card writes it: every place, never cut short.
+    Source: data/currencies.json's minor units and the website's `formatMoney`.
+    """
+    said = say(
+        "money",
+        at="Kuwait",
+        to_currency=currency,
+        country="Kuwait",
+        currency_name="money",
+        currency_source=LIVE,
+        rate=Decimal("0.001"),
+        rate_kind="official",
+        conversion={
+            "amount": {"amount_minor": 10000, "currency": "GBP"},
+            "converted": {"amount_minor": 100, "currency": currency},
+        },
+    )
+    assert said.endswith(f"£100 is about {currency} {shown}.")
