@@ -154,7 +154,8 @@ def _without_cards(binding: PlaceBinding, place: TripPlace) -> Reply:
             ASK_ABOUT_INSTEAD,
             place=place,
         )
-        return Reply(" ".join(_nothing_for(binding, place)), [widget])
+        said = _nothing_for(binding, place) + _still_needed(binding, place)
+        return Reply(" ".join(said), [widget])
     if binding.needs_town:
         widget = _not_known(
             "Weather, sea, daylight and time", reason, "Ask about a town", place=place
@@ -167,6 +168,15 @@ def _without_cards(binding: PlaceBinding, place: TripPlace) -> Reply:
         widget = _not_known("A travel month", reason, "Say a month, for example May", place=place)
         return Reply(NEEDS_MONTH_TEXT, [widget])
     return nothing_found(place)
+
+
+def _still_needed(binding: PlaceBinding, place: TripPlace) -> list[str]:
+    """What the traveller must say before the rest can be looked up, one thing at a time."""
+    if binding.needs_town:
+        return [NEEDS_TOWN_TEXT.format(name=place.name)]
+    if binding.needs_year:
+        return [NEEDS_YEAR_TEXT]
+    return [NEEDS_MONTH_TEXT] if binding.needs_month else []
 
 
 def _nothing_for(binding: PlaceBinding, place: TripPlace) -> list[str]:
@@ -189,12 +199,7 @@ def compose(answer: ResearchReply, binding: PlaceBinding, place: TripPlace) -> R
     ] or [card for _, card in found]
     said = [sentence(card, place=place.name, today=binding.today) for card in cards]
     said += _nothing_for(binding, place)
-    if binding.needs_town:
-        said.append(NEEDS_TOWN_TEXT.format(name=place.name))
-    elif binding.needs_year:
-        said.append(NEEDS_YEAR_TEXT)
-    elif binding.needs_month:
-        said.append(NEEDS_MONTH_TEXT)
+    said += _still_needed(binding, place)
     return Reply(" ".join(said), cards)
 
 

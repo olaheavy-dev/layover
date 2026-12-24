@@ -232,6 +232,55 @@ _SHORT_YEAR = re.compile(r"\d\d")
 _SAYS_WHICH_YEAR = frozenset(
     {"next", "this", "last", "following", "coming", "previous", "same", "that"}
 )
+# In a question, a number before one of these is a height, a distance or money, not a year.
+_NOT_YEARS = frozenset(
+    {
+        "m",
+        "metre",
+        "metres",
+        "meter",
+        "meters",
+        "km",
+        "kilometre",
+        "kilometres",
+        "kilometer",
+        "kilometers",
+        "ft",
+        "foot",
+        "feet",
+        "mile",
+        "miles",
+        "steps",
+        "yen",
+        "kr",
+        "krone",
+        "kroner",
+        "krona",
+        "kronor",
+        "koruna",
+        "baht",
+        "lira",
+        "zloty",
+        "forint",
+        "dirham",
+        "dirhams",
+        "rand",
+        "rupee",
+        "rupees",
+        "peso",
+        "pesos",
+        "franc",
+        "francs",
+        "yuan",
+        "won",
+        "dong",
+        "lev",
+        "lei",
+        "quid",
+        "pence",
+        "cents",
+    }
+)
 MAX_LENGTH = 200
 MIDDLE_DAY = 15
 
@@ -293,7 +342,22 @@ class YearNotClear(Exception):
     """The text says a year, but not beside the month asked about, or only a past one."""
 
 
-def month_asked(text: str, month: int | None, today: date) -> TravelTime | None:
+def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
+    """The year of each month the stay is in: {12: 2028, 1: 2029} over a new year."""
+    if stay is None:
+        return {}
+    last = stay.last_day or stay.day
+    years: dict[int, int] = {}
+    year, month = stay.year, stay.month
+    while (year, month) <= (last.year, last.month) and month not in years:
+        years[month] = year
+        year, month = (year, month + 1) if month < 12 else (year + 1, 1)
+    return years
+
+
+def month_asked(
+    text: str, month: int | None, today: date, trip: TravelTime | None = None
+) -> TravelTime | None:
     """`month` as `text` says it, or its first month when `month` is None. For a question, which
     may name several months: "May or October 2028" does not say whether May is in 2028 too, any
     more than "June? My passport expires in March 2028" does for June. So a year counts only when
@@ -301,7 +365,8 @@ def month_asked(text: str, month: int | None, today: date) -> TravelTime | None:
 
     - The month has its own year: that one; the first not past, if it is named more than once.
     - The text says a year somewhere else: YearNotClear, never a guess.
-    - The text says no year: the next such month. None when it names no month."""
+    - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
+      day), else the next such month. None when it names no month."""
     tokens = _tidy(_TOKEN.findall(text.lower()))
     mentions = _months_written(tokens)
     if month is None and mentions:
@@ -322,11 +387,22 @@ def month_asked(text: str, month: int | None, today: date) -> TravelTime | None:
         raise YearNotClear
     if month is None:
         return None
-    whole = travel_time(text, today)
-    if whole is not None and whole.month == month:
-        return whole
-    name = next(name for name, number in MONTHS.items() if number == month)
-    return travel_time(_phrase(tokens, said[0]) if said else f"in {name}", today)
+    when = travel_time(text, today)
+    if when is None or when.month != month:
+        name = next(name for name, number in MONTHS.items() if number == month)
+        when = travel_time(_phrase(tokens, said[0]) if said else f"in {name}", today)
+    year = years_of_a_stay(trip).get(month)
+    return when if when is None or year is None else _in_year(when, year)
+
+
+def _in_year(when: TravelTime, year: int) -> TravelTime:
+    """The same days in another year; the month alone when a day is not in it (29 February)."""
+    first = _date(year, when.month, when.day.day)
+    last = when.last_day
+    moved = last and _date(last.year + year - when.year, last.month, last.day)
+    if first is None or (last is not None and moved is None):
+        return TravelTime(year, when.month, date(year, when.month, MIDDLE_DAY), None, False)
+    return TravelTime(year, when.month, first, moved, when.dates_set)
 
 
 def _phrase(tokens: list[str], mention: _Mention) -> str:
@@ -359,14 +435,19 @@ def _year_of_its_own(
 
 
 def _trip_year_at(tokens: list[str], at: int) -> int | None:
-    return None if _token(tokens, at - 1) in ("€", "$") else _year_at(tokens, at)
+    if _token(tokens, at - 1) in ("€", "$") or _token(tokens, at + 1) in _NOT_YEARS:
+        return None
+    return _year_at(tokens, at)
 
 
 def _says_a_year(tokens: list[str]) -> bool:
     """Whether a year is said anywhere. "Our 3 year old" says none."""
     return any(
         _trip_year_at(tokens, at) is not None
-        or (token == "year" and _token(tokens, at - 1) in _SAYS_WHICH_YEAR)  # noqa: S105
+        or (
+            token == "year"  # noqa: S105 - a word of the text
+            and (_token(tokens, at - 1) in _SAYS_WHICH_YEAR or _token(tokens, at + 1) == "after")
+        )
         for at, token in enumerate(tokens)
     )
 

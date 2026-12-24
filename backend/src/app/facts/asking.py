@@ -106,10 +106,10 @@ def bound_place() -> PlaceBinding | None:
 def _when(binding: PlaceBinding, month: int | None) -> TravelTime | None:
     """The month the model asked for, when the question names it; else the question's first; else
     the trip's. A month the question doesn't name is the model's own and is never used. The
-    trip's own dates are kept when the month is theirs. YearNotClear when the question says a
-    year that is not beside the month: the trip's month is not used instead."""
+    trip's own dates and year are kept when the month is theirs. YearNotClear when the question
+    says a year that is not beside the month: the trip's month is not used instead."""
     trip = binding.when
-    asked = month_asked(binding.question, month, binding.today)
+    asked = month_asked(binding.question, month, binding.today, trip)
     if asked is None:
         return trip
     same = trip is not None and (trip.year, trip.month) == (asked.year, asked.month)
@@ -203,7 +203,7 @@ async def place_fact(
             if kind != "time_difference" or month is not None:
                 binding.needs_year = True
                 return {"status": "needs_month"}
-            when = None
+            when = binding.when  # the year is about something else: "We went in May 2019"
     todays = kind == "time_difference" and when is None
     if todays:
         # With no month, today's date, and the sentence says so (register, 24 Dec 2026).

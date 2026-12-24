@@ -312,6 +312,9 @@ def on(day: date) -> TravelTime:
         ("Holidays in May or October?", 10, month(2027, 10)),
         ("Holidays on 12 May or 3 October?", 10, on(date(2027, 10, 3))),
         # Numbers and years that are not the year of a trip.
+        ("Is it a holiday in May, and warm at 2000 metres?", 5, month(2027, 5)),
+        ("Holidays in May, and is it warm at 2000m?", 5, month(2027, 5)),
+        ("I have 2000 yen. Holidays in May?", 5, month(2027, 5)),
         ("Holidays in October with our 3 year old and £2000?", 10, month(2027, 10)),
         ("Holidays in October, and is €2050 enough?", 10, month(2027, 10)),
     ],
@@ -349,6 +352,7 @@ async def test_a_month_has_the_year_written_beside_it(
         ("I went in May 2026, what about holidays in October?", 10),
         ("Holidays in May or October 2025?", 10),
         ("Holidays in May last year?", 5),
+        ("Holidays in May or October the year after next?", 10),
     ],
 )
 async def test_a_year_that_is_not_beside_the_month_is_asked_for(
@@ -361,6 +365,59 @@ async def test_a_year_that_is_not_beside_the_month_is_asked_for(
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
     assert bound.needs_year
+
+
+MAY_2028 = month(2028, 5)
+LATE_MAY_2028 = TravelTime(2028, 5, date(2028, 5, 28), date(2028, 6, 3), dates_set=True)
+NEW_YEAR_2028 = TravelTime(2028, 12, date(2028, 12, 28), date(2029, 1, 3), dates_set=True)
+
+
+@pytest.mark.parametrize(
+    ("trip", "question", "asked", "got"),
+    [
+        (MAY_2028, "Public holidays in May?", 5, MAY_2028),
+        (MAY_2028, "Public holidays in May?", None, MAY_2028),
+        (MAY_2028, "Is 3 May a holiday?", 5, on(date(2028, 5, 3))),
+        (
+            MAY_2028,
+            "Holidays from 12 to 17 May?",
+            5,
+            TravelTime(2028, 5, date(2028, 5, 12), date(2028, 5, 17), dates_set=True),
+        ),
+        (MAY_2028, "Holidays in May or October?", 5, MAY_2028),
+        # Another month is still the next one, and a year in the question still wins.
+        (MAY_2028, "Holidays in May or October?", 10, month(2027, 10)),
+        (MAY_2028, "Holidays in May 2027?", 5, month(2027, 5)),
+        # The trip's own days are kept, and each month the stay runs into has the stay's year.
+        (LATE_MAY_2028, "Holidays in May?", 5, LATE_MAY_2028),
+        (LATE_MAY_2028, "Holidays in June?", 6, month(2028, 6)),
+        (NEW_YEAR_2028, "Holidays in January?", 1, month(2029, 1)),
+    ],
+)
+async def test_the_trips_own_month_has_the_trips_year(
+    fakes: Fakes,
+    client: httpx.AsyncClient,
+    trip: TravelTime,
+    question: str,
+    asked: int | None,
+    got: TravelTime,
+) -> None:
+    """Working: today is 22 December 2026, so the next May is in 2027 and the trip's in 2028.
+    Source: the owner's rule of 24 December 2026 (register)."""
+    bound = binding(when=trip, question=question)
+    await ask(server(fakes, client), bound, {"kind": "public_holidays", "month": asked})
+
+    assert fakes.asked == [("public_holidays", got)]
+
+
+async def test_a_past_year_leaves_the_trips_month_for_the_time_difference(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    question = "We went in May 2019. What's the time difference in Lisbon?"
+    bound = binding(when=month(2027, 10), question=question)
+    await ask(server(fakes, client), bound, {"kind": "time_difference"})
+
+    assert fakes.asked == [("time_difference", month(2027, 10))]
 
 
 async def test_a_month_with_its_year_is_shown_and_the_other_is_still_asked_for(

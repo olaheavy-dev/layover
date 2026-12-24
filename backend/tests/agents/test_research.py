@@ -258,6 +258,19 @@ async def test_a_month_without_its_year_is_asked_for_beside_the_other_months_car
     assert "Say the month and year together, for example May 2028." in reply.text
 
 
+async def test_a_source_with_nothing_does_not_hide_the_year_that_is_needed(run: Run) -> None:
+    madrid = listed("Madrid", "Spain")
+    tools = calls({"kind": "sea_conditions"}, {"kind": "public_holidays", "month": 5})
+    script = answers("sea_conditions", "public_holidays", tools=tools)
+    question = "How warm is the sea in Madrid in August 2027? Any holidays there in May?"
+    reply = await run(question, script, "Madrid", current=madrid)
+
+    assert reply.text == (
+        "Layover has no sea temperature for Madrid. "
+        "Say the month and year together, for example May 2028."
+    )
+
+
 async def test_a_year_that_is_not_beside_the_month_is_asked_for(run: Run) -> None:
     script = answers("climate_chart", tools=calls({"kind": "climate_chart", "month": 5}))
     reply = await run("We go in 2028. Is Porto warm in May?", script, "Porto", when=None)
