@@ -30,6 +30,7 @@ from tests.facts.places import (
     TENERIFE,
     TROMSO,
     URUMQI,
+    VARDO,
     WINNIPEG,
     days,
     month,
@@ -132,17 +133,56 @@ def test_tromso_in_december_is_always_down() -> None:
 
 
 def test_a_day_with_a_sunrise_and_no_sunset_says_no_sunset() -> None:
-    """The first day the sun stays up after rising has no sunset and no day length.
+    """The first day the sun stays up after rising has no sunset and no day length, and the card
+    says it is the sunset that does not happen.
 
     Working: Tromsø, 18 May 2027, tz=2: Set 00:19 (the evening before), Rise 01:01, and no
-    later set. The 19th has no rise or set. So the sunrise is 01:01 and nothing follows it.
-    Source: US Naval Observatory, read 22 Dec 2026.
+    later set. The 19th is "continuously above the Horizon". So the sunrise is 01:01 and nothing
+    follows it.
+    Source: US Naval Observatory, 18 and 19 May 2027, read 24 Dec 2026.
     """
     card = daylight(TROMSO, days(date(2027, 5, 18)))
 
     assert (card.state, card.sun) == ("filled", "rises")
     assert close(card.sunrise, 1, 1)
     assert (card.sunset, card.day_length_minutes) == (None, None)
+    assert card.does_not_happen == "sunset"
+
+
+def test_a_day_with_a_sunset_and_no_sunrise_says_no_sunrise() -> None:
+    """The first day the sun sets again after the midnight sun has no sunrise.
+
+    Working: Vardø (70.3706, 31.1107), tz=2. 28 July 2027: "continuously above the Horizon".
+    29 July: Set 23:31 and no rise. 30 July: Rise 00:34. So on the 29th the sun only sets.
+    Source: US Naval Observatory, all three dates, read 24 Dec 2026.
+    """
+    card = daylight(VARDO, days(date(2027, 7, 29)))
+
+    assert (card.state, card.sun, card.does_not_happen) == ("filled", "rises", "sunrise")
+    assert close(card.sunset, 23, 31)
+    assert (card.sunrise, card.day_length_minutes) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("place", "when"),
+    [
+        (TROMSO, month(2027, 3)),
+        (TROMSO, month(2027, 6)),
+        (TROMSO, month(2027, 12)),
+        (NOWHERE, month(2027, 5)),
+    ],
+    ids=["ordinary-day", "midnight-sun", "polar-night", "no-position"],
+)
+def test_only_a_day_with_one_of_the_two_says_which_does_not_happen(
+    place: TripPlace, when: TravelTime
+) -> None:
+    """A day with both, a day `sun` already describes and an unknown day name neither.
+
+    Working: 15 Mar 2027 has both times; 15 June and 15 December are `always_up` and
+    `always_down`; with no position nothing is known.
+    Source: US Naval Observatory, read 22 Dec 2026; decision 0011 rule 4.
+    """
+    assert daylight(place, when).does_not_happen is None
 
 
 @pytest.mark.parametrize(

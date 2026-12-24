@@ -214,3 +214,38 @@ describe("Daylight when the sun sets after midnight", () => {
     expect(screen.queryByText(/next day/)).not.toBeInTheDocument();
   });
 });
+
+// Issue #443: a day with one of the two times only. The card says which does not happen, in the
+// owner's words ("No sunset", "No sunrise"), and keeps the other time.
+describe("Daylight when the sun does not set, or does not rise, that day", () => {
+  const oneTime = async (missing: "sunrise" | "sunset") => ({
+    ...(await sampleOf("daylight", "filled")),
+    sunrise: missing === "sunrise" ? null : "01:00:00",
+    sunset: missing === "sunset" ? null : "23:31:00",
+    does_not_happen: missing,
+    day_length_minutes: null,
+  });
+
+  it.each([
+    ["sunset", "Sunset", "No sunset", "Sunrise", "01:00"],
+    ["sunrise", "Sunrise", "No sunrise", "Sunset", "23:31"],
+  ] as const)(
+    "no %s: says so and keeps the other time",
+    async (missing, term, words, other, at) => {
+      const widget = await oneTime(missing);
+      const { unmount } = render(<Daylight widget={widget} />);
+      const value = (name: string) =>
+        screen.getByText(name, { selector: "dt" }).parentElement as HTMLElement;
+      expect(within(value(term)).getByText(words)).toBeInTheDocument();
+      expect(within(value(term)).queryByText("Not known")).not.toBeInTheDocument();
+      expect(within(value(other)).getByText(at)).toBeInTheDocument();
+      // The day length stays as it was: Layover does not know it.
+      expect(within(value("Day length")).getByText("Not known")).toBeInTheDocument();
+      unmount();
+      renderRow(<Daylight variant="row" widget={widget} />);
+      expect(screen.getByText(words)).toBeInTheDocument();
+      expect(screen.getByText(`${other} ${at}`)).toBeInTheDocument();
+      expect(screen.queryByText(`${term}: Not known`)).not.toBeInTheDocument();
+    },
+  );
+});

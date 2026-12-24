@@ -116,6 +116,9 @@ def daylight(place: TripPlace, when: TravelTime) -> Daylight:
     found = _sun_day(position, zone, when.day)
     rise = nearest_minute(found.sunrise) if found.sunrise else None
     sets = nearest_minute(found.sunset) if found.sunset else None
+    missing: Literal["sunrise", "sunset"] | None = None
+    if found.sun == "rises" and not (rise and sets):
+        missing = "sunset" if rise else "sunrise"
     return Daylight(
         kind="daylight",
         state="filled",
@@ -125,6 +128,7 @@ def daylight(place: TripPlace, when: TravelTime) -> Daylight:
         sun=found.sun,
         sunrise=rise.astimezone(zone).time() if rise else None,
         sunset=sets.astimezone(zone).time() if sets else None,
+        does_not_happen=missing,
         day_length_minutes=int((sets - rise).total_seconds()) // 60 if rise and sets else None,
         measured_at=measured_at,
         sources=[label()],

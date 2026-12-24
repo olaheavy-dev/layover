@@ -184,13 +184,16 @@ def daylight_sentence(card: Daylight) -> str:
         verb = "set" if card.sun == "always_up" else "rise"
         return f"{lead} the sun does not {verb} in {card.place}{at}."
     times: list[str] = []
+    never = card.does_not_happen
     missing: list[str] = []
     if card.sunrise is None:
-        missing.append("the sunrise time")
+        if never != "sunrise":
+            missing.append("the sunrise time")
     else:
         times.append(f"the sun rises in {card.place} at {card.sunrise:%H:%M}")
     if card.sunset is None:
-        missing.append("the sunset time")
+        if never != "sunset":
+            missing.append("the sunset time")
     elif times:
         times.append(f"sets at {card.sunset:%H:%M}{_next_day(card)}")
     else:
@@ -201,7 +204,10 @@ def daylight_sentence(card: Daylight) -> str:
     else:
         hours, minutes = divmod(card.day_length_minutes, 60)
         length = f"{hours} h {minutes} min of daylight"
-    if times:
+    if never:
+        verb = "set" if never == "sunset" else "rise"
+        said = f"{lead} {times[0]}{at} and the sun does not {verb} on this day."
+    elif times:
         said = f"{lead} {' and '.join(times)}{at}."
         if length:
             said += f" That is {length}."

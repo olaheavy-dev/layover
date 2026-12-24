@@ -19,6 +19,13 @@ const NO_TIMES = {
 const noTimesOf = (widget: Light) =>
   widget.sun && widget.sun !== "rises" ? NO_TIMES[widget.sun] : null;
 
+// On some days only one of the two happens. The card says which does not, so it is never read as a
+// time Layover does not know.
+const neverIf = ({ does_not_happen }: Light, which: "sunrise" | "sunset") =>
+  does_not_happen === which
+    ? NO_TIMES[which === "sunset" ? "always_up" : "always_down"].figure
+    : null;
+
 // A sunset that is not after the sunrise on the clock is after midnight (far north in summer), so
 // it says which day. With no sunrise there is nothing to compare.
 function sunsetTime({ sunrise, sunset }: Light): string | null {
@@ -71,8 +78,11 @@ export function Daylight({
           <p>{noTimes.line}</p>
         ) : (
           <dl className="flex flex-col gap-2">
-            <Row term="Sunrise" value={widget.sunrise ? clockTime(widget.sunrise) : null} />
-            <Row term="Sunset" value={sunsetTime(widget)} />
+            <Row
+              term="Sunrise"
+              value={widget.sunrise ? clockTime(widget.sunrise) : neverIf(widget, "sunrise")}
+            />
+            <Row term="Sunset" value={sunsetTime(widget) ?? neverIf(widget, "sunset")} />
             <Row
               term="Day length"
               value={
@@ -161,6 +171,11 @@ function DaylightRow({ widget }: { widget: Light }) {
   const sunset = sunsetTime(widget);
   const length = widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null;
   const noTimes = noTimesOf(widget);
+  const rowTime = (label: "Sunrise" | "Sunset", time: string | null) => {
+    if (time) return <span>{`${label} ${time}`}</span>;
+    const never = neverIf(widget, label === "Sunrise" ? "sunrise" : "sunset");
+    return never ? <span>{never}</span> : <NotKnownValue label={label} />;
+  };
   return (
     <FactRow
       label="Daylight"
@@ -171,8 +186,8 @@ function DaylightRow({ widget }: { widget: Light }) {
             <span>{noTimes.line}</span>
           ) : (
             <span className="flex flex-wrap gap-x-3">
-              {sunrise ? <span>Sunrise {sunrise}</span> : <NotKnownValue label="Sunrise" />}
-              {sunset ? <span>Sunset {sunset}</span> : <NotKnownValue label="Sunset" />}
+              {rowTime("Sunrise", sunrise)}
+              {rowTime("Sunset", sunset)}
             </span>
           )}
           {day ? (

@@ -1168,6 +1168,22 @@
           "default": null,
           "title": "Day Length Minutes"
         },
+        "does_not_happen": {
+          "anyOf": [
+            {
+              "enum": [
+                "sunrise",
+                "sunset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Does Not Happen"
+        },
         "kind": {
           "const": "daylight",
           "title": "Kind",
