@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 
@@ -180,10 +180,19 @@ export function Canvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, leading]);
 
+  // Next keeps a page the traveller left in a hidden Activity: the canvas loses its place there,
+  // and this runs again when the page is back.
+  const lastTop = useRef(0);
+  useLayoutEffect(() => {
+    if (scroller.current && lastTop.current > 0) scroller.current.scrollTop = lastTop.current;
+  }, []);
+
   useEffect(() => {
     const root = scroller.current;
     if (!root) return;
     const onScroll = () => {
+      // A hidden canvas (the Chat tab is showing) has no size, and no place of its own.
+      if (root.clientHeight > 0) lastTop.current = root.scrollTop;
       // Only when there is something to scroll: a canvas that fits has no end to reach.
       setAtEnd(
         root.scrollHeight > root.clientHeight &&
@@ -207,10 +216,13 @@ export function Canvas({
 
   // After the scroll listener above, so the section is marked before the scroll is heard. The jump
   // is instant, so there is no motion to reduce.
+  // The last request shown: effects run again when a page Next kept hidden is shown again.
+  const went = useRef<number | null>(null);
   useEffect(() => {
     const root = scroller.current;
     const target = goTo ? root?.querySelector<HTMLElement>(`#${goTo.id}`) : null;
-    if (!goTo || !root || !target) return;
+    if (!goTo || !root || !target || goTo.n === went.current) return;
+    went.current = goTo.n;
     scrollToSection(root, target);
     pinnedTop.current = root.scrollTop;
     pin(goTo.id);

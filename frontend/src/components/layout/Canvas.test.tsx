@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Activity } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 import { Section } from "@/components/trip/sections";
@@ -423,6 +424,30 @@ describe("Canvas and the map", () => {
       expect(tab).toHaveFocus();
       // The same request again (a later render) does not scroll the traveller back.
       rerender(page({ id: "place", n: 1 }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+    }
+  });
+
+  // Next keeps a page the traveller left in a hidden Activity, and runs its effects again when they
+  // come back.
+  it("does not repeat an old request when the page is shown again", () => {
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Canvas sections={["brief", "place"]} place="Lisbon" goTo={{ id: "place", n: 1 }}>
+          <section id="brief">Brief content</section>
+          <section id="place">Place content</section>
+        </Canvas>
+      </Activity>
+    );
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    try {
+      const { rerender } = render(page("visible"));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      rerender(page("hidden"));
+      rerender(page("visible"));
       expect(scrollTo).toHaveBeenCalledTimes(1);
     } finally {
       delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
