@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { newTrip } from "./chat";
+import { mockExplore } from "./explore";
 import { expect, test } from "./fixtures";
 
 // Four problems found in the visual review of build step 3's first wave (#466): a long answer that
@@ -308,6 +309,8 @@ for (const width of [390, 1024]) {
   }, info) => {
     onlyOnce(info, width);
     await page.setViewportSize({ width, height: 900 });
+    // A recorded answer for Explore: no test reaches the outside services behind it.
+    await mockExplore(page);
     const seen = new Set<boolean>();
     for (const path of ["/dev/widgets", "/trip/sample-lisbon", "/explore/lisbon"]) {
       await page.goto(path);
