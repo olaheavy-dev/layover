@@ -53,15 +53,16 @@ async function lisbon(page: Page) {
   await expect(page.getByText(/^\d+ new cards in your trip\.$/)).toHaveCount(1);
 }
 
-// The chat's reply, handed to the page in stages: the words, then the cards, then the rest. The
-// route is the real one. A stage opens with `next(page)`.
+// The chat's reply, handed to the page in stages: the words, then the first card, then the rest;
+// or, for "the end", everything but the run's last event, then that. The route is the real one. A
+// stage opens with `next(page)`.
 declare global {
   interface Window {
     nextReplyStage?: () => void;
   }
 }
-async function stageReply(page: Page) {
-  await page.evaluate(() => {
+async function stageReply(page: Page, hold: "cards" | "the end" = "cards") {
+  await page.evaluate((hold) => {
     const real = window.fetch.bind(window);
     let opened = 0;
     let wake: () => void = () => {};
@@ -76,7 +77,10 @@ async function stageReply(page: Page) {
       window.fetch = real;
       const frames = (await response.text()).split("\n\n").filter(Boolean);
       const card = frames.findIndex((frame) => frame.includes('"ACTIVITY_SNAPSHOT"'));
-      const stages = [frames.slice(0, card), [frames[card]!], frames.slice(card + 1)];
+      const stages =
+        hold === "cards"
+          ? [frames.slice(0, card), [frames[card]!], frames.slice(card + 1)]
+          : [frames.slice(0, -1), frames.slice(-1)];
       const encoder = new TextEncoder();
       const body = new ReadableStream<Uint8Array>({
         async start(controller) {
@@ -89,7 +93,7 @@ async function stageReply(page: Page) {
       });
       return new Response(body, { status: response.status, headers: response.headers });
     };
-  });
+  }, hold);
 }
 const next = (page: Page) => page.evaluate(() => window.nextReplyStage!());
 
@@ -196,6 +200,66 @@ test("a saved trip opens at the end of its chat", async ({ page }, info) => {
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
 });
 
+// The first message: its reply is read on the welcome page, then on the trip it made.
+for (const width of [390, 768]) {
+  test(`the first reply stops at its first line, on the welcome page and the trip (${width})`, async ({
+    page,
+  }, info) => {
+    onlyOnce(info, width);
+    await page.setViewportSize({ width, height: SHORT });
+    await page.goto("/");
+    await stageReply(page, "the end");
+    await page.getByLabel("Message to Layover").fill(ABOUT_LISBON);
+    await page.getByRole("button", { name: "Send" }).click();
+    const welcome = page.getByRole("region", { name: "Chat messages and examples" });
+    await expect(log(page).getByRole("button", { name: "Yes, use Lisbon" }).first()).toBeVisible();
+    const fromTop = async (region: Locator) =>
+      (await newest(page).boundingBox())!.y - (await region.boundingBox())!.y;
+    expect((await newest(page).boundingBox())!.height).toBeGreaterThan(
+      (await welcome.boundingBox())!.height,
+    );
+    await expect.poll(() => fromTop(welcome)).toBeGreaterThanOrEqual(-1);
+    await expect.poll(() => fromTop(welcome)).toBeLessThanOrEqual(24);
+
+    await next(page);
+    await page.waitForURL(/\/trip\/[A-Za-z0-9_-]{22}$/);
+    await expect(chat(page)).toBeVisible();
+    expect((await newest(page).boundingBox())!.height).toBeGreaterThan(
+      (await chat(page).boundingBox())!.height,
+    );
+    await startsInView(page);
+
+    // The same trip, opened again, is an older one: it opens at its end.
+    await page.reload();
+    await expect(log(page).getByRole("button", { name: "Yes, use Lisbon" }).first()).toBeAttached();
+    await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const width of TAB_WIDTHS) {
+  test(`a reply that arrives behind the Trip tab is read from its first line (${width})`, async ({
+    page,
+  }, info) => {
+    onlyOnce(info, width);
+    await page.setViewportSize({ width, height: SHORT });
+    await lisbon(page);
+    await stageReply(page);
+    await say(page, LISBON_IN_SEPTEMBER);
+    await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+    await open(page, "Trip");
+    await next(page);
+    await next(page);
+    // The chat is hidden, so it is found by its markup.
+    await expect(
+      page
+        .locator('[role="log"]')
+        .getByRole("button", { name: "Add to trip", includeHidden: true }),
+    ).toBeAttached();
+    await open(page, "Chat");
+    await startsInView(page);
+  });
+}
+
 // Month names are 10 units of a drawing 300 wide, so their size in px follows the chart's width.
 const monthPx = (chart: Locator) =>
   chart.evaluate((svg) => (10 * svg.getBoundingClientRect().width) / 300);
@@ -242,6 +306,44 @@ async function atThePlace(page: Page) {
   await expect.poll(clear).toBeLessThanOrEqual(64);
   await expect(placeHeading(page)).toBeInViewport();
   await expect(index.getByRole("link", { name: "Lisbon" })).toHaveAttribute("aria-current", "true");
+  // The small line above the name does not touch the index.
+  const kicker = panel(page).getByText("The place you chose", { exact: true });
+  const space = async () => {
+    const nav = (await index.boundingBox())!;
+    return (await kicker.boundingBox())!.y - (nav.y + nav.height);
+  };
+  await expect.poll(space).toBeGreaterThanOrEqual(10);
+  await expect.poll(space).toBeLessThanOrEqual(14);
+}
+
+for (const width of [390, 1440]) {
+  test(`each index link marks its section, with space above the place (${width})`, async ({
+    page,
+  }, info) => {
+    onlyOnce(info, width);
+    await page.setViewportSize({ width, height: 844 });
+    await lisbon(page);
+    await open(page, "Trip");
+    const index = panel(page).getByRole("navigation", { name: "Sections of the trip" });
+    for (const name of ["Brief", "Lisbon", "Brief"]) {
+      await index.getByRole("link", { name }).click();
+      await expect(index.getByRole("link", { name })).toHaveAttribute("aria-current", "true");
+      if (name === "Lisbon") await atThePlace(page);
+    }
+    // The sample trip has short sections at its end, which cannot reach the index.
+    await page.goto("/trip/sample-lisbon");
+    const links = index.getByRole("link");
+    await expect(links.first()).toBeVisible();
+    const names = await links.allTextContents();
+    expect(names.length).toBeGreaterThan(3);
+    for (const name of [...names, ...[...names].reverse()]) {
+      await index.getByRole("link", { name, exact: true }).click();
+      await expect(index.getByRole("link", { name, exact: true })).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+    }
+  });
 }
 
 for (const width of TAB_WIDTHS) {
