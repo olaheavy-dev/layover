@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.contract.common import SourceLabel
 from app.contract.widgets.daylight import Daylight
-from app.facts import CALCULATION_LIMIT_S, FactContext, FactSource, month_params, travel
+from app.facts import CALCULATION_LIMIT_S, FactContext, FactSource, clock_params, travel
 from app.sources import daylight
 from app.sources.facts_point import facts_point
 
@@ -31,7 +31,7 @@ SOURCE = FactSource(
     needs_month=True,
     max_age=None,
     timeout_s=CALCULATION_LIMIT_S,
-    params=month_params,
+    params=clock_params,
     fetch=_fetch,
     unavailable=_unavailable,
 )

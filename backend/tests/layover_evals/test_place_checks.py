@@ -259,6 +259,17 @@ PASSING: list[tuple[str, RunRecord]] = [
             )
         ),
     ),
+    (
+        # A day of under a minute: both times show the same, and no time lies between them.
+        "PLACE-05",
+        record(
+            turn(
+                "On 15 May, the sun rises in Lisbon at 11:58 and sets at 11:58. That is 0 h 0 "
+                "min of daylight.",
+                daylight(dates_set=True, sunrise="11:58", sunset="11:58", day_length_minutes=0),
+            )
+        ),
+    ),
 ]
 
 FAILING: list[tuple[str, RunRecord, str]] = [

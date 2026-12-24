@@ -108,7 +108,8 @@ class TripFact(Base):
     )
     place_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     kind: Mapped[str] = mapped_column(String(64), primary_key=True)
-    # What the answer was fetched for: a dated fact's month key.
+    # What the answer was fetched for: a dated fact's month key, followed for a clock fact by the
+    # releases it was calculated from (`facts.clock_params`).
     params: Mapped[str] = mapped_column(Text)
     widget: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

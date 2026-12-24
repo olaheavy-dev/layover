@@ -631,6 +631,22 @@ async def test_facts_for_an_old_month_are_left_out(db_session: AsyncSession) -> 
     assert facts_to_show(facts, "2027-06") == [INTRO, CLIMATE]
 
 
+async def test_a_fact_saved_with_its_releases_still_shows_for_its_month(
+    db_session: AsyncSession,
+) -> None:
+    """Working: the params of a clock fact are the month, a space, then the releases (#444).
+
+    Source: issue #444.
+    """
+    trip_id = await create_trip(db_session)
+    params = "2027-06 tzdata=2026.6 map=4.2026.6"
+    await save_fact(db_session, trip_id, "Q597", "climate_chart", params, CLIMATE)
+    facts = await load_facts(db_session, trip_id, "Q597")
+    assert facts_to_show(facts, "2027-06") == [CLIMATE]
+    assert facts_to_show(facts, "2027-05") == []
+    assert facts_to_show(facts, None) == []
+
+
 async def test_saving_a_fact_again_replaces_it_and_none_means_it_does_not_apply(
     db_session: AsyncSession,
 ) -> None:

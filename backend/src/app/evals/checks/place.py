@@ -355,6 +355,7 @@ def _daylight_figures(card: Daylight) -> Iterator[str]:
     if card.sunset is not None:
         # After midnight by the card's own times: then "the next day" must be said, else not.
         late = card.sunrise is not None and card.sunset <= card.sunrise
+        late = late and not (card.sunset == card.sunrise and card.day_length_minutes == 0)
         day = " the next day" if late else "(?! the next day)"
         yield rf"(?:sets at|sun sets in {place} at) {_said(f'{card.sunset:%H:%M}')}{day}"
     if card.day_length_minutes is not None:

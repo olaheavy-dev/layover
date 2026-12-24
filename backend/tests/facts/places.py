@@ -35,6 +35,8 @@ ROME = _place("Q220", "Rome", "Italy", "IT", 41.8931, 12.4828)
 HAVANA = _place("Q1563", "Havana", "Cuba", "CU", 23.1367, -82.3589)
 # Inuvik is not in the place list: the town's position, under a made-up ID, for its zone's rules.
 INUVIK = _place("Q0", "Inuvik", "Canada", "CA", 68.3607, -133.723)
+# Vardø is not in the place list either: the town's position, under a made-up ID.
+VARDO = _place("Q0", "Vardø", "Norway", "NO", 70.3706, 31.1107)
 NOWHERE = LISBON.model_copy(update={"position": None})
 TENERIFE = TripPlace(
     id="Q40846",

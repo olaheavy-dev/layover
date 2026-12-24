@@ -17,7 +17,9 @@ from app.contract.widgets import (
     FareCard,
     Widget,
 )
+from app.contract.widgets.daylight import Daylight
 from app.contract.widgets.web_results import WebResults, upgrade_stored_widget
+from app.trips.stored_widgets import read_stored_widget
 
 EXPECTED_KINDS = (
     "brief_summary",
@@ -1408,6 +1410,26 @@ def test_no_times_when_the_sun_stays_up_or_down(sun: str, time_field: dict[str, 
     _accepted(daylight)
     _rejected({**daylight, **time_field})
     _accepted({**_payload("daylight"), **time_field})
+
+
+@pytest.mark.parametrize(("only", "other"), [("sunrise", "sunset"), ("sunset", "sunrise")])
+def test_a_daylight_card_can_say_it_has_only_one_of_the_two(only: str, other: str) -> None:
+    card = {**_payload("daylight"), "only": only, only: "01:00"}
+    _accepted(card)
+    # The other one has no value, and neither has the day length.
+    _rejected({**card, other: "23:00"})
+    _rejected({**card, "day_length_minutes": 860})
+    # With neither time the sun stays up or down: `sun` says that.
+    _rejected({**card, only: None})
+    _rejected({**card, "sun": "always_up"})
+    _rejected({**card, "only": "noon"})
+
+
+def test_a_daylight_card_saved_without_the_field_still_reads() -> None:
+    card = {**_payload("daylight"), "sunrise": "01:00"}
+    stored = read_stored_widget(card)
+    assert isinstance(stored, Daylight)
+    assert stored.only is None
 
 
 def test_daylight_no_longer_carries_a_credit_link() -> None:

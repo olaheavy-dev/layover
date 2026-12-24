@@ -23,7 +23,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.contract.facts import DATED_KINDS, FactKind
+from app.contract.facts import DATED_KINDS, FactKind, params_month
 from app.contract.intent import Departure
 from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.trip import Pin
@@ -413,8 +413,9 @@ async def save_fact(
     params: str,
     widget: Widget | None,
 ) -> None:
-    """Keep one fact about one place, replacing the one kept before. A dated fact's `params` are
-    the month key it was fetched for. `widget` None means the fact does not apply.
+    """Keep one fact about one place, replacing the one kept before. A dated fact's `params` start
+    with the month key it was fetched for (`params_month`); a clock fact's releases follow it.
+    `widget` None means the fact does not apply.
 
     Raises ValueError for a card of another kind or a card not about `place_id`, and LookupError
     for an unknown trip.
@@ -463,7 +464,8 @@ def facts_to_show(facts: Sequence[StoredFact], month_key: str | None) -> list[Wi
     return [
         fact.widget
         for fact in facts
-        if fact.widget is not None and (fact.kind not in DATED_KINDS or fact.params == month_key)
+        if fact.widget is not None
+        and (fact.kind not in DATED_KINDS or params_month(fact.params) == month_key)
     ]
 
 

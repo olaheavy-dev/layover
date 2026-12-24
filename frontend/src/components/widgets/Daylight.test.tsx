@@ -214,3 +214,52 @@ describe("Daylight when the sun sets after midnight", () => {
     expect(screen.queryByText(/next day/)).not.toBeInTheDocument();
   });
 });
+
+// Issue #443: a day with one of the two times only. The card says so in the owner's words
+// ("No sunset after that", "Already up"), so the other is never read as a time Layover does not know.
+describe("Daylight on a day with only a sunrise, or only a sunset", () => {
+  const oneTime = async (only: "sunrise" | "sunset") => ({
+    ...(await sampleOf("daylight", "filled")),
+    sunrise: only === "sunrise" ? "01:01:00" : null,
+    sunset: only === "sunset" ? "23:31:00" : null,
+    only,
+    day_length_minutes: null,
+  });
+
+  it.each([
+    ["sunrise", "01:01", "No sunset after that", ["Sunrise 01:01", "No sunset after that"]],
+    ["sunset", "23:31", "Already up", ["Sunrise: Already up", "Sunset 23:31"]],
+  ] as const)("only a %s: the time and the words", async (only, at, words, row) => {
+    const widget = await oneTime(only);
+    const { unmount } = render(<Daylight widget={widget} />);
+    const value = (name: string) =>
+      screen.getByText(name, { selector: "dt" }).parentElement as HTMLElement;
+    const [has, lacks] = only === "sunrise" ? ["Sunrise", "Sunset"] : ["Sunset", "Sunrise"];
+    expect(within(value(has!)).getByText(at)).toBeInTheDocument();
+    expect(within(value(lacks!)).getByText(words)).toBeInTheDocument();
+    // The day length stays as it was: Layover does not know it.
+    expect(within(value("Day length")).getByText("Not known")).toBeInTheDocument();
+    unmount();
+    renderRow(<Daylight variant="row" widget={widget} />);
+    for (const text of row) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText(/: Not known/)).not.toBeInTheDocument();
+  });
+});
+
+// A day of under a minute: both times show the same, and the day length is 0.
+// Working: a rise at 11:57:40 and a set at 11:58:21 both show as 11:58.
+describe("Daylight on a day of under a minute", () => {
+  it("does not say the sun sets the next day", async () => {
+    const widget = {
+      ...(await sampleOf("daylight", "filled")),
+      sunrise: "11:58:00",
+      sunset: "11:58:00",
+      day_length_minutes: 0,
+    };
+    const { unmount } = render(<Daylight widget={widget} />);
+    expect(screen.queryByText(/next day/)).not.toBeInTheDocument();
+    unmount();
+    renderRow(<Daylight variant="row" widget={widget} />);
+    expect(screen.getByText("Sunset 11:58")).toBeInTheDocument();
+  });
+});
