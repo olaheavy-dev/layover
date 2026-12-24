@@ -20,7 +20,7 @@ import structlog
 from pydantic import BaseModel
 
 from app.contract.common import SourceLabel
-from app.contract.facts import FactKind
+from app.contract.facts import FactKind, params_month
 from app.contract.place import PlaceRef, PlaceWidget, TripPlace
 from app.contract.widgets import Widget
 from app.facts import FactContext, FactSource
@@ -113,9 +113,10 @@ def read_back(card: Widget, fetched_at: datetime) -> Widget:
 
 
 def _good(ctx: FactContext, source: FactSource, fact: StoredFact | None) -> StoredFact | None:
-    """The saved answer a failure must not replace: for the same params, and not an error. It is
-    a card, or that the fact does not apply."""
-    if fact is None or fact.params != source.params(ctx):
+    """The saved answer a failure must not replace: for the same dates, and not an error. It is
+    a card, or that the fact does not apply. A new release of the clock rules leaves it good
+    until the new calculation succeeds."""
+    if fact is None or params_month(fact.params) != params_month(source.params(ctx)):
         return None
     return None if fact.widget is not None and fact.widget.state == "error" else fact
 

@@ -23,7 +23,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.contract.facts import DATED_KINDS, FactKind
+from app.contract.facts import DATED_KINDS, FactKind, params_month
 from app.contract.intent import Departure
 from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.trip import Pin
@@ -463,7 +463,8 @@ def facts_to_show(facts: Sequence[StoredFact], month_key: str | None) -> list[Wi
     return [
         fact.widget
         for fact in facts
-        if fact.widget is not None and (fact.kind not in DATED_KINDS or fact.params == month_key)
+        if fact.widget is not None
+        and (fact.kind not in DATED_KINDS or params_month(fact.params) == month_key)
     ]
 
 
