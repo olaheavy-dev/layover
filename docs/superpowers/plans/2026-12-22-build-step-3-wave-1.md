@@ -279,7 +279,7 @@ async def intro_for(place: TripPlace, *, client) -> PlaceIntro
 - Modify: `mcp/server.py`, `agents/supervisor.py`, `agents/baseline.py`, `agents/models.py`, `settings.py`, `llm/maf/scripted_replies.json`, `chat/run.py`, `components/chat/TraceRow.tsx`, `docs/evaluations/cases.md`, the evaluation runner
 - Test: `tests/agents/test_research.py`, `test_sentences.py`, `tests/mcp/`, `tests/layover_evals/`
 
-**Changed on 24 Dec 2026** ([register](../../decisions/README.md)): the model writes no words. The check on its sentences (`figure_check.py`) was built, reviewed and removed: it could test a figure, not the claim around it.
+**Changed on 24 Dec 2026** ([register](../../decisions/README.md)): the model writes no words about a place (a clarifying question, from the classifier or the baseline, may still be the model's). The check on its sentences (`figure_check.py`) was built, reviewed and removed: it could test a figure, not the claim around it.
 
 **Interfaces:**
 
