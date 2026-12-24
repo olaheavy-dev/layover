@@ -350,8 +350,6 @@ async def test_a_month_has_the_year_written_beside_it(
         ("My passport expires in March 2028, June holidays?", 6),
         ("Holidays in October or May next year?", 10),
         ("I went in May 2026, what about holidays in October?", 10),
-        ("Holidays in May or October 2025?", 10),
-        ("Holidays in May last year?", 5),
         ("Holidays in May or October the year after next?", 10),
     ],
 )
@@ -365,6 +363,47 @@ async def test_a_year_that_is_not_beside_the_month_is_asked_for(
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
     assert bound.needs_year
+
+
+@pytest.mark.parametrize(
+    ("question", "asked", "passed"),
+    [
+        ("Holidays in May 2019?", 5, True),
+        ("Holidays in May or October 2025?", 10, True),
+        ("Holidays on 12 May 2026?", 5, True),
+        # Today is 22 December 2026: a day of this month that has passed is past too.
+        ("Is 3 December 2026 a holiday?", 12, True),
+        ("Holidays in May last year?", 5, True),
+        ("Holidays last year in May?", 5, True),
+        ("Holidays in December last year?", 12, True),
+        # A mention with no year of its own: which year is meant is still the question.
+        ("We went in May 2019. Are there holidays in May?", 5, False),
+    ],
+)
+async def test_only_a_question_that_gives_just_a_past_month_has_passed(
+    fakes: Fakes, client: httpx.AsyncClient, question: str, asked: int, passed: bool
+) -> None:
+    bound = binding(when=None, question=question)
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "public_holidays", "month": asked})
+
+    assert answer == {"status": "needs_month"}
+    assert fakes.asked == []
+    assert (bound.month_passed, bound.needs_year) == (passed, not passed)
+
+
+async def test_a_call_with_no_month_does_not_leave_a_past_month_beside_a_good_one(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    question = "We went in May 2019. Holidays in October 2027?"
+    bound = binding(when=None, question=question)
+    calls: list[dict[str, Any]] = [
+        {"kind": "public_holidays"},
+        {"kind": "public_holidays", "month": 10},
+    ]
+    await ask(server(fakes, client), bound, *calls)
+
+    assert list(bound.cards) == [("public_holidays", "2027-10")]
+    assert not bound.month_passed
 
 
 MAY_2028 = month(2028, 5)
@@ -460,7 +499,8 @@ async def test_the_time_difference_in_a_past_month_is_not_answered_with_todays(
 
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
-    assert bound.needs_year
+    assert bound.month_passed
+    assert not bound.needs_year
 
 
 @pytest.mark.parametrize(

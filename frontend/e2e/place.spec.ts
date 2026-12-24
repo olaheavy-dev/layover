@@ -283,7 +283,7 @@ test.describe("a trip's place", () => {
     await say(page, LISBON_IN_SEPTEMBER);
     await expect(
       log(page).getByText(
-        "Lisbon in September, typically: highs of 20°C, lows of 10°C and 5 rainy days (averages for 1991 to 2020).",
+        "In September, Lisbon typically has highs of 20°C, lows of 10°C and 5 rainy days (averages for 1991 to 2020).",
       ),
     ).toBeVisible();
     await log(page).getByRole("button", { name: "Add to trip" }).click();

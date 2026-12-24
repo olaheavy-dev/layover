@@ -43,7 +43,7 @@ def test_weather_names_the_place_the_month_and_each_figure() -> None:
     Source: the figures written in this test.
     """
     assert say("climate_chart", **month_of(5, high_c=22.0, low_c=14.5, rainy_days=5)) == (
-        "Lisbon in May, typically: highs of 22°C, lows of 14.5°C and 5 rainy days "
+        "In May, Lisbon typically has highs of 22°C, lows of 14.5°C and 5 rainy days "
         "(averages for 1991 to 2020)."
     )
 
@@ -55,7 +55,7 @@ def test_weather_with_one_series_missing_says_so() -> None:
     assert say(
         "climate_chart", "not_known", missing="x", **month_of(5, high_c=22, rainy_days=1)
     ) == (
-        "Lisbon in May, typically: highs of 22°C and 1 rainy day (averages for 1991 to 2020). "
+        "In May, Lisbon typically has highs of 22°C and 1 rainy day (averages for 1991 to 2020). "
         "Layover doesn't know the low temperature."
     )
 
@@ -70,8 +70,19 @@ def test_weather_for_an_island_names_the_town() -> None:
         measured_at="Santa Cruz",
         **{**month_of(5, high_c=24, low_c=17, rainy_days=2), "place": "Tenerife"},
     ) == (
-        "Tenerife in May, typically: highs of 24°C, lows of 17°C and 2 rainy days "
+        "In May, Tenerife typically has highs of 24°C, lows of 17°C and 2 rainy days "
         "(measured at Santa Cruz; averages for 1991 to 2020)."
+    )
+
+
+def test_weather_with_no_month_is_not_known() -> None:
+    """Working: no month is highlighted, so there is no month to take figures from and the
+    sentence says the weather is not known.
+    Source: the figures written in this test.
+    """
+    card = {**month_of(5, high_c=22), "highlight_month": None}
+    assert say("climate_chart", "not_known", missing="x", **card) == (
+        "Layover doesn't know the typical weather for Lisbon."
     )
 
 
@@ -174,8 +185,8 @@ def test_daylight_in_the_middle_of_the_month() -> None:
         sunset=time(20, 40),
         day_length_minutes=860,
     ) == (
-        "Lisbon on 15 May, the middle of the month: sunrise 06:20, sunset 20:40 "
-        "and 14 h 20 min of daylight."
+        "On 15 May, the middle of the month, the sun rises in Lisbon at 06:20 and sets at 20:40. "
+        "That is 14 h 20 min of daylight."
     )
 
 
@@ -193,8 +204,8 @@ def test_daylight_on_a_set_date_at_an_islands_town() -> None:
         sunset=time(20, 40),
         day_length_minutes=860,
     ) == (
-        "Lisbon on 15 May: sunrise 06:20, sunset 20:40 and 14 h 20 min of daylight "
-        "(times for Santa Cruz)."
+        "On 15 May, the sun rises in Lisbon at 06:20 and sets at 20:40 (times for Santa Cruz). "
+        "That is 14 h 20 min of daylight."
     )
 
 
@@ -209,7 +220,7 @@ def test_no_sunset() -> None:
         day=date(2027, 6, 15),
         dates_set=False,
         sun="always_up",
-    ) == ("Tromsø on 15 June, the middle of the month: the sun does not set.")
+    ) == ("On 15 June, the middle of the month, the sun does not set in Tromsø.")
 
 
 def test_no_sunrise() -> None:
@@ -223,7 +234,7 @@ def test_no_sunrise() -> None:
         day=date(2027, 1, 3),
         dates_set=True,
         sun="always_down",
-    ) == ("Tromsø on 3 January: the sun does not rise.")
+    ) == ("On 3 January, the sun does not rise in Tromsø.")
 
 
 def test_daylight_with_a_time_missing() -> None:
@@ -233,8 +244,58 @@ def test_daylight_with_a_time_missing() -> None:
     assert say(
         "daylight", place="Lisbon", day=date(2027, 5, 15), dates_set=True, sunrise=time(6, 20)
     ) == (
-        "Lisbon on 15 May: sunrise 06:20. Layover doesn't know the sunset time and the day length."
+        "On 15 May, the sun rises in Lisbon at 06:20. "
+        "Layover doesn't know the sunset time and the day length."
     )
+
+
+def test_daylight_with_only_a_sunset() -> None:
+    """Working: there is no sunrise or day length.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        dates_set=False,
+        measured_at="Santa Cruz",
+        place="Lisbon",
+        day=date(2027, 5, 15),
+        sunset=time(20, 40),
+    ) == (
+        "On 15 May, the middle of the month, the sun sets in Lisbon at 20:40 "
+        "(times for Santa Cruz). Layover doesn't know the sunrise time and the day length."
+    )
+
+
+def test_daylight_with_only_the_length() -> None:
+    """Working: 860 minutes is 14 h 20 min; there is no sunrise or sunset.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        dates_set=False,
+        measured_at="Santa Cruz",
+        place="Lisbon",
+        day=date(2027, 5, 15),
+        day_length_minutes=860,
+    ) == (
+        "On 15 May, the middle of the month, Lisbon has 14 h 20 min of daylight "
+        "(times for Santa Cruz). Layover doesn't know the sunrise time and the sunset time."
+    )
+
+
+def test_no_sunset_at_an_islands_town() -> None:
+    """Working: the sun stays up, and the times are for another point.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        at="Tromsø",
+        place="Tromsø",
+        measured_at="Santa Cruz",
+        day=date(2027, 6, 15),
+        dates_set=True,
+        sun="always_up",
+    ) == ("On 15 June, the sun does not set in Tromsø (times for Santa Cruz).")
 
 
 def test_daylight_unavailable() -> None:
@@ -598,3 +659,50 @@ def test_a_sum_has_its_currencys_own_decimal_places(currency: str, shown: str) -
         },
     )
     assert said.endswith(f"£100 is about {currency} {shown}.")
+
+
+def test_a_sunset_after_midnight_says_the_next_day() -> None:
+    """Working: rise 02:55; 21 h 9 min = 1269 minutes; 02:55 is minute 175, 175 + 1269 = 1444,
+    and 1444 - 1440 = 4, so the sun sets at 00:04 on the following day.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        at="Reykjavík",
+        place="Reykjavík",
+        day=date(2027, 6, 21),
+        dates_set=True,
+        sunrise=time(2, 55),
+        sunset=time(0, 4),
+        day_length_minutes=1269,
+    ) == (
+        "On 21 June, the sun rises in Reykjavík at 02:55 and sets at 00:04 the next day. "
+        "That is 21 h 9 min of daylight."
+    )
+
+
+def test_a_sunset_after_midnight_with_no_day_length() -> None:
+    """Working: 00:04 is before 02:55 on the clock, so it is the following day.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        at="Reykjavík",
+        place="Reykjavík",
+        measured_at="Santa Cruz",
+        day=date(2027, 6, 21),
+        dates_set=True,
+        sunrise=time(2, 55),
+        sunset=time(0, 4),
+    ) == (
+        "On 21 June, the sun rises in Reykjavík at 02:55 and sets at 00:04 the next day "
+        "(times for Santa Cruz). Layover doesn't know the day length."
+    )
+
+
+def test_a_lone_early_sunset_is_not_guessed_to_be_the_next_day() -> None:
+    """Working: with no sunrise there is nothing to compare 00:04 with.
+    Source: the figures written in this test.
+    """
+    said = say("daylight", place="Lisbon", day=date(2027, 6, 21), dates_set=True, sunset=time(0, 4))
+    assert "next day" not in said

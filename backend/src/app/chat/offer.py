@@ -17,7 +17,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal, get_args
 
-from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
+from app.brief.travel_time import (
+    MONTHS,
+    TravelTime,
+    month_key,
+    passed_key,
+    travel_time,
+)
 from app.contract.chat import TripUpdateValue
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
@@ -119,14 +125,21 @@ _ANY_DAY = date(2000, 1, 1)
 _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 # What Layover says when it needs a town. `_asked_about` reads them back from a stored reply.
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
-UNKNOWN_TEXT = "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+UNKNOWN_TEXT = "Layover can't find that place. Try a larger town nearby, or say “{out}”."
+# The words replies saved before 24 Dec 2026 hold (#465): they are still read back.
+_OLD_UNKNOWN_TEXT = (
+    "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+)
 MORE_PLACES_TEXT = "Name one place at a time, or say “{out}”."
 TOO_MANY_TEXT = (
     "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
 )
-_WHICH_TOWN, _UNKNOWN, _MORE_PLACES, _TOO_MANY = (
+_WHICH_TOWN, _MORE_PLACES, _TOO_MANY = (
     re.compile(re.escape(text.split("{out}")[0]).replace(r"\{name\}", "(.+?)"))
-    for text in (WHICH_TOWN_TEXT, UNKNOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT)
+    for text in (WHICH_TOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT)
+)
+_UNKNOWN = re.compile(
+    "|".join(re.escape(text.split("{out}")[0]) for text in (UNKNOWN_TEXT, _OLD_UNKNOWN_TEXT))
 )
 _PUNCTUATION = re.compile(r"(?<!\d)[,.]|[,.](?!\d)|[!;:\u2013\u2014]")
 _WORD = re.compile(r"[\w'\u2019]+")
@@ -590,11 +603,12 @@ def trip_name(place: TripPlace, when: TravelTime | None) -> str:
 def trip_state(trip: StoredTrip | None, today: date) -> TripUpdateValue:
     """The trip's place, name and travel month as they are now (nothing, for no trip yet)."""
     if trip is None:
-        return TripUpdateValue(place=None, name=None, month_key=None)
+        return TripUpdateValue(place=None, name=None, month_key=None, passed_key=None)
     when = trip.brief.when if trip.brief else None
     name = trip.brief.trip_name if trip.brief else None
     return TripUpdateValue(
         place=trip.place,
         name=name or (trip.place.name if trip.place else None),
         month_key=month_key(travel_time(when, today)),
+        passed_key=passed_key(when, today),
     )

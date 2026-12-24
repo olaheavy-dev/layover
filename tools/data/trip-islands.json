@@ -1,5 +1,5 @@
 {
-  "about": "The reviewed list of islands and city-states that can be a trip's place: step 3 design, section 11 (docs/superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md). Hand-kept: Wikidata IDs only. tools/refresh_trip_islands.py reads the positions and names; none is typed here. town_id null: a city-state, at its own position.",
+  "about": "The reviewed list of islands and city-states that can be a trip's place: step 3 design, section 11 (docs/superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md). Hand-kept: Wikidata IDs only. tools/refresh_trip_islands.py reads the positions and names; none is typed here, except a town_name the owner chose. `source` in the made file covers the positions and the other names. town_id null: a city-state, at its own position. town_name: a name the owner reviewed, used instead of the source's.",
   "islands": [
     {"island_id": "Q40846", "town_id": "Q14328", "note": "Tenerife: Santa Cruz de Tenerife"},
     {"island_id": "Q178925", "town_id": "Q11974", "note": "Gran Canaria: Las Palmas"},
@@ -7,7 +7,7 @@
     {"island_id": "Q192534", "town_id": "Q540185", "note": "Fuerteventura: Puerto del Rosario"},
     {"island_id": "Q8828", "town_id": "Q8826", "note": "Mallorca: Palma de Mallorca"},
     {"island_id": "Q52636", "town_id": "Q49550", "note": "Menorca: Maó"},
-    {"island_id": "Q52631", "town_id": "Q473914", "note": "Ibiza: Ibiza Town"},
+    {"island_id": "Q52631", "town_id": "Q473914", "town_name": "Ibiza Town", "note": "Ibiza: Ibiza Town. The owner chose this name on 24 Dec 2026: Wikidata's label is \"Ibiza\", which reads as the whole island."},
     {"island_id": "Q34374", "town_id": "Q160544", "note": "Crete: Heraklion"},
     {"island_id": "Q4951156", "town_id": "Q2656", "note": "Sicily: Palermo"},
     {"island_id": "Q1462", "town_id": "Q1897", "note": "Sardinia: Cagliari"},

@@ -90,7 +90,7 @@ CARRY_ON_TEXT = "Carrying on without a place."
 WHICH_PLACE_TEXT = "Which place do you mean?"
 ASK_ONE_TEXT = "Ask about one place at a time."
 MANY_NAMED_TEXT = "Layover has many places called {name}. Say the name and the country together."
-NO_SUCH_PLACE_TEXT = "Layover doesn't have that place."
+NO_SUCH_PLACE_TEXT = "Layover can't find that place."
 CARRY_ON = "carry on without a place"
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}

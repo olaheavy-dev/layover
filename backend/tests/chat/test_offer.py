@@ -16,6 +16,7 @@ from app.chat.offer import (
     Answer,
     Named,
     PlaceState,
+    asked_a_town,
     named_place,
     offer_for,
     pending_offer,
@@ -449,3 +450,29 @@ async def test_the_newest_unclear_yes_that_says_something_decides(
     unclear: list[str], month: str | None
 ) -> None:
     assert await _month_saved(*unclear) == month
+
+
+# Replies saved before 24 Dec 2026 hold the old words for a place the list does not have (#465).
+_OLD_UNKNOWN = (
+    "Layover doesn't have that place. Tell Layover a larger town nearby, or say "
+    "“carry on without a place”."
+)
+_NEW_UNKNOWN = (
+    "Layover can't find that place. Try a larger town nearby, or say “carry on without a place”."
+)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [(_OLD_UNKNOWN, _OLD_UNKNOWN), (_OLD_UNKNOWN, _NEW_UNKNOWN), (_NEW_UNKNOWN, _NEW_UNKNOWN)],
+)
+def test_a_stored_reply_for_an_unknown_place_is_still_read(first: str, second: str) -> None:
+    """A second unknown name answers "which town?", so it leads back to the first message."""
+    assert asked_a_town(first)
+    said = ["A trip to Positano in May", first, "Zzyzx", second]
+    messages = [
+        replace(_message(seq, "traveller" if seq % 2 else "layover"), text=text)
+        for seq, text in enumerate(said, start=1)
+    ]
+    state = PlaceState.from_stored(messages, None, (), asked_town=True)
+    assert state.asked_about == "A trip to Positano in May"

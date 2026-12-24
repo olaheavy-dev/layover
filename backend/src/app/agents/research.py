@@ -41,7 +41,11 @@ FEATURE = "research"
 NOT_KNOWN_TEXT = "Layover doesn't know that."
 ADVICE_TEXT = "Layover can't answer that yet."
 NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, daylight and holidays."
-NEEDS_YEAR_TEXT = "Say the month and year together, for example May 2028."
+NEEDS_YEAR_TEXT = "Which year do you mean? Say the month and year together, for example May 2028."
+LOOKS_AHEAD_TEXT = (
+    "Layover can only look up months to come. "
+    "Say the month and year together, for example May 2028."
+)
 NEEDS_TOWN_TEXT = (
     "Weather, sea, daylight and the time difference need a town. Ask about a town in {name}."
 )
@@ -161,6 +165,9 @@ def _without_cards(binding: PlaceBinding, place: TripPlace) -> Reply:
             "Weather, sea, daylight and time", reason, "Ask about a town", place=place
         )
         return Reply(NEEDS_TOWN_TEXT.format(name=place.name), [widget])
+    if binding.month_passed:
+        widget = _not_known("A month to come", reason, "Say the month and year", place=place)
+        return Reply(LOOKS_AHEAD_TEXT, [widget])
     if binding.needs_year:
         widget = _not_known("The year you mean", reason, "Say the month and year", place=place)
         return Reply(NEEDS_YEAR_TEXT, [widget])
@@ -174,6 +181,9 @@ def _still_needed(binding: PlaceBinding, place: TripPlace) -> list[str]:
     """What the traveller must say before the rest can be looked up, one thing at a time."""
     if binding.needs_town:
         return [NEEDS_TOWN_TEXT.format(name=place.name)]
+    # Before the year: its words ask for a month and year, which answers that question too.
+    if binding.month_passed:
+        return [LOOKS_AHEAD_TEXT]
     if binding.needs_year:
         return [NEEDS_YEAR_TEXT]
     return [NEEDS_MONTH_TEXT] if binding.needs_month else []

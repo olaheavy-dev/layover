@@ -165,7 +165,7 @@ def kinds(reply: Reply) -> list[str]:
 
 
 MAY_WEATHER = (
-    "Lisbon in May, typically: highs of 20°C, lows of 10°C and 5 rainy days "
+    "In May, Lisbon typically has highs of 20°C, lows of 10°C and 5 rainy days "
     "(averages for 1991 to 2020)."
 )
 MARKER = "zqxjkv"
@@ -254,8 +254,11 @@ async def test_a_month_without_its_year_is_asked_for_beside_the_other_months_car
     reply = await run("Porto's weather in May or October 2028?", script, "Porto", when=None)
 
     assert kinds(reply)[0] == "climate_chart"
-    assert reply.text.startswith("Porto in October, typically:")
-    assert "Say the month and year together, for example May 2028." in reply.text
+    assert reply.text.startswith("In October, Porto typically has ")
+    assert (
+        "Which year do you mean? Say the month and year together, for example May 2028."
+        in reply.text
+    )
 
 
 async def test_a_source_with_nothing_does_not_hide_the_year_that_is_needed(run: Run) -> None:
@@ -267,7 +270,7 @@ async def test_a_source_with_nothing_does_not_hide_the_year_that_is_needed(run: 
 
     assert reply.text == (
         "Layover has no sea temperature for Madrid. "
-        "Say the month and year together, for example May 2028."
+        "Which year do you mean? Say the month and year together, for example May 2028."
     )
 
 
@@ -275,10 +278,69 @@ async def test_a_year_that_is_not_beside_the_month_is_asked_for(run: Run) -> Non
     script = answers("climate_chart", tools=calls({"kind": "climate_chart", "month": 5}))
     reply = await run("We go in 2028. Is Porto warm in May?", script, "Porto", when=None)
 
-    assert reply.text == "Say the month and year together, for example May 2028."
+    assert reply.text == (
+        "Which year do you mean? Say the month and year together, for example May 2028."
+    )
     card = reply.widgets[0]
     assert isinstance(card, NotKnown)
     assert card.missing == "The year you mean"
+
+
+AHEAD = (
+    "Layover can only look up months to come. "
+    "Say the month and year together, for example May 2028."
+)
+
+
+async def test_a_past_month_and_year_is_told_that_layover_looks_ahead(run: Run) -> None:
+    """Today is 22 December 2026, so May 2019 has passed."""
+    script = answers("climate_chart", tools=calls({"kind": "climate_chart", "month": 5}))
+    reply = await run(
+        "What was the weather in Porto in May 2019?", script, "Porto", current=PORTO, when=None
+    )
+
+    assert reply.text == AHEAD
+    [card] = reply.widgets
+    assert isinstance(card, NotKnown)
+    assert (card.missing, card.instead) == ("A month to come", "Say the month and year")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Was 3 December 2026 warm in Porto?", "What was the weather in Porto in May last year?"],
+)
+async def test_a_past_day_and_last_year_are_told_that_layover_looks_ahead(
+    run: Run, question: str
+) -> None:
+    """Today is 22 December 2026, so 3 December 2026 and May 2025 have passed."""
+    month_number = 12 if "December" in question else 5
+    tools = calls({"kind": "climate_chart", "month": month_number})
+    script = answers("climate_chart", tools=tools)
+    reply = await run(question, script, "Porto", current=PORTO, when=None)
+
+    assert reply.text == AHEAD
+
+
+async def test_a_past_month_is_said_beside_the_month_that_can_be_answered(run: Run) -> None:
+    tools = calls({"kind": "climate_chart", "month": 5}, {"kind": "climate_chart", "month": 10})
+    script = answers("climate_chart", tools=tools)
+    question = "Porto's weather in May 2019 and October 2027?"
+    reply = await run(question, script, "Porto", current=PORTO, when=None)
+
+    assert kinds(reply) == ["climate_chart"]
+    assert reply.text.startswith("In October, Porto typically has ")
+    assert reply.text.endswith(f"(averages for 1991 to 2020). {AHEAD}")
+
+
+async def test_a_past_month_beside_one_with_no_year_is_told_that_layover_looks_ahead(
+    run: Run,
+) -> None:
+    """One thing is asked at a time, and this one explains why and asks for month and year."""
+    tools = calls({"kind": "climate_chart", "month": 5}, {"kind": "climate_chart", "month": 10})
+    script = answers("climate_chart", tools=tools)
+    reply = await run("Porto in May 2019, or October?", script, "Porto", current=PORTO, when=None)
+
+    assert reply.text == AHEAD
 
 
 async def test_weather_and_time_with_no_month_gives_the_time_and_asks_for_the_month(
@@ -299,7 +361,7 @@ async def test_a_follow_up_is_about_the_place_just_answered(run: Run) -> None:
     script = answers("climate_chart", tools=tools)
     reply = await run("And in August?", script, answered=PORTO)
 
-    assert reply.text.startswith("Porto in August, typically:")
+    assert reply.text.startswith("In August, Porto typically has ")
 
 
 async def test_a_source_with_nothing_is_said_and_traced(run: Run) -> None:
@@ -470,7 +532,7 @@ async def test_a_question_about_the_trips_place_reuses_its_saved_facts(run: Run)
         saved=[saved],
     )
 
-    assert reply.text.startswith("Lisbon in May, typically: highs of 24°C, lows of 14°C")
+    assert reply.text.startswith("In May, Lisbon typically has highs of 24°C, lows of 14°C")
     assert reply.widgets[0].sources[0].status == "cached"
 
 
@@ -492,7 +554,7 @@ async def test_saved_facts_are_not_used_for_another_place(run: Run) -> None:
     question = "What's Porto like in May?"
     reply = await run(question, answers("climate_chart"), "Porto", saved=[saved])
 
-    assert reply.text.startswith("Porto in May, typically: highs of 20°C")
+    assert reply.text.startswith("In May, Porto typically has highs of 20°C")
 
 
 @pytest.mark.parametrize(
@@ -597,7 +659,7 @@ async def test_a_place_layover_does_not_have_is_not_answered_about_another(run: 
     reply = await run("What's the weather in Positano?", None, "Positano")
 
     assert kinds(reply) == ["not_known"]
-    assert reply.text == "Layover doesn't have that place."
+    assert reply.text == "Layover can't find that place."
     assert run.asked == []
 
 
