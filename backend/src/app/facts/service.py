@@ -58,9 +58,9 @@ def due(
     ctx: FactContext,
     retry: FactKind | None,
 ) -> list[FactSource]:
-    """The sources to ask now: those missing, old, failed or fetched for other dates; with
-    `retry`, that one alone and only if it is one of those. A dated fact waits for a travel
-    month."""
+    """The sources to ask now: those missing, old, failed or fetched for other `params` (other
+    dates, or for a clock fact other releases of the clock rules or zone map); with `retry`, that
+    one alone and only if it is one of those. A dated fact waits for a travel month."""
     kept = {fact.kind: fact for fact in stored}
     return [
         source

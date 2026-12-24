@@ -413,8 +413,9 @@ async def save_fact(
     params: str,
     widget: Widget | None,
 ) -> None:
-    """Keep one fact about one place, replacing the one kept before. A dated fact's `params` are
-    the month key it was fetched for. `widget` None means the fact does not apply.
+    """Keep one fact about one place, replacing the one kept before. A dated fact's `params` start
+    with the month key it was fetched for (`params_month`); a clock fact's releases follow it.
+    `widget` None means the fact does not apply.
 
     Raises ValueError for a card of another kind or a card not about `place_id`, and LookupError
     for an unknown trip.

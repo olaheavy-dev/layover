@@ -650,7 +650,8 @@ async def test_a_failed_recalculation_after_a_new_release_keeps_the_saved_card(
 ) -> None:
     """The dates are the same, so the saved answer stays and the fact stays due.
 
-    Working: saved as "2027-05" with no release; the new calculation fails.
+    Working: saved for "2027-05" under tzdata 2025.2 and zone map 4.2025.1, both older than the
+    installed ones; the new calculation fails.
     Source: `app.facts.service`'s rule for a failed refresh.
     """
     source = _source_for("daylight")
@@ -666,7 +667,7 @@ async def test_a_failed_recalculation_after_a_new_release_keeps_the_saved_card(
     async def keep(from_source: FactSource, widget: Widget | None) -> None:
         kept.append((from_source.kind, widget))
 
-    old = [_stored("daylight", "2027-05", saved)]
+    old = [_stored("daylight", "2027-05 tzdata=2025.2 map=4.2025.1", saved)]
     found = [item async for item in gather(ctx, [failing], stored=old, keep=keep)]
 
     assert found == [("daylight", saved)]

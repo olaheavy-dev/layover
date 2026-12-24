@@ -27,11 +27,13 @@ function wordsFor({ only }: Light, which: "sunrise" | "sunset"): string | null {
 }
 
 // A sunset that is not after the sunrise on the clock is after midnight (far north in summer), so
-// it says which day. With no sunrise there is nothing to compare.
-function sunsetTime({ sunrise, sunset }: Light): string | null {
+// it says which day. With no sunrise there is nothing to compare, and equal times with no minutes
+// between them are one short day.
+function sunsetTime({ sunrise, sunset, day_length_minutes }: Light): string | null {
   const rises = sunrise ? clockTime(sunrise) : null;
   const sets = sunset ? clockTime(sunset) : null;
-  return rises && sets && sets <= rises ? `${sets} the next day` : sets;
+  const short = sets === rises && day_length_minutes === 0;
+  return rises && sets && sets <= rises && !short ? `${sets} the next day` : sets;
 }
 
 function Row({ term, value }: { term: string; value: string | null }) {

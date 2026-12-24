@@ -51,6 +51,15 @@ def nearest_minute(moment: datetime) -> datetime:
     return (moment + timedelta(seconds=30)).replace(second=0, microsecond=0)
 
 
+def shown_minute(moment: datetime, zone: ZoneInfo) -> datetime:
+    """`moment` to the nearest minute, but never on another local day: 23:59:30 or later is shown
+    as 23:59 (the register line of 24 Dec 2026)."""
+    rounded = nearest_minute(moment)
+    if rounded.astimezone(zone).date() != moment.astimezone(zone).date():
+        rounded -= timedelta(minutes=1)
+    return rounded
+
+
 def _crossing(up: Callable[[datetime], bool], before: datetime, after: datetime) -> datetime:
     """The moment between two looks where the sun crosses the line, to the second."""
     was_up = up(before)
@@ -85,9 +94,6 @@ def _crossings(
     it, the turning point is found and looked at too.
     """
 
-    def up(moment: datetime) -> bool:
-        return height(moment) > 0
-
     moments = [start - _STEP]
     while moments[-1] < end:
         moments.append(moments[-1] + _STEP)
@@ -106,12 +112,12 @@ def _crossings(
             looks[turn] = height(turn)
     rises: list[datetime] = []
     sets: list[datetime] = []
-    ordered = sorted(looks)
-    for before, after in pairwise(ordered):
-        if up(before) != up(after):
-            at = _crossing(up, before, after)
+    for before, after in pairwise(sorted(looks)):
+        rising = looks[after] > 0
+        if (looks[before] > 0) != rising:
+            at = _crossing(lambda moment: height(moment) > 0, before, after)
             if at >= start:
-                (rises if up(after) else sets).append(at)
+                (rises if rising else sets).append(at)
     return rises, sets
 
 
@@ -160,8 +166,8 @@ def daylight(place: TripPlace, when: TravelTime) -> Daylight:
         )
     zone = ZoneInfo(zone_name)
     found = _sun_day(position, zone, when.day)
-    rise = nearest_minute(found.sunrise) if found.sunrise else None
-    sets = nearest_minute(found.sunset) if found.sunset else None
+    rise = shown_minute(found.sunrise, zone) if found.sunrise else None
+    sets = shown_minute(found.sunset, zone) if found.sunset else None
     only: Literal["sunrise", "sunset"] | None = None
     if found.sun == "rises" and not (rise and sets):
         only = "sunrise" if rise else "sunset"

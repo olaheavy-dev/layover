@@ -168,8 +168,11 @@ def sea_sentence(card: SeaConditions) -> str:
 
 def _next_day(card: Daylight) -> str:
     """A sunset that is not after the sunrise on the clock is after midnight: far north in
-    summer. With one time only there is nothing to compare, so nothing is said."""
+    summer. With one time only there is nothing to compare, so nothing is said. Equal times with
+    no minutes between them are one short day, not two dates."""
     if card.sunrise is None or card.sunset is None or card.sunset > card.sunrise:
+        return ""
+    if card.sunset == card.sunrise and card.day_length_minutes == 0:
         return ""
     return " the next day"
 

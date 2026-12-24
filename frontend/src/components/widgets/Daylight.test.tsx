@@ -245,3 +245,21 @@ describe("Daylight on a day with only a sunrise, or only a sunset", () => {
     expect(screen.queryByText(/: Not known/)).not.toBeInTheDocument();
   });
 });
+
+// A day of under a minute: both times show the same, and the day length is 0.
+// Working: a rise at 11:57:40 and a set at 11:58:21 both show as 11:58.
+describe("Daylight on a day of under a minute", () => {
+  it("does not say the sun sets the next day", async () => {
+    const widget = {
+      ...(await sampleOf("daylight", "filled")),
+      sunrise: "11:58:00",
+      sunset: "11:58:00",
+      day_length_minutes: 0,
+    };
+    const { unmount } = render(<Daylight widget={widget} />);
+    expect(screen.queryByText(/next day/)).not.toBeInTheDocument();
+    unmount();
+    renderRow(<Daylight variant="row" widget={widget} />);
+    expect(screen.getByText("Sunset 11:58")).toBeInTheDocument();
+  });
+});

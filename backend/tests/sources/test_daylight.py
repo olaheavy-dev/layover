@@ -26,7 +26,8 @@ from astral.sun import elevation
 from app.brief.travel_time import TravelTime
 from app.contract.common import GeoPoint
 from app.contract.place import TripPlace
-from app.sources.daylight import daylight, nearest_minute
+from app.contract.widgets.daylight import Daylight
+from app.sources.daylight import _SunDay, daylight, nearest_minute, shown_minute
 from tests.facts.places import (
     AUCKLAND,
     LISBON,
@@ -290,6 +291,103 @@ def test_nearest_minute_half_a_minute_rounds_up(moment: datetime, shown: str) ->
     shown to the nearest minute; half a minute goes up".
     """
     assert nearest_minute(moment).strftime("%d %H:%M") == shown
+
+
+def _at(monkeypatch: pytest.MonkeyPatch, lat: float, lon: float, day: date) -> Daylight:
+    """The card for a point that is not in the place list, on Oslo's clock."""
+    monkeypatch.setattr("app.sources.daylight.zone_at", lambda position: "Europe/Oslo")
+    place = LISBON.model_copy(update={"position": GeoPoint(lat=lat, lon=lon)})
+    return daylight(place, days(day))
+
+
+def test_a_sunset_in_the_days_last_half_minute_stays_on_its_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """To the nearest minute 23:59:58 would be 00:00, which reads as the start of the day.
+
+    Working: Karasjok (69.4719, 25.5112), 24 July 2032, tz=2: Set 23:59 and no rise.
+    Source: US Naval Observatory, read 24 Dec 2026; the register line of 24 Dec 2026, "a time is
+    never rounded out of its own local day".
+    """
+    card = _at(monkeypatch, 69.4719, 25.5112, date(2032, 7, 24))
+
+    assert (card.only, card.sunrise, card.sunset) == ("sunset", None, time(23, 59))
+
+
+@pytest.mark.parametrize(
+    ("moment", "shown"),
+    [
+        (datetime(2027, 7, 24, 23, 59, 29, tzinfo=UTC), "24 23:59"),
+        (datetime(2027, 7, 24, 23, 59, 30, tzinfo=UTC), "24 23:59"),
+        (datetime(2027, 7, 24, 23, 59, 59, 999_999, tzinfo=UTC), "24 23:59"),
+        (datetime(2027, 7, 25, 0, 0, tzinfo=UTC), "25 00:00"),
+        (datetime(2027, 7, 24, 12, 0, 30, tzinfo=UTC), "24 12:01"),
+    ],
+)
+def test_a_time_is_never_rounded_out_of_its_day(moment: datetime, shown: str) -> None:
+    """Working: the day's last minute is 23:59, so 23:59:30 and later show as that; a time just
+    after midnight is on the new day, and earlier times round as usual.
+    Source: the register lines of 22 and 24 Dec 2026.
+    """
+    assert shown_minute(moment, ZoneInfo("UTC")).strftime("%d %H:%M") == shown
+
+
+@pytest.mark.parametrize(
+    ("sunrise", "sunset", "shown", "length"),
+    [
+        (
+            datetime(2027, 7, 24, 21, 59, 45, tzinfo=UTC),
+            datetime(2027, 7, 25, 21, 0, tzinfo=UTC),
+            (time(23, 59), time(23, 0)),
+            23 * 60 + 1,
+        ),
+        (
+            datetime(2027, 7, 24, 1, 0, tzinfo=UTC),
+            datetime(2027, 7, 24, 21, 59, 45, tzinfo=UTC),
+            (time(3, 0), time(23, 59)),
+            20 * 60 + 59,
+        ),
+        (
+            datetime(2027, 7, 24, 1, 0, tzinfo=UTC),
+            datetime(2027, 7, 24, 22, 0, 10, tzinfo=UTC),
+            (time(3, 0), time(0, 0)),
+            21 * 60,
+        ),
+    ],
+    ids=["late-sunrise", "sunset-before-midnight", "sunset-after-midnight"],
+)
+def test_the_times_shown_and_the_day_length_keep_to_each_times_own_day(
+    monkeypatch: pytest.MonkeyPatch,
+    sunrise: datetime,
+    sunset: datetime,
+    shown: tuple[time, time],
+    length: int,
+) -> None:
+    """Oslo is 2 hours ahead on 24 July, so 21:59:45 UTC is 23:59:45 there.
+
+    Working: the day length is from the two shown times. 23:59 to 23:00 the next day is 23 h 1
+    min; 03:00 to 23:59 is 20 h 59 min; 03:00 to 00:00 the next day is 21 h.
+    Source: the register lines of 22 and 24 Dec 2026.
+    """
+    found = _SunDay("rises", sunrise, sunset)
+    monkeypatch.setattr("app.sources.daylight._sun_day", lambda *args: found)
+
+    card = _at(monkeypatch, 69.4719, 25.5112, date(2027, 7, 24))
+
+    assert (card.sunrise, card.sunset) == shown
+    assert card.day_length_minutes == length
+
+
+def test_a_day_of_under_a_minute_has_a_day_length_of_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sun rises and sets within one shown minute.
+
+    Working: 69.8965639 N, 12.2042 E, 26 November 2027: rise 11:57:40, set 11:58:21. Both show as
+    11:58, and 0 minutes lie between them.
+    Source: the sun's height from astral looked at every second, as in the test above.
+    """
+    card = _at(monkeypatch, 69.8965639, 12.2042, date(2027, 11, 26))
+
+    assert (card.sunrise, card.sunset, card.day_length_minutes) == (time(11, 58), time(11, 58), 0)
 
 
 def test_an_island_is_timed_at_its_town_and_says_so() -> None:
