@@ -13,6 +13,9 @@ type Month = components["schemas"]["ClimateMonth"];
 const W = 300;
 const H = 140;
 const PAD = 16;
+// The drawing's text grows with its width. At 30rem (480 px) the 10-unit month names are 1rem, the
+// card's body text, so the chart is never wider. The loading box takes the same limit.
+const CHART_WIDTH = "w-full max-w-120";
 
 function scale(values: number[], top: number, bottom: number) {
   const min = Math.min(...values);
@@ -38,7 +41,7 @@ function Chart({ months, label }: { months: Month[]; label: string }) {
       .join(" ");
   const barWidth = Math.min(24, step > 0 ? step * 0.5 : 24);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${W} ${H}`} className={CHART_WIDTH} role="img" aria-label={label}>
       {months.map((m, i) =>
         m.rainy_days != null ? (
           <rect
@@ -80,15 +83,19 @@ function Chart({ months, label }: { months: Month[]; label: string }) {
   );
 }
 
-function Legend({ items }: { items: { text: string; className: string }[] }) {
+// A line's key is a line (solid or dashed); the bars' key is a small bar, in the bars' colour.
+function Legend({ items }: { items: { text: string; line?: string }[] }) {
   return (
     <ul className="text-text-secondary flex flex-col gap-1 text-xs">
       {items.map((item) => (
         <li key={item.text} className="flex items-center gap-2">
-          <span
-            className={`inline-block h-0 w-5 border-t-2 ${item.className}`}
-            aria-hidden="true"
-          />
+          {item.line ? (
+            <span className={`inline-block h-0 w-5 border-t-2 ${item.line}`} aria-hidden="true" />
+          ) : (
+            <span className="flex w-5 justify-center" aria-hidden="true">
+              <span className="bg-chart-2 h-3 w-2 opacity-60" />
+            </span>
+          )}
           {item.text}
         </li>
       ))}
@@ -118,7 +125,7 @@ function LoadingChart() {
       <p>
         <TextBar>May: highs of 22°C, lows of 14°C and 5 rainy days, typically.</TextBar>
       </p>
-      <div className={`${SKELETON_FILL} aspect-[300/140] w-full rounded-md`} />
+      <div className={`${SKELETON_FILL} aspect-[300/140] rounded-md ${CHART_WIDTH}`} />
       <ul className="flex flex-col gap-1 text-xs">
         {["Typical high (line)", "Typical low (dashed line)", "Rainy days in the month (bars)"].map(
           (text) => (
@@ -189,13 +196,11 @@ export function ClimateChart({
           items={[
             ...(hasTemps
               ? [
-                  { text: "Typical high (line)", className: "border-chart-1" },
-                  { text: "Typical low (dashed line)", className: "border-chart-1 border-dashed" },
+                  { text: "Typical high (line)", line: "border-chart-1" },
+                  { text: "Typical low (dashed line)", line: "border-chart-1 border-dashed" },
                 ]
               : []),
-            ...(hasRain
-              ? [{ text: "Rainy days in the month (bars)", className: "border-chart-2" }]
-              : []),
+            ...(hasRain ? [{ text: "Rainy days in the month (bars)" }] : []),
           ]}
         />
         {periodRange ? (
