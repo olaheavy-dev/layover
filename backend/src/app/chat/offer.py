@@ -378,10 +378,9 @@ def _said_before(messages: Sequence[StoredMessage], end: int) -> str | None:
     return next(found, None)
 
 
-def _named_in(question: str, ask: PlaceAsk) -> bool:
-    """Whether a question names the town, or a country it is in."""
-    said = f" {fold(question)} "
-    return any(f" {fold(name)} " in said for name in (ask.name, *countries_of(ask)))
+def _named_in(question: str, name: str) -> bool:
+    """Whether a question names a town or a country, as whole words."""
+    return f" {fold(name)} " in f" {fold(question)} "
 
 
 def answers_a_question(widget: Widget) -> bool:
@@ -414,13 +413,17 @@ def _town_reply(
         for one in re.split(r", | or ", which[1]):
             asked |= countries_of(PlaceAsk(name=one))
     # "One place at a time" is about places the traveller named: another one is a new question.
-    if question == ASK_ONE_TEXT and not _named_in(earlier, asks[0]):
-        return False, None
+    # Named only by its country, it counts in the countries named: a town's name can be shared.
+    named = None
+    if question == ASK_ONE_TEXT and not _named_in(earlier, asks[0].name):
+        named = frozenset(c for c in countries_of(asks[0]) if _named_in(earlier, c))
+        if not named:
+            return False, None
     found = countries_of(asks[0])
     if many and fold(name) != fold(many[1]):
         return False, None
     if found:
-        return (not which or bool(found & asked)), (asked if which else None)
+        return (not which or bool(found & asked)), (asked if which else named)
     # A name the list doesn't have, asked for again: a bare name such as "Sorrento", not a
     # sentence.
     words = name.split()

@@ -1680,3 +1680,22 @@ async def test_a_word_that_is_also_a_town_is_researched_as_written(chat: Chat) -
     await chat.say("Nice", "destination_facts")
     assert chat.questions == ["Nice"]
     assert chat.asked_about == ["Lisbon"]
+
+
+@pytest.mark.parametrize(
+    ("pick", "month"), [("Lagos, Nigeria", None), ("Lagos, Portugal", "2027-05")]
+)
+async def test_a_shared_town_name_takes_the_month_only_in_a_country_named(
+    chat: Chat, pick: str, month: str | None
+) -> None:
+    """Working: May after 22 December 2026 is 2027-05, asked about Portugal and Spain only."""
+    await lisbon_trip(chat)
+    await chat.say(
+        "What are Portugal and Spain like in May?", "destination_facts", ["Portugal", "Spain"]
+    )
+    which = await chat.say("Lagos", "destination_facts", ["Lagos"])
+    assert which.kinds == ["choices"]
+    await chat.say(pick)
+    agreed = await chat.say("yes")
+    assert agreed.place == "Lagos"
+    assert agreed.trip["month_key"] == month
