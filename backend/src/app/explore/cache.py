@@ -210,7 +210,8 @@ class SourceCache:
             # `shield`: if this waiter is cancelled (a timeout, a client leaving), only its own
             # wait ends; the shared future, and so the leader and the other waiters, is untouched.
             # https://docs.python.org/3/library/asyncio-task.html#shielding-from-cancellation
-            return await asyncio.shield(waiting)
+            shared: T | None = await asyncio.shield(waiting)
+            return shared
         pending: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
         _IN_FLIGHT[slot] = pending
         try:

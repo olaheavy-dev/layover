@@ -80,7 +80,7 @@ def test_weather_with_no_month_is_not_known() -> None:
     sentence says the weather is not known.
     Source: the figures written in this test.
     """
-    card = {**month_of(5, high_c=22), "highlight_month": None}
+    card: dict[str, Any] = {**month_of(5, high_c=22), "highlight_month": None}
     assert say("climate_chart", "not_known", missing="x", **card) == (
         "Layover doesn't know the typical weather for Lisbon."
     )
