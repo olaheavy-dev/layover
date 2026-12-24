@@ -279,6 +279,8 @@ async function leaveAndReturn(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Where to next?" })).toBeVisible();
   await page.goBack();
   await page.waitForURL(/\/trip\//);
+  // The address changes before the page does: `open` would find no tab yet and do nothing.
+  await expect(page.getByRole("heading", { level: 1, name: "Where to next?" })).toBeHidden();
 }
 // Two frames: a scroll the page makes on showing has happened by then.
 const settle = (page: Page) =>
@@ -504,6 +506,34 @@ for (const where of ["trip", "welcome"] as const) {
     });
   }
 }
+
+test("a reply that fails behind the Trip tab says so when the chat opens, once", async ({
+  page,
+}, info) => {
+  onlyOnce(info, 720);
+  await page.setViewportSize(PHONE);
+  await lisbon(page);
+  await page.setViewportSize({ width: 720, height: 450 });
+  await stageReply(page, "cards", true);
+  await say(page, LISBON_IN_SEPTEMBER);
+  await open(page, "Trip");
+  await next(page);
+  await next(page);
+  await expect(page.getByText(UNFINISHED)).toBeAttached();
+  await settle(page);
+  await open(page, "Chat");
+  const button = page.getByRole("button", { name: "Try again" });
+  await expect.poll(() => under(button, chat(page))).toBeLessThanOrEqual(1);
+  await expect.poll(() => under(button, chat(page))).toBeGreaterThan(-24);
+
+  // Shown once: the traveller's own place is theirs from then on.
+  await chat(page).evaluate((box) => (box.scrollTop -= 300));
+  await settle(page);
+  const left = await scrollTop(page);
+  await switchAndBack(page);
+  await settle(page);
+  expect(await scrollTop(page)).toBe(left);
+});
 
 test.describe("a box behind the other tab keeps its place on Back", () => {
   test.beforeEach(async ({ page }, info) => {

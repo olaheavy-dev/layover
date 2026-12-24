@@ -166,17 +166,30 @@ function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: ()
   const notice = useRef<HTMLDivElement>(null);
   const shown = useRef(false);
   // In a short window the notice is not held at the foot, so it is brought into view, once: its
-  // button at the foot of the view, which can be smaller than the notice.
+  // button at the foot of the view, which can be smaller than the notice. A notice that arrives
+  // behind the phone's Trip tab has no size until the chat is opened, so it waits for one.
   useEffect(() => {
     const element = notice.current;
     if (shown.current || !element || getComputedStyle(element).position === "sticky") return;
-    // After the chat has made its own move for this draw.
-    const frame = requestAnimationFrame(() => {
-      shown.current = true;
-      // jsdom has no scrollIntoView.
-      element.scrollIntoView?.({ block: "end" });
-    });
-    return () => cancelAnimationFrame(frame);
+    let frame = 0;
+    const bringIntoView = () => {
+      cancelAnimationFrame(frame);
+      // After the chat has made its own move, and put its place back.
+      frame = requestAnimationFrame(() => {
+        // jsdom gives no element a size.
+        if (shown.current || element.clientHeight === 0) return;
+        shown.current = true;
+        element.scrollIntoView({ block: "end" });
+      });
+    };
+    bringIntoView();
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(bringIntoView);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, []);
   return (
     // With room, held at the foot of the chat's view, so a partial answer never looks complete,
