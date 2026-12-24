@@ -248,6 +248,26 @@ async def test_the_time_difference_with_no_month_is_todays(run: Run) -> None:
     assert reply.text.startswith("Today, 22 December, Porto is 1 hour ahead of the UK.")
 
 
+async def test_a_month_without_its_year_is_asked_for_beside_the_other_months_card(run: Run) -> None:
+    tools = calls({"kind": "climate_chart", "month": 5}, {"kind": "climate_chart", "month": 10})
+    script = answers("climate_chart", tools=tools)
+    reply = await run("Porto's weather in May or October 2028?", script, "Porto", when=None)
+
+    assert kinds(reply)[0] == "climate_chart"
+    assert reply.text.startswith("Porto in October, typically:")
+    assert "Say the month and year together, for example May 2028." in reply.text
+
+
+async def test_a_year_that_is_not_beside_the_month_is_asked_for(run: Run) -> None:
+    script = answers("climate_chart", tools=calls({"kind": "climate_chart", "month": 5}))
+    reply = await run("We go in 2028. Is Porto warm in May?", script, "Porto", when=None)
+
+    assert reply.text == "Say the month and year together, for example May 2028."
+    card = reply.widgets[0]
+    assert isinstance(card, NotKnown)
+    assert card.missing == "The year you mean"
+
+
 async def test_weather_and_time_with_no_month_gives_the_time_and_asks_for_the_month(
     run: Run,
 ) -> None:

@@ -21,10 +21,10 @@ import httpx
 from app.brief.budget import Pounds, parse_budget
 from app.brief.travel_time import (
     TravelTime,
+    YearNotClear,
+    month_asked,
     month_key,
     months_named,
-    travel_time,
-    travel_time_in,
 )
 from app.contract.facts import DATED_KINDS, FactKind
 from app.contract.place import TripPlace
@@ -83,6 +83,7 @@ class PlaceBinding:
     missing: list[FactKind] = field(default_factory=list)  # a source had no card for the place
     calls: int = 0
     needs_month: bool = False
+    needs_year: bool = False  # the question says a year, but not beside the month it asks about
     needs_town: bool = False
 
 
@@ -104,19 +105,11 @@ def bound_place() -> PlaceBinding | None:
 
 def _when(binding: PlaceBinding, month: int | None) -> TravelTime | None:
     """The month the model asked for, when the question names it; else the question's first; else
-    the trip's. A month the question doesn't name is the model's own and is never used. When
-    the model asks for one the question names in a past year, the answer is None: it is never
-    moved to another year. The trip's own dates are kept when the month is theirs."""
+    the trip's. A month the question doesn't name is the model's own and is never used. The
+    trip's own dates are kept when the month is theirs. YearNotClear when the question says a
+    year that is not beside the month: the trip's month is not used instead."""
     trip = binding.when
-    asked = travel_time(binding.question, binding.today)
-    if (
-        month is not None
-        and (asked is None or asked.month != month)
-        and month in months_named(binding.question)
-    ):
-        asked = travel_time_in(month, binding.question, binding.today)
-        if asked is None:
-            return None
+    asked = month_asked(binding.question, month, binding.today)
     if asked is None:
         return trip
     same = trip is not None and (trip.year, trip.month) == (asked.year, asked.month)
@@ -200,12 +193,20 @@ async def place_fact(
     if kind in NEEDS_TOWN and place.kind in ("country", "region"):
         binding.needs_town = True
         return {"status": "needs_town"}
-    when = _when(binding, month) if kind in DATED_KINDS else binding.when
-    asked_past = month is not None and month in months_named(binding.question)
-    todays = kind == "time_difference" and when is None and not asked_past
+    if month is not None and month not in months_named(binding.question):
+        month = None
+    when = binding.when
+    if kind in DATED_KINDS:
+        try:
+            when = _when(binding, month)
+        except YearNotClear:
+            if kind != "time_difference" or month is not None:
+                binding.needs_year = True
+                return {"status": "needs_month"}
+            when = None
+    todays = kind == "time_difference" and when is None
     if todays:
-        # With no month, today's date, and the sentence says so (register, 24 Dec 2026). A month
-        # asked for that is past is still a month: today's difference would not answer it.
+        # With no month, today's date, and the sentence says so (register, 24 Dec 2026).
         today = binding.today
         when = TravelTime(today.year, today.month, today, None, dates_set=True)
     if kind in DATED_KINDS and when is None:

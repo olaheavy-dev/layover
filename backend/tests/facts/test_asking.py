@@ -287,68 +287,91 @@ async def test_two_months_keep_a_card_each(fakes: Fakes, client: httpx.AsyncClie
     assert list(bound.cards) == [("climate_chart", "2027-05"), ("climate_chart", "2027-10")]
 
 
+def on(day: date) -> TravelTime:
+    return TravelTime(day.year, day.month, day, None, dates_set=True)
+
+
 @pytest.mark.parametrize(
     ("question", "asked", "got"),
     [
-        ("Public holidays in May or October 2028?", 5, month(2028, 5)),
+        # The year is beside the month.
         ("Public holidays in May or October 2028?", 10, month(2028, 10)),
-        ("Public holidays in May 2028 or October?", 10, month(2028, 10)),
-        ("Public holidays in May or October next year?", 10, month(2027, 10)),
-        # January comes after that December, so it is in the year that follows.
-        ("Public holidays in December 2028 or January?", 1, month(2029, 1)),
-        # The year beside October is October's own.
+        ("Public holidays in May 2028 or October 2029?", 5, month(2028, 5)),
         ("Public holidays in May 2028 or October 2029?", 10, month(2029, 10)),
-        (
-            "Public holidays on 12 May or 3 October 2028?",
-            10,
-            TravelTime(2028, 10, date(2028, 10, 3), None, dates_set=True),
-        ),
-        # "May" and "March" are months here, however they are joined to the one with the year.
-        ("Public holidays in April 2028 or May?", 5, month(2028, 5)),
-        ("Public holidays in April 2028, or May?", 5, month(2028, 5)),
-        ("Public holidays in April 2028 vs May?", 5, month(2028, 5)),
-        ("Public holidays in February 2028 or March?", 3, month(2028, 3)),
-        # The verb "may" is not the month when the month is written too.
+        ("What are the holidays in October in 2028?", 10, month(2028, 10)),
+        ("What are the holidays in October in 2028?", None, month(2028, 10)),
+        ("Holidays in Oct '28?", 10, month(2028, 10)),
+        ("Holidays in October, 2028?", 10, month(2028, 10)),
+        ("Holidays in October next year?", 10, month(2027, 10)),
+        ("Public holidays on 12 May or 3 October 2028?", 10, on(date(2028, 10, 3))),
         ("We may fly in March 2028 or May 2029. Which holidays?", 5, month(2029, 5)),
-        (
-            "We may fly on 3 April or 9 May 2028. Which holidays?",
-            5,
-            TravelTime(2028, 5, date(2028, 5, 9), None, dates_set=True),
-        ),
-        # A past trip's year is not the year of the month asked about.
-        ("I went in May 2026, what about holidays in October?", 10, month(2027, 10)),
-        ("We loved it in October 2025. Any holidays in May?", 5, month(2027, 5)),
-        (
-            "I went in May 2026, what about holidays on 3 December?",
-            12,
-            TravelTime(2027, 12, date(2027, 12, 3), None, dates_set=True),
-        ),
-        # The same month twice: the one still to come.
+        ("We may fly on 3 April or 9 May 2028. Which holidays?", 5, on(date(2028, 5, 9))),
         ("Public holidays in May 2025 or May 2028?", 5, month(2028, 5)),
-        # Longer than the brief's words for "when": the year is still read.
-        (f"{'We are a family of four. ' * 9}Public holidays in October 2028?", 10, month(2028, 10)),
+        (f"{'We are a family of four. ' * 9}Holidays in October 2028?", 10, month(2028, 10)),
+        # No year at all: the next such month.
+        ("Holidays in May or October?", 10, month(2027, 10)),
+        ("Holidays on 12 May or 3 October?", 10, on(date(2027, 10, 3))),
+        # Numbers and years that are not the year of a trip.
+        ("Holidays in October with our 3 year old and £2000?", 10, month(2027, 10)),
+        ("Holidays in October, and is €2050 enough?", 10, month(2027, 10)),
     ],
 )
-async def test_a_month_keeps_the_year_the_question_gives_it(
-    fakes: Fakes, client: httpx.AsyncClient, question: str, asked: int, got: TravelTime
+async def test_a_month_has_the_year_written_beside_it(
+    fakes: Fakes, client: httpx.AsyncClient, question: str, asked: int | None, got: TravelTime
 ) -> None:
-    """Working: today is 22 December 2026; each year is the one the question says.
-    Source: Codex's review of #462."""
+    """Working: today is 22 December 2026; each year is the one the question says beside the
+    month, else the next one to come.
+    Source: the owner's rule of 24 December 2026 (register)."""
     bound = binding(when=None, question=question)
     await ask(server(fakes, client), bound, {"kind": "public_holidays", "month": asked})
 
     assert fakes.asked == [("public_holidays", got)]
+    assert not bound.needs_year
 
 
-@pytest.mark.parametrize("asked", [5, 10])
-async def test_a_month_in_a_past_year_is_not_moved_to_another_year(
-    fakes: Fakes, client: httpx.AsyncClient, asked: int
+@pytest.mark.parametrize(
+    ("question", "asked"),
+    [
+        ("Public holidays in May or October 2028?", 5),
+        ("Public holidays in May 2028 or October?", 10),
+        ("Public holidays in April 2028 or May?", 5),
+        ("Public holidays in April 2028, or May?", 5),
+        ("Public holidays in April 2028 vs May?", 5),
+        ("In 2028, which holidays are there in May and October?", 10),
+        ("We're going in 2028. Holidays in May or October?", 5),
+        ("We're going in 2028. Which holidays are there?", None),
+        ("Holidays between October 2027 and May?", 5),
+        ("Holidays between October and May 2028?", 10),
+        ("Holidays between October and May 2028?", None),
+        ("What are the holidays in June? My passport expires in March 2028", 6),
+        ("My passport expires in March 2028, June holidays?", 6),
+        ("Holidays in October or May next year?", 10),
+        ("I went in May 2026, what about holidays in October?", 10),
+        ("Holidays in May or October 2025?", 10),
+        ("Holidays in May last year?", 5),
+    ],
+)
+async def test_a_year_that_is_not_beside_the_month_is_asked_for(
+    fakes: Fakes, client: httpx.AsyncClient, question: str, asked: int | None
 ) -> None:
-    bound = binding(question="Public holidays in May or October 2025?")
+    """Never a guess, and never the trip's own month instead (May 2027 here)."""
+    bound = binding(question=question)
     (answer,) = await ask(server(fakes, client), bound, {"kind": "public_holidays", "month": asked})
 
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
+    assert bound.needs_year
+
+
+async def test_a_month_with_its_year_is_shown_and_the_other_is_still_asked_for(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(when=None, question="Public holidays in May or October 2028?")
+    calls = [{"kind": "public_holidays", "month": number} for number in (5, 10)]
+    await ask(server(fakes, client), bound, *calls)
+
+    assert list(bound.cards) == [("public_holidays", "2028-10")]
+    assert bound.needs_year
 
 
 @pytest.mark.parametrize(
@@ -364,7 +387,8 @@ async def test_words_that_give_no_travel_month_get_todays_time_difference(
     bound = binding(when=None, question=question)
     await ask(server(fakes, client), bound, {"kind": "time_difference"})
 
-    assert fakes.asked == [("time_difference", TravelTime(2026, 12, TODAY, None, dates_set=True))]
+    assert fakes.asked == [("time_difference", on(TODAY))]
+    assert not bound.needs_year
 
 
 async def test_the_time_difference_in_a_past_month_is_not_answered_with_todays(
@@ -375,7 +399,7 @@ async def test_the_time_difference_in_a_past_month_is_not_answered_with_todays(
 
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
-    assert bound.needs_month
+    assert bound.needs_year
 
 
 @pytest.mark.parametrize(

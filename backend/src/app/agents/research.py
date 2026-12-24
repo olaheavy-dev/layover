@@ -41,6 +41,7 @@ FEATURE = "research"
 NOT_KNOWN_TEXT = "Layover doesn't know that."
 ADVICE_TEXT = "Layover can't answer that yet."
 NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, daylight and holidays."
+NEEDS_YEAR_TEXT = "Say the month and year together, for example May 2028."
 NEEDS_TOWN_TEXT = (
     "Weather, sea, daylight and the time difference need a town. Ask about a town in {name}."
 )
@@ -159,6 +160,9 @@ def _without_cards(binding: PlaceBinding, place: TripPlace) -> Reply:
             "Weather, sea, daylight and time", reason, "Ask about a town", place=place
         )
         return Reply(NEEDS_TOWN_TEXT.format(name=place.name), [widget])
+    if binding.needs_year:
+        widget = _not_known("The year you mean", reason, "Say the month and year", place=place)
+        return Reply(NEEDS_YEAR_TEXT, [widget])
     if binding.needs_month:
         widget = _not_known("A travel month", reason, "Say a month, for example May", place=place)
         return Reply(NEEDS_MONTH_TEXT, [widget])
@@ -187,6 +191,8 @@ def compose(answer: ResearchReply, binding: PlaceBinding, place: TripPlace) -> R
     said += _nothing_for(binding, place)
     if binding.needs_town:
         said.append(NEEDS_TOWN_TEXT.format(name=place.name))
+    elif binding.needs_year:
+        said.append(NEEDS_YEAR_TEXT)
     elif binding.needs_month:
         said.append(NEEDS_MONTH_TEXT)
     return Reply(" ".join(said), cards)

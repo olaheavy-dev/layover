@@ -174,7 +174,7 @@ class _Run:
         self.facts.cards.clear()
         self.facts.asked.clear()
         self.facts.missing.clear()
-        self.facts.needs_month = self.facts.needs_town = False
+        self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
         target = asked_place([PlaceAsk(name=name, country=country)], self.turn.places)
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
