@@ -18,8 +18,6 @@ import {
 import { readBackAll } from "@/lib/readBack";
 
 type WorkingTrip = components["schemas"]["WorkingTrip"];
-// What the trip says now, when it has moved on from what the page shows.
-export type TripNow = Pick<WorkingTrip, "place" | "name" | "month_key" | "brief">;
 
 // The route answers 409 while a run is already going for this trip and place (for example the one a
 // month change left behind). The website waits, reads the trip and asks again, for about a minute.
@@ -169,6 +167,12 @@ function applied(state: State, event: FactEvent, full: boolean, queued: FactKind
   }
 }
 
+// The page's reads of the saved trip (`useSavedTrip`): one read, and how many have been asked for.
+export type Reader = {
+  readTrip: (afterChange: boolean) => Promise<{ trip: WorkingTrip; number: number }>;
+  count: () => number;
+};
+
 // `changed` marks the read that follows a new place or month.
 type Job = { kind?: FactKind; reread: boolean; changed?: boolean };
 
@@ -182,11 +186,10 @@ export function useTripFacts(
   place: TripPlace | null,
   initial: components["schemas"]["SampleWidget"]["widget"][],
   monthKey: string | null,
-  // Called when the trip turns out to have another place or month than the page: the change was
-  // missed, or made in another tab. The page takes them on, and what is due loads.
-  onStale?: (trip: TripNow) => void,
-  // How the trip is read, when the page shares its reads (`useSavedTrip`).
-  readTrip?: (afterChange: boolean) => Promise<WorkingTrip>,
+  // The page's one reader of the saved trip. The page takes on the whole of what it reads, so a
+  // place or month the trip has moved to (a change missed, or made in another tab) comes back here
+  // as `place` and `monthKey`.
+  reader: Reader,
 ): {
   widgets: components["schemas"]["SampleWidget"]["widget"][];
   loading: ReadonlySet<FactKind>;
@@ -196,6 +199,8 @@ export function useTripFacts(
   dropped: boolean;
   // Fetches one failed fact again; with no kind, everything that is still missing.
   retry: (kind?: FactKind) => void;
+  // Takes the saved cards of a read the page made.
+  take: (trip: WorkingTrip, number: number) => void;
 } {
   const placeId = place?.id ?? null;
   const [state, setState] = useState<State>(() => {
@@ -221,11 +226,14 @@ export function useTripFacts(
   const firstKey = useRef(key);
   const moved = useRef(false);
   const retryRef = useRef<(kind?: FactKind) => void>(() => {});
-  const staleRef = useRef(onStale);
-  const readRef = useRef(readTrip);
+  const takeRef = useRef<(trip: WorkingTrip, number: number) => void>(() => {});
+  const readerRef = useRef(reader);
+  const placeRef = useRef(place);
+  const heldRef = useRef(state.widgets);
   useEffect(() => {
-    staleRef.current = onStale;
-    readRef.current = readTrip;
+    readerRef.current = reader;
+    placeRef.current = place;
+    heldRef.current = state.widgets;
   });
 
   useEffect(() => {
@@ -237,6 +245,14 @@ export function useTripFacts(
     // The saved facts came with the page; after a change they are read from the trip again.
     const jobs: Job[] = [{ reread: moved.current, changed: true }];
     let busy = false;
+    // The kinds there is an answer for, and how many reads had been asked for when the stream
+    // brought each: a read asked for before that holds an older card.
+    const have = new Set(Object.keys(heldRef.current) as FactKind[]);
+    const streamed = new Map<FactKind, number>();
+    let lastTaken = 0;
+    // The retry that is being asked, and whether a run's events are coming in.
+    let asking: FactKind | undefined;
+    let streaming = false;
 
     const change = (next: (current: State) => State) =>
       setState((current) =>
@@ -248,35 +264,50 @@ export function useTripFacts(
       change((current) => ({ ...current, loading: NONE, dropped: true }));
     };
 
-    async function ownRead(): Promise<WorkingTrip> {
-      const response = await send(`/api/v1/trips/${encodeURIComponent(tripId)}`);
-      if (!response.ok) throw new FactsError(response.status);
-      return (await response.json()) as WorkingTrip;
+    const elsewhere = (trip: WorkingTrip) =>
+      (trip.place?.id ?? null) !== placeId || (trip.month_key ?? null) !== monthKey;
+
+    // Puts a read's saved cards in, when it is about this place and month and no older than the
+    // last one taken.
+    function take(trip: WorkingTrip, number: number) {
+      if (signal.aborted || number < lastTaken || elsewhere(trip)) return;
+      lastTaken = number;
+      // A card being retried, now or next, stays loading until its run answers.
+      const waiting = [...queued(), asking];
+      const saved = Object.values(about(readBackAll(trip.facts ?? []), placeId!)).filter(
+        (card) => !waiting.includes(card.kind) && !((streamed.get(card.kind) ?? -1) >= number),
+      );
+      const coming = streaming;
+      const running = busy;
+      if (!coming) for (const card of saved) have.add(card.kind);
+      change((current) => {
+        // While a run's events are coming in, a card still loading is left to the run.
+        const cards = coming ? saved.filter((card) => !current.loading.has(card.kind)) : saved;
+        const loading = without(current.loading, ...cards.map((card) => card.kind));
+        // The first read after a new place brings back cards, not new ones.
+        if (current.returning) {
+          const widgets = { ...current.widgets, ...byKind(cards) };
+          return { ...current, widgets, loading, returning: false };
+        }
+        if (running) return { ...withCards(current, cards), loading };
+        // Outside a run, what the read brought is announced on its own.
+        const next = withCards({ ...current, arrived: 0 }, cards);
+        return { ...next, loading, announced: next.arrived || current.announced };
+      });
     }
 
-    // Takes the saved facts from the trip. When the trip has another place or month than the page,
-    // the page is told, and nothing more is asked for this one.
+    // Reads the trip and takes its saved facts. When the trip has another place or month than the
+    // page, nothing more is asked for this one.
     async function reread(job: Job): Promise<"same" | "stop"> {
       try {
-        const trip = await (readRef.current?.(job.changed === true) ?? ownRead());
+        const { trip, number } = await readerRef.current.readTrip(job.changed === true);
         if (signal.aborted) return "stop";
-        if ((trip.place?.id ?? null) !== placeId || (trip.month_key ?? null) !== monthKey) {
+        if (elsewhere(trip)) {
           jobs.length = 0;
           change((current) => ({ ...current, loading: NONE }));
-          staleRef.current?.(trip);
           return "stop";
         }
-        const saved = Object.values(about(readBackAll(trip.facts), placeId!));
-        // A card being retried, now or next, stays loading until its run answers.
-        const waiting = [...queued(), job.kind];
-        const settled = saved.map((card) => card.kind).filter((kind) => !waiting.includes(kind));
-        change((current) => {
-          // The first read after a new place brings back cards, not new ones.
-          const next = current.returning
-            ? { ...current, widgets: { ...current.widgets, ...byKind(saved) }, returning: false }
-            : withCards(current, saved);
-          return { ...next, loading: without(current.loading, ...settled) };
-        });
+        take(trip, number);
         return "same";
       } catch {
         if (!signal.aborted) fail();
@@ -288,6 +319,7 @@ export function useTripFacts(
 
     async function run(job: Job): Promise<void> {
       change((current) => ({ ...current, dropped: false, arrived: 0, announced: 0 }));
+      asking = job.kind;
       if (job.reread && (await reread(job)) === "stop") return;
       for (let waits = 0; waits <= MAX_WAITS; waits += 1) {
         try {
@@ -307,10 +339,25 @@ export function useTripFacts(
             }
             started ||= event.type === "start";
             if (!started || event.place_id !== placeId) continue;
+            streaming = true;
+            if (event.type === "fact" && isFact(event.widget)) {
+              have.add(event.widget.kind);
+              streamed.set(event.widget.kind, readerRef.current.count());
+            } else if (event.type === "absent") have.add(event.kind);
+            else if (event.type === "done") {
+              finished = true;
+              streaming = false;
+              asking = undefined;
+              // The route sends nothing for a card another run has already saved: when one that
+              // can be expected is missing, the trip is read, once for this run.
+              const expected = [...expectedOf(placeRef.current!, monthKey)];
+              const missing = expected.filter((k) => !have.has(k) && !queued().includes(k));
+              if (missing.length > 0 && (await reread(job)) === "stop") return;
+            }
             const waiting = queued();
             change((current) => applied(current, event, job.kind === undefined, waiting));
-            finished ||= event.type === "done";
           }
+          streaming = false;
           if (!stale) {
             if (!finished && !signal.aborted) fail();
             return;
@@ -337,6 +384,7 @@ export function useTripFacts(
       busy = false;
     }
 
+    takeRef.current = take;
     retryRef.current = (kind) => {
       if (signal.aborted || (kind && queued().includes(kind))) return;
       jobs.push({ kind, reread: true });
@@ -362,6 +410,10 @@ export function useTripFacts(
     [state.widgets, state.loading],
   );
   const retry = useCallback((kind?: FactKind) => retryRef.current(kind), []);
+  const take = useCallback(
+    (trip: WorkingTrip, number: number) => takeRef.current(trip, number),
+    [],
+  );
   return {
     widgets,
     loading: state.loading,
@@ -369,5 +421,6 @@ export function useTripFacts(
     announced: state.announced,
     dropped: state.dropped,
     retry,
+    take,
   };
 }

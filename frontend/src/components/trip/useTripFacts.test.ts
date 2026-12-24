@@ -9,9 +9,22 @@ import { FACTS_WAIT_MS, useTripFacts } from "./useTripFacts";
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
 
 let server: ReturnType<typeof fakeFacts>;
-const onStale = vi.fn();
+// The page's reader, as the hook sees it: `onRead` stands for the page taking a read on.
+const onRead = vi.fn();
+let reads = 0;
+const reader = {
+  count: () => reads,
+  readTrip: async () => {
+    const number = ++reads;
+    const response = await fetch(`/api/v1/trips/${TRIP}`);
+    const trip = await response.json();
+    onRead(trip);
+    return { trip, number };
+  },
+};
 beforeEach(() => {
-  onStale.mockReset();
+  onRead.mockReset();
+  reads = 0;
   vi.useFakeTimers();
   server = fakeFacts();
   vi.stubGlobal("fetch", server.fetch);
@@ -47,7 +60,7 @@ async function hook(
   props: Props = { place: LISBON, monthKey: "2027-05" },
 ) {
   const view = renderHook(
-    ({ place, monthKey }: Props) => useTripFacts(TRIP, place, initial, monthKey, onStale),
+    ({ place, monthKey }: Props) => useTripFacts(TRIP, place, initial, monthKey, reader),
     { initialProps: props },
   );
   await settle();
@@ -258,7 +271,7 @@ describe("useTripFacts, the trip has moved on", () => {
     server.state.trip = moved;
     act(() => view.result.current.retry("daylight"));
     await settle();
-    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+    expect(onRead).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
     // Nothing is asked for the old month.
     expect(server.streams).toHaveLength(1);
     view.rerender({ place: LISBON, monthKey: "2027-06" });
@@ -271,7 +284,7 @@ describe("useTripFacts, the trip has moved on", () => {
     server.state.trip = { place: PORTO, month_key: "2027-05", facts: [card("money", PORTO)] };
     act(() => view.result.current.retry("daylight"));
     await settle();
-    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ place: PORTO }));
+    expect(onRead).toHaveBeenCalledWith(expect.objectContaining({ place: PORTO }));
     expect(server.streams).toHaveLength(1);
     expect(kinds(view.result.current.widgets)).not.toContain("money");
   });
@@ -281,7 +294,7 @@ describe("useTripFacts, the trip has moved on", () => {
     server.state.trip = moved;
     await hook();
     await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
-    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+    expect(onRead).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
     expect(server.streams).toHaveLength(0);
   });
 
@@ -295,7 +308,7 @@ describe("useTripFacts, the trip has moved on", () => {
     ).catch(() => {});
     await settle();
     expect(view.result.current.widgets).toEqual([]);
-    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+    expect(onRead).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
   });
 
   it("asks again after a stale run when the trip agrees with the page", async () => {
@@ -303,7 +316,6 @@ describe("useTripFacts, the trip has moved on", () => {
     await say(0, startOf(LISBON, "2027-06", "daylight"), fact(card("daylight"))).catch(() => {});
     await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS)));
     expect(view.result.current.widgets).toEqual([]);
-    expect(onStale).not.toHaveBeenCalled();
     expect(server.streams).toHaveLength(2);
   });
 
@@ -409,7 +421,7 @@ describe("useTripFacts, a start it can't use", () => {
     ).catch(() => {});
     await settle();
     expect(view.result.current.widgets).toEqual([]);
-    expect(onStale).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
+    expect(onRead).toHaveBeenCalledWith(expect.objectContaining({ month_key: "2027-06" }));
   });
 
   it("takes no card before a valid start", async () => {
@@ -425,5 +437,59 @@ describe("useTripFacts, a start it can't use", () => {
     await settle();
     expect(view.result.current.widgets).toEqual([]);
     expect(view.result.current.dropped).toBe(true);
+  });
+});
+
+// A run of another page may save cards between this page's read and its own run: the route then
+// sends nothing for them, so the trip is read again once the run has finished without them.
+describe("useTripFacts, a finished run that leaves expected cards out", () => {
+  const EXPECTED = [
+    "map",
+    "place_intro",
+    "climate_chart",
+    "daylight",
+    "time_difference",
+    "public_holidays",
+    "money",
+  ] as const;
+  const all = () => EXPECTED.map((kind) => card(kind));
+
+  it("reads the trip and shows what was saved, announced once", async () => {
+    const view = await hook();
+    server.state.trip = { place: LISBON, facts: all() };
+    await say(0, start(LISBON), done());
+    expect(server.reads).toEqual([`/api/v1/trips/${TRIP}`]);
+    expect(kinds(view.result.current.widgets).sort()).toEqual([...EXPECTED].sort());
+    expect(view.result.current.loading.size).toBe(0);
+    expect(view.result.current.dropped).toBe(false);
+    // The map is a card like the others, but not counted as new.
+    expect(view.result.current.announced).toBe(EXPECTED.length - 1);
+  });
+
+  it("reads once for the run, and starts nothing when there is nothing to find", async () => {
+    await hook([card("money")]);
+    await say(0, start(LISBON), done());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FACTS_WAIT_MS * 3)));
+    expect(server.reads).toHaveLength(1);
+    expect(server.streams).toHaveLength(1);
+  });
+
+  it("does not read for a missing sea card alone", async () => {
+    await hook(all());
+    await say(0, start(LISBON), done());
+    expect(server.reads).toEqual([]);
+  });
+
+  it("does not read when the run answered for every card, one as not for this place", async () => {
+    await hook();
+    const [first, ...rest] = EXPECTED;
+    await say(
+      0,
+      start(LISBON, ...EXPECTED),
+      { type: "absent", place_id: "Q597", kind: first },
+      ...rest.map((kind) => fact(card(kind))),
+      done(),
+    );
+    expect(server.reads).toEqual([]);
   });
 });
