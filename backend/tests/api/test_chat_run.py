@@ -167,7 +167,8 @@ async def test_unsure_message_runs_no_tool(app: FastAPI, db_client: httpx.AsyncC
     script = Scripted(None)
     use(app, script)
     events = parse((await db_client.post("/v1/chat", json=body("Lisbon or Porto?"))).text)
-    assert said(events) == "Which?"
+    # Layover's own question, never the classifier's "Which?" (#453). The script lists no place.
+    assert said(events) == "What would you like Layover to help with?"
     assert script.calls == ["classify"]
 
 
