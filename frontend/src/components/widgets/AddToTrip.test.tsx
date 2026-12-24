@@ -266,9 +266,7 @@ describe("AddToTrip, two sums of money", () => {
       ...sample,
       about,
       conversion:
-        pence === null
-          ? null
-          : { ...conversion, amount: { amount_minor: pence, currency: "GBP" } },
+        pence === null ? null : { ...conversion, amount: { amount_minor: pence, currency: "GBP" } },
     } as ChatWidget;
   }
   async function shown(panel: number | null, side: number) {
