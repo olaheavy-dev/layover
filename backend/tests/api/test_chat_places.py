@@ -1167,6 +1167,55 @@ async def test_a_follow_up_after_another_answer_is_about_the_trips_place(chat: C
     assert chat.asked_about == ["Lisbon"]
 
 
+async def test_a_failed_card_keeps_the_place_for_the_next_question(chat: Chat) -> None:
+    await about_lisbon(chat)
+    porto = listed_place("Q36433")
+    assert porto is not None
+
+    def failed() -> Reply:
+        about = PlaceRef(id=porto.id, country=porto.country)
+        card = Money(kind="money", state="not_known", sources=[], missing="x", about=about)
+        return Reply(text="About Porto.", widgets=[card])
+
+    chat.answer = failed
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    await chat.say("And in August?", "destination_facts")
+
+    assert chat.asked_about == ["Porto", "Porto"]
+
+
+@pytest.mark.parametrize(
+    ("question", "places", "town", "name"),
+    [
+        ("What's Victoria like in May?", ["Victoria"], "Victoria, Canada", "Victoria"),
+        ("What are Portugal and Spain like in May?", ["Portugal", "Spain"], "Lisbon", "Lisbon"),
+    ],
+)
+async def test_the_month_of_a_question_answered_in_words_is_not_dropped(
+    chat: Chat, question: str, places: list[str], town: str, name: str
+) -> None:
+    """The reply to a question holds a card, so the town and the yes that follow still lead
+    back to its month (register, 23 Dec 2026). Working: May after 22 December 2026 is 2027-05."""
+    first = await chat.say(question, "destination_facts", places)
+    assert first.kinds == ["not_known"]
+    assert first.text.count("one place at a time") <= 1
+    assert first.text.count("many places called") <= 1
+    offered = await chat.say(town)
+    assert offered.offer.question == f"Plan this trip around {name}?"
+    agreed = await chat.say("yes")
+
+    assert agreed.place == name
+    assert agreed.trip["month_key"] == "2027-05"
+
+
+async def test_a_name_with_many_places_is_said_once(chat: Chat) -> None:
+    reply = await chat.say("What's Victoria like?", "destination_facts", ["Victoria"])
+    assert reply.text == (
+        "Layover has many places called Victoria. Say the name and the country together, or "
+        "say “carry on without a place”."
+    )
+
+
 # An airport question stays open while a question about the place takes its turn (#430).
 
 

@@ -281,7 +281,7 @@ async def test_no_place_at_all_asks_which_place(run: Run) -> None:
     reply = await run("What's the weather like?", None, current=None)
 
     assert reply.text == WHICH_PLACE_TEXT
-    assert reply.widgets == []
+    assert kinds(reply) == ["not_known"]
 
 
 async def test_another_place_is_answered_and_offered_and_nothing_changes(run: Run) -> None:
@@ -482,6 +482,18 @@ def test_an_entry_or_safety_question_is_caught(question: str) -> None:
 )
 def test_an_ordinary_question_is_not(question: str) -> None:
     assert not asks_advice(question)
+
+
+async def test_two_sums_get_a_card_and_a_sentence_each(run: Run) -> None:
+    """Working: the fixtures give one euro to the pound, so £500 is €500 and £600 is €600.
+    Source: data/scripted_facts.json."""
+    tools = calls({"kind": "money", "amount": "£500"}, {"kind": "money", "amount": "£600"})
+    question = "What is £500 to £600 in Lisbon?"
+    reply = await run(question, answers("money", tools=tools), "Lisbon")
+
+    assert kinds(reply) == ["money", "money"]
+    assert "£500 is about €500." in reply.text
+    assert "£600 is about €600." in reply.text
 
 
 async def test_two_places_of_one_name_ask_which(run: Run) -> None:

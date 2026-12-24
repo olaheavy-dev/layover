@@ -110,6 +110,31 @@ class Reply:
     checked: tuple[str, ...] = ()  # what was looked up to answer, one line each
 
 
+# A question about a place that Layover answers in words still holds a card, so that it reads
+# back as a question: what the traveller says next leads back to it, month and all.
+WHICH_CARD = NotKnown(
+    kind="not_known",
+    state="not_known",
+    sources=[],
+    missing="Which place you mean",
+    reason="Layover needs one place to look it up",
+    instead="Name a town and its country",
+)
+
+
+def which_reply(text: str) -> Reply:
+    return Reply(text, [WHICH_CARD])
+
+
+def _said_twice(reply: Reply, question: Question) -> bool:
+    """Whether the question that asks for a town already says what the reply's words say."""
+    if not question.ask_town or WHICH_CARD not in reply.widgets:
+        return False
+    if reply.text == ASK_ONE_TEXT:
+        return question.text.startswith(MORE_PLACES_TEXT.split("{out}")[0])
+    return question.text.startswith(reply.text.removesuffix("."))
+
+
 @dataclass(frozen=True)
 class PlaceAnswer:
     """A message code can read by itself as being about the place."""
@@ -165,7 +190,7 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
             last = places.answered
             if last is not None and (current is None or current.id != last.id):
                 return last
-            return current if current is not None else Reply(WHICH_PLACE_TEXT)
+            return current if current is not None else which_reply(WHICH_PLACE_TEXT)
         case NoPlace():
             widget = NotKnown(
                 kind="not_known",
@@ -177,8 +202,8 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
             )
             return Reply("", [widget])
         case TooManyPlaces(name=name):
-            return Reply(MANY_NAMED_TEXT.format(name=name))
-    return Reply(ASK_ONE_TEXT)
+            return which_reply(MANY_NAMED_TEXT.format(name=name))
+    return which_reply(ASK_ONE_TEXT)
 
 
 def without_departure(
@@ -423,9 +448,10 @@ def with_brief(
 
 def with_answer(reply: Reply, question: Question, brief: BriefState) -> Reply:
     """A question that is not about planning: answered first, then asked about the place."""
+    said = "" if _said_twice(reply, question) else reply.text
     return replace(
         reply,
-        text=f"{reply.text} {question.text}".strip(),
+        text=f"{said} {question.text}".strip(),
         widgets=[*reply.widgets, *question.widgets],
         brief=_behind_a_question(brief) if brief.brief_state == "waiting" else None,
         ask_town=question.ask_town,

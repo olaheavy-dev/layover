@@ -35,7 +35,7 @@ from app.agents import brief as brief_agent
 from app.agents.brief import BriefExtraction
 from app.agents.classifier import conversation
 from app.agents.models import ANONYMOUS, AgentModels
-from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place
+from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place, which_reply
 from app.agents.research import ResearchReply, advice_reply, asks_advice, compose
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
@@ -254,7 +254,7 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
         return run.unclear if run.unclear.text else replace(run.unclear, text=NO_SUCH_PLACE_TEXT)
     place = run.facts.place
     if place is None:
-        return Reply(WHICH_PLACE_TEXT)
+        return which_reply(WHICH_PLACE_TEXT)
     said = ResearchReply(show=answer.show, about=answer.about or "facts")
     reply = compose(said, run.facts, place)
     return replace(reply, checked=checked_lines(run.facts.asked, place))
