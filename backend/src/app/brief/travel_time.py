@@ -133,7 +133,7 @@ _SUBJECT_OR_VERB = frozenset(
 )
 _PRONOUNS = frozenset({"i", "we", "you", "they", "he", "she", "it"})
 # "It" after one of these is the thing done, not who "may" ("do it May next year").
-_TAKE_IT = frozenset({"do", "book", "repeat", "visit", "make"})
+_TAKE_IT = frozenset({"do", "book", "repeat", "visit", "make", "move", "take", "have", "want"})
 # Words that may stand between "next", "this" or "last" and the month ("last mid May").
 _PART_WORDS = frozenset({"mid", "early", "late"})
 _PART_OF_MONTH = _PART_WORDS | {"-"}
@@ -508,10 +508,12 @@ def _month_asked(
     when = travel_time(text, today)
     if when is None or when.month != month:
         name = next(name for name, number in MONTHS.items() if number == month)
-        phrase = _phrase(tokens, said[0]) if said else f"in {name}"
-        when = travel_time(phrase, today)
+        phrases = [_phrase(tokens, mention) for mention in said] or [f"in {name}"]
+        # A past day does not hide a later one: "this December 1 or December 28".
+        readings = (travel_time(phrase, today) for phrase in phrases)
+        when = next((reading for reading in readings if reading is not None), None)
         # "this December 3", after the 3rd.
-        if when is None and passed_key(phrase, today) is not None:
+        if when is None and any(passed_key(phrase, today) is not None for phrase in phrases):
             raise MonthPassed
     if any(_says(tokens, mention, word) for mention in said for word in ("next", "this", "coming")):
         return when
@@ -733,6 +735,9 @@ def _is_a_verb(tokens: list[str], mention: _Mention) -> bool:
         if not _is_who(tokens, at - 1):
             return False
         follows = at + 3
+        # "Is it May next year that the festival is on?"
+        if _token(tokens, follows) == "that":
+            return False
     elif _year_at(tokens, at + 1) is not None:
         return False
     return (
@@ -889,9 +894,11 @@ def _after_a_subject(tokens: list[str], at: int) -> bool:
 
 def _without_last_years(tokens: list[str], mentions: list[_Mention]) -> list[_Mention]:
     """Without a month of last year that another month is set against: "last year it was May,
-    this year June". A list ("May or June next year") is not set against itself."""
+    this year June". A list ("May or June next year") is not set against itself. Months joined to
+    a dropped one go with it ("last year May to June, this year July")."""
     this_or_next = (["this", "year"], ["next", "year"])
-    kept = []
+    kept: list[_Mention] = []
+    dropped: _Mention | None = None  # the month before, when it was left out
     for index, mention in enumerate(mentions):
         # The words since the month or the punctuation before, and the two after.
         start = mentions[index - 1].end if index else 0
@@ -908,8 +915,16 @@ def _without_last_years(tokens: list[str], mentions: list[_Mention]) -> list[_Me
             and (_says_year(tokens, later, "this") or _says_year(tokens, later, "next"))
             for later in mentions[index + 1 :]
         )
-        if of_its_own or not (of_last_year and set_against):
+        goes_with_it = (
+            dropped is not None
+            and _joined(tokens, dropped, mention)
+            and tokens[dropped.end] in ("to", "and", "or")
+        )
+        if of_its_own or not (goes_with_it or (of_last_year and set_against)):
             kept.append(mention)
+            dropped = None
+        else:
+            dropped = mention
     return kept
 
 

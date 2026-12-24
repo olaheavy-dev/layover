@@ -866,3 +866,69 @@ def test_the_brief_keeps_its_reading(today: date, when: str, expected: TravelTim
     Source: review round 1 of the #442 and #463 change; the readings of `origin/main` at 51e61fc.
     """
     assert travel_time(when, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "question", "month", "expected"),
+    [
+        (TODAY, "Shops open this December 1 or December 28?", 12, days(date(2026, 12, 28))),
+        (
+            date(2027, 1, 5),
+            "Is it open this January 2 or this January 8?",
+            1,
+            days(date(2027, 1, 8)),
+        ),
+        (
+            date(2027, 1, 5),
+            "Is it busy this January 2? What about later in January?",
+            1,
+            middle(2027, 1),
+        ),
+    ],
+)
+def test_a_past_day_does_not_hide_a_later_one(
+    today: date, question: str, month: int, expected: TravelTime
+) -> None:
+    """Working: 1 December 2026 is before 22 December 2026 and the 28th is not; 2 January 2027 is
+    before 5 January 2027, and the 8th and January itself are not.
+
+    Source: re-review of the #442 and #463 change, N1.
+    """
+    assert month_asked(question, month, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        ("Last year May to June, this year July", middle(2027, 7)),
+        ("Last year in May and June it rained. September this year?", middle(2027, 9)),
+        ("Last year May or June, this year July", middle(2027, 7)),
+        # A joined month with its own "this year" stays.
+        ("May last year and June this year", middle(2027, 6)),
+    ],
+)
+def test_months_joined_to_one_of_last_year_go_with_it(when: str, expected: TravelTime) -> None:
+    """Working: today is 5 Jan 2027, so "this year" is 2027.
+
+    Source: re-review of the #442 and #463 change, N2.
+    """
+    assert travel_time(when, date(2027, 1, 5)) == expected
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        "Can we move it may next year we have time",
+        "We can take it May next year we think",
+        "Can we have it may next year we have time",
+        "We want it May next year we think",
+        "Is it May next year that the festival is on?",
+    ],
+)
+def test_it_as_an_object_leaves_may_a_month(when: str) -> None:
+    """Working: today is 22 Dec 2026, so May "next year" is May 2027.
+
+    Source: re-review of the #442 and #463 change, N4; the reading of `origin/main` at 51e61fc.
+    """
+    assert travel_time(when, TODAY) == middle(2027, 5)
+    assert _asked(when, 5) == middle(2027, 5)
