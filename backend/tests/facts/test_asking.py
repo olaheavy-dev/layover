@@ -388,6 +388,10 @@ NEW_YEAR_2028 = TravelTime(2028, 12, date(2028, 12, 28), date(2029, 1, 3), dates
         # Another month is still the next one, and a year in the question still wins.
         (MAY_2028, "Holidays in May or October?", 10, month(2027, 10)),
         (MAY_2028, "Holidays in May 2027?", 5, month(2027, 5)),
+        # "This" and "next" say which one, whatever the trip's year is.
+        (month(2027, 12), "Public holidays this December?", 12, month(2026, 12)),
+        (MAY_2028, "Public holidays next May?", 5, month(2027, 5)),
+        (month(2026, 12), "Public holidays next December?", 12, month(2027, 12)),
         # The trip's own days are kept, and each month the stay runs into has the stay's year.
         (LATE_MAY_2028, "Holidays in May?", 5, LATE_MAY_2028),
         (LATE_MAY_2028, "Holidays in June?", 6, month(2028, 6)),

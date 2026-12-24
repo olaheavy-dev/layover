@@ -366,7 +366,8 @@ def month_asked(
     - The month has its own year: that one; the first not past, if it is named more than once.
     - The text says a year somewhere else: YearNotClear, never a guess.
     - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
-      day), else the next such month. None when it names no month."""
+      day) and no "this" or "next" says which one, else the next such month. None when it names
+      no month."""
     tokens = _tidy(_TOKEN.findall(text.lower()))
     mentions = _months_written(tokens)
     if month is None and mentions:
@@ -391,6 +392,8 @@ def month_asked(
     if when is None or when.month != month:
         name = next(name for name, number in MONTHS.items() if number == month)
         when = travel_time(_phrase(tokens, said[0]) if said else f"in {name}", today)
+    if any(_says(tokens, mention, word) for mention in said for word in ("next", "this", "coming")):
+        return when
     year = years_of_a_stay(trip).get(month)
     return when if when is None or year is None else _in_year(when, year)
 
