@@ -85,8 +85,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
-| 229 | #443 | Daylight: say when the sun does not set that day, or sets after midnight | Build 3 | `review-followup` during step 3; the "next day" half is done in #465, the day with no sunset is left |
-| 230 | #444 | Saved daylight and time difference cards keep old clock rules after a tzdata update | Build 3 | `review-followup` during step 3 |
 | 231 | #451 | Airport question after a place question: four small gaps | Build 3 | `review-followup` during step 3 |
 | 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; decided 24 Dec 2026: Layover's own code writes it |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 3 | `noticed` during step 3 |
@@ -98,6 +96,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 241 | #472 | "We will next year go in October" is read as this year | Build 3 | `noticed` in the review of #442 and #463 |
 | 242 | #473 | An empty month in Slovakia says regional holidays may apply | Build 3 | `noticed` in the update to `holidays` 0.111 |
 | 243 | #474 | Move off meteorjson before 31 May 2027 | Build 7 | `noticed` in the dependency review; its makers maintain it until then |
+| 244 | #478 | Saved daylight cards are not refreshed after an astral or time zone override change | Build 3 | `noticed` while building #444 |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |

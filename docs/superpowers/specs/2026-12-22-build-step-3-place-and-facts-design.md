@@ -108,8 +108,8 @@ These answers change these documents, all updated with this design:
 | `place_intro` | Wikivoyage's opening text, quoted; Wikipedia as a labelled fallback | 1 | After 30 days |
 | `climate_chart` | Open-Meteo Historical: averages for 1991 to 2020, for the travel month and the months either side | 1 | Never |
 | `sea_conditions` | Open-Meteo Marine: the average for the travel month since late 2022, with the period on the card. No card for an inland place | 1 | After 90 days |
-| `daylight` | Calculated with `astral` | 1 | When the dates change |
-| `time_difference` | `timezonefinder` for the zone, Python's `zoneinfo` for the hours | 1 | When the dates change |
+| `daylight` | Calculated with `astral` | 1 | When the dates change, or the release of the clock rules or zone map (#444) |
+| `time_difference` | `timezonefinder` for the zone, Python's `zoneinfo` for the hours | 1 | When the dates change, or the release of the clock rules or zone map (#444) |
 | `public_holidays` | The `holidays` library, as already built | 1 | When the dates change |
 | `money` | Frankfurter v2, ECB rates first | 1 | After 1 day |
 | `advice_card` | GOV.UK Content API; matched on the place's country | 2 | After 1 day |
@@ -120,7 +120,7 @@ Weather and sea results are stored once per place and month and shared by every 
 - Calculated values (daylight, time difference) are Cached, dated by the release of the library or time zone data, as `public_holidays` already is. No new label is needed.
 - A rate not from the Bank says "Worked out by Frankfurter, not an official rate", and is Not known when the currency's own central bank is more than 10% apart. An ECB rate says it is worked out from the European Central Bank's rates ([register](../../decisions/README.md#register), 22 Dec 2026).
 - **Places in the UK:** no travel advice card, no time difference card, and the money card says the place uses pounds.
-- **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times.
+- **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times. On a day with only a sunrise or only a sunset, it shows the one time and says "No sunset after that" or "Already up" for the other (#443). A night or day of a few minutes is still found, so neither is said by mistake.
 
 ### 6c. The research agent
 

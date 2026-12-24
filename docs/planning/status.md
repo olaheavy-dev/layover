@@ -45,7 +45,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 - **Wave 1 is finished (24 Dec 2026).** Wave 2 (#435 to #438) starts when the `review-followup` issues, #453 and #287 are done (owner, 24 Dec 2026).
 - **Wave 1's visual and copy reviews (24 Dec 2026):** the owner reviewed the new wording, and the chosen words are in (#465; eleven rows in the register). They cover the weather and daylight answers, an unclear or past year, a place Layover can't find, a trip whose month has passed, a sunset after midnight, and "Ibiza Town". A trip saved before this keeps "Ibiza". Four screen fixes are in (#466): a long answer opens at its first line, the weather chart has a largest width, the Trip tab opens at the place when it has new facts, and two slips on the cards. The same change keeps your place in the chat and the panel on Back, and keeps a failed or stopped answer's notice in view. The order of places that share a name needs a plan (#467).
 - **Decided before wave 2 (24 Dec 2026):** Layover's own code writes a clarifying question (#453); disputed places follow the GOV.UK page that covers them (#287, register). Hong Kong and Macao use their own GOV.UK pages (#435), as the design's reviewed table sets out.
-- **Open `review-followup` issues: 3** (#443, #444, #451), all being built. #442 and #463 (how a month in a question or the brief is read) are done; the readings left as they are stand in that pull request.
+- **Open `review-followup` issues: 1** (#451), in review. #443 and #444 (daylight: days with one of the two times, and saved cards after a clock rules release) are done. #442 and #463 (how a month in a question or the brief is read) are done; the readings left as they are stand in that pull request.
 - **Real-model run** ([#456](https://github.com/olaheavy-dev/layover/issues/456)): one at the end of each wave, inside $20 a month, from January 2027. Wave 1's is estimated at $6 to $10 (the reviewer's estimate; $284 is only the ceiling).
 
 ## Batch I wave 1 (merged 21 Dec 2026)
@@ -175,9 +175,9 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 ## Next steps
 
 **Start of the next session:**
-1. **Finish the `review-followup` issues:** #443 and #444 (daylight), #451 (the airport question).
+1. **Finish the `review-followup` issues:** #451 (the airport question).
 2. **Build #453, then #287, then wave 2** (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-3. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473 and #474. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+3. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474 and #478. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 

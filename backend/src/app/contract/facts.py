@@ -18,11 +18,17 @@ FactKind = Literal[
     "money",
     "advice_card",
 ]
-# The facts that need the traveller's month (spec 6b.5). Their stored `params` are the month key,
-# so a new month leaves the old answer out.
+# The facts that need the traveller's month (spec 6b.5). Their stored `params` start with the month
+# key, so a new month leaves the old answer out.
 DATED_KINDS: frozenset[FactKind] = frozenset(
     {"climate_chart", "sea_conditions", "daylight", "time_difference", "public_holidays"}
 )
+
+
+def params_month(params: str) -> str:
+    """The month key of a dated fact's stored params. The releases of the data a fact was
+    calculated from may follow it, after a space."""
+    return params.partition(" ")[0]
 
 
 class _Event(BaseModel):
