@@ -55,45 +55,57 @@ async function lisbon(page: Page) {
 
 // The chat's reply, handed to the page in stages: the words, then the first card, then the rest;
 // or, for "the end", everything but the run's last event, then that. The route is the real one. A
-// stage opens with `next(page)`.
+// stage opens with `next(page)`. "cut" loses the run's last event, as a dropped connection does.
 declare global {
   interface Window {
     nextReplyStage?: () => void;
   }
 }
-async function stageReply(page: Page, hold: "cards" | "the end" = "cards") {
-  await page.evaluate((hold) => {
-    const real = window.fetch.bind(window);
-    let opened = 0;
-    let wake: () => void = () => {};
-    window.nextReplyStage = () => {
-      opened += 1;
-      wake();
-    };
-    window.fetch = async (input, init) => {
-      const url = input instanceof Request ? input.url : String(input);
-      const response = await real(input, init);
-      if (!url.endsWith("/chat")) return response;
-      window.fetch = real;
-      const frames = (await response.text()).split("\n\n").filter(Boolean);
-      const card = frames.findIndex((frame) => frame.includes('"ACTIVITY_SNAPSHOT"'));
-      const stages =
-        hold === "cards"
-          ? [frames.slice(0, card), [frames[card]!], frames.slice(card + 1)]
-          : [frames.slice(0, -1), frames.slice(-1)];
-      const encoder = new TextEncoder();
-      const body = new ReadableStream<Uint8Array>({
-        async start(controller) {
-          for (let stage = 0; stage < stages.length; stage += 1) {
-            while (opened < stage) await new Promise<void>((resolve) => (wake = resolve));
-            for (const frame of stages[stage]!) controller.enqueue(encoder.encode(`${frame}\n\n`));
-          }
-          controller.close();
-        },
-      });
-      return new Response(body, { status: response.status, headers: response.headers });
-    };
-  }, hold);
+async function stageReply(page: Page, hold: "cards" | "the end" = "cards", cut = false) {
+  await page.evaluate(
+    ({ hold, cut }) => {
+      const real = window.fetch.bind(window);
+      let opened = 0;
+      let wake: () => void = () => {};
+      window.nextReplyStage = () => {
+        opened += 1;
+        wake();
+      };
+      window.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const response = await real(input, init);
+        if (!url.endsWith("/chat")) return response;
+        window.fetch = real;
+        const frames = (await response.text()).split("\n\n").filter(Boolean);
+        const card = frames.findIndex((frame) => frame.includes('"ACTIVITY_SNAPSHOT"'));
+        const stages =
+          hold === "cards"
+            ? [frames.slice(0, card), [frames[card]!], frames.slice(card + 1)]
+            : [frames.slice(0, -1), frames.slice(-1)];
+        if (cut) stages[stages.length - 1] = stages.at(-1)!.slice(0, -1);
+        const encoder = new TextEncoder();
+        const body = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            // Stop aborts the request, and the stream with it.
+            let stopped = false;
+            init?.signal?.addEventListener("abort", () => {
+              stopped = true;
+              controller.error(new DOMException("Stopped", "AbortError"));
+            });
+            for (let stage = 0; stage < stages.length; stage += 1) {
+              while (opened < stage) await new Promise<void>((resolve) => (wake = resolve));
+              if (stopped) return;
+              for (const frame of stages[stage]!)
+                controller.enqueue(encoder.encode(`${frame}\n\n`));
+            }
+            controller.close();
+          },
+        });
+        return new Response(body, { status: response.status, headers: response.headers });
+      };
+    },
+    { hold, cut },
+  );
 }
 const next = (page: Page) => page.evaluate(() => window.nextReplyStage!());
 
@@ -259,6 +271,208 @@ for (const width of TAB_WIDTHS) {
     await startsInView(page);
   });
 }
+
+// Leaves the trip for the welcome page by its own link, then presses Back.
+async function leaveAndReturn(page: Page) {
+  await page.getByRole("link", { name: "Layover, home" }).locator("visible=true").first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Where to next?" })).toBeVisible();
+  await page.goBack();
+  await page.waitForURL(/\/trip\//);
+}
+// Two frames: a scroll the page makes on showing has happened by then.
+const settle = (page: Page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+async function switchAndBack(page: Page) {
+  await open(page, "Trip");
+  await open(page, "Chat");
+  await settle(page);
+}
+
+const PHONE = { width: 390, height: SHORT };
+
+test.describe("a reply the traveller has read is left alone", () => {
+  test.beforeEach(async ({ page }, info) => {
+    onlyOnce(info, 390);
+    await page.setViewportSize(PHONE);
+    await lisbon(page);
+  });
+
+  test("scrolled up while it arrived, then read to the end", async ({ page }) => {
+    await stageReply(page);
+    await say(page, LISBON_IN_SEPTEMBER);
+    await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+    await chat(page).hover();
+    await page.mouse.wheel(0, -4000);
+    await expect.poll(() => scrollTop(page)).toBe(0);
+    await next(page);
+    await next(page);
+    await expect(log(page).getByRole("button", { name: "Add to trip" })).toBeAttached();
+    await page.mouse.wheel(0, 4000);
+    await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+    await settle(page);
+    await switchAndBack(page);
+    expect(await fromEnd(page)).toBeLessThanOrEqual(1);
+  });
+
+  test("it fitted when it arrived, and the window shrank later", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 1300 });
+    await say(page, LISBON_IN_SEPTEMBER);
+    await finished(page);
+    await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 390, height: 600 });
+    const before = await scrollTop(page);
+    await settle(page);
+    await switchAndBack(page);
+    // Followed to the end or left where it was, never taken back to the reply's first line.
+    expect([before, (await scrollTop(page)) + (await fromEnd(page))]).toContain(
+      await scrollTop(page),
+    );
+    expect(
+      await below(page, newest(page).getByText(/Lisbon in September, typically/)),
+    ).toBeLessThan(-24);
+  });
+
+  test("leaving a held reply and pressing Back keeps the place", async ({ page }) => {
+    await say(page, LISBON_IN_SEPTEMBER);
+    await finished(page);
+    await startsInView(page);
+    const held = await scrollTop(page);
+    expect(held).toBeGreaterThan(0);
+    await leaveAndReturn(page);
+    await finished(page);
+    await settle(page);
+    expect(await scrollTop(page)).toBe(held);
+  });
+
+  test("leaving the trip panel and pressing Back keeps its place", async ({ page }) => {
+    await page.getByRole("button", { name: "View trip" }).click();
+    await atThePlace(page);
+    await panel(page).evaluate((el) => (el.scrollTop += 500));
+    const left = await panel(page).evaluate((el) => el.scrollTop);
+    await settle(page);
+    await leaveAndReturn(page);
+    await open(page, "Trip");
+    await expect(placeHeading(page)).toBeAttached();
+    await settle(page);
+    expect(await panel(page).evaluate((el) => el.scrollTop)).toBe(left);
+  });
+});
+
+// A reply that stopped or failed says so where it can be seen, and says it once.
+for (const scrolled of [false, true]) {
+  const how = scrolled ? ", scrolled away" : "";
+  for (const outcome of ["stopped", "failed"] as const) {
+    test(`a ${outcome} reply says so in view${how}`, async ({ page }, info) => {
+      onlyOnce(info, 390);
+      await page.setViewportSize(PHONE);
+      await lisbon(page);
+      await stageReply(page, "cards", outcome === "failed");
+      await say(page, LISBON_IN_SEPTEMBER);
+      await next(page);
+      await expect(replyCard(page).last()).toBeVisible();
+      await startsInView(page);
+      if (scrolled) {
+        await chat(page).hover();
+        await page.mouse.wheel(0, -4000);
+        await expect.poll(() => scrollTop(page)).toBe(0);
+      }
+      if (outcome === "stopped") {
+        await page.getByRole("button", { name: "Stop the answer" }).click();
+      } else await next(page);
+      const words =
+        outcome === "stopped"
+          ? "You stopped this answer."
+          : "Layover could not finish this answer.";
+      await noticeInView(page, words);
+      if (!scrolled) await startsInView(page);
+    });
+  }
+}
+
+async function noticeInView(page: Page, words: string) {
+  const notice = page.getByText(words);
+  await expect(notice).toHaveCount(1);
+  const button = page.getByRole("button", { name: /^(Ask again|Try again)$/ });
+  for (const element of [notice, button]) await expect(element).toBeInViewport({ ratio: 1 });
+  // Inside the chat's own view, not only the window.
+  await expect
+    .poll(async () => (await below(page, button)) + (await button.boundingBox())!.height)
+    .toBeLessThanOrEqual((await chat(page).boundingBox())!.height);
+}
+
+test("a control focused under a failure notice comes out above it", async ({ page }, info) => {
+  onlyOnce(info, 390);
+  await page.setViewportSize(PHONE);
+  await lisbon(page);
+  await stageReply(page, "cards", true);
+  await say(page, LISBON_IN_SEPTEMBER);
+  await next(page);
+  await expect(replyCard(page).last()).toBeVisible();
+  await next(page);
+  const notice = page.locator("[data-failure]");
+  await expect(notice).toBeVisible();
+  const control = log(page).locator("summary").last();
+  // Scrolled so that the control is at the chat's foot, behind the notice.
+  const hidden = (await below(page, control)) - (await chat(page).boundingBox())!.height + 50;
+  await chat(page).evaluate((box, by) => (box.scrollTop += by), hidden);
+  await control.focus();
+  await expect
+    .poll(async () => {
+      const box = (await control.boundingBox())!;
+      return box.y + box.height - (await notice.boundingBox())!.y;
+    })
+    .toBeLessThanOrEqual(0);
+});
+
+test("on the welcome page, a failed first reply says so in view", async ({ page }, info) => {
+  onlyOnce(info, 390);
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  await stageReply(page, "the end", true);
+  await page.getByLabel("Message to Layover").fill(ABOUT_LISBON);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(log(page).getByRole("button", { name: "Yes, use Lisbon" })).toBeAttached();
+  await next(page);
+  const region = page.getByRole("region", { name: "Chat messages and examples" });
+  const words = page.getByText("Layover could not finish this answer.");
+  await expect(words).toHaveCount(1);
+  const button = page.getByRole("button", { name: "Try again" });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const box = (await button.boundingBox())!;
+      const around = (await region.boundingBox())!;
+      return box.y + box.height - (around.y + around.height);
+    })
+    .toBeLessThanOrEqual(0);
+});
+
+test("in the comparison strip, a source name on its own row sits close under its status", async ({
+  page,
+}, info) => {
+  onlyOnce(info, 390);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/how-it-works");
+  const label = page
+    .getByRole("region", { name: "A sample comparison of places" })
+    .locator("[data-source-label]")
+    .first();
+  await expect(label).toBeVisible();
+  const gap = await label.evaluate((root) => {
+    const lines = (element: Element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      range.selectNodeContents(walker.nextNode()!);
+      return range.getClientRects()[0]!;
+    };
+    return lines(root.children[1]!).top - lines(root.children[0]!).bottom;
+  });
+  expect(gap).toBeGreaterThan(0);
+  // It was 4 px of padding under the status, no more.
+  expect(gap).toBeLessThanOrEqual(5);
+});
 
 // Month names are 10 units of a drawing 300 wide, so their size in px follows the chart's width.
 const monthPx = (chart: Locator) =>
