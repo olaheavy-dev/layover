@@ -155,7 +155,12 @@ def openai_sse(text: str, usage: dict[str, Any], *, pieces: list[str] | None = N
     event that carries the usage (developers.openai.com/api/reference/resources/responses/
     streaming-events)."""
     item = {"type": "message", "id": "msg_fake", "status": "in_progress", "role": "assistant"}
-    created = {**openai_response("", usage), "status": "in_progress", "output": [], "usage": None}
+    created: dict[str, object] = {
+        **openai_response("", usage),
+        "status": "in_progress",
+        "output": [],
+        "usage": None,
+    }
     events: list[tuple[str, dict[str, Any]]] = [
         ("response.created", {"type": "response.created", "response": created}),
         (
