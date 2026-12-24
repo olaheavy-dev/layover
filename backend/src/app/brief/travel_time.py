@@ -342,6 +342,10 @@ class YearNotClear(Exception):
     """The text says a year, but not beside the month asked about, or only a past one."""
 
 
+class MonthPassed(YearNotClear):
+    """Every time the month asked about is named, it has its own year and has passed."""
+
+
 def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
     """The year of each month the stay is in: {12: 2028, 1: 2029} over a new year."""
     if stay is None:
@@ -364,6 +368,7 @@ def month_asked(
     it is written beside the month (the owner's rule, register, 24 Dec 2026).
 
     - The month has its own year: that one; the first not past, if it is named more than once.
+    - Each time it is named it has its own year, and that month is over: MonthPassed.
     - The text says a year somewhere else: YearNotClear, never a guess.
     - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
       day) and no "this" or "next" says which one, else the next such month. None when it names
@@ -373,6 +378,7 @@ def month_asked(
     if month is None and mentions:
         month = mentions[0].month
     said = [mention for mention in mentions if mention.month == month]
+    passed = 0
     for mention in said:
         year = _year_of_its_own(tokens, mentions, mention, today)
         if year is None:
@@ -384,6 +390,9 @@ def month_asked(
         when = travel_time(f"{_phrase(tokens, mention)} {year}", today)
         if when is not None:
             return when
+        passed += (year, mention.month) < (today.year, today.month)
+    if said and passed == len(said):
+        raise MonthPassed
     if _says_a_year(tokens):
         raise YearNotClear
     if month is None:

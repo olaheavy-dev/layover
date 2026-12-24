@@ -20,6 +20,7 @@ import httpx
 
 from app.brief.budget import Pounds, parse_budget
 from app.brief.travel_time import (
+    MonthPassed,
     TravelTime,
     YearNotClear,
     month_asked,
@@ -85,6 +86,7 @@ class PlaceBinding:
     needs_month: bool = False
     needs_year: bool = False  # the question says a year, but not beside the month it asks about
     needs_town: bool = False
+    month_passed: bool = False  # the question gives a month and year that are over
 
 
 _BOUND: ContextVar[PlaceBinding | None] = ContextVar("layover_place", default=None)
@@ -199,9 +201,12 @@ async def place_fact(
     if kind in DATED_KINDS:
         try:
             when = _when(binding, month)
-        except YearNotClear:
+        except YearNotClear as unclear:
             if kind != "time_difference" or month is not None:
-                binding.needs_year = True
+                if isinstance(unclear, MonthPassed):
+                    binding.month_passed = True
+                else:
+                    binding.needs_year = True
                 return {"status": "needs_month"}
             when = binding.when  # the year is about something else: "We went in May 2019"
     todays = kind == "time_difference" and when is None

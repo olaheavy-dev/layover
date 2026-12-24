@@ -286,6 +286,47 @@ async def test_a_year_that_is_not_beside_the_month_is_asked_for(run: Run) -> Non
     assert card.missing == "The year you mean"
 
 
+AHEAD = (
+    "Layover can only look up months to come. "
+    "Say the month and year together, for example May 2028."
+)
+
+
+async def test_a_past_month_and_year_is_told_that_layover_looks_ahead(run: Run) -> None:
+    """Today is 22 December 2026, so May 2019 has passed."""
+    script = answers("climate_chart", tools=calls({"kind": "climate_chart", "month": 5}))
+    reply = await run(
+        "What was the weather in Porto in May 2019?", script, "Porto", current=PORTO, when=None
+    )
+
+    assert reply.text == AHEAD
+    [card] = reply.widgets
+    assert isinstance(card, NotKnown)
+    assert (card.missing, card.instead) == ("A month to come", "Say the month and year")
+
+
+async def test_a_past_month_is_said_beside_the_month_that_can_be_answered(run: Run) -> None:
+    tools = calls({"kind": "climate_chart", "month": 5}, {"kind": "climate_chart", "month": 10})
+    script = answers("climate_chart", tools=tools)
+    question = "Porto's weather in May 2019 and October 2027?"
+    reply = await run(question, script, "Porto", current=PORTO, when=None)
+
+    assert kinds(reply) == ["climate_chart"]
+    assert reply.text.startswith("In October, Porto typically has ")
+    assert reply.text.endswith(f"(averages for 1991 to 2020). {AHEAD}")
+
+
+async def test_a_past_month_beside_one_with_no_year_is_told_that_layover_looks_ahead(
+    run: Run,
+) -> None:
+    """One thing is asked at a time, and this one explains why and asks for month and year."""
+    tools = calls({"kind": "climate_chart", "month": 5}, {"kind": "climate_chart", "month": 10})
+    script = answers("climate_chart", tools=tools)
+    reply = await run("Porto in May 2019, or October?", script, "Porto", current=PORTO, when=None)
+
+    assert reply.text == AHEAD
+
+
 async def test_weather_and_time_with_no_month_gives_the_time_and_asks_for_the_month(
     run: Run,
 ) -> None:
