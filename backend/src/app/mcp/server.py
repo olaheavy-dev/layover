@@ -49,9 +49,10 @@ PLACE_FACT_DESCRIPTION = (
     "Get one fact about the place this question is about; Layover has already chosen the place. "
     "kind: map, place_intro (what the place is), climate_chart (typical weather), "
     "sea_conditions (sea temperature), daylight (sunrise and sunset), time_difference, "
-    "public_holidays or money (currency and exchange rate). month: 1 to 12, only when the "
-    "traveller asks about a month. amount: only for money, an amount in pounds the traveller "
-    'wrote, such as "£500", for Layover to convert.'
+    "public_holidays or money (currency and exchange rate). month: 1 to 12, only for a month "
+    "the question names; call once for each month. With no month, the trip's month is used, and "
+    "time_difference uses today's date. amount: only for money, a sum in pounds exactly as the "
+    'question writes it, such as "£500". Never add, multiply or convert it.'
 )
 TOOLS = ("find_departure", "web_search", "place_fact")
 RETRY_AFTER = {"Retry-After": "300"}

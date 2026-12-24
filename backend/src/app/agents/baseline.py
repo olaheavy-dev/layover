@@ -17,8 +17,8 @@ It gives the same events as the team's graph (`app.llm.maf.graph.GraphEvent`), s
 the same trip and sends the same `ChatEvent`s. The agent's answer only names an outcome; the
 replies are the same fixed wording and widgets the team uses, built by the same code from what the
 tools returned (the brief step, the search result). The exceptions are `clarify`, which shows the
-model's own question, as the team's classifier does, and `facts`, whose sentences pass the same
-figure check as the research agent's. The baseline offers no place for the trip.
+model's own question, as the team's classifier does. A `facts` reply is written by the same code
+as the research agent's. The baseline offers no place for the trip.
 """
 
 from __future__ import annotations
@@ -90,16 +90,14 @@ ROUTE_OF: dict[Outcome, Route] = {
 
 class BaselineAnswer(BaseModel):
     """What the agent decided. Only the outcome, the intent for `not_yet`, the question for
-    `clarify` and the answer for `facts` are read: every other word comes from Layover's fixed
-    wording."""
+    `clarify` and, for `facts`, which facts answer are read: every other word is Layover's own."""
 
     model_config = ConfigDict(extra="forbid")
 
     outcome: Outcome
     intent: Intent | None
     question: str | None
-    sentences: str | None  # "facts" only, checked against the cards before it is shown
-    show: list[FactKind]
+    show: list[FactKind]  # "facts" only
     about: Literal["facts", "entry_or_safety", "other"] | None
 
 
@@ -152,11 +150,14 @@ class _Run:
         self._routed = False
         # What `place_fact` answers about. Bound before the MCP client connects and filled in by
         # `ask_about`; with no name given it stays the trip's place.
+        current = turn.places.current
+        start = turn.places.answered or current
+        held = current is not None and start is not None and current.id == start.id
         self.facts = PlaceBinding(
-            place=turn.places.current,
+            place=start,
             when=travel_time(turn.brief.when, turn.today),
             today=turn.today,
-            saved=turn.saved,
+            saved=turn.saved if held else (),
             question=turn.text,
         )
         self.unclear: Reply | None = None  # why `ask_about` could choose no place
@@ -169,6 +170,11 @@ class _Run:
             await self.turn.routed(route)
 
     def choose(self, name: str, country: str | None) -> PlaceChosen:
+        # A new place starts again: the reply never mixes two places' facts.
+        self.facts.cards.clear()
+        self.facts.asked.clear()
+        self.facts.missing.clear()
+        self.facts.needs_month = self.facts.needs_town = False
         target = asked_place([PlaceAsk(name=name, country=country)], self.turn.places)
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
@@ -249,9 +255,7 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     place = run.facts.place
     if place is None:
         return Reply(WHICH_PLACE_TEXT)
-    said = ResearchReply(
-        sentences=answer.sentences or "", show=answer.show, about=answer.about or "facts"
-    )
+    said = ResearchReply(show=answer.show, about=answer.about or "facts")
     reply = compose(said, run.facts, place)
     return replace(reply, checked=checked_lines(run.facts.asked, place))
 
@@ -340,7 +344,7 @@ class Baseline:
                             _message(run.turn), options={"response_format": BaselineAnswer}
                         )
             value = response.value
-        except SchemaMismatch:
+        except* SchemaMismatch:  # the MCP client's task group wraps what is raised inside it
             raise BaselineError("SchemaMismatch") from None
         if not isinstance(value, BaselineAnswer):
             raise BaselineError("no structured answer")

@@ -281,7 +281,9 @@ test.describe("a trip's place", () => {
 
     // A side question for another month, so its card is not one the panel already holds.
     await say(page, LISBON_IN_SEPTEMBER);
-    await expect(log(page).getByText("Highs are about 20°C in September.")).toBeVisible();
+    await expect(log(page).getByText(
+      "Lisbon in September, typically: highs of 20°C, lows of 10°C and 5 rainy days (averages for 1991 to 2020).",
+    )).toBeVisible();
     await log(page).getByRole("button", { name: "Add to trip" }).click();
     await expect(log(page).getByText("Already in your trip")).toBeVisible();
     await open(page, "Trip");

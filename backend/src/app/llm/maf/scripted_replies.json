@@ -257,7 +257,6 @@
   },
   "research": {
     "What's Barcelona like?": {
-      "sentences": "Here is an introduction to Barcelona.",
       "show": [
         "place_intro"
       ],
@@ -272,7 +271,6 @@
       ]
     },
     "What's Lisbon like in May?": {
-      "sentences": "Highs are about 20°C in May.",
       "show": [
         "climate_chart"
       ],
@@ -287,7 +285,6 @@
       ]
     },
     "What's Lisbon like in September?": {
-      "sentences": "Highs are about 20°C in September.",
       "show": [
         "climate_chart"
       ],

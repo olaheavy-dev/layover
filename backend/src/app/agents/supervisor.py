@@ -119,7 +119,7 @@ ResearchFn = Callable[
         Sequence[StoredFact],
         Sequence[TurnSummary],
         date,
-        Callable[[FactKind], None],
+        Callable[[FactKind, bool], None],
     ],
     Awaitable[Reply],
 ]
@@ -156,7 +156,7 @@ class Team:
             saved: Sequence[StoredFact],
             history: Sequence[TurnSummary],
             today: date,
-            on_tool: Callable[[FactKind], None],
+            on_tool: Callable[[FactKind, bool], None],
         ) -> Reply:
             return await research(
                 question,
@@ -258,10 +258,25 @@ CHECKED: dict[FactKind, str] = {
     "public_holidays": "Checked public holidays in {name}",
     "money": "Checked money in {name}",
 }
+COULD_NOT_GET: dict[FactKind, str] = {
+    "map": "Couldn't get the map of {name}",
+    "place_intro": "Couldn't get an introduction to {name}",
+    "climate_chart": "Couldn't get typical weather for {name}",
+    "sea_conditions": "Couldn't get the sea temperature for {name}",
+    "daylight": "Couldn't get daylight times for {name}",
+    "time_difference": "Couldn't get the time difference for {name}",
+    "public_holidays": "Couldn't get public holidays for {name}",
+    "money": "Couldn't get an exchange rate for {name}",
+}
 
 
-def checked_lines(asked: Sequence[FactKind], place: TripPlace) -> tuple[str, ...]:
-    return tuple(CHECKED[kind].format(name=place.name) for kind in asked)
+def checked_lines(asked: Sequence[tuple[FactKind, bool]], place: TripPlace) -> tuple[str, ...]:
+    """One line for each fact looked up: "Checked ..." only when it was found."""
+    lines = (
+        (CHECKED[kind] if got else COULD_NOT_GET[kind]).format(name=place.name)
+        for kind, got in asked
+    )
+    return tuple(dict.fromkeys(lines))
 
 
 def not_known(intent: Intent) -> Reply:
@@ -407,7 +422,7 @@ class Supervisor:
             return Reply(CANT_HELP_TEXT)
         current = turn.places.current
         saved = turn.saved if current is not None and current.id == place.id else ()
-        asked: list[FactKind] = []
+        asked: list[tuple[FactKind, bool]] = []
         reply = await self._team.research(
             question,
             place,
@@ -415,7 +430,7 @@ class Supervisor:
             saved,
             turn.history,
             turn.today,
-            asked.append,
+            lambda kind, got: asked.append((kind, got)),
         )
         return replace(reply, checked=checked_lines(asked, place))
 

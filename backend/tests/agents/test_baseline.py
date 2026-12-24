@@ -23,12 +23,12 @@ from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.baseline import Baseline, BaselineAnswer, Outcome, _Run
+from app.agents.baseline import Baseline, BaselineAnswer, BaselineError, Outcome, _Run
 from app.agents.brief import BriefExtraction
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.place_steps import Reply as SupervisorReply
-from app.agents.research import ADVICE_TEXT, FIXED_TEXT
+from app.agents.research import ADVICE_TEXT
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -79,14 +79,12 @@ def answer_of(
     outcome: Outcome,
     *,
     question: str | None = None,
-    sentences: str | None = None,
     show: tuple[FactKind, ...] = (),
 ) -> BaselineAnswer:
     return BaselineAnswer(
         outcome=outcome,
         intent=None,
         question=question,
-        sentences=sentences,
         show=list(show),
         about="facts" if outcome == "facts" else None,
     )
@@ -440,13 +438,19 @@ async def answered(
     return reply
 
 
+MARKER = "zqxjkv"
+
+
+def facts_of(*show: FactKind) -> Reply:
+    return Reply(answer_of("facts", show=show).model_dump_json())
+
+
 async def test_baseline_answers_a_question_about_a_place_with_the_same_tool(
     models: AgentModels, facts_server: MCPServer
 ) -> None:
-    """Code chooses the place from the name, the same tool gets the card and the same check reads
-    the words. Working: the fixtures' May high is 20.
+    """Code chooses the place from the name, the same tool gets the card and the same code writes
+    the words. Working: the fixtures' May has a high of 20, a low of 10 and 5 rainy days.
     Source: data/scripted_facts.json."""
-    said = "Highs are about 20°C in May."
     reply = await answered(
         models,
         facts_server,
@@ -454,44 +458,78 @@ async def test_baseline_answers_a_question_about_a_place_with_the_same_tool(
         [
             tool_call("ask_about", place="Porto", country=None),
             tool_call("place_fact", kind="climate_chart"),
-            Reply(answer_of("facts", sentences=said, show=("climate_chart",)).model_dump_json()),
+            facts_of("climate_chart"),
         ],
     )
-    assert reply.text == said
+    assert reply.text == (
+        "Porto in May, typically: highs of 20°C, lows of 10°C and 5 rainy days "
+        "(averages for 1991 to 2020)."
+    )
     [card] = reply.widgets
     assert isinstance(card, ClimateChart)
-    assert card.place == "Porto"
     assert reply.checked == ("Checked typical weather for Porto",)
 
 
-async def test_baseline_drops_words_the_cards_do_not_give(
+def everything(reply: SupervisorReply) -> str:
+    cards = (widget.model_dump_json() for widget in reply.widgets)
+    return " ".join([reply.text, *reply.checked, *cards])
+
+
+async def test_nothing_the_model_writes_reaches_the_traveller_from_the_baseline(
     models: AgentModels, facts_server: MCPServer
 ) -> None:
-    """Working: the fixtures' May high is 20; 35 is on no card.
-    Source: data/scripted_facts.json."""
-    wrong = answer_of("facts", sentences="Expect 35°C in May.", show=("climate_chart",))
+    """Every free text the baseline's model controls holds the marker: the tools' arguments and
+    the answer's `question`, which only `clarify` may show."""
+    said = answer_of("facts", question=f"Is it {MARKER}?", show=("money",))
+    reply = await answered(
+        models,
+        facts_server,
+        "How much is £500 in Porto?",
+        [
+            tool_call("ask_about", place="Porto", country=MARKER),
+            tool_call("ask_about", place="Porto", country=None),
+            tool_call("place_fact", kind="money", amount=f"£500 {MARKER}"),
+            Reply(said.model_dump_json()),
+        ],
+    )
+    assert MARKER not in everything(reply)
+    assert [widget.kind for widget in reply.widgets] == ["money"]
+
+
+@pytest.mark.parametrize("field_name", ["sentences", "answer"])
+async def test_the_baselines_answer_takes_no_words_of_its_own(
+    models: AgentModels, facts_server: MCPServer, field_name: str
+) -> None:
+    answer = {**answer_of("facts").model_dump(mode="json"), field_name: f"Fine {MARKER}."}
+
+    with pytest.raises(BaselineError) as error:
+        await answered(models, facts_server, "What's it like?", [Reply(json.dumps(answer))])
+    assert MARKER not in str(error.value)
+
+
+async def test_baseline_never_mixes_two_places(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
     reply = await answered(
         models,
         facts_server,
         "What's Porto like in May?",
         [
+            tool_call("ask_about", place="Lisbon", country=None),
+            tool_call("place_fact", kind="money"),
             tool_call("ask_about", place="Porto", country=None),
             tool_call("place_fact", kind="climate_chart"),
-            Reply(wrong.model_dump_json()),
+            facts_of("climate_chart", "money"),
         ],
     )
-    assert reply.text == FIXED_TEXT
+    assert [widget.kind for widget in reply.widgets] == ["climate_chart"]
+    assert reply.checked == ("Checked typical weather for Porto",)
 
 
 async def test_baseline_gives_the_fixed_answer_to_an_entry_question(
     models: AgentModels, facts_server: MCPServer
 ) -> None:
-    reply = await answered(
-        models,
-        facts_server,
-        "Do I need a visa for Porto?",
-        [Reply(answer_of("facts", sentences="No, you do not.").model_dump_json())],
-    )
+    reply = await answered(models, facts_server, "Do I need a visa for Porto?", [facts_of()])
     assert reply.text == ADVICE_TEXT
 
 

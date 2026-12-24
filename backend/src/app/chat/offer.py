@@ -21,14 +21,14 @@ from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
 from app.contract.chat import TripUpdateValue
 from app.contract.facts import FactKind
 from app.contract.intent import Intent
-from app.contract.place import TRIP_PLACE_KINDS, TripPlace
+from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import NOT_YET, ChoiceOption, Choices
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.place_offer import PlaceOffer
 from app.tools.airports import Choose, Found, find_departure
 from app.tools.folding import fold
-from app.tools.place_match import PlaceAsk, countries_of, list_label
+from app.tools.place_match import PlaceAsk, countries_of, list_label, listed_place
 from app.trips.store import StoredMessage, StoredTrip
 from app.trips.stored_widgets import read_stored_widget
 
@@ -191,6 +191,14 @@ def pending_places(messages: Sequence[StoredMessage]) -> Choices | None:
     return None
 
 
+def answered_place(messages: Sequence[StoredMessage]) -> TripPlace | None:
+    """The place whose facts Layover's latest reply showed, by the ID on its cards."""
+    for widget in _latest_reply(messages):
+        if isinstance(widget, PlaceWidget) and widget.about is not None:
+            return listed_place(widget.about.id)
+    return None
+
+
 def offered_places(messages: Sequence[StoredMessage]) -> tuple[TripPlace, ...]:
     """Every place Layover has offered in this trip, for "use <place>" later."""
     found: dict[str, TripPlace] = {}
@@ -215,6 +223,7 @@ class PlaceState:
     choices: Choices | None = None  # an open "which place?"
     asked_town: bool = False  # Layover's last reply asked for a town
     offered: tuple[TripPlace, ...] = ()
+    answered: TripPlace | None = None  # the place Layover's latest reply gave facts about
     # The traveller's message that the open offer, "which place?" or "which town?" answered,
     # and the same message when it was about planning (only then is a departure read from it).
     asked_about: str | None = None
@@ -242,6 +251,7 @@ class PlaceState:
             choices=choices,
             asked_town=asked_town,
             offered=offered_places(messages),
+            answered=answered_place(messages),
             asked_about=asked_about,
             asked_within=within,
             planned_in=asked_about if planning else None,

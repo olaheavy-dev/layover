@@ -282,9 +282,10 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
     return matches
 
 
-def is_listed(name: str) -> bool:
-    """Whether the words are a listed place's name or alias."""
-    return fold(name) in _index(places())
+def listed_place(place_id: str) -> TripPlace | None:
+    """The listed place with this ID."""
+    found = next((place for place in places() if place.id == place_id), None)
+    return None if found is None else about_place(found)
 
 
 def countries_of(ask: PlaceAsk) -> frozenset[str]:

@@ -21,6 +21,7 @@ from app.contract.widgets import Widget
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.money import Conversion, Money
 from app.contract.widgets.public_holidays import PublicHolidays
+from app.contract.widgets.time_difference import TimeDifference
 from app.facts import FactContext, FactSource, month_params, no_params
 from app.facts.asking import FactAccess, PlaceBinding, bind_place
 from app.mcp.server import build_server
@@ -54,6 +55,16 @@ class Fakes:
                 highlight_month=ctx.when.month if ctx.when else None,
                 sources=[LABEL],
             )
+        if kind == "time_difference":
+            assert ctx.when is not None
+            return TimeDifference(
+                kind=kind,
+                state="filled",
+                place=place,
+                on_date=ctx.when.day,
+                dates_set=ctx.when.dates_set,
+                sources=[LABEL],
+            )
         if kind == "public_holidays":
             return PublicHolidays(kind=kind, state="filled", place=place, sources=[LABEL])
         return Money(
@@ -74,6 +85,8 @@ class Fakes:
     def source(self, kind: FactKind, *, dated: bool = False) -> FactSource:
         async def fetch(ctx: FactContext) -> Widget:
             self.asked.append((kind, ctx.when))
+            if kind == "sea_conditions":
+                return None  # inland
             return self.card(kind, ctx)
 
         return FactSource(
@@ -90,6 +103,8 @@ class Fakes:
         return (
             self.source("climate_chart", dated=True),
             self.source("public_holidays", dated=True),
+            self.source("time_difference", dated=True),
+            self.source("sea_conditions", dated=True),
             self.source("money"),
         )
 
@@ -157,11 +172,11 @@ async def test_a_card_is_fetched_for_the_bound_place(
     assert answer["card"]["highlight_month"] == 5
     assert "sources" not in answer["card"]
     assert fakes.asked == [("climate_chart", MAY)]
-    card = bound.cards["climate_chart"]
+    card = bound.cards[("climate_chart", "2027-05")]
     assert isinstance(card, ClimateChart)
     assert card.about is not None
     assert card.about.id == "Q597"
-    assert bound.asked == ["climate_chart"]
+    assert bound.asked == [("climate_chart", True)]
 
 
 async def test_at_most_four_calls_reach_the_sources(
@@ -188,8 +203,8 @@ async def test_a_saved_fact_is_reused_and_reads_back_as_cached(
     await ask(server(fakes, client), bound, {"kind": "climate_chart"})
 
     assert fakes.asked == []
-    assert bound.cards["climate_chart"].sources[0].status == "cached"
-    assert bound.asked == ["climate_chart"]
+    assert bound.cards[("climate_chart", "2027-05")].sources[0].status == "cached"
+    assert bound.asked == [("climate_chart", True)]
 
 
 async def test_another_month_is_not_answered_from_the_saved_month(
@@ -201,7 +216,7 @@ async def test_another_month_is_not_answered_from_the_saved_month(
         ClimateChart(kind="climate_chart", state="filled", place="Lisbon", sources=[LABEL]),
         datetime.now(UTC),
     )
-    bound = binding(saved=(saved,))
+    bound = binding(saved=(saved,), question="And in September?")
     await ask(server(fakes, client), bound, {"kind": "climate_chart", "month": 9})
 
     # September after 22 December 2026 is September 2027.
@@ -247,3 +262,57 @@ async def test_travel_advice_is_never_fetched(fakes: Fakes, client: httpx.AsyncC
 
     assert answer == {"status": "not_available"}
     assert fakes.asked == []
+
+
+@pytest.mark.parametrize(("asked", "got"), [(5, 5), (10, 10), (2, 5)])
+async def test_only_a_month_the_question_names_is_taken_from_the_model(
+    fakes: Fakes, client: httpx.AsyncClient, asked: int, got: int
+) -> None:
+    bound = binding(when=None, question="May or October?")
+    await ask(server(fakes, client), bound, {"kind": "climate_chart", "month": asked})
+
+    # After 22 December 2026 both months are in 2027; February is not named, so May, the first.
+    assert fakes.asked == [("climate_chart", month(2027, got))]
+
+
+async def test_two_months_keep_a_card_each(fakes: Fakes, client: httpx.AsyncClient) -> None:
+    bound = binding(when=None, question="May or October?")
+    await ask(
+        server(fakes, client),
+        bound,
+        {"kind": "climate_chart", "month": 5},
+        {"kind": "climate_chart", "month": 10},
+    )
+
+    assert list(bound.cards) == [("climate_chart", "2027-05"), ("climate_chart", "2027-10")]
+
+
+async def test_the_time_difference_with_no_month_is_todays(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(when=None)
+    await ask(server(fakes, client), bound, {"kind": "time_difference"})
+
+    assert fakes.asked == [("time_difference", TravelTime(2026, 12, TODAY, None, dates_set=True))]
+    assert not bound.needs_month
+
+
+async def test_a_dated_card_answers_the_month_that_was_needed(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(when=None, question="And in May?")
+    bound.needs_month = bound.needs_town = True
+    await ask(server(fakes, client), bound, {"kind": "climate_chart", "month": 5})
+
+    assert (bound.needs_month, bound.needs_town) == (False, False)
+
+
+async def test_a_source_with_no_card_is_noted_as_missing(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding()
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "sea_conditions"})
+
+    assert answer == {"status": "not_available"}
+    assert bound.asked == [("sea_conditions", False)]
+    assert bound.missing == ["sea_conditions"]

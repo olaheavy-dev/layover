@@ -32,9 +32,11 @@ from app.chat import run as chat_run
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import Intent, IntentResult
+from app.contract.place import PlaceRef
 from app.contract.widgets.money import Money
 from app.settings import Settings
 from app.tools.airports import find_departure
+from app.tools.place_match import listed_place
 from app.tools.search_query import PlaceAsk
 
 from .test_chat_run import body, parse, said
@@ -42,6 +44,7 @@ from .test_chat_run import body, parse, said
 pytestmark = pytest.mark.anyio
 
 TODAY = date(2026, 12, 22)
+LABEL = SourceLabel(status="fallback", source="A test")
 NEXT_ORIGIN = QUESTIONS["origin"]
 
 
@@ -100,6 +103,7 @@ class Chat:
     # one).
     answer: Callable[[], Reply] = nothing_found
     lookups: tuple[FactKind, ...] = ()
+    asked_about: list[str] = field(default_factory=list)  # the places the research step was given
 
     async def say(
         self,
@@ -126,9 +130,10 @@ class Chat:
 
         async def research(*args: Any) -> Reply:
             self.calls.append("research")
+            self.asked_about.append(args[1].name)
             on_tool = args[-1]
             for kind in self.lookups:
-                on_tool(kind)
+                on_tool(kind, True)
             return self.answer()
 
         self.app.state.team = Team(classify, extract, research=research)
@@ -1134,3 +1139,29 @@ async def test_a_yes_after_a_question_answered_with_a_card_keeps_its_month(chat:
     reply = await chat.say("yes")
 
     assert reply.text.startswith("Your trip is now about Lisbon. Layover is using May 2027.")
+
+
+async def test_a_follow_up_is_about_the_place_last_answered(chat: Chat) -> None:
+    """A question that names no place is about the place Layover has just answered about, not the
+    trip's: the classifier's prompt is unchanged, so code carries the place over."""
+    await about_lisbon(chat)
+    porto = listed_place("Q36433")
+    assert porto is not None
+
+    def about_porto() -> Reply:
+        about = PlaceRef(id=porto.id, country=porto.country)
+        card = Money(kind="money", state="error", sources=[LABEL], about=about)
+        return Reply(text="About Porto.", widgets=[card])
+
+    chat.answer = about_porto
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    await chat.say("And in August?", "destination_facts")
+
+    assert chat.asked_about == ["Porto", "Porto"]
+
+
+async def test_a_follow_up_after_another_answer_is_about_the_trips_place(chat: Chat) -> None:
+    await about_lisbon(chat)
+    await chat.say("And in August?", "destination_facts")
+
+    assert chat.asked_about == ["Lisbon"]

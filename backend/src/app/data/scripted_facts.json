@@ -6,6 +6,7 @@
   },
   "climate_month": {"high_c": 20, "low_c": 10, "rainy_days": 5},
   "climate_period": "1991-2020",
+  "inland": ["Madrid"],
   "sea_conditions": {"sea_temp_c": 18, "averages_period": "a sample period"},
   "daylight": {"sunrise": "06:00:00", "sunset": "20:00:00", "day_length_minutes": 840},
   "time_difference": {"uk_offset_minutes": 0, "place_offset_minutes": 60, "difference_minutes": 60},

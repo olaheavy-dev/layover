@@ -8,6 +8,7 @@ name one. A task the MCP client starts inside the block sees the binding.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -18,7 +19,7 @@ from typing import Any
 import httpx
 
 from app.brief.budget import Pounds, parse_budget
-from app.brief.travel_time import MONTHS, TravelTime, travel_time
+from app.brief.travel_time import MONTHS, TravelTime, month_key, months_named, travel_time
 from app.contract.facts import DATED_KINDS, FactKind
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
@@ -39,6 +40,11 @@ NEEDS_TOWN: frozenset[FactKind] = frozenset(
 _MOST_AMOUNT = 30
 # A conversion above £1,000,000,000 is not a holiday budget.
 _MOST_PENCE = 100_000_000_000
+# A sum of pounds as a traveller writes one: "£500", "£1.5k", "500 pounds".
+_POUNDS_WRITTEN = re.compile(
+    r"£\s?\d[\d,]*(?:\.\d+)?(?:\s?k\b)?|\b\d[\d,]*(?:\.\d+)?\s?k?\s?(?:pounds|quid|gbp)\b",
+    re.IGNORECASE,
+)
 # What the card holds that the model does not need: where it came from, and quoted text, which is
 # never retold (spec 6c.3).
 _NOT_SHOWN = {"sources", "currency_source", "about", "paragraphs"}
@@ -62,8 +68,11 @@ class PlaceBinding:
     today: date
     saved: Sequence[StoredFact] = ()  # the trip's saved facts, only when `place` is its place
     question: str = ""
-    cards: dict[FactKind, Widget] = field(default_factory=dict)
-    asked: list[FactKind] = field(default_factory=list)  # each call that reached the sources
+    # By kind and month, so a question about two months keeps a card for each.
+    cards: dict[tuple[FactKind, str], Widget] = field(default_factory=dict)
+    # Each call that reached the sources, and whether it brought back the fact.
+    asked: list[tuple[FactKind, bool]] = field(default_factory=list)
+    missing: list[FactKind] = field(default_factory=list)  # a source had no card for the place
     calls: int = 0
     needs_month: bool = False
     needs_town: bool = False
@@ -86,11 +95,13 @@ def bound_place() -> PlaceBinding | None:
 
 
 def _when(binding: PlaceBinding, month: int | None) -> TravelTime | None:
-    """The month the question names, else the one asked for, else the trip's. The trip's own
-    dates are kept when the month is theirs."""
+    """The month the model asked for, when the question names it; else the question's first; else
+    the trip's. A month the question doesn't name is the model's own and is never used. The
+    trip's own dates are kept when the month is theirs."""
     trip = binding.when
     asked = travel_time(binding.question, binding.today)
-    if asked is None and month is not None:
+    named = month is not None and month in months_named(binding.question)
+    if named and (asked is None or asked.month != month):
         name = next(name for name, number in MONTHS.items() if number == month)
         asked = travel_time(f"in {name}", binding.today)
     if asked is None:
@@ -99,12 +110,21 @@ def _when(binding: PlaceBinding, month: int | None) -> TravelTime | None:
     return trip if same and not asked.dates_set else asked
 
 
-def _converted(card: Money, amount: str) -> Money | None:
-    """The card for `amount` pounds, or None when the amount or the card can't be read so."""
+def _pounds_in(text: str) -> set[int]:
+    """Each sum of pounds written in `text`, in pence, read by the brief's own parser."""
+    found = (parse_budget(written) for written in _POUNDS_WRITTEN.findall(text))
+    return {pounds.value.amount_minor for pounds in found if isinstance(pounds, Pounds)}
+
+
+def _converted(card: Money, amount: str, question: str) -> Money | None:
+    """The card for `amount` pounds, or None when the amount or the card can't be read so. Only
+    a sum the traveller wrote in this question is converted: never one the model worked out."""
     if len(amount) > _MOST_AMOUNT or card.rate is None or card.to_currency in (None, "GBP"):
         return None
     pounds = parse_budget(amount)
     if not isinstance(pounds, Pounds) or pounds.value.amount_minor > _MOST_PENCE:
+        return None
+    if pounds.value.amount_minor not in _pounds_in(question):
         return None
     conversion = conversion_of(card.rate, card.to_currency, pounds.value)
     return None if conversion is None else card.model_copy(update={"conversion": conversion})
@@ -158,20 +178,30 @@ async def place_fact(
         binding.needs_town = True
         return {"status": "needs_town"}
     when = _when(binding, month) if kind in DATED_KINDS else binding.when
+    if kind == "time_difference" and when is None:
+        # With no month, today's date, and the sentence says so (register, 24 Dec 2026).
+        today = binding.today
+        when = TravelTime(today.year, today.month, today, None, dates_set=True)
     if kind in DATED_KINDS and when is None:
         binding.needs_month = True
         return {"status": "needs_month"}
-    binding.asked.append(kind)
     card = await _card(access, binding, place, source, when)
+    binding.asked.append((kind, card is not None and card.state in ("filled", "empty")))
     if card is None:
+        binding.missing.append(kind)
         return {"status": "not_available"}
+    # A card that arrives answers what was needed before it.
+    if kind in NEEDS_TOWN:
+        binding.needs_town = False
+    if kind in DATED_KINDS:
+        binding.needs_month = False
     answer: dict[str, Any] = {"status": "shown"}
     if amount is not None and isinstance(card, Money):
-        converted = _converted(card, amount)
+        converted = _converted(card, amount, binding.question)
         if converted is None:
             answer["amount"] = "not_converted"
         else:
             card = converted
-    binding.cards[kind] = card
+    binding.cards[(kind, (month_key(when) or "") if kind in DATED_KINDS else "")] = card
     answer["card"] = card.model_dump(mode="json", exclude=_NOT_SHOWN, exclude_none=True)
     return answer

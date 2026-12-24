@@ -137,7 +137,8 @@ def destinations(asks: Sequence[PlaceAsk], text: str) -> list[PlaceAsk]:
 
 
 def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Reply:
-    """The place a side question is about: the one it names, else the trip's. A `Reply` when
+    """The place a side question is about: the one it names, else the one the latest reply
+    answered about, else the trip's. A `Reply` when
     Layover can't tell, or doesn't have the place: it never answers about another one."""
     current = places.current
     match match_places(asks):
@@ -149,6 +150,11 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
                 return current
             return Reply("", [which_place([about_place(p) for p in found], sets_place=False)])
         case NoPlace(reason="none"):
+            # "And in August?" after an answer about Porto is about Porto. Every sentence names
+            # its place, so a wrong guess is seen.
+            last = places.answered
+            if last is not None and (current is None or current.id != last.id):
+                return last
             return current if current is not None else Reply(WHICH_PLACE_TEXT)
         case NoPlace():
             widget = NotKnown(

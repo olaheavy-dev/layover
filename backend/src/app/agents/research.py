@@ -1,11 +1,11 @@
 """The research agent (build step 3, spec 6c): answers one question about one place with the same
 fact sources as the trip's panel.
 
-Code chooses the place and binds it to Layover's MCP server, the model picks which facts to get
-and writes a sentence or two, and code checks every figure in those words against the cards
-(`figure_check`). Words that fail the check are dropped and the cards are shown with a fixed line.
-Entry and safety questions get one fixed answer and the official link, never the model's words.
-Nothing here changes the trip. The traveller's words go to the model and nowhere else.
+Code chooses the place and binds it to Layover's MCP server, the model picks which facts to get,
+and code writes every sentence from the cards (`sentences`; register, 24 Dec 2026). No word the
+model writes reaches the traveller. Entry and safety questions get one fixed answer and the
+official link. Nothing here changes the trip. The traveller's words go to the model and nowhere
+else.
 
 The wording is listed in the PR for the owner's copy review.
 """
@@ -13,23 +13,22 @@ The wording is listed in the PR for the owner's copy review.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from typing import Literal
 
-import structlog
 from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, ConfigDict, HttpUrl
 
 from app.agents.classifier import TurnSummary, conversation
-from app.agents.figure_check import unsupported
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import Reply
+from app.agents.sentences import sentence
 from app.brief.travel_time import TravelTime
 from app.chat.offer import month_text
 from app.contract.facts import FactKind
 from app.contract.place import TripPlace
-from app.contract.widgets import Widget
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.facts.asking import PlaceBinding, bind_place
 from app.llm.core.errors import SchemaMismatch
@@ -37,33 +36,52 @@ from app.llm.maf.mcp import mcp_tools
 from app.llm.maf.prompts import load_prompt
 from app.trips.store import StoredFact
 
-log = structlog.get_logger()
-
 FEATURE = "research"
 
-FIXED_TEXT = "Here is what Layover's sources show."
 NOT_KNOWN_TEXT = "Layover doesn't know that."
 ADVICE_TEXT = "Layover can't answer that yet."
-NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, daylight and holidays."
+NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, sea, daylight and holidays."
 NEEDS_TOWN_TEXT = (
     "Weather, sea, daylight and the time difference need a town. Ask about a town in {name}."
 )
 ASK_ABOUT_INSTEAD = "Ask about the weather, money, public holidays or the time difference"
+# What each card is about, for a place a source has nothing for.
+WHAT: dict[FactKind, str] = {
+    "map": "map",
+    "place_intro": "introduction",
+    "climate_chart": "typical weather",
+    "sea_conditions": "sea temperature",
+    "daylight": "daylight times",
+    "time_difference": "time difference",
+    "public_holidays": "public holiday list",
+    "money": "exchange rate",
+}
+NOTHING_FOR_TEXT = "Layover has no {what} for {name}."
 
-# Questions that never reach the model: they get the fixed answer (spec 6c.5).
+# Questions that never reach the model: they get the fixed answer (spec 6c.5). A question caught
+# by mistake only gets the official link; one missed can only get fact cards.
 _ADVICE = re.compile(
-    r"\b(?:visas?|passports?|vaccin\w*|jabs?|malaria|(?:un)?safe(?:r|st|ty|ly)?|danger\w*"
-    r"|crimes?|terroris\w*|entry (?:requirements?|rules?)|travel advice)\b",
-    re.IGNORECASE,
+    r"\b(?:visas?|passports?|vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|etias|esta|eta"
+    r"|electronic travel authori[sz]ation|(?:un)?safe(?:r|st|ty|ly)?|danger\w*|dodgy|risk\w*"
+    r"|crimes?|criminals?|pickpocket\w*|mugg\w*|theft|scam\w*|terroris\w*"
+    r"|entry (?:requirements?|rules?)|travel advice|id cards?|identity cards?|my id"
+    r"|(?:what|which|any) (?:documents?|paperwork|papers)"
+    r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit))\b"
+    r"|\b(?:walk\w*|alone|solo|on my own|by myself)\b.{0,60}\b(?:night|after dark|late)\b"
+    r"|\b(?:night|after dark)\b.{0,60}\b(?:walk\w*|alone|solo|on my own|by myself)\b"
+)
+# Letters of other alphabets that look like Latin ones.
+_LOOK_ALIKES = str.maketrans(
+    "\u0430\u0435\u043e\u0440\u0441\u0445\u0443\u0456\u0455\u0458\u0501\u03bf\u03b1\u03b5\u03b9\u03bd\u03c1\u0131",
+    "aeopcxyisjdoaeivpi",
 )
 
 
 class ResearchReply(BaseModel):
-    """The model's structured answer."""
+    """The model's structured answer: which facts answer, and what the question is about."""
 
     model_config = ConfigDict(extra="forbid")
 
-    sentences: str
     show: list[FactKind]
     about: Literal["facts", "entry_or_safety", "other"]
 
@@ -72,8 +90,16 @@ class ResearchError(Exception):
     """The research agent gave no usable answer. The message is fixed wording from code."""
 
 
+def _plain(text: str) -> str:
+    """The words without the tricks that hide them: odd forms of letters, accents, characters of
+    no width and letters of other alphabets that look like ours."""
+    spread = unicodedata.normalize("NFKD", text)
+    kept = "".join(c for c in spread if unicodedata.category(c) not in ("Cf", "Mn"))
+    return " ".join(kept.casefold().translate(_LOOK_ALIKES).split())
+
+
 def asks_advice(question: str) -> bool:
-    return _ADVICE.search(question) is not None
+    return _ADVICE.search(_plain(question)) is not None
 
 
 def _not_known(missing: str, reason: str, instead: str, link: str | None = None) -> NotKnown:
@@ -106,40 +132,49 @@ def nothing_found() -> Reply:
 
 
 def _without_cards(binding: PlaceBinding, place: TripPlace) -> Reply:
-    """No card: either Layover needs a town or a month first, or it does not know."""
+    """No card: a source had nothing for the place, or Layover needs a town or a month first, or
+    it does not know."""
+    reason = "Layover needs more to look it up"
+    if binding.missing:
+        what = WHAT[binding.missing[0]]
+        widget = _not_known(
+            f"The {what} for {place.name}", "Layover's sources don't give it", ASK_ABOUT_INSTEAD
+        )
+        return Reply(" ".join(_nothing_for(binding, place)), [widget])
     if binding.needs_town:
-        missing, instead = "Weather, sea, daylight and time", "Ask about a town"
-        text = NEEDS_TOWN_TEXT.format(name=place.name)
-    elif binding.needs_month:
-        missing, instead = "A travel month", "Say a month, for example May"
-        text = NEEDS_MONTH_TEXT
-    else:
-        return nothing_found()
-    return Reply(text, [_not_known(missing, "Layover needs more to look it up", instead)])
+        widget = _not_known("Weather, sea, daylight and time", reason, "Ask about a town")
+        return Reply(NEEDS_TOWN_TEXT.format(name=place.name), [widget])
+    if binding.needs_month:
+        widget = _not_known("A travel month", reason, "Say a month, for example May")
+        return Reply(NEEDS_MONTH_TEXT, [widget])
+    return nothing_found()
+
+
+def _nothing_for(binding: PlaceBinding, place: TripPlace) -> list[str]:
+    return [
+        NOTHING_FOR_TEXT.format(what=WHAT[kind], name=place.name)
+        for kind in dict.fromkeys(binding.missing)
+    ]
 
 
 def compose(answer: ResearchReply, binding: PlaceBinding, place: TripPlace) -> Reply:
-    """The reply from the model's answer and the cards its calls found. The model's words are
-    never shown without a card to check them against."""
+    """The reply from the facts the model picked and the cards its calls found. Every word is
+    Layover's own. A choice of nothing shows every card there is, so the reply is never empty."""
     if answer.about == "entry_or_safety":
         return advice_reply()
-    if answer.about == "other":
-        return nothing_found()
     if not binding.cards:
-        return _without_cards(binding, place)
-    cards: list[Widget] = [
-        binding.cards[kind] for kind in dict.fromkeys(answer.show) if kind in binding.cards
-    ] or list(binding.cards.values())
-    text = answer.sentences.strip()
-    if text and unsupported(text, cards, names=(place.name, place.country)):
-        log.info("research_words_dropped")  # never the words
-        cards, text = list(binding.cards.values()), ""
-    note = ""
+        return nothing_found() if answer.about == "other" else _without_cards(binding, place)
+    found = list(binding.cards.items())
+    cards = [
+        card for kind in dict.fromkeys(answer.show) for key, card in found if key[0] == kind
+    ] or [card for _, card in found]
+    said = [sentence(card, place=place.name, today=binding.today) for card in cards]
+    said += _nothing_for(binding, place)
     if binding.needs_town:
-        note = NEEDS_TOWN_TEXT.format(name=place.name)
+        said.append(NEEDS_TOWN_TEXT.format(name=place.name))
     elif binding.needs_month:
-        note = NEEDS_MONTH_TEXT
-    return Reply(f"{text or FIXED_TEXT} {note}".strip(), cards)
+        said.append(NEEDS_MONTH_TEXT)
+    return Reply(" ".join(said), cards)
 
 
 def question_message(
@@ -163,7 +198,7 @@ async def research(
     *,
     models: AgentModels,
     server: MCPServer,
-    on_tool: Callable[[FactKind], None],
+    on_tool: Callable[[FactKind, bool], None],
     saved: Sequence[StoredFact] = (),
     history: Sequence[TurnSummary] = (),
     today: date | None = None,
@@ -192,10 +227,10 @@ async def research(
                         options={"response_format": ResearchReply},
                     )
         answer = response.value
-    except SchemaMismatch:
+    except* SchemaMismatch:  # the MCP client's task group wraps what is raised inside it
         raise ResearchError("SchemaMismatch") from None
     if not isinstance(answer, ResearchReply):
         raise ResearchError("no structured answer")
-    for kind in binding.asked:
-        on_tool(kind)
+    for kind, got in binding.asked:
+        on_tool(kind, got)
     return compose(answer, binding, place)
