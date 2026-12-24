@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 24 Dec 2026: **wave 1 of build step 3 is merged** (seven builds, the last in #462). Wave 2 waits until the owner has tried it (see "Build step 3"). The four `orjson` alerts are dismissed (#426). P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access request (see "Blockers").
+Last updated: 24 Dec 2026: **wave 1 of build step 3 is merged** (seven builds, the last in #462). On 24 Dec 2026 the owner asked for the open dependency updates and `review-followup` issues first, then wave 2 (see "Build step 3"). The four `orjson` alerts are dismissed (#426). P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access request (see "Blockers").
 
 ## Stage
 
@@ -26,8 +26,8 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#461** (Dependabot, the `fastapi` range to `<0.169`; it replaced #401): a `0.x` minor bump counts as major, so it needs a review, not a merge on green checks.
-- **#457 to #460** (Dependabot: the app host's group, the action pins, the backend's minor and patch group with 14 updates, and `types-pyyaml`): not sorted yet. Check each for a `0.x` minor bump, which counts as major.
+- **#459, #460 and #461** (Dependabot: the backend's 14 updates, `types-pyyaml` and `fastapi` 0.168): built together on `chore/backend-dependency-updates`, because #459 fails the type check on its own and `holidays` and `fastapi` are `0.x` minor bumps, which need a review.
+- **#458** (Dependabot, the action pins): a small update; merges on green checks. #457 (the app host's `tsx` and `@types/node`) merged on 24 Dec 2026.
 - **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
 
 ## Build step 3 (started 22 Dec 2026)
@@ -41,10 +41,10 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 - **#433 (money and the introduction, PR 6):** merged in #448. New: the exchange rate (the European Central Bank's first, else Frankfurter's own, labelled as not official and Not known when the currency's own bank is over 10% apart; par for Gibraltar and the Falklands) with the currency taken from the place's ISO code, and the introduction quoted from Wikivoyage, else Wikipedia, ending before a paragraph that says safe. £100 is converted with each currency's decimal places from Unicode CLDR 49, which replaced SIX's list, and an official rate reads "Worked out from European Central Bank rates for …" (both in the register). **Noticed:** a place whose name other places share gets "Not known" for its introduction, because the page is looked up by name (accepted).
 - **#369 (the website, PR 4):** merged in #452. New: the place offer, a trip panel that fills from the facts route and follows a new place or month (also one another tab set), "Add to trip" by place, the map moving to the place, and the sources' credits on "How Layover works" and the privacy page. Browser tests are in `frontend/e2e/place.spec.ts`. The browser test that adds a chat card to a trip with a place came with #434.
 - **#434 (the research agent, PR 7):** merged in #462. A side question about a place now gets sourced cards from the fact sources through one MCP tool, `place_fact` (at most four calls a question), and sentences that Layover's own code writes from those cards: no word the model writes about a place reaches the traveller, except a clarifying question (register, 24 Dec 2026). Entry and safety questions get a fixed answer with the official link. New: `agents/research.py`, `agents/sentences.py`, `facts/asking.py`, a `RESEARCH_MODEL` setting, and a line in the reply's trace for each fact looked up (not kept across a reload). The baseline has the same tool; it makes no place offers. A browser test now adds a chat card to a trip with a place. A follow-up that names no place is about the place just answered. A year counts only when it is written beside the month; otherwise Layover asks for the month and year. With no year, the trip's own month has the trip's year (both in the register, 24 Dec 2026). The owner recorded the research agent's and the baseline's answers (8 tests) on 24 Dec 2026. Evaluation cases `INTENT-07`, `TRIP-04`, `WIDGET-04` to `07`, `09`, `17`, `18`, `22` and the new `PLACE-01` to `PLACE-05` are built; `make eval-step3` runs them with the step 2 cases (not yet run). Its real-model cost is estimated at $6 to $10 (the reviewer's estimate); the $284 the dry run prints is only the ceiling. The trial includes a step 3 case.
-- **Wave 1 is finished (24 Dec 2026).** The owner tries it before wave 2 (#435 to #438) starts.
+- **Wave 1 is finished (24 Dec 2026).** Wave 2 (#435 to #438) starts when the `review-followup` issues, #453 and #287 are done (owner, 24 Dec 2026).
 - **Wave 1's visual and copy reviews (24 Dec 2026):** the owner reviewed the new wording, and the chosen words are in (#465; eleven rows in the register). They cover the weather and daylight answers, an unclear or past year, a place Layover can't find, a trip whose month has passed, a sunset after midnight, and "Ibiza Town". A trip saved before this keeps "Ibiza". Four screen fixes are in (#466): a long answer opens at its first line, the weather chart has a largest width, the Trip tab opens at the place when it has new facts, and two slips on the cards. The same change keeps your place in the chat and the panel on Back, and keeps a failed or stopped answer's notice in view. The order of places that share a name needs a plan (#467).
-- **Decide before wave 2:** #453 (who writes a clarifying question), and for travel advice #287 (disputed places) and Hong Kong's advice page (#435).
-- **Open `review-followup` issues: 5** (#442, #443, #444, #451, #463). More than 5 pauses feature work, so clear some before or early in wave 2.
+- **Decided before wave 2 (24 Dec 2026):** Layover's own code writes a clarifying question (#453); disputed places follow the GOV.UK page that covers them (#287, register). Hong Kong and Macao use their own GOV.UK pages (#435), as the design's reviewed table sets out.
+- **Open `review-followup` issues: 3** (#443, #444, #451), all being built. #442 and #463 (how a month in a question or the brief is read) are done; the readings left as they are stand in that pull request.
 - **Real-model run** ([#456](https://github.com/olaheavy-dev/layover/issues/456)): one at the end of each wave, inside $20 a month, from January 2027. Wave 1's is estimated at $6 to $10 (the reviewer's estimate; $284 is only the ceiling).
 
 ## Batch I wave 1 (merged 21 Dec 2026)
@@ -174,10 +174,10 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 ## Next steps
 
 **Start of the next session:**
-1. **The owner tries wave 1,** then says whether wave 2 starts (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-2. **Sort Dependabot's five new pull requests** (#457 to #461, see "Open pull requests").
-3. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
-4. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454, #455, #469 and #470. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+1. **Finish the `review-followup` issues:** #443 and #444 (daylight), #451 (the airport question).
+2. **Finish the dependency updates** (see "Open pull requests").
+3. **Build #453, then #287, then wave 2** (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
+4. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469 and #470. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 5. **Update `orjson` when a fixed version is released (#426):** its four Dependabot alerts were dismissed on 22 Dec 2026 because no fix existed, so GitHub will not remind anyone.
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").

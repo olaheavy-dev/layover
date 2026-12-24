@@ -73,7 +73,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
-| 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo |
+| 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo; decided 24 Dec 2026: follow GOV.UK (register) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
@@ -86,12 +86,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
-| 228 | #442 | Month reader: "this year" after "may" or "march" can be misread in a full sentence | Build 3 | `review-followup` from #441 during step 3 |
 | 229 | #443 | Daylight: say when the sun does not set that day, or sets after midnight | Build 3 | `review-followup` during step 3; the "next day" half is done in #465, the day with no sunset is left |
 | 230 | #444 | Saved daylight and time difference cards keep old clock rules after a tzdata update | Build 3 | `review-followup` during step 3 |
 | 231 | #451 | Airport question after a place question: four small gaps | Build 3 | `review-followup` during step 3 |
-| 232 | #463 | Questions about a place: "last October" and a second "next December" lose their meaning | Build 3 | `review-followup` from #462 during step 3; "last October" is fixed in #465, the phrases in its comments are left |
-| 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; the owner decides it before wave 2 |
+| 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; decided 24 Dec 2026: Layover's own code writes it |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 3 | `noticed` during step 3 |
 | 236 | #450 | The chat can say a message was not sent when it was saved | Build 3 | `noticed` during step 3 |
 | 237 | #454 | The lines showing what Layover checked are lost on reload | Build 3 | `noticed` during step 3 |
