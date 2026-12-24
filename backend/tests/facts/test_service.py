@@ -9,11 +9,13 @@ import asyncio
 import importlib
 import pkgutil
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, get_args
 
 import httpx
 import pytest
+import tzdata  # type: ignore[import-untyped]  # it ships no types
 from structlog.testing import capture_logs
 
 from app.contract.common import SourceLabel
@@ -25,6 +27,7 @@ from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.facts import FactContext, FactSource, kinds, registry, scripted
 from app.facts.service import due, expected, gather
+from app.sources import time_difference
 from app.trips.store import StoredFact
 from tests.facts.places import LISBON, LONDON, NOWHERE, days, month
 
@@ -579,3 +582,94 @@ async def test_holidays_name_the_country_from_the_place(
     for card in (await source.fetch(ctx), source.unavailable(ctx)):
         assert isinstance(card, PublicHolidays)
         assert card.country == LISBON.country
+
+
+ZONED = ("daylight", "time_difference")
+
+
+def _source_for(kind: str) -> FactSource:
+    [source] = [source for source in registry.SOURCES if source.kind == kind]
+    return source
+
+
+def _releases(monkeypatch: pytest.MonkeyPatch, tz: str, zone_map: str) -> None:
+    monkeypatch.setattr(tzdata, "__version__", tz)
+    monkeypatch.setattr(time_difference, "version", lambda package: zone_map)
+
+
+@pytest.mark.parametrize("kind", ZONED)
+@pytest.mark.parametrize(
+    ("tz", "zone_map", "due_again"),
+    [("2026.6", "4.2026.6", False), ("2027.1", "4.2026.6", True), ("2026.6", "4.2027.1", True)],
+    ids=["same", "new-clock-rules", "new-zone-map"],
+)
+async def test_a_saved_clock_fact_is_due_again_after_a_new_release(
+    ctx: FactContext,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    tz: str,
+    zone_map: str,
+    due_again: bool,
+) -> None:
+    """Saved under tzdata 2026.6 and zone map 4.2026.6, then read under the releases given.
+
+    Source: issue #444.
+    """
+    source = _source_for(kind)
+    _releases(monkeypatch, "2026.6", "4.2026.6")
+    stored = [_stored(source.kind, source.params(ctx), None)]
+    _releases(monkeypatch, tz, zone_map)
+
+    assert due([source], stored, ctx, None) == ([source] if due_again else [])
+
+
+@pytest.mark.parametrize("kind", ZONED)
+async def test_a_clock_fact_saved_with_no_release_is_due_once(ctx: FactContext, kind: str) -> None:
+    """Cards saved before #444 have the month only. Working: asked again, saved with the releases,
+    then not due.
+
+    Source: issue #444.
+    """
+    source = _source_for(kind)
+    old = [_stored(source.kind, "2027-05", None)]
+    assert due([source], old, ctx, None) == [source]
+
+    kept: list[StoredFact] = []
+
+    async def keep(from_source: FactSource, widget: Widget | None) -> None:
+        kept.append(_stored(from_source.kind, from_source.params(ctx), widget))
+
+    async for _ in gather(ctx, [source], stored=old, keep=keep):
+        pass
+
+    assert due([source], kept, ctx, None) == []
+
+
+async def test_a_failed_recalculation_after_a_new_release_keeps_the_saved_card(
+    ctx: FactContext,
+) -> None:
+    """The dates are the same, so the saved answer stays and the fact stays due.
+
+    Working: saved for "2027-05" under tzdata 2025.2 and zone map 4.2025.1, both older than the
+    installed ones; the new calculation fails.
+    Source: `app.facts.service`'s rule for a failed refresh.
+    """
+    source = _source_for("daylight")
+    [(_, saved)] = await _run(ctx, [source])
+    assert saved is not None
+
+    async def broken(context: FactContext) -> Widget | None:
+        raise RuntimeError
+
+    failing = replace(source, fetch=broken)
+    kept: list[tuple[str, Widget | None]] = []
+
+    async def keep(from_source: FactSource, widget: Widget | None) -> None:
+        kept.append((from_source.kind, widget))
+
+    old = [_stored("daylight", "2027-05 tzdata=2025.2 map=4.2025.1", saved)]
+    found = [item async for item in gather(ctx, [failing], stored=old, keep=keep)]
+
+    assert found == [("daylight", saved)]
+    assert kept == []
+    assert due([failing], old, ctx, None) == [failing]

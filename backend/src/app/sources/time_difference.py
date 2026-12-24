@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, time
 from functools import lru_cache
+from importlib.metadata import version
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -61,6 +62,12 @@ def zone_at(position: GeoPoint) -> str | None:
 def installed_source() -> str:
     """The source's name, with the IANA release of the `tzdata` package `zoneinfo` reads."""
     return f"{SOURCE} {tzdata.IANA_VERSION}"
+
+
+def clock_releases() -> str:
+    """The releases of the clock rules and of the zone map in use. A saved card calculated from
+    others is due again."""
+    return f"tzdata={tzdata.__version__} map={version('timezonefinder-data')}"
 
 
 def label() -> SourceLabel:

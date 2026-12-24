@@ -108,8 +108,8 @@ These answers change these documents, all updated with this design:
 | `place_intro` | Wikivoyage's opening text, quoted; Wikipedia as a labelled fallback | 1 | After 30 days |
 | `climate_chart` | Open-Meteo Historical: averages for 1991 to 2020, for the travel month and the months either side | 1 | Never |
 | `sea_conditions` | Open-Meteo Marine: the average for the travel month since late 2022, with the period on the card. No card for an inland place | 1 | After 90 days |
-| `daylight` | Calculated with `astral` | 1 | When the dates change |
-| `time_difference` | `timezonefinder` for the zone, Python's `zoneinfo` for the hours | 1 | When the dates change |
+| `daylight` | Calculated with `astral` | 1 | When the dates change, or the release of the clock rules or zone map (#444) |
+| `time_difference` | `timezonefinder` for the zone, Python's `zoneinfo` for the hours | 1 | When the dates change, or the release of the clock rules or zone map (#444) |
 | `public_holidays` | The `holidays` library, as already built | 1 | When the dates change |
 | `money` | Frankfurter v2, ECB rates first | 1 | After 1 day |
 | `advice_card` | GOV.UK Content API; matched on the place's country | 2 | After 1 day |
@@ -120,12 +120,12 @@ Weather and sea results are stored once per place and month and shared by every 
 - Calculated values (daylight, time difference) are Cached, dated by the release of the library or time zone data, as `public_holidays` already is. No new label is needed.
 - A rate not from the Bank says "Worked out by Frankfurter, not an official rate", and is Not known when the currency's own central bank is more than 10% apart. An ECB rate says it is worked out from the European Central Bank's rates ([register](../../decisions/README.md#register), 22 Dec 2026).
 - **Places in the UK:** no travel advice card, no time difference card, and the money card says the place uses pounds.
-- **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times.
+- **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times. On a day with only a sunrise or only a sunset, it shows the one time and says "No sunset after that" or "Already up" for the other (#443). A night or day of a few minutes is still found, so neither is said by mistake.
 
 ### 6c. The research agent
 
 1. `destination_facts` questions go to one agent built with Microsoft Agent Framework. Its tools come from Layover's own MCP server ([0009](../../decisions/0009-tools-as-mcp-servers.md)): the fact cards in 6b, and in wave 2 `advice_section` and `search_guides`. Each tool takes a place that tested code has already matched.
-2. The answer is one or more cards, each with a sentence that tested code writes from it. The model only picks which facts answer the question; no word it writes reaches the traveller, except a clarifying question, which the classifier or the baseline may still write ([register, 24 Dec 2026](../../decisions/README.md)). Each fact looked up shows in the chat: "Checked …" for a filled card, "Couldn't get …" when a source fails.
+2. The answer is one or more cards, each with a sentence that tested code writes from it. The model only picks which facts answer the question; no word it writes reaches the traveller. The clarifying question is Layover's own too, in the agent team and in the baseline: it names places only when the traveller's message is just a list of places ("Rome or Florence?"), and is otherwise "What would you like Layover to help with?". The reading rule and its list of ordinary words are the agent's call ([register, 24 Dec 2026](../../decisions/README.md), #453). Each fact looked up shows in the chat: "Checked …" for a filled card, "Couldn't get …" when a source fails.
 3. **Quoted, not retold.** Text from travel advice and guides is shown word for word by code in a new `passages` widget: the heading, the quoted text, a link, the source and its date. The model chooses which passages to show; it never rewrites them.
 4. **Layover's own sentences.** One function for each fact reads the card and writes the sentence, with the card's rounding, dates and symbols. It names the place and, where the fact depends on it, the month or date. It never says "safe" and adds no judgement. This replaces the check on the model's words that was planned here: a check can test a figure, but not the claim around it (register, 24 Dec 2026). A question that names no month uses the trip's; a question that names two gets a card and a sentence for each; the time difference with neither uses today and says so. An amount in pounds is converted only when the traveller's question holds that amount. A question that names no place, straight after an answer about a named place, is about that place.
 5. **Entry and safety questions** always show the official link and its update date (`INTENT-08`), from PR 8. Until then they get "Layover can't answer that yet" with a link to the [official travel advice](https://www.gov.uk/foreign-travel-advice).

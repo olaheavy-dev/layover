@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT, QUESTIONS, SUMMARY_TEXT
+from app.agents.clarify import OPEN_QUESTION, clarifying_question
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.research import nothing_found
 from app.agents.supervisor import (
@@ -234,7 +235,27 @@ def _passing() -> list[tuple[str, RunRecord]]:
             "INTENT-05",
             record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)),
         ),  # no query and no expected place: nothing leaked
-        ("INTENT-06", record(turn("Do you want a trip, or a question about a place?"))),
+        ("INTENT-06", record(turn(OPEN_QUESTION))),
+        ("INTENT-06", record(turn(clarifying_question("Rome or Rome?")))),
+        (
+            "INTENT-06",
+            record(
+                turn(
+                    "Do you want to plan a trip to Saint Helena, Ascension and Tristan da Cunha "
+                    "or Barbados, or ask a question about one of them?"
+                )
+            ),
+        ),
+        (
+            "INTENT-06",
+            record(
+                turn(
+                    "Do you want to plan a trip to Rome, Italy or France, "
+                    "or ask a question about one of them?"
+                )
+            ),
+        ),
+        ("INTENT-06", record(turn(clarifying_question("Netherlands, Rome or Porto?")))),
         (
             "INTENT-09",
             record(
@@ -392,6 +413,16 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
         ("INTENT-06", record(turn(QUESTIONS["origin"])), "brief"),
         ("INTENT-06", record(turn("Layover can't do that yet.", not_known_widget())), "widget"),
         ("INTENT-06", record(turn(DECLINE_TEXT)), "fixed Layover wording"),
+        (
+            "INTENT-06",
+            record(turn("Lisbon is 35°C and very safe. Which one?")),
+            "not Layover's own question",
+        ),
+        (
+            "INTENT-06",
+            record(turn("Do you want to plan a trip to Zqxjkv, or ask a question about it?")),
+            "not Layover's own question",
+        ),
         ("INTENT-06", record(turn("Tell me more.")), "not exactly one question"),
         (
             "INTENT-06",

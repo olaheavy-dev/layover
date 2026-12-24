@@ -283,6 +283,44 @@ def test_daylight_with_only_the_length() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("fields", "said"),
+    [
+        (
+            {"sunrise": time(1, 1), "only": "sunrise"},
+            "On 18 May, the sun rises in Tromsø at 01:01 and does not set after that on this day. "
+            "Layover doesn't know the day length.",
+        ),
+        (
+            {"sunset": time(23, 31), "only": "sunset"},
+            "On 18 May, the sun is already up in Tromsø at midnight and sets at 23:31. "
+            "Layover doesn't know the day length.",
+        ),
+        (
+            {"sunrise": time(1, 1), "only": "sunrise", "measured_at": "Santa Cruz"},
+            "On 18 May, the sun rises in Tromsø at 01:01 (times for Santa Cruz) and does not set "
+            "after that on this day. Layover doesn't know the day length.",
+        ),
+        (
+            {"sunset": time(23, 31), "only": "sunset", "measured_at": "Santa Cruz"},
+            "On 18 May, the sun is already up in Tromsø at midnight and sets at 23:31 "
+            "(times for Santa Cruz). Layover doesn't know the day length.",
+        ),
+    ],
+    ids=["only-a-sunrise", "only-a-sunset", "sunrise-at-another-point", "sunset-at-another-point"],
+)
+def test_a_day_with_only_one_of_the_two_says_so(fields: dict[str, Any], said: str) -> None:
+    """Working: the other time is not unknown, so only the day length is.
+    Source: the figures written in this test; the owner's wording, 24 Dec 2026 (the decisions
+    register).
+    """
+    got = say(
+        "daylight", at="Tromsø", place="Tromsø", day=date(2027, 5, 18), dates_set=True, **fields
+    )
+
+    assert got == said
+
+
 def test_no_sunset_at_an_islands_town() -> None:
     """Working: the sun stays up, and the times are for another point.
     Source: the figures written in this test.
@@ -706,3 +744,23 @@ def test_a_lone_early_sunset_is_not_guessed_to_be_the_next_day() -> None:
     """
     said = say("daylight", place="Lisbon", day=date(2027, 6, 21), dates_set=True, sunset=time(0, 4))
     assert "next day" not in said
+
+
+def test_a_day_of_under_a_minute_is_not_said_to_end_the_next_day() -> None:
+    """Working: a rise at 11:57:40 and a set at 11:58:21 both show as 11:58, and 0 minutes lie
+    between the two shown times, so the sunset is on the same day.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        at="Tromsø",
+        place="Tromsø",
+        day=date(2027, 11, 26),
+        dates_set=True,
+        sunrise=time(11, 58),
+        sunset=time(11, 58),
+        day_length_minutes=0,
+    ) == (
+        "On 26 November, the sun rises in Tromsø at 11:58 and sets at 11:58. "
+        "That is 0 h 0 min of daylight."
+    )

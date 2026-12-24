@@ -58,7 +58,7 @@ The supervisor's first step on every message is to classify it into one supporte
 | `unsupported_travel` | A travel question none of the above covers | A Tavily web search: short quotes with their links and the retrieval date, labelled "from a web search, not checked by Layover", plus what Layover can do. Queries carry the travel question only, never traveller details. If the search finds nothing usable, an honest "I can't help with that yet". Logged without personal data to guide what to add next |
 | `not_travel` | Anything else | Politely declined |
 
-A conversation can move between intents (a `destination_facts` question in the middle of `plan_trip`); the supervisor keeps the trip state. **(Agent's call)** When the classifier isn't confident, the brief agent asks one clarifying question rather than guessing. When a place name could mean more than one place (for example "Valencia", in Spain or Venezuela), Layover asks which one, offering the matches as choices, and never guesses (owner: "Add the board (Recommended)", 20 Nov 2026).
+A conversation can move between intents (a `destination_facts` question in the middle of `plan_trip`); the supervisor keeps the trip state. **(Agent's call)** When the classifier isn't confident, the brief agent asks one clarifying question rather than guessing (since 24 Dec 2026 Layover's code writes it, #453). When a place name could mean more than one place (for example "Valencia", in Spain or Venezuela), Layover asks which one, offering the matches as choices, and never guesses (owner: "Add the board (Recommended)", 20 Nov 2026).
 
 ## 5. The journey (`plan_trip`)
 

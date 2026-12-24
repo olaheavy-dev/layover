@@ -168,8 +168,11 @@ def sea_sentence(card: SeaConditions) -> str:
 
 def _next_day(card: Daylight) -> str:
     """A sunset that is not after the sunrise on the clock is after midnight: far north in
-    summer. With one time only there is nothing to compare, so nothing is said."""
+    summer. With one time only there is nothing to compare, so nothing is said. Equal times with
+    no minutes between them are one short day, not two dates."""
     if card.sunrise is None or card.sunset is None or card.sunset > card.sunrise:
+        return ""
+    if card.sunset == card.sunrise and card.day_length_minutes == 0:
         return ""
     return " the next day"
 
@@ -186,11 +189,13 @@ def daylight_sentence(card: Daylight) -> str:
     times: list[str] = []
     missing: list[str] = []
     if card.sunrise is None:
-        missing.append("the sunrise time")
+        if card.only != "sunset":
+            missing.append("the sunrise time")
     else:
         times.append(f"the sun rises in {card.place} at {card.sunrise:%H:%M}")
     if card.sunset is None:
-        missing.append("the sunset time")
+        if card.only != "sunrise":
+            missing.append("the sunset time")
     elif times:
         times.append(f"sets at {card.sunset:%H:%M}{_next_day(card)}")
     else:
@@ -201,7 +206,14 @@ def daylight_sentence(card: Daylight) -> str:
     else:
         hours, minutes = divmod(card.day_length_minutes, 60)
         length = f"{hours} h {minutes} min of daylight"
-    if times:
+    if card.only == "sunrise":
+        said = f"{lead} {times[0]}{at} and does not set after that on this day."
+    elif card.only == "sunset":
+        said = (
+            f"{lead} the sun is already up in {card.place} at midnight "
+            f"and sets at {card.sunset:%H:%M}{at}."
+        )
+    elif times:
         said = f"{lead} {' and '.join(times)}{at}."
         if length:
             said += f" That is {length}."
