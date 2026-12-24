@@ -119,14 +119,21 @@ _ANY_DAY = date(2000, 1, 1)
 _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 # What Layover says when it needs a town. `_asked_about` reads them back from a stored reply.
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
-UNKNOWN_TEXT = "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+UNKNOWN_TEXT = "Layover can't find that place. Try a larger town nearby, or say “{out}”."
+# The words replies saved before 24 Dec 2026 hold (#465): they are still read back.
+_OLD_UNKNOWN_TEXT = (
+    "Layover doesn't have that place. Tell Layover a larger town nearby, or say “{out}”."
+)
 MORE_PLACES_TEXT = "Name one place at a time, or say “{out}”."
 TOO_MANY_TEXT = (
     "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
 )
-_WHICH_TOWN, _UNKNOWN, _MORE_PLACES, _TOO_MANY = (
+_WHICH_TOWN, _MORE_PLACES, _TOO_MANY = (
     re.compile(re.escape(text.split("{out}")[0]).replace(r"\{name\}", "(.+?)"))
-    for text in (WHICH_TOWN_TEXT, UNKNOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT)
+    for text in (WHICH_TOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT)
+)
+_UNKNOWN = re.compile(
+    "|".join(re.escape(text.split("{out}")[0]) for text in (UNKNOWN_TEXT, _OLD_UNKNOWN_TEXT))
 )
 _PUNCTUATION = re.compile(r"(?<!\d)[,.]|[,.](?!\d)|[!;:\u2013\u2014]")
 _WORD = re.compile(r"[\w'\u2019]+")

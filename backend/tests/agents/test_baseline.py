@@ -462,7 +462,7 @@ async def test_baseline_answers_a_question_about_a_place_with_the_same_tool(
         ],
     )
     assert reply.text == (
-        "Porto in May, typically: highs of 20°C, lows of 10°C and 5 rainy days "
+        "In May, Porto typically has highs of 20°C, lows of 10°C and 5 rainy days "
         "(averages for 1991 to 2020)."
     )
     [card] = reply.widgets

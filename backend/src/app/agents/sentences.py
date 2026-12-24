@@ -146,7 +146,8 @@ def climate_sentence(card: ClimateChart) -> str:
     if card.averages_period:
         notes.append(f"averages for {card.averages_period.replace('-', ' to ')}")
     after = f" ({'; '.join(notes)})" if notes else ""
-    said = f"{card.place}{when}, typically: {_joined(parts)}{after}."
+    subject = card.place if card.highlight_month is None else f"{when.strip()}, {card.place}"
+    said = f"{subject[0].upper()}{subject[1:]} typically has {_joined(parts)}{after}."
     return f"{said} Layover doesn't know {_joined(missing)}." if missing else said
 
 
@@ -170,28 +171,37 @@ def daylight_sentence(card: Daylight) -> str:
     if card.state != "filled" or card.day is None:
         return f"{_failed(card.state)} sunrise and sunset for {card.place}."
     middle = "" if card.dates_set else ", the middle of the month"
-    lead = f"{card.place} on {_day_month(card.day)}{middle}:"
+    lead = f"On {_day_month(card.day)}{middle},"
     at = f" (times for {card.measured_at})" if card.measured_at else ""
     if card.sun != "rises":
-        return f"{lead} the sun does not {'set' if card.sun == 'always_up' else 'rise'}{at}."
-    parts: list[str] = []
+        verb = "set" if card.sun == "always_up" else "rise"
+        return f"{lead} the sun does not {verb} in {card.place}{at}."
+    times: list[str] = []
     missing: list[str] = []
     if card.sunrise is None:
         missing.append("the sunrise time")
     else:
-        parts.append(f"sunrise {card.sunrise:%H:%M}")
+        times.append(f"the sun rises in {card.place} at {card.sunrise:%H:%M}")
     if card.sunset is None:
         missing.append("the sunset time")
+    elif times:
+        times.append(f"sets at {card.sunset:%H:%M}")
     else:
-        parts.append(f"sunset {card.sunset:%H:%M}")
+        times.append(f"the sun sets in {card.place} at {card.sunset:%H:%M}")
+    length = None
     if card.day_length_minutes is None:
         missing.append("the day length")
     else:
         hours, minutes = divmod(card.day_length_minutes, 60)
-        parts.append(f"{hours} h {minutes} min of daylight")
-    if not parts:
+        length = f"{hours} h {minutes} min of daylight"
+    if times:
+        said = f"{lead} {' and '.join(times)}{at}."
+        if length:
+            said += f" That is {length}."
+    elif length:
+        said = f"{lead} {card.place} has {length}{at}."
+    else:
         return f"Layover doesn't know sunrise and sunset for {card.place}."
-    said = f"{lead} {_joined(parts)}{at}."
     return f"{said} Layover doesn't know {_joined(missing)}." if missing else said
 
 

@@ -418,8 +418,10 @@ async def test_a_country_asks_which_town(chat: Chat) -> None:
 async def test_an_unknown_place_asks_for_a_larger_town(chat: Chat) -> None:
     reply = await chat.say("What's Positano like?", "destination_facts", ["Positano"])
     assert reply.kinds == ["not_known"]
-    assert reply.text.startswith("Layover doesn't have that place.")
-    assert "larger town nearby" in reply.text
+    assert reply.text == (
+        "Layover can't find that place. Try a larger town nearby, or say "
+        "“carry on without a place”."
+    )
 
 
 async def test_changing_place_asks_first_and_keep_changes_nothing(chat: Chat) -> None:

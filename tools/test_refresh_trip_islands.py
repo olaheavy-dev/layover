@@ -77,6 +77,16 @@ class Rows(unittest.TestCase):
         )
         self.assertEqual(row["town_name"], "Town")
 
+    def test_a_reviewed_town_name_wins_over_the_sources(self) -> None:
+        island = {"island_id": "Q1", "town_id": "Q2", "town_name": "Port Town"}
+        [row] = r.build_rows([island], PLACES, {"Q2": [point(37.1, 25.1)]}, {}, date(2026, 12, 22))
+        self.assertEqual(row["town_name"], "Port Town")
+
+    def test_the_reviewed_list_keeps_ibiza_town(self) -> None:
+        islands = json.loads(r.DEFAULT_LIST.read_text(encoding="utf-8"))["islands"]
+        [ibiza] = [i for i in islands if i["island_id"] == "Q52631"]
+        self.assertEqual(ibiza["town_name"], "Ibiza Town")
+
     def test_a_city_state_is_its_own_town(self) -> None:
         [row] = r.build_rows([{"island_id": "Q1", "town_id": None}], PLACES, {}, {}, date(2026, 12, 22))
         self.assertEqual((row["town_id"], row["town_name"], row["town_position"]), (None, "Isle", [37.5, 25.5]))

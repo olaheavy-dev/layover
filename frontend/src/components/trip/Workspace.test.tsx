@@ -559,16 +559,18 @@ describe("Workspace: a trip's place", () => {
     ).toBeInTheDocument();
   });
 
-  it("says which words it can't read a month from", () => {
+  it("says which words it can't tell a month from, and what to do", () => {
     renderPlace({ monthKey: null, when: "sometime warm" });
     expect(
-      within(panel()).getByText("Layover can't read a month from 'sometime warm'."),
+      within(panel()).getByText(
+        "Layover can't tell which month “sometime warm” is. Name a month to see the weather, daylight and holidays.",
+      ),
     ).toBeInTheDocument();
   });
 
   it("says nothing about the month once there is one", () => {
     renderPlace();
-    expect(within(panel()).queryByText(/when you would go|read a month/)).not.toBeInTheDocument();
+    expect(within(panel()).queryByText(/when you would go|which month/)).not.toBeInTheDocument();
   });
 
   it("says when the place is not on the map", () => {
@@ -642,7 +644,9 @@ describe("Workspace: a trip's place", () => {
     };
     fireEvent.click(await within(panel()).findByRole("button", { name: "Try again" }));
     expect(
-      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+      await within(panel()).findByText(
+        "Layover can't tell which month “sometime warm” is. Name a month to see the weather, daylight and holidays.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -876,7 +880,9 @@ describe("Workspace: a trip's place", () => {
     };
     await say("Sometime warm instead");
     expect(
-      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+      await within(panel()).findByText(
+        "Layover can't tell which month “sometime warm” is. Name a month to see the weather, daylight and holidays.",
+      ),
     ).toBeInTheDocument();
   });
 

@@ -41,7 +41,7 @@ FEATURE = "research"
 NOT_KNOWN_TEXT = "Layover doesn't know that."
 ADVICE_TEXT = "Layover can't answer that yet."
 NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, daylight and holidays."
-NEEDS_YEAR_TEXT = "Say the month and year together, for example May 2028."
+NEEDS_YEAR_TEXT = "Which year do you mean? Say the month and year together, for example May 2028."
 NEEDS_TOWN_TEXT = (
     "Weather, sea, daylight and the time difference need a town. Ask about a town in {name}."
 )

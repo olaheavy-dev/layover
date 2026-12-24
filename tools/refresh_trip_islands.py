@@ -16,7 +16,8 @@ position out when two statements share the best rank (Kos, Zakynthos, Cagliari);
 Kos and Zakynthos the first is the island's centre. Deprecated statements, 0, 0 and other globes are dropped.
 Positions are rounded to 4 places (tools/position.py).
 
-Names: the town's name in places.json, else Wikidata's English label.
+Names: the reviewed list's `town_name` where the owner chose one, else the town's name in places.json, else
+Wikidata's English label.
 
 The tool writes nothing when an island is not in places.json or any position or name is missing.
 
@@ -110,7 +111,7 @@ def build_rows(islands: list[Row], places_doc: Row, claims: Claims, labels: dict
         island_position, island_date = position(island_id)
         town = town_id or island_id
         town_position, town_date = position(town)
-        name = known[town][0] if town in known else labels.get(town)
+        name = island.get("town_name") or (known[town][0] if town in known else labels.get(town))
         if not name:
             raise ValueError(f"no name for {town}")
         rows.append(

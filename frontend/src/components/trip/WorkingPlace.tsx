@@ -18,7 +18,7 @@ export const factCardId = (kind: FactKind) => `fact-${kind}`;
 function monthNote(monthKey: string | null, when: string | null): string | null {
   if (monthKey !== null) return null;
   return when?.trim()
-    ? `Layover can't read a month from '${when.trim()}'.`
+    ? `Layover can't tell which month “${when.trim()}” is. Name a month to see the weather, daylight and holidays.`
     : "Tell Layover when you would go to see the weather, daylight and holidays.";
 }
 
