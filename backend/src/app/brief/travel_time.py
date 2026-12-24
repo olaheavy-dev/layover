@@ -319,8 +319,9 @@ def month_key(when: TravelTime | None) -> str | None:
     return f"{when.day.isoformat()}/{when.last_day.isoformat()}"
 
 
-def travel_time(when: str | None, today: date) -> TravelTime | None:
-    """The first month written in `when`, with its days; None when there is none."""
+def travel_time(when: str | None, today: date, *, keep_past: bool = False) -> TravelTime | None:
+    """The first month written in `when`, with its days; None when there is none, and, unless
+    `keep_past`, when the year said makes it a past one."""
     if when is None or len(when) > MAX_LENGTH:
         return None
     tokens = _tidy(_TOKEN.findall(when.lower()))
@@ -330,12 +331,26 @@ def travel_time(when: str | None, today: date) -> TravelTime | None:
     first = mentions[0]
     second = mentions[1] if len(mentions) > 1 else None
     if first.first is None:
-        return _month_only(tokens, mentions, today)
+        return _month_only(tokens, mentions, today, keep_past)
     if first.last is not None:
-        return _dates(tokens, mentions, first.first, first.last, first, today)
+        return _dates(tokens, mentions, first.first, first.last, first, today, keep_past)
     if second is not None and second.first is not None and _is_range(tokens, first, second):
-        return _dates(tokens, mentions, first.first, second.first, second, today)
-    return _dates(tokens, mentions, first.first, None, first, today)
+        return _dates(tokens, mentions, first.first, second.first, second, today, keep_past)
+    return _dates(tokens, mentions, first.first, None, first, today, keep_past)
+
+
+def passed_month(when: str | None, today: date) -> str | None:
+    """ "2026-05" when `when` gives no travel time because that month is over: its stay ended
+    before the month of today. None otherwise, so also for a day already past in this month."""
+    if travel_time(when, today) is not None:
+        return None
+    read = travel_time(when, today, keep_past=True)
+    if read is None:
+        return None
+    end = read.last_day or read.day
+    if (end.year, end.month) >= (today.year, today.month):
+        return None
+    return f"{read.year:04d}-{read.month:02d}"
 
 
 class YearNotClear(Exception):
@@ -725,7 +740,9 @@ def _date(year: int, month: int, day: int) -> date | None:
         return None
 
 
-def _month_only(tokens: list[str], mentions: list[_Mention], today: date) -> TravelTime | None:
+def _month_only(
+    tokens: list[str], mentions: list[_Mention], today: date, keep_past: bool
+) -> TravelTime | None:
     mention = mentions[0]
     month = mention.month
     year = _year_said(tokens, mentions, today)
@@ -733,7 +750,7 @@ def _month_only(tokens: list[str], mentions: list[_Mention], today: date) -> Tra
         year = _next_year_of(month, today)
         if month == today.month and _says(tokens, mention, "next"):
             year += 1
-    elif (year, month) < (today.year, today.month):
+    elif (year, month) < (today.year, today.month) and not keep_past:
         return None
     return TravelTime(
         year=year, month=month, day=date(year, month, MIDDLE_DAY), last_day=None, dates_set=False
@@ -747,6 +764,7 @@ def _dates(
     last: int | None,
     end: _Mention,
     today: date,
+    keep_past: bool,
 ) -> TravelTime | None:
     """The stay that starts in the first month of `mentions` and ends in `end`."""
     start = mentions[0]
@@ -766,13 +784,13 @@ def _dates(
             year += 1
     first_day = _date(year, start.month, start_day)
     if first_day is None:
-        return _month_only(tokens, mentions, today)
+        return _month_only(tokens, mentions, today, keep_past)
     last_day = None
     if last is not None:
         last_day = _date(year + int(crosses_new_year), end.month, last)
         if last_day is None or last_day < first_day:
-            return _month_only(tokens, mentions, today)
-    if given and (last_day or first_day) < today:
+            return _month_only(tokens, mentions, today, keep_past)
+    if given and not keep_past and (last_day or first_day) < today:
         return None
     return TravelTime(
         year=first_day.year,

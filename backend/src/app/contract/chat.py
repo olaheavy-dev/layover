@@ -196,8 +196,8 @@ class ReplySaved(_Wire):
 
 
 class TripUpdateValue(BaseModel):
-    """The trip's current state after a change: its place, name and travel month, all three
-    always present, with null for one that is not set (so a cleared month is said, not left
+    """The trip's current state after a change: its place, name, travel month and passed month,
+    all always present, with null for one that is not set (so a cleared month is said, not left
     out). Not a `_Wire` model, which leaves nulls out. The place keeps snake_case, as widgets
     do."""
 
@@ -208,6 +208,9 @@ class TripUpdateValue(BaseModel):
     place: TripPlace | None
     name: str | None
     month_key: str | None  # `app.brief.travel_time.month_key`
+    # "2026-12" when the trip's month is over (`app.brief.travel_time.passed_month`), worked out
+    # when it is sent, never stored. `month_key` is null then.
+    passed_month: str | None
 
 
 class TripUpdate(_Wire):

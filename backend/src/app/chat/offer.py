@@ -17,7 +17,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal, get_args
 
-from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
+from app.brief.travel_time import (
+    MONTHS,
+    TravelTime,
+    month_key,
+    passed_month,
+    travel_time,
+)
 from app.contract.chat import TripUpdateValue
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
@@ -597,11 +603,12 @@ def trip_name(place: TripPlace, when: TravelTime | None) -> str:
 def trip_state(trip: StoredTrip | None, today: date) -> TripUpdateValue:
     """The trip's place, name and travel month as they are now (nothing, for no trip yet)."""
     if trip is None:
-        return TripUpdateValue(place=None, name=None, month_key=None)
+        return TripUpdateValue(place=None, name=None, month_key=None, passed_month=None)
     when = trip.brief.when if trip.brief else None
     name = trip.brief.trip_name if trip.brief else None
     return TripUpdateValue(
         place=trip.place,
         name=name or (trip.place.name if trip.place else None),
         month_key=month_key(travel_time(when, today)),
+        passed_month=passed_month(when, today),
     )

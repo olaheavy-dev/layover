@@ -14,7 +14,7 @@ from itertools import product
 
 import pytest
 
-from app.brief.travel_time import TravelTime, month_key, travel_time
+from app.brief.travel_time import TravelTime, month_key, passed_month, travel_time
 
 TODAY = date(2026, 12, 22)
 
@@ -542,3 +542,34 @@ def test_a_sweep_of_two_months_and_a_year() -> None:
         if travel_time(when, today) != expected:
             wrong.append(when)
     assert wrong == []
+
+
+@pytest.mark.parametrize(
+    ("today", "when", "passed"),
+    [
+        (TODAY, "November 2026", "2026-11"),
+        (TODAY, "12 May 2026", "2026-05"),
+        (TODAY, "12 to 17 May 2026", "2026-05"),
+        # The stay is named by the month it starts in.
+        (TODAY, "28 October 2026 to 3 November 2026", "2026-10"),
+        (TODAY, "January this year", "2026-01"),
+        (date(2027, 1, 2), "December 2026", "2026-12"),
+        # The month of today has not passed, a day of it that has included.
+        (TODAY, "December 2026", None),
+        (TODAY, "12 December 2026", None),
+        (TODAY, "28 November to 3 December 2026", None),
+        # With no year, a month is the next one.
+        (TODAY, "May", None),
+        (date(2027, 1, 2), "December", None),
+        (TODAY, "May 2027", None),
+        # No month to name.
+        (TODAY, "around Easter", None),
+        (TODAY, "2025", None),
+        (TODAY, "", None),
+        (TODAY, None, None),
+    ],
+)
+def test_the_month_that_has_passed(today: date, when: str | None, passed: str | None) -> None:
+    assert passed_month(when, today) == passed
+    if passed is not None:
+        assert travel_time(when, today) is None

@@ -102,6 +102,7 @@ def test_trip_update_always_carries_the_whole_state_with_explicit_nulls() -> Non
             place=TripPlace.model_validate({**LISBON, "country_code": None}),
             name="Lisbon",
             month_key=None,
+            passed_month=None,
         ),
     )
     encoded = encode_event(event)
@@ -110,6 +111,7 @@ def test_trip_update_always_carries_the_whole_state_with_explicit_nulls() -> Non
         "place": {**LISBON, "country_code": None},
         "name": "Lisbon",
         "monthKey": None,
+        "passedMonth": None,
     }
     assert b'"monthKey":null' in encoded
     back = TypeAdapter(ChatEvent).validate_python(json.loads(encoded.removeprefix(b"data: ")))
@@ -117,9 +119,9 @@ def test_trip_update_always_carries_the_whole_state_with_explicit_nulls() -> Non
     assert back.value.month_key is None
 
 
-@pytest.mark.parametrize("missing", ["place", "name", "monthKey"])
-def test_trip_update_needs_all_three_fields(missing: str) -> None:
-    value = {"place": None, "name": None, "monthKey": None}
+@pytest.mark.parametrize("missing", ["place", "name", "monthKey", "passedMonth"])
+def test_trip_update_needs_every_field(missing: str) -> None:
+    value = {"place": None, "name": None, "monthKey": None, "passedMonth": None}
     del value[missing]
     with pytest.raises(ValidationError):
         TripUpdateValue.model_validate(value)

@@ -503,6 +503,7 @@ describe("Workspace: a trip's place", () => {
     facts = [] as never[],
     monthKey = "2027-05" as string | null,
     when = "May 2027" as string | null,
+    passedMonth = null as string | null,
     replies = [] as Parameters<typeof fakeFetch>[0],
     chatFetch = undefined as ReturnType<typeof fakeFetch>["fetch"] | undefined,
   } = {}) {
@@ -518,6 +519,7 @@ describe("Workspace: a trip's place", () => {
         initialPlace={place}
         initialFacts={facts}
         initialMonthKey={monthKey}
+        initialPassedMonth={passedMonth}
         chat={{ tripId: TRIP_ID, fetch: chat.fetch }}
       />,
     );
@@ -557,6 +559,19 @@ describe("Workspace: a trip's place", () => {
         "Tell Layover when you would go to see the weather, daylight and holidays.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["December 2026", "2026-12", "December 2026"],
+    ["12 May 2026", "2026-05", "May 2026"],
+  ])("says that the month of %s has passed", (when, passedMonth, named) => {
+    renderPlace({ monthKey: null, when, passedMonth });
+    expect(
+      within(panel()).getByText(
+        `${named} has passed. Name a new month to see the weather, daylight and holidays.`,
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel()).queryByText(/which month/)).not.toBeInTheDocument();
   });
 
   it("says which words it can't tell a month from, and what to do", () => {
@@ -729,7 +744,12 @@ describe("Workspace: a trip's place", () => {
             {
               type: "CUSTOM",
               name: "trip_update",
-              value: { place: PORTO, name: "Porto, May 2027", monthKey: "2027-05" },
+              value: {
+                place: PORTO,
+                name: "Porto, May 2027",
+                monthKey: "2027-05",
+                passedMonth: null,
+              },
             },
             { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
           ] as never,
@@ -758,10 +778,15 @@ describe("Workspace: a trip's place", () => {
     name: "reply_saved",
     value: { messageSeq },
   });
-  const moved = (monthKey: string | null, name = "Lisbon, June 2027", place: object = LISBON) => ({
+  const moved = (
+    monthKey: string | null,
+    name = "Lisbon, June 2027",
+    place: object = LISBON,
+    passedMonth: string | null = null,
+  ) => ({
     type: "CUSTOM",
     name: "trip_update",
-    value: { place, name, monthKey },
+    value: { place, name, monthKey, passedMonth },
   });
   const shown = (content: object) => ({
     type: "ACTIVITY_SNAPSHOT",
@@ -868,6 +893,25 @@ describe("Workspace: a trip's place", () => {
     expect(composer).toHaveFocus();
     expect(composer).toHaveValue("and for two");
     expect(tripReads()).toHaveLength(1);
+  });
+
+  it("says the month has passed when a reply's update says so", async () => {
+    server.state.trip = {
+      place: LISBON,
+      facts: [],
+      month_key: null,
+      passed_month: "2026-11",
+      brief: brief("November 2026"),
+    };
+    renderPlace({
+      replies: [reply(moved(null, "Lisbon", LISBON, "2026-11"), saved(2))],
+    });
+    await say("November 2026 instead");
+    expect(
+      await within(panel()).findByText(
+        "November 2026 has passed. Name a new month to see the weather, daylight and holidays.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("quotes the saved brief's words in the month note after a saved reply", async () => {

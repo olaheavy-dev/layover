@@ -2,6 +2,7 @@
 
 import { InChatLog } from "@/components/widgets/InChatLog";
 import { AnchorContext, RetryContext } from "@/components/widgets/FactContext";
+import { monthYear } from "@/components/widgets/format";
 import { ActionButton } from "@/components/widgets/WidgetParts";
 import type { Variant } from "@/components/widgets/Widget";
 import { isFactKind, type FactKind, type FactWidget, type TripPlace } from "@/lib/facts";
@@ -15,8 +16,16 @@ import { PINNED_TITLE, workingPlace } from "./sections";
 export const factCardId = (kind: FactKind) => `fact-${kind}`;
 
 // What the panel says when there is no travel month to fetch the dated facts for (spec 6b.5).
-function monthNote(monthKey: string | null, when: string | null): string | null {
+function monthNote(
+  monthKey: string | null,
+  when: string | null,
+  passedMonth: string | null,
+): string | null {
   if (monthKey !== null) return null;
+  const passed = passedMonth ? monthYear(passedMonth) : null;
+  if (passed) {
+    return `${passed} has passed. Name a new month to see the weather, daylight and holidays.`;
+  }
   return when?.trim()
     ? `Layover can't tell which month “${when.trim()}” is. Name a month to see the weather, daylight and holidays.`
     : "Tell Layover when you would go to see the weather, daylight and holidays.";
@@ -30,6 +39,7 @@ export function WorkingPlace({
   dropped,
   retry,
   monthKey,
+  passedMonth,
   when,
   pinned,
 }: {
@@ -39,12 +49,14 @@ export function WorkingPlace({
   dropped: boolean;
   retry: (kind?: FactKind) => void;
   monthKey: string | null;
+  // "2026-12" when the trip's month is over, as the backend worked it out.
+  passedMonth: string | null;
   // The brief's words for when the trip is, if it has any.
   when: string | null;
   pinned: PinnedCard[];
 }) {
   const parts = workingPlace(facts, loading, place, pinned);
-  const month = monthNote(monthKey, when);
+  const month = monthNote(monthKey, when, passedMonth);
   const wrap = (
     widget: { kind: string; state: string },
     variant: Variant,
