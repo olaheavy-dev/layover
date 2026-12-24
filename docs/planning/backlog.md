@@ -96,6 +96,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 238 | #455 | The cost and weather rows change height when they load on a 360 px phone | Build 3 | `noticed` while building #369 during step 3 |
 | 239 | #469 | Back from a new trip opens the trip again, not the home page | Build 3 | `noticed` in the review of #466 |
 | 240 | #470 | The chat has almost no room in a short window or at 200% zoom | Build 3 | `noticed` in the review of #466; needs a design choice |
+| 241 | #472 | "We will next year go in October" is read as this year | Build 3 | `noticed` in the review of #442 and #463 |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
