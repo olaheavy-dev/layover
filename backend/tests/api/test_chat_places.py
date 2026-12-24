@@ -34,10 +34,12 @@ from app.contract.facts import FactKind
 from app.contract.intent import Intent, IntentResult
 from app.contract.place import PlaceRef
 from app.contract.widgets.money import Money
+from app.contract.widgets.not_known import NotKnown
 from app.settings import Settings
 from app.tools.airports import find_departure
 from app.tools.place_match import listed_place
 from app.tools.search_query import PlaceAsk
+from app.trips.stored_widgets import read_stored_widget
 
 from .test_chat_run import body, parse, said
 
@@ -1413,3 +1415,16 @@ async def test_a_departure_said_in_a_newer_yes_drops_the_planned_one(chat: Chat)
     reply = await chat.say("yes")
     assert reply.place == "Lisbon"
     assert airports(reply) == []
+
+
+def test_a_stored_not_known_card_without_a_place_still_reads() -> None:
+    """A card saved before `about` was added. Working: it has no place, so the trip's is meant."""
+    old = {
+        "kind": "not_known",
+        "state": "not_known",
+        "sources": [],
+        "missing": "A travel month",
+    }
+    card = read_stored_widget(old)
+    assert isinstance(card, NotKnown)
+    assert card.about is None

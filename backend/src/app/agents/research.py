@@ -28,7 +28,7 @@ from app.agents.sentences import sentence
 from app.brief.travel_time import TravelTime
 from app.chat.offer import month_text
 from app.contract.facts import FactKind
-from app.contract.place import TripPlace
+from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.facts.asking import PlaceBinding, bind_place
 from app.llm.core.errors import SchemaMismatch
@@ -102,7 +102,13 @@ def asks_advice(question: str) -> bool:
     return _ADVICE.search(_plain(question)) is not None
 
 
-def _not_known(missing: str, reason: str, instead: str, link: str | None = None) -> NotKnown:
+def _not_known(
+    missing: str,
+    reason: str,
+    instead: str,
+    link: str | None = None,
+    place: TripPlace | None = None,
+) -> NotKnown:
     return NotKnown(
         kind="not_known",
         state="not_known",
@@ -111,6 +117,7 @@ def _not_known(missing: str, reason: str, instead: str, link: str | None = None)
         reason=reason,
         instead=instead,
         link=None if link is None else HttpUrl(link),
+        about=None if place is None else PlaceRef(id=place.id, country=place.country),
     )
 
 
@@ -124,9 +131,12 @@ def advice_reply() -> Reply:
     return Reply(ADVICE_TEXT, [widget])
 
 
-def nothing_found() -> Reply:
+def nothing_found(place: TripPlace | None = None) -> Reply:
     widget = _not_known(
-        "An answer to that question", "Layover's sources don't give it", ASK_ABOUT_INSTEAD
+        "An answer to that question",
+        "Layover's sources don't give it",
+        ASK_ABOUT_INSTEAD,
+        place=place,
     )
     return Reply(NOT_KNOWN_TEXT, [widget])
 
@@ -138,16 +148,21 @@ def _without_cards(binding: PlaceBinding, place: TripPlace) -> Reply:
     if binding.missing:
         what = WHAT[binding.missing[0]]
         widget = _not_known(
-            f"The {what} for {place.name}", "Layover's sources don't give it", ASK_ABOUT_INSTEAD
+            f"The {what} for {place.name}",
+            "Layover's sources don't give it",
+            ASK_ABOUT_INSTEAD,
+            place=place,
         )
         return Reply(" ".join(_nothing_for(binding, place)), [widget])
     if binding.needs_town:
-        widget = _not_known("Weather, sea, daylight and time", reason, "Ask about a town")
+        widget = _not_known(
+            "Weather, sea, daylight and time", reason, "Ask about a town", place=place
+        )
         return Reply(NEEDS_TOWN_TEXT.format(name=place.name), [widget])
     if binding.needs_month:
-        widget = _not_known("A travel month", reason, "Say a month, for example May")
+        widget = _not_known("A travel month", reason, "Say a month, for example May", place=place)
         return Reply(NEEDS_MONTH_TEXT, [widget])
-    return nothing_found()
+    return nothing_found(place)
 
 
 def _nothing_for(binding: PlaceBinding, place: TripPlace) -> list[str]:
@@ -163,7 +178,7 @@ def compose(answer: ResearchReply, binding: PlaceBinding, place: TripPlace) -> R
     if answer.about == "entry_or_safety":
         return advice_reply()
     if not binding.cards:
-        return nothing_found() if answer.about == "other" else _without_cards(binding, place)
+        return nothing_found(place) if answer.about == "other" else _without_cards(binding, place)
     found = list(binding.cards.items())
     cards = [
         card for kind in dict.fromkeys(answer.show) for key, card in found if key[0] == kind

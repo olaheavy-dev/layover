@@ -192,9 +192,10 @@ def pending_places(messages: Sequence[StoredMessage]) -> Choices | None:
 
 
 def answered_place(messages: Sequence[StoredMessage]) -> TripPlace | None:
-    """The place whose facts Layover's latest reply showed, by the ID on its cards."""
+    """The place Layover's latest reply was about, by the ID on its cards: facts, or what it
+    did not know about one place."""
     for widget in _latest_reply(messages):
-        if isinstance(widget, PlaceWidget) and widget.about is not None:
+        if isinstance(widget, PlaceWidget | NotKnown) and widget.about is not None:
             return listed_place(widget.about.id)
     return None
 

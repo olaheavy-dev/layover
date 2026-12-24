@@ -36,7 +36,7 @@ from app.chat.offer import PlaceState
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import IntentResult
-from app.contract.place import TripPlace
+from app.contract.place import PlaceWidget, TripPlace
 from app.contract.widgets.climate_chart import ClimateChart, ClimateMonth
 from app.contract.widgets.money import Money
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
@@ -494,6 +494,47 @@ async def test_two_sums_get_a_card_and_a_sentence_each(run: Run) -> None:
     assert kinds(reply) == ["money", "money"]
     assert "£500 is about €500." in reply.text
     assert "£600 is about €600." in reply.text
+
+
+@pytest.mark.parametrize(
+    ("question", "script", "when"),
+    [
+        ("What's the weather in Porto?", answers(tools=calls({"kind": "climate_chart"})), None),
+        ("How warm is it in Porto?", answers(tools=[]), "May"),
+        ("Porto?", answers(about="other", tools=[]), "May"),
+    ],
+    ids=["month-question", "no-call", "other"],
+)
+async def test_a_not_known_card_about_one_place_says_which(
+    run: Run, question: str, script: dict[str, Any], when: str | None
+) -> None:
+    reply = await run(question, script, "Porto", when=when)
+
+    (card,) = reply.widgets[:1]
+    assert isinstance(card, NotKnown)
+    assert card.about is not None
+    assert (card.about.id, card.about.country) == (PORTO.id, "Portugal")
+
+
+async def test_the_town_question_and_a_missing_fact_say_which_place(run: Run) -> None:
+    portugal = await run(
+        "What's the weather in Portugal?", answers("climate_chart"), "Portugal", current=None
+    )
+    madrid = listed("Madrid", "Spain")
+    tools = calls({"kind": "sea_conditions", "month": 8})
+    inland = await run(
+        "How warm is the sea in Madrid in August?",
+        answers("sea_conditions", tools=tools),
+        "Madrid",
+        current=madrid,
+    )
+
+    for reply, country in ((portugal, "Portugal"), (inland, "Spain")):
+        card = reply.widgets[0]
+        assert isinstance(card, NotKnown)
+        assert card.about is not None
+        assert card.about.country == country
+        assert not isinstance(card, PlaceWidget)  # never counted as a card of facts
 
 
 async def test_two_places_of_one_name_ask_which(run: Run) -> None:
