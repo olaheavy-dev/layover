@@ -730,6 +730,9 @@ def _is_a_verb(tokens: list[str], mention: _Mention) -> bool:
     after the year ("we may this year go")."""
     at = mention.at
     before = _token(tokens, at - 1)
+    # "Is it May next year we are going?"
+    if _is_it(tokens, at):
+        return False
     follows = at + 1
     if tokens[at + 1 : at + 3] in (["this", "year"], ["next", "year"]):
         if not _is_who(tokens, at - 1):
@@ -769,8 +772,19 @@ def _is_coming(tokens: list[str], at: int) -> bool:
     )
 
 
+def _is_it(tokens: list[str], at: int) -> bool:
+    """ "Is it May", "so is it May": not "whatever it is it may rain"."""
+    return (
+        _token(tokens, at - 1) == "it"
+        and _token(tokens, at - 2) in ("is", "isn't")
+        and (_starts_a_clause(tokens, at - 2) or _token(tokens, at - 3) in ("so", "and", "but"))
+    )
+
+
 def _is_asked(tokens: list[str], at: int) -> bool:
-    """ "Is May warm?", "how warm is May"."""
+    """ "Is May warm?", "how warm is May", "is it May we are going"."""
+    if _is_it(tokens, at):
+        return True
     return _token(tokens, at - 1) == "is" and (
         _starts_a_clause(tokens, at - 1)
         or _token(tokens, at - 2) in _QUESTION_WORDS

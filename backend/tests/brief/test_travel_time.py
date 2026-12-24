@@ -834,6 +834,16 @@ def test_the_new_rules_keep_to_their_own_shapes(
         (TODAY, "Coming may not be possible until June", middle(2027, 6)),
         (TODAY, "Coming may depend on work, so June", middle(2027, 6)),
         (TODAY, "Coming may be easier in June", middle(2027, 6)),
+        # "Is it May" asks about the month, whoever comes after it.
+        (TODAY, "Is it May next year we are going?", middle(2027, 5)),
+        (TODAY, "Is it May 2028 we are going?", middle(2028, 5)),
+        (TODAY, "Is it May we are going?", middle(2027, 5)),
+        (TODAY, "So is it May next year we are going?", middle(2027, 5)),
+        (TODAY, "Isn't it May next year we are going?", middle(2027, 5)),
+        (TODAY, "Going with the kids, is it May next year they are off?", middle(2027, 5)),
+        (TODAY, "It may next year be cheaper, so June", middle(2027, 6)),
+        (TODAY, "Whatever it is it may rain in June", middle(2027, 6)),
+        (TODAY, "What time is it, may I ask?", None),
         # "coming" rules a month out only in "not this coming May".
         (TODAY, "Grandma isn't coming in June", middle(2027, 6)),
         (TODAY, "The kids are not coming this June", middle(2027, 6)),
