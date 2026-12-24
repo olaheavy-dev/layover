@@ -92,24 +92,12 @@ async def test_an_unclear_message_asks_one_question(models: AgentModels) -> None
     assert result.clarifying_question.strip()
 
 
-def test_an_unsure_reply_without_a_question_is_an_error() -> None:
-    with pytest.raises(ClassifierError):
-        to_result(ClassifierReply(intent=None, confident=False, clarifying_question=None))
-
-
-def test_an_unsure_reply_keeps_the_places_it_read_and_no_topic() -> None:
-    """Layover names them in its own question (#453)."""
-    classified = to_classified(
-        ClassifierReply(
-            intent=None,
-            confident=False,
-            clarifying_question="Which one?",
-            search_places=[PlaceAsk(name="Rome", country=None)],
-            search_topic="food",
-        )
-    )
-    assert classified.places == (PlaceAsk(name="Rome", country=None),)
-    assert classified.topic is None
+@pytest.mark.parametrize("question", [None, "  "])
+def test_an_unsure_reply_needs_no_question(question: str | None) -> None:
+    """Layover writes the question itself (#453), so the model's may be missing."""
+    result = to_result(ClassifierReply(intent=None, confident=False, clarifying_question=question))
+    assert not result.confident
+    assert result.intent is None
 
 
 def test_a_confident_reply_without_an_intent_is_an_error() -> None:

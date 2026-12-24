@@ -167,9 +167,25 @@ async def test_unsure_message_runs_no_tool(app: FastAPI, db_client: httpx.AsyncC
     script = Scripted(None)
     use(app, script)
     events = parse((await db_client.post("/v1/chat", json=body("Lisbon or Porto?"))).text)
-    # Layover's own question, never the classifier's "Which?" (#453). The script lists no place.
-    assert said(events) == "What would you like Layover to help with?"
+    # Layover's own question, never the classifier's "Which?" (#453).
+    assert said(events) == (
+        "Do you want to plan a trip to Lisbon or Porto, or ask a question about one of them?"
+    )
     assert script.calls == ["classify"]
+
+
+async def test_the_clarifying_question_reads_back_on_a_reload(
+    app: FastAPI, db_client: httpx.AsyncClient
+) -> None:
+    use(app, Scripted(None))
+    events = parse((await db_client.post("/v1/chat", json=body("Rome or Florence?"))).text)
+    question = (
+        "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?"
+    )
+    assert said(events) == question
+    created = next(e for e in events if e.type == "CUSTOM" and e.name == "trip_created")
+    trip = (await db_client.get(f"/v1/trips/{created.value.trip_id}")).json()
+    assert [m["text"] for m in trip["messages"]] == ["Rome or Florence?", question]
 
 
 async def test_confirmed_brief_says_compare_comes_next(

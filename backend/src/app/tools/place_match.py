@@ -293,13 +293,29 @@ def countries_of(ask: PlaceAsk) -> frozenset[str]:
     return frozenset(place.country for place in _candidates(ask))
 
 
-def listed_name(ask: PlaceAsk) -> str | None:
-    """The list's own name for the place one name means, to show the traveller. None when the
-    list doesn't have it, or when it is another name for places that are called differently."""
-    found = _candidates(ask)
-    own = [place for place in found if fold(place.name) == fold(ask.name)]
-    names = {place.name for place in own or found}
-    return names.pop() if len(names) == 1 else None
+def listed_name(words: str) -> str | None:
+    """The list's spelling of a place whose own name these words are (never an alias), to show
+    the traveller. Where the list spells it two ways, theirs, else the first in order."""
+    name = fold(words)
+    found = _index(places()).get(name, ())
+    spellings = {place.name for place in found if fold(place.name) == name}
+    if words.strip() in spellings:
+        return words.strip()
+    return min(spellings, default=None)
+
+
+def ends_a_place(first: str, second: str) -> bool:
+    """Whether `second` is a country or region, and a place called `first` is in its country:
+    "Rome, Italy" is then one place."""
+    index = _index(places())
+    where = [p for p in index.get(fold(second), ()) if fold(p.name) == fold(second)]
+    if not where or any(p.kind == "place" for p in where):
+        return False
+    countries = {p.country for p in where}
+    return any(
+        fold(p.name) == fold(first) and p.country in countries and p.name != second
+        for p in index.get(fold(first), ())
+    )
 
 
 def _offerable(found: Sequence[Place]) -> list[Place]:

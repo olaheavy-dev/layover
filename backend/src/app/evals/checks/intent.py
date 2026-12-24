@@ -1,8 +1,15 @@
 """INTENT-01 to INTENT-06, INTENT-09 and INTENT-10: what the traveller gets for each message."""
 
+import re
 from typing import get_args
 
 from app.agents import brief as brief_agent
+from app.agents.clarify import (
+    ONE_PLACE_QUESTION,
+    OPEN_QUESTION,
+    PLACES_QUESTION,
+    question_for,
+)
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.research import ADVICE_TEXT, NOT_KNOWN_TEXT
 from app.agents.supervisor import (
@@ -31,6 +38,7 @@ from app.evals.checks._common import (
 )
 from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecord
 from app.tools.folding import fold
+from app.tools.place_match import listed_name
 from app.tools.search_query import Place
 from app.tools.search_topics import TOPICS
 
@@ -196,6 +204,22 @@ def intent_05(run: RunRecord) -> CheckResult:
     return fail(problem) if problem else ok()
 
 
+def _own_question(text: str) -> bool:
+    """Whether the text is one Layover's code writes: the open question, or a template filled
+    with listed places."""
+    if text == OPEN_QUESTION:
+        return True
+    for template, field in ((ONE_PLACE_QUESTION, "{name}"), (PLACES_QUESTION, "{names}")):
+        before, after = (re.escape(part) for part in template.split(field))
+        found = re.fullmatch(f"{before}(.+){after}", text)
+        if found:
+            said = re.split(r", | or ", found[1])
+            names = [name for part in said if (name := listed_name(part.removeprefix("the ")))]
+            if len(names) == len(said) and question_for(names) == text:
+                return True
+    return False
+
+
 def intent_06(run: RunRecord) -> CheckResult:
     """One clarifying question, and no tool ran: no search, no widget, no brief reply or saved
     brief, and none of Layover's fixed answers."""
@@ -210,6 +234,8 @@ def intent_06(run: RunRecord) -> CheckResult:
         return fail("the reply is a fixed Layover wording, not a clarifying question")
     if len(texts) != 1 or "?" not in texts[0]:
         return fail("the reply is not exactly one question")
+    if not _own_question(texts[0]):
+        return fail("the reply is not Layover's own question")
     return ok()
 
 

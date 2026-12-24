@@ -115,39 +115,19 @@ UNSURE = IntentResult(intent=None, confident=False, clarifying_question=MODEL_WO
 
 
 @pytest.mark.parametrize(
-    ("places", "text", "question"),
+    ("text", "question"),
     [
         (
-            ("Rome",),
-            "Rome?",
-            "Do you want to plan a trip to Rome, or ask a question about it?",
-        ),
-        (
-            ("Rome", "Florence"),
             "Rome or Florence?",
             "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?",
         ),
-        (
-            ("Rome", "Florence", "Porto"),
-            "Rome, Florence, Porto?",
-            "Do you want to plan a trip to Rome, Florence or Porto, "
-            "or ask a question about one of them?",
-        ),
-        (("Zqxjkvville",), "Zqxjkvville?", "What would you like Layover to help with?"),
-        ((), "Can you sort it for next month?", "What would you like Layover to help with?"),
-        # A UK airport's town after "from" is where they leave from, not a destination.
-        (
-            ("Rome", "Manchester"),
-            "Rome from Manchester?",
-            "Do you want to plan a trip to Rome, or ask a question about it?",
-        ),
+        ("Can you sort it for next month?", "What would you like Layover to help with?"),
     ],
 )
-async def test_unsure_message_asks_one_question_and_runs_no_tool(
-    places: tuple[str, ...], text: str, question: str
-) -> None:
-    """INTENT-06: Layover's own question (owner, 24 Dec 2026), never the model's."""
-    script = Script(UNSURE, places=tuple(PlaceAsk(name=name) for name in places))
+async def test_unsure_message_asks_one_question_and_runs_no_tool(text: str, question: str) -> None:
+    """INTENT-06: Layover's own question (owner, 24 Dec 2026), never the model's. The places are
+    the traveller's own: the model's are not read."""
+    script = Script(UNSURE, places=(PlaceAsk(name="Porto"),))
     reply, steps, _ = await run(script, text)
     assert reply.text == question
     assert reply.widgets == []

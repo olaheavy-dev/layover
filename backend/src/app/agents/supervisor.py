@@ -204,7 +204,7 @@ class Routed:
     picked: Departure | None = None
     confirm: bool = False
     # The places and topic the classifier read: what a search is built from, and what Layover's
-    # own questions name. Never used as written: both are checked against Layover's lists.
+    # place questions name. Never used as written: both are checked against Layover's lists.
     places: tuple[PlaceAsk, ...] = ()
     topic: str | None = None
     answer: PlaceAnswer | None = None  # the "place" route only
@@ -369,7 +369,7 @@ class Supervisor:
         classified = await self._team.classify(turn.text, turn.history)
         result = classified.result
         if not result.confident or result.intent is None:
-            return Routed(turn, "clarify", places=classified.places)
+            return Routed(turn, "clarify")
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
             "not_travel": "decline",
@@ -502,5 +502,5 @@ class Supervisor:
         return reply if question is None else with_answer(reply, question, turn.brief)
 
     async def _clarify(self, routed: Routed) -> Reply:
-        # Never the model's question: code writes it, from the places on Layover's list.
-        return Reply(clarifying_question(destinations(routed.places, routed.turn.text)))
+        # Never the model's question: code writes it, from the traveller's own message.
+        return Reply(clarifying_question(routed.turn.text))
