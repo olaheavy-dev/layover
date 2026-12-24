@@ -165,28 +165,35 @@ function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: ()
   const notSent = failure === "lost" || failure === "refused";
   const notice = useRef<HTMLDivElement>(null);
   const shown = useRef(false);
-  // In a short window the notice is not held at the foot, so it is brought into view, once: its
-  // button at the foot of the view, which can be smaller than the notice. A notice that arrives
-  // behind the phone's Trip tab has no size until the chat is opened, so it waits for one.
+  // Each time the notice is, or becomes, not held at the foot (a short window, or one turned short),
+  // it is brought into view once: its button at the foot of the view, which can be smaller than the
+  // notice. A notice behind the phone's Trip tab has no size until the chat is opened, so it waits.
   useEffect(() => {
     const element = notice.current;
-    if (shown.current || !element || getComputedStyle(element).position === "sticky") return;
+    if (!element) return;
     let frame = 0;
-    const bringIntoView = () => {
+    const look = () => {
       cancelAnimationFrame(frame);
       // After the chat has made its own move, and put its place back.
       frame = requestAnimationFrame(() => {
+        // Held at the foot it is in view anyway, and owes a move when it next is not.
+        if (getComputedStyle(element).position === "sticky") {
+          shown.current = false;
+          return;
+        }
         // jsdom gives no element a size.
         if (shown.current || element.clientHeight === 0) return;
         shown.current = true;
         element.scrollIntoView({ block: "end" });
       });
     };
-    bringIntoView();
-    const observer =
-      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(bringIntoView);
+    look();
+    // A change of the window's height alone does not resize the notice.
+    window.addEventListener("resize", look);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(look);
     observer?.observe(element);
     return () => {
+      window.removeEventListener("resize", look);
       observer?.disconnect();
       cancelAnimationFrame(frame);
     };

@@ -507,6 +507,63 @@ for (const where of ["trip", "welcome"] as const) {
   }
 }
 
+const UPRIGHT = { width: 390, height: 844 };
+const SIDEWAYS = { width: 844, height: 450 };
+const retryInView = async (page: Page, view: Locator) => {
+  const button = page.getByRole("button", { name: "Try again" });
+  await expect.poll(() => under(button, view)).toBeLessThanOrEqual(1);
+  await expect.poll(() => under(button, view)).toBeGreaterThan(-24);
+};
+const resize = async (page: Page, size: { width: number; height: number }) => {
+  await page.setViewportSize(size);
+  await settle(page);
+};
+
+for (const where of ["trip", "welcome"] as const) {
+  test(`a notice that stops being held at the foot is brought into view, each time (${where})`, async ({
+    page,
+  }, info) => {
+    onlyOnce(info, 390);
+    const view = await failedReply(page, where, UPRIGHT);
+    await settle(page);
+    for (let turn = 0; turn < 2; turn++) {
+      // Read from the top while the notice is held, then the phone is turned sideways.
+      await view.evaluate((box) => (box.scrollTop = 0));
+      await settle(page);
+      await resize(page, SIDEWAYS);
+      await retryInView(page, view);
+      await resize(page, UPRIGHT);
+    }
+
+    // Short all along from here: the traveller's place is theirs.
+    await resize(page, SIDEWAYS);
+    await retryInView(page, view);
+    await view.evaluate((box) => (box.scrollTop = 0));
+    await settle(page);
+    await resize(page, { ...SIDEWAYS, height: 430 });
+    await settle(page);
+    expect(await view.evaluate((box) => box.scrollTop)).toBe(0);
+  });
+}
+
+test("a window turned short behind the Trip tab brings the notice into view on Chat", async ({
+  page,
+}, info) => {
+  onlyOnce(info, 390);
+  await page.setViewportSize(PHONE);
+  await lisbon(page);
+  await page.setViewportSize(UPRIGHT);
+  await stageReply(page, "cards", true);
+  await say(page, LISBON_IN_SEPTEMBER);
+  await open(page, "Trip");
+  await next(page);
+  await next(page);
+  await expect(page.getByText(UNFINISHED)).toBeAttached();
+  await resize(page, SIDEWAYS);
+  await open(page, "Chat");
+  await retryInView(page, chat(page));
+});
+
 test("a reply that fails behind the Trip tab says so when the chat opens, once", async ({
   page,
 }, info) => {
