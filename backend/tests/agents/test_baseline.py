@@ -462,12 +462,32 @@ async def test_baseline_answers_a_question_about_a_place_with_the_same_tool(
         ],
     )
     assert reply.text == (
-        "Porto in May, typically: highs of 20°C, lows of 10°C and 5 rainy days "
+        "In May, Porto typically has highs of 20°C, lows of 10°C and 5 rainy days "
         "(averages for 1991 to 2020)."
     )
     [card] = reply.widgets
     assert isinstance(card, ClimateChart)
     assert reply.checked == ("Checked typical weather for Porto",)
+
+
+async def test_baseline_says_it_looks_ahead_for_a_past_month(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    reply = await answered(
+        models,
+        facts_server,
+        "What was the weather in Porto in May 2019?",
+        [
+            tool_call("ask_about", place="Porto", country=None),
+            tool_call("place_fact", kind="climate_chart", month=5),
+            facts_of("climate_chart"),
+        ],
+    )
+    assert reply.text == (
+        "Layover can only look up months to come. "
+        "Say the month and year together, for example May 2028."
+    )
+    assert [widget.kind for widget in reply.widgets] == ["not_known"]
 
 
 def everything(reply: SupervisorReply) -> str:

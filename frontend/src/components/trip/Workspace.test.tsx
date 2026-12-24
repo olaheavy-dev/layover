@@ -503,6 +503,7 @@ describe("Workspace: a trip's place", () => {
     facts = [] as never[],
     monthKey = "2027-05" as string | null,
     when = "May 2027" as string | null,
+    passedKey = null as string | null,
     replies = [] as Parameters<typeof fakeFetch>[0],
     chatFetch = undefined as ReturnType<typeof fakeFetch>["fetch"] | undefined,
   } = {}) {
@@ -518,6 +519,7 @@ describe("Workspace: a trip's place", () => {
         initialPlace={place}
         initialFacts={facts}
         initialMonthKey={monthKey}
+        initialPassedKey={passedKey}
         chat={{ tripId: TRIP_ID, fetch: chat.fetch }}
       />,
     );
@@ -559,16 +561,41 @@ describe("Workspace: a trip's place", () => {
     ).toBeInTheDocument();
   });
 
-  it("says which words it can't read a month from", () => {
+  it.each([
+    ["December 2026", "2026-12", "December 2026"],
+    ["12 May 2026", "2026-05", "May 2026"],
+  ])("says that the month of %s has passed", (when, passedKey, named) => {
+    renderPlace({ monthKey: null, when, passedKey });
+    expect(
+      within(panel()).getByText(
+        `${named} has passed. Name a new month to see the weather, daylight and holidays.`,
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel()).queryByText(/which month/)).not.toBeInTheDocument();
+  });
+
+  it("asks when the traveller would go for a day already past in this month", () => {
+    renderPlace({ monthKey: null, when: "12 December 2026", passedKey: "2026-12-12" });
+    expect(
+      within(panel()).getByText(
+        "Tell Layover when you would go to see the weather, daylight and holidays.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel()).queryByText(/has passed|which month/)).not.toBeInTheDocument();
+  });
+
+  it("says which words it can't tell a month from, and what to do", () => {
     renderPlace({ monthKey: null, when: "sometime warm" });
     expect(
-      within(panel()).getByText("Layover can't read a month from 'sometime warm'."),
+      within(panel()).getByText(
+        "Layover can't tell which month “sometime warm” is. Name a month to see the weather, daylight and holidays.",
+      ),
     ).toBeInTheDocument();
   });
 
   it("says nothing about the month once there is one", () => {
     renderPlace();
-    expect(within(panel()).queryByText(/when you would go|read a month/)).not.toBeInTheDocument();
+    expect(within(panel()).queryByText(/when you would go|which month/)).not.toBeInTheDocument();
   });
 
   it("says when the place is not on the map", () => {
@@ -642,7 +669,9 @@ describe("Workspace: a trip's place", () => {
     };
     fireEvent.click(await within(panel()).findByRole("button", { name: "Try again" }));
     expect(
-      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+      await within(panel()).findByText(
+        "Layover can't tell which month “sometime warm” is. Name a month to see the weather, daylight and holidays.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -725,7 +754,12 @@ describe("Workspace: a trip's place", () => {
             {
               type: "CUSTOM",
               name: "trip_update",
-              value: { place: PORTO, name: "Porto, May 2027", monthKey: "2027-05" },
+              value: {
+                place: PORTO,
+                name: "Porto, May 2027",
+                monthKey: "2027-05",
+                passedKey: null,
+              },
             },
             { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
           ] as never,
@@ -754,10 +788,15 @@ describe("Workspace: a trip's place", () => {
     name: "reply_saved",
     value: { messageSeq },
   });
-  const moved = (monthKey: string | null, name = "Lisbon, June 2027", place: object = LISBON) => ({
+  const moved = (
+    monthKey: string | null,
+    name = "Lisbon, June 2027",
+    place: object = LISBON,
+    passedKey: string | null = null,
+  ) => ({
     type: "CUSTOM",
     name: "trip_update",
-    value: { place, name, monthKey },
+    value: { place, name, monthKey, passedKey },
   });
   const shown = (content: object) => ({
     type: "ACTIVITY_SNAPSHOT",
@@ -866,6 +905,25 @@ describe("Workspace: a trip's place", () => {
     expect(tripReads()).toHaveLength(1);
   });
 
+  it("says the month has passed when a reply's update says so", async () => {
+    server.state.trip = {
+      place: LISBON,
+      facts: [],
+      month_key: null,
+      passed_key: "2026-11",
+      brief: brief("November 2026"),
+    };
+    renderPlace({
+      replies: [reply(moved(null, "Lisbon", LISBON, "2026-11"), saved(2))],
+    });
+    await say("November 2026 instead");
+    expect(
+      await within(panel()).findByText(
+        "November 2026 has passed. Name a new month to see the weather, daylight and holidays.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("quotes the saved brief's words in the month note after a saved reply", async () => {
     renderPlace({ replies: [reply(saved(4), moved(null))] });
     server.state.trip = {
@@ -876,7 +934,9 @@ describe("Workspace: a trip's place", () => {
     };
     await say("Sometime warm instead");
     expect(
-      await within(panel()).findByText("Layover can't read a month from 'sometime warm'."),
+      await within(panel()).findByText(
+        "Layover can't tell which month “sometime warm” is. Name a month to see the weather, daylight and holidays.",
+      ),
     ).toBeInTheDocument();
   });
 

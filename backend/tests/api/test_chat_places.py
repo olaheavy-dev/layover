@@ -205,6 +205,15 @@ async def test_yes_saves_the_place_and_asks_the_next_brief_question(chat: Chat) 
     assert (update.name, update.month_key) == ("Lisbon, May 2027", "2027-05")
 
 
+async def test_the_trip_update_says_which_date_has_passed(chat: Chat) -> None:
+    """Today is 22 December 2026, so November 2026 is over."""
+    await plan(chat, "Lisbon in November 2026", "Lisbon", when="November 2026")
+    reply = await chat.say("yes")
+    [update] = reply.updates
+    assert (update.month_key, update.passed_key) == (None, "2026-11")
+    assert reply.trip["passed_key"] == "2026-11"
+
+
 async def test_not_yet_saves_nothing_and_is_not_offered_again(chat: Chat) -> None:
     await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
     reply = await chat.say("Not yet")
@@ -418,8 +427,10 @@ async def test_a_country_asks_which_town(chat: Chat) -> None:
 async def test_an_unknown_place_asks_for_a_larger_town(chat: Chat) -> None:
     reply = await chat.say("What's Positano like?", "destination_facts", ["Positano"])
     assert reply.kinds == ["not_known"]
-    assert reply.text.startswith("Layover doesn't have that place.")
-    assert "larger town nearby" in reply.text
+    assert reply.text == (
+        "Layover can't find that place. Try a larger town nearby, or say "
+        "“carry on without a place”."
+    )
 
 
 async def test_changing_place_asks_first_and_keep_changes_nothing(chat: Chat) -> None:

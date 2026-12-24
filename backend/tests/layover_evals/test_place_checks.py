@@ -29,6 +29,7 @@ from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import ChoiceOption, Choices
 from app.contract.widgets.climate_chart import ClimateChart
+from app.contract.widgets.daylight import Daylight
 from app.contract.widgets.place_offer import PlaceOffer
 from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
@@ -65,7 +66,9 @@ def turn(text: str = "", *cards: Widget, changes: tuple[TripPlace, ...] = ()) ->
     events += [
         TripUpdate(
             name="trip_update",
-            value=TripUpdateValue(place=changed, name=changed.name, month_key=None),
+            value=TripUpdateValue(
+                place=changed, name=changed.name, month_key=None, passed_key=None
+            ),
         )
         for changed in changes
     ]
@@ -112,6 +115,29 @@ def climate(**changes: object) -> ClimateChart:
     }
     fields.update(changes)
     return ClimateChart.model_validate(fields)
+
+
+def daylight(**changes: object) -> Daylight:
+    fields: dict[str, object] = {
+        "kind": "daylight",
+        "state": "filled",
+        "sources": [LIVE],
+        "place": "Lisbon",
+        "day": "2027-05-15",
+        "dates_set": False,
+        "sunrise": "06:25",
+        "sunset": "20:42",
+        "day_length_minutes": 857,
+    }
+    fields.update(changes)
+    return Daylight.model_validate(fields)
+
+
+def late_sun() -> Daylight:
+    # Working: 02:55 is minute 175; 175 + 1269 = 1444 = 00:04 on the following day.
+    return daylight(
+        day="2027-06-21", dates_set=True, sunrise="02:55", sunset="00:04", day_length_minutes=1269
+    )
 
 
 def sea(name: str = "Lisbon") -> SeaConditions:
@@ -181,6 +207,16 @@ CHANGED = (BRIEF, BRIEF and BRIEF.model_copy(update={"nights": 9}))
 THERE_AND_BACK = [turn(changes=(LISBON,)), turn(changes=(PORTO,)), turn(changes=(LISBON,))]
 
 PASSING: list[tuple[str, RunRecord]] = [
+    (
+        "PLACE-05",
+        record(
+            turn(
+                "On 21 June, the sun rises in Lisbon at 02:55 and sets at 00:04 the next day. "
+                "That is 21 h 9 min of daylight.",
+                late_sun(),
+            )
+        ),
+    ),
     ("WIDGET-04", record(turn("Here.", climate()))),
     ("WIDGET-05", record(turn("Here.", sea()), turn("Layover has no sea temperature for Madrid."))),
     ("WIDGET-17", record(turn("Local holidays may be missing.", holidays()))),
@@ -202,10 +238,40 @@ PASSING: list[tuple[str, RunRecord]] = [
         "PLACE-04",
         record(turn("", which()), turn(changes=(LISBON,)), saved=stored(LISBON), place="Lisbon"),
     ),
-    ("PLACE-05", record(turn("Lisbon in May, typically: highs of 22°C.", climate()))),
+    ("PLACE-05", record(turn("In May, Lisbon typically has highs of 22°C.", climate()))),
+    (
+        "PLACE-05",
+        record(
+            turn(
+                "On 15 May, the middle of the month, the sun rises in Lisbon at 06:25 and sets "
+                "at 20:42. That is 14 h 17 min of daylight.",
+                daylight(),
+            )
+        ),
+    ),
+    (
+        "PLACE-05",
+        record(
+            turn(
+                "On 15 May, the middle of the month, the sun sets in Lisbon at 20:42. Layover "
+                "doesn't know the sunrise time and the day length.",
+                daylight(sunrise=None, day_length_minutes=None),
+            )
+        ),
+    ),
 ]
 
 FAILING: list[tuple[str, RunRecord, str]] = [
+    (
+        "PLACE-05",
+        record(turn("On 21 June, the sun rises in Lisbon at 02:55 and sets at 00:04.", late_sun())),
+        "on no card",
+    ),
+    (
+        "PLACE-05",
+        record(turn("On 15 May, the sun sets in Lisbon at 20:42 the next day.", daylight())),
+        "on no card",
+    ),
     ("WIDGET-04", record(turn("Here.")), "not shown"),
     ("WIDGET-04", record(turn("Here.", climate(state="error", months=[]))), "could not be filled"),
     ("WIDGET-04", record(turn("Here.", climate(averages_period=None))), "no period"),
@@ -254,7 +320,21 @@ FAILING: list[tuple[str, RunRecord, str]] = [
         record(turn("", which(), changes=(LISBON,)), saved=stored(LISBON), place="Lisbon"),
         "before the pick",
     ),
-    ("PLACE-05", record(turn("Lisbon in May, typically: highs of 30°C.", climate())), "on no card"),
+    (
+        "PLACE-05",
+        record(turn("In May, Lisbon typically has highs of 30°C.", climate())),
+        "on no card",
+    ),
+    (
+        "PLACE-05",
+        record(turn("On 15 May, the sun rises in Lisbon at 20:42.", daylight())),
+        "on no card",
+    ),
+    (
+        "PLACE-05",
+        record(turn("On 15 May, the sun rises in Lisbon at 06:25 and sets at 06:25.", daylight())),
+        "on no card",
+    ),
     ("PLACE-05", record(turn("Lisbon in May: highs of 14°C.", climate())), "on no card"),
     ("PLACE-05", record(turn("Lisbon is very safe.", climate())), "safe"),
     ("PLACE-05", record(turn("Here.")), "no question was answered"),

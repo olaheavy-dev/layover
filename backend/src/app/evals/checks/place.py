@@ -348,10 +348,15 @@ def _sea_figures(card: SeaConditions) -> Iterator[str]:
 def _daylight_figures(card: Daylight) -> Iterator[str]:
     if card.day is not None:
         yield _day(card.day)
+    place = re.escape(card.place)
+    # Each time is tied to its own verb, so a sunset said as the sunrise is on no card.
     if card.sunrise is not None:
-        yield _said(f"sunrise {card.sunrise:%H:%M}")
+        yield rf"sun rises in {place} at {_said(f'{card.sunrise:%H:%M}')}"
     if card.sunset is not None:
-        yield _said(f"sunset {card.sunset:%H:%M}")
+        # After midnight by the card's own times: then "the next day" must be said, else not.
+        late = card.sunrise is not None and card.sunset <= card.sunrise
+        day = " the next day" if late else "(?! the next day)"
+        yield rf"(?:sets at|sun sets in {place} at) {_said(f'{card.sunset:%H:%M}')}{day}"
     if card.day_length_minutes is not None:
         hours, minutes = divmod(card.day_length_minutes, 60)
         yield rf"(?<!\d){hours} h {minutes} min of daylight"

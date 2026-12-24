@@ -319,8 +319,9 @@ def month_key(when: TravelTime | None) -> str | None:
     return f"{when.day.isoformat()}/{when.last_day.isoformat()}"
 
 
-def travel_time(when: str | None, today: date) -> TravelTime | None:
-    """The first month written in `when`, with its days; None when there is none."""
+def travel_time(when: str | None, today: date, *, keep_past: bool = False) -> TravelTime | None:
+    """The first month written in `when`, with its days; None when there is none, and, unless
+    `keep_past`, when the year said makes it a past one."""
     if when is None or len(when) > MAX_LENGTH:
         return None
     tokens = _tidy(_TOKEN.findall(when.lower()))
@@ -330,16 +331,36 @@ def travel_time(when: str | None, today: date) -> TravelTime | None:
     first = mentions[0]
     second = mentions[1] if len(mentions) > 1 else None
     if first.first is None:
-        return _month_only(tokens, mentions, today)
+        return _month_only(tokens, mentions, today, keep_past)
     if first.last is not None:
-        return _dates(tokens, mentions, first.first, first.last, first, today)
+        return _dates(tokens, mentions, first.first, first.last, first, today, keep_past)
     if second is not None and second.first is not None and _is_range(tokens, first, second):
-        return _dates(tokens, mentions, first.first, second.first, second, today)
-    return _dates(tokens, mentions, first.first, None, first, today)
+        return _dates(tokens, mentions, first.first, second.first, second, today, keep_past)
+    return _dates(tokens, mentions, first.first, None, first, today, keep_past)
+
+
+def passed_key(when: str | None, today: date) -> str | None:
+    """Why `when` gives no travel time although it names a month, written like `month_key`:
+    "2026-05" when that month is over (the stay ended before the month of today), and the stay's
+    last day, "2026-12-12", when only the days are over. None otherwise."""
+    if travel_time(when, today) is not None:
+        return None
+    read = travel_time(when, today, keep_past=True)
+    if read is None:
+        return None
+    end = read.last_day or read.day
+    if (end.year, end.month) >= (today.year, today.month):
+        return end.isoformat()
+    return f"{read.year:04d}-{read.month:02d}"
 
 
 class YearNotClear(Exception):
     """The text says a year, but not beside the month asked about, or only a past one."""
+
+
+class MonthPassed(YearNotClear):
+    """Every time the month asked about is named, it has its own year and is past, its month or
+    its day."""
 
 
 def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
@@ -355,6 +376,10 @@ def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
     return years
 
 
+# "At last May" and "the last May bank holiday" are not about a May that is over.
+_NOT_THE_PAST_ONE = re.compile(rf"\b(at|the) last\b(?=\s+(?:{'|'.join(MONTHS)})\b)")
+
+
 def month_asked(
     text: str, month: int | None, today: date, trip: TravelTime | None = None
 ) -> TravelTime | None:
@@ -364,18 +389,72 @@ def month_asked(
     it is written beside the month (the owner's rule, register, 24 Dec 2026).
 
     - The month has its own year: that one; the first not past, if it is named more than once.
+    - Each time it is named it is past, by its own year or by "last" directly before it:
+      MonthPassed.
     - The text says a year somewhere else: YearNotClear, never a guess.
     - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
       day) and no "this" or "next" says which one, else the next such month. None when it names
-      no month."""
-    tokens = _tidy(_TOKEN.findall(text.lower()))
+      no month.
+
+    "Last May" counts as past only when May is nowhere named without "last". With no `month`, a
+    past one does not hide a later one that can be answered, and a "last" month not read as one
+    is left to the trip's."""
+    tokens = _tidy(_TOKEN.findall(_NOT_THE_PAST_ONE.sub(r"\1", text.lower())))
     mentions = _months_written(tokens)
-    if month is None and mentions:
-        month = mentions[0].month
+    # "last May", which is not always read as a month: "Last May we went".
+    lasts = {
+        at
+        for at, token in enumerate(tokens)
+        if token in MONTHS and _token(tokens, at - 1) == "last"
+    }
+
+    def asked(month: int | None) -> TravelTime | None:
+        return _month_asked(text, tokens, mentions, lasts, month, today, trip)
+
+    if month is not None:
+        return asked(month)
+    read = {mention.at for mention in mentions}
+    if trip is not None:
+        lasts &= read  # "Last May it rained": the question is about the trip
+    named = [MONTHS[tokens[at]] for at in sorted(lasts | read)]
+    passed = False
+    for one in dict.fromkeys(named):
+        try:
+            return asked(one)
+        except MonthPassed:
+            passed = True
+        except YearNotClear:
+            if not passed:
+                raise
+    if passed:
+        raise MonthPassed
+    return asked(None)
+
+
+def _month_asked(
+    text: str,
+    tokens: list[str],
+    mentions: list[_Mention],
+    lasts: set[int],
+    month: int | None,
+    today: date,
+    trip: TravelTime | None,
+) -> TravelTime | None:
+    """`month_asked` for one month, or for a text that names none."""
+    # "It rained last May. Is May warm?": the other May may be the question's.
+    if month is not None and any(
+        MONTHS.get(token) == month and _token(tokens, at - 1) != "last"
+        for at, token in enumerate(tokens)
+    ):
+        lasts = set()
     said = [mention for mention in mentions if mention.month == month]
+    # The times it is named: as a month, or after "last" where it was not read as one.
+    others = {at for at in lasts if MONTHS[tokens[at]] == month} - {m.at for m in said}
+    passed = len(others)
     for mention in said:
         year = _year_of_its_own(tokens, mentions, mention, today)
         if year is None:
+            passed += mention.at in lasts
             continue
         # The first month may start a stay that ends in another ("28 May 2028 to 3 June 2028").
         whole = travel_time(text, today) if mention is mentions[0] else None
@@ -384,6 +463,10 @@ def month_asked(
         when = travel_time(f"{_phrase(tokens, mention)} {year}", today)
         if when is not None:
             return when
+        # A past day of this month is past too.
+        passed += (year, mention.month) <= (today.year, today.month)
+    if passed and passed == len(said) + len(others):
+        raise MonthPassed
     if _says_a_year(tokens):
         raise YearNotClear
     if month is None:
@@ -418,22 +501,34 @@ def _year_of_its_own(
     tokens: list[str], mentions: list[_Mention], mention: _Mention, today: date
 ) -> int | None:
     """The year directly after the month or its days ("October 2028", "October in 2028", "October
-    next year"), else directly before it, unless that one directly follows another month."""
+    next year"), else directly before it, unless that one directly follows another month, or
+    is a past one across a comma."""
     after = mention.end + (_token(tokens, mention.end) in (",", "of", "in"))
     before = mention.start - 1
     before -= _token(tokens, before) in (",", "in")
     follows = {
         at for other in mentions if other is not mention for at in (other.end, other.end + 1)
     }
-    for at, start in ((after, after), (before, before - 1)):
-        if at == before and follows & {before, before - 1}:
-            return None
-        if (year := _trip_year_at(tokens, at)) is not None:
-            return year
-        if tokens[max(start, 0) : start + 2] == ["next", "year"]:
-            return today.year + 1
-        if tokens[max(start, 0) : start + 2] == ["this", "year"]:
-            return today.year
+    year = _year_written(tokens, after, after, today)
+    if year is not None or follows & {before, before - 1}:
+        return year
+    year = _year_written(tokens, before, before - 1, today)
+    # "We went in 2019, October this time": across a comma a past year may be about something
+    # else, so it is not the month's own.
+    comma = _token(tokens, mention.start - 1) == ","
+    if year is not None and comma and (year, mention.month) < (today.year, today.month):
+        return None
+    return year
+
+
+def _year_written(tokens: list[str], at: int, words_at: int, today: date) -> int | None:
+    """The year at `at`, or the one "next", "this" or "last year" at `words_at` means."""
+    if (year := _trip_year_at(tokens, at)) is not None:
+        return year
+    words = tokens[max(words_at, 0) : words_at + 2]
+    for word, offset in (("next", 1), ("this", 0), ("last", -1)):
+        if words == [word, "year"]:
+            return today.year + offset
     return None
 
 
@@ -716,7 +811,9 @@ def _date(year: int, month: int, day: int) -> date | None:
         return None
 
 
-def _month_only(tokens: list[str], mentions: list[_Mention], today: date) -> TravelTime | None:
+def _month_only(
+    tokens: list[str], mentions: list[_Mention], today: date, keep_past: bool
+) -> TravelTime | None:
     mention = mentions[0]
     month = mention.month
     year = _year_said(tokens, mentions, today)
@@ -724,7 +821,7 @@ def _month_only(tokens: list[str], mentions: list[_Mention], today: date) -> Tra
         year = _next_year_of(month, today)
         if month == today.month and _says(tokens, mention, "next"):
             year += 1
-    elif (year, month) < (today.year, today.month):
+    elif (year, month) < (today.year, today.month) and not keep_past:
         return None
     return TravelTime(
         year=year, month=month, day=date(year, month, MIDDLE_DAY), last_day=None, dates_set=False
@@ -738,6 +835,7 @@ def _dates(
     last: int | None,
     end: _Mention,
     today: date,
+    keep_past: bool,
 ) -> TravelTime | None:
     """The stay that starts in the first month of `mentions` and ends in `end`."""
     start = mentions[0]
@@ -757,13 +855,13 @@ def _dates(
             year += 1
     first_day = _date(year, start.month, start_day)
     if first_day is None:
-        return _month_only(tokens, mentions, today)
+        return _month_only(tokens, mentions, today, keep_past)
     last_day = None
     if last is not None:
         last_day = _date(year + int(crosses_new_year), end.month, last)
         if last_day is None or last_day < first_day:
-            return _month_only(tokens, mentions, today)
-    if given and (last_day or first_day) < today:
+            return _month_only(tokens, mentions, today, keep_past)
+    if given and not keep_past and (last_day or first_day) < today:
         return None
     return TravelTime(
         year=first_day.year,
