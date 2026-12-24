@@ -263,6 +263,47 @@ def test_holiday_names_are_the_countrys_own_english(
     assert [(h.day.day, h.name) for h in result.holidays] == expected
 
 
+@pytest.mark.parametrize(
+    ("country", "month", "language", "day", "name"),
+    [
+        # 1 May is Labour Day in both.
+        ("CM", 5, "en_CM", 1, "Labour Day"),
+        ("CY", 5, "en_CY", 1, "Labour Day"),
+        # Ching Ming falls on 5 April in 2027.
+        ("HK", 4, "en_HK", 5, "Ching Ming Festival"),
+    ],
+)
+def test_holiday_names_use_the_countrys_english_beside_its_own_language(
+    country: str, month: int, language: str, day: int, name: str
+) -> None:
+    """A country whose own language is not English still gets its own English where there is one.
+
+    Working: Cameroon's default is fr, Cyprus's el and Hong Kong's zh_HK, and the library has
+    en_CM, en_CY and en_HK for them.
+    Source: owner, 24 Dec 2026, "Country's own English (Recommended)"; the spellings are the
+    library's en_CM, en_CY and en_HK names (https://holidays.readthedocs.io/en/latest/).
+    """
+    assert name_language(country) == language
+
+    result = national_holidays(country, 2027, month)
+
+    assert (day, name) in [(h.day.day, h.name) for h in result.holidays]
+
+
+def test_holiday_name_language_for_an_alias_and_a_lower_case_code() -> None:
+    """The country's own English is found from the library's alias and from a lower-case code.
+
+    Working: "HKG" is the library's alpha-3 alias for Hong Kong, so it takes en_HK; the adapter
+    upper-cases "cy", so Cyprus's 1 May 2027 is "Labour Day" there too.
+    Source: https://holidays.readthedocs.io/en/latest/ (country codes).
+    """
+    assert name_language("HKG") == "en_HK"
+
+    result = national_holidays("cy", 2027, 5)
+
+    assert (1, "Labour Day") in [(h.day.day, h.name) for h in result.holidays]
+
+
 def test_holiday_names_in_india_are_indian_english() -> None:
     """India's own English is en_IN, which spells the feast "Id-ul-Fitr".
 
@@ -278,14 +319,14 @@ def test_holiday_names_in_india_are_indian_english() -> None:
     assert "Eid al-Fitr" not in names
 
 
-@pytest.mark.parametrize("country", ["PT", "FR", "MA", "CM"])
+@pytest.mark.parametrize("country", ["PT", "FR", "MA"])
 def test_holiday_names_fall_back_to_american_english(country: str) -> None:
-    """A country whose own language is not English, and without en_GB, gets en_US.
+    """A country without en_GB and without its own English gets en_US.
 
-    Working: the library's default languages are pt_PT (Portugal), fr (France and Cameroon) and
-    ar (Morocco), so none is an "en_" language. Cameroon has en_CM, but it is not its default.
-    Source: owner, 24 Dec 2026, "Country's own English (Recommended)", which takes the country's
-    own English only when its default language is English.
+    Working: the library's languages for Portugal (en_US, pt_PT, uk), France (en_US, fr, th, uk)
+    and Morocco (ar, en_US, es, fr, hi, ur_PK, zgh) hold neither en_GB nor en_PT, en_FR or en_MA.
+    Source: owner, 24 Dec 2026, "Country's own English (Recommended)": British first, then the
+    country's own English, then American.
     """
     assert name_language(country) == "en_US"
 

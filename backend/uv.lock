@@ -293,7 +293,7 @@ requires-dist = [
     { name = "astral", specifier = "==3.2" },
     { name = "boto3", marker = "extra == 'storage'", specifier = ">=1.43.118" },
     { name = "fastapi", extras = ["standard-no-fastapi-cloud-cli"], specifier = ">=0.168.1,<0.169" },
-    { name = "holidays", specifier = ">=0.109" },
+    { name = "holidays", specifier = ">=0.111" },
     { name = "langchain", marker = "extra == 'langchain'", specifier = ">=1.4.7" },
     { name = "langchain-anthropic", marker = "extra == 'langchain'", specifier = ">=1.7.6" },
     { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=1.7.0" },

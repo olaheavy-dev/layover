@@ -39,7 +39,7 @@ def _release() -> dict[str, str]:
 
 def name_language(country: str) -> str:
     """The language for holiday names: `en_GB` where the library has it, else the country's own
-    English (its default language, when that is an English one the library has), else `en_US`.
+    English (`en_` and its code, for example `en_CY`), else `en_US`.
 
     Owner's choice, 24 Dec 2026: "Country's own English (Recommended)", which amends "British
     where available" (9 Dec 2026). Names are quoted as the library gives them, never translated.
@@ -49,10 +49,9 @@ def name_language(country: str) -> str:
     supported = calendar.supported_languages
     if "en_GB" in supported:
         return "en_GB"
-    own = calendar.default_language
-    if own and own.startswith("en_") and own in supported:
-        return own
-    return "en_US"
+    # The calendar's own code, so an alias ("HKG") finds en_HK.
+    own = f"en_{calendar.country}"
+    return own if own in supported else "en_US"
 
 
 def national_holidays(
