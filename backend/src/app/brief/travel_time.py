@@ -13,7 +13,9 @@ month ("sometime warm") give None: nothing is guessed (decision 0011, rule 1).
   beside the month or the date.
 - "may" and "march" are months only when written as one: after "in", "for", "around" and the
   like, beside a day or a year, joined to another month, at the start or on their own. Before a
-  pronoun or a verb they are verbs.
+  pronoun or a verb they are verbs. Straight after a pronoun, "may this year go" is one too.
+- "This coming May" is the next May to come.
+- In "last year May, this year June", June is meant: the month of last year is over.
 - A month the traveller rules out ("except August") is not read.
 - Dates that cannot be ("31 June", "17 to 12 May") keep only the month.
 - A month or date in a past year gives None.
@@ -69,6 +71,8 @@ _BEFORE_A_MONTH = frozenset(
         "from",
         "since",
         "by",
+        "coming",
+        "is",
     }
 )
 # After these, "may" is the month even when a verb follows ("in May I want to go").
@@ -83,6 +87,7 @@ _SURELY_BEFORE_A_MONTH = frozenset(
         "about",
         "during",
         "until",
+        "coming",
     }
 )
 # Before one of these, "may" and "march" are verbs.
@@ -128,6 +133,14 @@ _SUBJECT_OR_VERB = frozenset(
         "well",
     }
 )
+_PRONOUNS = frozenset({"i", "we", "you", "they", "he", "she", "it"})
+# Words that may stand between "next", "this" or "last" and the month ("last mid May").
+_PART_OF_MONTH = frozenset({"mid", "early", "late", "-"})
+# After one of these, "does the season last May to October" uses "last" as a verb.
+_BEFORE_THE_VERB_LAST = frozenset(
+    {"does", "do", "will", "would", "can", "could", "might", "should"}
+)
+_SENTENCE_ENDS = frozenset({".", "?", "!", ";"})
 _RANGE = frozenset({"to", "until", "till", "through", "thru", "-", "\u2013", "\u2014"})
 _LIST = frozenset({"and", "or", ",", "&", "+", "/"})
 _JOINS_MONTHS = _RANGE | _LIST | {"nor"}
@@ -158,6 +171,7 @@ _BETWEEN_NOT_AND_MONTH = frozenset(
         "manage",
         "next",
         "this",
+        "coming",
     }
 )
 _MOST_WORDS_BETWEEN = 5
@@ -325,7 +339,7 @@ def travel_time(when: str | None, today: date, *, keep_past: bool = False) -> Tr
     if when is None or len(when) > MAX_LENGTH:
         return None
     tokens = _tidy(_TOKEN.findall(when.lower()))
-    mentions = _months_written(tokens)
+    mentions = _without_last_years(tokens, _months_written(tokens))
     if not mentions:
         return None
     first = mentions[0]
@@ -376,8 +390,13 @@ def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
     return years
 
 
-# "At last May" and "the last May bank holiday" are not about a May that is over.
-_NOT_THE_PAST_ONE = re.compile(rf"\b(at|the) last\b(?=\s+(?:{'|'.join(MONTHS)})\b)")
+# "At (long) last May" and "the last May bank holiday" (or weekend) are not about a May that is
+# over. "The last May we were there" is.
+_A_MONTH_NEXT = rf"(?:(?:early|mid|late)[\s-]+)?(?:{'|'.join(MONTHS)})\b"
+_NOT_THE_PAST_ONE = re.compile(
+    rf"\b(?:(at(?: long)?) last\b(?=\s+{_A_MONTH_NEXT})"
+    rf"|(the) last\b(?=\s+{_A_MONTH_NEXT}\s+(?:bank|weekend)\b))"
+)
 
 
 def month_asked(
@@ -390,7 +409,8 @@ def month_asked(
 
     - The month has its own year: that one; the first not past, if it is named more than once.
     - Each time it is named it is past, by its own year or by "last" directly before it:
-      MonthPassed.
+      MonthPassed. "Last" counts across "mid", "early" and "late", and is a verb in "does the
+      season last May to October".
     - The text says a year somewhere else: YearNotClear, never a guess.
     - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
       day) and no "this" or "next" says which one, else the next such month. None when it names
@@ -399,14 +419,10 @@ def month_asked(
     "Last May" counts as past only when May is nowhere named without "last". With no `month`, a
     past one does not hide a later one that can be answered, and a "last" month not read as one
     is left to the trip's."""
-    tokens = _tidy(_TOKEN.findall(_NOT_THE_PAST_ONE.sub(r"\1", text.lower())))
+    tokens = _tidy(_TOKEN.findall(_NOT_THE_PAST_ONE.sub(r"\1\2", text.lower())))
     mentions = _months_written(tokens)
     # "last May", which is not always read as a month: "Last May we went".
-    lasts = {
-        at
-        for at, token in enumerate(tokens)
-        if token in MONTHS and _token(tokens, at - 1) == "last"
-    }
+    lasts = {at for at, token in enumerate(tokens) if token in MONTHS and _says_last(tokens, at)}
 
     def asked(month: int | None) -> TravelTime | None:
         return _month_asked(text, tokens, mentions, lasts, month, today, trip)
@@ -443,7 +459,10 @@ def _month_asked(
     """`month_asked` for one month, or for a text that names none."""
     # "It rained last May. Is May warm?": the other May may be the question's.
     if month is not None and any(
-        MONTHS.get(token) == month and _token(tokens, at - 1) != "last"
+        MONTHS.get(token) == month
+        and not _says_last(tokens, at)
+        # "I may go again" does not name May; "Will May be better?" does.
+        and not _is_a_verb_beside_a_pronoun(tokens, at)
         for at, token in enumerate(tokens)
     ):
         lasts = set()
@@ -458,7 +477,7 @@ def _month_asked(
             continue
         # The first month may start a stay that ends in another ("28 May 2028 to 3 June 2028").
         whole = travel_time(text, today) if mention is mentions[0] else None
-        if whole is not None and whole.year == year:
+        if whole is not None and (whole.year, whole.month) == (year, mention.month):
             return whole
         when = travel_time(f"{_phrase(tokens, mention)} {year}", today)
         if when is not None:
@@ -474,7 +493,11 @@ def _month_asked(
     when = travel_time(text, today)
     if when is None or when.month != month:
         name = next(name for name, number in MONTHS.items() if number == month)
-        when = travel_time(_phrase(tokens, said[0]) if said else f"in {name}", today)
+        phrase = _phrase(tokens, said[0]) if said else f"in {name}"
+        when = travel_time(phrase, today)
+        # "this December 3", after the 3rd.
+        if when is None and passed_key(phrase, today) is not None:
+            raise MonthPassed
     if any(_says(tokens, mention, word) for mention in said for word in ("next", "this", "coming")):
         return when
     year = years_of_a_stay(trip).get(month)
@@ -492,8 +515,12 @@ def _in_year(when: TravelTime, year: int) -> TravelTime:
 
 
 def _phrase(tokens: list[str], mention: _Mention) -> str:
-    """The month and its days, on their own: "in october", "3 october"."""
+    """The month and its days, on their own, with the "next" or "this" said of them: "in october",
+    "3 october", "next december"."""
     words = " ".join(tokens[mention.start : mention.end])
+    for word in ("next", "this"):
+        if _says(tokens, mention, word) and word not in words.split():
+            return f"{word} {words}"
     return f"in {words}" if mention.first is None and not mention.unclear else words
 
 
@@ -682,19 +709,28 @@ def _ruled_out(tokens: list[str], mention: _Mention) -> bool:
 
 def _is_a_verb(tokens: list[str], mention: _Mention) -> bool:
     """A pronoun or a verb follows ("may I", "12 may work") and nothing before says month. A
-    year after it ("May this year") is not such a word."""
+    year after it ("May this year") is not such a word, unless a pronoun is before and a verb
+    after the year ("we may this year go")."""
     at = mention.at
-    if (
-        tokens[at + 1 : at + 3] in (["this", "year"], ["next", "year"])
-        or _year_at(tokens, at + 1) is not None
-    ):
+    before = _token(tokens, at - 1)
+    follows = at + 1
+    if tokens[at + 1 : at + 3] in (["this", "year"], ["next", "year"]):
+        if before not in _PRONOUNS:
+            return False
+        follows = at + 3
+    elif _year_at(tokens, at + 1) is not None:
         return False
-    before = _token(tokens, mention.at - 1)
     return (
-        tokens[mention.at] in _ALSO_VERBS
-        and _token(tokens, mention.at + 1) in _SUBJECT_OR_VERB
+        tokens[at] in _ALSO_VERBS
+        and _token(tokens, follows) in _SUBJECT_OR_VERB
         and before not in _SURELY_BEFORE_A_MONTH
     )
+
+
+def _is_a_verb_beside_a_pronoun(tokens: list[str], at: int) -> bool:
+    """ "I may go", "may I ask"."""
+    beside = {_token(tokens, at - 1), _token(tokens, at + 1)}
+    return bool(beside & _PRONOUNS) and _is_a_verb(tokens, _mention(tokens, at, _RANGE))
 
 
 def _written_as_a_month(tokens: list[str], mention: _Mention) -> bool:
@@ -763,11 +799,55 @@ def _says(tokens: list[str], mention: _Mention, word: str) -> bool:
     """Whether "next" or "this" stands before the month or its days ("next mid May", "this 23
     December")."""
     for before in (mention.at - 1, mention.start - 1):
-        while _token(tokens, before) in ("mid", "early", "late", "-"):
+        while _token(tokens, before) in _PART_OF_MONTH:
             before -= 1
         if _token(tokens, before) == word:
             return True
     return False
+
+
+def _says_last(tokens: list[str], at: int) -> bool:
+    """Whether "last" stands before the month at `at` and means a past one. It is a verb when a
+    "does" or a "will" comes earlier in the sentence and the month starts a run of months."""
+    last = at - 1
+    while _token(tokens, last) in _PART_OF_MONTH:
+        last -= 1
+    if _token(tokens, last) != "last":
+        return False
+    if _token(tokens, at + 1) not in _RANGE or _token(tokens, at + 2) not in MONTHS:
+        return True
+    for before in range(last - 1, -1, -1):
+        if tokens[before] in _SENTENCE_ENDS:
+            break
+        if tokens[before] in _BEFORE_THE_VERB_LAST:
+            return False
+    return True
+
+
+def _without_last_years(tokens: list[str], mentions: list[_Mention]) -> list[_Mention]:
+    """Without a month of last year that another month is set against: "last year it was May,
+    this year June". A list ("May or June next year") is not set against itself."""
+    this_or_next = (["this", "year"], ["next", "year"])
+    kept = []
+    for index, mention in enumerate(mentions):
+        # The words since the month or the punctuation before, and the two after.
+        start = mentions[index - 1].end if index else 0
+        before = tokens[start : mention.start]
+        for at in range(len(before) - 1, -1, -1):
+            if before[at] == "," or before[at] in _SENTENCE_ENDS:
+                before = before[at + 1 :]
+                break
+        after = tokens[mention.end : mention.end + 2]
+        of_last_year = "last year" in " ".join(before) or after == ["last", "year"]
+        of_its_own = after in this_or_next or before[-2:] in this_or_next
+        set_against = any(
+            not _joined(tokens, mention, later)
+            and (_says_year(tokens, later, "this") or _says_year(tokens, later, "next"))
+            for later in mentions[index + 1 :]
+        )
+        if of_its_own or not (of_last_year and set_against):
+            kept.append(mention)
+    return kept
 
 
 def _crosses_new_year(tokens: list[str], first: _Mention, later: _Mention) -> bool:
