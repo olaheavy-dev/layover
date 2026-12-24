@@ -85,11 +85,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 222 | #437 | Search guides by meaning on our own server, with a switch | Build 3 | Step 3, wave 2, PR 10 |
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
-| 225 | #465 | Use the wording chosen in wave 1's copy review | Build 3 | Wave 1's copy review, 24 Dec 2026; in progress |
 | 226 | #466 | Fix four problems from wave 1's visual review | Build 3 | Wave 1's visual review, 24 Dec 2026; in progress |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
 | 228 | #442 | Month reader: "this year" after "may" or "march" can be misread in a full sentence | Build 3 | `review-followup` from #441 during step 3 |
-| 229 | #443 | Daylight: say when the sun does not set that day, or sets after midnight | Build 3 | `review-followup` during step 3 |
+| 229 | #443 | Daylight: say when the sun does not set that day, or sets after midnight | Build 3 | `review-followup` during step 3; the "next day" half is done in #465, the day with no sunset is left |
 | 230 | #444 | Saved daylight and time difference cards keep old clock rules after a tzdata update | Build 3 | `review-followup` during step 3 |
 | 231 | #451 | Airport question after a place question: four small gaps | Build 3 | `review-followup` during step 3 |
 | 232 | #463 | Questions about a place: "last October" and a second "next December" lose their meaning | Build 3 | `review-followup` from #462 during step 3 |
