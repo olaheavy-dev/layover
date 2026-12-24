@@ -154,7 +154,7 @@ for (const width of WIDTHS) {
     }) => {
       await stageReply(page);
       await say(page, LISBON_IN_SEPTEMBER);
-      await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+      await expect(newest(page).getByText(/In September, Lisbon typically has/)).toBeVisible();
       await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
       await next(page);
       await expect(replyCard(page).last()).toBeVisible();
@@ -173,7 +173,7 @@ for (const width of WIDTHS) {
     test("a traveller who scrolled up is not moved", async ({ page }) => {
       await stageReply(page);
       await say(page, LISBON_IN_SEPTEMBER);
-      await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+      await expect(newest(page).getByText(/In September, Lisbon typically has/)).toBeVisible();
       await chat(page).hover();
       await page.mouse.wheel(0, -4000);
       await expect.poll(() => scrollTop(page)).toBe(0);
@@ -258,7 +258,7 @@ for (const width of TAB_WIDTHS) {
     await lisbon(page);
     await stageReply(page);
     await say(page, LISBON_IN_SEPTEMBER);
-    await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+    await expect(newest(page).getByText(/In September, Lisbon typically has/)).toBeVisible();
     await open(page, "Trip");
     await next(page);
     await next(page);
@@ -305,7 +305,7 @@ test.describe("a reply the traveller has read is left alone", () => {
   test("scrolled up while it arrived, then read to the end", async ({ page }) => {
     await stageReply(page);
     await say(page, LISBON_IN_SEPTEMBER);
-    await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+    await expect(newest(page).getByText(/In September, Lisbon typically has/)).toBeVisible();
     await chat(page).hover();
     await page.mouse.wheel(0, -4000);
     await expect.poll(() => scrollTop(page)).toBe(0);
@@ -333,7 +333,7 @@ test.describe("a reply the traveller has read is left alone", () => {
       await scrollTop(page),
     );
     expect(
-      await below(page, newest(page).getByText(/Lisbon in September, typically/)),
+      await below(page, newest(page).getByText(/In September, Lisbon typically has/)),
     ).toBeLessThan(-24);
   });
 
@@ -579,7 +579,7 @@ test("a small scroll while the answer arrives still stops it at its first line",
   await lisbon(page);
   await stageReply(page);
   await say(page, LISBON_IN_SEPTEMBER);
-  await expect(newest(page).getByText(/Lisbon in September, typically/)).toBeVisible();
+  await expect(newest(page).getByText(/In September, Lisbon typically has/)).toBeVisible();
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
   await chat(page).hover();
   await page.mouse.wheel(0, -20);
