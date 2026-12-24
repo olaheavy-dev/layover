@@ -776,7 +776,7 @@ def _is_it(tokens: list[str], at: int) -> bool:
     """ "Is it May", "so is it May": not "whatever it is it may rain"."""
     return (
         _token(tokens, at - 1) == "it"
-        and _token(tokens, at - 2) in ("is", "isn't")
+        and _token(tokens, at - 2) in ("is", "not")  # `_tidy` makes "isn't" "not"
         and (_starts_a_clause(tokens, at - 2) or _token(tokens, at - 3) in ("so", "and", "but"))
     )
 
