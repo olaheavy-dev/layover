@@ -1197,6 +1197,22 @@
           "default": null,
           "title": "Missing"
         },
+        "only": {
+          "anyOf": [
+            {
+              "enum": [
+                "sunrise",
+                "sunset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Only"
+        },
         "place": {
           "title": "Place",
           "type": "string"

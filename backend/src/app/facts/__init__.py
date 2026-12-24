@@ -16,6 +16,7 @@ from app.contract.facts import FactKind
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
 from app.explore.cache import SourceCache
+from app.sources.time_difference import clock_releases
 
 # How long a calculation and an outside service may take before the card says Unavailable.
 CALCULATION_LIMIT_S = 5.0
@@ -48,6 +49,11 @@ class FactSource:
 def month_params(ctx: FactContext) -> str:
     """A dated fact's params: the trip's month key (`store.facts_to_show` compares them)."""
     return month_key(ctx.when) or ""
+
+
+def clock_params(ctx: FactContext) -> str:
+    """A fact calculated in the place's own time: the month key, then the releases it uses."""
+    return f"{month_params(ctx)} {clock_releases()}"
 
 
 def no_params(ctx: FactContext) -> str:

@@ -575,6 +575,8 @@ export interface components {
             sunrise?: string | null;
             /** Sunset */
             sunset?: string | null;
+            /** Only */
+            only?: ("sunrise" | "sunset") | null;
             /** Day Length Minutes */
             day_length_minutes?: number | null;
             /** Measured At */
