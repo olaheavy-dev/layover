@@ -125,9 +125,9 @@ Weather and sea results are stored once per place and month and shared by every 
 ### 6c. The research agent
 
 1. `destination_facts` questions go to one agent built with Microsoft Agent Framework. Its tools come from Layover's own MCP server ([0009](../../decisions/0009-tools-as-mcp-servers.md)): the fact cards in 6b, and in wave 2 `advice_section` and `search_guides`. Each tool takes a place that tested code has already matched.
-2. The answer is one or two sentences and one or more cards. Each tool call shows in the chat.
+2. The answer is one or more cards, each with a sentence that tested code writes from it. The model only picks which facts answer the question; no word it writes reaches the traveller ([register, 24 Dec 2026](../../decisions/README.md)). Each fact looked up shows in the chat: "Checked …" for a filled card, "Couldn't get …" when a source fails.
 3. **Quoted, not retold.** Text from travel advice and guides is shown word for word by code in a new `passages` widget: the heading, the quoted text, a link, the source and its date. The model chooses which passages to show; it never rewrites them.
-4. **A check on the model's own words.** Every figure and date in the agent's sentences must appear in a tool's result (a figure that is only in the traveller's question does not count), and the word "safe" is never used of a place. If the check fails, Layover drops the sentences and shows the cards with a fixed line.
+4. **Layover's own sentences.** One function for each fact reads the card and writes the sentence, with the card's rounding, dates and symbols. It names the place and, where the fact depends on it, the month or date. It never says "safe" and adds no judgement. This replaces the check on the model's words that was planned here: a check can test a figure, but not the claim around it (register, 24 Dec 2026). A question that names no month uses the trip's; a question that names two gets a card and a sentence for each; the time difference with neither uses today and says so. An amount in pounds is converted only when the traveller's question holds that amount. A question that names no place, straight after an answer about a named place, is about that place.
 5. **Entry and safety questions** always show the official link and its update date (`INTENT-08`), from PR 8. Until then they get "Layover can't answer that yet" with a link to the [official travel advice](https://www.gov.uk/foreign-travel-advice).
 6. **Nothing found:** the `not_known` widget says what is missing. The agent never falls back to the web search by itself.
 7. A question during planning leaves the brief and the place unchanged (`INTENT-07`).
@@ -164,7 +164,8 @@ Weather and sea results are stored once per place and month and shared by every 
 
 | What happens | What the traveller sees |
 |---|---|
-| One source fails or is slow | That card shows Unavailable with "Try again"; the others fill |
+| One source fails or is slow | That card shows Unavailable with "Try again"; the others fill. In the chat the sentence says it couldn't be got, and the trace line says "Couldn't get …" |
+| The model picks no fact from those it fetched | Every fetched card shows, with its sentence; with none, the `not_known` card |
 | Open-Meteo's limit is reached | The weather and sea cards say Unavailable; nothing is guessed |
 | The connection drops while the panel fills | Finished cards are saved; the rest are fetched when the page opens again |
 | The model budget is used up | Questions get the existing budget message; the panel still fills |

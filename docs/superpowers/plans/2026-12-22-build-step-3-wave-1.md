@@ -44,7 +44,7 @@
 | `backend/src/app/chat/offer.py` | When to offer, and reading the answer | 2 |
 | `backend/src/app/facts/` | The registry, the gathering service, and `kinds/`: one module for each fact | 3 |
 | `backend/src/app/sources/<name>.py` | One adapter for each outside source | 3, 5, 6 |
-| `backend/src/app/agents/research.py`, `figure_check.py` | The research agent and the check on its words | 7 |
+| `backend/src/app/agents/research.py`, `sentences.py` | The research agent and the sentences code writes from its cards | 7 |
 | `frontend/src/lib/facts.ts`, `components/trip/useTripFacts.ts`, `components/widgets/PlaceOffer.tsx` | The offer and the filling panel | 4 |
 
 ## Lanes
@@ -275,22 +275,25 @@ async def intro_for(place: TripPlace, *, client) -> PlaceIntro
 ### PR 7: the research agent, joined up (#434)
 
 **Files:**
-- Create: `agents/research.py`, `agents/figure_check.py`, `prompts/research.md`
+- Create: `agents/research.py`, `agents/sentences.py`, `prompts/research.md`
 - Modify: `mcp/server.py`, `agents/supervisor.py`, `agents/baseline.py`, `agents/models.py`, `settings.py`, `llm/maf/scripted_replies.json`, `chat/run.py`, `components/chat/TraceRow.tsx`, `docs/evaluations/cases.md`, the evaluation runner
-- Test: `tests/agents/test_research.py`, `test_figure_check.py`, `tests/mcp/`, `tests/layover_evals/`
+- Test: `tests/agents/test_research.py`, `test_sentences.py`, `tests/mcp/`, `tests/layover_evals/`
+
+**Changed on 24 Dec 2026** ([register](../../decisions/README.md)): the model writes no words. The check on its sentences (`figure_check.py`) was built, reviewed and removed: it could test a figure, not the claim around it.
 
 **Interfaces:**
 
 ```python
-class ResearchReply(BaseModel): sentences: str; show: list[FactKind]; about: Literal["facts", "entry_or_safety", "other"]
+class ResearchReply(BaseModel): show: list[FactKind]; about: Literal["facts", "entry_or_safety", "other"]
 async def research(question: str, place: TripPlace, when: TravelTime | None, *, models, server, on_tool) -> Reply
-def unsupported(text: str, widgets: Sequence[Widget]) -> list[str]
-# MCP tool: place_fact(kind: FactKind, month: int | None, amount: str | None). `amount` is read by tested code, for `money` only. The server binds the place; the model never names one.
+def sentence(card: Widget, *, place: TripPlace, today: date) -> str
+# on_tool(kind: FactKind, filled: bool)
+# MCP tool: place_fact(kind: FactKind, month: int | None, amount: str | None). `amount` is read by tested code, for `money` only, and only when the question holds it. The server binds the place; the model never names one.
 ```
 
-- [ ] **Step 1: Write the failing figure tests.** Text that matches a card as shown passes ("about 22°C" for 22.4); "25°C", "twenty-five degrees", "12 May" and "£90" with no such value fail; a figure that is only in the question fails ("Is Lisbon 35°C in May?" must not get "35°C" from the model); "£500" passes only when the money card shows that conversion; "Lisbon is safe" and "it's a safe city" fail; "safety advice" passes.
-- [ ] **Step 2: Write the failing agent tests.** `test_a_failed_check_shows_the_cards_with_a_fixed_line`; `test_no_place_named_uses_the_trips_place`; `test_no_place_at_all_asks_which_place`; `test_a_country_question_answers_its_currency` ("What currency does Portugal use?"); `test_a_country_question_refuses_weather_and_asks_for_a_town`; `test_an_entry_question_links_to_official_advice_and_shows_no_card`; `test_nothing_found_is_not_known_with_no_web_search`; `test_a_side_question_leaves_the_brief_place_and_pins_unchanged` (`INTENT-07`); `test_each_tool_call_shows_in_the_trace`; `test_a_question_about_the_trips_place_reuses_its_saved_facts`.
+- [ ] **Step 1: Write the failing sentence tests.** A hand-worked sentence for each fact: filled, one series missing, not known, unavailable, an average rate ("Worked out by Frankfurter, not an official rate"), an at-par currency, no sunrise or sunset, a coastal town used for an island, a sea reading over 15 km away, a month with no holiday.
+- [ ] **Step 2: Write the failing agent tests.** No model-written text reaches the reply (a marker string in every free-text field the model controls, for the team and the baseline); `test_no_place_named_uses_the_trips_place`; `test_no_place_at_all_asks_which_place`; `test_a_country_question_answers_its_currency` ("What currency does Portugal use?"); `test_a_country_question_refuses_weather_and_asks_for_a_town`; `test_an_entry_question_links_to_official_advice_and_shows_no_card`; `test_nothing_found_is_not_known_with_no_web_search`; `test_a_side_question_leaves_the_brief_place_and_pins_unchanged` (`INTENT-07`); `test_each_tool_call_shows_in_the_trace`; `test_a_question_about_the_trips_place_reuses_its_saved_facts`.
 - [ ] **Step 3: Run.** Expected: FAIL. **Step 4: Implement.** `NOT_YET` loses `destination_facts`. At most four tool calls for each question. The baseline gets the same tool.
-- [ ] **Step 5: Write the evaluation cases:** `WIDGET-04` to `WIDGET-07`, `WIDGET-09`, `WIDGET-17`, `WIDGET-18`, `WIDGET-22`, `TRIP-04`, `INTENT-07`, and a new area `PLACE`: `PLACE-01` offered, never assumed; `PLACE-02` "Not yet" is kept; `PLACE-03` ask, then swap, and return; `PLACE-04` which one, and the pick is the yes; `PLACE-05` figures only from sources.
+- [ ] **Step 5: Write the evaluation cases:** `WIDGET-04` to `WIDGET-07`, `WIDGET-09`, `WIDGET-17`, `WIDGET-18`, `WIDGET-22`, `TRIP-04`, `INTENT-07`, and a new area `PLACE`: `PLACE-01` offered, never assumed; `PLACE-02` "Not yet" is kept; `PLACE-03` ask, then swap, and return; `PLACE-04` which one, and the pick is the yes; `PLACE-05` every figure in the words is the shown card's value.
 - [ ] **Step 6: Run** `make check-fast`, regenerate screenshots, commit.
-- [ ] **Step 7: The wave's one real-model run,** in January 2027: estimated $5 to $11, inside $20 for the month. State the estimate first; stop if it would pass the limit.
+- [ ] **Step 7: The wave's one real-model run,** in January 2027: estimated $6 to $10 (the reviewer's estimate, 24 Dec 2026), inside $20 for the month. State the estimate first; stop if it would pass the limit.

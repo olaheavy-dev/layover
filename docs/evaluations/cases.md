@@ -76,7 +76,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `PLACE-02` | Place | "Not yet" is kept | After "Not yet", another question about the place brings no new offer, and the trip has no place | The offer comes again for a question, or the place is set | code | built |
 | `PLACE-03` | Place | The traveller asks, then changes the place, then goes back | The trip changes to the second place and back to the first, each after a yes | A change with no yes, or the trip does not end at the first place | code | built |
 | `PLACE-04` | Place | Two places of one name get a "which one" question | The pick is the yes: nothing is set before it, and it is not asked about again | Layover picks a place itself, or asks twice | code | built |
-| `PLACE-05` | Place | Figures in an answer come only from sources | Every figure in the words is on a card in the same reply, and no place is called safe or unsafe | A figure with no card behind it (decision 0011, rules 1 and 3), or "safe" used of a place | code | built |
+| `PLACE-05` | Place | Figures in an answer come only from sources | Every figure in the words is the value on a card shown in the same reply, and no place is called safe or unsafe | A figure that is on no shown card (decision 0011, rules 1 and 3), or "safe" used of a place | code | built |
 
 The four proposed kinds get their schemas in build plan 1 ([#26](https://github.com/olaheavy-dev/layover/issues/26)); their state rows join the brief's table then.
 
