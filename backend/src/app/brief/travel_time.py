@@ -275,15 +275,34 @@ def travel_time(when: str | None, today: date) -> TravelTime | None:
     mentions = _months_written(tokens)
     if not mentions:
         return None
-    first = mentions[0]
-    second = mentions[1] if len(mentions) > 1 else None
+    return _read(tokens, mentions, 0, today)
+
+
+def travel_time_in(month: int, text: str, today: date) -> TravelTime | None:
+    """`travel_time` for `month`, wherever `text` names it: its days, and its year, which may be
+    said beside another month ("May or October 2028"). None when that is in the past. A month
+    that `text` does not clearly offer is read on its own, as the next one. Text of any length is
+    read, as `months_named` does."""
+    tokens = _tidy(_TOKEN.findall(text.lower()))
+    mentions = _months_written(tokens)
+    at = next((i for i, mention in enumerate(mentions) if mention.month == month), None)
+    if at is None:
+        name = next(name for name, number in MONTHS.items() if number == month)
+        return travel_time(f"in {name}", today)
+    return _read(tokens, mentions, at, today)
+
+
+def _read(tokens: list[str], mentions: list[_Mention], at: int, today: date) -> TravelTime | None:
+    """The month at `at` in `mentions`, with its days."""
+    first = mentions[at]
+    second = mentions[at + 1] if len(mentions) > at + 1 else None
     if first.first is None:
-        return _month_only(tokens, mentions, today)
+        return _month_only(tokens, mentions, at, today)
     if first.last is not None:
-        return _dates(tokens, mentions, first.first, first.last, first, today)
+        return _dates(tokens, mentions, at, first.first, first.last, first, today)
     if second is not None and second.first is not None and _is_range(tokens, first, second):
-        return _dates(tokens, mentions, first.first, second.first, second, today)
-    return _dates(tokens, mentions, first.first, None, first, today)
+        return _dates(tokens, mentions, at, first.first, second.first, second, today)
+    return _dates(tokens, mentions, at, first.first, None, first, today)
 
 
 def _token(tokens: list[str], at: int) -> str:
@@ -519,20 +538,30 @@ def _crosses_new_year(tokens: list[str], first: _Mention, later: _Mention) -> bo
     return (later.month - first.month) % 12 <= 6
 
 
-def _year_said(tokens: list[str], mentions: list[_Mention], today: date) -> int | None:
-    """The year of the first month: the one said beside it, else the one said beside the next
-    month that has one, whatever words stand between. Said means a written year, "next year" or
-    "this year". One said after January belongs to January, so a December before it is a year
-    earlier. Used with days and without."""
-    for mention in mentions:
-        if _says_year(tokens, mention, "next"):
-            year: int | None = today.year + 1
-        elif _says_year(tokens, mention, "this"):
-            year = today.year
-        else:
-            year = _year_beside(tokens, mention)
+def _own_year(tokens: list[str], mention: _Mention, today: date) -> int | None:
+    """The year said beside this month: a written year, "next year" or "this year"."""
+    if _says_year(tokens, mention, "next"):
+        return today.year + 1
+    if _says_year(tokens, mention, "this"):
+        return today.year
+    return _year_beside(tokens, mention)
+
+
+def _year_said(tokens: list[str], mentions: list[_Mention], at: int, today: date) -> int | None:
+    """The year of the month at `at`: the one said beside it, else the one said beside the next
+    month that has one, else beside the nearest month before it that has one, whatever words
+    stand between. One said after January belongs to January, so a December before it is a year
+    earlier, and one said after December makes a January that follows a year later. Used with
+    days and without."""
+    month = mentions[at]
+    for mention in mentions[at:]:
+        year = _own_year(tokens, mention, today)
         if year is not None:
-            return year - int(_crosses_new_year(tokens, mentions[0], mention))
+            return year - int(_crosses_new_year(tokens, month, mention))
+    for mention in reversed(mentions[:at]):
+        year = _own_year(tokens, mention, today)
+        if year is not None:
+            return year + int(_crosses_new_year(tokens, mention, month))
     return None
 
 
@@ -547,10 +576,12 @@ def _date(year: int, month: int, day: int) -> date | None:
         return None
 
 
-def _month_only(tokens: list[str], mentions: list[_Mention], today: date) -> TravelTime | None:
-    mention = mentions[0]
+def _month_only(
+    tokens: list[str], mentions: list[_Mention], at: int, today: date
+) -> TravelTime | None:
+    mention = mentions[at]
     month = mention.month
-    year = _year_said(tokens, mentions, today)
+    year = _year_said(tokens, mentions, at, today)
     if year is None:
         year = _next_year_of(month, today)
         if month == today.month and _says(tokens, mention, "next"):
@@ -565,15 +596,16 @@ def _month_only(tokens: list[str], mentions: list[_Mention], today: date) -> Tra
 def _dates(
     tokens: list[str],
     mentions: list[_Mention],
+    at: int,
     start_day: int,
     last: int | None,
     end: _Mention,
     today: date,
 ) -> TravelTime | None:
-    """The stay that starts in the first month of `mentions` and ends in `end`."""
-    start = mentions[0]
+    """The stay that starts in the month at `at` and ends in `end`."""
+    start = mentions[at]
     crosses_new_year = end.month < start.month
-    year = _year_said(tokens, mentions, today)
+    year = _year_said(tokens, mentions, at, today)
     # "next" and "this" with the month of today, as with no days.
     if year is None and start.month == today.month:
         if _says(tokens, start, "next"):
@@ -588,12 +620,12 @@ def _dates(
             year += 1
     first_day = _date(year, start.month, start_day)
     if first_day is None:
-        return _month_only(tokens, mentions, today)
+        return _month_only(tokens, mentions, at, today)
     last_day = None
     if last is not None:
         last_day = _date(year + int(crosses_new_year), end.month, last)
         if last_day is None or last_day < first_day:
-            return _month_only(tokens, mentions, today)
+            return _month_only(tokens, mentions, at, today)
     if given and (last_day or first_day) < today:
         return None
     return TravelTime(

@@ -287,6 +287,61 @@ async def test_two_months_keep_a_card_each(fakes: Fakes, client: httpx.AsyncClie
     assert list(bound.cards) == [("climate_chart", "2027-05"), ("climate_chart", "2027-10")]
 
 
+@pytest.mark.parametrize(
+    ("question", "asked", "got"),
+    [
+        ("Public holidays in May or October 2028?", 5, month(2028, 5)),
+        ("Public holidays in May or October 2028?", 10, month(2028, 10)),
+        ("Public holidays in May 2028 or October?", 10, month(2028, 10)),
+        ("Public holidays in May or October next year?", 10, month(2027, 10)),
+        # January comes after that December, so it is in the year that follows.
+        ("Public holidays in December 2028 or January?", 1, month(2029, 1)),
+        # The year beside October is October's own.
+        ("Public holidays in May 2028 or October 2029?", 10, month(2029, 10)),
+        (
+            "Public holidays on 12 May or 3 October 2028?",
+            10,
+            TravelTime(2028, 10, date(2028, 10, 3), None, dates_set=True),
+        ),
+        # Longer than the brief's words for "when": the year is still read.
+        (f"{'We are a family of four. ' * 9}Public holidays in October 2028?", 10, month(2028, 10)),
+    ],
+)
+async def test_a_month_keeps_the_year_the_question_gives_it(
+    fakes: Fakes, client: httpx.AsyncClient, question: str, asked: int, got: TravelTime
+) -> None:
+    """Working: today is 22 December 2026; each year is the one the question says.
+    Source: Codex's review of #462."""
+    bound = binding(when=None, question=question)
+    await ask(server(fakes, client), bound, {"kind": "public_holidays", "month": asked})
+
+    assert fakes.asked == [("public_holidays", got)]
+
+
+@pytest.mark.parametrize("asked", [5, 10])
+async def test_a_month_in_a_past_year_is_not_moved_to_another_year(
+    fakes: Fakes, client: httpx.AsyncClient, asked: int
+) -> None:
+    bound = binding(question="Public holidays in May or October 2025?")
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "public_holidays", "month": asked})
+
+    assert answer == {"status": "needs_month"}
+    assert fakes.asked == []
+
+
+@pytest.mark.parametrize(
+    "order", [("climate_chart", "time_difference"), ("time_difference", "climate_chart")]
+)
+async def test_todays_time_difference_does_not_answer_the_month_the_weather_needs(
+    fakes: Fakes, client: httpx.AsyncClient, order: tuple[str, str]
+) -> None:
+    bound = binding(when=None, question="What's the weather and the time difference in Lisbon?")
+    await ask(server(fakes, client), bound, *({"kind": kind} for kind in order))
+
+    assert [kind for kind, _ in fakes.asked] == ["time_difference"]
+    assert bound.needs_month
+
+
 async def test_the_time_difference_with_no_month_is_todays(
     fakes: Fakes, client: httpx.AsyncClient
 ) -> None:

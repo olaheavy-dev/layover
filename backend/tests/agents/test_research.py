@@ -248,6 +248,19 @@ async def test_the_time_difference_with_no_month_is_todays(run: Run) -> None:
     assert reply.text.startswith("Today, 22 December, Porto is 1 hour ahead of the UK.")
 
 
+async def test_weather_and_time_with_no_month_gives_the_time_and_asks_for_the_month(
+    run: Run,
+) -> None:
+    tools = calls({"kind": "climate_chart"}, {"kind": "time_difference"})
+    script = answers("climate_chart", "time_difference", tools=tools)
+    question = "What's the weather and the time difference in Porto?"
+    reply = await run(question, script, "Porto", when=None)
+
+    assert kinds(reply)[0] == "time_difference"
+    assert reply.text.startswith("Today, 22 December, Porto is 1 hour ahead of the UK.")
+    assert "Tell Layover when you would go to see the weather, daylight and holidays." in reply.text
+
+
 async def test_a_follow_up_is_about_the_place_just_answered(run: Run) -> None:
     tools = calls({"kind": "climate_chart", "month": 8})
     script = answers("climate_chart", tools=tools)
