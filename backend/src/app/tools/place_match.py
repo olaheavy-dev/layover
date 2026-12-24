@@ -337,7 +337,8 @@ def listed_name(words: str) -> str | None:
 def ends_a_place(first: str, second: str) -> bool:
     """Whether `second` says where a place called `first` is, so that "Rome, Italy" is one
     place: a country, or a region that no town of the same country shares a name with. A town
-    elsewhere with the same name doesn't count ("Cancun, Mexico")."""
+    elsewhere with the same name doesn't count ("Cancun, Mexico"). A country the list once had
+    the place in still counts ("Yalta, Russia")."""
     index = _index(places())
     named = [p for p in index.get(fold(second), ()) if fold(p.name) == fold(second)]
     towns = {p.country for p in named if p.kind == "place"}
@@ -346,8 +347,11 @@ def ends_a_place(first: str, second: str) -> bool:
         for p in named
         if p.kind == "country" or (p.kind == "region" and p.country not in towns)
     }
+    formerly = _raw().get("formerly", {})
     return any(
-        fold(p.name) == fold(first) and p.country in countries and p.name != second
+        fold(p.name) == fold(first)
+        and p.name != second
+        and not countries.isdisjoint((p.country, *formerly.get(p.id, ())))
         for p in index.get(fold(first), ())
     )
 

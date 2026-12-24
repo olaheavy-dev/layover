@@ -121,6 +121,10 @@ def test_a_list_of_places_is_named(message: str, question: str) -> None:
         "?",
         # Eight places; one question holds at most seven (`MAX_PLACES`).
         "Rome, Florence, Porto, Lisbon, Seville, Madrid, Paris, Berlin",
+        # A country the place was listed under before #287 still says where it is.
+        "Yalta, Russia",
+        "Dakhla, Morocco",
+        "Gilo, Israel",
     ],
 )
 def test_anything_else_gets_the_open_question(message: str) -> None:
