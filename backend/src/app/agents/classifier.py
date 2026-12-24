@@ -2,7 +2,8 @@
 
 The model answers in `ClassifierReply`, a loose shape, and tested code turns it into the contract's
 `IntentResult` (app/contract/intent.py): a confident reply must name an intent, and an unsure one
-names none and asks one question (`INTENT-06`). Anything else is a `ClassifierError`, as is an
+names none and asks one question (`INTENT-06`). The model's question is never shown: Layover
+writes its own (app/agents/clarify.py). Anything else is a `ClassifierError`, as is an
 answer that does not parse (the gateway's `SchemaMismatch`); the chat run turns it into a
 `RUN_ERROR` (Task 11). The model comes from `CLASSIFIER_MODEL`, through the gateway only.
 """
@@ -66,7 +67,7 @@ class ClassifierError(Exception):
 
 def to_result(reply: ClassifierReply) -> IntentResult:
     """The contract's result, or ClassifierError. A confident reply keeps no question; an unsure
-    one drops any intent it named (that would be a guess) and must ask."""
+    one drops any intent it named (that would be a guess)."""
     try:
         if reply.confident:
             return IntentResult(intent=reply.intent, confident=True)

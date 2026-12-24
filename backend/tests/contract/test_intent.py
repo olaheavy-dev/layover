@@ -16,13 +16,11 @@ def test_confident_result_names_an_intent() -> None:
         IntentResult(intent=None, confident=True)
 
 
-def test_unsure_result_needs_a_question() -> None:
+def test_unsure_result_names_no_intent_and_needs_no_question() -> None:
     result = IntentResult(intent=None, confident=False, clarifying_question="Which place?")
     assert result.intent is None
-    with pytest.raises(ValidationError):
-        IntentResult(intent=None, confident=False)
-    with pytest.raises(ValidationError):
-        IntentResult(intent=None, confident=False, clarifying_question="  ")
+    # Layover writes the question the traveller sees (#453).
+    assert IntentResult(intent=None, confident=False).clarifying_question is None
     # An unsure result names no intent: it would be a guess.
     with pytest.raises(ValidationError):
         IntentResult(intent="plan_trip", confident=False, clarifying_question="Which place?")

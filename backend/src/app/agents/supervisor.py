@@ -7,7 +7,7 @@ A MAF graph workflow (`app.llm.maf.graph.RoutingGraph`, MAF's `WorkflowBuilder` 
              ├─▶ research   (destination_facts: the research agent, app/agents/research.py)
              ├─▶ decline    (not_travel: a polite no, and no web search, INTENT-02 and INTENT-04)
              ├─▶ not_yet    (itinerary, fares_and_transport: `not_known`)
-             └─▶ clarify    (not confident: one question, and no tool runs, INTENT-06)
+             └─▶ clarify    (not confident: Layover's own question, and no tool runs, INTENT-06)
     (no model)   place      (an answer about the trip's place: yes, no, a pick, or a town)
 
 A trip's place (build step 3, spec 6a): a message about planning or about a place that names one
@@ -46,6 +46,7 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
+from app.agents.clarify import clarifying_question
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.agents.place_steps import (
@@ -203,11 +204,10 @@ class Routed:
     turn: Turn
     route: Route
     intent: Intent | None = None
-    question: str | None = None
     picked: Departure | None = None
     confirm: bool = False
-    # What a search is built from (`unsupported_travel` only): the places and topic the classifier
-    # read. Never used as written: `build_query` checks both against Layover's lists.
+    # The places and topic the classifier read: what a search is built from, and what Layover's
+    # place questions name. Never used as written: both are checked against Layover's lists.
     places: tuple[PlaceAsk, ...] = ()
     topic: str | None = None
     answer: PlaceAnswer | None = None  # the "place" route only
@@ -372,7 +372,7 @@ class Supervisor:
         classified = await self._team.classify(turn.text, turn.history)
         result = classified.result
         if not result.confident or result.intent is None:
-            return Routed(turn, "clarify", question=result.clarifying_question)
+            return Routed(turn, "clarify")
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
             "not_travel": "decline",
@@ -519,5 +519,5 @@ class Supervisor:
         return reply if question is None else with_answer(reply, question, turn.brief)
 
     async def _clarify(self, routed: Routed) -> Reply:
-        # The classifier's contract (IntentResult) requires the question when it is unsure.
-        return Reply(routed.question or "What would you like Layover to help with?")
+        # Never the model's question: code writes it, from the traveller's own message.
+        return Reply(clarifying_question(routed.turn.text))

@@ -92,9 +92,12 @@ async def test_an_unclear_message_asks_one_question(models: AgentModels) -> None
     assert result.clarifying_question.strip()
 
 
-def test_an_unsure_reply_without_a_question_is_an_error() -> None:
-    with pytest.raises(ClassifierError):
-        to_result(ClassifierReply(intent=None, confident=False, clarifying_question=None))
+@pytest.mark.parametrize("question", [None, "  "])
+def test_an_unsure_reply_needs_no_question(question: str | None) -> None:
+    """Layover writes the question itself (#453), so the model's may be missing."""
+    result = to_result(ClassifierReply(intent=None, confident=False, clarifying_question=question))
+    assert not result.confident
+    assert result.intent is None
 
 
 def test_a_confident_reply_without_an_intent_is_an_error() -> None:

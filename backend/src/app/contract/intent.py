@@ -21,7 +21,11 @@ IataCode = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 
 
 class IntentResult(BaseModel):
-    """What the traveller asked for. When the classifier is unsure it names no intent and asks."""
+    """What the traveller asked for. When the classifier is unsure it names no intent, and
+    Layover asks.
+
+    `clarifying_question` is the model's own, may be missing and is never shown: Layover writes
+    the question the traveller sees (app/agents/clarify.py)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -30,15 +34,13 @@ class IntentResult(BaseModel):
     clarifying_question: str | None = None
 
     @model_validator(mode="after")
-    def _unsure_asks_a_question(self) -> Self:
+    def _only_a_confident_result_names_an_intent(self) -> Self:
         if self.confident:
             if self.intent is None:
                 raise ValueError("a confident result must name an intent")
             return self
         if self.intent is not None:
             raise ValueError("an unsure result names no intent: it would be a guess")
-        if not self.clarifying_question or not self.clarifying_question.strip():
-            raise ValueError("an unsure result needs a clarifying question")
         return self
 
 

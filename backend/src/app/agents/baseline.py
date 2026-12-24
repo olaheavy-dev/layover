@@ -16,8 +16,8 @@ Its tools:
 It gives the same events as the team's graph (`app.llm.maf.graph.GraphEvent`), so `run_chat` saves
 the same trip and sends the same `ChatEvent`s. The agent's answer only names an outcome; the
 replies are the same fixed wording and widgets the team uses, built by the same code from what the
-tools returned (the brief step, the search result). The exceptions are `clarify`, which shows the
-model's own question, as the team's classifier does. A `facts` reply is written by the same code
+tools returned (the brief step, the search result). `clarify` shows Layover's own question, as
+the team's does (app/agents/clarify.py). A `facts` reply is written by the same code
 as the research agent's. The baseline offers no place for the trip.
 """
 
@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agents import brief as brief_agent
 from app.agents.brief import BriefExtraction
+from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place, which_reply
@@ -97,7 +98,7 @@ class BaselineAnswer(BaseModel):
 
     outcome: Outcome
     intent: Intent | None
-    question: str | None
+    question: str | None  # never read: a clarifying question is Layover's own
     show: list[FactKind]  # "facts" only
     about: Literal["facts", "entry_or_safety", "other"] | None
 
@@ -262,7 +263,16 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     return replace(reply, checked=checked_lines(run.facts.asked, place))
 
 
+# A `not_yet` that names one of these gets the route and the fixed reply the team gives it.
+_NOT_YET_ELSEWHERE: dict[Intent, tuple[Route, str]] = {
+    "unsupported_travel": ("search", CANT_HELP_TEXT),
+    "not_travel": ("decline", DECLINE_TEXT),
+}
+
+
 def _route_of(answer: BaselineAnswer) -> Route:
+    if answer.outcome == "not_yet" and answer.intent in _NOT_YET_ELSEWHERE:
+        return _NOT_YET_ELSEWHERE[answer.intent][0]
     if answer.outcome == "not_yet" and answer.intent not in NOT_YET:
         return "clarify"  # nothing says which "not yet" it is, so it asks
     return ROUTE_OF[answer.outcome]
@@ -384,4 +394,6 @@ class Baseline:
             return Reply(DECLINE_TEXT)
         if outcome == "not_yet" and answer.intent in NOT_YET:
             return not_known(answer.intent)
-        return Reply(answer.question or "What would you like Layover to help with?")
+        if outcome == "not_yet" and answer.intent in _NOT_YET_ELSEWHERE:
+            return Reply(_NOT_YET_ELSEWHERE[answer.intent][1])
+        return Reply(clarifying_question(run.turn.text))
