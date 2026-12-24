@@ -705,3 +705,29 @@ async def test_the_new_writes_need_a_trip(db_session: AsyncSession) -> None:
         await set_open_question(db_session, "no-such-trip", None)
     with pytest.raises(LookupError):
         await save_fact(db_session, "no-such-trip", "Q597", "money", "", None)
+
+
+@pytest.mark.parametrize(
+    ("place_id", "name", "country", "code"),
+    [("Q128499", "Yalta", "Russia", "RU"), ("Q842810", "Smara", "Morocco", "MA")],
+)
+async def test_a_trip_saved_before_a_disputed_place_moved_still_loads(
+    db_session: AsyncSession, place_id: str, name: str, country: str, code: str
+) -> None:
+    """#287 moved these places to another country. The trip keeps the place as it was saved."""
+    saved = TripPlace.model_validate(
+        {
+            "id": place_id,
+            "name": name,
+            "country": country,
+            "country_code": code,
+            "kind": "town",
+            "position": None,
+            "facts_at": None,
+        }
+    )
+    trip_id = await create_trip(db_session)
+    await set_place(db_session, trip_id, saved)
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert trip.place == saved

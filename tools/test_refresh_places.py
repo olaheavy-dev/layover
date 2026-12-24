@@ -61,6 +61,7 @@ def payloads(countries=(), regions=(), settlements=(), islands=()) -> dict:
 
 COMMITTED_LIST = r.DEFAULT_COMPARE
 REAL_ALIASES = r.ALIASES_PATH
+REAL_DISPUTED = r.DISPUTED_PATH
 _EMPTY_ALIASES: tempfile.TemporaryDirectory
 
 
@@ -73,6 +74,10 @@ def setUpModule() -> None:
     empty = Path(_EMPTY_ALIASES.name) / "place-aliases.json"
     empty.write_text('{"source": {}, "add": [], "remove": []}', encoding="utf-8")
     r.ALIASES_PATH = empty
+    # ... nor the real disputed-places table (#287), for the same reason.
+    empty_table = Path(_EMPTY_ALIASES.name) / "disputed-places.json"
+    empty_table.write_text('{"countries": [], "places": []}', encoding="utf-8")
+    r.DISPUTED_PATH = empty_table
 
 
 def tearDownModule() -> None:
@@ -1653,6 +1658,143 @@ class CountryIds(unittest.TestCase):
     def test_good_country_ids_pass(self) -> None:
         self.assertEqual(r._country_ids(payload(PORTUGAL, b("Q5785", "Cayman Islands", "Q5785", "Cayman Islands"))), ["Q45", "Q5785"])
 
+
+
+def place(qid: str, name: str, country: str, kind: str = "place") -> dict:
+    return {"id": qid, "name": name, "aliases": [], "country": country, "kind": kind}
+
+
+def entry(qid: str, take: str | None, **more: object) -> dict:
+    return {"wikidata": qid, "name": qid, "take": take, "drops": ["Russia"], **more}
+
+
+YALTA_ROWS = [
+    place("Q212", "Ukraine", "Ukraine", "country"),
+    place("Q159", "Russia", "Russia", "country"),
+    place("Q128499", "Yalta", "Russia"),
+    place("Q128499", "Yalta", "Ukraine"),
+]
+
+
+class DisputedPlaces(unittest.TestCase):
+    """The reviewed table of places in disputed areas (#287; owner, 24 Dec 2026: "Follow GOV.UK")."""
+
+    def pairs(self, rows: list) -> list:
+        return sorted((p["id"], p["country"]) for p in rows)
+
+    def test_a_place_listed_twice_is_left_once_in_the_table_country(self) -> None:
+        rows, notes = r.apply_disputed(YALTA_ROWS, {"places": [entry("Q128499", "Ukraine")]})
+        self.assertEqual(self.pairs(rows), [("Q128499", "Ukraine"), ("Q159", "Russia"), ("Q212", "Ukraine")])
+        self.assertEqual(notes, [])
+
+    def test_a_place_listed_only_elsewhere_moves(self) -> None:
+        rows, _ = r.apply_disputed(YALTA_ROWS[:3], {"places": [entry("Q128499", "Ukraine")]})
+        self.assertEqual(self.pairs(rows), [("Q128499", "Ukraine"), ("Q159", "Russia"), ("Q212", "Ukraine")])
+
+    def test_a_table_entry_with_no_match_stops_the_tool(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "Q999.*matches no place"):
+            r.apply_disputed(YALTA_ROWS, {"places": [entry("Q999", "Ukraine")]})
+
+    def test_a_country_that_is_not_listed_stops_the_tool(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "Narnia"):
+            r.apply_disputed(YALTA_ROWS, {"places": [entry("Q128499", "Narnia")]})
+
+    def test_a_place_left_out_needs_the_entry_it_is_the_same_as(self) -> None:
+        rows = [*YALTA_ROWS, place("Q15966495", "Republic of Crimea", "Russia", "region")]
+        table = {"places": [entry("Q15966495", None, same_as="Q128499")]}
+        out, _ = r.apply_disputed(rows, table)
+        self.assertNotIn("Q15966495", {p["id"] for p in out})
+        # Applying it again changes nothing: the row is already out.
+        again, _ = r.apply_disputed(out, table)
+        self.assertEqual(again, out)
+        with self.assertRaisesRegex(SystemExit, "matches no place"):
+            r.apply_disputed(rows, {"places": [entry("Q15966495", None, same_as="Q999")]})
+
+    def test_a_country_of_the_table_is_added_once(self) -> None:
+        table = {"countries": [{"wikidata": "Q6250", "name": "Western Sahara", "aliases": ["ESH"], "position": [25.0, -13.0]}], "places": []}
+        rows, _ = r.apply_disputed(YALTA_ROWS, table)
+        again, _ = r.apply_disputed(rows, table)
+        self.assertEqual(
+            [p for p in again if p["id"] == "Q6250"],
+            [{"id": "Q6250", "name": "Western Sahara", "aliases": ["ESH"], "country": "Western Sahara", "kind": "country", "position": [25.0, -13.0]}],
+        )
+
+    def test_a_copy_under_a_country_the_table_does_not_name_is_reported(self) -> None:
+        rows = [*YALTA_ROWS, place("Q128499", "Yalta", "Moldova")]
+        out, notes = r.apply_disputed(rows, {"places": [entry("Q128499", "Ukraine")]})
+        self.assertEqual(self.pairs(out).count(("Q128499", "Ukraine")), 1)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Moldova", notes[0])
+
+    def test_every_move_between_countries_is_reported(self) -> None:
+        old = [place("Q1524664", "Gilo", "Palestine"), *YALTA_ROWS, place("Q1", "Gone", "Russia")]
+        new = [place("Q1524664", "Gilo", "Israel"), place("Q128499", "Yalta", "Ukraine"), place("Q2", "New", "Russia")]
+        self.assertEqual(
+            r.moved_places(old, new),
+            ["Q128499 Yalta: Russia, Ukraine -> Ukraine", "Q1524664 Gilo: Palestine -> Israel"],
+        )
+
+    def test_a_refresh_applies_the_table_and_lists_moves_for_the_owner(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "disputed-places.json"
+            table.write_text(json.dumps({"read": "2026-12-24", "countries": [], "places": [entry("Q128499", "Ukraine")]}), encoding="utf-8")
+            before = [*YALTA_ROWS, place("Q1524664", "Gilo", "Palestine")]
+            out.write_text(r.render({"source": {}, "places": before}), encoding="utf-8")
+            answer = payloads(
+                countries=[b("Q212", "Ukraine", "Q212", "Ukraine"), b("Q159", "Russia", "Q159", "Russia")],
+                settlements=[
+                    b("Q128499", "Yalta", "Q159", "Russia", population="76000"),
+                    b("Q128499", "Yalta", "Q212", "Ukraine", population="76000"),
+                    b("Q1524664", "Gilo", "Q212", "Ukraine", population="30000"),
+                ],
+            )
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                code = r.main(["--output", str(out), "--compare-with", str(out), "--disputed", str(table), "--accept-drop"], fetch=lambda _: answer)
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                self.pairs(r.load_document(out)["places"]),
+                [("Q128499", "Ukraine"), ("Q1524664", "Ukraine"), ("Q159", "Russia"), ("Q212", "Ukraine")],
+            )
+            self.assertIn("Needs the owner", said.getvalue())
+            self.assertIn("Q128499 Yalta: Russia, Ukraine -> Ukraine", said.getvalue())
+            self.assertIn("Q1524664 Gilo: Palestine -> Ukraine", said.getvalue())  # not in the table
+
+    def test_the_table_can_be_applied_to_the_file_without_a_download(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "disputed-places.json"
+            table.write_text(json.dumps({"read": "2026-12-24", "countries": [], "places": [entry("Q128499", "Ukraine")]}), encoding="utf-8")
+            out.write_text(r.render({"source": {"name": "Wikidata"}, "places": YALTA_ROWS}), encoding="utf-8")
+
+            def no_fetch(_: object) -> dict:
+                raise AssertionError("no download")
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(r.main(["--apply-disputed", "--output", str(out), "--disputed", str(table)], fetch=no_fetch), 0)
+            document = r.load_document(out)
+            self.assertEqual(self.pairs(document["places"]).count(("Q128499", "Ukraine")), 1)
+            self.assertNotIn(("Q128499", "Russia"), self.pairs(document["places"]))
+            self.assertEqual(document["source"], {"name": "Wikidata", "reviewed": {"table": "tools/data/disputed-places.json", "read": "2026-12-24"}})
+
+    def test_the_refresh_asks_about_western_sahara_as_a_country(self) -> None:
+        for query in [*r.build_queries().values(), *r.build_territory_queries().values()]:
+            self.assertIn("wd:Q6250", query)
+
+    def test_every_row_has_its_page_quote_and_date(self) -> None:
+        table = r.load_disputed(REAL_DISPUTED)
+        self.assertEqual(len({row["wikidata"] for row in table["places"]}), len(table["places"]))
+        for row in table["places"]:
+            self.assertRegex(row["page"], r"^https://www\.gov\.uk/foreign-travel-advice/[a-z-]+$", row)
+            self.assertTrue(row["quote"].strip(), row)
+            self.assertRegex(row["read"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertTrue(row["drops"], row)
+            self.assertNotIn(row["take"], row["drops"], row)
+
+    def test_the_committed_list_already_holds_the_table(self) -> None:
+        document = r.load_document(COMMITTED_LIST)
+        rows, notes = r.apply_disputed(document["places"], r.load_disputed(REAL_DISPUTED))
+        self.assertEqual(r.render({**document, "places": rows}), r.render(document))
+        self.assertEqual(notes, [])
 
 if __name__ == "__main__":
     unittest.main()

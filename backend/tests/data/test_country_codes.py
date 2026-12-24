@@ -108,9 +108,10 @@ def test_a_reserved_code_is_not_used(place_id: str, country: str, code: str) -> 
     ["Q3544425", "Q47837", "Q345204", "Q842810", "Q599897"],
     ids=["El Marsa", "Laayoune", "Dakhla", "Smara", "Boujdour"],
 )
-def test_places_of_disputed_status_keep_the_listed_country(place_id: str) -> None:
-    """Until the owner decides #287, each keeps the country the place list gives it: Morocco."""
-    assert country_code_for(place_id, "Morocco") == "MA"
+def test_places_in_western_sahara_take_its_code(place_id: str) -> None:
+    """Owner, 24 Dec 2026 (#287: "Follow GOV.UK"): each is listed under Western Sahara, whose GOV.UK
+    page covers it, and takes its code, EH (Wikidata Q6250, P297, read 24 Dec 2026)."""
+    assert country_code_for(place_id, "Western Sahara") == "EH"
 
 
 def test_every_override_is_a_listed_place_with_a_source() -> None:
