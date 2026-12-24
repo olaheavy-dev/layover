@@ -12,7 +12,7 @@ import structlog
 from fastapi import APIRouter, Path
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.brief.travel_time import month_key, travel_time
+from app.chat.offer import trip_state
 from app.contract.intent import Departure
 from app.contract.place import TripPlace
 from app.contract.trip import Pin
@@ -63,10 +63,8 @@ async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
     trip = await load_trip(session, trip_id)
     if trip is None:
         raise Problem(404, detail="No such trip.")
-    when = trip.brief.when if trip.brief else None
-    month = month_key(travel_time(when, _today()))
+    now = trip_state(trip, _today())
     facts = await load_facts(session, trip.id, trip.place.id) if trip.place else []
-    name = trip.brief.trip_name if trip.brief else None
     return WorkingTrip(
         id=trip.id,
         messages=[
@@ -83,9 +81,9 @@ async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
         departure=trip.departure,
         pinned=trip.pinned,
         place=trip.place,
-        name=name or (trip.place.name if trip.place else None),
-        month_key=month,
-        facts=facts_to_show(facts, month),
+        name=now.name,
+        month_key=now.month_key,
+        facts=facts_to_show(facts, now.month_key),
     )
 
 

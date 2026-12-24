@@ -46,6 +46,30 @@
       "clarifying_question": null,
       "search_places": [],
       "search_topic": null
+    },
+    "A holiday in Lisbon in May from Manchester": {
+      "intent": "plan_trip",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "What's Barcelona like?": {
+      "intent": "destination_facts",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Barcelona",
+          "country": null
+        }
+      ],
+      "search_topic": null
     }
   },
   "brief": {
@@ -77,6 +101,16 @@
       "children": null,
       "budget_text": "about £800",
       "feel": "warm",
+      "confirms": false
+    },
+    "A holiday in Lisbon in May from Manchester": {
+      "origin_text": "Manchester",
+      "when": "May",
+      "nights": null,
+      "adults": null,
+      "children": null,
+      "budget_text": null,
+      "feel": null,
       "confirms": false
     }
   }

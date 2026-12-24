@@ -15,7 +15,9 @@ no transaction is held across a model call, .claude/rules/fastapi.md):
    a `SUBAGENT_STARTED` and `SUBAGENT_FINISHED`. On a first message, once the route is known, the
    trip is created and the message saved, and
    `trip_created` is sent; a `not_travel` first message creates nothing and sends none.
-4. The reply and the brief are saved together, once per traveller message.
+4. The reply, the brief and what the reply says about the trip's place are saved together, once
+   per traveller message. A change to the trip's place, month or name is then sent as
+   `trip_update`.
 5. The reply's text and widgets, then `RUN_FINISHED`.
 
 Any failure ends the run with `RUN_ERROR` and saves no reply: no half message is kept, and "Try
@@ -28,6 +30,8 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import replace
+from datetime import UTC, date, datetime
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -36,8 +40,10 @@ from app.agents.baseline import Baseline, BaselineError
 from app.agents.brief import BriefAgentError
 from app.agents.classifier import ClassifierError, TurnSummary
 from app.agents.models import MonthlyBudgetExhausted
+from app.agents.place_steps import open_airport_question
 from app.agents.supervisor import STEP_NAMES, Reply, Route, Supervisor, Team, Turn
 from app.brief.state import BriefState
+from app.chat.offer import PlaceState, trip_state
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
@@ -53,23 +59,28 @@ from app.contract.chat import (
     TextMessageStart,
     TripCreated,
     TripCreatedValue,
+    TripUpdate,
     UserMessage,
 )
 from app.contract.intent import Departure
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
+from app.contract.widgets.place_offer import PlaceOffer
 from app.trips.store import (
     StoredMessage,
     StoredTrip,
     append_message,
     append_reply,
     create_trip,
+    decline_place,
     delete_brief,
     is_latest_traveller_message,
     load_trip,
     new_trip_id,
     reply_to,
     save_brief,
+    set_open_question,
+    set_place,
 )
 from app.trips.stored_widgets import read_stored_widget
 
@@ -85,6 +96,10 @@ OVERTAKEN_TEXT = (
 )
 BUDGET_TEXT = "Layover has used its model budget for this month. Try again next month."
 _SENTENCE = re.compile(r"(?<=[.?!])\s+")
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
 
 
 def read_widgets(stored: Sequence[object]) -> list[Widget]:
@@ -112,8 +127,20 @@ def pending_choices(messages: Sequence[StoredMessage]) -> tuple[Departure, ...]:
     return ()
 
 
+def _asked(message: StoredMessage) -> str:
+    """The message as the models read it, with a question about the place that is only in its
+    widget (the reply's text may be empty)."""
+    questions = [
+        widget.question
+        for widget in read_widgets(message.widgets)
+        if isinstance(widget, PlaceOffer)
+        or (isinstance(widget, Choices) and any(o.place for o in widget.options or []))
+    ]
+    return " ".join([message.text, *(q for q in questions if q)]).strip()
+
+
 def history_of(messages: Sequence[StoredMessage]) -> list[TurnSummary]:
-    return [TurnSummary(m.role, m.text) for m in messages]
+    return [TurnSummary(m.role, _asked(m)) for m in messages]
 
 
 def reply_events(message_id: str, text: str, widgets: Sequence[Widget]) -> list[ChatEvent]:
@@ -177,6 +204,9 @@ async def run_chat(
             if saved is not None:
                 # The replayed reply is the one kept earlier: it carries its original position.
                 yield ReplySaved(name="reply_saved", value=ReplySavedValue(message_seq=saved.seq))
+                now = trip_state(stored, _today())
+                if now.place or now.name or now.month_key:
+                    yield TripUpdate(name="trip_update", value=now)
                 for event in reply_events(
                     f"{run_id}-reply", saved.text, read_widgets(saved.widgets)
                 ):
@@ -210,7 +240,26 @@ async def run_chat(
             created = True
 
         # The trip is bound here, on the server: the web search checks against this trip only.
-        turn = Turn(text, history_of(messages), brief, routed=keep, trip_id=thread_id)
+        today = _today()
+        places = PlaceState.from_stored(
+            messages,
+            stored.place if stored else None,
+            stored.declined_places if stored else (),
+            asked_town=bool(stored and stored.open_question == "place"),
+        )
+        if brief.origin is None:
+            places = replace(
+                places, airports=open_airport_question(messages, places.offered, today)
+            )
+        turn = Turn(
+            text,
+            history_of(messages),
+            brief,
+            routed=keep,
+            trip_id=thread_id,
+            places=places,
+            today=today,
+        )
         reply: Reply | None = None
         graph = team if isinstance(team, Baseline) else Supervisor(team)
         async for step in graph.run(turn):
@@ -233,6 +282,7 @@ async def run_chat(
             raise RuntimeError("the graph gave no reply")
 
         kept_seq: int | None = None
+        changed: TripUpdate | None = None
         if trip_id is not None or created:
             async with sessions() as session:
                 saved_now = await append_reply(
@@ -242,22 +292,33 @@ async def run_chat(
                     reply.text,
                     [w.model_dump(mode="json") for w in reply.widgets],
                 )
-                # Only the newest turn changes the brief: a retried older message gets its
-                # reply, but can't overwrite what a newer message saved (Codex round 1).
+                latest = await is_latest_traveller_message(session, thread_id, message.id)
+                # Only the newest turn changes the brief and the place: a retried older message
+                # gets its reply, but can't overwrite what a newer one saved (Codex round 1).
                 # Any brief the turn returns is kept, an empty one too: a correction that clears
                 # the last field must not leave the old value to come back (Codex round 2). An
                 # empty brief removes the saved one (`reply.brief is None` means unchanged).
-                if (
-                    saved_now
-                    and reply.brief is not None
-                    and await is_latest_traveller_message(session, thread_id, message.id)
-                ):
+                if saved_now and latest and reply.brief is not None:
                     if reply.brief.has_fields:
                         await save_brief(
                             session, thread_id, reply.brief.summary(), reply.brief.origin
                         )
                     else:
                         await delete_brief(session, thread_id)
+                if saved_now and latest:
+                    if reply.set_place is not None:
+                        await set_place(session, thread_id, reply.set_place)
+                    for place_id in reply.declined:
+                        await decline_place(session, thread_id, place_id)
+                    # The question about a town is open for the next message only.
+                    was_asked = bool(stored and stored.open_question)
+                    if reply.ask_town or was_asked:
+                        await set_open_question(
+                            session, thread_id, "place" if reply.ask_town else None
+                        )
+                    now = trip_state(await load_trip(session, thread_id), today)
+                    if now != trip_state(stored, today):
+                        changed = TripUpdate(name="trip_update", value=now)
                 # The streamed reply is the saved one only when this run saved it. If another
                 # request saved a reply for this message first, the streamed reply is a different
                 # one, and no position is sent (the website then offers no "Add to trip").
@@ -267,6 +328,8 @@ async def run_chat(
                 await session.commit()
         if kept_seq is not None:
             yield ReplySaved(name="reply_saved", value=ReplySavedValue(message_seq=kept_seq))
+        if changed is not None:
+            yield changed
         for event in reply_events(f"{run_id}-{uuid.uuid4().hex[:8]}", reply.text, reply.widgets):
             yield event
         yield RunFinished(thread_id=thread_id, run_id=run_id)

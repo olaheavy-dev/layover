@@ -454,6 +454,18 @@ def _written_as_a_month(tokens: list[str], mention: _Mention) -> bool:
     )
 
 
+def months_named(text: str) -> frozenset[int]:
+    """Every month the words name, one ruled out included ("not May"); "may" and "march" used
+    as verbs ("may I") don't name one."""
+    tokens = _tidy(_TOKEN.findall(text.lower()))
+    ranges = _RANGE
+    return frozenset(
+        MONTHS[token]
+        for at, token in enumerate(tokens)
+        if token in MONTHS and not _is_a_verb(tokens, _mention(tokens, at, ranges))
+    )
+
+
 def _is_range(tokens: list[str], first: _Mention, second: _Mention) -> bool:
     between = [t for t in tokens[first.end : second.start] if not _YEAR.fullmatch(t) and t != ","]
     joins = _RANGE | {"and"} if "between" in tokens[: first.start] else _RANGE

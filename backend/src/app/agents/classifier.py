@@ -44,15 +44,16 @@ class ClassifierReply(BaseModel):
     intent: Intent | None
     confident: bool
     clarifying_question: str | None
-    # What a web search is built from, read only for `unsupported_travel`. Never searched as
-    # written: `build_query` checks both against Layover's place and topic lists.
+    # The places the message names (for a planning or place question, and for a web search) and
+    # the web search's topic. Never used as written: both are checked against Layover's lists.
     search_places: list[PlaceAsk] = []
     search_topic: str | None = None
 
 
 @dataclass(frozen=True)
 class Classified:
-    """The intent result, and for `unsupported_travel` only, the places and topic the model read."""
+    """The intent result, the places the model read (for the intents that use one) and, for
+    `unsupported_travel` only, the topic."""
 
     result: IntentResult
     places: tuple[PlaceAsk, ...] = ()
@@ -76,12 +77,18 @@ def to_result(reply: ClassifierReply) -> IntentResult:
         raise ClassifierError(type(exc).__name__) from None
 
 
+# The intents whose places are kept: a web search, and the trip's place (step 3, spec 6a.1).
+_PLACE_INTENTS = frozenset({"plan_trip", "itinerary", "destination_facts", "unsupported_travel"})
+
+
 def to_classified(reply: ClassifierReply) -> Classified:
-    """`to_result`, plus the search fields kept only when the intent is `unsupported_travel`."""
+    """`to_result`, plus the places for the intents that use them, and the search topic only for
+    `unsupported_travel`."""
     result = to_result(reply)
-    if result.intent != "unsupported_travel":
+    if result.intent not in _PLACE_INTENTS:
         return Classified(result)
-    return Classified(result, tuple(reply.search_places), reply.search_topic)
+    topic = reply.search_topic if result.intent == "unsupported_travel" else None
+    return Classified(result, tuple(reply.search_places), topic)
 
 
 def conversation(text: str, history: Sequence[TurnSummary]) -> str:
