@@ -396,7 +396,9 @@ def month_asked(
       day) and no "this" or "next" says which one, else the next such month. None when it names
       no month.
 
-    With no `month`, a past one does not hide a later one that can be answered."""
+    "Last May" counts as past only when May is nowhere named without "last". With no `month`, a
+    past one does not hide a later one that can be answered, and a "last" month not read as one
+    is left to the trip's."""
     tokens = _tidy(_TOKEN.findall(_NOT_THE_PAST_ONE.sub(r"\1", text.lower())))
     mentions = _months_written(tokens)
     # "last May", which is not always read as a month: "Last May we went".
@@ -411,7 +413,10 @@ def month_asked(
 
     if month is not None:
         return asked(month)
-    named = [MONTHS[tokens[at]] for at in sorted(lasts | {mention.at for mention in mentions})]
+    read = {mention.at for mention in mentions}
+    if trip is not None:
+        lasts &= read  # "Last May it rained": the question is about the trip
+    named = [MONTHS[tokens[at]] for at in sorted(lasts | read)]
     passed = False
     for one in dict.fromkeys(named):
         try:
@@ -436,6 +441,12 @@ def _month_asked(
     trip: TravelTime | None,
 ) -> TravelTime | None:
     """`month_asked` for one month, or for a text that names none."""
+    # "It rained last May. Is May warm?": the other May may be the question's.
+    if month is not None and any(
+        MONTHS.get(token) == month and _token(tokens, at - 1) != "last"
+        for at, token in enumerate(tokens)
+    ):
+        lasts = set()
     said = [mention for mention in mentions if mention.month == month]
     # The times it is named: as a month, or after "last" where it was not read as one.
     others = {at for at in lasts if MONTHS[tokens[at]] == month} - {m.at for m in said}

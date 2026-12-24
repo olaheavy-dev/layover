@@ -590,9 +590,11 @@ def test_the_key_of_a_past_date(today: date, when: str | None, passed: str | Non
         assert travel_time(when, today) is None
 
 
-def _asked(question: str, month: int | None) -> TravelTime | str | None:
+def _asked(
+    question: str, month: int | None, trip: TravelTime | None = None
+) -> TravelTime | str | None:
     try:
-        return month_asked(question, month, TODAY)
+        return month_asked(question, month, TODAY, trip)
     except MonthPassed:
         return "passed"
     except YearNotClear:
@@ -608,6 +610,13 @@ def _asked(question: str, month: int | None) -> TravelTime | str | None:
         ("Was it hot last October?", 10, "passed"),
         ("Last May we went. Was it warm?", None, "passed"),
         ("Last May was wet, what about May 2027?", 5, middle(2027, 5)),
+        ("Is it warm last May?", 5, "passed"),
+        # The month is also named without "last": that one may be the question's.
+        ("It rained last May. Is May warm?", 5, middle(2027, 5)),
+        ("We went last May and loved it. How warm is May?", 5, middle(2027, 5)),
+        ("Last May was lovely. What's May like?", 5, middle(2027, 5)),
+        ("Last May was wet. Will May be better?", 5, middle(2027, 5)),
+        ("Is May warm? It rained last May.", 5, middle(2027, 5)),
         # Here "last" is not about a past month.
         ("Holidays in the last week of May?", 5, middle(2027, 5)),
         ("Holidays in the last days of October?", 10, middle(2027, 10)),
@@ -637,3 +646,24 @@ def test_the_month_a_question_asks_about(
     Source: the owner's rule of 24 December 2026 (register): a year is never guessed.
     """
     assert _asked(question, month) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "trip", "expected"),
+    [
+        # "Last May" here is not read as a month, so the question is about the trip.
+        ("Last May it rained. Will it rain on our trip?", middle(2027, 9), None),
+        ("Last May we went. Was it warm?", None, "passed"),
+        # A "last" month that is read as one is still past, trip or no trip.
+        ("Was it hot last October?", middle(2027, 9), "passed"),
+    ],
+)
+def test_a_last_month_beside_a_trip(
+    question: str, trip: TravelTime | None, expected: str | None
+) -> None:
+    """Working: with no month from the model, None means the trip's month is used (September
+    2027 here); "passed" means Layover says it looks ahead.
+
+    Source: the owner's rule of 24 December 2026 (register): a year is never guessed.
+    """
+    assert _asked(question, None, trip) == expected
