@@ -21,7 +21,10 @@ IataCode = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 
 
 class IntentResult(BaseModel):
-    """What the traveller asked for. When the classifier is unsure it names no intent and asks."""
+    """What the traveller asked for. When the classifier is unsure it names no intent and asks.
+
+    `clarifying_question` is the model's own and is never shown: Layover writes the question
+    the traveller sees (app/agents/clarify.py)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

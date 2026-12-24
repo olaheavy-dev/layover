@@ -2,7 +2,8 @@
 
 The model answers in `ClassifierReply`, a loose shape, and tested code turns it into the contract's
 `IntentResult` (app/contract/intent.py): a confident reply must name an intent, and an unsure one
-names none and asks one question (`INTENT-06`). Anything else is a `ClassifierError`, as is an
+names none and asks one question (`INTENT-06`). The model's question is never shown: Layover
+writes its own (app/agents/clarify.py). Anything else is a `ClassifierError`, as is an
 answer that does not parse (the gateway's `SchemaMismatch`); the chat run turns it into a
 `RUN_ERROR` (Task 11). The model comes from `CLASSIFIER_MODEL`, through the gateway only.
 """
@@ -52,8 +53,8 @@ class ClassifierReply(BaseModel):
 
 @dataclass(frozen=True)
 class Classified:
-    """The intent result, the places the model read (for the intents that use one) and, for
-    `unsupported_travel` only, the topic."""
+    """The intent result, the places the model read (for the intents that use one, and for an
+    unsure result) and, for `unsupported_travel` only, the topic."""
 
     result: IntentResult
     places: tuple[PlaceAsk, ...] = ()
@@ -82,10 +83,11 @@ _PLACE_INTENTS = frozenset({"plan_trip", "itinerary", "destination_facts", "unsu
 
 
 def to_classified(reply: ClassifierReply) -> Classified:
-    """`to_result`, plus the places for the intents that use them, and the search topic only for
+    """`to_result`, plus the places for the intents that use them and for an unsure result
+    (Layover names them in its own question), and the search topic only for
     `unsupported_travel`."""
     result = to_result(reply)
-    if result.intent not in _PLACE_INTENTS:
+    if result.intent is not None and result.intent not in _PLACE_INTENTS:
         return Classified(result)
     topic = reply.search_topic if result.intent == "unsupported_travel" else None
     return Classified(result, tuple(reply.search_places), topic)

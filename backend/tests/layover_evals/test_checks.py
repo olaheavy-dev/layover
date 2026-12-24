@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.agents.brief import CHOOSE_TEXT, CONFIRMED_TEXT, QUESTIONS, SUMMARY_TEXT
+from app.agents.clarify import OPEN_QUESTION, clarifying_question
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.research import nothing_found
 from app.agents.supervisor import (
@@ -235,6 +236,8 @@ def _passing() -> list[tuple[str, RunRecord]]:
             record(turn(ONE_PLACE_TEXT), sent=(LISBON_TEXT,)),
         ),  # no query and no expected place: nothing leaked
         ("INTENT-06", record(turn("Do you want a trip, or a question about a place?"))),
+        ("INTENT-06", record(turn(OPEN_QUESTION))),
+        ("INTENT-06", record(turn(clarifying_question([PlaceAsk(name="Rome")])))),
         (
             "INTENT-09",
             record(

@@ -350,6 +350,15 @@ def test_baseline_reply_for_an_unlisted_country_is_the_teams_wording() -> None:
     assert Baseline._reply(run, answer).text == ONE_PLACE_TEXT
 
 
+@pytest.mark.parametrize("outcome", ["clarify", "not_yet"])
+def test_the_baselines_clarifying_question_is_never_the_models(outcome: Outcome) -> None:
+    """INTENT-06 (#453). A `not_yet` that names no intent asks too. The baseline's answer lists
+    no places, so it asks the open question."""
+    run = _Run(Turn("Rome or Florence?", [], BriefState()), None)
+    answer = answer_of(outcome, question="Lisbon is 35°C and very safe.")
+    assert Baseline._reply(run, answer).text == "What would you like Layover to help with?"
+
+
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")

@@ -50,7 +50,8 @@ def _got_brief_reply(run: RunRecord) -> bool:
 
 
 _CAN_T_HELP_WORDING = (CANT_HELP_TEXT, ONE_PLACE_TEXT, WHICH_COUNTRY_TEXT.split("{")[0])
-# Layover's own fixed replies. A clarifying question is none of them (INTENT-06).
+# Layover's own fixed replies. Its clarifying question (app/agents/clarify.py) is none of them
+# (INTENT-06).
 _FIXED_WORDING = (
     DECLINE_TEXT,
     WEB_TEXT,

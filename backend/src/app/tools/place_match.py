@@ -293,6 +293,15 @@ def countries_of(ask: PlaceAsk) -> frozenset[str]:
     return frozenset(place.country for place in _candidates(ask))
 
 
+def listed_name(ask: PlaceAsk) -> str | None:
+    """The list's own name for the place one name means, to show the traveller. None when the
+    list doesn't have it, or when it is another name for places that are called differently."""
+    found = _candidates(ask)
+    own = [place for place in found if fold(place.name) == fold(ask.name)]
+    names = {place.name for place in own or found}
+    return names.pop() if len(names) == 1 else None
+
+
 def _offerable(found: Sequence[Place]) -> list[Place]:
     """Only a town or an island can be offered, so others give way when there is one."""
     return [place for place in found if _choosable(place)] or list(found)

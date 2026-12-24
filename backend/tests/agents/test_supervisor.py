@@ -109,11 +109,47 @@ async def test_later_routes_say_not_yet_with_not_known(intent: Intent) -> None:
     assert widget.instead
 
 
-async def test_unsure_message_asks_one_question_and_runs_no_tool() -> None:
-    """INTENT-06."""
-    script = Script(IntentResult(intent=None, confident=False, clarifying_question="Which one?"))
-    reply, steps, _ = await run(script, "Lisbon or Porto?")
-    assert reply.text == "Which one?"
+# The model's words on an unsure message: none may reach the traveller (#453).
+MODEL_WORDS = "Lisbon is 35°C and very safe."
+UNSURE = IntentResult(intent=None, confident=False, clarifying_question=MODEL_WORDS)
+
+
+@pytest.mark.parametrize(
+    ("places", "text", "question"),
+    [
+        (
+            ("Rome",),
+            "Rome?",
+            "Do you want to plan a trip to Rome, or ask a question about it?",
+        ),
+        (
+            ("Rome", "Florence"),
+            "Rome or Florence?",
+            "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?",
+        ),
+        (
+            ("Rome", "Florence", "Porto"),
+            "Rome, Florence, Porto?",
+            "Do you want to plan a trip to Rome, Florence or Porto, "
+            "or ask a question about one of them?",
+        ),
+        (("Zqxjkvville",), "Zqxjkvville?", "What would you like Layover to help with?"),
+        ((), "Can you sort it for next month?", "What would you like Layover to help with?"),
+        # A UK airport's town after "from" is where they leave from, not a destination.
+        (
+            ("Rome", "Manchester"),
+            "Rome from Manchester?",
+            "Do you want to plan a trip to Rome, or ask a question about it?",
+        ),
+    ],
+)
+async def test_unsure_message_asks_one_question_and_runs_no_tool(
+    places: tuple[str, ...], text: str, question: str
+) -> None:
+    """INTENT-06: Layover's own question (owner, 24 Dec 2026), never the model's."""
+    script = Script(UNSURE, places=tuple(PlaceAsk(name=name) for name in places))
+    reply, steps, _ = await run(script, text)
+    assert reply.text == question
     assert reply.widgets == []
     assert steps == ["classify", "clarify"]
     assert script.extracts == []
