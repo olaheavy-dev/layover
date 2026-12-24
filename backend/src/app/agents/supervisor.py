@@ -59,6 +59,7 @@ from app.agents.place_steps import (
     brief_reply,
     destinations,
     question_about,
+    reopened,
     town_answer,
     with_answer,
     with_brief,
@@ -398,6 +399,11 @@ class Supervisor:
                 last = turn.places.offer.question
             extracted = await self._team.extract(turn.text, turn.brief, last)
         asks = without_departure(routed.places, turn.text, extracted.origin)
+        # After the places are read: a question asked again is no departure just said.
+        if extracted.origin is None and routed.picked is None and not routed.confirm:
+            extracted = replace(
+                extracted, origin=reopened(turn.brief, turn.places, turn.text).origin
+            )
         question = question_about(asks, turn.places, routed.intent or "plan_trip")
         if question is not None:
             return with_brief(question, turn.brief, extracted, turn.today, turn.places)

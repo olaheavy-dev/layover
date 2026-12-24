@@ -1165,3 +1165,202 @@ async def test_a_follow_up_after_another_answer_is_about_the_trips_place(chat: C
     await chat.say("And in August?", "destination_facts")
 
     assert chat.asked_about == ["Lisbon"]
+
+
+# An airport question stays open while a question about the place takes its turn (#430).
+
+
+def airports(reply: Said) -> list[str]:
+    """The airport codes the reply's "which one?" offers."""
+    return [
+        option.departure.codes[0]
+        for widget in reply.widgets
+        if widget.kind == "choices"
+        for option in widget.options
+        if option.departure is not None and option.departure.kind == "airport"
+    ]
+
+
+async def from_london(chat: Chat) -> list[str]:
+    first = await plan(chat, "A holiday from London", origin=find_departure("London"))
+    assert "LHR" in airports(first)
+    return airports(first)
+
+
+@pytest.mark.parametrize("answer", ["yes", "Yes, use Lisbon", "Not yet"])
+async def test_the_airport_question_comes_back_after_the_place_answer(
+    chat: Chat, answer: str
+) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    reply = await chat.say(answer)
+    assert airports(reply) == asked
+    assert chat.calls == []
+    assert (await chat.say("Heathrow")).trip["brief"]["origin"] == "London Heathrow (LHR)"
+
+
+@pytest.mark.parametrize(
+    "between",
+    [
+        ["A trip to Barcelona", "Barcelona, Spain"],
+        ["A trip to Portugal", "Porto", "yes"],
+        ["A trip to Lisbon", "yes, maybe", "yes"],
+        ["A trip to York", "York, United Kingdom"],
+    ],
+)
+async def test_the_airport_question_survives_the_other_routes(
+    chat: Chat, between: list[str]
+) -> None:
+    asked = await from_london(chat)
+    first, *answers = between
+    await plan(chat, first, first.removeprefix("A trip to "))
+    for text in answers[:-1]:
+        await chat.say(text)
+    assert airports(await chat.say(answers[-1])) == asked
+
+
+async def test_the_airport_question_survives_a_side_question_and_a_change(chat: Chat) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    await chat.say("yes")
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    changed = await chat.say("Yes, change to Porto")
+    assert changed.place == "Porto"
+    assert airports(changed) == asked
+
+
+async def test_a_side_question_answered_with_a_card_keeps_the_airport_question(
+    chat: Chat,
+) -> None:
+    """The card marks the message as a question, as `not_known` does: the UK city it asks about
+    is not a new departure."""
+    asked = await from_london(chat)
+    card = Money(
+        kind="money",
+        state="not_known",
+        missing="a rate",
+        sources=[SourceLabel(status="unavailable", source="A test")],
+    )
+    chat.answer = lambda: Reply("", [card])
+    await chat.say("What's the weather like in Edinburgh?", "destination_facts", ["Edinburgh"])
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    assert airports(await chat.say("yes")) == asked
+
+
+async def test_a_resent_yes_replays_the_airport_question(chat: Chat) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    first = await chat.say("yes", message_id="again")
+    second = await chat.say("yes", message_id="again")
+    assert airports(first) == airports(second) == asked
+
+
+async def test_a_planning_message_after_the_offer_asks_the_airport_question_again(
+    chat: Chat,
+) -> None:
+    asked = await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    assert airports(await plan(chat, "Four nights", nights=4)) == asked
+
+
+@pytest.mark.parametrize(
+    ("text", "origin"),
+    [
+        ("A trip to Lisbon, from Manchester", "Manchester"),
+        ("A trip to Lisbon, from Dublin", "Dublin"),
+        ("A trip to Lisbon, from Glasgow", "Glasgow"),
+        ("Glasgow, and a trip to Lisbon", "Glasgow"),
+    ],
+)
+async def test_a_newer_departure_closes_the_old_airport_question(
+    chat: Chat, text: str, origin: str
+) -> None:
+    await from_london(chat)
+    await plan(chat, text, "Lisbon", origin=find_departure(origin))
+    reply = await chat.say("yes")
+    assert "LHR" not in airports(reply)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [("yes, from Glasgow?", None), ("What's Porto like from Glasgow?", "destination_facts")],
+)
+async def test_a_departure_said_outside_a_planning_message_closes_it_too(
+    chat: Chat, text: str, intent: Intent | None
+) -> None:
+    await from_london(chat)
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    await chat.say(text, intent, ["Porto"] if intent else [])
+    assert airports(await chat.say("yes")) == []
+
+
+async def test_a_picked_airport_does_not_come_back(chat: Chat) -> None:
+    await from_london(chat)
+    await chat.say("Heathrow")
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    reply = await chat.say("yes")
+    assert airports(reply) == []
+    assert reply.trip["brief"]["origin"] == "London Heathrow (LHR)"
+
+
+# An airport question that isn't in Layover's latest reply can be shown again, never answered.
+
+
+async def hidden_behind(chat: Chat, what: str) -> None:
+    """London's airports asked, then another question in the latest reply."""
+    await from_london(chat)
+    if what == "an offer":
+        await plan(chat, "A trip to Lisbon", "Lisbon")
+    elif what == "which one":
+        await plan(chat, "Lisbon or Porto", "Lisbon", "Porto")
+    elif what == "a town question":
+        await plan(chat, "A trip to Portugal", "Portugal")
+    else:
+        app_reply = Classified(
+            IntentResult(intent=None, confident=False, clarifying_question="Which one?"), ()
+        )
+
+        async def classify(text: str, history: Sequence[TurnSummary]) -> Classified:
+            return app_reply
+
+        async def extract(text: str, state: BriefState, last: str | None) -> Extracted:
+            raise AssertionError("a clarifying question reads no brief")
+
+        chat.app.state.team = Team(classify, extract)
+        chat.count += 1
+        url = f"/v1/trips/{chat.trip_id}/chat"
+        await chat.client.post(url, json=body("Hmm", f"m-{chat.count}"))
+
+
+@pytest.mark.parametrize("text", ["either", "any"])
+@pytest.mark.parametrize(
+    "latest", ["an offer", "which one", "a town question", "a clarifying question"]
+)
+async def test_a_hidden_airport_question_is_never_answered(
+    chat: Chat, latest: str, text: str
+) -> None:
+    await hidden_behind(chat, latest)
+    reply = await chat.say(text, "plan_trip", extracted=Extracted())
+    assert chat.calls[0] == "classify"
+    assert (reply.trip["brief"] or {}).get("origin") is None
+
+
+@pytest.mark.parametrize("airport", ["Heathrow", "Stansted"])
+@pytest.mark.parametrize("latest", ["an offer", "a town question"])
+async def test_an_airport_typed_at_a_place_question_goes_the_normal_route(
+    chat: Chat, latest: str, airport: str
+) -> None:
+    await hidden_behind(chat, latest)
+    reply = await chat.say(
+        airport, "plan_trip", extracted=Extracted(origin=find_departure(airport))
+    )
+    assert chat.calls == ["classify", f"extract: {airport}"]
+    assert airport in reply.trip["brief"]["origin"]
+
+
+async def test_a_departure_said_in_a_newer_yes_drops_the_planned_one(chat: Chat) -> None:
+    await plan(chat, "Lisbon from London", "Lisbon")
+    await chat.say("yes, from Glasgow?")
+    reply = await chat.say("yes")
+    assert reply.place == "Lisbon"
+    assert airports(reply) == []

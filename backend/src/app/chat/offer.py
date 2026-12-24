@@ -20,7 +20,7 @@ from typing import Literal, get_args
 from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
 from app.contract.chat import TripUpdateValue
 from app.contract.facts import FactKind
-from app.contract.intent import Intent
+from app.contract.intent import Departure, Intent
 from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import NOT_YET, ChoiceOption, Choices
@@ -230,6 +230,7 @@ class PlaceState:
     asked_within: frozenset[str] | None = None  # the countries a town was asked for in
     planned_in: str | None = None
     doubts: tuple[Doubted, ...] = ()  # the unclear yeses that said more than doubt, newest first
+    airports: tuple[Departure, ...] = ()  # an airport question still unanswered
 
     @classmethod
     def from_stored(
@@ -257,6 +258,12 @@ class PlaceState:
             planned_in=asked_about if planning else None,
             doubts=doubts,
         )
+
+
+def asked_a_town(reply: str) -> bool:
+    """Whether a reply's words ask for a town."""
+    texts = (_WHICH_TOWN, _UNKNOWN, _MORE_PLACES, _TOO_MANY)
+    return any(asked.search(reply) for asked in texts)
 
 
 def town_asks(text: str) -> list[PlaceAsk]:
@@ -308,11 +315,11 @@ def _asked_about(
             if countries is not None:
                 within = countries if within is None else within & countries
         at -= 1
-    planning = not any(_answers_a_question(w) for w in _latest_reply(messages[: end + 1]))
+    planning = not any(answers_a_question(w) for w in _latest_reply(messages[: end + 1]))
     return text, planning, within, tuple(doubts)
 
 
-def _answers_a_question(widget: Widget) -> bool:
+def answers_a_question(widget: Widget) -> bool:
     """Whether a widget only comes with the answer to a question about a place."""
     if isinstance(widget, NotKnown) or widget.kind in get_args(FactKind):
         return True
@@ -325,7 +332,7 @@ def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[s
     the countries the question was about. A message with a month or date of its own never leads
     back: that one wins."""
     which, many = _WHICH_TOWN.search(question), _TOO_MANY.search(question)
-    if not (which or many or _UNKNOWN.search(question) or _MORE_PLACES.search(question)):
+    if not asked_a_town(question):
         return False, None
     if travel_time(text, _ANY_DAY) is not None:
         return False, None
