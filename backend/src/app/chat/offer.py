@@ -124,6 +124,9 @@ _MARKS = re.compile(r"[?\u00bf\uff1f\u203d\u2047\u2048\u2049\u2026]|(?<!\S)-(?!\
 _ANY_DAY = date(2000, 1, 1)
 _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 # What Layover says when it needs a town. `_asked_about` reads them back from a stored reply.
+# Said alone to a question about a shared name on a trip that has its place: it asks for no town
+# (code does not read the next message as one), but a town that follows still leads back (#451).
+MANY_NAMED_TEXT = "Layover has many places called {name}. Say the name and the country together."
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
 UNKNOWN_TEXT = "Layover can't find that place. Try a larger town nearby, or say “{out}”."
 # The words replies saved before 24 Dec 2026 hold (#465): they are still read back.
@@ -134,9 +137,9 @@ MORE_PLACES_TEXT = "Name one place at a time, or say “{out}”."
 TOO_MANY_TEXT = (
     "Layover has many places called {name}. Say the name and the country together, or say “{out}”."
 )
-_WHICH_TOWN, _MORE_PLACES, _TOO_MANY = (
+_WHICH_TOWN, _MORE_PLACES, _TOO_MANY, _MANY_NAMED = (
     re.compile(re.escape(text.split("{out}")[0]).replace(r"\{name\}", "(.+?)"))
-    for text in (WHICH_TOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT)
+    for text in (WHICH_TOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT, MANY_NAMED_TEXT)
 )
 _UNKNOWN = re.compile(
     "|".join(re.escape(text.split("{out}")[0]) for text in (UNKNOWN_TEXT, _OLD_UNKNOWN_TEXT))
@@ -217,14 +220,18 @@ def offered_places(messages: Sequence[StoredMessage]) -> tuple[TripPlace, ...]:
     """Every place Layover has offered in this trip, for "use <place>" later."""
     found: dict[str, TripPlace] = {}
     for message in messages:
-        if message.role != "layover":
-            continue
-        for widget in (read_stored_widget(raw) for raw in message.widgets):
-            if isinstance(widget, PlaceOffer) and widget.place is not None:
-                found[widget.place.id] = widget.place
-            elif isinstance(widget, Choices):
-                found.update({o.place.id: o.place for o in widget.options or [] if o.place})
+        if message.role == "layover":
+            add_offered(found, message)
     return tuple(found.values())
+
+
+def add_offered(found: dict[str, TripPlace], reply: StoredMessage) -> None:
+    """Add to `found`, by ID, the places one of Layover's replies offered."""
+    for widget in (read_stored_widget(raw) for raw in reply.widgets):
+        if isinstance(widget, PlaceOffer) and widget.place is not None:
+            found[widget.place.id] = widget.place
+        elif isinstance(widget, Choices):
+            found.update({o.place.id: o.place for o in widget.options or [] if o.place})
 
 
 @dataclass(frozen=True)
@@ -306,13 +313,17 @@ def _asked_about(
     doubts: list[Doubted] = []
     while True:
         end = replies[at]
-        text = next((m.text for m in reversed(messages[:end]) if m.role == "traveller"), None)
+        earlier_at = replies[at - 1] if at else -1
+        text = next(
+            (messages[i].text for i in range(end - 1, -1, -1) if messages[i].role == "traveller"),
+            None,
+        )
         if at == 0 or text is None:
             break
-        before = messages[: replies[at - 1] + 1]
+        before = [messages[earlier_at]]
         choices = pending_places(before)
         picked = choices is not None and pick_place(text, choices) is not None
-        offer, earlier = pending_offer(messages[: end + 1]), pending_offer(before)
+        offer, earlier = pending_offer([messages[end]]), pending_offer(before)
         unclear = (
             offer is not None
             and earlier is not None
@@ -323,13 +334,13 @@ def _asked_about(
         if unclear and (read := read_doubt(text)).kind != "nothing":
             doubts.append(read)
         if not (picked or unclear):
-            town, countries = _town_reply(text, before[-1].text, messages[end].text)
+            town, countries = _town_reply(text, before[0].text, messages[end].text)
             if not town:
                 break
             if countries is not None:
                 within = countries if within is None else within & countries
         at -= 1
-    planning = not any(answers_a_question(w) for w in _latest_reply(messages[: end + 1]))
+    planning = not any(answers_a_question(w) for w in _latest_reply([messages[end]]))
     return text, planning, within, tuple(doubts)
 
 
@@ -345,8 +356,9 @@ def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[s
     """Whether `text` answers the town that `question` asked for, and is not a new message; and
     the countries the question was about. A message with a month or date of its own never leads
     back: that one wins."""
-    which, many = _WHICH_TOWN.search(question), _TOO_MANY.search(question)
-    if not asked_a_town(question):
+    which = _WHICH_TOWN.search(question)
+    many = _TOO_MANY.search(question) or _MANY_NAMED.search(question)
+    if not (many or asked_a_town(question)):
         return False, None
     if travel_time(text, _ANY_DAY) is not None:
         return False, None
