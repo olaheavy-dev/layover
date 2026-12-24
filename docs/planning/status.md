@@ -26,8 +26,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#459, #460 and #461** (Dependabot: the backend's 14 updates, `types-pyyaml` and `fastapi` 0.168): built together on `chore/backend-dependency-updates`, because #459 fails the type check on its own and `holidays` and `fastapi` are `0.x` minor bumps, which need a review.
-- **#458** (Dependabot, the action pins): a small update; merges on green checks. #457 (the app host's `tsx` and `@types/node`) merged on 24 Dec 2026.
+- **#459, #460 and #461** (Dependabot: the backend's 14 updates, `types-pyyaml` and `fastapi` 0.168): built together on `chore/backend-dependency-updates`, because #459 fails the type check on its own and `holidays` and `fastapi` are `0.x` minor bumps, which need a review. #457 (the app host's `tsx` and `@types/node`) and #458 (the action pins) merged on 24 Dec 2026.
 - **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
 
 ## Build step 3 (started 22 Dec 2026)
