@@ -305,6 +305,22 @@ async def test_a_past_month_and_year_is_told_that_layover_looks_ahead(run: Run) 
     assert (card.missing, card.instead) == ("A month to come", "Say the month and year")
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["Was 3 December 2026 warm in Porto?", "What was the weather in Porto in May last year?"],
+)
+async def test_a_past_day_and_last_year_are_told_that_layover_looks_ahead(
+    run: Run, question: str
+) -> None:
+    """Today is 22 December 2026, so 3 December 2026 and May 2025 have passed."""
+    month_number = 12 if "December" in question else 5
+    tools = calls({"kind": "climate_chart", "month": month_number})
+    script = answers("climate_chart", tools=tools)
+    reply = await run(question, script, "Porto", current=PORTO, when=None)
+
+    assert reply.text == AHEAD
+
+
 async def test_a_past_month_is_said_beside_the_month_that_can_be_answered(run: Run) -> None:
     tools = calls({"kind": "climate_chart", "month": 5}, {"kind": "climate_chart", "month": 10})
     script = answers("climate_chart", tools=tools)

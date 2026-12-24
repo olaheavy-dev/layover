@@ -503,7 +503,7 @@ describe("Workspace: a trip's place", () => {
     facts = [] as never[],
     monthKey = "2027-05" as string | null,
     when = "May 2027" as string | null,
-    passedMonth = null as string | null,
+    passedKey = null as string | null,
     replies = [] as Parameters<typeof fakeFetch>[0],
     chatFetch = undefined as ReturnType<typeof fakeFetch>["fetch"] | undefined,
   } = {}) {
@@ -519,7 +519,7 @@ describe("Workspace: a trip's place", () => {
         initialPlace={place}
         initialFacts={facts}
         initialMonthKey={monthKey}
-        initialPassedMonth={passedMonth}
+        initialPassedKey={passedKey}
         chat={{ tripId: TRIP_ID, fetch: chat.fetch }}
       />,
     );
@@ -564,14 +564,24 @@ describe("Workspace: a trip's place", () => {
   it.each([
     ["December 2026", "2026-12", "December 2026"],
     ["12 May 2026", "2026-05", "May 2026"],
-  ])("says that the month of %s has passed", (when, passedMonth, named) => {
-    renderPlace({ monthKey: null, when, passedMonth });
+  ])("says that the month of %s has passed", (when, passedKey, named) => {
+    renderPlace({ monthKey: null, when, passedKey });
     expect(
       within(panel()).getByText(
         `${named} has passed. Name a new month to see the weather, daylight and holidays.`,
       ),
     ).toBeInTheDocument();
     expect(within(panel()).queryByText(/which month/)).not.toBeInTheDocument();
+  });
+
+  it("asks when the traveller would go for a day already past in this month", () => {
+    renderPlace({ monthKey: null, when: "12 December 2026", passedKey: "2026-12-12" });
+    expect(
+      within(panel()).getByText(
+        "Tell Layover when you would go to see the weather, daylight and holidays.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel()).queryByText(/has passed|which month/)).not.toBeInTheDocument();
   });
 
   it("says which words it can't tell a month from, and what to do", () => {
@@ -748,7 +758,7 @@ describe("Workspace: a trip's place", () => {
                 place: PORTO,
                 name: "Porto, May 2027",
                 monthKey: "2027-05",
-                passedMonth: null,
+                passedKey: null,
               },
             },
             { type: "RUN_FINISHED", threadId: TRIP_ID, runId: "r1" },
@@ -782,11 +792,11 @@ describe("Workspace: a trip's place", () => {
     monthKey: string | null,
     name = "Lisbon, June 2027",
     place: object = LISBON,
-    passedMonth: string | null = null,
+    passedKey: string | null = null,
   ) => ({
     type: "CUSTOM",
     name: "trip_update",
-    value: { place, name, monthKey, passedMonth },
+    value: { place, name, monthKey, passedKey },
   });
   const shown = (content: object) => ({
     type: "ACTIVITY_SNAPSHOT",
@@ -900,7 +910,7 @@ describe("Workspace: a trip's place", () => {
       place: LISBON,
       facts: [],
       month_key: null,
-      passed_month: "2026-11",
+      passed_key: "2026-11",
       brief: brief("November 2026"),
     };
     renderPlace({

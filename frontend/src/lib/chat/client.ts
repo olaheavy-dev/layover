@@ -97,14 +97,14 @@ export class LayoverAgent extends HttpAgent {
 type TripPlace = components["schemas"]["TripPlace"];
 
 // The CUSTOM event "trip_update" (`TripUpdateValue`, contract/chat.py): the trip's full current
-// state after a change. A null `monthKey` means there is no travel month: `passedMonth` says when
+// state after a change. A null `monthKey` means there is no travel month: `passedKey` says when
 // that is because the trip's month is over. The type is not in
 // schema.d.ts, because no OpenAPI route names the chat's events.
 export type TripUpdate = {
   place: TripPlace | null;
   name: string | null;
   monthKey: string | null;
-  passedMonth: string | null;
+  passedKey: string | null;
 };
 
 const textOrNull = (value: unknown) => value === null || typeof value === "string";
@@ -112,14 +112,14 @@ const textOrNull = (value: unknown) => value === null || typeof value === "strin
 // The update, or null when it is not as the contract sends it: every field, every time.
 function tripUpdateOf(value: unknown): TripUpdate | null {
   if (typeof value !== "object" || value === null) return null;
-  const { place, name, monthKey, passedMonth } = value as Record<string, unknown>;
-  if (![name, monthKey, passedMonth].every(textOrNull)) return null;
+  const { place, name, monthKey, passedKey } = value as Record<string, unknown>;
+  if (![name, monthKey, passedKey].every(textOrNull)) return null;
   if (place !== null) {
     const p = place as Record<string, unknown> | undefined;
     const texts = [p?.id, p?.name, p?.country, p?.kind];
     if (!texts.every((text) => typeof text === "string")) return null;
   }
-  return { place, name, monthKey, passedMonth } as TripUpdate;
+  return { place, name, monthKey, passedKey } as TripUpdate;
 }
 
 export type ChatState = {

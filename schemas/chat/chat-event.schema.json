@@ -4181,7 +4181,7 @@
     },
     "TripUpdateValue": {
       "additionalProperties": false,
-      "description": "The trip's current state after a change: its place, name, travel month and passed month,\nall always present, with null for one that is not set (so a cleared month is said, not left\nout). Not a `_Wire` model, which leaves nulls out. The place keeps snake_case, as widgets\ndo.",
+      "description": "The trip's current state after a change: its place, name, travel month and past date,\nall always present, with null for one that is not set (so a cleared month is said, not left\nout). Not a `_Wire` model, which leaves nulls out. The place keeps snake_case, as widgets\ndo.",
       "properties": {
         "monthKey": {
           "anyOf": [
@@ -4205,7 +4205,7 @@
           ],
           "title": "Name"
         },
-        "passedMonth": {
+        "passedKey": {
           "anyOf": [
             {
               "type": "string"
@@ -4214,7 +4214,7 @@
               "type": "null"
             }
           ],
-          "title": "Passedmonth"
+          "title": "Passedkey"
         },
         "place": {
           "anyOf": [
@@ -4231,7 +4231,7 @@
         "place",
         "name",
         "monthKey",
-        "passedMonth"
+        "passedKey"
       ],
       "title": "TripUpdateValue",
       "type": "object"

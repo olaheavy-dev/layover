@@ -67,7 +67,7 @@ def turn(text: str = "", *cards: Widget, changes: tuple[TripPlace, ...] = ()) ->
         TripUpdate(
             name="trip_update",
             value=TripUpdateValue(
-                place=changed, name=changed.name, month_key=None, passed_month=None
+                place=changed, name=changed.name, month_key=None, passed_key=None
             ),
         )
         for changed in changes

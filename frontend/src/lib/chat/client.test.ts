@@ -448,16 +448,16 @@ describe("the trip_update event", () => {
       place: lisbon,
       name: "Lisbon, May 2027",
       monthKey: "2027-05",
-      passedMonth: null,
+      passedKey: null,
     };
     expect(after(update)).toEqual(update);
-    const passed = { place: null, name: null, monthKey: null, passedMonth: "2026-12" };
+    const passed = { place: null, name: null, monthKey: null, passedKey: "2026-12" };
     expect(after(passed)).toEqual(passed);
   });
 
   it("ignores one that is missing a field or has a broken place", () => {
     expect(after({ place: lisbon, name: "Lisbon" })).toBeNull();
-    const broken = { place: { name: "Lisbon" }, name: null, monthKey: null, passedMonth: null };
+    const broken = { place: { name: "Lisbon" }, name: null, monthKey: null, passedKey: null };
     expect(after(broken)).toBeNull();
     expect(after({ place: null, name: null, monthKey: null })).toBeNull();
     expect(after(null)).toBeNull();
@@ -476,7 +476,7 @@ describe("the trip_update event (schemas/chat)", () => {
     place: null,
     name: null,
     monthKey: null,
-    passedMonth: null,
+    passedKey: null,
   };
 
   it("has the website's envelope and field names", () => {

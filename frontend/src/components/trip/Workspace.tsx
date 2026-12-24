@@ -82,7 +82,7 @@ export function Workspace({
   initialPlace = null,
   initialFacts = NO_FACTS,
   initialMonthKey = null,
-  initialPassedMonth = null,
+  initialPassedKey = null,
   initialView,
   chat,
 }: {
@@ -103,7 +103,7 @@ export function Workspace({
   initialPlace?: TripPlace | null;
   initialFacts?: ChatWidget[];
   initialMonthKey?: string | null;
-  initialPassedMonth?: string | null;
+  initialPassedKey?: string | null;
   // A trip link opens on the Trip tab when there is a trip to show (the board's first screen).
   initialView: PhoneView;
   chat?: Pick<ChatConnection, "tripId" | "initialMessages" | "fetch">;
@@ -119,7 +119,7 @@ export function Workspace({
     place: initialPlace,
     name: initialName,
     monthKey: initialMonthKey,
-    passedMonth: initialPassedMonth,
+    passedKey: initialPassedKey,
   });
   // The place, name and month the page shows, for comparing before the next render.
   const shown = useRef(current);
@@ -127,7 +127,7 @@ export function Workspace({
   const takeOn = useCallback((next: typeof current) => {
     const last = shown.current;
     const moved = last.place?.id !== next.place?.id || last.monthKey !== next.monthKey;
-    if (!moved && last.name === next.name && last.passedMonth === next.passedMonth) return false;
+    if (!moved && last.name === next.name && last.passedKey === next.passedKey) return false;
     shown.current = next;
     setCurrent(next);
     document.title = `${next.name} · Layover`;
@@ -145,16 +145,16 @@ export function Workspace({
     setSavedPins(pinnedCardsOf(trip));
     takeFacts.current(trip, number);
     const name = trip.name ?? trip.place?.name ?? tripNameOf(trip);
-    const { place, month_key: monthKey, passed_month: passedMonth } = trip;
-    return takeOn({ place, name, monthKey, passedMonth });
+    const { place, month_key: monthKey, passed_key: passedKey } = trip;
+    return takeOn({ place, name, monthKey, passedKey });
   };
   const { afterReply, readTrip, settled, updated, count } = useSavedTrip(tripId, takeTrip);
   const onTripUpdate = useCallback(
     (update: TripUpdate) => {
       updated();
       const name = update.name ?? update.place?.name ?? initialName;
-      const { place, monthKey, passedMonth } = update;
-      takeOn({ place, name, monthKey, passedMonth });
+      const { place, monthKey, passedKey } = update;
+      takeOn({ place, name, monthKey, passedKey });
     },
     [initialName, takeOn, updated],
   );
@@ -369,7 +369,7 @@ export function Workspace({
                     place={tripPlace}
                     facts={facts}
                     monthKey={current.monthKey}
-                    passedMonth={current.passedMonth}
+                    passedKey={current.passedKey}
                   />
                 )}
               </TripPanel>
@@ -420,13 +420,13 @@ function BriefPanel({
   place,
   facts,
   monthKey,
-  passedMonth,
+  passedKey,
 }: {
   brief: BriefWidget | null;
   place: TripPlace | null;
   facts: ReturnType<typeof useTripFacts>;
   monthKey: string | null;
-  passedMonth: string | null;
+  passedKey: string | null;
 }) {
   const cards = usePins()?.cards ?? [];
   const pinned = pinnedFor(cards, place?.id);
@@ -458,7 +458,7 @@ function BriefPanel({
           dropped={facts.dropped}
           retry={facts.retry}
           monthKey={monthKey}
-          passedMonth={passedMonth}
+          passedKey={passedKey}
           when={brief?.when ?? null}
           pinned={cards}
         />

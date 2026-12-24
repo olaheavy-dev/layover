@@ -339,9 +339,10 @@ def travel_time(when: str | None, today: date, *, keep_past: bool = False) -> Tr
     return _dates(tokens, mentions, first.first, None, first, today, keep_past)
 
 
-def passed_month(when: str | None, today: date) -> str | None:
-    """ "2026-05" when `when` gives no travel time because that month is over: its stay ended
-    before the month of today. None otherwise, so also for a day already past in this month."""
+def passed_key(when: str | None, today: date) -> str | None:
+    """Why `when` gives no travel time although it names a month, written like `month_key`:
+    "2026-05" when that month is over (the stay ended before the month of today), and the stay's
+    last day, "2026-12-12", when only the days are over. None otherwise."""
     if travel_time(when, today) is not None:
         return None
     read = travel_time(when, today, keep_past=True)
@@ -349,7 +350,7 @@ def passed_month(when: str | None, today: date) -> str | None:
         return None
     end = read.last_day or read.day
     if (end.year, end.month) >= (today.year, today.month):
-        return None
+        return end.isoformat()
     return f"{read.year:04d}-{read.month:02d}"
 
 
@@ -358,7 +359,8 @@ class YearNotClear(Exception):
 
 
 class MonthPassed(YearNotClear):
-    """Every time the month asked about is named, it has its own year and has passed."""
+    """Every time the month asked about is named, it has its own year and is past, its month or
+    its day."""
 
 
 def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
@@ -383,7 +385,7 @@ def month_asked(
     it is written beside the month (the owner's rule, register, 24 Dec 2026).
 
     - The month has its own year: that one; the first not past, if it is named more than once.
-    - Each time it is named it has its own year, and that month is over: MonthPassed.
+    - Each time it is named it has its own year, and that month or day is past: MonthPassed.
     - The text says a year somewhere else: YearNotClear, never a guess.
     - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
       day) and no "this" or "next" says which one, else the next such month. None when it names
@@ -405,7 +407,8 @@ def month_asked(
         when = travel_time(f"{_phrase(tokens, mention)} {year}", today)
         if when is not None:
             return when
-        passed += (year, mention.month) < (today.year, today.month)
+        # A past day of this month is past too.
+        passed += (year, mention.month) <= (today.year, today.month)
     if said and passed == len(said):
         raise MonthPassed
     if _says_a_year(tokens):
@@ -458,6 +461,8 @@ def _year_of_its_own(
             return today.year + 1
         if tokens[max(start, 0) : start + 2] == ["this", "year"]:
             return today.year
+        if tokens[max(start, 0) : start + 2] == ["last", "year"]:
+            return today.year - 1
     return None
 
 

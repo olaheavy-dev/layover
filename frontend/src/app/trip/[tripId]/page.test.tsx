@@ -152,7 +152,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       place: null,
       name: null,
       month_key: null,
-      passed_month: null,
+      passed_key: null,
       facts: [],
       pinned: [],
     });
@@ -192,7 +192,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       place: null,
       name: null,
       month_key: null,
-      passed_month: null,
+      passed_key: null,
       facts: [],
       pinned: [
         { message_seq: 2, widget_index: 0, kind: "daylight", pinned_at: "2026-12-15T09:00:00Z" },
@@ -232,7 +232,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       place: null,
       name: null,
       month_key: null,
-      passed_month: null,
+      passed_key: null,
       facts: [],
       pinned: [],
     });
@@ -256,7 +256,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       place: null,
       name: null,
       month_key: null,
-      passed_month: null,
+      passed_key: null,
       facts: [],
       pinned: [],
     });
@@ -283,7 +283,7 @@ describe("/trip/{trip_id} for a working trip", () => {
       place: null,
       name: null,
       month_key: null,
-      passed_month: null,
+      passed_key: null,
       facts: [],
       pinned: [],
     });

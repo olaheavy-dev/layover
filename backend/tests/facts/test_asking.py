@@ -350,7 +350,6 @@ async def test_a_month_has_the_year_written_beside_it(
         ("My passport expires in March 2028, June holidays?", 6),
         ("Holidays in October or May next year?", 10),
         ("I went in May 2026, what about holidays in October?", 10),
-        ("Holidays in May last year?", 5),
         ("Holidays in May or October the year after next?", 10),
     ],
 )
@@ -372,8 +371,11 @@ async def test_a_year_that_is_not_beside_the_month_is_asked_for(
         ("Holidays in May 2019?", 5, True),
         ("Holidays in May or October 2025?", 10, True),
         ("Holidays on 12 May 2026?", 5, True),
-        # Today is 22 December 2026: this month has not passed, so its past day is as before.
-        ("Is 3 December 2026 a holiday?", 12, False),
+        # Today is 22 December 2026: a day of this month that has passed is past too.
+        ("Is 3 December 2026 a holiday?", 12, True),
+        ("Holidays in May last year?", 5, True),
+        ("Holidays last year in May?", 5, True),
+        ("Holidays in December last year?", 12, True),
         # A mention with no year of its own: which year is meant is still the question.
         ("We went in May 2019. Are there holidays in May?", 5, False),
     ],

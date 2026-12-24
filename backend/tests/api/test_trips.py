@@ -199,7 +199,7 @@ async def test_a_working_trip_gives_its_place_month_and_facts(
     ("when", "passed"),
     [("12 May 2026", "2026-05"), ("around Easter", None), ("May", None)],
 )
-async def test_a_working_trip_says_which_month_has_passed(
+async def test_a_working_trip_says_which_date_has_passed(
     db_client: httpx.AsyncClient,
     db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
@@ -215,4 +215,4 @@ async def test_a_working_trip_says_which_month_has_passed(
     )
     await save_brief(db_session, trip_id, brief, None)
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
-    assert trip["passed_month"] == passed
+    assert trip["passed_key"] == passed
