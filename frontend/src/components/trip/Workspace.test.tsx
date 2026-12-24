@@ -732,7 +732,8 @@ describe("Workspace: a trip's place", () => {
         },
       ],
     });
-    server.state.trip = { place: PORTO, facts: [] };
+    // The read after the change says what the update said, as the saved trip does.
+    server.state.trip = { place: PORTO, name: "Porto, May 2027", facts: [] };
     fireEvent.change(screen.getByLabelText("Message to Layover"), {
       target: { value: "Yes, change to Porto" },
     });
@@ -787,6 +788,14 @@ describe("Workspace: a trip's place", () => {
     return section ? within(section).queryByText(new RegExp(text)) : null;
   };
   const findInBrief = (text: string) => waitFor(() => expect(inBrief(text)).toBeInTheDocument());
+  const saveTrip = {
+    place: LISBON,
+    name: "Lisbon",
+    month_key: "2027-05",
+    facts: [],
+    messages: [],
+    pinned: [],
+  };
   // Holds back the next reads of the trip, each until the test answers it.
   const holdReads = (count: number) => {
     const answers: ((body: object, status?: number) => void)[] = [];
@@ -796,7 +805,7 @@ describe("Workspace: a trip's place", () => {
       server.reads.push(String(url));
       return new Promise<Response>((resolve) =>
         answers.push((body, status = 200) =>
-          resolve(new Response(JSON.stringify({ place: LISBON, facts: [], ...body }), { status })),
+          resolve(new Response(JSON.stringify({ ...saveTrip, ...body }), { status })),
         ),
       );
     });
@@ -927,6 +936,106 @@ describe("Workspace: a trip's place", () => {
     await act(async () => answers[0]!({ brief: nights(5) }));
     await findInBrief("6 nights");
     expect(inBrief("5 nights")).not.toBeInTheDocument();
+  });
+
+  const porto = {
+    place: PORTO,
+    name: "Porto, June 2027",
+    month_key: "2027-06",
+    brief: brief("June"),
+  };
+  const title = () => screen.getByRole("heading", { level: 1 });
+
+  // The connection drops after reply_saved, before trip_update: the read carries the whole trip.
+  it("applies the place, name, month and cards of the read, with no trip_update", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { ...porto, facts: [card("money", PORTO)] };
+    await say("Yes, change to Porto in June");
+    await waitFor(() => expect(title()).toHaveTextContent("Porto, June 2027"));
+    expect(within(panel()).getByRole("heading", { name: "Porto" })).toBeInTheDocument();
+    expect(await within(panel()).findByRole("heading", { name: "Money" })).toBeInTheDocument();
+    expect(within(panel()).queryByRole("heading", { name: "Lisbon" })).not.toBeInTheDocument();
+    await findInBrief("June");
+    // One read, and one run for the new place.
+    await waitFor(() => expect(server.streams.length).toBeGreaterThan(1));
+    expect(tripReads()).toHaveLength(1);
+    expect(server.streams).toHaveLength(2);
+  });
+
+  it("starts nothing for a read that changes nothing", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { place: { ...LISBON }, name: "Lisbon", brief: brief("May 2027") };
+    await waitFor(() => expect(server.streams).toHaveLength(1));
+    await say("Thanks");
+    expect(tripReads()).toHaveLength(1);
+    expect(server.streams).toHaveLength(1);
+  });
+
+  it("never puts an older read over a newer trip_update", async () => {
+    const answers = holdReads(2);
+    renderPlace({
+      replies: [reply(saved(4)), reply(saved(6), moved("2027-06", "Lisbon, June 2027"))],
+    });
+    await say("Six nights");
+    await say("Go in June instead");
+    await act(async () => answers[0]!({ name: "Lisbon", month_key: "2027-05" }));
+    expect(title()).toHaveTextContent("Lisbon, June 2027");
+  });
+
+  it("keeps a card the run brought over an older one a slow read holds", async () => {
+    const answers = holdReads(1);
+    renderPlace({ replies: [reply(saved(4))] });
+    await say("Six nights");
+    const failed = card("money", LISBON, { state: "error", sources: [] });
+    await stream(start("money"), fact(card("money")), done);
+    await within(panel()).findByRole("heading", { name: "Money" });
+    await act(async () => answers[0]!({ name: "Lisbon", month_key: "2027-05", facts: [failed] }));
+    expect(within(panel()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  // The place and month are unchanged, so no run asks for the card: it comes with the page's read.
+  it("shows a card a reply's read brings, and announces it", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    await stream(start(), done);
+    await act(async () => server.streams[0]!.close());
+    await waitFor(() => expect(tripReads()).toHaveLength(1));
+    server.state.trip = { place: LISBON, name: "Lisbon", facts: [card("money")] };
+    await say("Thanks");
+    expect(await within(panel()).findByRole("heading", { name: "Money" })).toBeInTheDocument();
+    expect(await screen.findByText("1 new card in your trip.")).toHaveAttribute("role", "status");
+  });
+
+  it("leaves a loading card to the run that is bringing it, whatever a read holds", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    await stream(start("money"));
+    await within(panel()).findByText("Loading Money");
+    const old = card("money", LISBON, { state: "error", sources: [] });
+    server.state.trip = { place: LISBON, name: "Lisbon", facts: [old] };
+    await say("Thanks");
+    await waitFor(() => expect(tripReads()).toHaveLength(1));
+    expect(within(panel()).getByText("Loading Money")).toBeInTheDocument();
+    expect(within(panel()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("shows a card another tab added", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = {
+      place: LISBON,
+      messages: [{ seq: 2, role: "layover", text: "", widgets: [card("daylight")] }],
+      pinned: [{ message_seq: 2, widget_index: 0, place_id: LISBON.id }],
+    };
+    await say("Thanks");
+    expect(
+      await within(panel()).findByRole("heading", { name: "Added from the chat" }),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the place's section when the saved trip has no place", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    server.state.trip = { place: null, name: "A new trip", month_key: null, brief: null };
+    await say("Start again");
+    await waitFor(() => expect(title()).toHaveTextContent("A new trip"));
+    expect(within(panel()).queryByRole("heading", { name: "Lisbon" })).not.toBeInTheDocument();
   });
 
   it("tries a failed read again, so the title and the brief do not stay apart", async () => {

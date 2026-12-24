@@ -24,10 +24,11 @@ import { TripMap } from "@/components/map/TripMap";
 import { useIsWide } from "@/components/map/useIsWide";
 import { Widget } from "@/components/widgets/Widget";
 import type { ChatConnection } from "@/components/chat/useConnectedChat";
+import type { components } from "@/lib/api/schema";
 import type { ChatWidget, TripUpdate } from "@/lib/chat/client";
 import type { FactKind, TripPlace } from "@/lib/facts";
 import { tripPath } from "@/lib/links";
-import type { PinnedCard } from "@/lib/trips";
+import { pinnedCardsOf, tripNameOf, type PinnedCard } from "@/lib/trips";
 
 import { PINNED_TITLE, pinnedFor, Section, SECTION_TITLES } from "./sections";
 import { HIDE_WIDGET_TITLE } from "./FoldedStrip";
@@ -36,7 +37,7 @@ import { TripPanel } from "./TripPanel";
 import { PinnedCards, pinnedCardId } from "./PinnedCards";
 import { PeekBar, type SheetHeight } from "./TripSheet";
 import { useSavedTrip } from "./useSavedTrip";
-import { useTripFacts, type TripNow } from "./useTripFacts";
+import { useTripFacts } from "./useTripFacts";
 import { factCardId, WorkingPlace } from "./WorkingPlace";
 
 // The trip page's frame (Page 2 review). From 1280 px: the 416 px chat column, then the map in an
@@ -59,6 +60,7 @@ import { factCardId, WorkingPlace } from "./WorkingPlace";
 // load. Its Trip tab counts the new cards instead of the ready ones.
 const EMPTY_MAP: MapTrip = { place_widgets: [] };
 const NO_FACTS: ChatWidget[] = [];
+type WorkingTrip = components["schemas"]["WorkingTrip"];
 
 // The map of a working trip's place, from its position in Layover's place list.
 function mapOfPlace(place: TripPlace | null): MapTrip {
@@ -116,20 +118,40 @@ export function Workspace({
     name: initialName,
     monthKey: initialMonthKey,
   });
+  // The place, name and month the page shows, for comparing before the next render.
+  const shown = useRef(current);
+  // Takes them on; says whether the place or the month moved.
+  const takeOn = useCallback((next: typeof current) => {
+    const last = shown.current;
+    const moved = last.place?.id !== next.place?.id || last.monthKey !== next.monthKey;
+    if (!moved && last.name === next.name) return false;
+    shown.current = next;
+    setCurrent(next);
+    document.title = `${next.name} · Layover`;
+    return moved;
+  }, []);
+  const working = !sample && chat?.tripId !== undefined && chat.tripId !== null;
+  // The saved trip is the panel's source: as read with the page, then whole after every saved
+  // reply, and whenever the facts need it. `trip_update` and a reply's brief card are shown at
+  // once; the read settles them.
+  const tripId = chat?.tripId ?? "";
+  const [savedPins, setSavedPins] = useState<PinnedCard[]>();
+  const takeFacts = useRef<ReturnType<typeof useTripFacts>["take"]>(() => {});
+  const takeTrip = (trip: WorkingTrip, number: number) => {
+    setBrief(trip.brief ?? null);
+    setSavedPins(pinnedCardsOf(trip));
+    takeFacts.current(trip, number);
+    const name = trip.name ?? trip.place?.name ?? tripNameOf(trip);
+    return takeOn({ place: trip.place, name, monthKey: trip.month_key });
+  };
+  const { afterReply, readTrip, settled, updated, count } = useSavedTrip(tripId, takeTrip);
   const onTripUpdate = useCallback(
     (update: TripUpdate) => {
+      updated();
       const name = update.name ?? update.place?.name ?? initialName;
-      setCurrent({ place: update.place, name, monthKey: update.monthKey });
-      document.title = `${name} · Layover`;
+      takeOn({ place: update.place, name, monthKey: update.monthKey });
     },
-    [initialName],
-  );
-  const working = !sample && chat?.tripId !== undefined && chat.tripId !== null;
-  // The saved trip is the panel's source for the brief: as read with the page, then after every
-  // saved reply. A card a reply brings shows at once, until that read has answered.
-  const tripId = chat?.tripId ?? "";
-  const { afterReply, readTrip, settled } = useSavedTrip(tripId, (trip) =>
-    setBrief(trip.brief ?? null),
+    [initialName, takeOn, updated],
   );
   const onBriefChange = useCallback(
     (next: BriefWidget) => {
@@ -140,14 +162,13 @@ export function Workspace({
   const tripPlace = current.place;
   const name = current.name;
   const placeName = tripPlace?.name ?? samplePlace;
-  // The trip turned out to have moved on: a change the chat did not say, or another tab's. The
-  // read that found it has already given the brief.
-  const onStale = useCallback(
-    (trip: TripNow) =>
-      onTripUpdate({ place: trip.place, name: trip.name, monthKey: trip.month_key }),
-    [onTripUpdate],
-  );
-  const facts = useTripFacts(tripId, tripPlace, initialFacts, current.monthKey, onStale, readTrip);
+  const facts = useTripFacts(tripId, tripPlace, initialFacts, current.monthKey, {
+    readTrip,
+    count,
+  });
+  useEffect(() => {
+    takeFacts.current = facts.take;
+  }, [facts.take]);
   const workingMap = useMemo(() => mapOfPlace(tripPlace), [tripPlace]);
   const mapTrip = tripPlace ? workingMap : givenMapTrip;
   // "8 ready" counts the facts the panel shows; the map is not a fact.
@@ -370,6 +391,7 @@ export function Workspace({
     <PinsProvider
       tripId={chat.tripId}
       initial={initialPinned ?? []}
+      saved={savedPins}
       place={tripPlace ?? undefined}
       facts={facts.widgets}
       onView={viewPinned}

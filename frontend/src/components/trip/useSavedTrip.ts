@@ -12,18 +12,25 @@ type WorkingTrip = components["schemas"]["WorkingTrip"];
 // A failed read after a reply is tried this many more times.
 const RETRIES = 3;
 
+// One read of the trip. `number` counts the reads in the order they were asked for.
+export type TripRead = { trip: WorkingTrip; number: number };
+
 /**
  * The one reader of the saved trip on a working trip's page. It reads after every saved reply, and
- * the facts hook reads through it, so one request serves both. `onRead` gets each answer that is
- * newer than the last one given: a slow read never undoes a later one.
+ * the facts hook reads through it, so one request serves both. `onRead` takes on the whole of each
+ * answer that is newer than what the page has: a slow read never undoes a later read or a later
+ * `trip_update`. It says whether the answer moved the page to another place or month.
  */
-export function useSavedTrip(tripId: string, onRead: (trip: WorkingTrip) => void) {
+export function useSavedTrip(
+  tripId: string,
+  onRead: (trip: WorkingTrip, number: number) => boolean,
+) {
   const started = useRef(0);
   const applied = useRef(0);
   // The read started for the newest saved reply, and its number. `offered` is that read while the
   // facts hook has not taken it.
   const forReply = useRef(0);
-  const offered = useRef<Promise<WorkingTrip> | null>(null);
+  const offered = useRef<Promise<TripRead> | null>(null);
   const read = useRef(onRead);
   useEffect(() => {
     read.current = onRead;
@@ -36,16 +43,17 @@ export function useSavedTrip(tripId: string, onRead: (trip: WorkingTrip) => void
     };
   }, []);
 
-  const request = useCallback(async () => {
+  const request = useCallback(async (): Promise<TripRead> => {
     const number = ++started.current;
     const response = await fetch(`/api/v1/trips/${encodeURIComponent(tripId)}`);
     if (!response.ok) throw new FactsError(response.status);
     const trip = (await response.json()) as WorkingTrip;
     if (number > applied.current) {
       applied.current = number;
-      read.current(trip);
+      // A read that moved the page is also the facts hook's read for the new place or month.
+      if (read.current(trip, number)) offered.current = Promise.resolve({ trip, number });
     }
-    return trip;
+    return { trip, number };
   }, [tripId]);
 
   // A reply has been saved: the trip is read, and again if that fails.
@@ -69,7 +77,15 @@ export function useSavedTrip(tripId: string, onRead: (trip: WorkingTrip) => void
     });
   }, [request]);
 
-  // The facts hook's read. The first one after a change takes the reply's read, if it is waiting.
+  // A `trip_update` is newer than every read asked for before the newest saved reply's.
+  const updated = useCallback(() => {
+    applied.current = Math.max(applied.current, forReply.current - 1);
+  }, []);
+
+  // How many reads have been asked for.
+  const count = useCallback(() => started.current, []);
+
+  // The facts hook's read. The first one after a change takes the read that is waiting for it.
   const readTrip = useCallback(
     (afterChange: boolean) => {
       const waiting = offered.current;
@@ -85,5 +101,5 @@ export function useSavedTrip(tripId: string, onRead: (trip: WorkingTrip) => void
     [],
   );
 
-  return { afterReply, readTrip, settled };
+  return { afterReply, readTrip, settled, updated, count };
 }

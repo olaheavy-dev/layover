@@ -41,11 +41,14 @@ function CardPair({ kind, samples }: { kind: string; samples: SampleWidget[] }) 
   const loading = pick("loading");
   const sample = pick("filled");
   if (!loading || !sample) return null;
-  // A month with one holiday is the shape the placeholder reserves (#369).
+  // The shapes the placeholders reserve (#369): a month with one holiday, and a place an hour
+  // ahead of the UK, as most places on the list are not on UK time.
   const filled =
     sample.kind === "public_holidays"
       ? { ...sample, holidays: sample.holidays?.slice(0, 1) }
-      : sample;
+      : sample.kind === "time_difference"
+        ? { ...sample, place_offset_minutes: 120, difference_minutes: 60 }
+        : sample;
   return (
     <>
       <div data-specimen={`card-${kind}-loading`}>

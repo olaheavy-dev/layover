@@ -45,6 +45,7 @@ const sameCard = (
 export function PinsProvider({
   tripId,
   initial,
+  saved,
   place,
   facts = NO_FACTS,
   onView,
@@ -54,6 +55,8 @@ export function PinsProvider({
 }: {
   tripId: string;
   initial: PinnedCard[];
+  // The pins of the newest read of the trip: ones added elsewhere join. Pins are never removed.
+  saved?: PinnedCard[];
   place?: TripPlace;
   facts?: ChatWidget[];
   onView?: (seq: number, index: number) => void;
@@ -63,6 +66,19 @@ export function PinsProvider({
   children: React.ReactNode;
 }) {
   const [cards, setCards] = useState<PinnedCard[]>(initial);
+  const [merged, setMerged] = useState(saved);
+  if (saved !== merged) {
+    setMerged(saved);
+    const fresh = (saved ?? []).filter(
+      (card) =>
+        !cards.some(
+          (held) =>
+            sameCard(held, card.message_seq, card.widget_index) &&
+            (held.place_id ?? null) === (card.place_id ?? null),
+        ),
+    );
+    if (fresh.length > 0) setCards([...cards, ...fresh]);
+  }
   const placeId = place?.id;
   const isPinned = useCallback(
     (seq: number, index: number) =>
