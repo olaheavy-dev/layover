@@ -280,16 +280,17 @@ def travel_time(when: str | None, today: date) -> TravelTime | None:
 
 def travel_time_in(month: int, text: str, today: date) -> TravelTime | None:
     """`travel_time` for `month`, wherever `text` names it: its days, and its year, which may be
-    said beside another month ("May or October 2028"). None when that is in the past. A month
-    that `text` does not clearly offer is read on its own, as the next one. Text of any length is
-    read, as `months_named` does."""
+    said beside another month ("May or October 2028"). Of a month named twice, the first that is
+    not past; None when all are. A month that `text` does not clearly offer is read on its own,
+    as the next one. Text of any length is read, as `months_named` does."""
     tokens = _tidy(_TOKEN.findall(text.lower()))
     mentions = _months_written(tokens)
-    at = next((i for i, mention in enumerate(mentions) if mention.month == month), None)
-    if at is None:
+    named = [at for at, mention in enumerate(mentions) if mention.month == month]
+    if not named:
         name = next(name for name, number in MONTHS.items() if number == month)
         return travel_time(f"in {name}", today)
-    return _read(tokens, mentions, at, today)
+    read = (_read(tokens, mentions, at, today) for at in named)
+    return next((when for when in read if when is not None), None)
 
 
 def _read(tokens: list[str], mentions: list[_Mention], at: int, today: date) -> TravelTime | None:
@@ -393,6 +394,8 @@ def _mention(tokens: list[str], at: int, ranges: frozenset[str]) -> _Mention:
 
 def _joined(tokens: list[str], one: _Mention, two: _Mention) -> bool:
     between = tokens[one.end : two.start]
+    if len(between) == 2 and _YEAR.fullmatch(between[0]):  # "April 2028 or May"
+        between = between[1:]
     return len(between) == 1 and between[0] in _JOINS_MONTHS
 
 
@@ -551,8 +554,9 @@ def _year_said(tokens: list[str], mentions: list[_Mention], at: int, today: date
     """The year of the month at `at`: the one said beside it, else the one said beside the next
     month that has one, else beside the nearest month before it that has one, whatever words
     stand between. One said after January belongs to January, so a December before it is a year
-    earlier, and one said after December makes a January that follows a year later. Used with
-    days and without."""
+    earlier, and one said after December makes a January that follows a year later. A year from a
+    month before is not used when it puts this one in the past: "I went in May 2026, what about
+    October?" is about the next October. Used with days and without."""
     month = mentions[at]
     for mention in mentions[at:]:
         year = _own_year(tokens, mention, today)
@@ -561,7 +565,10 @@ def _year_said(tokens: list[str], mentions: list[_Mention], at: int, today: date
     for mention in reversed(mentions[:at]):
         year = _own_year(tokens, mention, today)
         if year is not None:
-            return year + int(_crosses_new_year(tokens, mention, month))
+            year += int(_crosses_new_year(tokens, mention, month))
+            last = month.last or month.first or 31
+            past = (year, month.month, last) < (today.year, today.month, today.day)
+            return None if past else year
     return None
 
 

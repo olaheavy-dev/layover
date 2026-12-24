@@ -104,9 +104,9 @@ def bound_place() -> PlaceBinding | None:
 
 def _when(binding: PlaceBinding, month: int | None) -> TravelTime | None:
     """The month the model asked for, when the question names it; else the question's first; else
-    the trip's. A month the question doesn't name is the model's own and is never used. One it
-    names in a past year gives None: it is never moved to another year. The trip's own dates are
-    kept when the month is theirs."""
+    the trip's. A month the question doesn't name is the model's own and is never used. When
+    the model asks for one the question names in a past year, the answer is None: it is never
+    moved to another year. The trip's own dates are kept when the month is theirs."""
     trip = binding.when
     asked = travel_time(binding.question, binding.today)
     if (
@@ -201,9 +201,10 @@ async def place_fact(
         binding.needs_town = True
         return {"status": "needs_town"}
     when = _when(binding, month) if kind in DATED_KINDS else binding.when
-    todays = kind == "time_difference" and when is None
+    todays = kind == "time_difference" and when is None and not months_named(binding.question)
     if todays:
-        # With no month, today's date, and the sentence says so (register, 24 Dec 2026).
+        # With no month, today's date, and the sentence says so (register, 24 Dec 2026). A past
+        # month is a month: today's difference would not answer it.
         today = binding.today
         when = TravelTime(today.year, today.month, today, None, dates_set=True)
     if kind in DATED_KINDS and when is None:

@@ -303,6 +303,19 @@ async def test_two_months_keep_a_card_each(fakes: Fakes, client: httpx.AsyncClie
             10,
             TravelTime(2028, 10, date(2028, 10, 3), None, dates_set=True),
         ),
+        # "May" and "March" are months here because they are joined to one, year or no year.
+        ("Public holidays in April 2028 or May?", 5, month(2028, 5)),
+        ("Public holidays in February 2028 or March?", 3, month(2028, 3)),
+        # A past trip's year is not the year of the month asked about.
+        ("I went in May 2026, what about holidays in October?", 10, month(2027, 10)),
+        ("We loved it in October 2025. Any holidays in May?", 5, month(2027, 5)),
+        (
+            "I went in May 2026, what about holidays on 3 December?",
+            12,
+            TravelTime(2027, 12, date(2027, 12, 3), None, dates_set=True),
+        ),
+        # The same month twice: the one still to come.
+        ("Public holidays in May 2025 or May 2028?", 5, month(2028, 5)),
         # Longer than the brief's words for "when": the year is still read.
         (f"{'We are a family of four. ' * 9}Public holidays in October 2028?", 10, month(2028, 10)),
     ],
@@ -327,6 +340,17 @@ async def test_a_month_in_a_past_year_is_not_moved_to_another_year(
 
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
+
+
+async def test_the_time_difference_in_a_past_month_is_not_answered_with_todays(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    bound = binding(when=None, question="What was the time difference in May 2025?")
+    (answer,) = await ask(server(fakes, client), bound, {"kind": "time_difference", "month": 5})
+
+    assert answer == {"status": "needs_month"}
+    assert fakes.asked == []
+    assert bound.needs_month
 
 
 @pytest.mark.parametrize(
