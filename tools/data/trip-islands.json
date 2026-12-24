@@ -1,5 +1,5 @@
 {
-  "about": "The reviewed list of islands and city-states that can be a trip's place: step 3 design, section 11 (docs/superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md). Hand-kept: Wikidata IDs only. tools/refresh_trip_islands.py reads the positions and names; none is typed here. town_id null: a city-state, at its own position. town_name: a name the owner reviewed, used instead of the source's.",
+  "about": "The reviewed list of islands and city-states that can be a trip's place: step 3 design, section 11 (docs/superpowers/specs/2026-12-22-build-step-3-place-and-facts-design.md). Hand-kept: Wikidata IDs only. tools/refresh_trip_islands.py reads the positions and names; none is typed here, except a town_name the owner chose. `source` in the made file covers the positions and the other names. town_id null: a city-state, at its own position. town_name: a name the owner reviewed, used instead of the source's.",
   "islands": [
     {"island_id": "Q40846", "town_id": "Q14328", "note": "Tenerife: Santa Cruz de Tenerife"},
     {"island_id": "Q178925", "town_id": "Q11974", "note": "Gran Canaria: Las Palmas"},

@@ -1,6 +1,7 @@
 """The reviewed island list (`app/data/trip_islands.json`, step 3 design, section 11).
 
-The file is made by `tools/refresh_trip_islands.py`; no position or name in it is typed.
+The file is made by `tools/refresh_trip_islands.py`; no position or name in it is typed, except a
+`town_name` the owner chose in the reviewed list. `source` covers the positions and the other names.
 """
 
 import importlib.util
