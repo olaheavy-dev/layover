@@ -121,7 +121,8 @@ function LayoverMessage({
     ? traceSources(parts.flatMap((part) => (part.type === "widget" ? [part.widget] : [])))
     : [];
   return (
-    <div className="flex flex-col gap-2 self-stretch">
+    // The chat stops at the start of a reply taller than itself (ChatColumn).
+    <div data-reply className="flex flex-col gap-2 self-stretch">
       <span className="text-text-secondary text-xs font-medium">Layover</span>
       <TraceRow sources={sources} checked={checks} />
       {parts.map((part) =>
