@@ -396,8 +396,11 @@ async def test_a_call_with_no_month_does_not_leave_a_past_month_beside_a_good_on
 ) -> None:
     question = "We went in May 2019. Holidays in October 2027?"
     bound = binding(when=None, question=question)
-    asked = [{"kind": "public_holidays"}, {"kind": "public_holidays", "month": 10}]
-    await ask(server(fakes, client), bound, *asked)
+    calls: list[dict[str, Any]] = [
+        {"kind": "public_holidays"},
+        {"kind": "public_holidays", "month": 10},
+    ]
+    await ask(server(fakes, client), bound, *calls)
 
     assert list(bound.cards) == [("public_holidays", "2027-10")]
     assert not bound.month_passed
