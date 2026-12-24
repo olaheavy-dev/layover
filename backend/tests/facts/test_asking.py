@@ -391,6 +391,18 @@ async def test_only_a_question_that_gives_just_a_past_month_has_passed(
     assert (bound.month_passed, bound.needs_year) == (passed, not passed)
 
 
+async def test_a_call_with_no_month_does_not_leave_a_past_month_beside_a_good_one(
+    fakes: Fakes, client: httpx.AsyncClient
+) -> None:
+    question = "We went in May 2019. Holidays in October 2027?"
+    bound = binding(when=None, question=question)
+    asked = [{"kind": "public_holidays"}, {"kind": "public_holidays", "month": 10}]
+    await ask(server(fakes, client), bound, *asked)
+
+    assert list(bound.cards) == [("public_holidays", "2027-10")]
+    assert not bound.month_passed
+
+
 MAY_2028 = month(2028, 5)
 LATE_MAY_2028 = TravelTime(2028, 5, date(2028, 5, 28), date(2028, 6, 3), dates_set=True)
 NEW_YEAR_2028 = TravelTime(2028, 12, date(2028, 12, 28), date(2029, 1, 3), dates_set=True)

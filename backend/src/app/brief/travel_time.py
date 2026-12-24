@@ -376,6 +376,10 @@ def years_of_a_stay(stay: TravelTime | None) -> dict[int, int]:
     return years
 
 
+# "At last May" and "the last May bank holiday" are not about a May that is over.
+_NOT_THE_PAST_ONE = re.compile(rf"\b(at|the) last\b(?=\s+(?:{'|'.join(MONTHS)})\b)")
+
+
 def month_asked(
     text: str, month: int | None, today: date, trip: TravelTime | None = None
 ) -> TravelTime | None:
@@ -385,20 +389,61 @@ def month_asked(
     it is written beside the month (the owner's rule, register, 24 Dec 2026).
 
     - The month has its own year: that one; the first not past, if it is named more than once.
-    - Each time it is named it has its own year, and that month or day is past: MonthPassed.
+    - Each time it is named it is past, by its own year or by "last" directly before it:
+      MonthPassed.
     - The text says a year somewhere else: YearNotClear, never a guess.
     - The text says no year: the trip's year when `trip` is in that month (the owner's rule, same
       day) and no "this" or "next" says which one, else the next such month. None when it names
-      no month."""
-    tokens = _tidy(_TOKEN.findall(text.lower()))
+      no month.
+
+    With no `month`, a past one does not hide a later one that can be answered."""
+    tokens = _tidy(_TOKEN.findall(_NOT_THE_PAST_ONE.sub(r"\1", text.lower())))
     mentions = _months_written(tokens)
-    if month is None and mentions:
-        month = mentions[0].month
+    # "last May", which is not always read as a month: "Last May we went".
+    lasts = {
+        at
+        for at, token in enumerate(tokens)
+        if token in MONTHS and _token(tokens, at - 1) == "last"
+    }
+
+    def asked(month: int | None) -> TravelTime | None:
+        return _month_asked(text, tokens, mentions, lasts, month, today, trip)
+
+    if month is not None:
+        return asked(month)
+    named = [MONTHS[tokens[at]] for at in sorted(lasts | {mention.at for mention in mentions})]
+    passed = False
+    for one in dict.fromkeys(named):
+        try:
+            return asked(one)
+        except MonthPassed:
+            passed = True
+        except YearNotClear:
+            if not passed:
+                raise
+    if passed:
+        raise MonthPassed
+    return asked(None)
+
+
+def _month_asked(
+    text: str,
+    tokens: list[str],
+    mentions: list[_Mention],
+    lasts: set[int],
+    month: int | None,
+    today: date,
+    trip: TravelTime | None,
+) -> TravelTime | None:
+    """`month_asked` for one month, or for a text that names none."""
     said = [mention for mention in mentions if mention.month == month]
-    passed = 0
+    # The times it is named: as a month, or after "last" where it was not read as one.
+    others = {at for at in lasts if MONTHS[tokens[at]] == month} - {m.at for m in said}
+    passed = len(others)
     for mention in said:
         year = _year_of_its_own(tokens, mentions, mention, today)
         if year is None:
+            passed += mention.at in lasts
             continue
         # The first month may start a stay that ends in another ("28 May 2028 to 3 June 2028").
         whole = travel_time(text, today) if mention is mentions[0] else None
@@ -409,7 +454,7 @@ def month_asked(
             return when
         # A past day of this month is past too.
         passed += (year, mention.month) <= (today.year, today.month)
-    if said and passed == len(said):
+    if passed and passed == len(said) + len(others):
         raise MonthPassed
     if _says_a_year(tokens):
         raise YearNotClear
@@ -445,24 +490,34 @@ def _year_of_its_own(
     tokens: list[str], mentions: list[_Mention], mention: _Mention, today: date
 ) -> int | None:
     """The year directly after the month or its days ("October 2028", "October in 2028", "October
-    next year"), else directly before it, unless that one directly follows another month."""
+    next year"), else directly before it, unless that one directly follows another month, or
+    is a past one across a comma."""
     after = mention.end + (_token(tokens, mention.end) in (",", "of", "in"))
     before = mention.start - 1
     before -= _token(tokens, before) in (",", "in")
     follows = {
         at for other in mentions if other is not mention for at in (other.end, other.end + 1)
     }
-    for at, start in ((after, after), (before, before - 1)):
-        if at == before and follows & {before, before - 1}:
-            return None
-        if (year := _trip_year_at(tokens, at)) is not None:
-            return year
-        if tokens[max(start, 0) : start + 2] == ["next", "year"]:
-            return today.year + 1
-        if tokens[max(start, 0) : start + 2] == ["this", "year"]:
-            return today.year
-        if tokens[max(start, 0) : start + 2] == ["last", "year"]:
-            return today.year - 1
+    year = _year_written(tokens, after, after, today)
+    if year is not None or follows & {before, before - 1}:
+        return year
+    year = _year_written(tokens, before, before - 1, today)
+    # "We went in 2019, October this time": across a comma a past year may be about something
+    # else, so it is not the month's own.
+    comma = _token(tokens, mention.start - 1) == ","
+    if year is not None and comma and (year, mention.month) < (today.year, today.month):
+        return None
+    return year
+
+
+def _year_written(tokens: list[str], at: int, words_at: int, today: date) -> int | None:
+    """The year at `at`, or the one "next", "this" or "last year" at `words_at` means."""
+    if (year := _trip_year_at(tokens, at)) is not None:
+        return year
+    words = tokens[max(words_at, 0) : words_at + 2]
+    for word, offset in (("next", 1), ("this", 0), ("last", -1)):
+        if words == [word, "year"]:
+            return today.year + offset
     return None
 
 
