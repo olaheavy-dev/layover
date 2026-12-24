@@ -759,9 +759,13 @@ def _starts_a_clause(tokens: list[str], at: int) -> bool:
 
 
 def _is_coming(tokens: list[str], at: int) -> bool:
-    """ "This coming May", "about coming May": not "friends coming may need a cot"."""
+    """ "This coming May", "about coming May", or "Coming May?" on its own: not "friends coming
+    may need a cot" or "Coming may not be possible"."""
+    alone = _starts_a_clause(tokens, at - 1) and not any(
+        c.isalnum() for c in _token(tokens, at + 1)
+    )
     return _token(tokens, at - 1) == "coming" and (
-        _token(tokens, at - 2) in _BEFORE_COMING or _starts_a_clause(tokens, at - 1)
+        _token(tokens, at - 2) in _BEFORE_COMING or alone
     )
 
 

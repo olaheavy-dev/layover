@@ -828,6 +828,12 @@ def test_the_new_rules_keep_to_their_own_shapes(
         (TODAY, "The people coming may want a pool", None),
         (TODAY, "How about coming May?", middle(2027, 5)),
         (TODAY, "In the coming May", middle(2027, 5)),
+        # At the start, "coming" is about May only when nothing follows it: else "may" is the verb.
+        (TODAY, "Coming May?", middle(2027, 5)),
+        (TODAY, "Coming May, is it warm?", middle(2027, 5)),
+        (TODAY, "Coming may not be possible until June", middle(2027, 6)),
+        (TODAY, "Coming may depend on work, so June", middle(2027, 6)),
+        (TODAY, "Coming may be easier in June", middle(2027, 6)),
         # "coming" rules a month out only in "not this coming May".
         (TODAY, "Grandma isn't coming in June", middle(2027, 6)),
         (TODAY, "The kids are not coming this June", middle(2027, 6)),
