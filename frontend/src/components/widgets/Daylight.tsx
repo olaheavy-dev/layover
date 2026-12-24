@@ -19,12 +19,12 @@ const NO_TIMES = {
 const noTimesOf = (widget: Light) =>
   widget.sun && widget.sun !== "rises" ? NO_TIMES[widget.sun] : null;
 
-// On some days only one of the two happens. The card says which does not, so it is never read as a
-// time Layover does not know.
-const neverIf = ({ does_not_happen }: Light, which: "sunrise" | "sunset") =>
-  does_not_happen === which
-    ? NO_TIMES[which === "sunset" ? "always_up" : "always_down"].figure
-    : null;
+// On some days only one of the two happens (far north and south). The other one gets words, so it is
+// never read as a time Layover does not know. `only` names the one that happens.
+function wordsFor({ only }: Light, which: "sunrise" | "sunset"): string | null {
+  if (which === "sunrise") return only === "sunset" ? "Already up" : null;
+  return only === "sunrise" ? "No sunset after that" : null;
+}
 
 // A sunset that is not after the sunrise on the clock is after midnight (far north in summer), so
 // it says which day. With no sunrise there is nothing to compare.
@@ -80,9 +80,9 @@ export function Daylight({
           <dl className="flex flex-col gap-2">
             <Row
               term="Sunrise"
-              value={widget.sunrise ? clockTime(widget.sunrise) : neverIf(widget, "sunrise")}
+              value={widget.sunrise ? clockTime(widget.sunrise) : wordsFor(widget, "sunrise")}
             />
-            <Row term="Sunset" value={sunsetTime(widget) ?? neverIf(widget, "sunset")} />
+            <Row term="Sunset" value={sunsetTime(widget) ?? wordsFor(widget, "sunset")} />
             <Row
               term="Day length"
               value={
@@ -171,10 +171,15 @@ function DaylightRow({ widget }: { widget: Light }) {
   const sunset = sunsetTime(widget);
   const length = widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null;
   const noTimes = noTimesOf(widget);
+  // "No sunset after that" says what it is; "Already up" needs its label.
   const rowTime = (label: "Sunrise" | "Sunset", time: string | null) => {
     if (time) return <span>{`${label} ${time}`}</span>;
-    const never = neverIf(widget, label === "Sunrise" ? "sunrise" : "sunset");
-    return never ? <span>{never}</span> : <NotKnownValue label={label} />;
+    if (label === "Sunset") {
+      const words = wordsFor(widget, "sunset");
+      return words ? <span>{words}</span> : <NotKnownValue label={label} />;
+    }
+    const words = wordsFor(widget, "sunrise");
+    return words ? <span>{`${label}: ${words}`}</span> : <NotKnownValue label={label} />;
   };
   return (
     <FactRow

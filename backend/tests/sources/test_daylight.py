@@ -15,11 +15,16 @@ from __future__ import annotations
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from importlib.metadata import version
+from itertools import pairwise
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
+from astral import Observer
+from astral.sun import elevation
 
 from app.brief.travel_time import TravelTime
+from app.contract.common import GeoPoint
 from app.contract.place import TripPlace
 from app.sources.daylight import daylight, nearest_minute
 from tests.facts.places import (
@@ -43,6 +48,17 @@ def close(found: time | None, hour: int, minute: int) -> bool:
     assert found is not None
     assert found.second == 0
     return abs((found.hour * 60 + found.minute) - (hour * 60 + minute)) <= 2
+
+
+def _heights(place: TripPlace, day: date) -> list[bool]:
+    """Whether the sun is above the line at each second of the local `day` in Oslo's time."""
+    assert place.position is not None
+    observer = Observer(latitude=place.position.lat, longitude=place.position.lon)
+    start = datetime.combine(day, time(), ZoneInfo("Europe/Oslo")).astimezone(UTC)
+    return [
+        elevation(observer, start + timedelta(seconds=second), with_refraction=False) > -50 / 60
+        for second in range(24 * 60 * 60)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -132,9 +148,9 @@ def test_tromso_in_december_is_always_down() -> None:
     assert (card.sunrise, card.sunset, card.day_length_minutes) == (None, None, None)
 
 
-def test_a_day_with_a_sunrise_and_no_sunset_says_no_sunset() -> None:
-    """The first day the sun stays up after rising has no sunset and no day length, and the card
-    says it is the sunset that does not happen.
+def test_a_day_with_a_sunrise_and_no_sunset_has_only_a_sunrise() -> None:
+    """The first day the sun stays up after rising has no later sunset and no day length, and the
+    card says the sunrise is the only one of the two.
 
     Working: Tromsø, 18 May 2027, tz=2: Set 00:19 (the evening before), Rise 01:01, and no
     later set. The 19th is "continuously above the Horizon". So the sunrise is 01:01 and nothing
@@ -146,11 +162,15 @@ def test_a_day_with_a_sunrise_and_no_sunset_says_no_sunset() -> None:
     assert (card.state, card.sun) == ("filled", "rises")
     assert close(card.sunrise, 1, 1)
     assert (card.sunset, card.day_length_minutes) == (None, None)
-    assert card.does_not_happen == "sunset"
+    assert card.only == "sunrise"
+    # What "does not set after that on this day" says: no sunset from the sunrise to midnight.
+    after_the_sunrise = _heights(TROMSO, date(2027, 5, 18))[1 * 60 * 60 + 5 * 60 :]
+    assert all(after_the_sunrise)
 
 
-def test_a_day_with_a_sunset_and_no_sunrise_says_no_sunrise() -> None:
-    """The first day the sun sets again after the midnight sun has no sunrise.
+def test_a_day_with_a_sunset_and_no_sunrise_has_only_a_sunset() -> None:
+    """The first day the sun sets again after the midnight sun has no sunrise: it is already up
+    at midnight.
 
     Working: Vardø (70.3706, 31.1107), tz=2. 28 July 2027: "continuously above the Horizon".
     29 July: Set 23:31 and no rise. 30 July: Rise 00:34. So on the 29th the sun only sets.
@@ -158,9 +178,77 @@ def test_a_day_with_a_sunset_and_no_sunrise_says_no_sunrise() -> None:
     """
     card = daylight(VARDO, days(date(2027, 7, 29)))
 
-    assert (card.state, card.sun, card.does_not_happen) == ("filled", "rises", "sunrise")
+    assert (card.state, card.sun, card.only) == ("filled", "rises", "sunset")
     assert close(card.sunset, 23, 31)
     assert (card.sunrise, card.day_length_minutes) == (None, None)
+    # What "already up at midnight" says.
+    assert _heights(VARDO, date(2027, 7, 29))[0]
+
+
+# Days on which a rise or a set is so close to another that a look every 4 minutes misses both.
+# Each was found by moving the latitude until the sun only just crosses the line.
+@pytest.mark.parametrize(
+    ("lat", "lon", "day", "events", "shown"),
+    [
+        (
+            69.5112,
+            29.5125,
+            date(2027, 5, 18),
+            [("rise", "00:32:57"), ("set", "23:56:43"), ("rise", "23:59:17")],
+            (time(0, 33), time(23, 57)),
+        ),
+        (
+            69.40692,
+            31.2417,
+            date(2027, 7, 25),
+            [("set", "00:00:43"), ("rise", "00:03:17"), ("set", "23:27:27")],
+            (time(0, 3), time(23, 27)),
+        ),
+        (
+            69.89628,
+            12.2042,
+            date(2027, 11, 26),
+            [("rise", "11:56:41"), ("set", "11:59:19")],
+            (time(11, 57), time(11, 59)),
+        ),
+    ],
+    ids=["short-night-before-midnight", "short-night-after-midnight", "short-day-at-noon"],
+)
+def test_a_rise_and_set_minutes_apart_are_both_found(
+    monkeypatch: pytest.MonkeyPatch,
+    lat: float,
+    lon: float,
+    day: date,
+    events: list[tuple[str, str]],
+    shown: tuple[time, time],
+) -> None:
+    """A night or day of under 3 minutes is not missed, so the card never says the sun stays up
+    after a sunrise, or was up with no sunrise, when it did not.
+
+    Working: `events` are every crossing of the line on the local day, in Oslo time, from the
+    sun's height looked at every second (checked again below). The card shows the day's sunrise
+    and the sunset that follows it, to the nearest minute, half a minute going up.
+    Source: the definition in the module's docstring, with astral's sun height; the US Naval
+    Observatory's tables are to the minute and do not settle a crossing this shallow.
+    """
+    place = LISBON.model_copy(update={"position": GeoPoint(lat=lat, lon=lon)})
+    looked = _heights(place, day)
+    crossings = [
+        ("rise" if up else "set", second)
+        for second, (was, up) in enumerate(pairwise(looked), start=1)
+        if was != up
+    ]
+    assert [name for name, _ in crossings] == [name for name, _ in events]
+    for (_, second), (_, at) in zip(crossings, events, strict=True):
+        clock = time.fromisoformat(at)
+        assert abs(second - (clock.hour * 3600 + clock.minute * 60 + clock.second)) <= 1
+
+    # Some of these points are at sea, where the zone map gives no zone.
+    monkeypatch.setattr("app.sources.daylight.zone_at", lambda position: "Europe/Oslo")
+    card = daylight(place, days(day))
+
+    assert (card.sun, card.only) == ("rises", None)
+    assert (card.sunrise, card.sunset) == shown
 
 
 @pytest.mark.parametrize(
@@ -173,16 +261,14 @@ def test_a_day_with_a_sunset_and_no_sunrise_says_no_sunrise() -> None:
     ],
     ids=["ordinary-day", "midnight-sun", "polar-night", "no-position"],
 )
-def test_only_a_day_with_one_of_the_two_says_which_does_not_happen(
-    place: TripPlace, when: TravelTime
-) -> None:
+def test_only_a_day_with_one_of_the_two_is_marked(place: TripPlace, when: TravelTime) -> None:
     """A day with both, a day `sun` already describes and an unknown day name neither.
 
     Working: 15 Mar 2027 has both times; 15 June and 15 December are `always_up` and
     `always_down`; with no position nothing is known.
     Source: US Naval Observatory, read 22 Dec 2026; decision 0011 rule 4.
     """
-    assert daylight(place, when).does_not_happen is None
+    assert daylight(place, when).only is None
 
 
 @pytest.mark.parametrize(

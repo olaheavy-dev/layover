@@ -120,7 +120,7 @@ Weather and sea results are stored once per place and month and shared by every 
 - Calculated values (daylight, time difference) are Cached, dated by the release of the library or time zone data, as `public_holidays` already is. No new label is needed.
 - A rate not from the Bank says "Worked out by Frankfurter, not an official rate", and is Not known when the currency's own central bank is more than 10% apart. An ECB rate says it is worked out from the European Central Bank's rates ([register](../../decisions/README.md#register), 22 Dec 2026).
 - **Places in the UK:** no travel advice card, no time difference card, and the money card says the place uses pounds.
-- **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times. On a day with a sunrise and no sunset, or a sunset and no sunrise, it shows the one time and says "No sunset" or "No sunrise" for the other (#443).
+- **Far north and south:** when the sun does not rise or set that day, the daylight card says so and shows no times. On a day with only a sunrise or only a sunset, it shows the one time and says "No sunset after that" or "Already up" for the other (#443). A night or day of a few minutes is still found, so neither is said by mistake.
 
 ### 6c. The research agent
 

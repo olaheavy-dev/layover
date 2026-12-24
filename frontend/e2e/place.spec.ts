@@ -424,3 +424,58 @@ test.describe("a trip's place", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lisbon, May 2027");
   });
 });
+
+// Far north, on some days only a sunrise or only a sunset happens (#443). The words that stand for
+// the other one are longer than a time, so they are checked at the narrowest widths.
+test.describe("a day with only a sunrise, or only a sunset", () => {
+  const CASES = [
+    { only: "sunrise", sunrise: "01:01:00", sunset: null, words: "No sunset after that" },
+    { only: "sunset", sunrise: null, sunset: "23:31:00", words: "Already up" },
+  ] as const;
+
+  // Every box in the panel that is wider than what holds it, or runs off the screen.
+  const overflowing = (page: Page) =>
+    page.evaluate(() => {
+      const body = document.querySelector("[data-panel-body]")!;
+      return [body, ...body.querySelectorAll("dl, dd, dt, span, p")]
+        .filter((el) => el.getClientRects().length > 0 && !el.closest(".sr-only"))
+        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5)
+        .map((el) => el.textContent);
+    });
+
+  for (const { only, sunrise, sunset, words } of CASES) {
+    test(`only a ${only}: the words fit the row and the card`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, "a phone's widths");
+      // The real route's answer, with the daylight card's times changed to the far north's.
+      await page.route("**/facts", async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text())
+          .split("\n\n")
+          .map((frame) => {
+            if (!frame.startsWith("data: ")) return frame;
+            const event = JSON.parse(frame.slice("data: ".length));
+            if (event.widget?.kind !== "daylight") return frame;
+            Object.assign(event.widget, { only, sunrise, sunset, day_length_minutes: null });
+            return `data: ${JSON.stringify(event)}`;
+          })
+          .join("\n\n");
+        await route.fulfill({ response, body });
+      });
+      await newTrip(page, PLAN_LISBON);
+      await answer(page, "Yes, use Lisbon");
+      await filled(page, "Lisbon");
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await open(page, "Trip");
+        await expect(panel(page).getByText(words)).toBeVisible();
+        expect(await overflowing(page), `the row at ${width} px`).toEqual([]);
+      }
+      await panel(page).getByRole("button", { name: "Show details Daylight" }).click();
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(panel(page).getByRole("definition").filter({ hasText: words })).toBeVisible();
+        expect(await overflowing(page), `the card at ${width} px`).toEqual([]);
+      }
+    });
+  }
+});

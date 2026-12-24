@@ -17,9 +17,11 @@ class Daylight(PlaceWidget):
     sun: Literal["rises", "always_up", "always_down"] = "rises"
     sunrise: time | None = None
     sunset: time | None = None
-    # With `sun` "rises", the one of the two that does not happen on this day; the other one does.
-    # None: neither, so a missing time is one Layover does not know.
-    does_not_happen: Literal["sunrise", "sunset"] | None = None
+    # With `sun` "rises", the only one of the two that happens on this day. "sunrise": the sun
+    # rises and does not set after that before the day ends. "sunset": the sun is already up when
+    # the day starts, then sets, and does not rise. None: both happen, so a missing time is one
+    # Layover does not know.
+    only: Literal["sunrise", "sunset"] | None = None
     day_length_minutes: int | None = Field(default=None, ge=0, le=1440)
     measured_at: str | None = None  # the point the times are for, when it is not `place`
 
@@ -31,18 +33,16 @@ class Daylight(PlaceWidget):
         return self
 
     @model_validator(mode="after")
-    def _one_time_that_does_not_happen(self) -> Self:
-        if self.does_not_happen is None:
+    def _only_one_of_the_two(self) -> Self:
+        if self.only is None:
             return self
-        missing, other = (
-            (self.sunrise, self.sunset)
-            if self.does_not_happen == "sunrise"
-            else (self.sunset, self.sunrise)
+        there, other = (
+            (self.sunrise, self.sunset) if self.only == "sunrise" else (self.sunset, self.sunrise)
         )
-        if self.sun != "rises" or other is None:
-            raise ValueError("does_not_happen is for a day with the other of the two times")
-        if missing is not None or self.day_length_minutes is not None:
-            raise ValueError("a time that does not happen has no value and no day length")
+        if self.sun != "rises" or there is None:
+            raise ValueError("`only` names a time the card has, on a day the sun rises")
+        if other is not None or self.day_length_minutes is not None:
+            raise ValueError("with `only`, the other time and the day length have no value")
         return self
 
     @model_validator(mode="after")

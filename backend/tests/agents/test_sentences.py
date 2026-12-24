@@ -287,35 +287,38 @@ def test_daylight_with_only_the_length() -> None:
     ("fields", "said"),
     [
         (
-            {"sunrise": time(1, 0), "does_not_happen": "sunset"},
-            "On 18 May, the sun rises in Tromsø at 01:00 and the sun does not set on this day. "
+            {"sunrise": time(1, 1), "only": "sunrise"},
+            "On 18 May, the sun rises in Tromsø at 01:01 and does not set after that on this day. "
             "Layover doesn't know the day length.",
         ),
         (
-            {"sunset": time(23, 31), "does_not_happen": "sunrise"},
-            "On 18 May, the sun sets in Tromsø at 23:31 and the sun does not rise on this day. "
+            {"sunset": time(23, 31), "only": "sunset"},
+            "On 18 May, the sun is already up in Tromsø at midnight and sets at 23:31. "
             "Layover doesn't know the day length.",
         ),
         (
-            {"sunrise": time(1, 0), "does_not_happen": "sunset", "measured_at": "Santa Cruz"},
-            "On 18 May, the sun rises in Tromsø at 01:00 (times for Santa Cruz) and the sun does "
-            "not set on this day. Layover doesn't know the day length.",
+            {"sunrise": time(1, 1), "only": "sunrise", "measured_at": "Santa Cruz"},
+            "On 18 May, the sun rises in Tromsø at 01:01 (times for Santa Cruz) and does not set "
+            "after that on this day. Layover doesn't know the day length.",
+        ),
+        (
+            {"sunset": time(23, 31), "only": "sunset", "measured_at": "Santa Cruz"},
+            "On 18 May, the sun is already up in Tromsø at midnight and sets at 23:31 "
+            "(times for Santa Cruz). Layover doesn't know the day length.",
         ),
     ],
-    ids=["no-sunset", "no-sunrise", "another-point"],
+    ids=["only-a-sunrise", "only-a-sunset", "sunrise-at-another-point", "sunset-at-another-point"],
 )
-def test_a_day_with_one_time_says_the_other_does_not_happen(
-    fields: dict[str, Any], said: str
-) -> None:
+def test_a_day_with_only_one_of_the_two_says_so(fields: dict[str, Any], said: str) -> None:
     """Working: the other time is not unknown, so only the day length is.
-    Source: the figures written in this test; the owner's wording on issue #443, 24 Dec 2026.
+    Source: the figures written in this test; the owner's wording, 24 Dec 2026 (the decisions
+    register).
     """
-    assert (
-        say(
-            "daylight", at="Tromsø", place="Tromsø", day=date(2027, 5, 18), dates_set=True, **fields
-        )
-        == said
+    got = say(
+        "daylight", at="Tromsø", place="Tromsø", day=date(2027, 5, 18), dates_set=True, **fields
     )
+
+    assert got == said
 
 
 def test_no_sunset_at_an_islands_town() -> None:
