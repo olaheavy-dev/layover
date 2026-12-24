@@ -73,7 +73,9 @@ from app.tools.place_match import (
     trip_place,
 )
 from app.tools.place_match import match as match_places
+from app.tools.place_match import places as list_places
 from app.tools.search_query import NotSearchable, SearchQuery, build_query
+from app.tools.search_topics import TOPICS
 from app.trips.store import StoredMessage
 from app.trips.stored_widgets import read_stored_widget
 
@@ -85,6 +87,8 @@ SET_TEXT = "Your trip is now about {name}."
 ALREADY_TEXT = "Your trip is already about {name}."
 MONTH_TEXT = "Layover is using {month}."
 KEPT_TEXT = "{name}'s cards are kept if you go back."
+# Between two places of one name, `{name}` carries its country (owner, 24 Dec 2026, #287).
+KEPT_SAME_NAME_TEXT = "The cards for {name} are kept if you go back."
 NOT_YET_TEXT = "No problem. Say {use} at any time to plan the trip around it."
 NOT_YET_SAME_NAME_TEXT = "No problem. Ask to plan a trip to {name} whenever you like."
 STAYS_TEXT = "Your trip stays about {name}."
@@ -228,8 +232,20 @@ def search_for(
         if current is not None and same_place(current, about_place(place)):
             return SearchQuery(place=place, topic=topic or "")
     if len(meant) > 1 and len({place.id for place in meant}) == 1:
-        return which_place([about_place(place) for place in meant], sets_place=False)
+        asked = which_place([about_place(place) for place in meant], sets_place=False)
+        return asked.model_copy(update={"search_topic": topic})
     return query
+
+
+def search_after_pick(picked: TripPlace, topic: str) -> SearchQuery | None:
+    """The search that waited for the pick. None when the list or the topic list has since
+    lost the entry."""
+    if topic not in TOPICS:
+        return None
+    for place in list_places():
+        if place.id == picked.id and place.country == picked.country:
+            return SearchQuery(place=place, topic=topic)
+    return None
 
 
 def without_departure(
@@ -644,6 +660,8 @@ async def _yes(
         lead = f"{lead} {MONTH_TEXT.format(month=month)}"
     # Another listing of the same place keeps no cards of its own to go back to.
     if current is not None and current.id != place.id:
-        lead = f"{lead} {KEPT_TEXT.format(name=told_apart(current, place))}"
+        left = told_apart(current, place)
+        kept = KEPT_TEXT if left == current.name else KEPT_SAME_NAME_TEXT
+        lead = f"{lead} {kept.format(name=left)}"
     reply = brief_reply(brief, extracted, place, today, lead=lead)
     return replace(reply, set_place=place)

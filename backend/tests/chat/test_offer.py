@@ -541,3 +541,11 @@ def test_a_pick_typed_as_name_in_country(text: str, country: str | None) -> None
     choices = which_place([ISRAEL, PALESTINE], sets_place=False)
     option = pick_place(text, choices)
     assert (option.place.country if option and option.place else None) == country
+
+
+def test_two_places_of_one_name_in_one_country_are_not_told_apart_by_it() -> None:
+    """Both in Brazil: the country tells nothing."""
+    current = _listing("Q4783347", "Aracoiaba", "Brazil")
+    offer = offer_for(_listing("Q984329", "Araçoiaba", "Brazil"), current)
+    assert offer.question == "Change this trip from Aracoiaba to Araçoiaba?"
+    assert offer.no_label == "Keep Aracoiaba"

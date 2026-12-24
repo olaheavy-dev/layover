@@ -1544,3 +1544,58 @@ async def test_a_web_search_for_jerusalem_with_no_trip_listing_asks_which(chat: 
     [choices] = [w for w in reply.widgets if w.kind == "choices"]
     assert choices.question == "Which Jerusalem do you mean?"
     assert [o.label for o in choices.options] == ["Jerusalem, Israel", "Jerusalem, Palestine"]
+
+
+@pytest.mark.parametrize("pick", ["Jerusalem, Israel", "Israel", "Jerusalem in Israel"])
+async def test_a_pick_after_a_web_search_question_runs_the_search(chat: Chat, pick: str) -> None:
+    """The button sends the label; the others are typed. Each message is answered from the stored
+    conversation, so the topic is read back from the saved question."""
+    asked = await chat.say("taxis in Jerusalem", "unsupported_travel", ["Jerusalem"], topic="taxis")
+    assert asked.kinds == ["choices"]
+    assert chat.searched == []
+
+    await chat.say(pick)  # no classifier and no research: a call of either fails the run
+    assert chat.calls == []
+    assert chat.searched == [f"Jerusalem, Israel · {TOPICS['taxis']}"]
+
+
+async def test_a_pick_after_a_research_question_is_still_researched(chat: Chat) -> None:
+    await chat.say("What's Jerusalem like?", "destination_facts", ["Jerusalem"])
+    await chat.say("Jerusalem, Israel")
+    assert chat.calls == ["research"]
+    assert chat.searched == []
+
+
+async def _trip_about_valencia(chat: Chat) -> None:
+    await plan(chat, "A week in Valencia, Spain", "Valencia")
+    agreed = await chat.say("Valencia, Spain")
+    assert agreed.trip["place"]["country"] == "Spain"
+
+
+async def test_a_web_search_on_a_valencia_spain_trip_searches_spain(chat: Chat) -> None:
+    """Owner, 24 Dec 2026: "Use the trip's place"."""
+    await _trip_about_valencia(chat)
+    await chat.say("taxis in Valencia", "unsupported_travel", ["Valencia"], topic="taxis")
+    assert chat.searched == [f"Valencia, Spain · {TOPICS['taxis']}"]
+
+
+@pytest.mark.parametrize("on_a_trip", [True, False], ids=["a_lisbon_trip", "no_place"])
+async def test_a_web_search_for_valencia_elsewhere_still_asks_which_country(
+    chat: Chat, on_a_trip: bool
+) -> None:
+    if on_a_trip:
+        await about_lisbon(chat)
+    reply = await chat.say("taxis in Valencia", "unsupported_travel", ["Valencia"], topic="taxis")
+    assert reply.text == WHICH_COUNTRY_TEXT.format(name="Valencia")
+    assert chat.searched == []
+
+
+async def test_changing_between_two_valencias_says_whose_cards_are_kept(chat: Chat) -> None:
+    """Owner's wording, 24 Dec 2026."""
+    await _trip_about_valencia(chat)
+    offered = await chat.say(
+        "Change to Valencia, Venezuela", "plan_trip", [("Valencia", "Venezuela")], Extracted()
+    )
+    reply = await chat.say(offered.offer.yes_label)
+    assert reply.text.startswith("Your trip is now about Valencia, Venezuela.")
+    assert "The cards for Valencia, Spain are kept if you go back." in reply.text

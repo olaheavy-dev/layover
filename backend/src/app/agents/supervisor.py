@@ -60,6 +60,7 @@ from app.agents.place_steps import (
     destinations,
     question_about,
     reopened,
+    search_after_pick,
     search_for,
     town_answer,
     with_answer,
@@ -415,6 +416,13 @@ class Supervisor:
         turn = routed.turn
         if routed.answer is None:
             raise ValueError("the place step needs an answer about the place")
+        choices = turn.places.choices
+        picked = routed.answer
+        if picked.kind == "name" and choices and choices.search_topic and picked.place:
+            # The place question came from a web search: the pick runs it, with no offer, as a
+            # search that needs no question has none.
+            query = search_after_pick(picked.place, choices.search_topic)
+            return Reply(CANT_HELP_TEXT) if query is None else await self._run_search(turn, query)
         return await answer_reply(
             routed.answer,
             turn.brief,
@@ -478,6 +486,11 @@ class Supervisor:
                 return Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
             if query.reason == "two_places":
                 return Reply(ONE_PLACE_TEXT)
+            return Reply(CANT_HELP_TEXT)
+        return await self._run_search(turn, query)
+
+    async def _run_search(self, turn: Turn, query: SearchQuery) -> Reply:
+        if self._team.search is None or turn.trip_id is None:
             return Reply(CANT_HELP_TEXT)
         with bind_trip(turn.trip_id):
             answer = await self._team.search(query)

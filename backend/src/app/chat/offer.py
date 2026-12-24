@@ -162,6 +162,8 @@ def told_apart(place: TripPlace, other: TripPlace | None) -> str:
     24 Dec 2026: "Add the countries")."""
     if other is None or fold(place.name) != fold(other.name) or same_place(place, other):
         return place.name
+    if place.country == other.country:  # it would tell nothing (Aracoiaba and Araçoiaba)
+        return place.name
     return f"{place.name}, {place.country}"
 
 
