@@ -106,6 +106,7 @@ class Chat:
     answer: Callable[[], Reply] = nothing_found
     lookups: tuple[FactKind, ...] = ()
     asked_about: list[str] = field(default_factory=list)  # the places the research step was given
+    questions: list[str] = field(default_factory=list)  # and the questions
 
     async def say(
         self,
@@ -133,6 +134,7 @@ class Chat:
         async def research(*args: Any) -> Reply:
             self.calls.append("research")
             self.asked_about.append(args[1].name)
+            self.questions.append(args[0])
             on_tool = args[-1]
             for kind in self.lookups:
                 on_tool(kind, True)
@@ -1506,4 +1508,123 @@ async def test_a_shared_name_on_a_trip_with_a_place_keeps_the_questions_month(
     agreed = await chat.say("Yes, change to Victoria")
 
     assert agreed.place == "Victoria"
+    assert agreed.trip["month_key"] == "2027-05"
+
+
+# A town that follows a question answered only in words is still answered for that question.
+
+VICTORIA = "What's Victoria like in May?"
+EIGHT_TOWNS = ["Porto", "Faro", "Braga", "Coimbra", "Madrid", "Paris", "Rome", "Berlin"]
+
+
+async def lisbon_trip(chat: Chat, month: str | None = None) -> None:
+    await plan(chat, "A trip to Lisbon", "Lisbon", when=month)
+    await chat.say("yes")
+
+
+async def ask_victoria(chat: Chat) -> None:
+    await chat.say(VICTORIA, "destination_facts", ["Victoria"])
+
+
+async def victoria_canada(chat: Chat, text: str = "Victoria, Canada") -> Said:
+    return await chat.say(text, "destination_facts", [("Victoria", "Canada")])
+
+
+@pytest.mark.parametrize("month", [None, "June"])
+async def test_the_town_named_next_is_researched_for_the_earlier_question(
+    chat: Chat, month: str | None
+) -> None:
+    """The research step takes a month only from the question it is given, so May reaches the
+    facts, whatever month the trip has (#451)."""
+    await lisbon_trip(chat, month)
+    await ask_victoria(chat)
+    await victoria_canada(chat)
+    assert chat.questions == [VICTORIA]
+
+
+async def test_the_earlier_question_survives_the_name_asked_twice(chat: Chat) -> None:
+    await lisbon_trip(chat)
+    await ask_victoria(chat)
+    await chat.say("Victoria", "destination_facts", ["Victoria"])
+    await victoria_canada(chat)
+    assert chat.questions == [VICTORIA]
+
+
+@pytest.mark.parametrize(
+    ("text", "places"),
+    [
+        ("Porto, Portugal", [("Porto", "Portugal")]),
+        ("Victoria, Canada in August", [("Victoria", "Canada")]),
+    ],
+)
+async def test_another_town_or_a_month_of_its_own_is_researched_as_written(
+    chat: Chat, text: str, places: list[tuple[str, str]]
+) -> None:
+    await lisbon_trip(chat)
+    await ask_victoria(chat)
+    await chat.say(text, "destination_facts", places)
+    assert chat.questions == [text]
+
+
+async def test_another_town_after_the_question_takes_no_month(chat: Chat) -> None:
+    await lisbon_trip(chat)
+    await ask_victoria(chat)
+    await chat.say("Porto, Portugal", "destination_facts", [("Porto", "Portugal")])
+    agreed = await chat.say("yes")
+    assert agreed.place == "Porto"
+    assert agreed.trip["month_key"] is None
+
+
+async def test_use_of_an_earlier_place_after_the_question_takes_no_month(chat: Chat) -> None:
+    await lisbon_trip(chat)
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    await ask_victoria(chat)
+    await chat.say("use Porto")
+    agreed = await chat.say("yes")
+    assert agreed.place == "Porto"
+    assert agreed.trip["month_key"] is None
+
+
+async def test_the_trips_month_stays_after_the_yes(chat: Chat) -> None:
+    """Working: June after 22 December 2026 is 2027-06; a question never replaces it."""
+    await lisbon_trip(chat, "June")
+    await ask_victoria(chat)
+    await victoria_canada(chat)
+    agreed = await chat.say("Yes, change to Victoria")
+    assert agreed.place == "Victoria"
+    assert agreed.trip["month_key"] == "2027-06"
+
+
+async def test_a_question_in_between_ends_the_earlier_one(chat: Chat) -> None:
+    await lisbon_trip(chat)
+    await ask_victoria(chat)
+    await chat.say("Is it hot?", "destination_facts")
+    await victoria_canada(chat)
+    agreed = await chat.say("Yes, change to Victoria")
+    assert chat.questions == ["Is it hot?", "Victoria, Canada"]
+    assert agreed.trip["month_key"] is None
+
+
+@pytest.mark.parametrize(
+    ("question", "places", "words"),
+    [
+        (
+            "What are these eight towns like in May?",
+            EIGHT_TOWNS,
+            "Ask about one place at a time.",
+        ),
+        ("What's Zzyzx like in May?", ["Zzyzx"], "Layover can't find that place."),
+    ],
+)
+async def test_a_town_after_other_words_alone_keeps_the_question(
+    chat: Chat, question: str, places: list[str], words: str
+) -> None:
+    """Working: May after 22 December 2026 is 2027-05."""
+    await lisbon_trip(chat)
+    first = await chat.say(question, "destination_facts", places)
+    assert first.text == words
+    await chat.say("Porto", "destination_facts", ["Porto"])
+    agreed = await chat.say("yes")
+    assert chat.questions == [question]
+    assert agreed.place == "Porto"
     assert agreed.trip["month_key"] == "2027-05"

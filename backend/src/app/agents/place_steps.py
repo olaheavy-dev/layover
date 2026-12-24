@@ -21,6 +21,7 @@ from app.agents import brief as brief_agent
 from app.brief.state import BriefState, Extracted, next_step
 from app.brief.travel_time import TravelTime, months_named, travel_time
 from app.chat.offer import (
+    ASK_ONE_TEXT,
     MANY_NAMED_TEXT,
     MORE_PLACES_TEXT,
     PLANNING,
@@ -45,6 +46,7 @@ from app.chat.offer import (
     when_text,
     which_place,
 )
+from app.chat.offer import NO_SUCH_PLACE_TEXT as NO_SUCH_PLACE_TEXT
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
@@ -90,8 +92,6 @@ CHANGE_LATER_TEXT = "Say {use} at any time to change it."
 CARRY_ON_TEXT = "Carrying on without a place."
 # A question about a place that does not name one Layover can answer about.
 WHICH_PLACE_TEXT = "Which place do you mean?"
-ASK_ONE_TEXT = "Ask about one place at a time."
-NO_SUCH_PLACE_TEXT = "Layover can't find that place."
 CARRY_ON = "carry on without a place"
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}

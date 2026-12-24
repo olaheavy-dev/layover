@@ -124,9 +124,11 @@ _MARKS = re.compile(r"[?\u00bf\uff1f\u203d\u2047\u2048\u2049\u2026]|(?<!\S)-(?!\
 _ANY_DAY = date(2000, 1, 1)
 _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 # What Layover says when it needs a town. `_asked_about` reads them back from a stored reply.
-# Said alone to a question about a shared name on a trip that has its place: it asks for no town
-# (code does not read the next message as one), but a town that follows still leads back (#451).
+# Said alone to a question on a trip that has its place: these ask for no town (code does not
+# read the next message as one), but a town that follows still leads back to the question (#451).
 MANY_NAMED_TEXT = "Layover has many places called {name}. Say the name and the country together."
+ASK_ONE_TEXT = "Ask about one place at a time."
+NO_SUCH_PLACE_TEXT = "Layover can't find that place."
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
 UNKNOWN_TEXT = "Layover can't find that place. Try a larger town nearby, or say “{out}”."
 # The words replies saved before 24 Dec 2026 hold (#465): they are still read back.
@@ -141,6 +143,13 @@ _WHICH_TOWN, _MORE_PLACES, _TOO_MANY, _MANY_NAMED = (
     re.compile(re.escape(text.split("{out}")[0]).replace(r"\{name\}", "(.+?)"))
     for text in (WHICH_TOWN_TEXT, MORE_PLACES_TEXT, TOO_MANY_TEXT, MANY_NAMED_TEXT)
 )
+
+
+def _answered_in_words(reply: str) -> bool:
+    """Whether a reply is one of those said alone, above."""
+    return reply in (ASK_ONE_TEXT, NO_SUCH_PLACE_TEXT) or bool(_MANY_NAMED.fullmatch(reply))
+
+
 _UNKNOWN = re.compile(
     "|".join(re.escape(text.split("{out}")[0]) for text in (UNKNOWN_TEXT, _OLD_UNKNOWN_TEXT))
 )
@@ -252,6 +261,9 @@ class PlaceState:
     planned_in: str | None = None
     doubts: tuple[Doubted, ...] = ()  # the unclear yeses that said more than doubt, newest first
     airports: tuple[Departure, ...] = ()  # an airport question still unanswered
+    # The latest reply, when it was words said alone, and the question it answered. Kept apart
+    # from `asked_about`, which gives a month to whatever place is agreed next.
+    in_words: tuple[str, str] | None = None
 
     @classmethod
     def from_stored(
@@ -278,7 +290,25 @@ class PlaceState:
             asked_within=within,
             planned_in=asked_about if planning else None,
             doubts=doubts,
+            in_words=_said_in_words(messages),
         )
+
+
+def _said_in_words(messages: Sequence[StoredMessage]) -> tuple[str, str] | None:
+    reply = next((m.text for m in reversed(messages) if m.role == "layover"), "")
+    if not _answered_in_words(reply):
+        return None
+    question = _asked_about(messages)[0]
+    return None if question is None else (reply, question)
+
+
+def earlier_question(text: str, places: PlaceState) -> str | None:
+    """The question a town named now is still asking about, after a reply in words alone; None
+    for another town than the one asked about, or a message with its own month."""
+    if places.in_words is None:
+        return None
+    reply, question = places.in_words
+    return question if _town_reply(text, reply, "")[0] else None
 
 
 def asked_a_town(reply: str) -> bool:
@@ -358,7 +388,7 @@ def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[s
     back: that one wins."""
     which = _WHICH_TOWN.search(question)
     many = _TOO_MANY.search(question) or _MANY_NAMED.search(question)
-    if not (many or asked_a_town(question)):
+    if not (asked_a_town(question) or _answered_in_words(question)):
         return False, None
     if travel_time(text, _ANY_DAY) is not None:
         return False, None
