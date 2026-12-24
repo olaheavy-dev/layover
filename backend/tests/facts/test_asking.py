@@ -83,7 +83,7 @@ class Fakes:
         )
 
     def source(self, kind: FactKind, *, dated: bool = False) -> FactSource:
-        async def fetch(ctx: FactContext) -> Widget:
+        async def fetch(ctx: FactContext) -> Widget | None:
             self.asked.append((kind, ctx.when))
             if kind == "sea_conditions":
                 return None  # inland
