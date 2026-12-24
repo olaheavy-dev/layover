@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ChatWidget, TripUpdate } from "@/lib/chat/client";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
+import { forgetJustStarted, isJustStarted, useChatScroll } from "@/components/chat/useChatScroll";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
 import { Composer } from "@/components/welcome/Composer";
 
@@ -79,6 +80,9 @@ function ConnectedChat({
     answer,
     composerRef,
   } = useConnectedChat<HTMLTextAreaElement>(chat);
+  // A trip the welcome page has just made: its first reply has not been read yet.
+  const [unread] = useState(() => isJustStarted(chat.tripId));
+  useEffect(() => forgetJustStarted(chat.tripId), [chat.tripId]);
   // First, so the read of the saved trip starts before anything else the reply says is taken on.
   useEffect(() => {
     if (savedReplies > 0) onReplySaved?.();
@@ -97,6 +101,7 @@ function ConnectedChat({
       onSend={send}
       onStop={stop}
       busy={busy}
+      unread={unread}
       inputRef={composerRef}
       log={
         <ChatLog
@@ -148,12 +153,6 @@ function OfflineChat({ strip, place }: { strip?: React.ReactNode; place?: string
   );
 }
 
-// How close to the bottom (in pixels) the traveller must be for a new message to scroll the chat:
-// someone who scrolled up to reread is left where they are.
-const STICK_TO_BOTTOM_PX = 80;
-// The space left above a reply the chat stops at.
-const REPLY_GAP_PX = 8;
-
 function ChatFrame({
   strip,
   place,
@@ -164,6 +163,7 @@ function ChatFrame({
   log,
   now,
   inputRef,
+  unread,
 }: {
   strip?: React.ReactNode;
   place?: string;
@@ -177,45 +177,10 @@ function ChatFrame({
   // text is the opposite: inside the log, with no role, so the log reads it once (#317).
   now?: React.ReactNode;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+  // The newest reply of a conversation just started is still to be read (useChatScroll).
+  unread?: boolean;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
-  // Layover's replies to what the traveller sends here; a saved conversation opens at its end.
-  const replying = useRef(false);
-  const wasBusy = useRef(busy);
-  // The reply the chat has stopped at. It stops at each reply once: a traveller who then scrolls
-  // to the end is followed there.
-  const stoppedAt = useRef<Element | null>(null);
-  // Where the chat last scrolled itself. The browser says so later, when the reply may have grown:
-  // read as the traveller's own scroll, it would look as if they had left the end.
-  const ownTop = useRef<number | null>(null);
-
-  useEffect(() => {
-    // A new message takes the chat to the newest turn, wherever it was.
-    if (busy && !wasBusy.current) {
-      replying.current = true;
-      atBottom.current = true;
-    }
-    wasBusy.current = busy;
-    const element = scroller.current;
-    if (!element || !atBottom.current) return;
-    // The newest turn, when it is a reply of Layover's (and not the message just sent).
-    const reply = element.querySelector('[role="log"] > [data-reply]:last-child');
-    if (replying.current && reply && reply !== stoppedAt.current) {
-      const box = reply.getBoundingClientRect();
-      // Taller than the chat: its end would push its first line out of view, so stop at its
-      // start, and stay. Only the reply counts, not the "answering" row that comes and goes below.
-      if (box.height + REPLY_GAP_PX > element.clientHeight) {
-        element.scrollTop += box.top - element.getBoundingClientRect().top - REPLY_GAP_PX;
-        ownTop.current = element.scrollTop;
-        stoppedAt.current = reply;
-        atBottom.current = false;
-        return;
-      }
-    }
-    element.scrollTop = element.scrollHeight;
-    ownTop.current = element.scrollTop;
-  });
+  const { scroller, onScroll } = useChatScroll(busy, unread);
 
   return (
     <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col">
@@ -225,13 +190,7 @@ function ChatFrame({
         role="region"
         aria-label="Chat messages"
         tabIndex={0}
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          if (element.scrollTop === ownTop.current) return;
-          ownTop.current = null;
-          atBottom.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX;
-        }}
+        onScroll={onScroll}
         className="trip:px-5 flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 sm:px-6"
       >
         <h2 className="sr-only">Chat</h2>
