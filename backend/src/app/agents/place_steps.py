@@ -28,17 +28,25 @@ from app.chat.offer import (
     WHICH_TOWN_TEXT,
     Doubted,
     PlaceState,
+    asked_a_town,
     month_text,
+    named_place,
     offer_for,
+    pending_offer,
+    pending_places,
+    pick_place,
+    read_answer,
     should_offer,
     town_asks,
     trip_name,
     when_text,
     which_place,
 )
-from app.contract.intent import Intent
+from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
+from app.contract.widgets.choices import Choices
+from app.contract.widgets.not_known import NotKnown
 from app.tools.airports import (
     Choose,
     DepartureMatch,
@@ -61,6 +69,8 @@ from app.tools.place_match import (
     match,
     trip_place,
 )
+from app.trips.store import StoredMessage
+from app.trips.stored_widgets import read_stored_widget
 
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
 
@@ -162,6 +172,96 @@ def _departure_said(text: str | None) -> Extracted:
             if isinstance(departure, Choose):
                 return Extracted(origin=departure)
     return Extracted()
+
+
+_DEPARTURE_PROBLEMS = tuple(brief_agent.PROBLEMS[p] for p in ("not_uk", "no_match", "too_many"))
+# Words in airports' names that say nothing about which airport on their own.
+_AIRPORT_WORDS = (
+    "a airfield airport airports airstrip an and any best city east end fair george greater "
+    "international island islands isle isles john land mary north o of on s sea south st "
+    "the upon west western"
+)
+_NOT_A_NAME = frozenset(_AIRPORT_WORDS.split())
+
+
+def names_another_departure(
+    text: str, asked: Sequence[Departure], *, after_from: bool = False
+) -> bool:
+    """Whether the words name a UK airport or city that isn't among those asked about; with
+    `after_from`, only one written after "from". Too eager rather than too shy: a question
+    closed by mistake leaves the departure missing, one kept by mistake could save a wrong one."""
+    words = re.findall(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*", text.casefold())
+    for at in range(len(words)):
+        if after_from and (at == 0 or words[at - 1] != "from"):
+            continue
+        for phrase in (words[at : at + length] for length in (1, 2, 3)):
+            if all(w in _NOT_A_NAME for w in phrase) or {phrase[0], phrase[-1]} & {"and", "of"}:
+                continue
+            match find_departure(" ".join(phrase)):
+                case Found(departure=departure) if departure not in asked:
+                    return True
+                case Choose(options=options) if not all(one in asked for one in options):
+                    return True
+    return False
+
+
+def _read_by_code(
+    text: str, before: Sequence[StoredMessage], offered: Sequence[TripPlace], today: date
+) -> bool:
+    """Whether a message was an answer about the place that no brief agent read."""
+    offer = pending_offer(before)
+    if offer is not None:
+        read = read_answer(text, offer)
+        if read is not None and read.rest is None:
+            return True
+    choices = pending_places(before)
+    if choices is not None and pick_place(text, choices) is not None:
+        return True
+    if named_place(text, offered) is not None:
+        return True
+    return (
+        bool(before)
+        and asked_a_town(before[-1].text)
+        and travel_time(text, today) is None
+        and not isinstance(match(town_asks(text)), NoPlace)
+    )
+
+
+def _airports_on(message: StoredMessage) -> tuple[Departure, ...]:
+    """The airports a stored reply's "which one?" offered; none for any other message."""
+    for widget in map(read_stored_widget, message.widgets):
+        if isinstance(widget, Choices):
+            return tuple(o.departure for o in widget.options or [] if o.departure is not None)
+    return ()
+
+
+def open_airport_question(
+    messages: Sequence[StoredMessage], offered: Sequence[TripPlace], today: date
+) -> tuple[Departure, ...]:
+    """The newest "which airport?" card nothing has answered or replaced, for a brief with no
+    departure. A question about the place in between doesn't close it."""
+    for at in range(len(messages) - 1, -1, -1):
+        asked = _airports_on(messages[at])
+        if asked:
+            break
+    else:
+        return ()
+    for end in range(at + 1, len(messages)):
+        message = messages[end]
+        if message.role == "layover":
+            # A departure given since, and not usable: the brief said so.
+            if any(problem in message.text for problem in _DEPARTURE_PROBLEMS):
+                return ()
+            continue
+        if _read_by_code(message.text, messages[:end], offered, today):
+            continue
+        reply = next((m for m in messages[end + 1 :] if m.role == "layover"), None)
+        side = reply is not None and any(
+            isinstance(w, NotKnown) for w in map(read_stored_widget, reply.widgets)
+        )
+        if names_another_departure(message.text, asked, after_from=side):
+            return ()
+    return asked
 
 
 def _behind_a_question(state: BriefState) -> BriefState:
@@ -343,11 +443,29 @@ async def answer_reply(
     return await _yes(answer, place, brief, places, today, extract)
 
 
-def _departure(brief: BriefState, places: PlaceState) -> Extracted:
-    """The departure from the planning message, only while the brief has none."""
+def reopened(brief: BriefState, places: PlaceState, said: str | None) -> Extracted:
+    """The airport question still open, to ask again. `said` is what the traveller has just
+    said, which may have moved on from it."""
+    if brief.origin is not None or brief.pending_choices or not places.airports:
+        return Extracted()
+    if said is not None and names_another_departure(said, places.airports):
+        return Extracted()
+    return Extracted(origin=Choose(list(places.airports)))
+
+
+def _departure(brief: BriefState, places: PlaceState, said: str | None = None) -> Extracted:
+    """The "which airport?" to ask after an answer about the place, while the brief has no
+    departure: the one in the planning message, else the one still open."""
     if brief.origin is not None or brief.pending_choices:
         return Extracted()
-    return _departure_said(places.planned_in)
+    planned = _departure_said(places.planned_in)
+    if not isinstance(planned.origin, Choose):
+        return reopened(brief, places, said)
+    # An unclear yes since then may name another: then it is asked again from nothing.
+    newer = (d.text for d in places.doubts if d.kind == "other")
+    if any(names_another_departure(text, planned.origin.options) for text in newer):
+        return Extracted()
+    return planned
 
 
 def _against(said: Doubted, held: TravelTime, today: date) -> bool:
@@ -417,7 +535,7 @@ async def _yes(
         asked = places.offer.question if places.offer else None
         extracted = await extract(answer.rest, brief, asked)
     if extracted.origin is None:
-        extracted = replace(extracted, origin=_departure(brief, places).origin)
+        extracted = replace(extracted, origin=_departure(brief, places, answer.rest).origin)
     if current is not None and current.id == place.id:
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
