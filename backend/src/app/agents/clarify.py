@@ -55,6 +55,8 @@ _WITH_THE = frozenset(
         "United States",
     }
 )
+# The most pieces a listed name splits into; a test holds it to the list.
+_MOST_PIECES = 4
 _SEPARATOR = re.compile(r"(,|/|&|\b(?:or|and|vs|versus)\b\.?)", re.IGNORECASE)
 
 
@@ -79,7 +81,7 @@ def _parts(words: str) -> list[tuple[str | None, bool]]:
         start = texts[first]
         # The longest run from here that is a listed name, else this piece alone.
         name, taken = None, first
-        for last in range(len(texts) - 1, first - 1, -1):
+        for last in range(min(len(texts), first + _MOST_PIECES) - 1, first - 1, -1):
             run = "".join(pieces[start : texts[last] + 1]).strip()
             if found := _name(run.replace("&", " and ")):
                 name, taken = found, last

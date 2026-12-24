@@ -7,9 +7,12 @@ when the whole message is a list of them.
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
-from app.agents.clarify import clarifying_question
+from app.agents.clarify import _MOST_PIECES, _SEPARATOR, clarifying_question
+from app.tools.place_match import places
 
 OPEN = "What would you like Layover to help with?"
 _NEW_WORDS = """
@@ -122,3 +125,18 @@ def test_a_list_of_places_is_named(message: str, question: str) -> None:
 )
 def test_anything_else_gets_the_open_question(message: str) -> None:
     assert clarifying_question(message) == OPEN
+
+
+@pytest.mark.parametrize("piece", ["a,", "Rome,", "and "])
+def test_a_long_list_is_quick(piece: str) -> None:
+    """A message holds at most 4,000 characters. Trying every run took 19 seconds for 800."""
+    clarifying_question("Rome or Florence?")  # reads the list of places once
+    start = time.perf_counter()
+    clarifying_question(piece * (4_000 // len(piece)))
+    assert time.perf_counter() - start < 2
+
+
+def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
+    """The longest is "Dadra and Nagar Haveli and Daman and Diu": four pieces."""
+    pieces = max(len(_SEPARATOR.split(place.name)[::2]) for place in places())
+    assert pieces == _MOST_PIECES
