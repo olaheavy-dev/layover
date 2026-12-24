@@ -42,7 +42,8 @@ _MOST_AMOUNT = 30
 _MOST_PENCE = 100_000_000_000
 # A sum of pounds as a traveller writes one: "£500", "£1.5k", "500 pounds".
 _POUNDS_WRITTEN = re.compile(
-    r"£\s?\d[\d,]*(?:\.\d+)?(?:\s?k\b)?|\b\d[\d,]*(?:\.\d+)?\s?k?\s?(?:pounds|quid|gbp)\b",
+    r"£\s?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s?k\b)?"
+    r"|\b\d(?:[\d,]*\d)?(?:\.\d+)?\s?k?\s?(?:pounds|quid|gbp)\b",
     re.IGNORECASE,
 )
 # What the card holds that the model does not need: where it came from, and quoted text, which is
@@ -68,7 +69,8 @@ class PlaceBinding:
     today: date
     saved: Sequence[StoredFact] = ()  # the trip's saved facts, only when `place` is its place
     question: str = ""
-    # By kind and month, so a question about two months keeps a card for each.
+    # By kind and month, so a question about two months keeps a card for each; a converted sum
+    # has its own money card, so two sums keep one each.
     cards: dict[tuple[FactKind, str], Widget] = field(default_factory=dict)
     # Each call that reached the sources, and whether it brought back the fact.
     asked: list[tuple[FactKind, bool]] = field(default_factory=list)
@@ -128,6 +130,16 @@ def _converted(card: Money, amount: str, question: str) -> Money | None:
         return None
     conversion = conversion_of(card.rate, card.to_currency, pounds.value)
     return None if conversion is None else card.model_copy(update={"conversion": conversion})
+
+
+def _keep_money(binding: PlaceBinding, card: Money, converted: Money | None) -> None:
+    """A card for each sum asked about; the bare rate only while there is no converted one."""
+    bare: tuple[FactKind, str] = ("money", "")
+    if converted is not None and converted.conversion is not None:
+        binding.cards.pop(bare, None)
+        binding.cards[("money", str(converted.conversion.amount.amount_minor))] = converted
+    elif not any(kind == "money" and key for kind, key in binding.cards):
+        binding.cards[bare] = card
 
 
 async def _card(
@@ -196,12 +208,16 @@ async def place_fact(
     if kind in DATED_KINDS:
         binding.needs_month = False
     answer: dict[str, Any] = {"status": "shown"}
+    converted = None
     if amount is not None and isinstance(card, Money):
         converted = _converted(card, amount, binding.question)
         if converted is None:
             answer["amount"] = "not_converted"
         else:
             card = converted
-    binding.cards[(kind, (month_key(when) or "") if kind in DATED_KINDS else "")] = card
+    if isinstance(card, Money):
+        _keep_money(binding, card, converted)
+    else:
+        binding.cards[(kind, (month_key(when) or "") if kind in DATED_KINDS else "")] = card
     answer["card"] = card.model_dump(mode="json", exclude=_NOT_SHOWN, exclude_none=True)
     return answer
