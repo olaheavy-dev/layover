@@ -452,8 +452,9 @@ class Supervisor:
             target = asked_place(asks, turn.places)
             if isinstance(target, TripPlace):
                 # A town named after "many places called ..." is asked the earlier question.
-                asked = earlier_question(turn.text, turn.places) or turn.text
-                reply = await self._ask(turn, asked, target)
+                # Only for a place the classifier read: "Nice" alone may be a word.
+                asked = earlier_question(turn.text, turn.places) if asks else None
+                reply = await self._ask(turn, asked or turn.text, target)
             elif any(isinstance(widget, Choices) for widget in target.widgets):
                 # "Which one do you mean?": the answer follows the pick.
                 return with_answer(target, Question(), turn.brief)

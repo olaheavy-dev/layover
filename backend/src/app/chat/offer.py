@@ -308,7 +308,7 @@ def earlier_question(text: str, places: PlaceState) -> str | None:
     if places.in_words is None:
         return None
     reply, question = places.in_words
-    return question if _town_reply(text, reply, "")[0] else None
+    return question if _town_reply(text, reply, "", question)[0] else None
 
 
 def asked_a_town(reply: str) -> bool:
@@ -344,10 +344,7 @@ def _asked_about(
     while True:
         end = replies[at]
         earlier_at = replies[at - 1] if at else -1
-        text = next(
-            (messages[i].text for i in range(end - 1, -1, -1) if messages[i].role == "traveller"),
-            None,
-        )
+        text = _said_before(messages, end)
         if at == 0 or text is None:
             break
         before = [messages[earlier_at]]
@@ -364,7 +361,8 @@ def _asked_about(
         if unclear and (read := read_doubt(text)).kind != "nothing":
             doubts.append(read)
         if not (picked or unclear):
-            town, countries = _town_reply(text, before[0].text, messages[end].text)
+            asked = _said_before(messages, earlier_at) or ""
+            town, countries = _town_reply(text, before[0].text, messages[end].text, asked)
             if not town:
                 break
             if countries is not None:
@@ -372,6 +370,18 @@ def _asked_about(
         at -= 1
     planning = not any(answers_a_question(w) for w in _latest_reply([messages[end]]))
     return text, planning, within, tuple(doubts)
+
+
+def _said_before(messages: Sequence[StoredMessage], end: int) -> str | None:
+    """The traveller's last message before the one at `end`."""
+    found = (messages[i].text for i in range(end - 1, -1, -1) if messages[i].role == "traveller")
+    return next(found, None)
+
+
+def _named_in(question: str, ask: PlaceAsk) -> bool:
+    """Whether a question names the town, or a country it is in."""
+    said = f" {fold(question)} "
+    return any(f" {fold(name)} " in said for name in (ask.name, *countries_of(ask)))
 
 
 def answers_a_question(widget: Widget) -> bool:
@@ -382,10 +392,13 @@ def answers_a_question(widget: Widget) -> bool:
     return places and not widget.sets_place  # type: ignore[union-attr]
 
 
-def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:
+def _town_reply(
+    text: str, question: str, reply: str, earlier: str
+) -> tuple[bool, frozenset[str] | None]:
     """Whether `text` answers the town that `question` asked for, and is not a new message; and
-    the countries the question was about. A message with a month or date of its own never leads
-    back: that one wins."""
+    the countries the question was about. `earlier` is the traveller's message that `question`
+    replied to, and `reply` Layover's answer to `text`. A message with a month or date of its own
+    never leads back: that one wins."""
     which = _WHICH_TOWN.search(question)
     many = _TOO_MANY.search(question) or _MANY_NAMED.search(question)
     if not (asked_a_town(question) or _answered_in_words(question)):
@@ -400,6 +413,9 @@ def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[s
     if which:
         for one in re.split(r", | or ", which[1]):
             asked |= countries_of(PlaceAsk(name=one))
+    # "One place at a time" is about places the traveller named: another one is a new question.
+    if question == ASK_ONE_TEXT and not _named_in(earlier, asks[0]):
+        return False, None
     found = countries_of(asks[0])
     if many and fold(name) != fold(many[1]):
         return False, None
@@ -409,7 +425,8 @@ def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[s
     # sentence.
     words = name.split()
     bare = 0 < len(words) <= 3 and not any(w[0].islower() for w in words) and "?" not in text
-    return bare and bool(_UNKNOWN.search(reply)), (asked if which else None)
+    unknown = reply == NO_SUCH_PLACE_TEXT or bool(_UNKNOWN.search(reply))
+    return bare and unknown, (asked if which else None)
 
 
 def which_place(places: Sequence[TripPlace], sets_place: bool) -> Choices:

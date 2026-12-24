@@ -1609,11 +1609,16 @@ async def test_a_question_in_between_ends_the_earlier_one(chat: Chat) -> None:
     ("question", "places", "words"),
     [
         (
-            "What are these eight towns like in May?",
+            "What are Porto, Faro, Braga, Coimbra, Madrid, Paris, Rome and Berlin like in May?",
             EIGHT_TOWNS,
             "Ask about one place at a time.",
         ),
         ("What's Zzyzx like in May?", ["Zzyzx"], "Layover can't find that place."),
+        (
+            "What are Portugal and Spain like in May?",
+            ["Portugal", "Spain"],
+            "Ask about one place at a time.",
+        ),
     ],
 )
 async def test_a_town_after_other_words_alone_keeps_the_question(
@@ -1628,3 +1633,50 @@ async def test_a_town_after_other_words_alone_keeps_the_question(
     assert chat.questions == [question]
     assert agreed.place == "Porto"
     assert agreed.trip["month_key"] == "2027-05"
+
+
+@pytest.mark.parametrize(
+    ("town", "places"),
+    [("Tokyo, Japan", [("Tokyo", "Japan")]), ("Tokyo", ["Tokyo"])],
+)
+@pytest.mark.parametrize(("month", "kept"), [(None, None), ("June", "2027-06")])
+async def test_a_town_the_earlier_question_never_named_takes_no_month(
+    chat: Chat,
+    town: str,
+    places: list[str | tuple[str, str]],
+    month: str | None,
+    kept: str | None,
+) -> None:
+    """After "one place at a time", only a town the question named, or a town in a country it
+    named, answers it. Working: June after 22 December 2026 is 2027-06."""
+    await lisbon_trip(chat, month)
+    first = await chat.say(
+        "What are Portugal and Spain like in May?", "destination_facts", ["Portugal", "Spain"]
+    )
+    assert first.text == "Ask about one place at a time."
+    await chat.say(town, "destination_facts", places)
+    agreed = await chat.say("yes")
+    assert chat.questions == [town]
+    assert agreed.place == "Tokyo"
+    assert agreed.trip["month_key"] == kept
+
+
+async def test_two_unknown_names_in_a_row_keep_the_first_question(chat: Chat) -> None:
+    """Working: May after 22 December 2026 is 2027-05."""
+    await lisbon_trip(chat)
+    question = "What's Zzyzx like in May?"
+    await chat.say(question, "destination_facts", ["Zzyzx"])
+    await chat.say("Qwxyz", "destination_facts", ["Qwxyz"])
+    await chat.say("Porto", "destination_facts", ["Porto"])
+    agreed = await chat.say("yes")
+    assert chat.questions == [question]
+    assert agreed.trip["month_key"] == "2027-05"
+
+
+async def test_a_word_that_is_also_a_town_is_researched_as_written(chat: Chat) -> None:
+    """The classifier read no place in "Nice", so it asks nothing again."""
+    await lisbon_trip(chat)
+    await chat.say("What's Zzyzx like in May?", "destination_facts", ["Zzyzx"])
+    await chat.say("Nice", "destination_facts")
+    assert chat.questions == ["Nice"]
+    assert chat.asked_about == ["Lisbon"]
