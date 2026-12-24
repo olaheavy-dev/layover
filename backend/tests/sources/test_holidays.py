@@ -213,16 +213,137 @@ def test_library_failure_is_the_error_state(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_holiday_name_language_pt() -> None:
-    """Portugal has no en_GB, so names are the library's American English.
+    """Portugal has no en_GB and its own language is not English: names are American English.
 
-    Working: the library's Portugal languages are en_US, pt_PT and uk (no en_GB). 1 May is
-    "Labor Day" in en_US, as the library gives it; it is not translated or respelt.
+    Working: the library's Portugal languages are en_US, pt_PT and uk (no en_GB), and its
+    default is pt_PT. 1 May is "Labor Day" in en_US, as the library gives it; it is not translated
+    or respelt.
     Source: https://holidays.readthedocs.io/en/latest/ (Portugal entry, supported languages),
     and `holidays` 0.109 output, read on 13 Dec 2026.
     """
     result = national_holidays("PT", 2027, 5)
 
     assert next(h.name for h in result.holidays) == "Labor Day"
+
+
+@pytest.mark.parametrize(
+    ("country", "month", "language", "expected"),
+    [
+        # 23 May 2027 is a Sunday, so Labour Day is also observed on Monday 24 May.
+        (
+            "JM",
+            5,
+            "en_JM",
+            [(23, "National Labour Day"), (24, "National Labour Day (observed)")],
+        ),
+        # Anzac Day, 25 April 2027, is a Sunday, so it is also observed on Monday 26 April.
+        ("NZ", 4, "en_NZ", [(25, "Anzac Day"), (26, "Anzac Day (observed)")]),
+        # The fourth Monday of October 2027 (the Mondays are 4, 11, 18, 25).
+        ("NZ", 10, "en_NZ", [(25, "Labour Day")]),
+        # The first Monday of September 2027 (1 September is a Wednesday).
+        ("CA", 9, "en_CA", [(6, "Labour Day")]),
+    ],
+)
+def test_holiday_names_are_the_countrys_own_english(
+    country: str, month: int, language: str, expected: list[tuple[int, str]]
+) -> None:
+    """A country without en_GB but with its own English gives its names in that English.
+
+    Working: the dates are worked out in the comment on each case (New Zealand: Holidays Act
+    2003, Mondayised Anzac Day and the fourth Monday of October; Canada: Canada Labour Code, the
+    first Monday of September; Jamaica: 23 May, moved to Monday when it is a Sunday).
+    Source: owner, 24 Dec 2026, "Country's own English (Recommended)"; the spellings are those
+    of the library's en_JM, en_NZ and en_CA names
+    (https://holidays.readthedocs.io/en/latest/), the default language of each country.
+    """
+    assert name_language(country) == language
+
+    result = national_holidays(country, 2027, month)
+
+    assert [(h.day.day, h.name) for h in result.holidays] == expected
+
+
+def test_holiday_names_in_india_are_indian_english() -> None:
+    """India's own English is en_IN, which spells the feast "Id-ul-Fitr".
+
+    Working: the library's India languages include en_IN (its default) and en_US but no en_GB.
+    Source: owner, 24 Dec 2026, "Country's own English (Recommended)"; the spelling is the
+    library's en_IN name (https://holidays.readthedocs.io/en/latest/).
+    """
+    assert name_language("IN") == "en_IN"
+
+    names = [h.name for h in national_holidays("IN", 2027, 3).holidays]
+
+    assert "Id-ul-Fitr" in names
+    assert "Eid al-Fitr" not in names
+
+
+@pytest.mark.parametrize("country", ["PT", "FR", "MA", "CM"])
+def test_holiday_names_fall_back_to_american_english(country: str) -> None:
+    """A country whose own language is not English, and without en_GB, gets en_US.
+
+    Working: the library's default languages are pt_PT (Portugal), fr (France and Cameroon) and
+    ar (Morocco), so none is an "en_" language. Cameroon has en_CM, but it is not its default.
+    Source: owner, 24 Dec 2026, "Country's own English (Recommended)", which takes the country's
+    own English only when its default language is English.
+    """
+    assert name_language(country) == "en_US"
+
+
+def test_country_with_no_listed_languages() -> None:
+    """A country the library lists no languages for keeps the library's own names.
+
+    Working: Antarctica ("AQ") has no supported languages and no default one, so the choice is
+    en_US, which the library answers with its only names. 1 December is Antarctica Day, the day
+    the Antarctic Treaty was signed in 1959; 25 December is Christmas Day.
+    Source: https://www.ats.aq/e/antarctictreaty.html (signed 1 December 1959).
+    """
+    assert holidays_lib.country_holidays("AQ").supported_languages == ()
+    assert name_language("AQ") == "en_US"
+
+    result = national_holidays("AQ", 2027, 12)
+
+    assert [(h.day.day, h.name) for h in result.holidays] == [
+        (1, "Antarctica Day"),
+        (25, "Christmas Day"),
+    ]
+
+
+def test_morocco_keeps_new_years_day() -> None:
+    """Morocco's January holidays include 1 January, which the library files as "government".
+
+    Working: 1 January (New Year's Day) is one of the days Décret n° 2-77-169 adds for the
+    public administration; 11 January (Proclamation of Independence) and 14 January (Amazigh
+    New Year) are statutory holidays under Décret n° 2-04-426 and Décret n° 2-23-688.
+    Source: owner, 24 Dec 2026, "Keep showing them (Recommended)";
+    https://github.com/vacanza/holidays/pull/4370 (the decrees and the split, read 24 Dec 2026).
+    """
+    result = national_holidays("MA", 2027, 1)
+
+    assert [h.day for h in result.holidays] == [
+        date(2027, 1, 1),
+        date(2027, 1, 11),
+        date(2027, 1, 14),
+    ]
+    assert result.holidays[0].name == "New Year's Day"
+
+
+def test_morocco_keeps_the_second_day_of_eid() -> None:
+    """Both days of Eid al-Adha show.
+
+    Working: May 2027 holds Labour Day (1 May) and Eid al-Adha. The library's estimate of its
+    first day in Morocco is 17 May; Décret n° 2-77-169 adds the second day, 17 + 1 = 18 May.
+    Source: owner, 24 Dec 2026, "Keep showing them (Recommended)";
+    https://github.com/vacanza/holidays/pull/4370 (read 24 Dec 2026).
+    """
+    result = national_holidays("MA", 2027, 5)
+
+    assert [h.day for h in result.holidays] == [
+        date(2027, 5, 1),
+        date(2027, 5, 17),
+        date(2027, 5, 18),
+    ]
+    assert result.holidays[2].name == "Eid al-Adha (estimated)"
 
 
 def test_holiday_name_language_gb(monkeypatch: pytest.MonkeyPatch) -> None:

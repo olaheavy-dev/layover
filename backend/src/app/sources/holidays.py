@@ -20,6 +20,13 @@ from app.contract.widgets.public_holidays import Holiday, PublicHolidays
 
 log = structlog.get_logger()
 
+# Categories read as well as `public`, by country.
+# Morocco: the library (0.111) keeps only the private sector's statutory days in `public`, and
+# moved 1 January and the second days of Eid al-Fitr, Eid al-Adha and the Prophet's Birthday, which
+# the public administration also takes, to `government`: https://github.com/vacanza/holidays/pull/4370
+# Owner, 24 Dec 2026: "Keep showing them (Recommended)". No other country without the owner.
+EXTRA_CATEGORIES: dict[str, tuple[str, ...]] = {"MA": ("government",)}
+
 SOURCE = "holidays (Python library)"
 _ALPHA2 = re.compile(r"^[A-Z]{2}$")
 _RELEASE = Path(__file__).resolve().parent.parent / "data" / "holidays_release.json"
@@ -31,13 +38,21 @@ def _release() -> dict[str, str]:
 
 
 def name_language(country: str) -> str:
-    """The language for holiday names: `en_GB` where the library has it, else `en_US`.
+    """The language for holiday names: `en_GB` where the library has it, else the country's own
+    English (its default language, when that is an English one the library has), else `en_US`.
 
-    Owner's choice, 9 Dec 2026: "British where available (Recommended)". Names are quoted as the
-    library gives them, never translated. An unsupported country raises `NotImplementedError`.
+    Owner's choice, 24 Dec 2026: "Country's own English (Recommended)", which amends "British
+    where available" (9 Dec 2026). Names are quoted as the library gives them, never translated.
+    An unsupported country raises `NotImplementedError`.
     """
-    supported = holidays_lib.country_holidays(country).supported_languages
-    return "en_GB" if "en_GB" in supported else "en_US"
+    calendar = holidays_lib.country_holidays(country)
+    supported = calendar.supported_languages
+    if "en_GB" in supported:
+        return "en_GB"
+    own = calendar.default_language
+    if own and own.startswith("en_") and own in supported:
+        return own
+    return "en_US"
 
 
 def national_holidays(
@@ -72,7 +87,7 @@ def national_holidays(
         calendar = holidays_lib.country_holidays(
             code,
             years=range(first[0], last[0] + 1),
-            categories=("public",),
+            categories=("public", *EXTRA_CATEGORIES.get(code, ())),
             language=name_language(code),
         )
         has_regions = bool(calendar.subdivisions)
