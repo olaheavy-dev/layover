@@ -45,7 +45,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 - **Wave 1 is finished (24 Dec 2026).** The owner tries it before wave 2 (#435 to #438) starts.
 - **Wave 1's visual and copy reviews (24 Dec 2026):** the owner reviewed the new wording, and the chosen words are in (#465; eleven rows in the register). They cover the weather and daylight answers, an unclear or past year, a place Layover can't find, a trip whose month has passed, a sunset after midnight, and "Ibiza Town". A trip saved before this keeps "Ibiza". Four screen fixes are in (#466): a long answer opens at its first line, the weather chart has a largest width, the Trip tab opens at the place when it has new facts, and two slips on the cards. The same change keeps your place in the chat and the panel on Back, and keeps a failed or stopped answer's notice in view. The order of places that share a name needs a plan (#467).
 - **Decide before wave 2:** #453 (who writes a clarifying question), and for travel advice #287 (disputed places) and Hong Kong's advice page (#435).
-- **Open `review-followup` issues: 5** (#442, #443, #444, #451, #463). More than 5 pauses feature work, so clear some before or early in wave 2.
+- **Open `review-followup` issues: 4** (#442, #443, #444, #463); #451 (the airport question after a place question) is done. More than 5 pauses feature work, so clear some before or early in wave 2.
 - **Real-model run** ([#456](https://github.com/olaheavy-dev/layover/issues/456)): one at the end of each wave, inside $20 a month, from January 2027. Wave 1's is estimated at $6 to $10 (the reviewer's estimate; $284 is only the ceiling).
 
 ## Batch I wave 1 (merged 21 Dec 2026)
@@ -176,7 +176,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start of the next session:**
 1. **The owner tries wave 1,** then says whether wave 2 starts (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-2. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
+2. **Clear the `review-followup` issues:** #442, #443, #444 and #463.
 3. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454, #455, #469, #470, #473 and #474. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
