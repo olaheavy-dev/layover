@@ -174,18 +174,15 @@ export function SourceBars({
   link?: boolean;
 }) {
   return (
-    <span
-      className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${link ? "items-center" : "items-start"}`}
-      aria-hidden="true"
-    >
-      <span className="inline-flex min-h-6 items-start gap-1 py-1">
+    <span className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs" aria-hidden="true">
+      <span className={`inline-flex min-h-6 items-start gap-1 ${link ? "py-3.5" : "py-1"}`}>
         {/* The size of the status icon in `SourceLabel` (`size-3`), so the label wraps as it will. */}
         <span className="size-3 shrink-0" />
         <span>
           <TextBar>{status}</TextBar>
         </span>
       </span>
-      <span className={link ? "inline-flex min-h-11 items-center" : "min-h-6"}>
+      <span className={`inline-flex items-start ${link ? "min-h-11 py-3.5" : "min-h-6 py-1"}`}>
         <TextBar>{name}</TextBar>
       </span>
     </span>
