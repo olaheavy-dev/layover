@@ -100,7 +100,11 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
                   onScroll,
                 }
               : {})}
-            className={started ? "flex min-h-0 flex-1 flex-col overflow-y-auto pb-3" : "contents"}
+            className={
+              started
+                ? "flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 has-data-failure:scroll-pb-36"
+                : "contents"
+            }
           >
             <h1
               className={`font-display ${first("order-1")} font-semibold tracking-(--letter-spacing-tight) ${
@@ -131,7 +135,12 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
                 focusComposer={() => chat.composerRef.current?.focus()}
               />
             </div>
-            <div className={`text-left ${first("order-2")} ${started ? "mt-3" : ""}`}>
+            {/* A failure notice stays at the foot of the view (`ChatNow`). */}
+            <div
+              className={`text-left ${first("order-2")} ${started ? "mt-3" : ""} ${
+                chat.status === "error" ? "sticky bottom-0 z-10" : ""
+              }`}
+            >
               <ChatNow status={chat.status} failure={chat.failure} onRetry={chat.retry} />
             </div>
             {started ? prompts : null}

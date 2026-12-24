@@ -163,9 +163,12 @@ function LayoverMessage({
 function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: () => void }) {
   const notSent = failure === "lost" || failure === "refused";
   return (
+    // Held at the foot of the chat's view, so a partial answer never looks complete, wherever the
+    // chat is scrolled.
     <div
+      data-failure
       role={failure === "stopped" ? "status" : "alert"}
-      className="border-border-primary bg-bg-primary flex gap-2 rounded-md border p-3 text-sm"
+      className="border-border-primary bg-bg-primary sticky bottom-0 z-10 flex gap-2 rounded-md border p-3 text-sm"
     >
       {failure === "lost" ? (
         <WifiOff className="mt-0.5 size-4 flex-none" aria-hidden="true" />
