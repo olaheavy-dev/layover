@@ -21,7 +21,7 @@
     {
       "type": "TEXT_MESSAGE_CONTENT",
       "messageId": "sample-msg-10",
-      "delta": "I can do a few things with that. Do you want to compare the two for a trip, or plan days in one of them?"
+      "delta": "Do you want to plan a trip to Lisbon or Porto, or ask a question about one of them?"
     },
     {
       "type": "TEXT_MESSAGE_END",

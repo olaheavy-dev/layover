@@ -293,6 +293,35 @@ def countries_of(ask: PlaceAsk) -> frozenset[str]:
     return frozenset(place.country for place in _candidates(ask))
 
 
+def listed_name(words: str) -> str | None:
+    """The list's spelling of a place whose own name these words are (never an alias), to show
+    the traveller. Where the list spells it two ways, theirs, else the first in order."""
+    name = fold(words)
+    found = _index(places()).get(name, ())
+    spellings = {place.name for place in found if fold(place.name) == name}
+    if words.strip() in spellings:
+        return words.strip()
+    return min(spellings, default=None)
+
+
+def ends_a_place(first: str, second: str) -> bool:
+    """Whether `second` says where a place called `first` is, so that "Rome, Italy" is one
+    place: a country, or a region that no town of the same country shares a name with. A town
+    elsewhere with the same name doesn't count ("Cancun, Mexico")."""
+    index = _index(places())
+    named = [p for p in index.get(fold(second), ()) if fold(p.name) == fold(second)]
+    towns = {p.country for p in named if p.kind == "place"}
+    countries = {
+        p.country
+        for p in named
+        if p.kind == "country" or (p.kind == "region" and p.country not in towns)
+    }
+    return any(
+        fold(p.name) == fold(first) and p.country in countries and p.name != second
+        for p in index.get(fold(first), ())
+    )
+
+
 def _offerable(found: Sequence[Place]) -> list[Place]:
     """Only a town or an island can be offered, so others give way when there is one."""
     return [place for place in found if _choosable(place)] or list(found)
