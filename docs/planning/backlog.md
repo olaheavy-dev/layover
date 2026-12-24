@@ -84,6 +84,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 221 | #436 | Wikivoyage guides: fetch, store and search by text | Build 3 | Step 3, wave 2, PR 9 |
 | 222 | #437 | Search guides by meaning on our own server, with a switch | Build 3 | Step 3, wave 2, PR 10 |
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
+| 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
