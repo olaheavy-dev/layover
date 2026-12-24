@@ -140,14 +140,13 @@ def climate_sentence(card: ClimateChart) -> str:
             missing.append("the rainy days")
         else:
             parts.append(_plural(month.rainy_days, "rainy day"))
-    if card.state == "error" or not parts:
+    if card.state == "error" or month is None or not parts:
         return f"{_failed(card.state)} the typical weather for {card.place}{when}."
     notes = [f"measured at {card.measured_at}"] if card.measured_at else []
     if card.averages_period:
         notes.append(f"averages for {card.averages_period.replace('-', ' to ')}")
     after = f" ({'; '.join(notes)})" if notes else ""
-    subject = card.place if card.highlight_month is None else f"{when.strip()}, {card.place}"
-    said = f"{subject[0].upper()}{subject[1:]} typically has {_joined(parts)}{after}."
+    said = f"In {_MONTHS[month.month - 1]}, {card.place} typically has {_joined(parts)}{after}."
     return f"{said} Layover doesn't know {_joined(missing)}." if missing else said
 
 
@@ -165,6 +164,14 @@ def sea_sentence(card: SeaConditions) -> str:
     near = lead + near if lead else near[0].upper() + near[1:]
     then = f"In {_MONTHS[card.month - 1]} it" if card.month else "It"
     return f"{near} {then} is typically {temp}"
+
+
+def _next_day(card: Daylight) -> str:
+    """A sunset that is not after the sunrise on the clock is after midnight: far north in
+    summer. With one time only there is nothing to compare, so nothing is said."""
+    if card.sunrise is None or card.sunset is None or card.sunset > card.sunrise:
+        return ""
+    return " the next day"
 
 
 def daylight_sentence(card: Daylight) -> str:
@@ -185,7 +192,7 @@ def daylight_sentence(card: Daylight) -> str:
     if card.sunset is None:
         missing.append("the sunset time")
     elif times:
-        times.append(f"sets at {card.sunset:%H:%M}")
+        times.append(f"sets at {card.sunset:%H:%M}{_next_day(card)}")
     else:
         times.append(f"the sun sets in {card.place} at {card.sunset:%H:%M}")
     length = None

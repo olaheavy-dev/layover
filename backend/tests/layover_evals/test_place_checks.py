@@ -131,6 +131,13 @@ def daylight(**changes: object) -> Daylight:
     return Daylight.model_validate(fields)
 
 
+def late_sun() -> Daylight:
+    # Working: 02:55 is minute 175; 175 + 1269 = 1444 = 00:04 on the following day.
+    return daylight(
+        day="2027-06-21", dates_set=True, sunrise="02:55", sunset="00:04", day_length_minutes=1269
+    )
+
+
 def sea(name: str = "Lisbon") -> SeaConditions:
     return SeaConditions.model_validate(
         {
@@ -198,6 +205,16 @@ CHANGED = (BRIEF, BRIEF and BRIEF.model_copy(update={"nights": 9}))
 THERE_AND_BACK = [turn(changes=(LISBON,)), turn(changes=(PORTO,)), turn(changes=(LISBON,))]
 
 PASSING: list[tuple[str, RunRecord]] = [
+    (
+        "PLACE-05",
+        record(
+            turn(
+                "On 21 June, the sun rises in Lisbon at 02:55 and sets at 00:04 the next day. "
+                "That is 21 h 9 min of daylight.",
+                late_sun(),
+            )
+        ),
+    ),
     ("WIDGET-04", record(turn("Here.", climate()))),
     ("WIDGET-05", record(turn("Here.", sea()), turn("Layover has no sea temperature for Madrid."))),
     ("WIDGET-17", record(turn("Local holidays may be missing.", holidays()))),
@@ -243,6 +260,16 @@ PASSING: list[tuple[str, RunRecord]] = [
 ]
 
 FAILING: list[tuple[str, RunRecord, str]] = [
+    (
+        "PLACE-05",
+        record(turn("On 21 June, the sun rises in Lisbon at 02:55 and sets at 00:04.", late_sun())),
+        "on no card",
+    ),
+    (
+        "PLACE-05",
+        record(turn("On 15 May, the sun sets in Lisbon at 20:42 the next day.", daylight())),
+        "on no card",
+    ),
     ("WIDGET-04", record(turn("Here.")), "not shown"),
     ("WIDGET-04", record(turn("Here.", climate(state="error", months=[]))), "could not be filled"),
     ("WIDGET-04", record(turn("Here.", climate(averages_period=None))), "no period"),

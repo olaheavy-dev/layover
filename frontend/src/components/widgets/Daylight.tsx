@@ -19,6 +19,14 @@ const NO_TIMES = {
 const noTimesOf = (widget: Light) =>
   widget.sun && widget.sun !== "rises" ? NO_TIMES[widget.sun] : null;
 
+// A sunset that is not after the sunrise on the clock is after midnight (far north in summer), so
+// it says which day. With no sunrise there is nothing to compare.
+function sunsetTime({ sunrise, sunset }: Light): string | null {
+  const rises = sunrise ? clockTime(sunrise) : null;
+  const sets = sunset ? clockTime(sunset) : null;
+  return rises && sets && sets <= rises ? `${sets} the next day` : sets;
+}
+
 function Row({ term, value }: { term: string; value: string | null }) {
   return (
     <div className="border-border-primary flex items-baseline justify-between gap-4 border-b pb-2 last:border-b-0">
@@ -64,7 +72,7 @@ export function Daylight({
         ) : (
           <dl className="flex flex-col gap-2">
             <Row term="Sunrise" value={widget.sunrise ? clockTime(widget.sunrise) : null} />
-            <Row term="Sunset" value={widget.sunset ? clockTime(widget.sunset) : null} />
+            <Row term="Sunset" value={sunsetTime(widget)} />
             <Row
               term="Day length"
               value={
@@ -150,7 +158,7 @@ function DaylightRow({ widget }: { widget: Light }) {
   }
   const day = widget.day ? dayMonth(widget.day) : null;
   const sunrise = widget.sunrise ? clockTime(widget.sunrise) : null;
-  const sunset = widget.sunset ? clockTime(widget.sunset) : null;
+  const sunset = sunsetTime(widget);
   const length = widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null;
   const noTimes = noTimesOf(widget);
   return (

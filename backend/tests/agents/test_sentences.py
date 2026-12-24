@@ -75,7 +75,7 @@ def test_weather_for_an_island_names_the_town() -> None:
     )
 
 
-def test_weather_without_a_month_starts_with_the_place() -> None:
+def test_weather_with_no_month_is_not_known() -> None:
     """Working: no month is highlighted, so there is no month to take figures from and the
     sentence says the weather is not known.
     Source: the figures written in this test.
@@ -659,3 +659,50 @@ def test_a_sum_has_its_currencys_own_decimal_places(currency: str, shown: str) -
         },
     )
     assert said.endswith(f"£100 is about {currency} {shown}.")
+
+
+def test_a_sunset_after_midnight_says_the_next_day() -> None:
+    """Working: rise 02:55; 21 h 9 min = 1269 minutes; 02:55 is minute 175, 175 + 1269 = 1444,
+    and 1444 - 1440 = 4, so the sun sets at 00:04 on the following day.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        at="Reykjavík",
+        place="Reykjavík",
+        day=date(2027, 6, 21),
+        dates_set=True,
+        sunrise=time(2, 55),
+        sunset=time(0, 4),
+        day_length_minutes=1269,
+    ) == (
+        "On 21 June, the sun rises in Reykjavík at 02:55 and sets at 00:04 the next day. "
+        "That is 21 h 9 min of daylight."
+    )
+
+
+def test_a_sunset_after_midnight_with_no_day_length() -> None:
+    """Working: 00:04 is before 02:55 on the clock, so it is the following day.
+    Source: the figures written in this test.
+    """
+    assert say(
+        "daylight",
+        at="Reykjavík",
+        place="Reykjavík",
+        measured_at="Santa Cruz",
+        day=date(2027, 6, 21),
+        dates_set=True,
+        sunrise=time(2, 55),
+        sunset=time(0, 4),
+    ) == (
+        "On 21 June, the sun rises in Reykjavík at 02:55 and sets at 00:04 the next day "
+        "(times for Santa Cruz). Layover doesn't know the day length."
+    )
+
+
+def test_a_lone_early_sunset_is_not_guessed_to_be_the_next_day() -> None:
+    """Working: with no sunrise there is nothing to compare 00:04 with.
+    Source: the figures written in this test.
+    """
+    said = say("daylight", place="Lisbon", day=date(2027, 6, 21), dates_set=True, sunset=time(0, 4))
+    assert "next day" not in said

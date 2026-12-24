@@ -184,3 +184,33 @@ describe("Daylight when the sun stays up or down", () => {
     expect(screen.getByText("Daylight at Santa Cruz de Tenerife")).toBeInTheDocument();
   });
 });
+
+// A far-north summer: the sunset is after midnight, so it is on the following day.
+// Working: 02:55 is minute 175; 175 + 1269 = 1444 = 00:04 the day after; 1269 = 21 h 9 min.
+describe("Daylight when the sun sets after midnight", () => {
+  const late = async () => ({
+    ...(await sampleOf("daylight", "filled")),
+    place: "Reykjav\u00edk",
+    sunrise: "02:55:00",
+    sunset: "00:04:00",
+    day_length_minutes: 1269,
+  });
+
+  it("the card says the next day", async () => {
+    render(<Daylight widget={await late()} />);
+    const dt = screen.getByText("Sunset", { selector: "dt" });
+    expect(within(dt.parentElement as HTMLElement).getByText("00:04 the next day")).toBeVisible();
+  });
+
+  it("the row says the next day", async () => {
+    renderRow(<Daylight variant="row" widget={await late()} />);
+    expect(screen.getByText("Sunset 00:04 the next day")).toBeInTheDocument();
+    expect(screen.getByText("21 h 9 min")).toBeInTheDocument();
+  });
+
+  it("a sunset with no sunrise is not guessed to be the next day", async () => {
+    const widget = { ...(await late()), sunrise: null, day_length_minutes: null };
+    render(<Daylight widget={widget} />);
+    expect(screen.queryByText(/next day/)).not.toBeInTheDocument();
+  });
+});
