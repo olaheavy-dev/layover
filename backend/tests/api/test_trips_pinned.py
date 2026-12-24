@@ -213,3 +213,15 @@ async def test_the_log_line_has_kind_only(
     assert trip_id not in text
     assert "Secretplace" not in text
     assert "Lisbon" not in text
+
+
+async def test_pinning_one_sum_pins_only_that_card(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Working: two money cards of one reply are two positions, 0 and 1; only 0 is pinned."""
+    money = _sample("money", "filled")
+    trip_id, seq = await _trip_with(db_session, [money, money])
+    response = await db_client.post(
+        f"/v1/trips/{trip_id}/pinned", json={"message_seq": seq, "widget_index": 0}
+    )
+    assert [pin["widget_index"] for pin in response.json()] == [0]

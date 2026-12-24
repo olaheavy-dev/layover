@@ -97,7 +97,7 @@ async def test_not_travel_is_declined_without_a_tool() -> None:
     assert script.extracts == []
 
 
-@pytest.mark.parametrize("intent", ["destination_facts", "itinerary", "fares_and_transport"])
+@pytest.mark.parametrize("intent", ["itinerary", "fares_and_transport"])
 async def test_later_routes_say_not_yet_with_not_known(intent: Intent) -> None:
     """Owner, 29 Nov 2026: "Honest 'not yet'". WIDGET-16: what is missing, why, and instead."""
     reply, steps, _ = await run(Script(sure(intent)), "a question")

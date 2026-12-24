@@ -28,6 +28,7 @@ from app.chat.offer import (
     WHICH_TOWN_TEXT,
     Doubted,
     PlaceState,
+    answers_a_question,
     asked_a_town,
     month_text,
     named_place,
@@ -66,13 +67,15 @@ from app.tools.place_match import (
     TooManyPlaces,
     WhichTown,
     about_place,
-    match,
     trip_place,
 )
+from app.tools.place_match import match as match_places
 from app.trips.store import StoredMessage
 from app.trips.stored_widgets import read_stored_widget
 
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
+# Answers the question asked before a pick named its place.
+AnswerFn = Callable[[TripPlace], Awaitable["Reply"]]
 
 SET_TEXT = "Your trip is now about {name}."
 ALREADY_TEXT = "Your trip is already about {name}."
@@ -83,6 +86,11 @@ NOT_YET_SAME_NAME_TEXT = "No problem. Ask to plan a trip to {name} whenever you 
 STAYS_TEXT = "Your trip stays about {name}."
 CHANGE_LATER_TEXT = "Say {use} at any time to change it."
 CARRY_ON_TEXT = "Carrying on without a place."
+# A question about a place that does not name one Layover can answer about.
+WHICH_PLACE_TEXT = "Which place do you mean?"
+ASK_ONE_TEXT = "Ask about one place at a time."
+MANY_NAMED_TEXT = "Layover has many places called {name}. Say the name and the country together."
+NO_SUCH_PLACE_TEXT = "Layover doesn't have that place."
 CARRY_ON = "carry on without a place"
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}
@@ -99,6 +107,32 @@ class Reply:
     set_place: TripPlace | None = None
     declined: tuple[str, ...] = ()
     ask_town: bool = False  # the next message is read as a town first
+    checked: tuple[str, ...] = ()  # what was looked up to answer, one line each
+
+
+# A question about a place that Layover answers in words still holds a card, so that it reads
+# back as a question: what the traveller says next leads back to it, month and all.
+WHICH_CARD = NotKnown(
+    kind="not_known",
+    state="not_known",
+    sources=[],
+    missing="Which place you mean",
+    reason="Layover needs one place to look it up",
+    instead="Name a town and its country",
+)
+
+
+def which_reply(text: str) -> Reply:
+    return Reply(text, [WHICH_CARD])
+
+
+def _said_twice(reply: Reply, question: Question) -> bool:
+    """Whether the question that asks for a town already says what the reply's words say."""
+    if not question.ask_town or WHICH_CARD not in reply.widgets:
+        return False
+    if reply.text == ASK_ONE_TEXT:
+        return question.text.startswith(MORE_PLACES_TEXT.split("{out}")[0])
+    return question.text.startswith(reply.text.removesuffix("."))
 
 
 @dataclass(frozen=True)
@@ -121,7 +155,7 @@ def town_answer(text: str, places: PlaceState, today: date) -> PlaceAnswer | Non
         return PlaceAnswer("carry_on")
     if travel_time(text, today) is not None:
         return None
-    found = match(town_asks(text))
+    found = match_places(town_asks(text))
     return None if isinstance(found, NoPlace) else PlaceAnswer("town", town=found)
 
 
@@ -135,6 +169,41 @@ def _after_from(name: str, text: str) -> bool:
 def destinations(asks: Sequence[PlaceAsk], text: str) -> list[PlaceAsk]:
     """A question's places, without a UK airport's place written after "from"."""
     return [ask for ask in asks if not _after_from(ask.name, text)]
+
+
+def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Reply:
+    """The place a side question is about: the one it names, else the one the latest reply
+    answered about, else the trip's. A `Reply` when
+    Layover can't tell, or doesn't have the place: it never answers about another one."""
+    current = places.current
+    match match_places(asks):
+        case OnePlace(place=listed):
+            same = current is not None and current.id == listed.id
+            return current if same and current is not None else about_place(listed)
+        case SeveralPlaces(places=found):
+            if current is not None and current.id in [p.id for p in found]:
+                return current
+            return Reply("", [which_place([about_place(p) for p in found], sets_place=False)])
+        case NoPlace(reason="none"):
+            # "And in August?" after an answer about Porto is about Porto. Every sentence names
+            # its place, so a wrong guess is seen.
+            last = places.answered
+            if last is not None and (current is None or current.id != last.id):
+                return last
+            return current if current is not None else which_reply(WHICH_PLACE_TEXT)
+        case NoPlace():
+            widget = NotKnown(
+                kind="not_known",
+                state="not_known",
+                sources=[],
+                missing="That place",
+                reason=NO_SUCH_PLACE_TEXT.rstrip("."),
+                instead="Name a larger town nearby",
+            )
+            return Reply("", [widget])
+        case TooManyPlaces(name=name):
+            return which_reply(MANY_NAMED_TEXT.format(name=name))
+    return which_reply(ASK_ONE_TEXT)
 
 
 def without_departure(
@@ -223,7 +292,7 @@ def _read_by_code(
         bool(before)
         and asked_a_town(before[-1].text)
         and travel_time(text, today) is None
-        and not isinstance(match(town_asks(text)), NoPlace)
+        and not isinstance(match_places(town_asks(text)), NoPlace)
     )
 
 
@@ -257,7 +326,7 @@ def open_airport_question(
             continue
         reply = next((m for m in messages[end + 1 :] if m.role == "layover"), None)
         side = reply is not None and any(
-            isinstance(w, NotKnown) for w in map(read_stored_widget, reply.widgets)
+            answers_a_question(w) for w in map(read_stored_widget, reply.widgets)
         )
         if names_another_departure(message.text, asked, after_from=side):
             return ()
@@ -294,7 +363,7 @@ def brief_reply(
 
 
 @dataclass(frozen=True)
-class _Question:
+class Question:
     """What a message that names a place adds: a widget, or words that ask for a town."""
 
     widgets: list[Widget] = field(default_factory=list)
@@ -302,9 +371,9 @@ class _Question:
     ask_town: bool = False
 
 
-def _ask(template: str, places: PlaceState, name: str = "") -> _Question:
+def _ask(template: str, places: PlaceState, name: str = "") -> Question:
     out = f"keep {places.current.name}" if places.current else CARRY_ON
-    return _Question(text=template.format(name=name, out=out), ask_town=True)
+    return Question(text=template.format(name=name, out=out), ask_town=True)
 
 
 def _either(names: Sequence[str]) -> str:
@@ -312,7 +381,7 @@ def _either(names: Sequence[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-def _question_for(found: Matched, places: PlaceState, intent: Intent) -> _Question | None:
+def _question_for(found: Matched, places: PlaceState, intent: Intent) -> Question | None:
     current = places.current
     # A trip that has its place is not asked for a town by a question about somewhere else.
     just_asking = current is not None and intent not in PLANNING
@@ -325,12 +394,12 @@ def _question_for(found: Matched, places: PlaceState, intent: Intent) -> _Questi
                 return _ask(WHICH_TOWN_TEXT, places, listed.name)
             if not should_offer(place, current, places.declined, intent):
                 return None
-            return _Question([offer_for(place, current)])
+            return Question([offer_for(place, current)])
         case SeveralPlaces(places=listed_places):
             asked = [about_place(p) for p in listed_places]
             if not any(should_offer(p, current, places.declined, intent) for p in asked):
                 return None
-            return _Question([which_place(asked, sets_place=intent in PLANNING)])
+            return Question([which_place(asked, sets_place=intent in PLANNING)])
         case WhichTown(names=names):
             if just_asking or (current and current.country in names):
                 return None
@@ -344,14 +413,12 @@ def _question_for(found: Matched, places: PlaceState, intent: Intent) -> _Questi
     return None
 
 
-def question_about(
-    asks: Sequence[PlaceAsk], places: PlaceState, intent: Intent
-) -> _Question | None:
+def question_about(asks: Sequence[PlaceAsk], places: PlaceState, intent: Intent) -> Question | None:
     """What the places named in a message add to the reply, or None for nothing."""
     current = places.current
     others = []
     for ask in asks:
-        found = match([ask])
+        found = match_places([ask])
         ids: list[str] = []
         if isinstance(found, OnePlace):
             ids = [found.place.id]
@@ -360,11 +427,11 @@ def question_about(
         # A name that means the trip's own place asks nothing.
         if current is None or current.id not in ids:
             others.append(ask)
-    return _question_for(match(others), places, intent)
+    return _question_for(match_places(others), places, intent)
 
 
 def with_brief(
-    question: _Question, state: BriefState, extracted: Extracted, today: date, places: PlaceState
+    question: Question, state: BriefState, extracted: Extracted, today: date, places: PlaceState
 ) -> Reply:
     """A planning message: what it said is kept, and the question about the place is asked
     instead of the brief's next one."""
@@ -379,11 +446,12 @@ def with_brief(
     )
 
 
-def with_answer(reply: Reply, question: _Question, brief: BriefState) -> Reply:
+def with_answer(reply: Reply, question: Question, brief: BriefState) -> Reply:
     """A question that is not about planning: answered first, then asked about the place."""
+    said = "" if _said_twice(reply, question) else reply.text
     return replace(
         reply,
-        text=f"{reply.text} {question.text}".strip(),
+        text=f"{said} {question.text}".strip(),
         widgets=[*reply.widgets, *question.widgets],
         brief=_behind_a_question(brief) if brief.brief_state == "waiting" else None,
         ask_town=question.ask_town,
@@ -408,7 +476,7 @@ async def answer_reply(
     places: PlaceState,
     today: date,
     extract: ExtractFn,
-    not_known: Reply,
+    answered: AnswerFn,
 ) -> Reply:
     """Layover's reply to an answer about the place."""
     current = places.current
@@ -434,12 +502,13 @@ async def answer_reply(
     if place is None:
         raise ValueError(f"an answer of kind {answer.kind} names no place")
     if answer.kind == "again":
-        return with_answer(Reply(""), _Question([offer_for(place, current)]), brief)
+        return with_answer(Reply(""), Question([offer_for(place, current)]), brief)
     if answer.kind == "name":
         # A pick after a side question only names the place: the offer follows the answer.
+        reply = await answered(place)
         if not should_offer(place, current, places.declined, "destination_facts"):
-            return not_known
-        return with_answer(not_known, _Question([offer_for(place, current)]), brief)
+            return reply
+        return with_answer(reply, Question([offer_for(place, current)]), brief)
     return await _yes(answer, place, brief, places, today, extract)
 
 

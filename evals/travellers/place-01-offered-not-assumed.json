@@ -1,0 +1,7 @@
+{
+  "description": "A question about a place, and no answer to the offer.",
+  "messages": [
+    "What's Barcelona like?",
+    "Barcelona, Spain"
+  ]
+}

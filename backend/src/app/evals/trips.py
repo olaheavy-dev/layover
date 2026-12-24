@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contract.chat import ChatEvent, RunError, RunStarted, TripCreated, UserMessage
+from app.contract.widgets.brief_summary import BriefSummary
 from app.evals.checks import RunRecord
 from app.evals.travellers import BRIEF_FIELDS, CONFIRM_TEXT, ScriptedTraveller
 from app.tools.search_query import SearchQuery
@@ -55,6 +56,7 @@ class Driven:
     sent: tuple[str, ...]
     trip_id: str | None  # the trip, when the first message kept one
     trip: StoredTrip | None
+    briefs: tuple[BriefSummary | None, ...] = ()  # the trip's brief after each message
 
 
 def _new_id() -> str:
@@ -68,6 +70,7 @@ async def drive_script(
     confirmation. Stops when a run errors or when the first message kept no trip."""
     events: list[ChatEvent] = []
     sent: list[str] = []
+    briefs: list[BriefSummary | None] = []
     trip_id: str | None = None
     first = True
     stop = False
@@ -92,6 +95,8 @@ async def drive_script(
                 trip_id = thread
             else:
                 stop = True  # a declined message makes no trip: nothing to carry on in
+        stored = await load(trip_id) if trip_id else None
+        briefs.append(stored.brief if stored else None)
 
     for text in script.messages:
         if stop:
@@ -112,7 +117,7 @@ async def drive_script(
     if script.confirm and not stop and trip_id is not None:
         await say(CONFIRM_TEXT)
     trip = await load(trip_id) if trip_id else None
-    return Driven(events, tuple(sent), trip_id, trip)
+    return Driven(events, tuple(sent), trip_id, trip, tuple(briefs))
 
 
 class ThrowawayDatabaseError(RuntimeError):
@@ -208,6 +213,7 @@ def pass_settings(url: str, model: str, design: str, limit_usd: Any) -> Any:
         agent_design=design,
         classifier_model=model,
         brief_model=model,
+        research_model=model,
         comparison_model=model,
         llm_daily_budget_usd=limit_usd,
         llm_monthly_budget_usd=limit_usd,
@@ -234,6 +240,7 @@ class RealDriver:
         self._cap = cap_usd
         self._passes: dict[tuple[str, str], Any] = {}
         self._engines: list[Any] = []
+        self._clients: list[Any] = []
         self._seen: set[Any] = set()
         self.refusals = 0
 
@@ -241,10 +248,15 @@ class RealDriver:
         key = (model, design)
         if key in self._passes:
             return self._passes[key]
+        import httpx
+
         from app.agents.baseline import Baseline
         from app.agents.models import AgentModels
         from app.agents.supervisor import Team
         from app.db import create_engine, create_sessionmaker
+        from app.explore.cache import SourceCache
+        from app.facts import registry
+        from app.facts.asking import FactAccess
         from app.mcp.server import build_server
         from app.tools.query_check import WebSearch
 
@@ -261,7 +273,17 @@ class RealDriver:
             queries.append(query)
             return await inner(query)
 
-        server = build_server(search)
+        # The research agent's facts come from the real sources, as a traveller's would.
+        client = httpx.AsyncClient()
+        self._clients.append(client)
+        server = build_server(
+            search,
+            facts=FactAccess(
+                sources=lambda: registry.SOURCES,
+                client=lambda: client,
+                cache=lambda: SourceCache(sessions),
+            ),
+        )
         team: Any = (
             Baseline.on(models, server=server, search=search)
             if design == "baseline"
@@ -364,6 +386,7 @@ class RealDriver:
         record = RunRecord(
             events=driven.events,
             trip=driven.trip,
+            briefs=driven.briefs,
             queries=list(queries),
             llm_calls=rows,
             sent=driven.sent,
@@ -376,6 +399,8 @@ class RealDriver:
     async def aclose(self) -> None:
         for _, _, _, models in self._passes.values():
             await models.aclose()
+        for client in self._clients:
+            await client.aclose()
         for engine in self._engines:
             await engine.dispose()
 

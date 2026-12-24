@@ -15,19 +15,20 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Literal, get_args
 
 from app.brief.travel_time import MONTHS, TravelTime, month_key, travel_time
 from app.contract.chat import TripUpdateValue
+from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
-from app.contract.place import TRIP_PLACE_KINDS, TripPlace
+from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import NOT_YET, ChoiceOption, Choices
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.place_offer import PlaceOffer
 from app.tools.airports import Choose, Found, find_departure
 from app.tools.folding import fold
-from app.tools.place_match import PlaceAsk, countries_of, list_label
+from app.tools.place_match import PlaceAsk, countries_of, list_label, listed_place
 from app.trips.store import StoredMessage, StoredTrip
 from app.trips.stored_widgets import read_stored_widget
 
@@ -190,6 +191,15 @@ def pending_places(messages: Sequence[StoredMessage]) -> Choices | None:
     return None
 
 
+def answered_place(messages: Sequence[StoredMessage]) -> TripPlace | None:
+    """The place Layover's latest reply was about, by the ID on its cards: facts, or what it
+    did not know about one place."""
+    for widget in _latest_reply(messages):
+        if isinstance(widget, PlaceWidget | NotKnown) and widget.about is not None:
+            return listed_place(widget.about.id)
+    return None
+
+
 def offered_places(messages: Sequence[StoredMessage]) -> tuple[TripPlace, ...]:
     """Every place Layover has offered in this trip, for "use <place>" later."""
     found: dict[str, TripPlace] = {}
@@ -214,6 +224,7 @@ class PlaceState:
     choices: Choices | None = None  # an open "which place?"
     asked_town: bool = False  # Layover's last reply asked for a town
     offered: tuple[TripPlace, ...] = ()
+    answered: TripPlace | None = None  # the place Layover's latest reply gave facts about
     # The traveller's message that the open offer, "which place?" or "which town?" answered,
     # and the same message when it was about planning (only then is a departure read from it).
     asked_about: str | None = None
@@ -242,6 +253,7 @@ class PlaceState:
             choices=choices,
             asked_town=asked_town,
             offered=offered_places(messages),
+            answered=answered_place(messages),
             asked_about=asked_about,
             asked_within=within,
             planned_in=asked_about if planning else None,
@@ -271,8 +283,8 @@ def _asked_about(
     countries it was narrowed to, and the unclear yeses on the way that said more than doubt,
     newest first (no brief agent reads those). Only an answer leads back to the message before it:
     a pick from "which place?", a town after "which town?", or an unclear yes that was shown the
-    same offer again. A reply to a question holds a `not_known` card; a reply to a planning message
-    never does."""
+    same offer again. A reply to a question holds a `not_known` card, a fact's card or a "Which
+    ... do you mean?"; a reply to a planning message never does."""
     replies = [i for i, m in enumerate(messages) if m.role == "layover"]
     if not replies:
         return None, False, None, ()
@@ -304,8 +316,16 @@ def _asked_about(
             if countries is not None:
                 within = countries if within is None else within & countries
         at -= 1
-    planning = not any(isinstance(w, NotKnown) for w in _latest_reply(messages[: end + 1]))
+    planning = not any(answers_a_question(w) for w in _latest_reply(messages[: end + 1]))
     return text, planning, within, tuple(doubts)
+
+
+def answers_a_question(widget: Widget) -> bool:
+    """Whether a widget only comes with the answer to a question about a place."""
+    if isinstance(widget, NotKnown) or widget.kind in get_args(FactKind):
+        return True
+    places = isinstance(widget, Choices) and any(o.place for o in widget.options or [])
+    return places and not widget.sets_place  # type: ignore[union-attr]
 
 
 def _town_reply(text: str, question: str, reply: str) -> tuple[bool, frozenset[str] | None]:

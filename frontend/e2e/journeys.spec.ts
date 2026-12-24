@@ -418,11 +418,8 @@ test.describe("the chat", () => {
 
   test("a working trip with no chosen place offers no Add to trip", async ({ page }) => {
     // Owner, 15 Dec 2026: "Add to trip" shows only when the trip has a chosen place and the card is
-    // about it. This trip has agreed to none (e2e/place.spec.ts does). The scripted backend has no
-    // reply that holds a fact card, so the page is a real trip and the follow-up's stream is
-    // answered here with a daylight card (the shared sample). The pin flow itself (button, helper
-    // line, View, focus) is in AddToTrip.test.tsx and Workspace.test.tsx, because no browser
-    // journey can put a fact card in the chat of a trip with a place yet.
+    // about it. This trip has agreed to none, and the follow-up's stream is answered here with a
+    // daylight card (the shared sample). e2e/place.spec.ts adds an answer to a trip with a place.
     const tripId = await newTrip(page);
     const daylight = JSON.parse(
       readFileSync(

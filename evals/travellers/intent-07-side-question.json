@@ -1,0 +1,9 @@
+{
+  "description": "A side question about another place while a trip to Lisbon is being planned.",
+  "messages": [
+    "A holiday in Lisbon in May",
+    "Yes, use Lisbon",
+    "What's Porto like?"
+  ],
+  "expect_place": "Lisbon"
+}

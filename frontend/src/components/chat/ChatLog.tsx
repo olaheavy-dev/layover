@@ -61,6 +61,7 @@ export function ChatLog({
             <LayoverMessage
               seq={message.seq}
               parts={message.parts}
+              checks={message.checks}
               finished={!(busy && index === messages.length - 1)}
             />
           </ChatActions>
@@ -105,9 +106,11 @@ function TravellerMessage({ text, unsent }: { text: string; unsent?: boolean }) 
 function LayoverMessage({
   seq,
   parts,
+  checks,
   finished,
 }: {
   seq?: number;
+  checks?: string[];
   parts: Extract<ChatMessage, { role: "layover" }>["parts"];
   finished: boolean;
 }) {
@@ -120,7 +123,7 @@ function LayoverMessage({
   return (
     <div className="flex flex-col gap-2 self-stretch">
       <span className="text-text-secondary text-xs font-medium">Layover</span>
-      <TraceRow sources={sources} />
+      <TraceRow sources={sources} checked={checks} />
       {parts.map((part) =>
         part.type === "text" ? (
           <p key={part.id} className="text-sm whitespace-pre-wrap">

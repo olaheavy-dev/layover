@@ -2,8 +2,9 @@
 
 The template's gateway (app/llm/maf/gateway.py) calls one model, LLM_MODEL, and keeps a budget per
 UTC day (LLM_DAILY_BUDGET_USD). Layover's agents name their models in settings (the classifier,
-the brief agent, and the evaluations' comparison model), so this module builds one gateway per
-model, each priced in app/llm/prices.py, all recording into the same budget tables.
+the brief agent, the research agent, and the evaluations' comparison model), so this module builds
+one gateway per model, each priced in app/llm/prices.py, all recording into the same budget
+tables.
 
 The owner's limit is $20 a month (build plan 2, "Spending"), which a daily budget can't hold alone.
 `AgentModels.gateway(role)` checks the month before it hands out a gateway: the spend of every
@@ -34,7 +35,7 @@ from app.settings import Settings
 
 log = structlog.get_logger()
 
-Role = Literal["classifier", "brief", "comparison"]
+Role = Literal["classifier", "brief", "research", "comparison"]
 
 # Layover has no accounts (register, 19 Nov 2026): every call is tagged with this one subject.
 ANONYMOUS = User(id="anonymous")
@@ -99,6 +100,7 @@ class AgentModels:
         bare = {
             "classifier": self._settings.classifier_model,
             "brief": self._settings.brief_model,
+            "research": self._settings.research_model,
             "comparison": self._settings.comparison_model,
         }[role]
         return f"anthropic:{bare}"

@@ -8,8 +8,8 @@ from random import Random
 
 import pytest
 
-from app.agents.place_steps import PlaceAnswer, answer_reply
-from app.agents.supervisor import not_known
+from app.agents.place_steps import PlaceAnswer, Reply, answer_reply
+from app.agents.research import nothing_found
 from app.brief.state import BriefState, Extracted
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
@@ -367,12 +367,16 @@ _UNKNOWN = ["not", "except", "can't", "autumn", "porto", "rather", "never", "but
 _DATES = ["in June", "June", "in June 2027", "12 to 19 June", "mid June"]
 
 
+async def _not_asked(place: TripPlace) -> Reply:
+    raise AssertionError("a yes is not answered by the research agent")
+
+
 async def _month_saved(*unclear: str) -> str | None:
     """The month saved by "yes" after a May question about Lisbon and the unclear yeses."""
     offer = offer_for(LISBON, None)
     messages = [
         _message(1, "traveller"),
-        _message(2, "layover", *not_known("destination_facts").widgets, offer),
+        _message(2, "layover", *nothing_found().widgets, offer),
     ]
     messages[0] = replace(messages[0], text="What's Lisbon like in May?")
     for text in unclear:
@@ -390,7 +394,7 @@ async def _month_saved(*unclear: str) -> str | None:
         state,
         date(2026, 12, 22),
         extract,
-        not_known("destination_facts"),
+        _not_asked,
     )
     assert reply.brief is not None
     return reply.brief.when

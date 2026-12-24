@@ -1147,6 +1147,7 @@ export interface components {
             instead?: string | null;
             /** Link */
             link?: string | null;
+            about?: components["schemas"]["PlaceRef"] | null;
         };
         /** Passage */
         Passage: {

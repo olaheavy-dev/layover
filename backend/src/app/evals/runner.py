@@ -2,12 +2,15 @@
 
 Prints one line per case (`PASS`, `SCHEMA PASS (full case needs step N)`, `FAIL`,
 `NOT RUN (needs step N)`, or `BUILT (run with --step 2)` for a case whose check exists) and a
-total; exits 1 on any `FAIL`. Without `--step`, only the schema part of WIDGET-01 to WIDGET-22
-runs, and it reports `SCHEMA PASS`, never `PASS`: the case's other rules (labels, "Not known",
-never "safe") are not checked here. There are no model calls without `--step`.
+total; exits 1 on any `FAIL`. Without `--step`, only the schema part of the WIDGET cases runs,
+and it reports `SCHEMA PASS`, never `PASS`: the case's other rules (labels, "Not known",
+never "safe") are not checked here. The one exception is a case code can check alone
+(`checks/code_only.py`: WIDGET-22), which reports `PASS`. There are no model calls without
+`--step`.
 
-The built cases (the step 2 evaluations: trips on the real models, the team against the
-baseline) run with `--step 2`, or `make eval-step2`. That spends money, so it needs
+The other built cases (trips on the real models, the team against the baseline) run with
+`--step 2` or `--step 3`, or `make eval-step2` and `make eval-step3`; a step runs its own cases
+and the earlier ones. That spends money, so it needs
 `--already-spent-usd`, and exits non-zero when the run stopped before the end.
 
 `--report PATH` also writes a Markdown baseline (quality, speed in milliseconds, tokens, trip set)
@@ -30,6 +33,8 @@ from enum import Enum
 from pathlib import Path
 
 from app.evals.cases import CASES_MD, REPO_ROOT, Case, parse_cases
+from app.evals.checks import STEP_2_CHECKS
+from app.evals.checks.code_only import CODE_CHECKS
 from app.evals.checks.widget_schemas import check_widget_samples, widget_kind
 from app.llm.core.prices import MICRO_USD
 
@@ -40,9 +45,9 @@ _RANGE = re.compile(r"`([A-Z]+)-(\d+)`(?:\s+to\s+`([A-Z]+)-(\d+)`)?")
 
 
 ALREADY_SPENT_HELP = (
-    "step 2: what this calendar month (UTC) has already cost; required for a real run, because "
-    "the throwaway database cannot know. A run that crosses the 1st (UTC) starts a new month: "
-    "the spend you give then counts for the old month only."
+    "with --step: what this calendar month (UTC) has already cost; required for a real run, "
+    "because the throwaway database cannot know. A run that crosses the 1st (UTC) starts a new "
+    "month: the spend you give then counts for the old month only."
 )
 
 
@@ -62,14 +67,19 @@ class Result:
     detail: str = ""
     step: int | None = None
 
+    @property
+    def run_with(self) -> int:
+        """The `--step` that runs a built case: the first set of checks that has it."""
+        return 2 if self.case.case_id in STEP_2_CHECKS else 3
+
     def line(self) -> str:
         if self.outcome is Outcome.NOT_RUN and self.case.status == "built":
-            return "BUILT (run with --step 2, make eval-step2)"
+            return f"BUILT (run with --step {self.run_with}, make eval-step{self.run_with})"
         if self.outcome is Outcome.NOT_RUN:
             return f"NOT RUN (needs step {self.step})"
         if self.outcome is Outcome.SCHEMA_PASS:
             if self.case.status == "built":
-                return "SCHEMA PASS; full case built (run with --step 2)"
+                return f"SCHEMA PASS; full case built (run with --step {self.run_with})"
             return f"SCHEMA PASS (full case needs step {self.step})"
         return str(self.outcome.value)
 
@@ -102,6 +112,9 @@ def run_case(case: Case, steps: dict[str, int]) -> Result:
     step = steps.get(case.case_id)
     if step is None:
         return Result(case, Outcome.FAIL, "no build step lists this case in 01 section 4")
+    if case.status == "built" and case.case_id in CODE_CHECKS:
+        ok, detail = CODE_CHECKS[case.case_id]()
+        return Result(case, Outcome.PASS if ok else Outcome.FAIL, detail, step)
     if case.area == "Widget" and case.scored_by == "code":
         kind = widget_kind(case.title)
         if kind is None:
@@ -227,33 +240,35 @@ def write_step2_report(path: Path, text: str) -> Path:
 
 
 def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    if args.step != 2:
-        parser.error("--step takes 2")
+    if args.step not in (2, 3):
+        parser.error("--step takes 2 or 3")
     import asyncio
 
     from app.evals import step2
-    from app.evals.checks import CHECKS
+    from app.evals.checks import UP_TO_STEP
     from app.settings import Settings
 
     settings = Settings(_env_file=None)  # the paid run never reads a developer's settings file
     cases = [
-        c.case_id for c in parse_cases(CASES_MD) if c.status == "built" and c.case_id in CHECKS
+        c.case_id
+        for c in parse_cases(CASES_MD)
+        if c.status == "built" and c.case_id in UP_TO_STEP[args.step]
     ]
     if args.case:
         unknown = [c for c in args.case if c not in cases]
         if unknown:
             parser.error(
-                f"unknown case: {', '.join(unknown)} (step 2 runs: {', '.join(cases)}); "
+                f"unknown case: {', '.join(unknown)} (step {args.step} runs: {', '.join(cases)}); "
                 "nothing was run"
             )
         cases = [c for c in cases if c in args.case]
-        if args.report and args.report.name == "build-2.md":
+        if args.report and args.report.name == f"build-{args.step}.md":
             parser.error(
-                "build-2.md is the full-set baseline; a run narrowed with --case can't write it. "
-                "Use another path, for example docs/evaluations/reports/build-2-cases.md; "
-                "nothing was run"
+                f"build-{args.step}.md is the full-set baseline; a run narrowed with --case "
+                "can't write it. Use another path, for example "
+                f"docs/evaluations/reports/build-{args.step}-cases.md; nothing was run"
             )
-    plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases)
+    plan = step2.load_plan(REPO_ROOT / "evals" / "travellers", cases, step=args.step)
     if args.case and set(args.case) - set(plan.case_ids):
         parser.error(
             f"no traveller script for: {', '.join(sorted(set(args.case) - set(plan.case_ids)))} "
@@ -282,7 +297,7 @@ def _step_main(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
         return 0
     shown = shown_path(args.report) if args.report else ""
     command = (
-        "python -m app.evals.runner --step 2"
+        f"python -m app.evals.runner --step {args.step}"
         + "".join(f" --case {c}" for c in args.case or [])
         + (f" --report {shown}" if args.report else "")
     )
@@ -314,12 +329,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--case",
         action="append",
-        help="run one case by ID, for example WIDGET-03; with --step 2, repeat it to run "
+        help="run one case by ID, for example WIDGET-03; with --step, repeat it to run "
         "only those cases",
     )
     parser.add_argument("--report", type=Path, help="also write a Markdown report to this path")
-    parser.add_argument("--step", type=int, help="2: run the step 2 trips on the real models")
-    parser.add_argument("--dry-run", action="store_true", help="step 2: print size and estimate")
+    parser.add_argument("--step", type=int, help="2 or 3: run trips on the real models")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="with --step: print size and estimate"
+    )
     parser.add_argument(
         "--already-spent-usd",
         type=Decimal,
@@ -330,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         "--monthly-limit-usd",
         type=Decimal,
         default=None,
-        help="step 2: this run's monthly limit (default: the llm_monthly_budget_usd setting). "
+        help="with --step: this run's monthly limit (default: the llm_monthly_budget_usd setting). "
         "Only the owner raises it. The owner's approval is given in conversation, so no check can "
         "enforce this rule; the gateway's own monthly limit is the hard stop.",
     )
@@ -338,11 +355,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.step is not None:
         return _step_main(args, parser)
     if args.dry_run:
-        parser.error("--dry-run needs --step 2")
+        parser.error("--dry-run needs --step")
     if args.report and args.case:
         parser.error("--report writes a whole-set baseline; it can't be used with --case")
     if args.case and len(args.case) > 1:
-        parser.error("--case can be repeated only with --step 2")
+        parser.error("--case can be repeated only with --step")
     started = time.perf_counter()
     cases = parse_cases(CASES_MD)
     if args.case:
