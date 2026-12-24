@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 24 Dec 2026: **wave 1 of build step 3 is merged** (seven builds, the last in #462). Wave 2 waits until the owner has tried it (see "Build step 3"). The four `orjson` alerts are dismissed (#426). P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access request (see "Blockers").
+Last updated: 24 Dec 2026: **wave 1 of build step 3 is merged** (seven builds, the last in #462). Wave 2 waits until the owner has tried it (see "Build step 3"). `orjson`, which had four dismissed alerts, has left the backend's lock file (#426). P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access request (see "Blockers").
 
 ## Stage
 
@@ -10,7 +10,9 @@ Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
-FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stays on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
+Dependency updates on 24 Dec 2026 (Dependabot #459, #460 and #461 in one pull request): `fastapi` 0.168.1 (0.166 to 0.168 add dependency features; no breaking change affects the backend, and the range is `>=0.168.1,<0.169`), `holidays` 0.111, `langsmith` 0.17.0, `agent-framework-core` 1.28.0, `mypy` 2.5.0 and eleven more. `meteorjson`, Trail of Bits' fork with the security flaws fixed, replaces `orjson` (#426). Holiday names now use the country's own English before American English, and Morocco keeps its government days (register, 24 Dec 2026).
+
+FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stayed on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
 
 Dependency updates on 3 Dec 2026 (Dependabot): `types-pyyaml` 6.0.12.20261122 (#196); the backend's patch group, `langchain-anthropic` 1.7.13, `langchain-core` 1.8.5, `langsmith` 0.16.2 and `boto3` 1.44.12 (#195); the app host's `@types/node` 26.6.11 (#192); the zizmor pre-commit hook 1.33.1 (#193); and five action pins (#194), including `zizmor-action` 0.9.2. Under the `0.x` rule that counts as a major update, so it had a Codex review and a `third-party.md` row; the workflow still pins the zizmor scanner at 1.31.1. The version rows in `third-party.md` were brought up to date afterwards.
 
@@ -26,8 +28,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#461** (Dependabot, the `fastapi` range to `<0.169`; it replaced #401): a `0.x` minor bump counts as major, so it needs a review, not a merge on green checks.
-- **#457 to #460** (Dependabot: the app host's group, the action pins, the backend's minor and patch group with 14 updates, and `types-pyyaml`): not sorted yet. Check each for a `0.x` minor bump, which counts as major.
+- The backend's dependency updates (`chore/backend-dependency-updates`) replace Dependabot's #459, #460 and #461, which close when it merges. #457 (the app host's `tsx` and `@types/node`) and #458 (the action pins) merged on 24 Dec 2026.
 - **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
 
 ## Build step 3 (started 22 Dec 2026)
@@ -85,7 +86,7 @@ Run unattended in the agent sandbox under "Ticket batches" ([0015](../decisions/
 
 Built with subagent-driven development: five tasks, each with a task review and fix rounds, then a whole-branch review and one fix wave, then Codex.
 
-- The backend uses the template's `llm: maf` answer: the model gateway (`app/llm/`, budget and redaction), MAF core 1.27.0 and `mcp` 2.3.0, with Claude prices from Anthropic's pricing page (read 29 Nov 2026). No model call is made yet.
+- The backend uses the template's `llm: maf` answer: the model gateway (`app/llm/`, budget and redaction), MAF core 1.28.0 and `mcp` 2.3.0, with Claude prices from Anthropic's pricing page (read 29 Nov 2026). No model call is made yet.
 - The contract holds the chat routes and AG-UI events (written by Layover; widgets as `ACTIVITY_SNAPSHOT`, `SUBAGENT_*` for which agent works), the intent result, the departure (UK airport or city group), the `choices` widget (`WIDGET-21`), children in the brief, the brief's state (#79) and the traveller's answer keys (#82), plus `BRIEF-04`.
 - Working trips, their messages and the brief are stored in PostgreSQL (migration `7dbf93c86567`). The chat routes run the real agent workflow under real trips (on a scripted model outside production, [register](../decisions/README.md#register), 7 Dec 2026), closed in production until step 7, JSON only, one run per trip; trip IDs stay out of logs, error bodies and spans; database errors hide their values.
 - LangSmith is refused in code (tests, `make eval`, and the app's settings) until decision 0016's check.
@@ -175,10 +176,8 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start of the next session:**
 1. **The owner tries wave 1,** then says whether wave 2 starts (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-2. **Sort Dependabot's five new pull requests** (#457 to #461, see "Open pull requests").
-3. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
-4. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454, #455, #469 and #470. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
-5. **Update `orjson` when a fixed version is released (#426):** its four Dependabot alerts were dismissed on 22 Dec 2026 because no fix existed, so GitHub will not remind anyone.
+2. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
+3. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454, #455, #469, #470, #473 and #474. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 
@@ -280,7 +279,7 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 - Confirm the fixed TfL Journey Planner link in the transport widget, and check TfL's terms for the "Geomni UK Map data" credit ([#86](https://github.com/olaheavy-dev/layover/issues/86)).
 - Follow-ups opened from PR D's reviews: [#89](https://github.com/olaheavy-dev/layover/issues/89) (widget consistency), [#90](https://github.com/olaheavy-dev/layover/issues/90) (a shared trip reveals the party size: your privacy decision), [#91](https://github.com/olaheavy-dev/layover/issues/91) (template drift) and [#92](https://github.com/olaheavy-dev/layover/issues/92) (layout drift from the boards).
 - Review the new fixed wording from PR E: the error page title "Something went wrong · Layover" ([#98](https://github.com/olaheavy-dev/layover/pull/98)).
-- Copy review of the holiday names' American spelling ("Labor Day") for countries without `en_GB` (owner chose "British where available", 9 Dec 2026; [#80](https://github.com/olaheavy-dev/layover/issues/80)); and of #80's new empty line, "No national public holidays in {Month} {year}. Regional holidays may still apply." (the plan wrote it without the year, to match the existing "No public holidays in May 2027."). It shows for every country whose holidays library lists regions, which is most of them (Portugal, Spain, France, Italy, Germany and the UK among them), not only the UK.
+- Copy review of the holiday names' American spelling ("Labor Day") for countries with neither `en_GB` nor an English of their own, such as Portugal, and of the local names in others, such as Hong Kong's "The first day of January" (owner chose "Country's own English", 24 Dec 2026; [#80](https://github.com/olaheavy-dev/layover/issues/80)); and of #80's new empty line, "No national public holidays in {Month} {year}. Regional holidays may still apply." (the plan wrote it without the year, to match the existing "No public holidays in May 2027."). It shows for every country whose holidays library lists regions, which is most of them (Portugal, Spain, France, Italy, Germany and the UK among them), not only the UK.
 - Watch Portugal's Proposta de Lei 77/XVII/1 (labour reform) in case it changes article 234 of the Labour Code, the list the holidays test relies on.
 - Travelpayouts: join the Aviasales programme and find the API token (Profile → API token). Keep the token out of chat and out of git.
 - Duffel: create a test-mode account and token (`duffel_test_...`).
@@ -288,7 +287,7 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 - Before build step 4: read the Travelpayouts partner agreement (or ask the agent to read it in a browser) to confirm fares may link to Aviasales without a partner marker.
 - Travelpayouts project: create it once Layover has a site (Travelpayouts asks for a link to a traffic source). It is needed before commission is switched on, not before.
 - Travelpayouts payouts: set up the payout method yourself when earnings start (agents never enter payment details).
-- Seven OpenSSF Scorecard alerts are open on `main`: branch protection, code review, maintained, fuzzing, CII best practices, pinned dependencies (in the template's `frontend/Dockerfile`), and vulnerabilities (the four `orjson` advisories, #426). They are repository-health grades and don't block merges (owner: "Exempt Scorecard grades (Recommended)"); improve them when possible.
+- Seven OpenSSF Scorecard alerts are open on `main`: branch protection, code review, maintained, fuzzing, CII best practices, pinned dependencies (in the template's `frontend/Dockerfile`), and vulnerabilities (the four `orjson` advisories; `orjson` left the lock file on 24 Dec 2026, so check that Scorecard's next run clears it). They are repository-health grades and don't block merges (owner: "Exempt Scorecard grades (Recommended)"); improve them when possible.
 - **Sandbox limits found in the ticket batch** (log them as `process` issues in agent-workflows, which the sandbox can reach since 30 Nov 2026):
   - **What works on GitHub (tested 1 Dec 2026):** the session's own notes say GitHub GraphQL is refused and that `gh` porcelain commands (`gh pr`, `gh issue`) fail. Both are wrong in the agent sandbox. `gh api graphql` read and moved cards on the Layover build board and resolved review threads; `gh pr view`, `gh pr create`, `gh pr comment`, `gh pr merge` and `gh issue create` all worked (agent-workflows [#77](https://github.com/olaheavy-dev/agent-workflows/issues/77)). Test with one small read before calling something blocked.
   - **Security alerts:** since 1 Dec 2026, the sandbox can read the Dependabot, code-scanning and secret-scanning alert lists. On 30 Nov 2026 they answered HTTP 403, and the alert check rested on the PR's own CodeQL and Dependency review checks plus gitleaks. Check the lists themselves before each merge.
