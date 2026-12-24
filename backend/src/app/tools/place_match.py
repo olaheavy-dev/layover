@@ -305,13 +305,17 @@ def listed_name(words: str) -> str | None:
 
 
 def ends_a_place(first: str, second: str) -> bool:
-    """Whether `second` is a country or region, and a place called `first` is in its country:
-    "Rome, Italy" is then one place."""
+    """Whether `second` says where a place called `first` is, so that "Rome, Italy" is one
+    place: a country, or a region that no town of the same country shares a name with. A town
+    elsewhere with the same name doesn't count ("Cancun, Mexico")."""
     index = _index(places())
-    where = [p for p in index.get(fold(second), ()) if fold(p.name) == fold(second)]
-    if not where or any(p.kind == "place" for p in where):
-        return False
-    countries = {p.country for p in where}
+    named = [p for p in index.get(fold(second), ()) if fold(p.name) == fold(second)]
+    towns = {p.country for p in named if p.kind == "place"}
+    countries = {
+        p.country
+        for p in named
+        if p.kind == "country" or (p.kind == "region" and p.country not in towns)
+    }
     return any(
         fold(p.name) == fold(first) and p.country in countries and p.name != second
         for p in index.get(fold(first), ())

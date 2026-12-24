@@ -12,6 +12,9 @@ import pytest
 from app.agents.clarify import clarifying_question
 
 OPEN = "What would you like Layover to help with?"
+_NEW_WORDS = """
+lakeside riverside oceanside hillside vineyard marina woodland bay mission normal panorama uptown
+"""
 
 
 def both(first: str, second: str) -> str:
@@ -52,6 +55,22 @@ def both(first: str, second: str) -> str:
         ("the Netherlands or Belgium?", both("the Netherlands", "Belgium")),
         ("United Kingdom or Maldives", both("the United Kingdom", "the Maldives")),
         ("France or United States", both("France", "the United States")),
+        # A separator inside a listed name is part of the name.
+        ("Trinidad and Tobago or Barbados", both("Trinidad and Tobago", "Barbados")),
+        ("Barbados or Trinidad and Tobago", both("Barbados", "Trinidad and Tobago")),
+        ("Trinidad & Tobago or Barbados", both("Trinidad and Tobago", "Barbados")),
+        ("Antigua and Barbuda or Barbados", both("Antigua and Barbuda", "Barbados")),
+        ("Bosnia and Herzegovina or Croatia", both("Bosnia and Herzegovina", "Croatia")),
+        # Both are towns, so these are two places, not a place and where it is.
+        ("Seville, Madrid", both("Seville", "Madrid")),
+        ("Florence, Venice", both("Florence", "Venice")),
+        # Accepted: the list has Oregon as a town only.
+        ("Portland, Oregon", both("Portland", "Oregon")),
+        # The list's names are "The Bahamas" and "The Gambia".
+        ("Bahamas or Barbados", both("The Bahamas", "Barbados")),
+        ("Gambia or Senegal", both("The Gambia", "Senegal")),
+        ("Rome & Florence", both("Rome", "Florence")),
+        ("Rome versus Florence", both("Rome", "Florence")),
     ],
 )
 def test_a_list_of_places_is_named(message: str, question: str) -> None:
@@ -82,6 +101,13 @@ def test_a_list_of_places_is_named(message: str, question: str) -> None:
         # One place with its country or region.
         "Rome, Italy",
         "Paris, Texas",
+        # A town in the Philippines is called Mexico, and one in the United States Jamaica.
+        "Cancun, Mexico",
+        "Kingston, Jamaica",
+        "Orlando, Florida",
+        "Trinidad & Tobago",
+        # Ordinary words that are also towns.
+        *(f"{word} or Rome" for word in _NEW_WORDS.split()),
         # An alias is not a place's own name.
         "Lisboa or Porto",
         # A place named inside a sentence is not read.

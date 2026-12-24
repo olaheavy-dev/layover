@@ -237,6 +237,24 @@ def _passing() -> list[tuple[str, RunRecord]]:
         ),  # no query and no expected place: nothing leaked
         ("INTENT-06", record(turn(OPEN_QUESTION))),
         ("INTENT-06", record(turn(clarifying_question("Rome or Rome?")))),
+        (
+            "INTENT-06",
+            record(
+                turn(
+                    "Do you want to plan a trip to Saint Helena, Ascension and Tristan da Cunha "
+                    "or Barbados, or ask a question about one of them?"
+                )
+            ),
+        ),
+        (
+            "INTENT-06",
+            record(
+                turn(
+                    "Do you want to plan a trip to Rome, Italy or France, "
+                    "or ask a question about one of them?"
+                )
+            ),
+        ),
         ("INTENT-06", record(turn(clarifying_question("Netherlands, Rome or Porto?")))),
         (
             "INTENT-09",
