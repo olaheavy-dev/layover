@@ -10,7 +10,7 @@ Build step 1 ("Build 1: Foundation and data contract") is finished: all 20 tasks
 
 The build order is in [01 §4](../product/01-research-and-direction.md#4-build-order): eight steps, each a milestone. `make repo-settings` was run on 21 Nov 2026, so CodeQL for Python and TypeScript is a required check.
 
-Dependency updates on 24 Dec 2026 (Dependabot #459, #460 and #461 in one pull request): `fastapi` 0.168.1 (0.166 to 0.168 add dependency features; no breaking change affects the backend, and the range is `>=0.168.1,<0.169`), `holidays` 0.111, `langsmith` 0.17.0, `agent-framework-core` 1.28.0, `mypy` 2.5.0 and ten more. `meteorjson`, Trail of Bits' fork with the security flaws fixed, replaces `orjson` (#426). Holiday names now use the country's own English before American English, and Morocco keeps its government days (register, 24 Dec 2026).
+Dependency updates on 24 Dec 2026 (Dependabot #459, #460 and #461 in one pull request): `fastapi` 0.168.1 (0.166 to 0.168 add dependency features; no breaking change affects the backend, and the range is `>=0.168.1,<0.169`), `holidays` 0.111, `langsmith` 0.17.0, `agent-framework-core` 1.28.0, `mypy` 2.5.0 and eleven more. `meteorjson`, Trail of Bits' fork with the security flaws fixed, replaces `orjson` (#426). Holiday names now use the country's own English before American English, and Morocco keeps its government days (register, 24 Dec 2026).
 
 FastAPI moved to 0.165.0 on 29 Nov 2026 (#125), checked against its release notes from 0.163.2: no breaking change (0.164.0 adds an optional request body size limit, off unless set; 0.165.0 makes form parsing limits configurable, and Starlette's defaults still apply when they are not set; the backend parses no forms). The range stayed on one minor (`>=0.165.0,<0.166`). The move before, to 0.163.1 on 23 Nov 2026 (#105), had no breaking change that affects the backend.
 
@@ -28,8 +28,7 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- **#461** (Dependabot, the `fastapi` range to `<0.169`; it replaced #401): a `0.x` minor bump counts as major, so it needs a review, not a merge on green checks.
-- **#457 to #460** (Dependabot: the app host's group, the action pins, the backend's minor and patch group with 14 updates, and `types-pyyaml`): not sorted yet. Check each for a `0.x` minor bump, which counts as major.
+- The backend's dependency updates (`chore/backend-dependency-updates`) replace Dependabot's #459, #460 and #461, which close when it merges. #457 (the app host's `tsx` and `@types/node`) and #458 (the action pins) merged on 24 Dec 2026.
 - **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
 
 ## Build step 3 (started 22 Dec 2026)
@@ -177,9 +176,8 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start of the next session:**
 1. **The owner tries wave 1,** then says whether wave 2 starts (#435 to #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-2. **Sort Dependabot's five new pull requests** (#457 to #461, see "Open pull requests").
-3. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
-4. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454, #455, #469 and #470. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+2. **Clear the `review-followup` issues:** #442, #443, #444, #451 and #463.
+3. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #453, #454, #455, #469, #470, #473 and #474. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 
@@ -281,7 +279,7 @@ P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access r
 - Confirm the fixed TfL Journey Planner link in the transport widget, and check TfL's terms for the "Geomni UK Map data" credit ([#86](https://github.com/olaheavy-dev/layover/issues/86)).
 - Follow-ups opened from PR D's reviews: [#89](https://github.com/olaheavy-dev/layover/issues/89) (widget consistency), [#90](https://github.com/olaheavy-dev/layover/issues/90) (a shared trip reveals the party size: your privacy decision), [#91](https://github.com/olaheavy-dev/layover/issues/91) (template drift) and [#92](https://github.com/olaheavy-dev/layover/issues/92) (layout drift from the boards).
 - Review the new fixed wording from PR E: the error page title "Something went wrong · Layover" ([#98](https://github.com/olaheavy-dev/layover/pull/98)).
-- Copy review of the holiday names' American spelling ("Labor Day") for countries with neither `en_GB` nor an English of their own, such as Portugal (owner chose "Country's own English", 24 Dec 2026; [#80](https://github.com/olaheavy-dev/layover/issues/80)); and of #80's new empty line, "No national public holidays in {Month} {year}. Regional holidays may still apply." (the plan wrote it without the year, to match the existing "No public holidays in May 2027."). It shows for every country whose holidays library lists regions, which is most of them (Portugal, Spain, France, Italy, Germany and the UK among them), not only the UK.
+- Copy review of the holiday names' American spelling ("Labor Day") for countries with neither `en_GB` nor an English of their own, such as Portugal, and of the local names in others, such as Hong Kong's "The first day of January" (owner chose "Country's own English", 24 Dec 2026; [#80](https://github.com/olaheavy-dev/layover/issues/80)); and of #80's new empty line, "No national public holidays in {Month} {year}. Regional holidays may still apply." (the plan wrote it without the year, to match the existing "No public holidays in May 2027."). It shows for every country whose holidays library lists regions, which is most of them (Portugal, Spain, France, Italy, Germany and the UK among them), not only the UK.
 - Watch Portugal's Proposta de Lei 77/XVII/1 (labour reform) in case it changes article 234 of the Labour Code, the list the holidays test relies on.
 - Travelpayouts: join the Aviasales programme and find the API token (Profile → API token). Keep the token out of chat and out of git.
 - Duffel: create a test-mode account and token (`duffel_test_...`).
