@@ -284,7 +284,7 @@ def travel_time_in(month: int, text: str, today: date) -> TravelTime | None:
     not past; None when all are. A month that `text` does not clearly offer is read on its own,
     as the next one. Text of any length is read, as `months_named` does."""
     tokens = _tidy(_TOKEN.findall(text.lower()))
-    mentions = _months_written(tokens)
+    mentions = _months_written(tokens, every=True)
     named = [at for at, mention in enumerate(mentions) if mention.month == month]
     if not named:
         name = next(name for name, number in MONTHS.items() if number == month)
@@ -394,17 +394,19 @@ def _mention(tokens: list[str], at: int, ranges: frozenset[str]) -> _Mention:
 
 def _joined(tokens: list[str], one: _Mention, two: _Mention) -> bool:
     between = tokens[one.end : two.start]
-    if len(between) == 2 and _YEAR.fullmatch(between[0]):  # "April 2028 or May"
-        between = between[1:]
     return len(between) == 1 and between[0] in _JOINS_MONTHS
 
 
-def _months_written(tokens: list[str]) -> list[_Mention]:
+def _months_written(tokens: list[str], *, every: bool = False) -> list[_Mention]:
     """The month names that are written as months and not ruled out, in order. Each pass looks at
-    one mention and its neighbour, so the work grows with the length of the text and no faster."""
+    one mention and its neighbour, so the work grows with the length of the text and no faster.
+    `every`: the text is known to name the month, so "may" and "march" count unless they are
+    verbs ("April 2028 vs May")."""
     ranges = _RANGE | {"and"} if "between" in tokens else _RANGE
     found = [_mention(tokens, at, ranges) for at, token in enumerate(tokens) if token in MONTHS]
-    counted = [_written_as_a_month(tokens, m) for m in found]
+    counted = [
+        _written_as_a_month(tokens, m) or (every and not _is_a_verb(tokens, m)) for m in found
+    ]
     # "March or May": joined to a month that counts, it counts too, in both directions.
     pairs = list(range(1, len(found)))
     for index, other in [(i, i - 1) for i in pairs] + [(i - 1, i) for i in reversed(pairs)]:

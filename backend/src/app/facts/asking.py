@@ -201,10 +201,11 @@ async def place_fact(
         binding.needs_town = True
         return {"status": "needs_town"}
     when = _when(binding, month) if kind in DATED_KINDS else binding.when
-    todays = kind == "time_difference" and when is None and not months_named(binding.question)
+    asked_past = month is not None and month in months_named(binding.question)
+    todays = kind == "time_difference" and when is None and not asked_past
     if todays:
-        # With no month, today's date, and the sentence says so (register, 24 Dec 2026). A past
-        # month is a month: today's difference would not answer it.
+        # With no month, today's date, and the sentence says so (register, 24 Dec 2026). A month
+        # asked for that is past is still a month: today's difference would not answer it.
         today = binding.today
         when = TravelTime(today.year, today.month, today, None, dates_set=True)
     if kind in DATED_KINDS and when is None:

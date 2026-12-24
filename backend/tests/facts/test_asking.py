@@ -303,8 +303,10 @@ async def test_two_months_keep_a_card_each(fakes: Fakes, client: httpx.AsyncClie
             10,
             TravelTime(2028, 10, date(2028, 10, 3), None, dates_set=True),
         ),
-        # "May" and "March" are months here because they are joined to one, year or no year.
+        # "May" and "March" are months here, however they are joined to the one with the year.
         ("Public holidays in April 2028 or May?", 5, month(2028, 5)),
+        ("Public holidays in April 2028, or May?", 5, month(2028, 5)),
+        ("Public holidays in April 2028 vs May?", 5, month(2028, 5)),
         ("Public holidays in February 2028 or March?", 3, month(2028, 3)),
         # A past trip's year is not the year of the month asked about.
         ("I went in May 2026, what about holidays in October?", 10, month(2027, 10)),
@@ -340,6 +342,22 @@ async def test_a_month_in_a_past_year_is_not_moved_to_another_year(
 
     assert answer == {"status": "needs_month"}
     assert fakes.asked == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "I may fly to Lisbon, what's the time difference?",
+        "We went in May 2019. What's the time difference in Lisbon?",
+    ],
+)
+async def test_words_that_give_no_travel_month_get_todays_time_difference(
+    fakes: Fakes, client: httpx.AsyncClient, question: str
+) -> None:
+    bound = binding(when=None, question=question)
+    await ask(server(fakes, client), bound, {"kind": "time_difference"})
+
+    assert fakes.asked == [("time_difference", TravelTime(2026, 12, TODAY, None, dates_set=True))]
 
 
 async def test_the_time_difference_in_a_past_month_is_not_answered_with_todays(
