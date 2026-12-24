@@ -69,10 +69,10 @@ export function TimeDifference({ widget }: { widget: TimeDifferenceWidget }) {
             <TextBar>1 hour ahead</TextBar>
           </p>
           <p className="text-sm">
-            <TextBar>Lisbon is ahead of the UK on 15 May, the middle of the month</TextBar>
+            <TextBar>{`${widget.place} is ahead of the UK on 15 May, the middle of the month`}</TextBar>
           </p>
           <p className="text-sm">
-            <TextBar>UK UTC+1 Lisbon UTC+2</TextBar>
+            <TextBar>{`UK UTC+1 ${widget.place} UTC+2`}</TextBar>
           </p>
         </LoadingBody>
       }

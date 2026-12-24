@@ -135,12 +135,12 @@ describe("Money", () => {
 
   it("the row's loading placeholder holds the official line's words", async () => {
     // The placeholder stands for the filled row, so it is as long (#393). Its bars draw each digit
-    // as "o".
+    // as a figure space.
     const { container } = renderRow(
       <Money variant="row" widget={await sampleOf("money", "loading")} />,
     );
     expect(container.textContent).toContain(
-      "Worked out from European Central Bank rates for oo Nov oooo",
+      "Worked out from European Central Bank rates for \u2007\u2007 Nov \u2007\u2007\u2007\u2007",
     );
   });
 

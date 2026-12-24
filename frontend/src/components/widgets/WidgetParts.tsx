@@ -146,7 +146,9 @@ export const SKELETON_FILL = `bg-bg-tertiary bg-[linear-gradient(90deg,var(--col
 
 // A placeholder for a run of text: a bar of invisible text, so it wraps and measures about as the
 // real text would at any width. The text only gives the bar its length and its spaces: every
-// digit, pound sign and degree sign becomes an "o", so no figure is in the page. Hidden from
+// digit and pound sign becomes a figure space (U+2007, as wide as a digit in the page's fonts) and
+// a degree sign becomes "º", so no figure is in the page. A letter in their place is wider or
+// narrower than the figure, and the line can then wrap where the real one does not. Hidden from
 // screen readers.
 export function TextBar({ children }: { children: string }) {
   return (
@@ -154,7 +156,7 @@ export function TextBar({ children }: { children: string }) {
       className={`${SKELETON_FILL} rounded-sm box-decoration-clone text-transparent select-none`}
       aria-hidden="true"
     >
-      {children.replace(/[\d£°]/g, "o")}
+      {children.replace(/[\d£]/g, "\u2007").replace(/°/g, "º")}
     </span>
   );
 }
