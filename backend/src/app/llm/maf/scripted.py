@@ -3,7 +3,9 @@
 It sits where the provider's client would, inside the gateway's middleware chain (redaction, then
 the budget), so a scripted call goes through exactly what a real call goes through. It answers the
 agents' structured outputs from `scripted_replies.json`, keyed by the agent asking ("classifier",
-"brief") and by the traveller's exact message. A message with no entry raises `NotScripted`, so a
+"brief", "research") and by the traveller's exact message. An entry may list `tool_calls`: the
+first call for the message then asks for those tools, and the next one answers, so the tools run
+as they would with a model. A message with no entry raises `NotScripted`, so a
 missing entry fails loudly. A message with personal data never matches a script key: redaction
 changes it first, and the script holds none. Scripted calls report zero usage, so the gateway
 records them at $0 under the model name `scripted`.
@@ -64,10 +66,12 @@ SCRIPTED_PRICE = Price(
 )
 
 # Where the traveller's message starts in what each agent sends (app/agents/classifier.py's
-# `conversation` and app/agents/brief.py's `extract`): the script is keyed by the text after it.
+# `conversation`, app/agents/brief.py's `extract` and
+# app/agents/research.py's `question_message`): the script is keyed by the text after it.
 MARKERS: Mapping[str, str] = {
     "classifier": "Latest message from the traveller: ",
     "brief": "Traveller's latest message: ",
+    "research": "Latest message from the traveller: ",
 }
 
 
@@ -200,8 +204,25 @@ class ScriptedChatClient(
         if entry is None:
             log.warning("chat_message_not_scripted", role=role)
             raise NotScripted(f"no scripted answer for the {role or 'unknown'} agent")
+        answered = any(c.type == "function_result" for m in messages for c in m.contents)
+        calls = entry.get("tool_calls", [])
+        if calls and not answered and options.get("tools"):
+            contents = [
+                Content.from_function_call(
+                    f"call_scripted_{number}",
+                    call["name"],
+                    arguments=json.dumps(call["arguments"]),
+                )
+                for number, call in enumerate(calls)
+            ]
+            return ChatResponse(
+                messages=[Message("assistant", contents)],
+                model=SCRIPTED_MODEL,
+                usage_details=UsageDetails(input_token_count=0, output_token_count=0),
+            )
+        answer = {key: value for key, value in entry.items() if key != "tool_calls"}
         response: ChatResponse[Any] = ChatResponse(
-            messages=[Message("assistant", [json.dumps(entry)])],
+            messages=[Message("assistant", [json.dumps(answer)])],
             model=SCRIPTED_MODEL,
             response_format=options.get("response_format"),
             usage_details=UsageDetails(input_token_count=0, output_token_count=0),

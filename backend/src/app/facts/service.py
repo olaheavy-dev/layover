@@ -106,7 +106,7 @@ def _as_read_back(value: object, fetched_at: datetime) -> object:
     return value
 
 
-def _read_back(card: Widget, fetched_at: datetime) -> Widget:
+def read_back(card: Widget, fetched_at: datetime) -> Widget:
     """A saved card sent again: what was Live when saved is Cached now (decision 0025). The whole
     card is walked, as the website's `readBack.ts` does, so a new nested label is not missed."""
     return cast("Widget", _as_read_back(card, fetched_at))
@@ -149,7 +149,7 @@ async def _gather_one(
                 # Nothing is saved, so it stays due.
                 if good.widget is None:
                     return kind, None
-                return kind, _read_back(good.widget, good.fetched_at)
+                return kind, read_back(good.widget, good.fetched_at)
     if keep is not None:
         job.keeping = True
         try:

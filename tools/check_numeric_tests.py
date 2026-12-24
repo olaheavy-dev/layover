@@ -25,6 +25,8 @@ import sys
 from pathlib import Path
 
 NUMERIC_TEST_FILES = [
+    "backend/tests/facts/test_asking_amount.py",
+    "backend/tests/agents/test_sentences.py",
     "backend/tests/test_money.py",
     "backend/tests/brief/test_budget.py",
     "backend/tests/brief/test_travel_time.py",

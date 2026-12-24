@@ -82,7 +82,9 @@ def _content(ctx: FactContext, kind: FactKind) -> dict[str, Any]:
 
 
 def _scripted(source: FactSource) -> FactSource:
-    async def fetch(ctx: FactContext) -> Widget:
+    async def fetch(ctx: FactContext) -> Widget | None:
+        if source.kind == "sea_conditions" and ctx.place.name in _load()["inland"]:
+            return None  # no sea here, as the real source says
         named = _load()["source"]
         label = SourceLabel(
             status="cached", source=named["name"], data_date=date.fromisoformat(named["date"])

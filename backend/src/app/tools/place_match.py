@@ -282,6 +282,12 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
     return matches
 
 
+def listed_place(place_id: str) -> TripPlace | None:
+    """The listed place with this ID."""
+    found = next((place for place in places() if place.id == place_id), None)
+    return None if found is None else about_place(found)
+
+
 def countries_of(ask: PlaceAsk) -> frozenset[str]:
     """The countries of the places one name could mean; none for a name the list doesn't have."""
     return frozenset(place.country for place in _candidates(ask))

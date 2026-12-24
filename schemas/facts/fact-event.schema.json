@@ -2517,6 +2517,17 @@
     "NotKnown": {
       "additionalProperties": false,
       "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "instead": {
           "anyOf": [
             {

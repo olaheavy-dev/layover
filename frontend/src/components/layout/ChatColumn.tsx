@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ChatWidget, TripUpdate } from "@/lib/chat/client";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
+import { forgetJustStarted, isJustStarted, useChatScroll } from "@/components/chat/useChatScroll";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
 import { Composer } from "@/components/welcome/Composer";
 
@@ -79,6 +80,9 @@ function ConnectedChat({
     answer,
     composerRef,
   } = useConnectedChat<HTMLTextAreaElement>(chat);
+  // A trip the welcome page has just made: its first reply has not been read yet.
+  const [unread] = useState(() => isJustStarted(chat.tripId));
+  useEffect(() => forgetJustStarted(chat.tripId), [chat.tripId]);
   // First, so the read of the saved trip starts before anything else the reply says is taken on.
   useEffect(() => {
     if (savedReplies > 0) onReplySaved?.();
@@ -97,6 +101,7 @@ function ConnectedChat({
       onSend={send}
       onStop={stop}
       busy={busy}
+      unread={unread}
       inputRef={composerRef}
       log={
         <ChatLog
@@ -148,10 +153,6 @@ function OfflineChat({ strip, place }: { strip?: React.ReactNode; place?: string
   );
 }
 
-// How close to the bottom (in pixels) the traveller must be for a new message to scroll the chat:
-// someone who scrolled up to reread is left where they are.
-const STICK_TO_BOTTOM_PX = 80;
-
 function ChatFrame({
   strip,
   place,
@@ -162,6 +163,7 @@ function ChatFrame({
   log,
   now,
   inputRef,
+  unread,
 }: {
   strip?: React.ReactNode;
   place?: string;
@@ -175,14 +177,10 @@ function ChatFrame({
   // text is the opposite: inside the log, with no role, so the log reads it once (#317).
   now?: React.ReactNode;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+  // The newest reply of a conversation just started is still to be read (useChatScroll).
+  unread?: boolean;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
-
-  useEffect(() => {
-    const element = scroller.current;
-    if (element && atBottom.current) element.scrollTop = element.scrollHeight;
-  });
+  const { scroller, onScroll } = useChatScroll(busy, unread);
 
   return (
     <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col">
@@ -192,12 +190,9 @@ function ChatFrame({
         role="region"
         aria-label="Chat messages"
         tabIndex={0}
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          atBottom.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX;
-        }}
-        className="trip:px-5 flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 sm:px-6"
+        onScroll={onScroll}
+        // The foot's padding keeps a focused control clear of a failure notice (WCAG 2.4.11).
+        className="trip:px-5 roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 sm:px-6"
       >
         <h2 className="sr-only">Chat</h2>
         <div

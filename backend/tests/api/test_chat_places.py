@@ -8,7 +8,7 @@ Today is fixed at 22 Dec 2026, so "May" is May 2027 (the month reader's rule: th
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -24,20 +24,29 @@ from app.agents.brief import (
     SUMMARY_TEXT_WITH_PLACE,
 )
 from app.agents.classifier import Classified, TurnSummary
-from app.agents.supervisor import NOT_YET, Team
+from app.agents.research import nothing_found
+from app.agents.supervisor import NOT_YET, Reply, Team
 from app.api import trips as trips_api
 from app.brief.state import BriefState, Extracted
 from app.chat import run as chat_run
+from app.contract.common import SourceLabel
+from app.contract.facts import FactKind
 from app.contract.intent import Intent, IntentResult
+from app.contract.place import PlaceRef
+from app.contract.widgets.money import Money
+from app.contract.widgets.not_known import NotKnown
 from app.settings import Settings
 from app.tools.airports import find_departure
+from app.tools.place_match import listed_place
 from app.tools.search_query import PlaceAsk
+from app.trips.stored_widgets import read_stored_widget
 
 from .test_chat_run import body, parse, said
 
 pytestmark = pytest.mark.anyio
 
 TODAY = date(2026, 12, 22)
+LABEL = SourceLabel(status="fallback", source="A test")
 NEXT_ORIGIN = QUESTIONS["origin"]
 
 
@@ -92,6 +101,11 @@ class Chat:
     trip_id: str | None = None
     count: int = 0
     calls: list[str] = field(default_factory=list)
+    # What the research agent answers a question about a place with (tests/agents has the real
+    # one).
+    answer: Callable[[], Reply] = nothing_found
+    lookups: tuple[FactKind, ...] = ()
+    asked_about: list[str] = field(default_factory=list)  # the places the research step was given
 
     async def say(
         self,
@@ -116,7 +130,15 @@ class Chat:
             assert extracted is not None, "the brief agent was not expected to run"
             return extracted
 
-        self.app.state.team = Team(classify, extract)
+        async def research(*args: Any) -> Reply:
+            self.calls.append("research")
+            self.asked_about.append(args[1].name)
+            on_tool = args[-1]
+            for kind in self.lookups:
+                on_tool(kind, True)
+            return self.answer()
+
+        self.app.state.team = Team(classify, extract, research=research)
         self.calls.clear()
         if message_id is None:
             self.count += 1
@@ -183,6 +205,15 @@ async def test_yes_saves_the_place_and_asks_the_next_brief_question(chat: Chat) 
     assert (update.name, update.month_key) == ("Lisbon, May 2027", "2027-05")
 
 
+async def test_the_trip_update_says_which_date_has_passed(chat: Chat) -> None:
+    """Today is 22 December 2026, so November 2026 is over."""
+    await plan(chat, "Lisbon in November 2026", "Lisbon", when="November 2026")
+    reply = await chat.say("yes")
+    [update] = reply.updates
+    assert (update.month_key, update.passed_key) == (None, "2026-11")
+    assert reply.trip["passed_key"] == "2026-11"
+
+
 async def test_not_yet_saves_nothing_and_is_not_offered_again(chat: Chat) -> None:
     await chat.say("What's Lisbon like?", "destination_facts", ["Lisbon"])
     reply = await chat.say("Not yet")
@@ -242,10 +273,10 @@ async def test_picking_barcelona_for_a_trip_sets_the_place(chat: Chat) -> None:
 
 async def test_picking_barcelona_after_a_side_question_gets_the_offer(chat: Chat) -> None:
     asked = await chat.say("What's Barcelona like?", "destination_facts", ["Barcelona"])
-    assert asked.kinds == ["not_known", "choices"]
-    assert not asked.widgets[1].sets_place
+    assert asked.kinds == ["choices"]
+    assert not asked.widgets[0].sets_place
     reply = await chat.say("Barcelona, Spain")
-    assert chat.calls == []
+    assert chat.calls == ["research"]
     assert reply.kinds == ["not_known", "place_offer"]
     assert reply.offer.place.country == "Spain"
     assert reply.place is None
@@ -396,9 +427,10 @@ async def test_a_country_asks_which_town(chat: Chat) -> None:
 async def test_an_unknown_place_asks_for_a_larger_town(chat: Chat) -> None:
     reply = await chat.say("What's Positano like?", "destination_facts", ["Positano"])
     assert reply.kinds == ["not_known"]
-    assert reply.text.startswith(NOT_YET["destination_facts"][0])
-    assert "Layover doesn't have that place." in reply.text
-    assert "larger town nearby" in reply.text
+    assert reply.text == (
+        "Layover can't find that place. Try a larger town nearby, or say "
+        "“carry on without a place”."
+    )
 
 
 async def test_changing_place_asks_first_and_keep_changes_nothing(chat: Chat) -> None:
@@ -1087,6 +1119,116 @@ async def test_with_no_held_month_a_later_unreadable_yes_saves_none(chat: Chat) 
     assert await agreed_month(chat) is None
 
 
+async def test_each_lookup_is_a_step_in_the_trace(chat: Chat) -> None:
+    chat.lookups = ("money",)
+    reply = await chat.say("What currency is used in Lisbon?", "destination_facts", ["Lisbon"])
+
+    lines = [
+        event.description
+        for event in reply.events
+        if event.type == "SUBAGENT_STARTED" and event.name == "place_fact"
+    ]
+    finished = [
+        event.subagent_run_id for event in reply.events if event.type == "SUBAGENT_FINISHED"
+    ]
+    assert lines == ["Checked money in Lisbon"]
+    assert any("place_fact" in sub_id for sub_id in finished)
+
+
+async def test_a_yes_after_a_question_answered_with_a_card_keeps_its_month(chat: Chat) -> None:
+    """A fact's card marks the message as a question, as `not_known` does: its month is saved
+    only after the yes."""
+    card = Money(
+        kind="money",
+        state="not_known",
+        missing="a rate",
+        sources=[SourceLabel(status="unavailable", source="A test")],
+    )
+    chat.answer = lambda: Reply("", [card])
+    asked = await chat.say("What's Lisbon like in May?", "destination_facts", ["Lisbon"])
+    assert asked.kinds == ["money", "place_offer"]
+    assert asked.trip["brief"] is None
+
+    reply = await chat.say("yes")
+
+    assert reply.text.startswith("Your trip is now about Lisbon. Layover is using May 2027.")
+
+
+async def test_a_follow_up_is_about_the_place_last_answered(chat: Chat) -> None:
+    """A question that names no place is about the place Layover has just answered about, not the
+    trip's: the classifier's prompt is unchanged, so code carries the place over."""
+    await about_lisbon(chat)
+    porto = listed_place("Q36433")
+    assert porto is not None
+
+    def about_porto() -> Reply:
+        about = PlaceRef(id=porto.id, country=porto.country)
+        card = Money(kind="money", state="error", sources=[LABEL], about=about)
+        return Reply(text="About Porto.", widgets=[card])
+
+    chat.answer = about_porto
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    await chat.say("And in August?", "destination_facts")
+
+    assert chat.asked_about == ["Porto", "Porto"]
+
+
+async def test_a_follow_up_after_another_answer_is_about_the_trips_place(chat: Chat) -> None:
+    await about_lisbon(chat)
+    await chat.say("And in August?", "destination_facts")
+
+    assert chat.asked_about == ["Lisbon"]
+
+
+async def test_a_failed_card_keeps_the_place_for_the_next_question(chat: Chat) -> None:
+    await about_lisbon(chat)
+    porto = listed_place("Q36433")
+    assert porto is not None
+
+    def failed() -> Reply:
+        about = PlaceRef(id=porto.id, country=porto.country)
+        card = Money(kind="money", state="not_known", sources=[], missing="x", about=about)
+        return Reply(text="About Porto.", widgets=[card])
+
+    chat.answer = failed
+    await chat.say("What's Porto like?", "destination_facts", ["Porto"])
+    await chat.say("And in August?", "destination_facts")
+
+    assert chat.asked_about == ["Porto", "Porto"]
+
+
+@pytest.mark.parametrize(
+    ("question", "places", "town", "name"),
+    [
+        ("What's Victoria like in May?", ["Victoria"], "Victoria, Canada", "Victoria"),
+        ("What are Portugal and Spain like in May?", ["Portugal", "Spain"], "Lisbon", "Lisbon"),
+    ],
+)
+async def test_the_month_of_a_question_answered_in_words_is_not_dropped(
+    chat: Chat, question: str, places: list[str], town: str, name: str
+) -> None:
+    """The reply to a question holds a card, so the town and the yes that follow still lead
+    back to its month (register, 23 Dec 2026). Working: May after 22 December 2026 is 2027-05."""
+    first = await chat.say(question, "destination_facts", places)
+    assert first.kinds == ["not_known"]
+    assert first.text.count("one place at a time") <= 1
+    assert first.text.count("many places called") <= 1
+    offered = await chat.say(town)
+    assert offered.offer.question == f"Plan this trip around {name}?"
+    agreed = await chat.say("yes")
+
+    assert agreed.place == name
+    assert agreed.trip["month_key"] == "2027-05"
+
+
+async def test_a_name_with_many_places_is_said_once(chat: Chat) -> None:
+    reply = await chat.say("What's Victoria like?", "destination_facts", ["Victoria"])
+    assert reply.text == (
+        "Layover has many places called Victoria. Say the name and the country together, or "
+        "say “carry on without a place”."
+    )
+
+
 # An airport question stays open while a question about the place takes its turn (#430).
 
 
@@ -1147,6 +1289,24 @@ async def test_the_airport_question_survives_a_side_question_and_a_change(chat: 
     changed = await chat.say("Yes, change to Porto")
     assert changed.place == "Porto"
     assert airports(changed) == asked
+
+
+async def test_a_side_question_answered_with_a_card_keeps_the_airport_question(
+    chat: Chat,
+) -> None:
+    """The card marks the message as a question, as `not_known` does: the UK city it asks about
+    is not a new departure."""
+    asked = await from_london(chat)
+    card = Money(
+        kind="money",
+        state="not_known",
+        missing="a rate",
+        sources=[SourceLabel(status="unavailable", source="A test")],
+    )
+    chat.answer = lambda: Reply("", [card])
+    await chat.say("What's the weather like in Edinburgh?", "destination_facts", ["Edinburgh"])
+    await plan(chat, "A trip to Lisbon", "Lisbon")
+    assert airports(await chat.say("yes")) == asked
 
 
 async def test_a_resent_yes_replays_the_airport_question(chat: Chat) -> None:
@@ -1266,3 +1426,16 @@ async def test_a_departure_said_in_a_newer_yes_drops_the_planned_one(chat: Chat)
     reply = await chat.say("yes")
     assert reply.place == "Lisbon"
     assert airports(reply) == []
+
+
+def test_a_stored_not_known_card_without_a_place_still_reads() -> None:
+    """A card saved before `about` was added. Working: it has no place, so the trip's is meant."""
+    old = {
+        "kind": "not_known",
+        "state": "not_known",
+        "sources": [],
+        "missing": "A travel month",
+    }
+    card = read_stored_widget(old)
+    assert isinstance(card, NotKnown)
+    assert card.about is None

@@ -155,15 +155,16 @@ def _far_from_own_bank(found: _Rate, code: str) -> bool:
     return any(max(found.rate, f) > MOST_APART * min(found.rate, f) for f in figures)
 
 
-def _conversion(rate: Decimal, code: str) -> Conversion | None:
-    """What £100 is, or None when `data/currencies.json` has no decimal places for the currency."""
+def conversion_of(rate: Decimal, code: str, amount: MoneyValue) -> Conversion | None:
+    """What `amount` pounds is, or None when `data/currencies.json` has no decimal places for the
+    currency. Rounded once, to the minor unit (`app.money`)."""
     try:
-        converted = to_minor(convert_exact(SHOWN_AMOUNT, rate), code)
+        converted = to_minor(convert_exact(amount, rate), code)
     except UnknownCurrency:
         return None
     except ArithmeticError as error:
         raise SourceFailed("rate out of range") from error
-    return Conversion(amount=SHOWN_AMOUNT, converted=converted)
+    return Conversion(amount=amount, converted=converted)
 
 
 def _not_known(place: TripPlace, missing: str) -> Money:
@@ -206,7 +207,7 @@ def _at_par(area: AreaCurrencies, currency: Currency, par: dict[str, str]) -> Mo
         currency_source=area.source,
         rate=Decimal(1),
         rate_kind="official",
-        conversion=_conversion(Decimal(1), currency.code),
+        conversion=conversion_of(Decimal(1), currency.code, SHOWN_AMOUNT),
         sources=[label],
     )
 
@@ -230,7 +231,9 @@ async def money_for(place: TripPlace, *, client: httpx.AsyncClient, today: date)
         if found is None:
             kind = "average"
             found = await _average(currency.code, today, client=client)
-        conversion = None if found is None else _conversion(found.rate, currency.code)
+        conversion = (
+            None if found is None else conversion_of(found.rate, currency.code, SHOWN_AMOUNT)
+        )
     except (httpx.HTTPError, SourceFailed) as error:
         log.error("exchange_rate_failed", source=FRANKFURTER, error=type(error).__name__)
         return Money(

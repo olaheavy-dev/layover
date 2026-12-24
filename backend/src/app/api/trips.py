@@ -47,6 +47,9 @@ class WorkingTrip(BaseModel):
     place: TripPlace | None
     name: str | None
     month_key: str | None  # the travel month or dates read from the brief's "when"
+    # "2026-12" when the brief's month is over, "2026-12-12" when only its day is; worked out
+    # when read.
+    passed_key: str | None
     facts: list[Widget]  # the saved facts about `place`
 
 
@@ -83,6 +86,7 @@ async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
         place=trip.place,
         name=now.name,
         month_key=now.month_key,
+        passed_key=now.passed_key,
         facts=facts_to_show(facts, now.month_key),
     )
 

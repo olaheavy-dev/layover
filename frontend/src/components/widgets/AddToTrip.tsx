@@ -42,14 +42,24 @@ function monthOf(widget: ChatWidget): string | null {
   }
 }
 
-// Whether the panel already holds a card of the same kind, about the same place and month.
+// Whether two money cards convert different sums. A card with no sum is not told apart by one.
+function otherSum(card: ChatWidget, held: ChatWidget): boolean {
+  if (card.kind !== "money" || held.kind !== "money") return false;
+  if (!card.conversion || !held.conversion) return false;
+  return card.conversion.amount.amount_minor !== held.conversion.amount.amount_minor;
+}
+
+// Whether the panel already holds a card of the same kind, about the same place and month, and,
+// for money, the same sum.
 function inPanel(widget: ChatWidget, facts: ChatWidget[]): boolean {
   const key = (card: ChatWidget) => {
     const about = aboutOf(card);
     const where = card.kind === "advice_card" ? about?.country : about?.id;
     return JSON.stringify([card.kind, where, monthOf(card)]);
   };
-  return facts.some((fact) => fact.state === "filled" && key(fact) === key(widget));
+  return facts.some(
+    (fact) => fact.state === "filled" && key(fact) === key(widget) && !otherSum(widget, fact),
+  );
 }
 
 // "Add to trip" inside a side answer's card, above its source footer, with a line saying where it

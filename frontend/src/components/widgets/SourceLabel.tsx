@@ -113,14 +113,17 @@ export function SourceLabel({
   }
   // The source name links to the provider's page when the label has an http(s) address.
   const href = httpUrl(label.source_url);
+  // The status word and the source name start level: each part is a box from the top with the same
+  // padding over its first line, so it holds when either one wraps. A 24 px box has 4 px over its
+  // 16 px line; a 44 px one has 14 px. A tight row's link is pulled up 10 px, so there the two
+  // differ by that much and the words still meet.
+  const touchLink = touch && href !== null;
   return (
-    // The dot sits on the status's first line (items-start inside). In a touch row the source link is
-    // a 44 px box with its words in the middle, so the status is centred on it too: from the top, it
-    // would sit 14 px above the source name.
-    <span
-      className={`inline-flex flex-nowrap gap-x-1.5 text-xs ${touch ? "items-center" : "items-start"}`}
-    >
-      <span className={`inline-flex min-h-6 items-start gap-1 py-1 ${colour}`}>
+    // The dot sits on the status's first line (items-start inside).
+    <span data-source-label className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs">
+      <span
+        className={`inline-flex min-h-6 items-start gap-1 ${touchLink && !tight ? "py-3.5" : "py-1"} ${colour}`}
+      >
         {tip ? (
           <AgeTooltip word={text} age={tip}>
             {icon}
@@ -139,14 +142,16 @@ export function SourceLabel({
           rel="noopener noreferrer"
           className={
             touch
-              ? `text-text-link inline-flex min-h-11 items-center underline ${tight ? "-my-2.5" : ""}`
-              : "text-text-link inline-flex min-h-6 items-center underline"
+              ? `text-text-link inline-flex min-h-11 items-start py-3.5 underline ${tight ? "-my-2.5" : ""}`
+              : "text-text-link inline-flex min-h-6 items-start py-1 underline"
           }
         >
           {label.source}
         </a>
       ) : (
-        <span className="text-text-secondary">{label.source}</span>
+        <span className="text-text-secondary inline-flex min-h-6 items-start py-1">
+          {label.source}
+        </span>
       )}
     </span>
   );

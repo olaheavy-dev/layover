@@ -6,6 +6,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { SectionReportContext } from "@/components/map/follow";
 
 import { CONTAINER, ORDER, SectionIndex, type SectionId } from "./SectionIndex";
+import { useRestoredScroll } from "./useRestoredScroll";
 
 // The right-hand side on desktop, the Trip tab on a phone. One canvas that scrolls, with the
 // section index sticky at the top. With no children it shows the empty state from the welcome
@@ -37,12 +38,20 @@ export function readingBand(height: number): string {
   return `-48px 0px ${bottom === 0 ? "0px" : `-${bottom}px`} 0px`;
 }
 
-// Scrolls the canvas so a section's top sits just under the sticky index.
+// The space left between the sticky index and the top of a section it scrolls to.
+const SECTION_GAP_PX = 12;
+
+// Scrolls the canvas so a section's top sits a little below the sticky index.
 function scrollToSection(root: HTMLElement, target: HTMLElement) {
   const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
   const top =
-    root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
-  root.scrollTo({ top });
+    root.scrollTop +
+    target.getBoundingClientRect().top -
+    root.getBoundingClientRect().top -
+    bar -
+    SECTION_GAP_PX;
+  // jsdom has no scrollTo.
+  root.scrollTo?.({ top });
 }
 
 // Any part of the element is inside the canvas's visible box.
@@ -71,6 +80,7 @@ export function Canvas({
   leading,
   top,
   contained = false,
+  goTo,
   children,
 }: {
   sections?: SectionId[];
@@ -85,6 +95,9 @@ export function Canvas({
   top?: React.ReactNode;
   // The shared trip's centred container, in place of the panel's padding.
   contained?: boolean;
+  // A section the page asks to be shown (the trip's place, when the traveller opens the Trip tab
+  // to see new facts). A new `n` asks again. Focus stays where it is.
+  goTo?: { id: SectionId; n: number };
   children?: React.ReactNode;
 }) {
   const scroller = useRef<HTMLElement>(null);
@@ -168,10 +181,18 @@ export function Canvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, leading]);
 
+  // The canvas's place while it could be seen.
+  const lastTop = useRef<number | null>(null);
+  useRestoredScroll(scroller, (box) => {
+    if (lastTop.current !== null) box.scrollTop = lastTop.current;
+  });
+
   useEffect(() => {
     const root = scroller.current;
     if (!root) return;
     const onScroll = () => {
+      // A hidden canvas (the Chat tab is showing) has no size, and no place of its own.
+      if (root.clientHeight > 0) lastTop.current = root.scrollTop;
       // Only when there is something to scroll: a canvas that fits has no end to reach.
       setAtEnd(
         root.scrollHeight > root.clientHeight &&
@@ -192,6 +213,25 @@ export function Canvas({
     // `shown` is made from `key`; the effect rebuilds when the sections or the leading one change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, leading]);
+
+  // After the scroll listener above, so the section is marked before the scroll is heard. The jump
+  // is instant, so there is no motion to reduce.
+  // The last request shown: effects run again when a page Next kept hidden is shown again.
+  const went = useRef<number | null>(null);
+  useEffect(() => {
+    const root = scroller.current;
+    const target = goTo ? root?.querySelector<HTMLElement>(`#${goTo.id}`) : null;
+    if (!goTo || !root || !target || goTo.n === went.current) return;
+    went.current = goTo.n;
+    scrollToSection(root, target);
+    pinnedTop.current = root.scrollTop;
+    // The request wins over the place kept from before the canvas was hidden.
+    lastTop.current = root.scrollTop;
+    pin(goTo.id);
+    report?.(goTo.id, "scroll");
+    // Only a new request moves the canvas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo?.n]);
 
   // The map follows the section the traveller scrolls to; a click is reported as a choice, below.
   useEffect(() => {

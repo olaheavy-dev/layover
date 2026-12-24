@@ -9,6 +9,8 @@ Standard library only. Needs the network, so it is never part of `make check`.
 Which islands: the owner-reviewed list in tools/data/trip-islands.json (step 3 design, section 11), by
 Wikidata ID, each with the main coastal town whose position the weather, sea, daylight and time use (owner,
 22 Dec 2026). A city-state has no town and uses its own position. No position or name is typed: they are read.
+The one exception is a `town_name` the owner chose, written in the reviewed list; a row's `source` then
+covers its positions and the other names.
 
 Positions: from backend/src/app/data/places.json where it has one. Else from Wikidata's P625 (CC0), where the
 first statement of the best rank is used, in Wikidata's own order, and never an average. places.json leaves a
@@ -16,7 +18,8 @@ position out when two statements share the best rank (Kos, Zakynthos, Cagliari);
 Kos and Zakynthos the first is the island's centre. Deprecated statements, 0, 0 and other globes are dropped.
 Positions are rounded to 4 places (tools/position.py).
 
-Names: the town's name in places.json, else Wikidata's English label.
+Names: the reviewed list's `town_name` where the owner chose one, else the town's name in places.json, else
+Wikidata's English label.
 
 The tool writes nothing when an island is not in places.json or any position or name is missing.
 
@@ -110,7 +113,7 @@ def build_rows(islands: list[Row], places_doc: Row, claims: Claims, labels: dict
         island_position, island_date = position(island_id)
         town = town_id or island_id
         town_position, town_date = position(town)
-        name = known[town][0] if town in known else labels.get(town)
+        name = island.get("town_name") or (known[town][0] if town in known else labels.get(town))
         if not name:
             raise ValueError(f"no name for {town}")
         rows.append(

@@ -193,3 +193,26 @@ async def test_a_working_trip_gives_its_place_month_and_facts(
     await save_fact(db_session, trip_id, "Q597", "daylight", "2027-05", widget)
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert [fact["kind"] for fact in trip["facts"]] == ["daylight"]
+
+
+@pytest.mark.parametrize(
+    ("when", "passed"),
+    [("12 May 2026", "2026-05"), ("around Easter", None), ("May", None)],
+)
+async def test_a_working_trip_says_which_date_has_passed(
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    when: str,
+    passed: str | None,
+) -> None:
+    """Working: today is taken as 22 Dec 2026, so May 2026 is over. It is worked out when the
+    trip is read; nothing is stored."""
+    monkeypatch.setattr(trip_routes, "_today", lambda: date(2026, 12, 22))
+    trip_id = await create_trip(db_session)
+    brief = BriefSummary(
+        kind="brief_summary", state="filled", sources=[], brief_state="editing", when=when
+    )
+    await save_brief(db_session, trip_id, brief, None)
+    trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
+    assert trip["passed_key"] == passed

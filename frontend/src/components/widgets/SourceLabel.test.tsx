@@ -63,19 +63,47 @@ describe("SourceLabel", () => {
     expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
   });
 
-  it("in a touch row, centres the status on the 44 px source link", () => {
-    const label: Label = {
-      status: "cached",
-      source: "Wikidata",
-      source_url: "https://www.wikidata.org/",
-      date_kind: "downloaded" as const,
-      data_date: "2026-12-13",
-    };
-    const { container } = render(<SourceLabel label={label} now={NOW} touch />);
-    expect(screen.getByRole("link", { name: "Wikidata" })).toHaveClass("min-h-11", "items-center");
-    expect(container.firstElementChild).toHaveClass("items-center");
-    expect(container.firstElementChild).not.toHaveClass("items-start");
-    expect(container.querySelector("svg")?.parentElement).toHaveClass("items-start");
+  // The boxes' top padding is what puts the two first lines level; the pixels are checked in the
+  // browser (e2e/wave-1-screens.spec.ts). 24 px box: 4 px above a 16 px line. 44 px box: 14 px.
+  const LINKED: Label = {
+    status: "cached",
+    source: "Wikidata",
+    source_url: "https://www.wikidata.org/",
+    date_kind: "downloaded" as const,
+    data_date: "2026-12-13",
+  };
+  const statusBox = (container: HTMLElement) => container.firstElementChild!.firstElementChild;
+
+  it("starts an unlinked source name where the status word starts, touch or not", () => {
+    for (const touch of [false, true]) {
+      const { container, unmount } = render(
+        <SourceLabel label={{ ...LINKED, source_url: null }} now={NOW} touch={touch} />,
+      );
+      expect(screen.getByText("Wikidata")).toHaveClass("py-1");
+      expect(statusBox(container)).toHaveClass("py-1");
+      unmount();
+    }
+  });
+
+  it("starts a linked source name where the status word starts", () => {
+    const { container } = render(<SourceLabel label={LINKED} now={NOW} />);
+    expect(screen.getByRole("link", { name: "Wikidata" })).toHaveClass("items-start", "py-1");
+    expect(statusBox(container)).toHaveClass("py-1");
+  });
+
+  it("in a touch row, keeps the 44 px link and pads the status to its first line", () => {
+    const { container } = render(<SourceLabel label={LINKED} now={NOW} touch />);
+    const link = screen.getByRole("link", { name: "Wikidata" });
+    expect(link).toHaveClass("min-h-11", "items-start", "py-3.5");
+    expect(container.firstElementChild).toHaveClass("items-start");
+    expect(statusBox(container)).toHaveClass("py-3.5");
+  });
+
+  it("in a tight row, pulls the link up and leaves the status where it is", () => {
+    const { container } = render(<SourceLabel label={LINKED} now={NOW} touch tight />);
+    // Working: 14 px of padding less the 10 px the box is pulled up is the status's 4 px.
+    expect(screen.getByRole("link", { name: "Wikidata" })).toHaveClass("py-3.5", "-my-2.5");
+    expect(statusBox(container)).toHaveClass("py-1");
   });
 
   it("shows a cached data_date given as a full timestamp the same as a plain date", () => {

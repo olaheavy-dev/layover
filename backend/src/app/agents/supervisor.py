@@ -4,8 +4,9 @@ A MAF graph workflow (`app.llm.maf.graph.RoutingGraph`, MAF's `WorkflowBuilder` 
 
     classify ──▶ brief      (plan_trip: the brief agent)
              ├─▶ search     (unsupported_travel: the checked web search, a tool step, Task 16)
+             ├─▶ research   (destination_facts: the research agent, app/agents/research.py)
              ├─▶ decline    (not_travel: a polite no, and no web search, INTENT-02 and INTENT-04)
-             ├─▶ not_yet    (destination_facts, itinerary, fares_and_transport: `not_known`)
+             ├─▶ not_yet    (itinerary, fares_and_transport: `not_known`)
              └─▶ clarify    (not confident: one question, and no tool runs, INTENT-06)
     (no model)   place      (an answer about the trip's place: yes, no, a pick, or a town)
 
@@ -18,8 +19,9 @@ order: an answer to a waiting offer, a pick from "which place?", "use <place>" f
 before, a reply to "which town?", a typed or tapped pick from a "which airport?" question
 (BRIEF-04), and "Confirm" when the brief's summary is waiting.
 
-The model calls are behind `Team` (the classifier and the brief agent's reading of a message), and
-so is the web search, so tests can run the graph with no model and no Tavily call.
+The model calls are behind `Team` (the classifier, the brief agent's reading of a message and the
+research agent), and so is the web search, so tests can run the graph with no model and no
+Tavily call.
 
 The search step never sends the traveller's words. It builds a `SearchQuery` from the place and
 topic the classifier read (`build_query`, app/tools/search_query.py: each must be on Layover's own
@@ -47,10 +49,13 @@ from app.agents import brief as brief_agent
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.agents.place_steps import (
+    NO_SUCH_PLACE_TEXT,
     ExtractFn,
     PlaceAnswer,
+    Question,
     Reply,
     answer_reply,
+    asked_place,
     brief_reply,
     destinations,
     question_about,
@@ -60,7 +65,9 @@ from app.agents.place_steps import (
     with_brief,
     without_departure,
 )
+from app.agents.research import advice_reply, asks_advice, research
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
+from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
     PLANNING,
     PlaceState,
@@ -69,7 +76,10 @@ from app.chat.offer import (
     pick_place,
     read_answer,
 )
+from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
+from app.contract.place import TripPlace
+from app.contract.widgets.choices import Choices
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResults
 from app.llm.maf.graph import GraphEvent, RoutingGraph, Step
@@ -94,11 +104,26 @@ __all__ = [  # `Reply` is made by the place steps too, and read from here
     "WebSearchFailed",
     "not_known",
 ]
+from app.trips.store import StoredFact
 
-Route = Literal["brief", "search", "decline", "not_yet", "clarify", "place"]
+Route = Literal["brief", "search", "research", "decline", "not_yet", "clarify", "place"]
 
 ClassifyFn = Callable[[str, Sequence[TurnSummary]], Awaitable[Classified]]
 SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
+# The research agent: the question, the place code chose, the trip's travel month, its saved
+# facts for that place, the earlier turns, today, and where each fact looked up is noted.
+ResearchFn = Callable[
+    [
+        str,
+        TripPlace,
+        TravelTime | None,
+        Sequence[StoredFact],
+        Sequence[TurnSummary],
+        date,
+        Callable[[FactKind, bool], None],
+    ],
+    Awaitable[Reply],
+]
 
 
 @dataclass(frozen=True)
@@ -110,6 +135,9 @@ class Team:
     # The checked web search (`WebSearch`); None: the search step answers "I can't help with
     # that yet" and searches nothing.
     search: SearchFn | None = None
+    # The research agent (questions about a place); None: that step answers "I can't help with
+    # that yet".
+    research: ResearchFn | None = None
 
     @classmethod
     def on(cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None) -> Team:
@@ -122,7 +150,30 @@ class Team:
         async def extract_with(text: str, state: BriefState, last: str | None) -> Extracted:
             return await brief_agent.extract(text, state, last, models=models, server=server)
 
-        return cls(classify=classify_with, extract=extract_with, search=search)
+        async def research_with(
+            question: str,
+            place: TripPlace,
+            when: TravelTime | None,
+            saved: Sequence[StoredFact],
+            history: Sequence[TurnSummary],
+            today: date,
+            on_tool: Callable[[FactKind, bool], None],
+        ) -> Reply:
+            return await research(
+                question,
+                place,
+                when,
+                models=models,
+                server=server,
+                on_tool=on_tool,
+                saved=saved,
+                history=history,
+                today=today,
+            )
+
+        return cls(
+            classify=classify_with, extract=extract_with, search=search, research=research_with
+        )
 
 
 @dataclass(frozen=True)
@@ -140,6 +191,8 @@ class Turn:
     # What the trip holds about its place, and today (the month of "May" depends on it).
     places: PlaceState = field(default_factory=PlaceState)
     today: date = field(default_factory=lambda: datetime.now(UTC).date())
+    # The trip's saved facts for its place.
+    saved: tuple[StoredFact, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -163,11 +216,6 @@ DECLINE_TEXT = 'I can\'t help with that. I plan trips: try "Three days in Porto"
 INSTEAD = "Plan a trip: tell Layover where you would fly from, when, and your budget"
 NOT_YET: dict[Intent, tuple[str, str, str]] = {
     # intent: (the reply, what is missing, why)
-    "destination_facts": (
-        "Layover can't answer questions about a place yet. It can help you plan a trip.",
-        "Facts about places",
-        "Layover can't look up facts about places yet",
-    ),
     "itinerary": (
         "Layover can't make day-by-day plans yet. It can help you plan a trip.",
         "A day-by-day plan",
@@ -192,11 +240,44 @@ STEP_NAMES: dict[str, str] = {
     "classify": "Sorts your message",
     "brief": "Gathers your brief",
     "search": "Searches the web for your question",
+    "research": "Answers your question about a place",
     "decline": "Says what Layover can do",
     "not_yet": "Says what Layover can't do yet",
     "clarify": "Asks what you meant",
     "place": "Reads your answer about the place",
 }
+
+
+# What the trace says for each fact looked up.
+CHECKED: dict[FactKind, str] = {
+    "map": "Checked the map of {name}",
+    "place_intro": "Read about {name}",
+    "climate_chart": "Checked typical weather for {name}",
+    "sea_conditions": "Checked the sea near {name}",
+    "daylight": "Checked daylight in {name}",
+    "time_difference": "Checked the time difference for {name}",
+    "public_holidays": "Checked public holidays in {name}",
+    "money": "Checked money in {name}",
+}
+COULD_NOT_GET: dict[FactKind, str] = {
+    "map": "Couldn't get the map of {name}",
+    "place_intro": "Couldn't get an introduction to {name}",
+    "climate_chart": "Couldn't get typical weather for {name}",
+    "sea_conditions": "Couldn't get the sea temperature for {name}",
+    "daylight": "Couldn't get daylight times for {name}",
+    "time_difference": "Couldn't get the time difference for {name}",
+    "public_holidays": "Couldn't get public holidays for {name}",
+    "money": "Couldn't get an exchange rate for {name}",
+}
+
+
+def checked_lines(asked: Sequence[tuple[FactKind, bool]], place: TripPlace) -> tuple[str, ...]:
+    """One line for each fact looked up: "Checked ..." only when it was found."""
+    lines = (
+        (CHECKED[kind] if got else COULD_NOT_GET[kind]).format(name=place.name)
+        for kind, got in asked
+    )
+    return tuple(dict.fromkeys(lines))
 
 
 def not_known(intent: Intent) -> Reply:
@@ -225,6 +306,7 @@ class Supervisor:
             routes={
                 "brief": Step("brief", self._brief),
                 "search": Step("search", self._search),
+                "research": Step("research", self._research),
                 "decline": Step("decline", self._decline),
                 "not_yet": Step("not_yet", self._not_yet),
                 "clarify": Step("clarify", self._clarify),
@@ -292,6 +374,7 @@ class Supervisor:
             "plan_trip": "brief",
             "not_travel": "decline",
             "unsupported_travel": "search",
+            "destination_facts": "research",
         }.get(result.intent, "not_yet")
         return Routed(
             turn, route, intent=result.intent, places=classified.places, topic=classified.topic
@@ -336,8 +419,49 @@ class Supervisor:
             turn.places,
             turn.today,
             self._team.extract,
-            not_known("destination_facts"),
+            lambda place: self._ask(turn, turn.places.asked_about or turn.text, place),
         )
+
+    async def _ask(self, turn: Turn, question: str, place: TripPlace) -> Reply:
+        """The research agent's answer about `place`."""
+        if self._team.research is None:
+            return Reply(CANT_HELP_TEXT)
+        current = turn.places.current
+        saved = turn.saved if current is not None and current.id == place.id else ()
+        asked: list[tuple[FactKind, bool]] = []
+        reply = await self._team.research(
+            question,
+            place,
+            travel_time(turn.brief.when, turn.today),
+            saved,
+            turn.history,
+            turn.today,
+            lambda kind, got: asked.append((kind, got)),
+        )
+        return replace(reply, checked=checked_lines(asked, place))
+
+    async def _research(self, routed: Routed) -> Reply:
+        """A question about a place. Nothing about the trip changes; an offer of the place may
+        follow the answer."""
+        turn = routed.turn
+        asks = destinations(routed.places, turn.text)
+        if asks_advice(turn.text):
+            reply = advice_reply()
+        else:
+            target = asked_place(asks, turn.places)
+            if isinstance(target, TripPlace):
+                reply = await self._ask(turn, turn.text, target)
+            elif any(isinstance(widget, Choices) for widget in target.widgets):
+                # "Which one do you mean?": the answer follows the pick.
+                return with_answer(target, Question(), turn.brief)
+            else:
+                reply = target
+        question = question_about(asks, turn.places, "destination_facts")
+        if question is not None:
+            return with_answer(reply, question, turn.brief)
+        if not reply.text:
+            return replace(reply, text=NO_SUCH_PLACE_TEXT)
+        return reply
 
     async def _search(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -369,9 +493,9 @@ class Supervisor:
 
     async def _not_yet(self, routed: Routed) -> Reply:
         turn = routed.turn
-        intent = routed.intent or "destination_facts"
+        intent = routed.intent or "itinerary"
         reply = not_known(intent)
-        if intent != "destination_facts" and intent not in PLANNING:
+        if intent not in PLANNING:
             return reply
         asks = destinations(routed.places, turn.text)
         question = question_about(asks, turn.places, intent)

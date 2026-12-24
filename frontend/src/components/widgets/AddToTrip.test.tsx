@@ -5,7 +5,7 @@ import type { ChatWidget } from "@/lib/chat/client";
 import type { TripPlace } from "@/lib/facts";
 import { LISBON } from "@/lib/facts.testing";
 
-import { AddToTrip } from "./AddToTrip";
+import { AddToTrip, canAddToTrip } from "./AddToTrip";
 import { sampleOf } from "./testing";
 
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
@@ -251,4 +251,62 @@ describe("AddToTrip", () => {
     await act(async () => releases[0]!([pin(0)]));
     expect(screen.getByTestId("held")).toHaveTextContent("0,1");
   });
+});
+
+// The panel's money card converts the contract's shown amount; a side answer may convert another
+// sum, and that card is not in the trip yet.
+// Working: 10000 pence is £100 and 50000 pence is £500, two different sums.
+// Source: schemas/samples/widgets/money/filled.json, with the amounts written here.
+describe("AddToTrip, two sums of money", () => {
+  const about = { id: LISBON.id, country: LISBON.country };
+  async function money(pence: number | null) {
+    const sample = (await sampleOf("money", "filled")) as Extract<ChatWidget, { kind: "money" }>;
+    const conversion = sample.conversion!;
+    return {
+      ...sample,
+      about,
+      conversion:
+        pence === null ? null : { ...conversion, amount: { amount_minor: pence, currency: "GBP" } },
+    } as ChatWidget;
+  }
+  async function shown(panel: number | null, side: number) {
+    render(
+      <PinsProvider
+        tripId={TRIP}
+        initial={[]}
+        place={LISBON}
+        facts={[await money(panel)]}
+        onView={onView}
+        send={reply(200, [])}
+      >
+        <AddToTrip seq={2} index={0} widget={await money(side)} />
+      </PinsProvider>,
+    );
+  }
+
+  it("offers a sum the panel does not show", async () => {
+    await shown(10000, 50000);
+    expect(screen.getByRole("button", { name: "Add to trip" })).toBeInTheDocument();
+  });
+
+  it("says the panel's own sum is already there", async () => {
+    await shown(50000, 50000);
+    expect(screen.getByText("Already in your trip")).toBeInTheDocument();
+  });
+
+  it("treats a panel card with no sum as before", async () => {
+    await shown(null, 50000);
+    expect(screen.getByText("Already in your trip")).toBeInTheDocument();
+  });
+});
+
+it("never offers a not_known card, though it may say which place it is about", () => {
+  const card = {
+    kind: "not_known",
+    state: "not_known",
+    sources: [],
+    missing: "A travel month",
+    about: { id: LISBON.id, country: LISBON.country },
+  } as ChatWidget;
+  expect(canAddToTrip(card, LISBON)).toBe(false);
 });

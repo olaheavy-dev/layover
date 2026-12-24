@@ -9,6 +9,8 @@
  */
 /* `motion-ok:` styles apply only when the visitor has not asked for less motion (Tailwind's own
    variant for this is named so that the repository's copy check, which reads the word "safe", is not triggered). */
+/* A window tall enough to hold something at the foot of the chat without hiding the reply. */
+@custom-variant roomy (@media (min-height: 37.5rem));
 @custom-variant motion-ok (@media (prefers-reduced-motion: no-preference));
 
 @theme inline {

@@ -4,6 +4,18 @@ import { useState, type KeyboardEvent } from "react";
 
 export type PhoneView = "chat" | "trip";
 
+// How many of the trip's new cards the traveller has not seen: opening the Trip tab clears them. The
+// page uses it too, to open the trip at what is new.
+export function useUnseen(view: PhoneView, newCount?: number, placeId?: string): number {
+  // Adjusted while rendering, as React describes for state that follows a prop.
+  const [seen, setSeen] = useState({ placeId, count: 0 });
+  const total = newCount ?? 0;
+  const before = seen.placeId === placeId ? seen.count : 0;
+  const count = view === "trip" ? total : Math.min(before, total);
+  if (seen.placeId !== placeId || seen.count !== count) setSeen({ placeId, count });
+  return total - count;
+}
+
 const TABS: { view: PhoneView; label: string }[] = [
   { view: "chat", label: "Chat" },
   { view: "trip", label: "Trip" },
@@ -33,13 +45,7 @@ export function PhoneTabs({
   // How many facts of the trip are ready: "8 ready". Not shown at 0 or when unknown.
   readyCount?: number;
 }) {
-  // Adjusted while rendering, as React describes for state that follows a prop.
-  const [seen, setSeen] = useState({ placeId, count: 0 });
-  const total = newCount ?? 0;
-  const before = seen.placeId === placeId ? seen.count : 0;
-  const count = view === "trip" ? total : Math.min(before, total);
-  if (seen.placeId !== placeId || seen.count !== count) setSeen({ placeId, count });
-  const unseen = total - count;
+  const unseen = useUnseen(view, newCount, placeId);
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;

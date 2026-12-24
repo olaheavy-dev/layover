@@ -6,6 +6,7 @@ from typing import Any
 
 from app.contract.chat import ChatEvent
 from app.contract.intent import Intent
+from app.contract.widgets.brief_summary import BriefSummary
 from app.tools.search_query import SearchQuery
 from app.trips.store import StoredTrip
 
@@ -33,6 +34,7 @@ class RunRecord:
     # fixed reason ("BaselineError: no brief step"), or any other exception's class name alone.
     # None when no error was logged. Never holds the traveller's words. Step 2 checks don't read it.
     error_kind: str | None = None
+    briefs: tuple[BriefSummary | None, ...] = ()  # the trip's brief after each message
 
 
 @dataclass(frozen=True)
