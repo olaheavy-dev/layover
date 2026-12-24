@@ -93,7 +93,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 230 | #444 | Saved daylight and time difference cards keep old clock rules after a tzdata update | Build 3 | `review-followup` during step 3 |
 | 231 | #451 | Airport question after a place question: four small gaps | Build 3 | `review-followup` during step 3 |
 | 232 | #463 | Questions about a place: "last October" and a second "next December" lose their meaning | Build 3 | `review-followup` from #462 during step 3 |
-| 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; the owner decides before wave 2 during step 3 |
+| 233 | #453 | A clarifying question is still written by the AI model | Build 3 | `noticed`; the owner decides it before wave 2 |
 | 234 | #440 | The Cached age tooltip's mouse test failed once and passed on a rerun | Build 3 | `noticed` during step 3 |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 3 | `noticed` during step 3 |
 | 236 | #450 | The chat can say a message was not sent when it was saved | Build 3 | `noticed` during step 3 |
