@@ -570,6 +570,12 @@ def test_a_sweep_of_two_months_and_a_year() -> None:
     ],
 )
 def test_the_month_that_has_passed(today: date, when: str | None, passed: str | None) -> None:
+    """Working: TODAY is 22 December 2026, so a month of 2026 before December is over, and
+    December 2026 is over on 2 January 2027. The stay from 28 November to 3 December ends in the
+    month of today.
+
+    Source: the owner's answer of 24 December 2026 (register, "Say it has passed").
+    """
     assert passed_month(when, today) == passed
     if passed is not None:
         assert travel_time(when, today) is None
