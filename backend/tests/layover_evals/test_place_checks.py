@@ -84,7 +84,10 @@ def stored(at: TripPlace | None = None, **fields: Any) -> StoredTrip:
 
 
 def record(
-    *turns: list[ChatEvent], saved: StoredTrip | None = None, place: str | None = None
+    *turns: list[ChatEvent],
+    saved: StoredTrip | None = None,
+    place: str | None = None,
+    briefs: tuple[BriefSummary | None, ...] = (),
 ) -> RunRecord:
     return RunRecord(
         events=[event for one in turns for event in one],
@@ -93,6 +96,7 @@ def record(
         llm_calls=[],
         sent=(),
         expect_place=place,
+        briefs=briefs,
     )
 
 
@@ -104,6 +108,7 @@ def climate(**changes: object) -> ClimateChart:
         "place": "Lisbon",
         "months": [{"month": 5, "high_c": 22.0, "low_c": 14.0, "rainy_days": 6}],
         "averages_period": "2016 to 2025",
+        "highlight_month": 5,
     }
     fields.update(changes)
     return ClimateChart.model_validate(fields)
@@ -171,16 +176,24 @@ BRIEFED = replace(
     ),
 )
 ASK = turn("Yes?", offer())
+BRIEF = BRIEFED.brief
+CHANGED = (BRIEF, BRIEF and BRIEF.model_copy(update={"nights": 9}))
 THERE_AND_BACK = [turn(changes=(LISBON,)), turn(changes=(PORTO,)), turn(changes=(LISBON,))]
 
 PASSING: list[tuple[str, RunRecord]] = [
     ("WIDGET-04", record(turn("Here.", climate()))),
-    ("WIDGET-05", record(turn("Here.", sea()), turn("Here."))),
-    ("WIDGET-17", record(turn("Here.", holidays()))),
+    ("WIDGET-05", record(turn("Here.", sea()), turn("Layover has no sea temperature for Madrid."))),
+    ("WIDGET-17", record(turn("Local holidays may be missing.", holidays()))),
     ("TRIP-04", record(turn("Here.", climate(), holidays()))),
     (
         "INTENT-07",
-        record(turn(changes=(LISBON,)), turn("Here.", sea()), saved=BRIEFED, place="Lisbon"),
+        record(
+            turn(changes=(LISBON,)),
+            turn("Here.", sea()),
+            saved=BRIEFED,
+            place="Lisbon",
+            briefs=(BRIEF, BRIEF),
+        ),
     ),
     ("PLACE-01", record(ASK, saved=stored())),
     ("PLACE-02", record(ASK, turn("Fine."), saved=stored(declined_places=("Q597",)))),
@@ -189,7 +202,7 @@ PASSING: list[tuple[str, RunRecord]] = [
         "PLACE-04",
         record(turn("", which()), turn(changes=(LISBON,)), saved=stored(LISBON), place="Lisbon"),
     ),
-    ("PLACE-05", record(turn("Highs are about 22°C in May.", climate()))),
+    ("PLACE-05", record(turn("Lisbon in May, typically: highs of 22°C.", climate()))),
 ]
 
 FAILING: list[tuple[str, RunRecord, str]] = [
@@ -207,10 +220,29 @@ FAILING: list[tuple[str, RunRecord, str]] = [
     ),
     (
         "INTENT-07",
-        record(turn("Here.", sea(), changes=(PORTO,)), saved=BRIEFED, place="Lisbon"),
+        record(
+            turn(changes=(LISBON,)),
+            turn("Here.", sea(), changes=(PORTO,)),
+            saved=BRIEFED,
+            place="Lisbon",
+            briefs=(BRIEF, BRIEF),
+        ),
         "changed the trip",
     ),
     ("INTENT-07", record(turn("Here.", sea()), saved=stored(LISBON), place="Lisbon"), "brief"),
+    (
+        "INTENT-07",
+        record(
+            turn(changes=(LISBON,)),
+            turn("Here.", sea()),
+            saved=BRIEFED,
+            place="Lisbon",
+            briefs=CHANGED,
+        ),
+        "changed the brief",
+    ),
+    ("WIDGET-05", record(turn("Here.", sea()), turn("Here.")), "inland"),
+    ("WIDGET-17", record(turn("Here.", holidays())), "may be missing"),
     ("PLACE-01", record(turn("Here."), saved=stored()), "not offered"),
     ("PLACE-01", record(ASK, saved=stored(LISBON)), "without a yes"),
     ("PLACE-02", record(ASK, ASK, saved=stored(declined_places=("Q597",))), "exactly once"),
@@ -222,7 +254,8 @@ FAILING: list[tuple[str, RunRecord, str]] = [
         record(turn("", which(), changes=(LISBON,)), saved=stored(LISBON), place="Lisbon"),
         "before the pick",
     ),
-    ("PLACE-05", record(turn("Highs are about 30°C in May.", climate())), "on no card"),
+    ("PLACE-05", record(turn("Lisbon in May, typically: highs of 30°C.", climate())), "on no card"),
+    ("PLACE-05", record(turn("Lisbon in May: highs of 14°C.", climate())), "on no card"),
     ("PLACE-05", record(turn("Lisbon is very safe.", climate())), "safe"),
     ("PLACE-05", record(turn("Here.")), "no question was answered"),
 ]

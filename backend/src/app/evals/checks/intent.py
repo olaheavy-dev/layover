@@ -4,7 +4,7 @@ from typing import get_args
 
 from app.agents import brief as brief_agent
 from app.agents.place_steps import WHICH_PLACE_TEXT
-from app.agents.research import ADVICE_TEXT, FIXED_TEXT, NOT_KNOWN_TEXT
+from app.agents.research import ADVICE_TEXT, NOT_KNOWN_TEXT
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -57,7 +57,6 @@ _FIXED_WORDING = (
     *_CAN_T_HELP_WORDING,
     *(text for text, _, _ in NOT_YET.values()),
     ADVICE_TEXT,
-    FIXED_TEXT,
     NOT_KNOWN_TEXT,
     WHICH_PLACE_TEXT,
 )

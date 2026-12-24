@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contract.chat import ChatEvent, RunError, RunStarted, TripCreated, UserMessage
+from app.contract.widgets.brief_summary import BriefSummary
 from app.evals.checks import RunRecord
 from app.evals.travellers import BRIEF_FIELDS, CONFIRM_TEXT, ScriptedTraveller
 from app.tools.search_query import SearchQuery
@@ -55,6 +56,7 @@ class Driven:
     sent: tuple[str, ...]
     trip_id: str | None  # the trip, when the first message kept one
     trip: StoredTrip | None
+    briefs: tuple[BriefSummary | None, ...] = ()  # the trip's brief after each message
 
 
 def _new_id() -> str:
@@ -68,6 +70,7 @@ async def drive_script(
     confirmation. Stops when a run errors or when the first message kept no trip."""
     events: list[ChatEvent] = []
     sent: list[str] = []
+    briefs: list[BriefSummary | None] = []
     trip_id: str | None = None
     first = True
     stop = False
@@ -92,6 +95,8 @@ async def drive_script(
                 trip_id = thread
             else:
                 stop = True  # a declined message makes no trip: nothing to carry on in
+        stored = await load(trip_id) if trip_id else None
+        briefs.append(stored.brief if stored else None)
 
     for text in script.messages:
         if stop:
@@ -112,7 +117,7 @@ async def drive_script(
     if script.confirm and not stop and trip_id is not None:
         await say(CONFIRM_TEXT)
     trip = await load(trip_id) if trip_id else None
-    return Driven(events, tuple(sent), trip_id, trip)
+    return Driven(events, tuple(sent), trip_id, trip, tuple(briefs))
 
 
 class ThrowawayDatabaseError(RuntimeError):
@@ -381,6 +386,7 @@ class RealDriver:
         record = RunRecord(
             events=driven.events,
             trip=driven.trip,
+            briefs=driven.briefs,
             queries=list(queries),
             llm_calls=rows,
             sent=driven.sent,

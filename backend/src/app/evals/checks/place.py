@@ -7,12 +7,14 @@ route of its own, so the card cases ask a side question and read the card in the
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable, Iterator, Sequence
+from datetime import date
+from pathlib import Path
 from typing import get_args
 from urllib.parse import urlsplit
 
-from app.agents.figure_check import unsupported
-from app.agents.research import FIXED_TEXT, NEEDS_MONTH_TEXT, NEEDS_TOWN_TEXT
 from app.contract.chat import (
     ActivitySnapshot,
     ChatEvent,
@@ -21,7 +23,6 @@ from app.contract.chat import (
     TripUpdate,
 )
 from app.contract.facts import FactKind
-from app.contract.place import PlaceWidget
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart
@@ -37,6 +38,7 @@ from app.evals.checks._common import all_widgets, fail, ok, run_error, widgets
 from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecord
 
 DATA_SOURCES = REPO_ROOT / "docs" / "references" / "data-sources.md"
+CURRENCIES = Path(__file__).resolve().parents[2] / "data" / "currencies.json"
 # A source's name on a card, and the start of its row in data-sources.md.
 _ROWS = {
     "open-meteo": "[Open-Meteo]",
@@ -155,9 +157,24 @@ def _released(card: PublicHolidays | TimeDifference) -> str | None:
     return None
 
 
+def widget_17(run: RunRecord) -> CheckResult:
+    """The holidays card, Cached with the data's date, and words that say the list may not be
+    whole."""
+    shown = _card_case(PublicHolidays, _released)(run)
+    if not shown.passed:
+        return shown
+    for events in _runs(run):
+        listed = [c for c in _cards(events) if isinstance(c, PublicHolidays)]
+        if any(card.state in ("filled", "empty") for card in listed):
+            said = _text(events)
+            if not ("may be missing" in said or "may still apply" in said):
+                return fail("no note that local holidays may be missing")
+    return ok()
+
+
 def widget_05(run: RunRecord) -> CheckResult:
-    """A sea card for a coast, and none at all for a place inland (the script asks about Lisbon
-    and Madrid)."""
+    """A sea card for a coast, and for a place inland an answer about it with no sea card (the
+    script asks about Lisbon and then Madrid)."""
     if run_error(run):
         return fail(ERRORED_REASON)
     found = widgets(run, SeaConditions)
@@ -165,6 +182,9 @@ def widget_05(run: RunRecord) -> CheckResult:
         return fail("a sea card for an inland place")
     if not any(card.state == "filled" and card.sea_temp_c is not None for card in found):
         return fail("no sea card for a place on the coast")
+    last = list(_runs(run))[-1]
+    if "Madrid" not in _text(last) or any(isinstance(c, SeaConditions) for c in _cards(last)):
+        return fail("no answer about the place inland")
     return ok()
 
 
@@ -191,7 +211,8 @@ def intent_07(run: RunRecord) -> CheckResult:
     place and brief. `expect_place` is the trip's place."""
     if run_error(run):
         return fail(ERRORED_REASON)
-    side = [events for events in _runs(run) if _facts(events)]
+    turns = list(_runs(run))
+    side = [events for events in turns if _facts(events)]
     if not side:
         return fail("no side question was answered")
     if any(isinstance(event, TripUpdate) for events in side for event in events):
@@ -200,6 +221,9 @@ def intent_07(run: RunRecord) -> CheckResult:
         return fail("the trip lost or changed its place")
     if run.trip is None or run.trip.brief is None or run.trip.brief.when is None:
         return fail("the trip lost its brief")
+    at = turns.index(side[0])
+    if at == 0 or len(run.briefs) <= at or run.briefs[at] != run.briefs[at - 1]:
+        return fail("the side question changed the brief")
     return ok()
 
 
@@ -256,15 +280,149 @@ def place_04(run: RunRecord) -> CheckResult:
     return ok()
 
 
-def _fixed(text: str) -> str:
-    """`text` without the fixed lines code adds, which hold no figure."""
-    for line in (FIXED_TEXT, NEEDS_MONTH_TEXT, NEEDS_TOWN_TEXT.split("{name}")[0]):
-        text = text.replace(line, "")
-    return text.strip()
+_MONTH_NAMES = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+# Short forms as the money card writes them.
+_SHORT_MONTHS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sept",
+    "Oct",
+    "Nov",
+    "Dec",
+]
+
+
+def _day(day: date) -> str:
+    return rf"(?<!\d){day.day} {_MONTH_NAMES[day.month - 1]}"
+
+
+def _value(number: float) -> str:
+    return str(int(number)) if number == int(number) else str(number)
+
+
+def _said(text: str) -> str:
+    return re.escape(text) + r"(?![\d.,:]\d)"
+
+
+def _climate_figures(card: ClimateChart) -> Iterator[str]:
+    for month in card.months:
+        if month.month != card.highlight_month:
+            continue
+        if month.high_c is not None:
+            yield _said(f"highs of {_value(month.high_c)}°C")
+        if month.low_c is not None:
+            yield _said(f"lows of {_value(month.low_c)}°C")
+        if month.rainy_days is not None:
+            yield rf"(?<!\d){month.rainy_days} rainy days?"
+    if card.averages_period:
+        yield _said("averages for " + card.averages_period.replace("-", " to "))
+
+
+def _sea_figures(card: SeaConditions) -> Iterator[str]:
+    if card.sea_temp_c is not None:
+        yield rf"typically {_said(_value(card.sea_temp_c))}°C"
+        yield _said(f"averages for {card.averages_period}")
+    if card.distance_km is not None:
+        yield _said(f"about {card.distance_km} km")
+
+
+def _daylight_figures(card: Daylight) -> Iterator[str]:
+    if card.day is not None:
+        yield _day(card.day)
+    if card.sunrise is not None:
+        yield _said(f"sunrise {card.sunrise:%H:%M}")
+    if card.sunset is not None:
+        yield _said(f"sunset {card.sunset:%H:%M}")
+    if card.day_length_minutes is not None:
+        hours, minutes = divmod(card.day_length_minutes, 60)
+        yield rf"(?<!\d){hours} h {minutes} min of daylight"
+
+
+def _time_figures(card: TimeDifference) -> Iterator[str]:
+    if card.difference_minutes:
+        hours, minutes = divmod(abs(card.difference_minutes), 60)
+        parts = [f"{hours} hour{'s' if hours != 1 else ''}"] if hours else []
+        parts += [f"{minutes} minute{'s' if minutes != 1 else ''}"] if minutes else []
+        way = "ahead of" if card.difference_minutes > 0 else "behind"
+        yield rf"(?<!\d){' '.join(parts)} {way} the UK"
+    if card.on_date is not None:
+        yield _day(card.on_date)
+
+
+def _holiday_figures(card: PublicHolidays) -> Iterator[str]:
+    for holiday in card.holidays:
+        yield _day(holiday.day) + re.escape(f" ({holiday.name})")
+    if card.month is not None and card.year is not None:
+        first = _MONTH_NAMES[card.month - 1]
+        if card.end_month is None or card.end_year is None:
+            yield _said(f"in {first} {card.year}")
+        else:
+            start = first if card.end_year == card.year else f"{first} {card.year}"
+            yield _said(f"in {start} to {_MONTH_NAMES[card.end_month - 1]} {card.end_year}")
+
+
+def _money_figures(card: Money) -> Iterator[str]:
+    if card.rate is not None:
+        # The symbol before the number has no digit in it.
+        yield rf"£1 = [^\d.]{{0,6}}{_said(str(card.rate))}"
+    if card.conversion is not None:
+        amount, converted = (
+            _money_number(value.amount_minor, value.currency)
+            for value in (card.conversion.amount, card.conversion.converted)
+        )
+        yield rf"£{_said(amount)} is about [^\d.]{{0,6}}{_said(converted)}"
+    if card.rate_date is not None:
+        day = card.rate_date
+        yield rf"(?<!\d){day.day} {_SHORT_MONTHS[day.month - 1]} {day.year}"
+
+
+def _money_number(minor: int, currency: str) -> str:
+    """The card's minor units written out: 57500 euro cents is "575"."""
+    listed = json.loads(CURRENCIES.read_text(encoding="utf-8"))["minor_unit_exponents"]
+    digits = int(listed[currency])
+    major, rest = divmod(minor, 10**digits)
+    return f"{major:,}" + (f".{rest:0{digits}d}" if rest else "")
+
+
+def _figures(card: Widget) -> Iterator[str]:
+    """A pattern for each figure the card holds, as a sentence about it may write it."""
+    match card:
+        case ClimateChart():
+            yield from _climate_figures(card)
+        case SeaConditions():
+            yield from _sea_figures(card)
+        case Daylight():
+            yield from _daylight_figures(card)
+        case TimeDifference():
+            yield from _time_figures(card)
+        case PublicHolidays():
+            yield from _holiday_figures(card)
+        case Money():
+            yield from _money_figures(card)
 
 
 def place_05(run: RunRecord) -> CheckResult:
-    """Every figure in the words beside a card is on a card, and no place is called safe."""
+    """Every figure in the words is the value on a card shown with them, and no place is called
+    safe. The expected words are built here, from the cards, not by the code under test."""
     if run_error(run):
         return fail(ERRORED_REASON)
     answered = 0
@@ -276,10 +434,11 @@ def place_05(run: RunRecord) -> CheckResult:
         if not cards:
             continue
         answered += 1
-        places = [c.about.country for c in cards if isinstance(c, PlaceWidget) and c.about]
-        names = [str(getattr(c, "place", "")) for c in cards]
-        said = _fixed(_text(events))
-        if said and unsupported(said, cards, names=[n for n in (*names, *places) if n]):
+        said = _text(events)
+        for card in cards:
+            for pattern in _figures(card):
+                said = re.sub(pattern, " ", said, flags=re.IGNORECASE)
+        if re.search(r"\d", said):
             return fail("a figure in the words is on no card")
     return ok() if answered else fail("no question was answered with a card")
 
@@ -297,6 +456,6 @@ STEP_3_CHECKS: dict[str, Check] = {
     "WIDGET-06": _card_case(Daylight, _daylight),
     "WIDGET-07": _card_case(Money, _money),
     "WIDGET-09": _card_case(PlaceIntro, _intro),
-    "WIDGET-17": _card_case(PublicHolidays, _released),
+    "WIDGET-17": widget_17,
     "WIDGET-18": _card_case(TimeDifference, _released),
 }

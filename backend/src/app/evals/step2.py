@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from app.contract.chat import RunError
-from app.evals.checks import CHECKS, Check, CheckResult, RunRecord
+from app.evals.checks import CHECKS, STEP_2_CHECKS, Check, CheckResult, RunRecord
 from app.evals.checks._types import ERRORED_REASON
 from app.evals.travellers import ScriptedTraveller
 from app.llm.core.prices import MICRO_USD, ceiling
@@ -116,10 +116,15 @@ class Plan:
         return sum(j.messages for j in self.jobs)
 
     def trial_jobs(self) -> list[Job]:
-        """The longest script of the set, once per model and design."""
-        longest = max(self.jobs, key=lambda j: j.messages)
+        """The longest script of the set, once per model and design; with step 3 cases, the
+        longest of theirs too, so a question about a place is measured (its calls differ)."""
+        longest = [max(self.jobs, key=lambda j: j.messages)]
+        asking = [j for j in self.jobs if j.case_id not in STEP_2_CHECKS]
+        if asking and longest[0].case_id in STEP_2_CHECKS:
+            longest.append(max(asking, key=lambda j: j.messages))
         return [
-            Job(longest.case_id, longest.script_name, longest.script, d, m, 0)
+            Job(job.case_id, job.script_name, job.script, d, m, 0)
+            for job in longest
             for m in self.models
             for d in self.designs
         ]
