@@ -993,6 +993,30 @@ describe("Workspace: a trip's place", () => {
     expect(within(panel()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
+  // The place and month are unchanged, so no run asks for the card: it comes with the page's read.
+  it("shows a card a reply's read brings, and announces it", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    await stream(start(), done);
+    await act(async () => server.streams[0]!.close());
+    await waitFor(() => expect(tripReads()).toHaveLength(1));
+    server.state.trip = { place: LISBON, name: "Lisbon", facts: [card("money")] };
+    await say("Thanks");
+    expect(await within(panel()).findByRole("heading", { name: "Money" })).toBeInTheDocument();
+    expect(await screen.findByText("1 new card in your trip.")).toHaveAttribute("role", "status");
+  });
+
+  it("leaves a loading card to the run that is bringing it, whatever a read holds", async () => {
+    renderPlace({ replies: [reply(saved(4))] });
+    await stream(start("money"));
+    await within(panel()).findByText("Loading Money");
+    const old = card("money", LISBON, { state: "error", sources: [] });
+    server.state.trip = { place: LISBON, name: "Lisbon", facts: [old] };
+    await say("Thanks");
+    await waitFor(() => expect(tripReads()).toHaveLength(1));
+    expect(within(panel()).getByText("Loading Money")).toBeInTheDocument();
+    expect(within(panel()).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
   it("shows a card another tab added", async () => {
     renderPlace({ replies: [reply(saved(4))] });
     server.state.trip = {
