@@ -384,4 +384,33 @@ describe("Canvas and the map", () => {
     );
     expect(screen.getByRole("link", { name: "Brief" })).toBeInTheDocument();
   });
+
+  it("shows the section it is asked for, marks it, and leaves focus where it is", () => {
+    const page = (goTo?: { id: "place"; n: number }) => (
+      <>
+        <button type="button">Trip</button>
+        <Canvas sections={["brief", "place"]} place="Lisbon" goTo={goTo}>
+          <section id="brief">Brief content</section>
+          <section id="place">Place content</section>
+        </Canvas>
+      </>
+    );
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    try {
+      const { rerender } = render(page());
+      expect(scrollTo).not.toHaveBeenCalled();
+      const tab = screen.getByRole("button", { name: "Trip" });
+      tab.focus();
+      rerender(page({ id: "place", n: 1 }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("link", { name: "Lisbon" })).toHaveAttribute("aria-current", "true");
+      expect(tab).toHaveFocus();
+      // The same request again (a later render) does not scroll the traveller back.
+      rerender(page({ id: "place", n: 1 }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+    }
+  });
 });

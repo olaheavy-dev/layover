@@ -42,7 +42,8 @@ function scrollToSection(root: HTMLElement, target: HTMLElement) {
   const bar = root.querySelector("nav")?.getBoundingClientRect().height ?? 0;
   const top =
     root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - bar;
-  root.scrollTo({ top });
+  // jsdom has no scrollTo.
+  root.scrollTo?.({ top });
 }
 
 // Any part of the element is inside the canvas's visible box.
@@ -71,6 +72,7 @@ export function Canvas({
   leading,
   top,
   contained = false,
+  goTo,
   children,
 }: {
   sections?: SectionId[];
@@ -85,6 +87,9 @@ export function Canvas({
   top?: React.ReactNode;
   // The shared trip's centred container, in place of the panel's padding.
   contained?: boolean;
+  // A section the page asks to be shown (the trip's place, when the traveller opens the Trip tab
+  // to see new facts). A new `n` asks again. Focus stays where it is.
+  goTo?: { id: SectionId; n: number };
   children?: React.ReactNode;
 }) {
   const scroller = useRef<HTMLElement>(null);
@@ -192,6 +197,20 @@ export function Canvas({
     // `shown` is made from `key`; the effect rebuilds when the sections or the leading one change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, leading]);
+
+  // After the scroll listener above, so the section is marked before the scroll is heard. The jump
+  // is instant, so there is no motion to reduce.
+  useEffect(() => {
+    const root = scroller.current;
+    const target = goTo ? root?.querySelector<HTMLElement>(`#${goTo.id}`) : null;
+    if (!goTo || !root || !target) return;
+    scrollToSection(root, target);
+    pinnedTop.current = root.scrollTop;
+    pin(goTo.id);
+    report?.(goTo.id, "scroll");
+    // Only a new request moves the canvas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo?.n]);
 
   // The map follows the section the traveller scrolls to; a click is reported as a choice, below.
   useEffect(() => {
