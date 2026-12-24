@@ -76,6 +76,12 @@ describe("Add to trip", () => {
     expect(addButton()).not.toBeInTheDocument();
   });
 
+  it("does not show on a card about the other listing of the same place", () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    show(card("money", israel), { place: { ...israel, country: "Palestine" } });
+    expect(addButton()).not.toBeInTheDocument();
+  });
+
   it("does not show on a card that says nothing about its place", () => {
     show(card("daylight", LISBON, { about: null }));
     expect(addButton()).not.toBeInTheDocument();

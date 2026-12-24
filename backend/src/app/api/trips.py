@@ -67,7 +67,9 @@ async def get_trip(trip_id: TripId, session: SessionDep) -> WorkingTrip:
     if trip is None:
         raise Problem(404, detail="No such trip.")
     now = trip_state(trip, _today())
-    facts = await load_facts(session, trip.id, trip.place.id) if trip.place else []
+    facts = (
+        await load_facts(session, trip.id, trip.place.id, trip.place.country) if trip.place else []
+    )
     return WorkingTrip(
         id=trip.id,
         messages=[

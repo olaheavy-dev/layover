@@ -62,11 +62,13 @@ from app.tools.place_match import (
     MorePlaces,
     NoPlace,
     OnePlace,
+    Place,
     PlaceAsk,
     SeveralPlaces,
     TooManyPlaces,
     WhichTown,
     about_place,
+    same_place,
     trip_place,
 )
 from app.tools.place_match import match as match_places
@@ -178,17 +180,17 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
     current = places.current
     match match_places(asks):
         case OnePlace(place=listed):
-            same = current is not None and current.id == listed.id
-            return current if same and current is not None else about_place(listed)
+            named = about_place(listed)
+            return current if current is not None and same_place(current, named) else named
         case SeveralPlaces(places=found):
-            if current is not None and current.id in [p.id for p in found]:
+            if current is not None and any(same_place(current, about_place(p)) for p in found):
                 return current
             return Reply("", [which_place([about_place(p) for p in found], sets_place=False)])
         case NoPlace(reason="none"):
             # "And in August?" after an answer about Porto is about Porto. Every sentence names
             # its place, so a wrong guess is seen.
             last = places.answered
-            if last is not None and (current is None or current.id != last.id):
+            if last is not None and (current is None or not same_place(current, last)):
                 return last
             return current if current is not None else which_reply(WHICH_PLACE_TEXT)
         case NoPlace():
@@ -419,13 +421,13 @@ def question_about(asks: Sequence[PlaceAsk], places: PlaceState, intent: Intent)
     others = []
     for ask in asks:
         found = match_places([ask])
-        ids: list[str] = []
+        meant: Sequence[Place] = ()
         if isinstance(found, OnePlace):
-            ids = [found.place.id]
+            meant = [found.place]
         elif isinstance(found, SeveralPlaces):
-            ids = [p.id for p in found.places]
+            meant = found.places
         # A name that means the trip's own place asks nothing.
-        if current is None or current.id not in ids:
+        if current is None or not any(same_place(current, about_place(p)) for p in meant):
             others.append(ask)
     return _question_for(match_places(others), places, intent)
 
@@ -486,7 +488,7 @@ async def answer_reply(
     if answer.kind == "town" and answer.town is not None:
         found = answer.town
         place = trip_place(found.place) if isinstance(found, OnePlace) else None
-        if place is not None and current is not None and place.id == current.id:
+        if place is not None and current is not None and same_place(place, current):
             lead = ALREADY_TEXT.format(name=place.name)
             return brief_reply(brief, Extracted(), current, today, lead=lead)
         # A town the traveller names when asked is offered, whatever they said before.
@@ -605,14 +607,15 @@ async def _yes(
         extracted = await extract(answer.rest, brief, asked)
     if extracted.origin is None:
         extracted = replace(extracted, origin=_departure(brief, places, answer.rest).origin)
-    if current is not None and current.id == place.id:
+    if current is not None and same_place(current, place):
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
     lead = SET_TEXT.format(name=place.name)
     brief, extracted, month = _month(answer, place, brief, extracted, places, today)
     if month:
         lead = f"{lead} {MONTH_TEXT.format(month=month)}"
-    if current is not None:
+    # Another listing of the same place keeps no cards of its own to go back to.
+    if current is not None and current.id != place.id:
         lead = f"{lead} {KEPT_TEXT.format(name=current.name)}"
     reply = brief_reply(brief, extracted, place, today, lead=lead)
     return replace(reply, set_place=place)

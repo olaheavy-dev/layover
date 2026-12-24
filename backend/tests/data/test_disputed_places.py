@@ -5,14 +5,23 @@ row by row, with a quote and the date read, in `tools/data/disputed-places.json`
 """
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from app.sources.country_codes import country_code_for
-from app.sources.currency import currency_for
+from app.sources.currency import currencies_at, currency_for
 from app.sources.holidays import national_holidays
-from app.tools.place_match import OnePlace, PlaceAsk, match, places
+from app.tools.place_match import (
+    NoPlace,
+    OnePlace,
+    PlaceAsk,
+    SeveralPlaces,
+    listed_place,
+    match,
+    places,
+)
 from app.tools.search_query import SearchQuery, build_query
 
 
@@ -50,9 +59,9 @@ def test_the_russian_claimed_crimea_region_is_not_a_second_crimea() -> None:
     assert (matched.place.id, matched.place.country) == ("Q128499", "Ukraine")
 
 
-def test_western_sahara_is_a_country_with_a_code_a_currency_and_holidays() -> None:
+def test_western_sahara_is_a_country_with_a_code_and_a_currency() -> None:
     """Working: Wikidata gives Q6250 the code EH (P297) and one currency, the Moroccan dirham
-    (P38), read 24 Dec 2026. The `holidays` library has its own EH calendar."""
+    (P38), read 24 Dec 2026."""
     entries = [p for p in places() if p.country == "Western Sahara" and p.kind == "country"]
     assert [p.id for p in entries] == ["Q6250"]
     for place_id in ("Q842810", "Q3544425", "Q47837", "Q6250"):
@@ -60,8 +69,115 @@ def test_western_sahara_is_a_country_with_a_code_a_currency_and_holidays() -> No
     currency = currency_for("Q6250")
     assert currency is not None
     assert currency.code == "MAD"
-    card = national_holidays("EH", 2027, 1)
-    assert card.state in ("filled", "empty")
+
+
+@pytest.mark.parametrize("month", [1, 5, 11])
+def test_western_sahara_holidays_are_not_known(month: int) -> None:
+    """Owner, 24 Dec 2026: "Not known". The `holidays` library's only EH calendar is the Sahrawi
+    Republic's, and gov.uk/foreign-travel-advice/western-sahara/safety-and-security says "Most of
+    Western Sahara is under administration of Morocco" (read 24 Dec 2026). In May 2027 that
+    calendar has holidays and in others none; neither is shown."""
+    card = national_holidays("EH", 2027, month, place="Laayoune")
+    assert card.state == "not_known"
+    assert card.missing == "No holiday list for this country"
+    assert card.place == "Laayoune"
+    assert not card.holidays
+    assert [s.status for s in card.sources] == ["unavailable"]
+
+
+def test_the_western_sahara_currency_is_dated_the_day_its_row_was_read() -> None:
+    """The rest of the currency file was downloaded earlier; this row was read on 24 Dec 2026."""
+    currency = currency_for("Q6250")
+    assert currency is not None
+    assert currency.source.data_date == date(2026, 12, 24)
+    area = currencies_at("EH")
+    assert area is not None
+    assert area.source.data_date == date(2026, 12, 24)
+    codes = json.loads(
+        (Path(__file__).resolve().parents[2] / "src/app/data/country_codes.json").read_text("utf-8")
+    )
+    assert codes["read"] == {"Q6250": "2026-12-24"}
+
+
+@pytest.mark.parametrize(
+    ("name", "former", "place_id", "country"),
+    [
+        ("Dakhla", "Morocco", "Q345204", "Western Sahara"),
+        ("Laayoune", "Morocco", "Q47837", "Western Sahara"),
+        ("Peja", "Serbia", "Q112657", "Kosovo"),
+        ("Yalta", "Russia", "Q128499", "Ukraine"),
+        ("Crimea", "Russia", "Q756294", "Ukraine"),
+        ("Gilo", "Israel", "Q1524664", "Palestine"),
+    ],
+)
+def test_a_place_named_with_its_former_country_is_still_found(
+    name: str, former: str, place_id: str, country: str
+) -> None:
+    ask = PlaceAsk(name=name, country=former)
+    matched = match([ask])
+    assert isinstance(matched, OnePlace), matched
+    assert (matched.place.id, matched.place.country) == (place_id, country)
+    query = build_query([ask], "taxis")
+    assert isinstance(query, SearchQuery), query
+    assert (query.place.id, query.place.country) == (place_id, country)
+    # A card or a slug saved with the former country reads as today's listing.
+    listed = listed_place(place_id, former)
+    assert listed is not None
+    assert listed.country == country
+
+
+def test_a_country_that_never_listed_the_place_is_not_a_former_one() -> None:
+    matched = match([PlaceAsk(name="Dakhla", country="France")])
+    assert isinstance(matched, NoPlace)
+    assert matched.reason == "unknown"
+
+
+def test_jerusalem_is_a_choice_between_its_two_listings() -> None:
+    """Owner, 24 Dec 2026: "Both, and ask"."""
+    matched = match([PlaceAsk(name="Jerusalem")])
+    assert isinstance(matched, SeveralPlaces)
+    assert [(p.id, p.country) for p in matched.places] == [
+        ("Q1218", "Israel"),
+        ("Q1218", "Palestine"),
+    ]
+    query = build_query([PlaceAsk(name="Jerusalem")], "taxis")
+    assert not isinstance(query, SearchQuery)
+    assert query.reason == "which_country"
+
+
+@pytest.mark.parametrize(("country", "code"), [("Israel", "IL"), ("Palestine", "PS")])
+def test_jerusalem_named_with_a_country_follows_that_country(country: str, code: str) -> None:
+    matched = match([PlaceAsk(name="Jerusalem", country=country)])
+    assert isinstance(matched, OnePlace)
+    assert matched.place.country == country
+    listed = listed_place("Q1218", country)
+    assert listed is not None
+    assert (listed.country, listed.country_code) == (country, code)
+
+
+@pytest.mark.parametrize(
+    "place_id", ["Q1524664", "Q2920377", "Q2918013", "Q2369607", "Q502272", "Q168140"]
+)
+def test_the_west_bank_and_east_jerusalem_places_are_palestine_s_only(place_id: str) -> None:
+    """Owner, 24 Dec 2026: "Palestine"."""
+    assert _listed(place_id) == ["Palestine"]
+
+
+def test_junagadh_and_manavadar_is_under_india() -> None:
+    """Wikidata Q19807103 gives India as its country (P17), read 24 Dec 2026."""
+    assert _listed("Q19807103") == ["India"]
+
+
+@pytest.mark.parametrize(
+    "place_id", ["Q513200", "Q1452368", "Q124725", "Q2017517", "Q2510536", "Q201085"]
+)
+def test_an_area_listed_under_another_entry_is_left_out(place_id: str) -> None:
+    assert _listed(place_id) == []
+
+
+def test_western_sahara_does_not_take_one_side_s_name_for_itself() -> None:
+    matched = match([PlaceAsk(name="Southern Provinces")])
+    assert not (isinstance(matched, OnePlace) and matched.place.id == "Q6250")
 
 
 def test_a_web_search_for_a_western_sahara_place_names_western_sahara() -> None:

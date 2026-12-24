@@ -85,6 +85,7 @@ from app.contract.widgets.web_results import WebResults
 from app.llm.maf.graph import GraphEvent, RoutingGraph, Step
 from app.tools.airports import Found
 from app.tools.folding import fold
+from app.tools.place_match import same_place
 from app.tools.query_check import SearchRefused, bind_trip
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
 
@@ -345,7 +346,7 @@ class Supervisor:
         named = named_place(turn.text, places.offered)
         if named is not None:
             current = places.current
-            if current is not None and current.id == named.place.id:
+            if current is not None and same_place(current, named.place):
                 return PlaceAnswer("yes", named.place)  # "already about", nothing written
             # Only "use <place>", on a trip with no place, sets it without a new offer.
             direct = named.use and not named.said_yes and current is None
@@ -427,7 +428,7 @@ class Supervisor:
         if self._team.research is None:
             return Reply(CANT_HELP_TEXT)
         current = turn.places.current
-        saved = turn.saved if current is not None and current.id == place.id else ()
+        saved = turn.saved if current is not None and same_place(current, place) else ()
         asked: list[tuple[FactKind, bool]] = []
         reply = await self._team.research(
             question,

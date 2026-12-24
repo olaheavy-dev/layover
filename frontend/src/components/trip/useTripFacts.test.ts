@@ -150,6 +150,22 @@ describe("useTripFacts", () => {
     expect(server.streams).toHaveLength(2);
   });
 
+  // Jerusalem is one ID listed under Israel and under Palestine (owner, 24 Dec 2026).
+  it("another listing of the same place drops the old cards and asks again", async () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    const palestine = { ...israel, country: "Palestine" };
+    const saved = card("money", israel);
+    const view = await hook([saved], { place: israel, monthKey: "2027-05" });
+    expect(kinds(view.result.current.widgets)).toEqual(["money"]);
+
+    server.state.trip = { place: palestine, facts: [saved, card("daylight", palestine)] };
+    view.rerender({ place: palestine, monthKey: "2027-05" });
+    expect(view.result.current.widgets).toEqual([]);
+    await settle();
+    expect(kinds(view.result.current.widgets)).toEqual(["daylight"]);
+    expect(server.streams).toHaveLength(2);
+  });
+
   it("a new month puts the dated cards back to loading and asks again", async () => {
     const view = await hook([card("money"), card("daylight"), card("sea_conditions")]);
     server.state.trip = { place: LISBON, month_key: "2027-06", facts: [card("money")] };

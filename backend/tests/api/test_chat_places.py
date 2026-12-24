@@ -106,6 +106,7 @@ class Chat:
     answer: Callable[[], Reply] = nothing_found
     lookups: tuple[FactKind, ...] = ()
     asked_about: list[str] = field(default_factory=list)  # the places the research step was given
+    asked_in: list[str] = field(default_factory=list)  # and the country of each
 
     async def say(
         self,
@@ -133,6 +134,7 @@ class Chat:
         async def research(*args: Any) -> Reply:
             self.calls.append("research")
             self.asked_about.append(args[1].name)
+            self.asked_in.append(args[1].country)
             on_tool = args[-1]
             for kind in self.lookups:
                 on_tool(kind, True)
@@ -1439,3 +1441,58 @@ def test_a_stored_not_known_card_without_a_place_still_reads() -> None:
     card = read_stored_widget(old)
     assert isinstance(card, NotKnown)
     assert card.about is None
+
+
+async def test_jerusalem_asks_and_the_trip_follows_the_country_chosen(chat: Chat) -> None:
+    """One ID under Israel and Palestine (owner, 24 Dec 2026: "Both, and ask")."""
+    asked = await plan(chat, "A week in Jerusalem", "Jerusalem")
+    [choices] = asked.widgets
+    assert [o.label for o in choices.options] == [
+        "Jerusalem, Israel",
+        "Jerusalem, Palestine",
+        "Not yet",
+    ]
+    assert len({o.value for o in choices.options}) == 3
+    reply = await chat.say("Jerusalem, Israel")
+    assert chat.calls == []
+    assert (reply.trip["place"]["country"], reply.trip["place"]["country_code"]) == ("Israel", "IL")
+
+    other = await chat.say(
+        "Plan Jerusalem, Palestine instead", "plan_trip", [("Jerusalem", "Palestine")], Extracted()
+    )
+    assert other.offer.place.country == "Palestine"
+    swapped = await chat.say("Yes, change to Jerusalem")
+    assert (swapped.trip["place"]["country"], swapped.trip["place"]["country_code"]) == (
+        "Palestine",
+        "PS",
+    )
+    assert "cards are kept" not in swapped.text
+
+
+async def test_a_side_question_about_jerusalem_is_answered_for_the_country_picked(
+    chat: Chat,
+) -> None:
+    asked = await chat.say("What's Jerusalem like?", "destination_facts", ["Jerusalem"])
+    assert asked.kinds == ["choices"]
+    seen: list[str] = []
+
+    def answer() -> Reply:
+        card = NotKnown(
+            kind="not_known",
+            state="not_known",
+            sources=[],
+            missing="That fact",
+            about=PlaceRef(id="Q1218", country="Palestine"),
+        )
+        seen.append("answered")
+        return Reply("Here.", [card])
+
+    chat.answer = answer
+    picked = await chat.say("Jerusalem, Palestine")
+    assert seen == ["answered"]
+    assert picked.offer.place.country == "Palestine"
+    # The next question, naming no place, is about the listing just answered.
+    await chat.say("Not yet")
+    chat.answer = nothing_found
+    await chat.say("And in August?", "destination_facts", [])
+    assert chat.asked_in[-1] == "Palestine"

@@ -34,7 +34,13 @@ from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.place_offer import PlaceOffer
 from app.tools.airports import Choose, Found, find_departure
 from app.tools.folding import fold
-from app.tools.place_match import PlaceAsk, countries_of, list_label, listed_place
+from app.tools.place_match import (
+    PlaceAsk,
+    countries_of,
+    list_label,
+    listed_place,
+    same_place,
+)
 from app.trips.store import StoredMessage, StoredTrip
 from app.trips.stored_widgets import read_stored_widget
 
@@ -179,7 +185,7 @@ def should_offer(
     """Not for the trip's own place. After "Not yet", only when the traveller asks for a plan."""
     if place.kind not in TRIP_PLACE_KINDS or intent not in _OFFERING:
         return False
-    if current is not None and place.id == current.id:
+    if current is not None and same_place(place, current):
         return False
     return place.id not in declined or intent in PLANNING
 
@@ -209,21 +215,22 @@ def answered_place(messages: Sequence[StoredMessage]) -> TripPlace | None:
     did not know about one place."""
     for widget in _latest_reply(messages):
         if isinstance(widget, PlaceWidget | NotKnown) and widget.about is not None:
-            return listed_place(widget.about.id)
+            return listed_place(widget.about.id, widget.about.country)
     return None
 
 
 def offered_places(messages: Sequence[StoredMessage]) -> tuple[TripPlace, ...]:
     """Every place Layover has offered in this trip, for "use <place>" later."""
-    found: dict[str, TripPlace] = {}
+    found: dict[tuple[str, str], TripPlace] = {}
     for message in messages:
         if message.role != "layover":
             continue
         for widget in (read_stored_widget(raw) for raw in message.widgets):
             if isinstance(widget, PlaceOffer) and widget.place is not None:
-                found[widget.place.id] = widget.place
+                found[widget.place.id, widget.place.country] = widget.place
             elif isinstance(widget, Choices):
-                found.update({o.place.id: o.place for o in widget.options or [] if o.place})
+                offered = (o.place for o in widget.options or [] if o.place)
+                found.update({(p.id, p.country): p for p in offered})
     return tuple(found.values())
 
 
@@ -374,7 +381,16 @@ def which_place(places: Sequence[TripPlace], sets_place: bool) -> Choices:
     """ "Which Barcelona?". With `sets_place` the pick is the yes, and "Not yet" is offered."""
     names = {place.name for place in places}
     what = next(iter(names)) if len(names) == 1 else "place"
-    options = [ChoiceOption(label=f"{p.name}, {p.country}", value=p.id, place=p) for p in places]
+    ids = [p.id for p in places]
+    options = [
+        ChoiceOption(
+            label=f"{p.name}, {p.country}",
+            # Each option needs its own value: one ID in two countries also names the country.
+            value=f"{p.id}:{p.country}" if ids.count(p.id) > 1 else p.id,
+            place=p,
+        )
+        for p in places
+    ]
     if sets_place:
         options.append(ChoiceOption(label=NOT_YET, value="not_yet"))
     return Choices(
@@ -575,9 +591,10 @@ def named_place(text: str, places: Sequence[TripPlace]) -> Named | None:
     if found is None:
         return None
     named = [place for place in places if fold(place.name) == found[3]]
-    if len(named) != 1:
+    # One place offered before and after it moved country is one place; Jerusalem's two are not.
+    if not named or not all(same_place(named[-1], place) for place in named):
         return None
-    return Named(named[0], found[1] is not None, found[2] == "use")
+    return Named(named[-1], found[1] is not None, found[2] == "use")
 
 
 def month_text(when: TravelTime) -> str:

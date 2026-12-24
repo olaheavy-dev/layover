@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePins } from "@/components/chat/pins";
 import { PLACE_ORDER } from "@/components/trip/sections";
 import type { ChatWidget } from "@/lib/chat/client";
-import { aboutOf, isFact, type TripPlace } from "@/lib/facts";
+import { aboutOf, isAbout, isFact, listingOf, type TripPlace } from "@/lib/facts";
 
 import { ActionButton } from "./WidgetParts";
 
@@ -21,7 +21,7 @@ export function canAddToTrip(widget: ChatWidget, place: TripPlace | undefined): 
   if (!place || widget.state !== "filled" || !ADDABLE.has(widget.kind)) return false;
   const about = aboutOf(widget);
   if (!about) return false;
-  return widget.kind === "advice_card" ? about.country === place.country : about.id === place.id;
+  return widget.kind === "advice_card" ? about.country === place.country : isAbout(widget, place);
 }
 
 // The month a dated card is for, as far as the card says; null for a card with no date.
@@ -54,7 +54,7 @@ function otherSum(card: ChatWidget, held: ChatWidget): boolean {
 function inPanel(widget: ChatWidget, facts: ChatWidget[]): boolean {
   const key = (card: ChatWidget) => {
     const about = aboutOf(card);
-    const where = card.kind === "advice_card" ? about?.country : about?.id;
+    const where = card.kind === "advice_card" ? about?.country : about && listingOf(about);
     return JSON.stringify([card.kind, where, monthOf(card)]);
   };
   return facts.some(

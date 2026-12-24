@@ -583,6 +583,9 @@ def apply_disputed(rows: list[Row], table: Row) -> tuple[list[Row], list[str]]:
         # A place left out is matched by the entry it is the same as, so applying the table twice is safe.
         if not (found if take is not None else copies.get(entry["same_as"])):
             raise SystemExit(f"disputed-places.json: {qid} ({entry['name']!r}) matches no place in the list, so nothing was written.")
+        for row in found:
+            if row["name"] != entry["name"]:
+                raise SystemExit(f"disputed-places.json: {qid} is called {entry['name']!r}, but the list has {row['name']!r}, so nothing was written.")
         if take is not None and take not in countries:
             raise SystemExit(f"disputed-places.json: {qid} takes {take!r}, which is not a listed country, so nothing was written.")
         for row in found:
@@ -612,6 +615,39 @@ def moved_places(before: list[Row], after: list[Row]) -> list[str]:
         for qid in sorted(old.keys() & new.keys())
         if old[qid][1] != new[qid][1]
     ]
+
+
+def formerly(table: Row) -> dict[str, list[str]]:
+    """Each place's ID and the countries the table took it from, so the app still finds it named with one of them.
+    A place left out passes them to the entry that is the same area (`same_as`)."""
+    found: dict[str, set[str]] = {}
+    for entry in table.get("places", []):
+        found.setdefault(entry["wikidata"] if entry["take"] is not None else entry["same_as"], set()).update(entry["drops"])
+    return {qid: sorted(found[qid]) for qid in sorted(found)}
+
+
+def newly_shared(before: list[Row], after: list[Row]) -> list[str]:
+    """One line for each place listed under several countries that was not listed under all of them before."""
+
+    def by_id(rows: list[Row]) -> dict[str, tuple[str, set[str]]]:
+        found: dict[str, tuple[str, set[str]]] = {}
+        for row in rows:
+            found.setdefault(row["id"], (row["name"], set()))[1].add(row["country"])
+        return found
+
+    old, new = by_id(before), by_id(after)
+    return [
+        f"{qid} {name}: listed under {', '.join(sorted(countries))}"
+        for qid, (name, countries) in sorted(new.items())
+        if len(countries) > 1 and not countries <= old.get(qid, ("", set()))[1]
+    ]
+
+
+def _changes(before: list[Row], after: list[Row]) -> list[str]:
+    """The owner's lines for what changed between two lists."""
+    moves, shared = moved_places(before, after), newly_shared(before, after)
+    lines = [f"places that moved between countries: {len(moves)}", *moves] if moves else []
+    return lines + ([f"places newly listed under several countries: {len(shared)}", *shared] if shared else [])
 
 
 def _reviewed(table: Row) -> Row:
@@ -832,7 +868,10 @@ def render(document: Row) -> str:
         f"    {json.dumps(country, ensure_ascii=False)}: [\n" + ",\n".join(groups[country]) + "\n    ]" for country in sorted(groups)
     )
     head = json.dumps(document["source"], indent=2, ensure_ascii=False).replace("\n", "\n  ")
-    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "places": {{\n{body}\n  }}\n}}\n'
+    # One place per line here too: the countries the disputed-places table took each from.
+    former = ",\n".join(f"    {json.dumps(qid)}: {json.dumps(left, ensure_ascii=False)}" for qid, left in document.get("formerly", {}).items())
+    former = f'\n  "formerly": {{\n{former}\n  }},' if former else ""
+    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},{former}\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
 def reapply_alias_rules(document: Row, extra: Row | None = None) -> tuple[Row, dict[str, int]]:
@@ -862,7 +901,7 @@ def load_document(path: Path) -> Row:
         for country, rows in raw["places"].items()
         for row in rows
     ]
-    return {"source": raw["source"], "places": places}
+    return {"source": raw["source"], **({"formerly": raw["formerly"]} if "formerly" in raw else {}), "places": places}
 
 
 MAX_TOTAL_DROP = 0.10  # the agent's call (default): refuse a refresh that loses more than 10% of the entries
@@ -979,9 +1018,9 @@ def main(
         document, table = load_document(args.output), load_disputed(args.disputed)
         places, notes = apply_disputed(document["places"], table)
         source = {**document["source"], **({"reviewed": _reviewed(table)} if "read" in table else {})}
-        _write_whole(args.output, render({"source": source, "places": places}))
+        _write_whole(args.output, render({"source": source, "formerly": formerly(table), "places": places}))
         print(f"Rewrote {args.output}: {len(document['places'])} entries before, {len(places)} after.")
-        _needs_owner(notes)
+        _needs_owner(notes + _changes(document["places"], places))
         return 0
 
     if args.positions_only:
@@ -1033,6 +1072,7 @@ def main(
                 + [f"# {name} (territories)\n{text}" for name, text in build_territory_queries().items()]
             ),
         },
+        "formerly": formerly(table),
         "places": places,
     }
     compare = args.compare_with or DEFAULT_COMPARE
@@ -1048,18 +1088,19 @@ def main(
             return 1
         if refusal:
             print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
-        try:
-            old_places = load_document(compare)["places"]
-        except (OSError, ValueError, KeyError, TypeError):
-            old_places = []  # nothing readable to compare with
+    try:
+        old_places = load_document(compare)["places"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        old_places = []  # nothing readable to compare with
+        print(f"Could not compare with {compare} ({type(error).__name__}), so no move between countries is listed.")
+    if old_places:
         position_problems = _position_problems(old_places, places)
         if position_problems and not args.accept_position_loss:
             _refuse_position_loss(position_problems)
             return 1
         if position_problems:
             print("Accepted (--accept-position-loss):\n  " + "\n  ".join(position_problems))
-        moves = moved_places(old_places, places)
-        notes += [f"places that moved between countries: {len(moves)}", *moves] if moves else []
+        notes += _changes(old_places, places)
     _write_whole(args.output, render(document))
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
     _needs_owner(notes)

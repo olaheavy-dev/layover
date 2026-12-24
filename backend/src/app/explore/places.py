@@ -124,6 +124,13 @@ def _shared_names() -> dict[str, tuple[Entry, ...]]:
 
 
 @cache
+def _former() -> dict[str, list[str]]:
+    """Each place's ID and the countries the disputed-places table took it from."""
+    former: dict[str, list[str]] = json.loads(_DATA.read_text(encoding="utf-8")).get("formerly", {})
+    return former
+
+
+@cache
 def _town_names() -> dict[str, tuple[Entry, ...]]:
     """A stem or "stem-country" -> every town or city with that name, however many. A bare name
     is not always a slug: a region or country elsewhere can take it (Paraná, Argentina, takes
@@ -135,6 +142,18 @@ def _town_names() -> dict[str, tuple[Entry, ...]]:
             continue
         groups[stem].append(entry)
         groups[f"{stem}-{slug_stem(entry.place.country)}"].append(entry)
+    # A link saved with a former country ("yalta-russia") still opens the place, unless a town
+    # listed there today takes that name.
+    moved: dict[str, list[Entry]] = defaultdict(list)
+    for entry in all_places():
+        stem = slug_stem(entry.place.name)
+        if not stem or entry.kind != "place":
+            continue
+        for country in _former().get(entry.place.qid, ()):
+            moved[f"{stem}-{slug_stem(country)}"].append(entry)
+    for name, entries in moved.items():
+        if name not in groups:
+            groups[name] = entries
     return {k: tuple(v) for k, v in groups.items()}
 
 

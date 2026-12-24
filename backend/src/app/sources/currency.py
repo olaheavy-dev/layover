@@ -53,12 +53,13 @@ class AreaCurrencies(BaseModel):
     source: SourceLabel
 
 
-def _label(source: dict[str, str]) -> SourceLabel:
+def _label(source: dict[str, str], read: str | None = None) -> SourceLabel:
+    """`read` is the day one row was read, when that is not the day the file was downloaded."""
     return SourceLabel(
         status="cached",
         source=source["name"],
         source_url=source["page"],
-        data_date=date.fromisoformat(source["downloaded"]),
+        data_date=date.fromisoformat(read or source["downloaded"]),
         date_kind="downloaded",
     )
 
@@ -82,7 +83,7 @@ def _by_code() -> dict[str, AreaCurrencies]:
             found[code] = AreaCurrencies(
                 name=entry["name"],
                 currencies=entry["currencies"],
-                source=_label(countries["source"]),
+                source=_label(countries["source"], entry.get("read")),
             )
     return found
 
@@ -106,5 +107,7 @@ def currency_for(country_qid: str) -> CountryCurrency | None:
         return None
     currency = entry["currencies"][0]
     return CountryCurrency(
-        code=currency["code"], name=currency["name"], source=_label(data["source"])
+        code=currency["code"],
+        name=currency["name"],
+        source=_label(data["source"], entry.get("read")),
     )

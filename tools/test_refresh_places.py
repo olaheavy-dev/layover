@@ -1665,7 +1665,8 @@ def place(qid: str, name: str, country: str, kind: str = "place") -> dict:
 
 
 def entry(qid: str, take: str | None, **more: object) -> dict:
-    return {"wikidata": qid, "name": qid, "take": take, "drops": ["Russia"], **more}
+    name = {"Q128499": "Yalta", "Q15966495": "Republic of Crimea", "Q756294": "Crimea"}.get(qid, qid)
+    return {"wikidata": qid, "name": name, "take": take, "drops": ["Russia"], **more}
 
 
 YALTA_ROWS = [
@@ -1776,6 +1777,55 @@ class DisputedPlaces(unittest.TestCase):
             self.assertNotIn(("Q128499", "Russia"), self.pairs(document["places"]))
             self.assertEqual(document["source"], {"name": "Wikidata", "reviewed": {"table": "tools/data/disputed-places.json", "read": "2026-12-24"}})
 
+    def test_a_row_whose_name_is_not_its_entry_s_name_stops_the_tool(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "Q128499.*Sudak.*Yalta"):
+            r.apply_disputed(YALTA_ROWS, {"places": [{**entry("Q128499", "Ukraine"), "name": "Sudak"}]})
+
+    def test_the_countries_each_place_left_are_kept_for_the_app(self) -> None:
+        # A place left out passes its former countries to the entry that is the same area.
+        table = {"places": [entry("Q128499", "Ukraine"), entry("Q15966495", None, same_as="Q756294"), {**entry("Q756294", "Ukraine"), "drops": ["Moldova"]}]}
+        self.assertEqual(r.formerly(table), {"Q128499": ["Russia"], "Q756294": ["Moldova", "Russia"]})
+        document = {"source": {}, "formerly": r.formerly(table), "places": YALTA_ROWS}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            out.write_text(r.render(document), encoding="utf-8")
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["formerly"], document["formerly"])
+            self.assertEqual(r.load_document(out)["formerly"], document["formerly"])
+
+    def test_applying_the_table_prints_the_moves_and_each_new_place_in_two_countries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "disputed-places.json"
+            table.write_text(json.dumps({"read": "2026-12-24", "places": [entry("Q128499", "Ukraine")]}), encoding="utf-8")
+            out.write_text(r.render({"source": {}, "places": YALTA_ROWS}), encoding="utf-8")
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                r.main(["--apply-disputed", "--output", str(out), "--disputed", str(table)])
+            self.assertIn("Needs the owner", said.getvalue())
+            self.assertIn("Q128499 Yalta: Russia, Ukraine -> Ukraine", said.getvalue())
+            self.assertEqual(r.load_document(out)["formerly"], {"Q128499": ["Russia"]})
+
+    def test_a_place_newly_in_two_countries_needs_the_owner(self) -> None:
+        old = [place("Q1", "Old", "Russia"), place("Q1", "Old", "Ukraine"), place("Q2", "Kept", "Russia")]
+        new = [*old, place("Q2", "Kept", "Ukraine"), place("Q3", "Born", "Russia"), place("Q3", "Born", "Ukraine")]
+        self.assertEqual(
+            r.newly_shared(old, new),
+            ["Q2 Kept: listed under Russia, Ukraine", "Q3 Born: listed under Russia, Ukraine"],
+        )
+
+    def test_a_refresh_with_no_list_to_compare_with_says_so(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "disputed-places.json"
+            table.write_text(json.dumps({"places": []}), encoding="utf-8")
+            broken = Path(tmp) / "broken.json"
+            broken.write_text("{", encoding="utf-8")
+            answer = payloads(countries=[b("Q212", "Ukraine", "Q212", "Ukraine")])
+            for compare in (Path(tmp) / "absent.json", broken):
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    code = r.main(["--output", str(out), "--compare-with", str(compare), "--disputed", str(table), "--accept-drop"], fetch=lambda _: answer)
+                self.assertEqual(code, 0, compare)
+                self.assertIn(f"Could not compare with {compare}", said.getvalue())
+
     def test_the_refresh_asks_about_western_sahara_as_a_country(self) -> None:
         for query in [*r.build_queries().values(), *r.build_territory_queries().values()]:
             self.assertIn("wd:Q6250", query)
@@ -1788,12 +1838,16 @@ class DisputedPlaces(unittest.TestCase):
             self.assertTrue(row["quote"].strip(), row)
             self.assertRegex(row["read"], r"^\d{4}-\d{2}-\d{2}$")
             self.assertTrue(row["drops"], row)
+            # How the page covers the place: it names it, its position falls in the area, or the owner read it so.
+            self.assertIn(row["match"], {"named", "position", "owner"}, row)
+            if row["match"] != "named":
+                self.assertTrue(row["note"].strip(), row)
             self.assertNotIn(row["take"], row["drops"], row)
 
     def test_the_committed_list_already_holds_the_table(self) -> None:
         document = r.load_document(COMMITTED_LIST)
         rows, notes = r.apply_disputed(document["places"], r.load_disputed(REAL_DISPUTED))
-        self.assertEqual(r.render({**document, "places": rows}), r.render(document))
+        self.assertEqual(r.render({**document, "places": rows, "formerly": r.formerly(r.load_disputed(REAL_DISPUTED))}), r.render(document))
         self.assertEqual(notes, [])
 
 if __name__ == "__main__":
