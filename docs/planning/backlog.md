@@ -78,7 +78,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
-| 212 | #426 | Update `orjson` when a fixed version is released (four dismissed alerts) | Build 3 | `noticed` at the start of the 22 Dec 2026 session; waits for an upstream release |
 | 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
 | 220 | #435 | Travel advice from GOV.UK: the card, sections, entry and safety answers | Build 3 | Step 3, wave 2, PR 8 |
 | 221 | #436 | Wikivoyage guides: fetch, store and search by text | Build 3 | Step 3, wave 2, PR 9 |
@@ -98,6 +97,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 238 | #455 | The cost and weather rows change height when they load on a 360 px phone | Build 3 | `noticed` while building #369 during step 3 |
 | 239 | #469 | Back from a new trip opens the trip again, not the home page | Build 3 | `noticed` in the review of #466 |
 | 240 | #470 | The chat has almost no room in a short window or at 200% zoom | Build 3 | `noticed` in the review of #466; needs a design choice |
+| 242 | #473 | An empty month in Slovakia says regional holidays may apply | Build 3 | `noticed` in the update to `holidays` 0.111 |
+| 243 | #474 | Move off meteorjson before 31 May 2027 | Build 7 | `noticed` in the dependency review; its makers maintain it until then |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |

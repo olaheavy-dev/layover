@@ -15,6 +15,8 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
+from typing import cast
 
 from sqlalchemy import ColumnElement, Integer, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,7 +74,12 @@ async def spend(session: AsyncSession, *, since: date, by: Sequence[str]) -> lis
     for row in await session.execute(stmt):
         values = tuple(row)
         group = tuple("none" if v is None else str(v) for v in values[: len(columns)])
-        calls, failed, cost, given, out, reasoning, p50, p95 = values[len(columns) :]
+        # The group columns are chosen at run time, so the row is untyped: these are the types
+        # PostgreSQL returns for the columns selected after them, in order.
+        calls, failed, cost, given, out, reasoning, p50, p95 = cast(
+            "tuple[int, int, Decimal, int, int, int, int | None, int | None]",
+            values[len(columns) :],
+        )
         # Postgres sums bigints as numeric (a Decimal here): back to whole numbers.
         rows.append(
             SpendRow(

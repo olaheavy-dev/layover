@@ -31,7 +31,8 @@ def data() -> dict[str, Any]:
 
 
 def airport(data: dict[str, Any], iata: str) -> dict[str, Any]:
-    return next(a for a in data["airports"] if a["iata"] == iata)
+    airports: list[dict[str, Any]] = data["airports"]
+    return next(a for a in airports if a["iata"] == iata)
 
 
 def label_of(row: dict[str, Any]) -> str:
@@ -41,7 +42,8 @@ def label_of(row: dict[str, Any]) -> str:
 
 
 def group_named(data: dict[str, Any], label: str) -> dict[str, Any]:
-    return next(g for g in data["city_groups"] if g["label"] == label)
+    groups: list[dict[str, Any]] = data["city_groups"]
+    return next(g for g in groups if g["label"] == label)
 
 
 def grouped_codes(data: dict[str, Any]) -> set[str]:
