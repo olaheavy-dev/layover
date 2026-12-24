@@ -44,6 +44,27 @@ describe("ClimateChart", () => {
     expect(screen.getByText("Open-Meteo")).toBeInTheDocument();
   });
 
+  it("the chart has a largest width, the same while loading", async () => {
+    // Working: month names are 10 of the drawing's 300 units; at 480 px (30rem) they are
+    // 10 x 480 / 300 = 16 px, the card's body text (1rem).
+    const { unmount } = render(<ClimateChart widget={await sampleOf("climate_chart", "filled")} />);
+    expect(screen.getByRole("img", { name: /^Chart of typical weather/ })).toHaveClass("max-w-120");
+    unmount();
+    const { container } = render(
+      <ClimateChart widget={await sampleOf("climate_chart", "loading")} />,
+    );
+    expect(container.querySelector(".aspect-\\[300\\/140\\]")).toHaveClass("max-w-120");
+  });
+
+  it("the key draws rainy days as a bar and the temperatures as lines", async () => {
+    render(<ClimateChart widget={await sampleOf("climate_chart", "filled")} />);
+    const swatch = (name: string) => screen.getByText(name).querySelector("[aria-hidden]")!;
+    const bar = swatch("Rainy days in the month (bars)");
+    expect(bar.querySelector(".bg-chart-2")).not.toBeNull();
+    expect(bar).not.toHaveClass("border-t-2");
+    expect(swatch("Typical high (line)")).toHaveClass("border-t-2");
+  });
+
   it("shows the averages period by the chart", async () => {
     render(<ClimateChart widget={await sampleOf("climate_chart", "filled")} />);
     // The table is closed, so this is the line under the chart, not the table caption.

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Activity } from "react";
 
 import { SectionReportContext } from "@/components/map/follow";
 import { Section } from "@/components/trip/sections";
@@ -225,6 +226,21 @@ describe("Canvas index links", () => {
     },
   );
 
+  it("scrolls a section to a little below the sticky index", () => {
+    const link = setup();
+    const tops: Record<string, number> = { compare: 300 };
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const height = this.tagName === "NAV" ? 45 : 0;
+      return { top: tops[this.id] ?? 0, height } as DOMRect;
+    });
+    fireEvent.click(link);
+    spy.mockRestore();
+    // Working: 300 px down, less the 45 px index and 12 px of space = 243.
+    expect(HTMLElement.prototype.scrollTo).toHaveBeenCalledWith({ top: 243 });
+  });
+
   it("leaves a middle-button click to the browser", () => {
     const link = setup();
     expect(fireEvent.click(link, { button: 1 })).toBe(true);
@@ -383,5 +399,58 @@ describe("Canvas and the map", () => {
       </Canvas>,
     );
     expect(screen.getByRole("link", { name: "Brief" })).toBeInTheDocument();
+  });
+
+  it("shows the section it is asked for, marks it, and leaves focus where it is", () => {
+    const page = (goTo?: { id: "place"; n: number }) => (
+      <>
+        <button type="button">Trip</button>
+        <Canvas sections={["brief", "place"]} place="Lisbon" goTo={goTo}>
+          <section id="brief">Brief content</section>
+          <section id="place">Place content</section>
+        </Canvas>
+      </>
+    );
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    try {
+      const { rerender } = render(page());
+      expect(scrollTo).not.toHaveBeenCalled();
+      const tab = screen.getByRole("button", { name: "Trip" });
+      tab.focus();
+      rerender(page({ id: "place", n: 1 }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("link", { name: "Lisbon" })).toHaveAttribute("aria-current", "true");
+      expect(tab).toHaveFocus();
+      // The same request again (a later render) does not scroll the traveller back.
+      rerender(page({ id: "place", n: 1 }));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+    }
+  });
+
+  // Next keeps a page the traveller left in a hidden Activity, and runs its effects again when they
+  // come back.
+  it("does not repeat an old request when the page is shown again", () => {
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Canvas sections={["brief", "place"]} place="Lisbon" goTo={{ id: "place", n: 1 }}>
+          <section id="brief">Brief content</section>
+          <section id="place">Place content</section>
+        </Canvas>
+      </Activity>
+    );
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    try {
+      const { rerender } = render(page("visible"));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      rerender(page("hidden"));
+      rerender(page("visible"));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+    }
   });
 });

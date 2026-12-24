@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
+import { markJustStarted, useChatScroll } from "@/components/chat/useChatScroll";
 import { useConnectedChat, type ChatConnection } from "@/components/chat/useConnectedChat";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -19,10 +20,6 @@ import { NearMeChip } from "./NearMeChip";
 
 const ICONS = { sun: Sun, "map-pin": MapPin, "shield-alert": ShieldAlert, plane: Plane } as const;
 
-// How close to the bottom (in pixels) the traveller must be for a new message to scroll the chat:
-// someone who scrolled up to reread is left where they are.
-const STICK_TO_BOTTOM_PX = 80;
-
 // The welcome page (Page 1 review v2, "Studio & Map"): the studio column (the question, the message
 // box, the example prompts) beside a live map from 1280 px, and below it on a tablet or phone.
 // Once a first message is sent the same column holds the conversation: the h1 stays on top, the
@@ -30,7 +27,13 @@ const STICK_TO_BOTTOM_PX = 80;
 // message that makes a trip opens /trip/{id}; one Layover declines stays here.
 export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
   const router = useRouter();
-  const openTrip = useCallback((tripId: string) => router.push(tripPath(tripId)), [router]);
+  const openTrip = useCallback(
+    (tripId: string) => {
+      markJustStarted(tripId);
+      router.push(tripPath(tripId));
+    },
+    [router],
+  );
   const chat = useConnectedChat<HTMLTextAreaElement>({
     tripId: null,
     onTripCreated: openTrip,
@@ -39,8 +42,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
   const wide = useIsWide();
   const started = chat.messages.length > 0;
   const promptsId = useId();
-  const scroller = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
+  const { scroller, onScroll } = useChatScroll(chat.busy);
   const insertWord = useRef<InsertWord>(null);
   // `/?q=` (Explore's "Plan a trip" and "Add to a new trip"): the words wait in the message box,
   // focused, until the traveller sends them. Read in the browser after the page loads, so the page
@@ -51,11 +53,6 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the address needs the browser
     if (text) setPrefill(text);
   }, []);
-
-  useEffect(() => {
-    const element = scroller.current;
-    if (element && atBottom.current) element.scrollTop = element.scrollHeight;
-  });
 
   // The pieces keep their place in the page when the first message arrives (so the message box is
   // never rebuilt and keeps its focus); only their order and the scrolling box around them change.
@@ -100,15 +97,14 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
                   role: "region",
                   "aria-label": "Chat messages and examples",
                   tabIndex: 0,
-                  onScroll: (event: React.UIEvent<HTMLDivElement>) => {
-                    const element = event.currentTarget;
-                    atBottom.current =
-                      element.scrollHeight - element.scrollTop - element.clientHeight <
-                      STICK_TO_BOTTOM_PX;
-                  },
+                  onScroll,
                 }
               : {})}
-            className={started ? "flex min-h-0 flex-1 flex-col overflow-y-auto pb-3" : "contents"}
+            className={
+              started
+                ? "roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3"
+                : "contents"
+            }
           >
             <h1
               className={`font-display ${first("order-1")} font-semibold tracking-(--letter-spacing-tight) ${
@@ -139,7 +135,12 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
                 focusComposer={() => chat.composerRef.current?.focus()}
               />
             </div>
-            <div className={`text-left ${first("order-2")} ${started ? "mt-3" : ""}`}>
+            {/* A failure notice stays at the foot of the view (`ChatNow`). */}
+            <div
+              className={`text-left ${first("order-2")} ${started ? "mt-3" : ""} ${
+                chat.status === "error" ? "roomy:sticky bottom-0 z-10" : ""
+              }`}
+            >
               <ChatNow status={chat.status} failure={chat.failure} onRetry={chat.retry} />
             </div>
             {started ? prompts : null}
