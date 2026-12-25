@@ -9,3 +9,5 @@ __pycache__/
 htmlcov/
 dist/
 .import_linter_cache/
+# The model `make guide-model` writes (app/guides/vectors.py).
+models/

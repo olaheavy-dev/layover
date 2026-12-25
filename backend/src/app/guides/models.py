@@ -4,16 +4,20 @@ listed under two countries."""
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any, cast
 
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Column,
     Computed,
     Date,
     DateTime,
     ForeignKey,
     Integer,
     String,
+    Table,
     Text,
     UniqueConstraint,
 )
@@ -45,7 +49,13 @@ class GuidePassageRow(Base):
     __tablename__ = "guide_passages"
     # Every search is within one place, which this constraint's index finds: a few hundred rows,
     # searched without a text index.
-    __table_args__ = (UniqueConstraint("place_id", "position", name="uq_guide_passages_place_id"),)
+    __table_args__ = (
+        UniqueConstraint("place_id", "position", name="uq_guide_passages_place_id"),
+        # The passage's vector (`EMBEDDING`), made only with `GUIDE_VECTORS` on.
+        Column("embedding", VECTOR(384), nullable=True),
+    )
+    # In the table and not on the class, so reading and storing passages never touches it.
+    __mapper_args__ = {"exclude_properties": ["embedding"]}  # noqa: RUF012 - mypy refuses ClassVar
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     place_id: Mapped[str] = mapped_column(
@@ -56,6 +66,10 @@ class GuidePassageRow(Base):
     heading: Mapped[str] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text)
     search: Mapped[str] = mapped_column(TSVECTOR, Computed(SEARCH_VECTOR, persisted=True))
+
+
+# Made later than the passage, and only with `GUIDE_VECTORS` on (app/guides/vectors.py).
+EMBEDDING: Column[Any] = cast(Table, GuidePassageRow.__table__).c.embedding
 
 
 class GuideRetry(Base):

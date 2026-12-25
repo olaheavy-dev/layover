@@ -22,6 +22,8 @@ LOCAL_DATABASE_URL = "postgresql+psycopg://app:app@localhost:5432/app"
 # Only a source checkout has them: the API image holds the installed package alone, so a
 # deployment that serves samples must set SAMPLES_DIR.
 DEFAULT_SAMPLES_DIR = Path(__file__).resolve().parents[3] / "schemas" / "samples"
+# Where `make guide-model` puts the model in a source checkout; the image sets GUIDE_MODEL_DIR.
+DEFAULT_GUIDE_MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "bge-small-en-v1.5"
 
 
 class Settings(BaseSettings):
@@ -47,6 +49,12 @@ class Settings(BaseSettings):
 
     # Where the sample widget and trip files are (schemas/samples in the repository).
     samples_dir: Path = DEFAULT_SAMPLES_DIR
+
+    # Search stored guides by meaning as well as by text, with a model that runs in this process
+    # (app/guides/vectors.py, issue #437). Off by default: it costs memory on the server.
+    guide_vectors: bool = False
+    # The model's files. Nothing is downloaded while the app runs.
+    guide_model_dir: Path = DEFAULT_GUIDE_MODEL_DIR
 
     # SQLAlchemy URL with the psycopg 3 driver. The default matches the local db in
     # backend/compose/db/compose.yaml.
@@ -80,8 +88,8 @@ class Settings(BaseSettings):
     # The embedding model gateway.embeddings() calls, "openai:model id", priced in
     # app/llm/prices.py EMBEDDING_PRICES. OpenAI only (Anthropic has no embeddings), so it needs
     # OPENAI_API_KEY whichever provider LLM_MODEL names. 1,536 dimensions, as the models use.
-    # Layover does not embed text yet; the gateway still needs a priced name to start, and gives
-    # embeddings a 503 without OPENAI_API_KEY.
+    # Layover sends it no text (guide search makes its own vectors, `guide_vectors`); the gateway
+    # still needs a priced name to start, and gives embeddings a 503 without OPENAI_API_KEY.
     embedding_model: str | None = "openai:text-embedding-3-small"
     # Read by the gateway only; the provider's own variable names, so the usual secret works.
     anthropic_api_key: SecretStr | None = None

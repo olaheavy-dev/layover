@@ -8,7 +8,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 
 **Scored by** (spec §7): *code* for factual checks (sources, budget, approval, labels); *judge* for a model that scores against a written rubric, with the owner spot-checking a sample. Each evaluation trip has a scripted traveller that answers the brief questions, picks a place, and approves or rejects booking.
 
-**Areas.** `INTENT` classifying messages, `BRIEF` the brief, `COMPARE` comparing places, `TRIP` the whole trip and the trip summary, `ITIN` the itinerary and where to stay, `BOOK` the sandbox booking, `PLACE` the trip's place and the answers about it, `SHARE` trip links, `WIDGET` one widget `kind`. The first 16 cases come from the [journey design, §7](../superpowers/specs/2026-11-19-layover-journey-design.md#7-evaluations), with the same IDs and meaning.
+**Areas.** `INTENT` classifying messages, `BRIEF` the brief, `COMPARE` comparing places, `TRIP` the whole trip and the trip summary, `ITIN` the itinerary and where to stay, `BOOK` the sandbox booking, `PLACE` the trip's place and the answers about it, `SHARE` trip links, `WIDGET` one widget `kind`, `SEARCH` search over stored guides (its questions are in [guide-search.json](guide-search.json)). The first 16 cases come from the [journey design, §7](../superpowers/specs/2026-11-19-layover-journey-design.md#7-evaluations), with the same IDs and meaning.
 
 ## Cases
 
