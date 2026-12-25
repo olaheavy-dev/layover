@@ -285,3 +285,14 @@ async def test_the_question_never_leaves_layover(sessions: Sessions) -> None:
     assert wiki.seen
     assert "marzipan" not in sent
     assert "mother" not in sent
+
+
+async def test_a_nested_line_is_found_like_any_other(sessions: Sessions) -> None:
+    """The indent is spaces only, which text search takes no account of."""
+    page = Page("Lisbon", "==Eat==\n* Avoid:\n** Tourist menus\n* Good bakeries", revid=1)
+    async with Wiki({"Q597": page}).client() as client:
+        await ensure_guide(LISBON, client=client, sessions=sessions)
+
+    assert await found(sessions, "tourist menus") == [
+        "• Avoid:\n  • Tourist menus\n• Good bakeries"
+    ]

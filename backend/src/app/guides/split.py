@@ -4,17 +4,36 @@ One passage is a paragraph, a list or a listing (name, address, hours, descripti
 phone or email). A passage is at most MAX_PASSAGE characters: a longer paragraph is cut between
 sentences, a longer list between items.
 
+**A list item is never stored without the items it is nested under.** An item and all the lines
+nested under it (deeper `*`, `#`, `;` and `:` lines, and `:` lines below a `*` or `#` item) are
+one piece, over blank lines, maps, pictures and hidden parts alike. In the passage each line stands
+two spaces further in for each level below the item it is under, as the page indents it. A heading,
+a rule or a paragraph ends it. When a line cannot be shown, a hidden part stands inside it, or it
+is over MAX_PASSAGE, none of it is stored. A list that starts already nested has no item to be
+stored with, so it is stored only as part of what an introduction governs.
+
 **An introduction and all it governs stay together, or none of it is stored.** Text that ends in a
 colon (a paragraph, a list item or a listing) introduces what follows it:
 
 - the run of list lines (`*`, `#`, `;`, `:`) and listings after it, over blank lines, pictures,
   maps and notes beside the text; or
-- when no such run follows, the next paragraph; or a table.
+- when no such run follows, the next paragraph.
 
-Whatever ends in a colon inside that introduces more in the same way. A heading or a horizontal
+A list item with lines nested under it introduces those lines, which are one piece with it; the
+items after it are not under it. Whatever ends in a colon inside that introduces more in the same
+way. A heading or a horizontal
 rule always ends it. All of it is one passage: when any part cannot be shown, or the whole is over
-MAX_PASSAGE, none of it is stored. A boxed note, or a list of places drawn by a template, standing
-right after the colon counts as a part that cannot be shown.
+MAX_PASSAGE, none of it is stored.
+
+A table, a boxed note, or a line that is only templates Layover cannot read (a list of places
+drawn by a template, say) is a hidden part: a reader sees it and Layover cannot show it. Right
+after a colon, or between two items or listings of a governed list, it belongs to the block, so
+none of the block is stored (a paragraph after a table that ends in a colon starts afresh, as its
+own introduction). A boxed note, a table or unreadable templates right after the block's last
+item or paragraph may qualify it, so they belong to it too; a box that is navigation, a drawn
+list, a chart or a price key does not. No list is joined into one passage across a hidden part.
+After an ordinary paragraph, or a list nothing introduces, a hidden part is only left out: the
+quote makes no claim it would undo, and it links to the page.
 
 What Layover cannot show as a reader of the page sees it is left out, never patched, so no sentence
 is left saying something else:
@@ -38,14 +57,20 @@ import html
 import itertools
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.sources.errors import SourceFailed
-from app.sources.wikivoyage_see import template_params
+from app.sources.wikivoyage_see import (
+    cut,
+    listing_content,
+    shows_listing,
+    template_params,
+    without_notes,
+)
 
 MAX_PASSAGE = 1200
 # Anyone can edit a guide, so what one page may store is limited. The largest of the ten measured
-# guides stores 302 passages and 116,282 characters of text, so 600,000 characters (headings
+# guides stores 300 passages and 115,871 characters of text, so 600,000 characters (headings
 # included) is about five times it.
 MAX_HEADING = 200
 MAX_PASSAGES = 2000
@@ -143,47 +168,15 @@ def _before_the_tail(line: str) -> str:
     return line[:end].rstrip(" '.,;")
 
 
-def _cut(text: str, opening: re.Pattern[str], close: str, instead: str) -> str:
-    """`text` with each element from `opening` to the next `close` replaced by `instead`."""
-    out: list[str] = []
-    done = 0
-    lowered = text.lower()
-    for match in opening.finditer(text):
-        if match.start() < done:
-            continue
-        end = lowered.find(close, match.end())
-        if end == -1:
-            break  # no later element can close either
-        out += [text[done : match.start()], instead]
-        done = end + len(close)
-    out.append(text[done:])
-    return "".join(out)
-
-
-def _without_comments(text: str) -> str:
-    out: list[str] = []
-    done = 0
-    while (start := text.find("<!--", done)) != -1:
-        out.append(text[done:start])
-        end = text.find("-->", start + 4)
-        if end == -1:
-            return "".join(out)  # an unclosed comment hides the rest of the page
-        done = end + 3
-    out.append(text[done:])
-    return "".join(out)
-
-
 def _strip_elements(text: str) -> str:
     """Comments, footnotes and whole blocks that are not the page's words."""
-    text = _without_comments(_CONTROL.sub("", text.replace("\r\n", "\n")))
-    text = re.sub(r"<ref\b[^<>]*/>", "", text, flags=re.IGNORECASE)
-    text = _cut(text, re.compile(r"<ref\b[^<>]*>", re.IGNORECASE), "</ref>", "")
+    text = without_notes(_CONTROL.sub("", text.replace("\r\n", "\n")))
     for name in ("gallery", "mapframe", "timeline", "table"):
         opening = re.compile(rf"<{name}\b[^<>]*>", re.IGNORECASE)
-        text = _cut(text, opening, f"</{name}>", f"\n{_TABLE}\n" if name == "table" else "\n\n")
+        text = cut(text, opening, f"</{name}>", f"\n{_TABLE}\n" if name == "table" else "\n\n")
     for name in ("nowiki", "pre", "math", "syntaxhighlight"):
         opening = re.compile(rf"<{name}\b[^<>]*>", re.IGNORECASE)
-        text = _cut(text, opening, f"</{name}>", _BAD)
+        text = cut(text, opening, f"</{name}>", _BAD)
     return text
 
 
@@ -284,9 +277,21 @@ def _without_tables(lines: list[str]) -> Iterator[str]:
             yield line
 
 
+# Templates whose words Layover shows, so their names must be ones the page has. Only a first
+# letter may differ in case: `{{EAT}}` and `{{eur}}` are red "Template:" links on the page.
+_FIRST_LETTER = _LISTINGS | {"lang", "marker", "nowrap"}
+_CAPITALS = frozenset(_BEFORE) | frozenset(_AFTER) | {"iata"}
+
+
 def _name(template: str) -> str:
+    """The template's name in small letters, or with a "?" when the page has no such template."""
     inner = template[2:-2]
-    return " ".join(inner.split("|", 1)[0].replace("_", " ").split()).lower()
+    written = " ".join(inner.split("|", 1)[0].replace("_", " ").split())
+    name = written.lower()
+    missing = (name in _FIRST_LETTER and written[1:] != name[1:]) or (
+        name in _CAPITALS and written[:1].upper() + written[1:] != name.upper()
+    )
+    return f"?{written}" if missing else name
 
 
 def _positional(template: str) -> list[str] | None:
@@ -400,9 +405,12 @@ def _render(text: str, depth: int = 0, taken: list[str] | None = None) -> str | 
 def _listing(template: str) -> str | None:
     """A listing's name, address, hours, description and price, a line each, or None."""
     params = template_params(template)
+    if not shows_listing(params):
+        return None
+    params["content"] = listing_content(params)
     shown: dict[str, str] = {}
     for key in ("name", "alt", "address", "directions", "hours", "content", "price"):
-        value = _render(params.get(key, ""))
+        value = _render(_without_media(params.get(key, "")))
         if value is None:
             return None
         shown[key] = value
@@ -461,18 +469,28 @@ def _paragraph(text: str) -> list[str]:
 @dataclass(frozen=True)
 class _Unit:
     """One piece of the page. `kind` is "paragraph", "indented" (a `:` line), "item" (a list item
-    with those under it), "listing", "box", "table", "break" (a blank line) or "end" (a heading or
-    a rule). `text` is None when it cannot be shown."""
+    with those under it), "listing", "note" (a boxed note), "box" (any other box), "table",
+    "unread" (templates Layover cannot read), "break" (a blank line, or something beside the text
+    such as a map) or "end" (a heading or a rule). `text` is None when it cannot be shown. A list
+    line starts as a unit of its own, and `_trees` joins it to those nested under it."""
 
     kind: str
     section: str = ""
     heading: str = ""
     text: str | None = None
     introduces: bool = False  # it ends in a colon
+    marks: str = ""  # of a list line
+    led: bool = False  # a line in it ends in a colon
 
 
 # What a run of list lines is made of.
 _RUN = frozenset({"indented", "item", "listing"})
+# What a reader sees and Layover cannot show.
+_HIDDEN = frozenset({"note", "box", "table", "unread"})
+# Those that, right after an introduced block, may qualify it.
+_QUALIFYING = frozenset({"note", "table", "unread"})
+# The boxes that are notes in words; the other _BOXES draw lists, routes, charts and price keys.
+_NOTES = frozenset({"infobox", "quote", "warningbox"})
 
 
 class _Reader:
@@ -484,13 +502,15 @@ class _Reader:
         self.section = ""
         self.heading = ""
         self.words: list[str] = []  # the lines of the paragraph being read
-        self.item: list[tuple[str, str]] = []  # (marks, text with slots) of the item being read
 
     def _templates(self, line: str) -> list[str]:
         return [self.taken[int(n)] for n in _SLOT.findall(line)]
 
-    def _put(self, kind: str, text: str | None = None, introduces: bool = False) -> None:
-        self.units.append(_Unit(kind, self.section, self.heading, text, introduces))
+    def _put(
+        self, kind: str, text: str | None = None, introduces: bool = False, marks: str = ""
+    ) -> None:
+        unit = _Unit(kind, self.section, self.heading, text, introduces, marks, introduces)
+        self.units.append(unit)
 
     def _colon(self, line: str, text: str | None) -> bool:
         """Whether the line ends in a colon, asked of its source too when it cannot be shown."""
@@ -498,14 +518,13 @@ class _Reader:
             return text.endswith(":")
         return _before_the_tail(line).endswith(":")
 
-    def _prose(self, kind: str, line: str) -> None:
+    def _prose(self, kind: str, line: str, marks: str = "") -> None:
         text = _render(line, taken=self.taken)
         if text != "":
-            self._put(kind, text, self._colon(line, text))
+            self._put(kind, text, self._colon(line, text), marks)
 
-    def _listed(self) -> str | None:
-        """The listing an item is, with any words after it, or None."""
-        line = self.item[0][1]
+    def _listed(self, line: str) -> str | None:
+        """The listing a list line is, with any words after it, or None."""
         slots = [t for t in self._templates(line) if _name(t) in _LISTINGS]
         match = next(m for m in _SLOT.finditer(line) if _name(self.taken[int(m[1])]) in _LISTINGS)
         before = _render(line[: match.start()], taken=self.taken)
@@ -515,50 +534,44 @@ class _Reader:
         shown = _listing(slots[0])
         if shown is None:
             return None
-        lines = [shown, after if after.strip(_PUNCTUATION) else ""]
-        for _, under in self.item[1:]:
-            text = _render(under, taken=self.taken)
-            if text is None:
-                return None
-            lines.append(f"• {text}" if text else "")
-        return "\n".join(part for part in lines if part)
+        return f"{shown}\n{after}" if after.strip(_PUNCTUATION) else shown
 
-    def _plain_item(self) -> str | None:
-        lines = []
-        for marks, line in self.item:
-            text = _render(line, taken=self.taken)
-            if text is None:
-                return None
-            if text:
-                lines.append(text if marks.endswith(":") else f"• {text}")
-        return "\n".join(lines)
-
-    def end_item(self) -> None:
-        if not self.item:
-            return
-        first, last = self.item[0][1], self.item[-1][1]
-        listings = [t for t in self._templates(first) if _name(t) in _LISTINGS]
+    def _list_line(self, marks: str, line: str) -> None:
+        listings = [t for t in self._templates(line) if _name(t) in _LISTINGS]
         if listings:
-            text = self._listed()
-            content = template_params(listings[0]).get("content", "")
+            text = self._listed(line)
+            content = listing_content(template_params(listings[0]))
             raw = _take_templates(content, [])
             colon = text.endswith(":") if text else _before_the_tail(raw).endswith(":")
-            self._put("listing", text, colon)
+            self._put("listing", text, colon, marks)
+        elif not marks.strip(":"):
+            self._prose("indented", line, marks)
         else:
-            text = self._plain_item()
-            if text != "":
-                ends = _render(last, taken=self.taken)
-                self._put("item", text, self._colon(last, ends))
-        self.item = []
+            self._prose("item", line, marks)
 
     def end_paragraph(self) -> None:
-        if self.words:
-            self._prose("paragraph", " ".join(self.words))
-            self.words = []
+        if not self.words:
+            return
+        line = " ".join(self.words)
+        self.words = []
+        # Only templates and marks, and unreadable: a box drawn by a template, not a sentence.
+        only = _SLOT.search(line) and not _TAIL.sub(" ", line).strip(" ,.;'")
+        if not only or _render(line, taken=self.taken) is not None:
+            self._prose("paragraph", line)
+            return
+        self._put(self._kind(self._templates(line)))
+
+    def _kind(self, templates: list[str]) -> str:
+        """What a line that is only block templates is."""
+        names = {_name(t) for t in templates}
+        if names & _NOTES:
+            return "note"
+        if names & _BOXES:
+            return "box"
+        return "break" if names <= _BLOCKS | _INVISIBLE else "unread"
 
     def end(self, kind: str) -> None:
         self.end_paragraph()
-        self.end_item()
         self._put(kind)
 
     def _heading(self, line: str) -> None:
@@ -585,7 +598,7 @@ class _Reader:
         elif line.startswith("==") and line.endswith("=="):
             self._heading(line)
         elif alone and all(_name(t) in _BLOCKS for t in templates):
-            self.end("box" if any(_name(t) in _BOXES for t in templates) else "break")
+            self.end(self._kind(templates))
         elif not (alone and all(_name(t) in _INVISIBLE for t in templates)):
             self._words(line, alone and any(_name(t) in _LISTINGS for t in templates))
 
@@ -594,18 +607,92 @@ class _Reader:
         if item is None and bare_listing:
             item = _LIST_LINE.match(f"* {line}")
         if item is None:
-            self.end_item()
             self.words.append(line)
             return
         self.end_paragraph()
-        marks, text = item[1], item[2]
-        if not marks.strip(":") and not any(_name(t) in _LISTINGS for t in self._templates(text)):
-            self.end_item()
-            self._prose("indented", text)
-            return
-        if len(marks.lstrip(":")) <= 1:
-            self.end_item()
-        self.item.append((marks, text))
+        self._list_line(item[1], item[2])
+
+
+def _under(line: _Unit, root: _Unit) -> bool:
+    """Whether a list line is nested under `root`: deeper, or indented below a `*` or `#` item."""
+    if line.kind not in _RUN:
+        return False
+    indented = not line.marks.strip(":")
+    return len(line.marks) > len(root.marks) or (indented and bool(root.marks.strip(":")))
+
+
+def _indented(lines: list[_Unit]) -> str:
+    """The lines of one tree, two spaces further in for each level below the first. A line is one
+    level below the line it is nested under, however many marks it adds."""
+    shown: list[str] = []
+    # The lines above that a later one can be under, as (marks, level), each less deep than the
+    # next: any line may hold an indented one, only a `*` or `#` line may hold an item.
+    lines_above: list[tuple[int, int]] = []
+    items_above: list[tuple[int, int]] = []
+    for line in lines:
+        if not line.text:
+            continue
+        marks = line.marks
+        indented = not marks.strip(":")
+        for stack in (lines_above,) if indented else (lines_above, items_above):
+            while stack and stack[-1][0] >= len(marks):
+                stack.pop()
+        above = lines_above if indented else items_above
+        # An indented line with nothing less deep above it is still under an item no deeper.
+        under_first = indented and bool(items_above) and items_above[0][0] <= len(marks)
+        level = above[-1][1] + 1 if above else int(under_first)
+        lines_above.append((len(marks), level))
+        if not indented:
+            items_above.append((len(marks), level))
+        bare = marks.endswith(":") or (line is lines[0] and line.kind == "listing")
+        text = line.text if bare else f"• {line.text}"
+        pad = "  " * level
+        shown.append(pad + text.replace("\n", "\n" + pad))
+    return "\n".join(shown)
+
+
+def _tree(lines: list[_Unit], hidden: bool) -> _Unit:
+    """A list line and all nested under it, as one unit."""
+    root = lines[0]
+    if len(lines) == 1 and root.kind != "item":
+        return root
+    unreadable = hidden or any(line.text is None for line in lines)
+    return replace(
+        root,
+        kind="listing" if root.kind == "listing" else "item",
+        text=None if unreadable else _indented(lines),
+        introduces=lines[-1].introduces,
+        led=any(line.introduces for line in lines),
+    )
+
+
+def _trees(units: list[_Unit]) -> list[_Unit]:
+    """The units with each list item and all nested under it as one."""
+    found: list[_Unit] = []
+    at = 0
+    while at < len(units):
+        root = units[at]
+        at += 1
+        if root.kind not in _RUN:
+            found.append(root)
+            continue
+        lines, hidden = [root], False
+        while True:
+            ahead = at
+            while ahead < len(units) and units[ahead].kind in _HIDDEN | {"break"}:
+                ahead += 1
+            if ahead == len(units) or not _under(units[ahead], root):
+                break
+            hidden = hidden or any(u.kind in _HIDDEN for u in units[at:ahead])
+            lines.append(units[ahead])
+            at = ahead + 1
+        found.append(_tree(lines, hidden))
+    return found
+
+
+def _orphan(unit: _Unit) -> bool:
+    """Whether a tree starts nested, with no item on the page to be stored with."""
+    return unit.kind in _RUN and len(unit.marks.lstrip(":")) > 1
 
 
 class _Passages:
@@ -632,6 +719,9 @@ class _Passages:
 
     def alone(self, unit: _Unit) -> None:
         """A unit that no introduction governs."""
+        if _orphan(unit):
+            self.flush()
+            return
         if unit.kind == "item" and unit.text and len(unit.text) <= MAX_PASSAGE:
             self.run.append(unit)
             return
@@ -647,7 +737,7 @@ class _Passages:
     def together(self, block: list[_Unit]) -> None:
         """An introduction and what it governs: all of it, or nothing."""
         self.flush()
-        if len(block) < 2 or any(u.text is None for u in block):
+        if len(block) < 2 or _orphan(block[0]) or any(u.text is None for u in block):
             return
         whole = block[0].text or ""
         for before, unit in itertools.pairwise(block):
@@ -658,33 +748,30 @@ class _Passages:
 
 
 def _governed(units: list[_Unit], at: int) -> tuple[list[_Unit], int]:
-    """The introduction at `at` with all it governs, and where to read on."""
+    """The unit at `at` with all that belongs with it, and where to read on."""
     block = [units[at]]
     at += 1
-    while at < len(units):
-        kind = units[at].kind
-        if kind == "break":
-            at += 1
-            continue
-        if kind == "end":
-            break
-        if kind == "box":
-            # It cannot be shown, and may not be what was introduced: what follows goes with it.
-            block.append(units[at])
-            at += 1
-            continue
-        if kind in _RUN:
-            while at < len(units) and (
-                units[at].kind in _RUN or units[at].kind in ("break", "box")
-            ):
-                if units[at].kind in _RUN:
-                    block.append(units[at])
-                at += 1
-        else:
-            block.append(units[at])
-            at += 1
-        if not block[-1].introduces:
-            break
+    hidden: list[_Unit] = []  # met, and not yet followed by more of the block
+    running = False  # the block has reached a run of list lines
+    while at < len(units) and units[at].kind != "end":
+        unit = units[at]
+        if unit.kind in _HIDDEN:
+            hidden.append(unit)
+        elif unit.kind != "break":
+            if block[-1].introduces:
+                # A table may be what was introduced: a paragraph introducing its own is apart.
+                table = bool(hidden) and hidden[-1].kind == "table"
+                if table and unit.kind == "paragraph" and unit.introduces:
+                    break
+            elif not (running and unit.kind in _RUN):
+                break
+            block += [*hidden, unit]
+            hidden = []
+            running = unit.kind in _RUN
+        at += 1
+    # Right after a colon, or a note right after the block: it belongs to it.
+    if block[-1].introduces or any(u.kind in _QUALIFYING for u in hidden):
+        block += hidden
     return block, at
 
 
@@ -698,13 +785,17 @@ def split(wikitext: str) -> list[tuple[str, str, str]]:
     for line in _without_tables(text.split("\n")):
         reader.line(line)
     reader.end("end")
+    units = _trees(reader.units)
     passages = _Passages()
     at = 0
-    while at < len(reader.units):
-        unit = reader.units[at]
-        if unit.introduces:
-            block, at = _governed(reader.units, at)
-            passages.together(block)
+    while at < len(units):
+        unit = units[at]
+        if unit.led:
+            block, at = _governed(units, at)
+            if len(block) > 1 or unit.introduces:
+                passages.together(block)
+            else:
+                passages.alone(unit)  # its introduction is inside it
             continue
         passages.alone(unit)
         at += 1

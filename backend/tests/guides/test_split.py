@@ -109,7 +109,7 @@ def test_split_leaves_out_a_listing_with_a_part_it_cannot_read() -> None:
 def test_split_keeps_a_list_together_with_the_words_that_introduce_it() -> None:
     wikitext = "Do not drink from:\n\n* rivers\n** even clear ones\n* fountains\n\nEnjoy."
     assert texts(wikitext) == [
-        "Do not drink from:\n• rivers\n• even clear ones\n• fountains",
+        "Do not drink from:\n• rivers\n  • even clear ones\n• fountains",
         "Enjoy.",
     ]
 
@@ -130,7 +130,9 @@ def test_split_leaves_out_an_introduction_to_something_it_cannot_show() -> None:
 
 @pytest.mark.parametrize("table", ["{|\n|5\n|}", "<table><tr><td>5</td></tr></table>"])
 def test_split_never_moves_an_introduction_past_a_table(table: str) -> None:
-    assert texts(f"Prices are:\n{table}\n\n* rivers") == ["• rivers"]
+    wikitext = f"Prices are:\n{table}\n\n* rivers\n\n==Next==\nAfter."
+
+    assert texts(wikitext) == ["After."]
 
 
 def sentence(n: int, length: int = 100) -> str:
@@ -354,3 +356,209 @@ def test_split_looks_for_a_colon_quickly_behind_a_long_tail() -> None:
     started = time.monotonic()
     split("Closed:" + "<b>{{x}} " * 40_000 + "\n* Ritz")
     assert time.monotonic() - started < 5
+
+
+# What a reader sees and Layover cannot show: none of what an introduction governs may skip it.
+HIDDEN = {
+    "box": "{{warningbox|North beach is closed.}}",
+    "box and a break tag": "{{warningbox|North beach is closed.}}<br>",
+    "table": "{|\n| North beach is closed.\n|}",
+    "HTML table": "<table><tr><td>North beach is closed.</td></tr></table>",
+    "unknown block template": "{{closure notice|North beach is closed.}}",
+    "unknown template in a div": "<div>\n{{closure notice|North beach}}\n</div>",
+}
+SUITABLE = "These beaches are suitable for swimming:"
+NORTH, SOUTH = "* North beach", "* South beach"
+AFTER = "\n\n==Next==\nAfter."
+EATERIES = (
+    "* {{eat|name=Ana|content=Good fish.}}",
+    "* {{eat|name=Bela|content=Good soup.}}",
+)
+
+
+@pytest.mark.parametrize("hidden", HIDDEN.values(), ids=HIDDEN.keys())
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [SUITABLE, NORTH, "@", SOUTH],
+        [SUITABLE, NORTH, "", "@", "", SOUTH],
+        [SUITABLE, "@", "North beach is lovely."],
+        [SUITABLE, "", "@", "", "North beach is lovely."],
+        ["* Swimming:", "@", "North beach is lovely."],
+        [SUITABLE, "* Sandy ones:", "@", "North beach is lovely."],
+        [SUITABLE, EATERIES[0], "@", EATERIES[1]],
+    ],
+    ids=[
+        "between items",
+        "between items, blank lines",
+        "before a paragraph",
+        "before a paragraph, blank lines",
+        "after an item that introduces",
+        "after a later item that introduces",
+        "between listings",
+    ],
+)
+def test_split_stores_nothing_of_a_block_with_something_hidden_in_it(
+    lines: list[str], hidden: str
+) -> None:
+    wikitext = "\n".join(hidden if line == "@" else line for line in lines)
+
+    assert texts(wikitext + AFTER) == ["After."]
+
+
+@pytest.mark.parametrize("hidden", HIDDEN.values(), ids=HIDDEN.keys())
+def test_split_does_not_join_list_items_across_something_hidden(hidden: str) -> None:
+    assert texts(f"{NORTH}\n{hidden}\n{SOUTH}") == ["• North beach", "• South beach"]
+
+
+@pytest.mark.parametrize(
+    "passed_over",
+    [
+        "[[File:A.jpg|thumb|A beach.]]",
+        "<gallery>\nFile:A.jpg|A beach.\n</gallery>",
+        "{{mapframe|1|2}}",
+        "{{pagebanner|A.jpg}}",
+        "{{see also|Beaches}}",
+        "<!-- a note to editors -->",
+        "{{clear}}",
+    ],
+)
+def test_split_passes_over_what_a_reader_loses_nothing_by(passed_over: str) -> None:
+    wikitext = f"{SUITABLE}\n{NORTH}\n{passed_over}\n{SOUTH}"
+
+    assert texts(wikitext) == [f"{SUITABLE}\n• North beach\n• South beach"]
+
+
+BOX = HIDDEN["box"]
+LIST = f"{SUITABLE}\n{NORTH}\n{SOUTH}"
+WHOLE = f"{SUITABLE}\n• North beach\n• South beach"
+
+
+@pytest.mark.parametrize(
+    "wikitext",
+    [
+        f"{LIST}\n{BOX}",
+        f"{LIST}\n\n\n{BOX}",
+        f"{LIST}\n<!-- note -->\n{BOX}",
+        f"{LIST}\n{{{{mapframe}}}}\n[[File:A.jpg|thumb]]\n{BOX}",
+        f"{LIST}\n{HIDDEN['box and a break tag']}",
+        f"{SUITABLE}\n{EATERIES[0]}\n{BOX}",
+        f"{SUITABLE}\n\nNorth beach and South beach.\n{BOX}",
+        f"* {SUITABLE}\n** North beach\n{BOX}",
+        f"{LIST}\n{{{{infobox|Closed|North beach is closed.}}}}",
+        f"{LIST}\n{{{{routebox|a|b}}}}\n{BOX}",
+        f"{LIST}\n{HIDDEN['table']}",
+        f"{LIST}\n{HIDDEN['HTML table']}",
+        f"{LIST}\n{HIDDEN['unknown block template']}",
+    ],
+    ids=[
+        "next line",
+        "after blank lines",
+        "after a comment",
+        "after a map and a picture",
+        "with a break tag",
+        "after listings",
+        "after an introduced paragraph",
+        "introduction inside one item",
+        "an information box",
+        "after a route box",
+        "a table",
+        "an HTML table",
+        "an unreadable template",
+    ],
+)
+def test_split_stores_nothing_of_an_introduced_block_with_a_box_right_after_it(
+    wikitext: str,
+) -> None:
+    assert texts(wikitext + AFTER) == ["After."]
+
+
+@pytest.mark.parametrize("between", ["==Warnings==", "Lifeguards work in summer."])
+def test_split_ends_an_introduced_block_at_a_heading_or_a_paragraph(between: str) -> None:
+    assert texts(f"{LIST}\n\n{between}\n\n{BOX}")[0] == WHOLE
+
+
+@pytest.mark.parametrize(
+    ("wikitext", "kept"),
+    [
+        (f"North beach is lovely.\n{BOX}", ["North beach is lovely."]),
+        (f"{NORTH}\n{SOUTH}\n{BOX}", ["• North beach\n• South beach"]),
+        (f"{LIST}\n{{{{mapframe}}}}<br>", [WHOLE]),
+        (f"{LIST}\n{{{{routebox|image1=A.png|directionl1=W}}}}", [WHOLE]),
+        (f"{LIST}\n{{{{regionlist|region1name=East}}}}", [WHOLE]),
+    ],
+    ids=[
+        "a box after a paragraph",
+        "a box after a plain list",
+        "a map with a break tag",
+        "a route box, which is navigation",
+        "a list of regions",
+    ],
+)
+def test_split_keeps_what_a_box_cannot_undo(wikitext: str, kept: list[str]) -> None:
+    assert texts(wikitext) == kept
+
+
+def test_split_keeps_the_colon_of_a_line_that_is_only_an_unreadable_template() -> None:
+    assert texts(f"{{{{closed beaches}}}}:\n{NORTH}{AFTER}") == ["After."]
+
+
+@pytest.mark.parametrize(
+    ("params", "kept"),
+    [
+        ("content=Open daily.|content=Closed permanently.", ["Cafe\nClosed permanently."]),
+        ("content=Open daily.|content=|price=€5", ["Cafe\n€5"]),
+        ("Closed for works.", ["Cafe\nClosed for works."]),
+        ("content=Open.|Content=Closed.", ["Cafe\nOpen."]),
+        ("content=Open.|lastedit=31/01/2024", []),
+        ("content=Open.|url=[[x|content=Closed.", []),
+    ],
+)
+def test_split_reads_a_listing_as_the_page_shows_it(params: str, kept: list[str]) -> None:
+    assert texts("* {{eat|name=Cafe|" + params + "}}") == kept
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["{{eur|5}}", "{{Usd|5}}", "{{iata|LIS}}", "{{NOWRAP|a}}", "{{MARKER|name=Tower}}"],
+)
+def test_split_leaves_out_a_template_the_page_does_not_have(template: str) -> None:
+    """Each renders on en.wikivoyage.org as a red "Template:..." link."""
+    assert texts(f"It is {template} now.") == []
+
+
+@pytest.mark.parametrize("name", ["EAT", "eAt", "SEE"])
+def test_split_does_not_read_a_listing_the_page_does_not_have(name: str) -> None:
+    assert texts("* {{" + name + "|name=Cafe|content=Open.}}") == []
+
+
+def test_split_reads_a_template_whose_first_letter_is_capital_or_small() -> None:
+    wikitext = "{{eUR|5}} at {{Lang|pt|Sé}}.\n\n* {{Eat|name=Cafe|content=Good.}}"
+
+    assert texts(wikitext) == ["€5 at Sé.", "Cafe\nGood."]
+
+
+def test_split_does_not_quote_a_picture_inside_a_listing() -> None:
+    picture = "[[File:A.jpg|thumb|300px|A [[train]].]]"
+    wikitext = "* {{see|name=Park|content=Rides." + picture + " Fun.}}"
+
+    assert texts(wikitext) == ["Park\nRides. Fun."]
+
+
+@pytest.mark.parametrize(
+    ("wikitext", "passage"),
+    [
+        ("* Avoid:\n** North\n* Good beach", "• Avoid:\n  • North\n• Good beach"),
+        ("* A\n** B\n*** C\n** D", "• A\n  • B\n    • C\n  • D"),
+        ("* A\n*** C", "• A\n  • C"),
+        ("* A\n: under\n*: also under", "• A\n  under\n  also under"),
+        (
+            "* Old town\n** {{see|name=Fort|content=Open.}}",
+            "• Old town\n  • Fort\n  Open.",
+        ),
+        ("Beaches:\n** North\n** South", "Beaches:\n• North\n• South"),
+        ("* A\n** B\n: C\n*** D", "• A\n  • B\n  C\n    • D"),
+    ],
+)
+def test_split_keeps_each_lines_level(wikitext: str, passage: str) -> None:
+    assert texts(wikitext) == [passage]
