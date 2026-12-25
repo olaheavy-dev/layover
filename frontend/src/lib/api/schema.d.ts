@@ -1180,6 +1180,13 @@ export interface components {
              * Format: date
              */
             updated_on: string;
+            /** Group */
+            group?: string | null;
+            /**
+             * Open
+             * @default false
+             */
+            open: boolean;
         };
         /** Passages */
         Passages: {

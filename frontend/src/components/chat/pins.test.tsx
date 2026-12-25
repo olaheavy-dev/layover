@@ -71,6 +71,59 @@ describe("Add to trip", () => {
     expect(addButton()).not.toBeInTheDocument();
   });
 
+  // With the trip's own advice in the panel, the server's rule: the GOV.UK page, not the country.
+  const page = (slug: string) => `https://www.gov.uk/foreign-travel-advice/${slug}`;
+  const advice = (place: TripPlace, slug: string) =>
+    card("advice_card", place, { fcdo_url: page(slug) });
+  const quoted = (place: TripPlace, slug: string) =>
+    ({
+      kind: "passages",
+      state: "filled",
+      sources: [],
+      about: { id: place.id, country: place.country },
+      place: "Portugal",
+      passages: [
+        {
+          id: "sample#entry",
+          licence: "Sample licence",
+          licence_url: "https://example.com/licence",
+          heading: "Sample heading",
+          text: "Sample passage, not real advice.",
+          url: `${page(slug)}/entry-requirements#visas`,
+          source_name: "Sample",
+          updated_on: "2026-11-18",
+        },
+      ],
+    }) as ChatWidget;
+  const own = [advice(LISBON, "portugal")];
+  // Saved before Yalta was listed under Ukraine.
+  const YALTA: TripPlace = { ...LISBON, id: "Q128499", name: "Yalta", country: "Russia" };
+
+  it("says an advice card from the panel's page is already in the trip", () => {
+    show(advice(PORTO, "portugal"), { facts: own });
+    expect(screen.getByText("Already in your trip")).toBeInTheDocument();
+  });
+
+  it("shows on quoted advice from the page the trip's own advice links to", () => {
+    show(quoted(PORTO, "portugal"), { facts: own });
+    expect(addButton()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["advice card", advice],
+    ["quoted advice", quoted],
+  ])("does not show on the %s from another page, though the country is the same", (_, made) => {
+    show(made(PORTO, "spain"), { facts: own });
+    expect(addButton()).not.toBeInTheDocument();
+    expect(screen.queryByText("Already in your trip")).not.toBeInTheDocument();
+  });
+
+  it("counts the page, not the country a card was saved under", () => {
+    const kyiv = { ...LISBON, id: "Q1899", name: "Kyiv", country: "Ukraine" };
+    show(advice(kyiv, "ukraine"), { place: YALTA, facts: [advice(YALTA, "ukraine")] });
+    expect(screen.getByText("Already in your trip")).toBeInTheDocument();
+  });
+
   it("compares IDs, never names: Barcelona in Venezuela is not Barcelona in Spain", () => {
     show(card("daylight", BARCELONA_VENEZUELA, { place: "Barcelona" }), { place: BARCELONA });
     expect(addButton()).not.toBeInTheDocument();
