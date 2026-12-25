@@ -78,7 +78,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
 | 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
-| 220 | #435 | Travel advice from GOV.UK: the card, sections, entry and safety answers | Build 3 | Step 3, wave 2, PR 8 |
 | 221 | #436 | Wikivoyage guides: fetch, store and search by text | Build 3 | Step 3, wave 2, PR 9 |
 | 222 | #437 | Search guides by meaning on our own server, with a switch | Build 3 | Step 3, wave 2, PR 10 |
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
@@ -105,6 +104,9 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 36 | #65 | No contract state for the booking widget asking for dates | Build 6 | `noticed` in PR B |
 | 44 | #78 | Booking idempotency: key the order on Layover's own booking-attempt ID, not MAF's `request_id` | Build 6 | `noticed` in PR C's final review |
 | 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version merged as #384 on 15 Dec 2026 |
+| 251 | #490 | Yakassé-Feyassé is listed under France | Build 3 | `noticed` in the review of #435 |
+| 252 | #491 | Cook Islands, Niue and Tokelau are not in the place list | Build 3 | `noticed` in the review of #435 |
+| 253 | #492 | Links inside quoted travel advice are dropped | Build 3 | `noticed` in the review of #435 |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
 | 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |
