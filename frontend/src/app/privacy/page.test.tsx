@@ -99,6 +99,14 @@ describe("Privacy", () => {
     );
   });
 
+  it("says GOV.UK receives only which travel advice page is asked for", () => {
+    render(<Privacy />);
+    const services = (document.getElementById("services") as HTMLElement).textContent ?? "";
+    expect(services).toContain(
+      "GOV.UK receives only which country's or territory's page is asked for",
+    );
+  });
+
   it("names the sources of a place's facts and what each receives", () => {
     render(<Privacy />);
     const services = (document.getElementById("services") as HTMLElement).textContent ?? "";
