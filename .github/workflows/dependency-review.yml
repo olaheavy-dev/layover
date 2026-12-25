@@ -29,6 +29,10 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: low
+          # A flaw in pillow's ImageMath with no fixed version yet. fastembed installs pillow;
+          # neither it nor Layover uses ImageMath. Remove this line when a fix is out (#497).
+          # Owner's decision, 25 Dec 2026.
+          allow-ghsas: GHSA-rr9w-vmjp-9cg9
           allow-licenses: MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, ISC, 0BSD, Zlib, Unlicense, CC0-1.0, CC-BY-4.0, MPL-2.0, BlueOak-1.0.0, Python-2.0, Python-2.0.1, CNRI-Python, PSF-2.0, MIT-CMU
           # MIT-CMU is pillow's licence, which fastembed (guide search by meaning) installs.
           # It is permissive, close to MIT. Owner's decision, 25 Dec 2026.

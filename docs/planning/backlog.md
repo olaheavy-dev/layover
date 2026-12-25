@@ -99,6 +99,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 249 | #487 | Some places have a Wikivoyage guide under another Wikidata item | Build 3 | `noticed` in the review of #436 |
 | 250 | #488 | Long lists with an introduction are left out of the stored guides | Build 3 | `noticed` while building #436 |
 | 254 | #494 | Guide search quotes passages for questions the guide can't answer | Build 3 | `noticed` while building #437; settle it before or in #438 |
+| 256 | #497 | Update `pillow` when its flaw is fixed, and remove the exception | Build 3 | From #437; waits for a fixed version |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
