@@ -109,7 +109,7 @@ def test_split_leaves_out_a_listing_with_a_part_it_cannot_read() -> None:
 def test_split_keeps_a_list_together_with_the_words_that_introduce_it() -> None:
     wikitext = "Do not drink from:\n\n* rivers\n** even clear ones\n* fountains\n\nEnjoy."
     assert texts(wikitext) == [
-        "Do not drink from:\n• rivers\n• even clear ones\n• fountains",
+        "Do not drink from:\n• rivers\n  • even clear ones\n• fountains",
         "Enjoy.",
     ]
 
@@ -543,3 +543,22 @@ def test_split_does_not_quote_a_picture_inside_a_listing() -> None:
     wikitext = "* {{see|name=Park|content=Rides." + picture + " Fun.}}"
 
     assert texts(wikitext) == ["Park\nRides. Fun."]
+
+
+@pytest.mark.parametrize(
+    ("wikitext", "passage"),
+    [
+        ("* Avoid:\n** North\n* Good beach", "• Avoid:\n  • North\n• Good beach"),
+        ("* A\n** B\n*** C\n** D", "• A\n  • B\n    • C\n  • D"),
+        ("* A\n*** C", "• A\n  • C"),
+        ("* A\n: under\n*: also under", "• A\n  under\n  also under"),
+        (
+            "* Old town\n** {{see|name=Fort|content=Open.}}",
+            "• Old town\n  • Fort\n  Open.",
+        ),
+        ("Beaches:\n** North\n** South", "Beaches:\n• North\n• South"),
+        ("* A\n** B\n: C\n*** D", "• A\n  • B\n  C\n    • D"),
+    ],
+)
+def test_split_keeps_each_lines_level(wikitext: str, passage: str) -> None:
+    assert texts(wikitext) == [passage]

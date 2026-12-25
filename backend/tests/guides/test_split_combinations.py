@@ -9,6 +9,7 @@ The checker below is written from the rules alone and knows nothing of the split
 4. No passage crosses a box, a table, unreadable templates, a heading or a rule.
 5. No passage with an introduction has a note, a table or unreadable templates right after it.
 6. What a reader loses nothing by (blank lines, maps, pictures, comments) costs no line.
+7. A passage's indents, two spaces a level, give each line the parent the page gives it.
 """
 
 import itertools
@@ -59,6 +60,7 @@ SHAPES = {
     "indented child": [line("*", "Alpha"), line("*:", "Beta")],
     "indented line": [line("*", "Alpha"), line(":", "Beta")],
     "numbered": [line("#", "Alpha"), line("#:", "Beta")],
+    "a level skipped": [line("*", "Alpha"), line("***", "Beta")],
     "listing child": [line("*", "Alpha"), listing("**", "Beta")],
     "listing parent": [listing("*", "Alpha"), line("**", "Beta")],
 }
@@ -81,6 +83,8 @@ FOLLOWS = {
     "heading": [Element("end", "==More=="), words("After")],
     "sibling": [line("*", "Gamma")],
     "deeper": [line("***", "Gamma")],
+    "indented": [line(":", "Gamma")],
+    "indented twice": [line("::", "Gamma")],
     "note then item": [Element("hidden", "{{warningbox|Closed.}}"), line("**", "Gamma")],
     "map then item": [Element("passed", "{{mapframe}}"), line("**", "Gamma")],
 }
@@ -103,6 +107,43 @@ def parent(elements: list[Element], at: int) -> list[int]:
             found.append(i)
             depth = len(above.marks)
             indented = False
+    return found
+
+
+def page_parent(elements: list[Element], at: int) -> int | None:
+    """The one line the page shows the line at `at` under: the nearest above it with fewer marks
+    (for a `*` or `#` line, an indented line is no parent). An indented line with no such line is
+    under the item above it that is no deeper."""
+    marks = elements[at].marks
+    indented = not marks.strip(":")
+    above = []
+    for i in range(at - 1, -1, -1):
+        if elements[i].kind in ("words", "end"):
+            break
+        if elements[i].kind == "line":
+            above.append((i, elements[i].marks))
+    for i, other in above:
+        if len(other) < len(marks) and (indented or other.strip(":")):
+            return i
+    if indented:
+        for i, other in above:
+            if other.strip(":") and len(other) <= len(marks):
+                return i
+    return None
+
+
+def shown_under(elements: list[Element], passage: str) -> list[tuple[int, int | None]]:
+    """Each list line of a passage with the line its indent puts it under."""
+    found: list[tuple[int, int | None]] = []
+    open_lines: list[tuple[int, int]] = []  # (indent, element), outermost first
+    for text in passage.split("\n"):
+        for i, element in enumerate(elements):
+            if element.kind == "line" and element.word in text:
+                indent = len(text) - len(text.lstrip(" "))
+                while open_lines and open_lines[-1][0] >= indent:
+                    open_lines.pop()
+                found.append((i, open_lines[-1][1] if open_lines else None))
+                open_lines.append((indent, i))
     return found
 
 
@@ -150,6 +191,11 @@ def broken(elements: list[Element], passages: list[str]) -> list[str]:
                 faults.append(f"introduction without all it governs: {passage!r}")
             if i not in held and set(lines) & set(held):
                 faults.append(f"without its introduction: {passage!r}")
+        for i, under in shown_under(elements, passage):
+            page = page_parent(elements, i)
+            expected = page if page in held else None
+            if under != expected:
+                faults.append(f"indented under the wrong line: {passage!r}")
         if any(elements[i].introduces for i in held):
             after = next((e for e in elements[last + 1 :] if e.kind != "passed"), None)
             if after is not None and after.kind == "hidden":

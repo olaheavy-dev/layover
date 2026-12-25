@@ -6,10 +6,11 @@ sentences, a longer list between items.
 
 **A list item is never stored without the items it is nested under.** An item and all the lines
 nested under it (deeper `*`, `#`, `;` and `:` lines, and `:` lines below a `*` or `#` item) are
-one piece, over blank lines, maps, pictures and hidden parts alike. A heading, a rule or a
-paragraph ends it. When a line cannot be shown, a hidden part stands inside it, or it is over
-MAX_PASSAGE, none of it is stored. A list that starts already nested has no item to be stored
-with, so it is stored only as part of what an introduction governs.
+one piece, over blank lines, maps, pictures and hidden parts alike. In the passage each line stands
+two spaces further in for each level below the item it is under, as the page indents it. A heading,
+a rule or a paragraph ends it. When a line cannot be shown, a hidden part stands inside it, or it
+is over MAX_PASSAGE, none of it is stored. A list that starts already nested has no item to be
+stored with, so it is stored only as part of what an introduction governs.
 
 **An introduction and all it governs stay together, or none of it is stored.** Text that ends in a
 colon (a paragraph, a list item or a listing) introduces what follows it:
@@ -69,7 +70,7 @@ from app.sources.wikivoyage_see import (
 
 MAX_PASSAGE = 1200
 # Anyone can edit a guide, so what one page may store is limited. The largest of the ten measured
-# guides stores 300 passages and 115,865 characters of text, so 600,000 characters (headings
+# guides stores 300 passages and 115,871 characters of text, so 600,000 characters (headings
 # included) is about five times it.
 MAX_HEADING = 200
 MAX_PASSAGES = 2000
@@ -620,21 +621,46 @@ def _under(line: _Unit, root: _Unit) -> bool:
     return len(line.marks) > len(root.marks) or (indented and bool(root.marks.strip(":")))
 
 
+def _indented(lines: list[_Unit]) -> str:
+    """The lines of one tree, two spaces further in for each level below the first. A line is one
+    level below the line it is nested under, however many marks it adds."""
+    shown: list[str] = []
+    # The lines above that a later one can be under, as (marks, level), each less deep than the
+    # next: any line may hold an indented one, only a `*` or `#` line may hold an item.
+    lines_above: list[tuple[int, int]] = []
+    items_above: list[tuple[int, int]] = []
+    for line in lines:
+        if not line.text:
+            continue
+        marks = line.marks
+        indented = not marks.strip(":")
+        for stack in (lines_above,) if indented else (lines_above, items_above):
+            while stack and stack[-1][0] >= len(marks):
+                stack.pop()
+        above = lines_above if indented else items_above
+        # An indented line with nothing less deep above it is still under an item no deeper.
+        under_first = indented and bool(items_above) and items_above[0][0] <= len(marks)
+        level = above[-1][1] + 1 if above else int(under_first)
+        lines_above.append((len(marks), level))
+        if not indented:
+            items_above.append((len(marks), level))
+        bare = marks.endswith(":") or (line is lines[0] and line.kind == "listing")
+        text = line.text if bare else f"• {line.text}"
+        pad = "  " * level
+        shown.append(pad + text.replace("\n", "\n" + pad))
+    return "\n".join(shown)
+
+
 def _tree(lines: list[_Unit], hidden: bool) -> _Unit:
     """A list line and all nested under it, as one unit."""
     root = lines[0]
     if len(lines) == 1 and root.kind != "item":
         return root
-    shown = []
-    for line in lines:
-        bare = line.marks.endswith(":") or (line is root and line.kind == "listing")
-        if line.text:
-            shown.append(line.text if bare else f"• {line.text}")
     unreadable = hidden or any(line.text is None for line in lines)
     return replace(
         root,
         kind="listing" if root.kind == "listing" else "item",
-        text=None if unreadable else "\n".join(shown),
+        text=None if unreadable else _indented(lines),
         introduces=lines[-1].introduces,
         led=any(line.introduces for line in lines),
     )
