@@ -395,14 +395,19 @@ async def test_a_model_that_fails_to_load_falls_back_to_text_and_warns_once(
 async def test_questions_at_once_report_one_fault_for_a_model_that_fails_to_load() -> None:
     """Both are queued before the load fails, so the second meets a model known not to load."""
     loads = []
+    both_asked = threading.Event()
 
     def missing() -> Embedder:
         loads.append(1)
+        both_asked.wait(5)
         raise FileNotFoundError("no model here")
 
     vectors = GuideVectors(missing)
     with structlog.testing.capture_logs() as logs:
-        made = await asyncio.gather(vectors.question("one"), vectors.question("two"))
+        asked = [asyncio.create_task(vectors.question(q)) for q in ("one", "two")]
+        await until(lambda: vectors._thread._work_queue.qsize() == 1)
+        both_asked.set()
+        made = await asyncio.gather(*asked)
     await vectors.close()
     assert made == [None, None]
     assert loads == [1]
