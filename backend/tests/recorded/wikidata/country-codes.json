@@ -1,12 +1,12 @@
 {
  "provider": "wikidata",
- "captured_at": "2026-12-22",
+ "captured_at": "2026-12-24",
  "source": "https://query-next.wikidata.org/sparql",
  "request": {
   "method": "POST",
   "url": "https://query-next.wikidata.org/sparql",
   "query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT ?item ?code ?rank ?end ?part ?numeric ?dissolved WHERE {\n  {\n    ?item p:P297 ?st .\n  } UNION {\n    VALUES ?item { wd:Q145 wd:Q165783 wd:Q334 wd:Q37362 wd:Q45 wd:Q756617 }\n    ?item wdt:P150 ?part . ?item wdt:P36 ?capital . ?part wdt:P36 ?capital . ?part p:P297 ?st .\n  }\n  ?st ps:P297 ?code . ?st wikibase:rank ?rank .\n  OPTIONAL { ?st pq:P582 ?end }\n  OPTIONAL { ?item wdt:P299 ?numeric }\n  OPTIONAL { ?item wdt:P576 ?dissolved }\n}\nORDER BY ?item ?code",
-  "located_query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT DISTINCT ?item ?territory WHERE {\n  VALUES ?territory { wd:Q11703 wd:Q1183 wd:Q126125 wd:Q129003 wd:Q131198 wd:Q14773 wd:Q16635 wd:Q16641 wd:Q16644 wd:Q16645 wd:Q17012 wd:Q17054 wd:Q17063 wd:Q17070 wd:Q21203 wd:Q223 wd:Q23408 wd:Q25279 wd:Q25362 wd:Q26273 wd:Q26988 wd:Q27561 wd:Q30971 wd:Q31057 wd:Q31063 wd:Q33788 wd:Q34020 wd:Q34617 wd:Q35555 wd:Q36004 wd:Q36823 wd:Q3769 wd:Q4628 wd:Q51 wd:Q5689 wd:Q6250 wd:Q842829 wd:Q8646 }\n  VALUES ?item { wd:Q2076337 wd:Q41211 wd:Q597 }\n  ?item wdt:P131+ ?territory .\n}\nORDER BY ?item ?territory"
+  "located_query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX p: <http://www.wikidata.org/prop/>\nPREFIX ps: <http://www.wikidata.org/prop/statement/>\nPREFIX pq: <http://www.wikidata.org/prop/qualifier/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nSELECT DISTINCT ?item ?territory WHERE {\n  VALUES ?territory { wd:Q11703 wd:Q1183 wd:Q126125 wd:Q129003 wd:Q131198 wd:Q14773 wd:Q16635 wd:Q16641 wd:Q16644 wd:Q16645 wd:Q17012 wd:Q17054 wd:Q17063 wd:Q17070 wd:Q21203 wd:Q223 wd:Q23408 wd:Q25279 wd:Q25362 wd:Q26273 wd:Q26988 wd:Q27561 wd:Q30971 wd:Q31057 wd:Q31063 wd:Q33788 wd:Q34020 wd:Q34617 wd:Q35555 wd:Q36004 wd:Q36823 wd:Q3769 wd:Q4628 wd:Q51 wd:Q5689 wd:Q842829 wd:Q8646 }\n  VALUES ?item { wd:Q2076337 wd:Q41211 wd:Q597 }\n  ?item wdt:P131+ ?territory .\n}\nORDER BY ?item ?territory"
  },
  "response": {
   "codes": {
@@ -5434,7 +5434,7 @@
     ]
    },
    "meta": {
-    "query-time-ms": 182,
+    "query-time-ms": 181,
     "result-size-total": 2,
     "warnings": []
    }

@@ -255,7 +255,9 @@ async def run_chat(
         facts: tuple[StoredFact, ...] = ()
         if stored is not None and stored.place is not None:
             async with sessions() as session:
-                facts = tuple(await load_facts(session, stored.id, stored.place.id))
+                facts = tuple(
+                    await load_facts(session, stored.id, stored.place.id, stored.place.country)
+                )
         turn = Turn(
             text,
             history_of(messages),

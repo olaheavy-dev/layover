@@ -395,13 +395,15 @@ async def test_saved_facts_are_read_while_the_run_is_held(
     trip_id = await _trip(db_session)
     held: list[bool] = []
 
-    async def spy(session: AsyncSession, trip: str, place: str) -> list[StoredFact]:
+    async def spy(
+        session: AsyncSession, trip: str, place: str, country: str | None
+    ) -> list[StoredFact]:
         try:
             acquire_run(facts_route.run_key(trip, place)).release()
             held.append(False)
         except RunInProgress:
             held.append(True)
-        return await load_facts(session, trip, place)
+        return await load_facts(session, trip, place, country)
 
     monkeypatch.setattr(facts_route, "load_facts", spy)
 

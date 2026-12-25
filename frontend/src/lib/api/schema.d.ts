@@ -421,6 +421,8 @@ export interface components {
              * @default false
              */
             sets_place: boolean;
+            /** Search Topic */
+            search_topic?: string | null;
         };
         /** ClimateChart */
         ClimateChart: {

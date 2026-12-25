@@ -25,11 +25,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.contract.facts import DATED_KINDS, FactKind, params_month
 from app.contract.intent import Departure
-from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
+from app.contract.place import TRIP_PLACE_KINDS, PlaceRef, PlaceWidget, TripPlace
 from app.contract.trip import Pin
 from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.web_results import upgrade_stored_widget
+from app.tools.place_match import same_place
 from app.trips.models import Trip, TripBrief, TripFact, TripMessage, TripPin
 from app.trips.stored_widgets import read_stored_widget
 
@@ -369,7 +370,7 @@ def _is_about(widget: Widget, place: TripPlace) -> bool:
         return False
     if widget.kind == "advice_card":
         return widget.about.country == place.country
-    return widget.about.id == place.id
+    return same_place(widget.about, PlaceRef(id=place.id, country=place.country))
 
 
 async def set_place(session: AsyncSession, trip_id: str, place: TripPlace) -> None:
@@ -441,9 +442,12 @@ async def save_fact(
     )
 
 
-async def load_facts(session: AsyncSession, trip_id: str, place_id: str) -> list[StoredFact]:
+async def load_facts(
+    session: AsyncSession, trip_id: str, place_id: str, country: str | None = None
+) -> list[StoredFact]:
     """The facts kept for one of the trip's places, in `FactKind`'s order. A saved card that no
-    longer reads as today's contract is left out, so it is fetched again."""
+    longer reads as today's contract is left out, so it is fetched again; so is one about another
+    listing of the place (`country`: Jerusalem is listed under two)."""
     rows = (
         await session.scalars(
             select(TripFact).where(TripFact.trip_id == trip_id, TripFact.place_id == place_id)
@@ -453,6 +457,10 @@ async def load_facts(session: AsyncSession, trip_id: str, place_id: str) -> list
     found = []
     for row in sorted(rows, key=lambda r: order.index(r.kind) if r.kind in order else len(order)):
         widget = None if row.widget is None else read_stored_widget(row.widget)
+        about = widget.about if isinstance(widget, PlaceWidget) else None
+        here = None if country is None else PlaceRef(id=place_id, country=country)
+        if here is not None and about is not None and not same_place(about, here):
+            continue
         if widget is None or widget.kind != "unloadable":
             found.append(StoredFact(row.kind, row.params, widget, row.fetched_at))
     return found

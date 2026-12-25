@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import type { ChatWidget } from "@/lib/chat/client";
-import type { FactKind, TripPlace } from "@/lib/facts";
+import { aboutOf, type FactKind, type TripPlace } from "@/lib/facts";
 import { pinWidget, type PinnedCard } from "@/lib/trips";
 
 // Which side answers are pinned to the working trip, and the way to pin one. Only a working trip
@@ -31,9 +31,13 @@ const Context = createContext<PinsValue | null>(null);
 
 const NO_FACTS: ChatWidget[] = [];
 
-/** Whether the panel shows this pin: it has no place, or it is the trip's place's. */
-export function shownWith(card: PinnedCard, placeId: string | undefined): boolean {
-  return !card.place_id || card.place_id === placeId;
+/** Whether the panel shows this pin: it has no place, or it is the trip's place's. A card that
+ * says its country must say the place's too: one ID can be listed under two (Jerusalem). */
+export function shownWith(card: PinnedCard, place: TripPlace | undefined): boolean {
+  if (!card.place_id) return true;
+  if (card.place_id !== place?.id) return false;
+  const about = aboutOf(card.widget);
+  return !about || about.country === place.country;
 }
 
 const sameCard = (
@@ -82,14 +86,14 @@ export function PinsProvider({
   const placeId = place?.id;
   const isPinned = useCallback(
     (seq: number, index: number) =>
-      cards.some((card) => sameCard(card, seq, index) && shownWith(card, placeId)),
-    [cards, placeId],
+      cards.some((card) => sameCard(card, seq, index) && shownWith(card, place)),
+    [cards, place],
   );
   const savedWith = useCallback(
     (seq: number, index: number) =>
-      cards.find((card) => sameCard(card, seq, index) && !shownWith(card, placeId))?.place_name ??
+      cards.find((card) => sameCard(card, seq, index) && !shownWith(card, place))?.place_name ??
       null,
-    [cards, placeId],
+    [cards, place],
   );
   const pin = useCallback(
     async (seq: number, index: number, widget: ChatWidget) => {

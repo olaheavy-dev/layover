@@ -20,5 +20,13 @@
       "added": "2026-12-14"
     }
   ],
-  "remove": []
+  "remove": [
+    {
+      "wikidata": "Q6250",
+      "alias": "Southern Provinces",
+      "reason": "One side's term for a disputed territory; Layover takes no view of its own.",
+      "issue": 287,
+      "added": "2026-12-24"
+    }
+  ]
 }

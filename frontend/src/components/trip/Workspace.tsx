@@ -26,7 +26,7 @@ import { Widget } from "@/components/widgets/Widget";
 import type { ChatConnection } from "@/components/chat/useConnectedChat";
 import type { components } from "@/lib/api/schema";
 import type { ChatWidget, TripUpdate } from "@/lib/chat/client";
-import type { FactKind, TripPlace } from "@/lib/facts";
+import { listingOf, type FactKind, type TripPlace } from "@/lib/facts";
 import { tripPath } from "@/lib/links";
 import { pinnedCardsOf, tripNameOf, type PinnedCard } from "@/lib/trips";
 
@@ -126,7 +126,9 @@ export function Workspace({
   // Takes them on; says whether the place or the month moved.
   const takeOn = useCallback((next: typeof current) => {
     const last = shown.current;
-    const moved = last.place?.id !== next.place?.id || last.monthKey !== next.monthKey;
+    // The listing, not the ID alone: one ID can be listed under two countries (Jerusalem).
+    const listed = (place: TripPlace | null) => (place ? listingOf(place) : null);
+    const moved = listed(last.place) !== listed(next.place) || last.monthKey !== next.monthKey;
     if (!moved && last.name === next.name && last.passedKey === next.passedKey) return false;
     shown.current = next;
     setCurrent(next);
@@ -444,7 +446,7 @@ function BriefPanel({
   passedKey: string | null;
 }) {
   const cards = usePins()?.cards ?? [];
-  const pinned = pinnedFor(cards, place?.id);
+  const pinned = pinnedFor(cards, place ?? undefined);
   if (!brief && !place && pinned.length === 0) return <Canvas />;
   return (
     <Canvas

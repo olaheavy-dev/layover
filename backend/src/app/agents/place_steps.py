@@ -41,6 +41,7 @@ from app.chat.offer import (
     pick_place,
     read_answer,
     should_offer,
+    told_apart,
     town_asks,
     trip_name,
     when_text,
@@ -71,9 +72,14 @@ from app.tools.place_match import (
     TooManyPlaces,
     WhichTown,
     about_place,
+    could_mean,
+    same_place,
     trip_place,
 )
 from app.tools.place_match import match as match_places
+from app.tools.place_match import places as list_places
+from app.tools.search_query import NotSearchable, SearchQuery, build_query
+from app.tools.search_topics import TOPICS
 from app.trips.store import StoredMessage
 from app.trips.stored_widgets import read_stored_widget
 
@@ -85,6 +91,8 @@ SET_TEXT = "Your trip is now about {name}."
 ALREADY_TEXT = "Your trip is already about {name}."
 MONTH_TEXT = "Layover is using {month}."
 KEPT_TEXT = "{name}'s cards are kept if you go back."
+# Between two places of one name, `{name}` carries its country (owner, 24 Dec 2026, #287).
+KEPT_SAME_NAME_TEXT = "The cards for {name} are kept if you go back."
 NOT_YET_TEXT = "No problem. Say {use} at any time to plan the trip around it."
 NOT_YET_SAME_NAME_TEXT = "No problem. Ask to plan a trip to {name} whenever you like."
 STAYS_TEXT = "Your trip stays about {name}."
@@ -177,19 +185,20 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
     answered about, else the trip's. A `Reply` when
     Layover can't tell, or doesn't have the place: it never answers about another one."""
     current = places.current
+    if current is not None and len(asks) == 1 and could_mean(asks[0], current):
+        return current
     match match_places(asks):
         case OnePlace(place=listed):
-            same = current is not None and current.id == listed.id
-            return current if same and current is not None else about_place(listed)
+            return about_place(listed)
         case SeveralPlaces(places=found):
-            if current is not None and current.id in [p.id for p in found]:
+            if current is not None and any(same_place(current, about_place(p)) for p in found):
                 return current
             return Reply("", [which_place([about_place(p) for p in found], sets_place=False)])
         case NoPlace(reason="none"):
             # "And in August?" after an answer about Porto is about Porto. Every sentence names
             # its place, so a wrong guess is seen.
             last = places.answered
-            if last is not None and (current is None or current.id != last.id):
+            if last is not None and (current is None or not same_place(current, last)):
                 return last
             return current if current is not None else which_reply(WHICH_PLACE_TEXT)
         case NoPlace():
@@ -205,6 +214,34 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
         case TooManyPlaces(name=name):
             return which_reply(MANY_NAMED_TEXT.format(name=name))
     return which_reply(ASK_ONE_TEXT)
+
+
+def search_for(
+    asks: Sequence[PlaceAsk], topic: str | None, current: TripPlace | None
+) -> SearchQuery | NotSearchable | Choices:
+    """What to search. A name in several countries means the trip's own place when it is one of
+    them; else a place with several listings (Jerusalem) is asked about by its listings."""
+    query = build_query(asks, topic)
+    if not isinstance(query, NotSearchable) or query.reason != "which_country":
+        return query
+    if current is not None and any(could_mean(ask, current) for ask in asks):
+        return search_after_pick(current, topic or "") or query
+    found = match_places(asks)
+    if isinstance(found, SeveralPlaces) and len({place.id for place in found.places}) == 1:
+        asked = which_place([about_place(place) for place in found.places], sets_place=False)
+        return asked.model_copy(update={"search_topic": topic})
+    return query
+
+
+def search_after_pick(picked: TripPlace, topic: str) -> SearchQuery | None:
+    """The search that waited for the pick. None when the list or the topic list has since
+    lost the entry."""
+    if topic not in TOPICS:
+        return None
+    for place in list_places():
+        if same_place(picked, about_place(place)):
+            return SearchQuery(place=place, topic=topic)
+    return None
 
 
 def without_departure(
@@ -322,7 +359,7 @@ def open_airport_question(messages: Sequence[StoredMessage], today: date) -> tup
         return ()
     # One pass, never a slice: the places offered so far and Layover's last reply are carried
     # along, and the words no code read wait for the reply that follows them.
-    offered: dict[str, TripPlace] = {}
+    offered: dict[tuple[str, str], TripPlace] = {}
     replied: StoredMessage | None = None
     waiting: list[str] = []
     for end, message in enumerate(messages):
@@ -429,17 +466,8 @@ def _question_for(found: Matched, places: PlaceState, intent: Intent) -> Questio
 def question_about(asks: Sequence[PlaceAsk], places: PlaceState, intent: Intent) -> Question | None:
     """What the places named in a message add to the reply, or None for nothing."""
     current = places.current
-    others = []
-    for ask in asks:
-        found = match_places([ask])
-        ids: list[str] = []
-        if isinstance(found, OnePlace):
-            ids = [found.place.id]
-        elif isinstance(found, SeveralPlaces):
-            ids = [p.id for p in found.places]
-        # A name that means the trip's own place asks nothing.
-        if current is None or current.id not in ids:
-            others.append(ask)
+    # A name that means the trip's own place asks nothing.
+    others = [ask for ask in asks if current is None or not could_mean(ask, current)]
     return _question_for(match_places(others), places, intent)
 
 
@@ -473,6 +501,10 @@ def with_answer(reply: Reply, question: Question, brief: BriefState) -> Reply:
 
 def _not_wanted(places: PlaceState, refused: Sequence[TripPlace]) -> str:
     names = list(dict.fromkeys(place.name for place in refused))
+    current = places.current
+    # The trip's own name refused ("Keep Jerusalem, Israel"): say which stays, and no "use".
+    if current is not None and any(told_apart(current, place) != current.name for place in refused):
+        return STAYS_TEXT.format(name=f"{current.name}, {current.country}")
     use = " or ".join(f"“use {name}”" for name in names)
     same_name = len(refused) > 1 and len(names) == 1
     if places.current:
@@ -499,7 +531,7 @@ async def answer_reply(
     if answer.kind == "town" and answer.town is not None:
         found = answer.town
         place = trip_place(found.place) if isinstance(found, OnePlace) else None
-        if place is not None and current is not None and place.id == current.id:
+        if place is not None and current is not None and same_place(place, current):
             lead = ALREADY_TEXT.format(name=place.name)
             return brief_reply(brief, _departure(brief, places), current, today, lead=lead)
         # A town the traveller names when asked is offered, whatever they said before.
@@ -621,14 +653,17 @@ async def _yes(
         extracted = await extract(answer.rest, brief, asked)
     if extracted.origin is None:
         extracted = replace(extracted, origin=_departure(brief, places, answer.rest).origin)
-    if current is not None and current.id == place.id:
+    if current is not None and same_place(current, place):
         lead = ALREADY_TEXT.format(name=place.name)
         return brief_reply(brief, extracted, current, today, lead=lead)
-    lead = SET_TEXT.format(name=place.name)
+    lead = SET_TEXT.format(name=told_apart(place, current))
     brief, extracted, month = _month(answer, place, brief, extracted, places, today)
     if month:
         lead = f"{lead} {MONTH_TEXT.format(month=month)}"
-    if current is not None:
-        lead = f"{lead} {KEPT_TEXT.format(name=current.name)}"
+    # Another listing of the same place keeps no cards of its own to go back to.
+    if current is not None and current.id != place.id:
+        left = told_apart(current, place)
+        kept = KEPT_TEXT if left == current.name else KEPT_SAME_NAME_TEXT
+        lead = f"{lead} {kept.format(name=left)}"
     reply = brief_reply(brief, extracted, place, today, lead=lead)
     return replace(reply, set_place=place)

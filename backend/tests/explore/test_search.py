@@ -36,8 +36,8 @@ def test_at_most_eight() -> None:
 
 def test_countries_and_regions_are_left_out() -> None:
     """Owner, 14 Dec 2026, "Towns and cities only (Recommended)": Explore opens for towns and
-    cities, so the search lists none of the 214 countries or 3,337 regions (counted in
-    places.json, 14 Dec 2026). Portugal is Q45 (country) and Scotland Q22 (region)."""
+    cities, so the search lists none of the 215 countries or 3,328 regions (counted in
+    places.json, 24 Dec 2026). Portugal is Q45 (country) and Scotland Q22 (region)."""
     assert "Q45" not in [p.qid for p in places.search("portugal")]
     assert "Q22" not in [p.qid for p in places.search("scotland")]
     kinds = {e.place.qid: e.kind for e in places.all_places()}

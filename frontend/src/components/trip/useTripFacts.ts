@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { components } from "@/lib/api/schema";
 import {
-  aboutOf,
   DATED_KINDS,
   FACT_KINDS,
   FactsError,
+  isAbout,
   isFact,
+  listingOf,
   streamFacts,
   type FactEvent,
   type FactKind,
@@ -27,7 +28,8 @@ const MAX_WAITS = 30;
 type Widgets = Partial<Record<FactKind, FactWidget>>;
 
 type State = {
-  placeId: string | null;
+  // The place shown, as `listingOf` writes it.
+  listing: string | null;
   monthKey: string | null;
   widgets: Widgets;
   // The cards being fetched: each shows its loading state instead of what was there.
@@ -49,11 +51,14 @@ const without = (set: ReadonlySet<FactKind>, ...kinds: FactKind[]) =>
   new Set([...set].filter((kind) => !kinds.includes(kind)));
 
 // The saved or given cards about one place, by kind.
-function about(widgets: readonly components["schemas"]["SampleWidget"]["widget"][], id: string) {
+function about(
+  widgets: readonly components["schemas"]["SampleWidget"]["widget"][],
+  place: TripPlace,
+) {
   return Object.fromEntries(
     widgets
       .filter(isFact)
-      .filter((widget) => aboutOf(widget)?.id === id)
+      .filter((widget) => isAbout(widget, place))
       .map((widget) => [widget.kind, widget]),
   ) as Widgets;
 }
@@ -75,9 +80,9 @@ function expectedOf(place: TripPlace, monthKey: string | null): ReadonlySet<Fact
   );
 }
 
-function emptyState(placeId: string | null, monthKey: string | null): State {
+function emptyState(listing: string | null, monthKey: string | null): State {
   return {
-    placeId,
+    listing,
     monthKey,
     widgets: {},
     loading: NONE,
@@ -203,26 +208,27 @@ export function useTripFacts(
   take: (trip: WorkingTrip, number: number) => void;
 } {
   const placeId = place?.id ?? null;
+  const listing = place ? listingOf(place) : null;
   const [state, setState] = useState<State>(() => {
-    const widgets = place ? about(initial, place.id) : {};
+    const widgets = place ? about(initial, place) : {};
     const none = Object.keys(widgets).length === 0;
     return {
-      ...emptyState(placeId, monthKey),
+      ...emptyState(listing, monthKey),
       widgets,
       loading: place && none ? expectedOf(place, monthKey) : NONE,
     };
   });
   // A new place or month is applied while rendering, so an old card is never drawn under it
   // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
-  if (state.placeId !== placeId) {
+  if (state.listing !== listing) {
     setState({
-      ...emptyState(placeId, monthKey),
+      ...emptyState(listing, monthKey),
       loading: place ? expectedOf(place, monthKey) : NONE,
       returning: true,
     });
   } else if (state.monthKey !== monthKey) setState(withMonth(state, monthKey));
 
-  const key = `${placeId} ${monthKey}`;
+  const key = `${listing} ${monthKey}`;
   const firstKey = useRef(key);
   const moved = useRef(false);
   const retryRef = useRef<(kind?: FactKind) => void>(() => {});
@@ -263,7 +269,7 @@ export function useTripFacts(
 
     const change = (next: (current: State) => State) =>
       setState((current) =>
-        current.placeId === placeId && current.monthKey === monthKey ? next(current) : current,
+        current.listing === listing && current.monthKey === monthKey ? next(current) : current,
       );
     const queued = () => jobs.flatMap((job) => (job.kind ? [job.kind] : []));
     const fail = () => {
@@ -272,7 +278,8 @@ export function useTripFacts(
     };
 
     const elsewhere = (trip: WorkingTrip) =>
-      (trip.place?.id ?? null) !== placeId || (trip.month_key ?? null) !== monthKey;
+      (trip.place ? listingOf(trip.place) : null) !== listing ||
+      (trip.month_key ?? null) !== monthKey;
 
     // Puts a read's saved cards in, when it is about this place and month and no older than the
     // last one taken.
@@ -281,7 +288,7 @@ export function useTripFacts(
       lastTaken = number;
       // A card being retried, now or next, stays loading until its run answers.
       const waiting = [...queued(), asking];
-      const saved = Object.values(about(readBackAll(trip.facts ?? []), placeId!)).filter(
+      const saved = Object.values(about(readBackAll(trip.facts ?? []), placeRef.current!)).filter(
         (card) => !waiting.includes(card.kind) && !((streamed.get(card.kind) ?? -1) >= number),
       );
       const coming = streaming;
@@ -349,6 +356,12 @@ export function useTripFacts(
             }
             started ||= event.type === "start";
             if (!started || event.place_id !== placeId) continue;
+            // A card of another listing: the place changed elsewhere. As a stale run, read the
+            // trip again.
+            if (event.type === "fact" && !isAbout(event.widget, placeRef.current!)) {
+              stale = true;
+              break;
+            }
             streaming = true;
             if (event.type === "fact" && isFact(event.widget)) {
               answered.add(event.widget.kind);
@@ -414,7 +427,7 @@ export function useTripFacts(
     // Started after the effect, so React's double run in development asks only once.
     queueMicrotask(() => void drain());
     return () => controller.abort();
-  }, [tripId, placeId, monthKey, key]);
+  }, [tripId, placeId, listing, monthKey, key]);
 
   const widgets = useMemo(
     () =>

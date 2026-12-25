@@ -488,6 +488,79 @@ def test_a_stored_reply_for_an_unknown_place_is_still_read(first: str, second: s
     assert state.asked_about == "A trip to Positano in May"
 
 
+def _listing(place_id: str, name: str, country: str) -> TripPlace:
+    return LISBON.model_copy(update={"id": place_id, "name": name, "country": country})
+
+
+ISRAEL = _listing("Q1218", "Jerusalem", "Israel")
+PALESTINE = _listing("Q1218", "Jerusalem", "Palestine")
+
+
+@pytest.mark.parametrize(
+    ("current", "place"),
+    [
+        (ISRAEL, PALESTINE),
+        (_listing("Q8818", "Valencia", "Spain"), _listing("Q54880", "Valencia", "Venezuela")),
+    ],
+)
+def test_two_places_of_one_name_are_told_apart_by_country(
+    current: TripPlace, place: TripPlace
+) -> None:
+    """Owner, 24 Dec 2026: "Add the countries"."""
+    here, there = f"{current.name}, {current.country}", f"{place.name}, {place.country}"
+    offer = offer_for(place, current)
+    assert offer.question == f"Change this trip from {here} to {there}?"
+    assert offer.yes_label == f"Yes, change to {there}"
+    assert offer.no_label == f"Keep {here}"
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("Yes, change to Jerusalem, Palestine", Answer("yes")),
+        ("yes change to jerusalem palestine", Answer("yes")),
+        ("Yes, change to Jerusalem", Answer("yes")),
+        ("yes", Answer("yes")),
+        ("Keep Jerusalem, Israel", Answer("no")),
+        ("keep jerusalem israel", Answer("no")),
+        ("Keep Jerusalem", Answer("no")),
+    ],
+)
+def test_an_answer_to_the_question_with_countries_is_understood(text: str, answer: Answer) -> None:
+    assert read_answer(text, offer_for(PALESTINE, ISRAEL)) == answer
+
+
+@pytest.mark.parametrize(
+    "text", ["Yes, change to Jerusalem, Palestine", "use Jerusalem, Palestine"]
+)
+def test_an_offer_named_with_its_country_is_found_again_later(text: str) -> None:
+    named = named_place(text, [ISRAEL, PALESTINE])
+    assert named is not None
+    assert named.place == PALESTINE
+
+
+@pytest.mark.parametrize(
+    ("text", "country"),
+    [
+        ("Jerusalem in Israel", "Israel"),
+        ("jerusalem in palestine.", "Palestine"),
+        ("the Israeli one", None),
+    ],
+)
+def test_a_pick_typed_as_name_in_country(text: str, country: str | None) -> None:
+    choices = which_place([ISRAEL, PALESTINE], sets_place=False)
+    option = pick_place(text, choices)
+    assert (option.place.country if option and option.place else None) == country
+
+
+def test_two_places_of_one_name_in_one_country_are_not_told_apart_by_it() -> None:
+    """Both in Brazil: the country tells nothing."""
+    current = _listing("Q4783347", "Aracoiaba", "Brazil")
+    offer = offer_for(_listing("Q984329", "Araçoiaba", "Brazil"), current)
+    assert offer.question == "Change this trip from Aracoiaba to Araçoiaba?"
+    assert offer.no_label == "Keep Aracoiaba"
+
+
 class _Counted(Sequence[StoredMessage]):
     """Messages that count how many are read from them, a slice's copies included."""
 

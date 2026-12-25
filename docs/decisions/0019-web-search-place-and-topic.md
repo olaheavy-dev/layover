@@ -1,6 +1,6 @@
 # 0019. Web search queries are built from a checked place and a fixed topic
 
-Status: Accepted (4, 5 and 6 Dec 2026). Point 2 (which places are listed) and the place-list size are amended by [0020](0020-place-list-rules.md) (6 Dec 2026); point 2 is amended again by [0023](0023-uk-places-searchable.md) (13 Dec 2026: UK places are listed). Supersedes the web-search privacy check of build step 2's PR D (register, 3 Dec 2026: "A: tighten and refuse more"; 4 Dec 2026: "Yes, refuse both") and the privacy line and Task 16 of the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md). Changes how `INTENT-05` is met; [0011](0011-product-integrity-rules.md) and [0017](0017-web-search-label.md) stand.
+Status: Accepted (4, 5 and 6 Dec 2026). Point 2 (which places are listed) and the place-list size are amended by [0020](0020-place-list-rules.md) (6 Dec 2026); point 2 is amended again by [0023](0023-uk-places-searchable.md) (13 Dec 2026: UK places are listed). Supersedes the web-search privacy check of build step 2's PR D (register, 3 Dec 2026: "A: tighten and refuse more"; 4 Dec 2026: "Yes, refuse both") and the privacy line and Task 16 of the [build step 2 plan](../superpowers/plans/2026-11-29-build-step-2.md). Changes how `INTENT-05` is met; [0011](0011-product-integrity-rules.md) and [0017](0017-web-search-label.md) stand. Point 5 is amended by [0027](0027-web-search-uses-the-trips-place.md) (24 Dec 2026): when the trip's own place is one a shared name could mean, it is searched with no question.
 
 ## Context
 

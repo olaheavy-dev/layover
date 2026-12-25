@@ -74,6 +74,7 @@ from app.llm.maf.mcp import mcp_tools
 from app.llm.maf.prompts import load_prompt
 from app.mcp.server import build_server
 from app.tools.airports import Found
+from app.tools.place_match import same_place
 from app.tools.query_check import SearchRefused, bind_trip
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery
 
@@ -153,7 +154,7 @@ class _Run:
         # `ask_about`; with no name given it stays the trip's place.
         current = turn.places.current
         start = turn.places.answered or current
-        held = current is not None and start is not None and current.id == start.id
+        held = current is not None and start is not None and same_place(current, start)
         self.facts = PlaceBinding(
             place=start,
             when=travel_time(turn.brief.when, turn.today),
@@ -182,7 +183,7 @@ class _Run:
             self.unclear, self.facts.place = target, None
             return PlaceChosen(status="unclear", name=None, country=None)
         current = self.turn.places.current
-        held = current is not None and current.id == target.id
+        held = current is not None and same_place(current, target)
         self.unclear, self.facts.place = None, target
         self.facts.saved = self.turn.saved if held else ()
         return PlaceChosen(status="chosen", name=target.name, country=target.country)

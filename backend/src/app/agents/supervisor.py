@@ -61,6 +61,8 @@ from app.agents.place_steps import (
     destinations,
     question_about,
     reopened,
+    search_after_pick,
+    search_for,
     town_answer,
     with_answer,
     with_brief,
@@ -87,8 +89,9 @@ from app.contract.widgets.web_results import WebResults
 from app.llm.maf.graph import GraphEvent, RoutingGraph, Step
 from app.tools.airports import Found
 from app.tools.folding import fold
+from app.tools.place_match import same_place
 from app.tools.query_check import SearchRefused, bind_trip
-from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
+from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery
 
 __all__ = [  # `Reply` is made by the place steps too, and read from here
     "CANT_HELP_TEXT",
@@ -346,7 +349,7 @@ class Supervisor:
         named = named_place(turn.text, places.offered)
         if named is not None:
             current = places.current
-            if current is not None and current.id == named.place.id:
+            if current is not None and same_place(current, named.place):
                 return PlaceAnswer("yes", named.place)  # "already about", nothing written
             # Only "use <place>", on a trip with no place, sets it without a new offer.
             direct = named.use and not named.said_yes and current is None
@@ -414,6 +417,13 @@ class Supervisor:
         turn = routed.turn
         if routed.answer is None:
             raise ValueError("the place step needs an answer about the place")
+        choices = turn.places.choices
+        picked = routed.answer
+        if picked.kind == "name" and choices and choices.search_topic and picked.place:
+            # The place question came from a web search: the pick runs it, with no offer, as a
+            # search that needs no question has none.
+            query = search_after_pick(picked.place, choices.search_topic)
+            return Reply(CANT_HELP_TEXT) if query is None else await self._run_search(turn, query)
         return await answer_reply(
             routed.answer,
             turn.brief,
@@ -428,7 +438,7 @@ class Supervisor:
         if self._team.research is None:
             return Reply(CANT_HELP_TEXT)
         current = turn.places.current
-        saved = turn.saved if current is not None and current.id == place.id else ()
+        saved = turn.saved if current is not None and same_place(current, place) else ()
         asked: list[tuple[FactKind, bool]] = []
         reply = await self._team.research(
             question,
@@ -472,12 +482,19 @@ class Supervisor:
         if self._team.search is None or turn.trip_id is None:
             return Reply(CANT_HELP_TEXT)
         # Only a query built from the place and topic lists is searched (INTENT-05).
-        query = build_query(routed.places, routed.topic)
+        query = search_for(routed.places, routed.topic, turn.places.current)
+        if isinstance(query, Choices):
+            return with_answer(Reply("", [query]), Question(), turn.brief)
         if isinstance(query, NotSearchable):
             if query.reason == "which_country":
                 return Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
             if query.reason == "two_places":
                 return Reply(ONE_PLACE_TEXT)
+            return Reply(CANT_HELP_TEXT)
+        return await self._run_search(turn, query)
+
+    async def _run_search(self, turn: Turn, query: SearchQuery) -> Reply:
+        if self._team.search is None or turn.trip_id is None:
             return Reply(CANT_HELP_TEXT)
         with bind_trip(turn.trip_id):
             answer = await self._team.search(query)

@@ -52,6 +52,18 @@ export function aboutOf(widget: ChatWidget): PlaceRef | null {
   return (widget as { about?: PlaceRef | null }).about ?? null;
 }
 
+/** A trip's place as one string. The country is part of it: one ID can be listed under two
+ * countries (Jerusalem). */
+export function listingOf(place: { id: string; country: string }): string {
+  return JSON.stringify([place.id, place.country]);
+}
+
+/** Whether a card says it is about this listing of the place. */
+export function isAbout(widget: ChatWidget, place: { id: string; country: string }): boolean {
+  const about = aboutOf(widget);
+  return about !== null && listingOf(about) === listingOf(place);
+}
+
 /** The facts route answered with an error status (409 while a run is already going). */
 export class FactsError extends Error {
   constructor(readonly status: number) {

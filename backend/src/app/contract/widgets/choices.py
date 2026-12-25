@@ -38,6 +38,8 @@ class Choices(WidgetBase):
     chosen: str | None = None
     # True when a pick is also the yes: it sets the trip's place (step 3, spec 6a.2).
     sets_place: bool = False
+    # The topic ID of the web search waiting on this place question: a pick then searches.
+    search_topic: str | None = None
 
     @model_validator(mode="after")
     def _check_options(self) -> Self:

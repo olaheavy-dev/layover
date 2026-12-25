@@ -221,7 +221,7 @@ def test_rule_8_changes_exactly_the_netherlands() -> None:
     """The countries the refresh filled through the capital link are the Netherlands alone.
 
     Working: rule 8 is the fragile rule (owner, 13 Dec 2026), so the data file lists the
-    countries it filled (`source.capital_link`). Of the 214 countries, only the Netherlands (Q29999)
+    countries it filled (`source.capital_link`). Of the 215 countries, only the Netherlands (Q29999)
     has no answer after rule 7 and a part (Q2118709) "said to be the same as" Q55 with the same
     capital (Q727, Amsterdam). Another country in this list means a Wikidata edit, or a bug, has
     changed rule 8's answer: check it on Wikidata before changing this test.

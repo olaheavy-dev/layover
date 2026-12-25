@@ -30,7 +30,7 @@ by its ID (Hong Kong is HK although listed under China).
 
 6. Last, the reviewed exceptions in tools/data/country-code-overrides.json, hand-kept, each with its
    source: a code Wikidata states only on a wider item (Svalbard is SJ), or null for a place that
-   takes its country's code (El Marsa: disputed status, waits for #287).
+   takes its country's code.
 
 XK (Kosovo) is a user-assigned code that Wikidata records, not an official ISO 3166-1 one.
 

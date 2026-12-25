@@ -76,6 +76,12 @@ describe("Add to trip", () => {
     expect(addButton()).not.toBeInTheDocument();
   });
 
+  it("does not show on a card about the other listing of the same place", () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    show(card("money", israel), { place: { ...israel, country: "Palestine" } });
+    expect(addButton()).not.toBeInTheDocument();
+  });
+
   it("does not show on a card that says nothing about its place", () => {
     show(card("daylight", LISBON, { about: null }));
     expect(addButton()).not.toBeInTheDocument();
@@ -133,6 +139,18 @@ describe("Add to trip", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add to trip" }));
     });
     expect(screen.getByText("Already in your trip")).toBeInTheDocument();
+  });
+
+  it("a card pinned under the other listing of a place says where it was saved", () => {
+    const israel = { ...LISBON, id: "Q1218", name: "Jerusalem", country: "Israel" };
+    const widget = card("daylight", israel);
+    const pin = { message_seq: 2, widget_index: 0, widget, place_id: israel.id };
+    show(widget, {
+      place: { ...israel, country: "Palestine" },
+      pinned: [{ ...pin, place_name: "Jerusalem" }],
+    });
+    expect(screen.queryByText("Already in your trip")).not.toBeInTheDocument();
+    expect(screen.getByText("Saved with Jerusalem")).toBeInTheDocument();
   });
 
   it("a card pinned before any place counts as in the trip", () => {
