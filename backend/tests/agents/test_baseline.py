@@ -47,7 +47,7 @@ from app.agents.supervisor import (
     Turn,
 )
 from app.brief.state import BriefState
-from app.chat.offer import PlaceState
+from app.chat.offer import ASK_ONE_TEXT, PlaceState
 from app.chat.run import run_chat
 from app.contract.chat import (
     ActivitySnapshot,
@@ -61,6 +61,7 @@ from app.contract.common import MoneyValue
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
+from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.contract.widgets.web_results import WebResults
@@ -647,3 +648,118 @@ async def test_baseline_asks_which_place_when_there_is_none(
         [Reply(answer_of("facts").model_dump_json())],
     )
     assert reply.text == WHICH_PLACE_TEXT
+
+
+# An entry or safety question in the baseline (#435): the agent names the place with `ask_about`.
+
+
+def entry_of() -> Reply:
+    """The agent's own word that the question is about entry or safety."""
+    answer = answer_of("facts").model_copy(update={"about": "entry_or_safety"})
+    return Reply(answer.model_dump_json())
+
+
+def asks(*named: str) -> list[Any]:
+    return [tool_call("ask_about", place=name, country=None) for name in named]
+
+
+def trip_to(name: str, country: str) -> TripPlace:
+    return about_place(next(p for p in places() if p.name == name and p.country == country))
+
+
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("Do I need a visa for Japan or Portugal?", ("Japan", "Portugal")),
+        ("Do I need a visa for Portugal or Japan?", ("Portugal", "Japan")),
+        ("Is Goa or Kerala safe?", ("Goa", "Kerala")),
+        # No word the code knows: the agent's own answer says it is an entry question.
+        ("How would Japan or Portugal treat me?", ("Japan", "Portugal")),
+    ],
+)
+async def test_baseline_never_answers_for_one_of_two_places(
+    models: AgentModels, facts_server: MCPServer, text: str, named: tuple[str, str]
+) -> None:
+    reply = await answered(models, facts_server, text, [*asks(*named), entry_of()])
+
+    assert reply.text == ASK_ONE_TEXT
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert reply.checked == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "named", "page", "place"),
+    [
+        ("Do I need a visa for Portugal?", ("Portugal", "Portugal"), "Portugal", "Portugal"),
+        ("Is Goa in India safe?", ("Goa", "India"), "India", "Goa"),
+    ],
+    ids=["the-same-place-twice", "one-page"],
+)
+async def test_baseline_answers_when_both_names_are_one_page(
+    models: AgentModels,
+    facts_server: MCPServer,
+    text: str,
+    named: tuple[str, str],
+    page: str,
+    place: str,
+) -> None:
+    reply = await answered(models, facts_server, text, [*asks(*named), entry_of()])
+
+    assert reply.text == ADVICE_TEXT.format(name=page)
+    assert reply.checked == (f"Checked travel advice for {place}",)
+
+
+@pytest.mark.parametrize(
+    ("text", "named", "current", "page"),
+    [
+        ("Is it safe?", "Valencia", ("Valencia", "Spain"), "Spain"),
+        ("Is Georgia safe?", "Georgia", ("Tbilisi", "Georgia"), "Georgia"),
+        ("Is it safe?", "Tbilisi", ("Tbilisi", "Georgia"), "Georgia"),
+        ("Is Goa safe?", "Goa", ("New Delhi", "India"), "India"),
+    ],
+)
+async def test_baseline_takes_the_trips_own_meaning_of_a_name(
+    models: AgentModels,
+    facts_server: MCPServer,
+    text: str,
+    named: str,
+    current: tuple[str, str],
+    page: str,
+) -> None:
+    reply = await answered(
+        models, facts_server, text, [*asks(named), entry_of()], current=trip_to(*current)
+    )
+
+    assert reply.widgets[0].kind == "advice_card"
+    assert reply.widgets[0].place == page
+
+
+async def test_baseline_asks_which_country_a_shared_name_is_in(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    reply = await answered(models, facts_server, "Is Goa safe?", [*asks("Goa"), entry_of()])
+
+    [widget] = reply.widgets
+    assert isinstance(widget, Choices)
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert reply.checked == ()
+
+
+async def test_baseline_weather_still_answers_about_the_last_place_asked(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """Only entry and safety questions read every name."""
+    reply = await answered(
+        models,
+        facts_server,
+        "What's the weather in Lisbon or Porto in May?",
+        [
+            *asks("Lisbon", "Porto"),
+            tool_call("place_fact", kind="climate_chart"),
+            facts_of("climate_chart"),
+        ],
+    )
+
+    assert reply.checked == ("Checked typical weather for Porto",)

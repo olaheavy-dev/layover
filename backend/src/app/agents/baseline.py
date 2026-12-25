@@ -41,7 +41,6 @@ from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
     WHICH_PLACE_TEXT,
     asked_place,
-    same_advice,
     which_reply,
 )
 from app.agents.research import ResearchReply, advised, asks_advice, compose
@@ -170,8 +169,7 @@ class _Run:
             question=turn.text,
         )
         self.unclear: Reply | None = None  # why `ask_about` could choose no place
-        self.chosen = False  # `ask_about` chose the place, from words in this message
-        self.ask: PlaceAsk | None = None  # the name it was chosen from
+        self.asks: list[PlaceAsk] = []  # every place `ask_about` was given, each once
 
     async def route(self, route: Route) -> None:
         if self._routed:
@@ -187,14 +185,16 @@ class _Run:
         self.facts.missing.clear()
         self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
         self.facts.month_passed = False
-        self.ask = PlaceAsk(name=name, country=country)
-        target = asked_place([self.ask], self.turn.places, advice=asks_advice(self.turn.text))
+        ask = PlaceAsk(name=name, country=country)
+        if ask not in self.asks:
+            self.asks.append(ask)
+        target = asked_place([ask], self.turn.places, advice=asks_advice(self.turn.text))
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
             return PlaceChosen(status="unclear", name=None, country=None)
         current = self.turn.places.current
         held = current is not None and same_place(current, target)
-        self.unclear, self.facts.place, self.chosen = None, target, True
+        self.unclear, self.facts.place = None, target
         self.facts.saved = self.turn.saved if held else ()
         return PlaceChosen(status="chosen", name=target.name, country=target.country)
 
@@ -274,20 +274,15 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
 async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     """An entry or safety question, answered as the research agent's are. The baseline's prompt
     calls no tool for one, so a question whose place the agent did not choose is never answered
-    about the trip's place by guess: it asks which place, with the official link."""
-    if run.unclear is not None:
-        unclear = run.unclear
-        return linked(unclear if unclear.text else replace(unclear, text=NO_SUCH_PLACE_TEXT))
-    place = run.facts.place
-    if place is None or not run.chosen:
+    about the trip's place by guess: it asks which place, with the official link.
+
+    Every place the agent named is read together, as advice's, and as the team reads them: two
+    places on different pages are one question too many, never an answer about the last."""
+    if not run.asks:
         return linked(which_reply(WHICH_PLACE_TEXT))
-    if run.ask is not None and not asks_advice(run.turn.text):
-        # The model said so where code did not: the name is read again as advice's.
-        meant = asked_place([run.ask], run.turn.places, advice=True)
-        if isinstance(meant, Reply):
-            return linked(meant)
-        if not same_advice(place, meant):
-            place = meant
+    place = asked_place(run.asks, run.turn.places, advice=True, message=run.turn.text)
+    if isinstance(place, Reply):
+        return linked(place if place.text else replace(place, text=NO_SUCH_PLACE_TEXT))
     asked: list[tuple[FactKind, bool]] = []
     reply = await advised(
         run.turn.text,
