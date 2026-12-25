@@ -392,6 +392,24 @@ async def test_a_model_that_fails_to_load_falls_back_to_text_and_warns_once(
 
 
 @pytest.mark.anyio
+async def test_questions_at_once_report_one_fault_for_a_model_that_fails_to_load() -> None:
+    """Both are queued before the load fails, so the second meets a model known not to load."""
+    loads = []
+
+    def missing() -> Embedder:
+        loads.append(1)
+        raise FileNotFoundError("no model here")
+
+    vectors = GuideVectors(missing)
+    with structlog.testing.capture_logs() as logs:
+        made = await asyncio.gather(vectors.question("one"), vectors.question("two"))
+    await vectors.close()
+    assert made == [None, None]
+    assert loads == [1]
+    assert [entry["error"] for entry in logs] == ["FileNotFoundError"]
+
+
+@pytest.mark.anyio
 async def test_a_broken_model_falls_back_to_text_and_warns_once(
     sessions: Sessions, make: Make
 ) -> None:

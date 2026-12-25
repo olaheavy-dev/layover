@@ -111,7 +111,7 @@ class GuideVectors:
         # One thread: vectors are made off the event loop, one call at a time.
         self._thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="guide-vectors")
         self._embedder: Embedder | None = None
-        self._unloadable = False
+        self._load_error: Exception | None = None  # not tried again until a restart
         self._closed = False
         self._warned: set[str] = set()
         self._late: asyncio.Future[list[float]] | None = None  # running past its question
@@ -121,12 +121,12 @@ class GuideVectors:
     def _model(self) -> Embedder:
         """Runs on the model's thread."""
         if self._embedder is None:
-            if self._unloadable:
-                raise RuntimeError("the model did not load")
+            if self._load_error is not None:
+                raise self._load_error  # the same error, so one fault is warned of once
             try:
                 self._embedder = self._load()
-            except Exception:
-                self._unloadable = True
+            except Exception as error:
+                self._load_error = error
                 raise
         return self._embedder
 
@@ -139,7 +139,8 @@ class GuideVectors:
 
     async def question(self, text: str) -> list[float] | None:
         """The question's vector, or None when the model is missing, broken, slow or closed."""
-        if self._closed or self._unloadable or (self._late is not None and not self._late.done()):
+        late = self._late is not None and not self._late.done()
+        if self._closed or self._load_error is not None or late:
             return None
         job = self._thread.submit(lambda: self._model().question(text))
         call = asyncio.wrap_future(job)
@@ -172,7 +173,7 @@ class GuideVectors:
     def fill_later(self, place_id: str, sessions: async_sessionmaker[AsyncSession]) -> None:
         """Start making the vectors the place's passages lack, unless that is already running.
         Nothing waits for it."""
-        if self._closed or self._unloadable or place_id in self._filling:
+        if self._closed or self._load_error is not None or place_id in self._filling:
             return
         task = asyncio.get_running_loop().create_task(self._fill(place_id, sessions))
         self._filling[place_id] = task
