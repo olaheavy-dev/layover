@@ -311,3 +311,115 @@ def test_live_wikivoyage_rewrites_the_recording(name: str, title: str) -> None:
     """Calls the real Wikivoyage API for one guide and rewrites its recording (once per guide):
     `uv run pytest tests/sources -m live -k "wikivoyage and lisbon"`."""
     _live(name, title)
+
+
+# How MediaWiki reads a template (https://www.mediawiki.org/wiki/Help:Templates) and what
+# Template:Listing shows, both checked against en.wikivoyage.org's parser on 25 Dec 2026.
+
+
+def test_template_params_reads_parameters_as_mediawiki_does() -> None:
+    """The last of a repeated name wins, an empty one too; names keep their case; an unnamed value
+    is numbered in order, and `1=` names the same parameter."""
+    read = wikivoyage_see.template_params
+    assert read("{{eat|content=Open.|content=Closed.}}") == {"content": "Closed."}
+    assert read("{{eat|content=Open.|content=}}") == {"content": ""}
+    assert read("{{eat|Content=Upper.|\n content \n= low \n}}") == {
+        "Content": "Upper.",
+        "content": "low",
+    }
+    assert read("{{eat| First |name=A|Second}}") == {"1": "First", "name": "A", "2": "Second"}
+    assert read("{{eat|Unnamed|1=Named}}") == {"1": "Named"}
+    assert read("{{eat|a=[[x|b=c]]|d={{y|e=f}}}}") == {"a": "[[x|b=c]]", "d": "{{y|e=f}}"}
+    assert read("{{eat|a=1<!-- |a=2 -->|b=3<ref>x|b=4</ref>|c=<ref name=x />5}}") == {
+        "a": "1",
+        "b": "3",
+        "c": "5",
+    }
+
+
+@pytest.mark.parametrize("value", ["[[unclosed", "stray]] mark", "one {{ two"])
+def test_template_params_reads_nothing_of_a_template_it_cannot_split(value: str) -> None:
+    template = "{{eat|content=Open.|url=" + value + "|content=Closed.}}"
+
+    assert wikivoyage_see.template_params(template) == {}
+
+
+def see(params: str) -> str:
+    return "{{see|name=Castle|wikidata=Q1|" + params + "}}"
+
+
+async def listing(wikitext: str) -> wikivoyage_see.SeeListing | None:
+    found = await guide(page(wikitext))
+    assert found is not None
+    return found.listings.get("Q1")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("params", "content"),
+    [
+        ("content=Open daily.|content=Closed permanently.", "Closed permanently."),
+        ("content=Open daily.|content=", None),
+        ("Content=Not shown.", None),
+        ("Closed for works.", "Closed for works."),
+        ("content=|Closed for works.", "Closed for works."),
+        ("content=Open.|Not shown.", "Open."),
+        ("content=Fish &amp; chips&nbsp;daily.", "Fish & chips daily."),
+        ("content=Open<br>daily.", "Open daily."),
+        ("content=Open <s>daily</s> never.", None),
+        ("content=Open <includeonly>daily</includeonly>.", None),
+        ("content=Old.<!-- |content=Hidden. -->", "Old."),
+        ("content=Old.|lastedit=2024-01", "Old."),
+    ],
+)
+async def test_a_listing_says_what_the_page_says(params: str, content: str | None) -> None:
+    found = await listing(see(params))
+
+    assert found is not None
+    assert found.content == content
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "wikitext",
+    [
+        # A date the page cannot format replaces the whole listing with an error.
+        see("content=Open.|lastedit=31/01/2024"),
+        see("content=Open.|lastedit=2024-13-45"),
+        # Splitting inside <nowiki> would cut the words short.
+        see("content=a<nowiki>|content=b</nowiki>c"),
+        # The page shows a red "Template:SEE" link, and nothing of a commented-out listing.
+        see("content=Open.").replace("see", "SEE"),
+        "<!-- " + see("content=Open.") + " -->",
+        see("content=Open.[[File:A.jpg|thumb|"),
+    ],
+)
+async def test_a_listing_the_page_does_not_show_as_read_is_left_out(wikitext: str) -> None:
+    assert await listing(wikitext) is None
+
+
+@pytest.mark.anyio
+async def test_a_marker_in_capitals_is_not_read_as_a_place_name() -> None:
+    found = await listing(see("content=Near {{MARKER|name=Tower}}."))
+
+    assert found is not None
+    assert found.content is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("content", "shown"),
+    [
+        ("Rides.[[File:A.jpg|thumb|300px|A [[train]] at [http://x.org the park]]] Fun.",
+         "Rides. Fun."),
+        ("[[Image:A.jpg|thumb]]Rides.", "Rides."),
+        ("Rides.[[File:A.jpg|[[a|[[b|[[c|d]]]]]]]]", None),
+    ],
+)  # fmt: skip
+async def test_a_picture_inside_a_listing_is_not_part_of_its_words(
+    content: str, shown: str | None
+) -> None:
+    found = await listing(see("content=" + content))
+
+    assert found is not None
+    assert found.content == shown

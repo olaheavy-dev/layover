@@ -50,7 +50,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from app.sources.errors import SourceFailed
-from app.sources.wikivoyage_see import template_params
+from app.sources.wikivoyage_see import (
+    cut,
+    listing_content,
+    shows_listing,
+    template_params,
+    without_notes,
+)
 
 MAX_PASSAGE = 1200
 # Anyone can edit a guide, so what one page may store is limited. The largest of the ten measured
@@ -152,47 +158,15 @@ def _before_the_tail(line: str) -> str:
     return line[:end].rstrip(" '.,;")
 
 
-def _cut(text: str, opening: re.Pattern[str], close: str, instead: str) -> str:
-    """`text` with each element from `opening` to the next `close` replaced by `instead`."""
-    out: list[str] = []
-    done = 0
-    lowered = text.lower()
-    for match in opening.finditer(text):
-        if match.start() < done:
-            continue
-        end = lowered.find(close, match.end())
-        if end == -1:
-            break  # no later element can close either
-        out += [text[done : match.start()], instead]
-        done = end + len(close)
-    out.append(text[done:])
-    return "".join(out)
-
-
-def _without_comments(text: str) -> str:
-    out: list[str] = []
-    done = 0
-    while (start := text.find("<!--", done)) != -1:
-        out.append(text[done:start])
-        end = text.find("-->", start + 4)
-        if end == -1:
-            return "".join(out)  # an unclosed comment hides the rest of the page
-        done = end + 3
-    out.append(text[done:])
-    return "".join(out)
-
-
 def _strip_elements(text: str) -> str:
     """Comments, footnotes and whole blocks that are not the page's words."""
-    text = _without_comments(_CONTROL.sub("", text.replace("\r\n", "\n")))
-    text = re.sub(r"<ref\b[^<>]*/>", "", text, flags=re.IGNORECASE)
-    text = _cut(text, re.compile(r"<ref\b[^<>]*>", re.IGNORECASE), "</ref>", "")
+    text = without_notes(_CONTROL.sub("", text.replace("\r\n", "\n")))
     for name in ("gallery", "mapframe", "timeline", "table"):
         opening = re.compile(rf"<{name}\b[^<>]*>", re.IGNORECASE)
-        text = _cut(text, opening, f"</{name}>", f"\n{_TABLE}\n" if name == "table" else "\n\n")
+        text = cut(text, opening, f"</{name}>", f"\n{_TABLE}\n" if name == "table" else "\n\n")
     for name in ("nowiki", "pre", "math", "syntaxhighlight"):
         opening = re.compile(rf"<{name}\b[^<>]*>", re.IGNORECASE)
-        text = _cut(text, opening, f"</{name}>", _BAD)
+        text = cut(text, opening, f"</{name}>", _BAD)
     return text
 
 
@@ -293,9 +267,21 @@ def _without_tables(lines: list[str]) -> Iterator[str]:
             yield line
 
 
+# Templates whose words Layover shows, so their names must be ones the page has. Only a first
+# letter may differ in case: `{{EAT}}` and `{{eur}}` are red "Template:" links on the page.
+_FIRST_LETTER = _LISTINGS | {"lang", "marker", "nowrap"}
+_CAPITALS = frozenset(_BEFORE) | frozenset(_AFTER) | {"iata"}
+
+
 def _name(template: str) -> str:
+    """The template's name in small letters, or with a "?" when the page has no such template."""
     inner = template[2:-2]
-    return " ".join(inner.split("|", 1)[0].replace("_", " ").split()).lower()
+    written = " ".join(inner.split("|", 1)[0].replace("_", " ").split())
+    name = written.lower()
+    missing = (name in _FIRST_LETTER and written[1:] != name[1:]) or (
+        name in _CAPITALS and written[:1].upper() + written[1:] != name.upper()
+    )
+    return f"?{written}" if missing else name
 
 
 def _positional(template: str) -> list[str] | None:
@@ -409,9 +395,12 @@ def _render(text: str, depth: int = 0, taken: list[str] | None = None) -> str | 
 def _listing(template: str) -> str | None:
     """A listing's name, address, hours, description and price, a line each, or None."""
     params = template_params(template)
+    if not shows_listing(params):
+        return None
+    params["content"] = listing_content(params)
     shown: dict[str, str] = {}
     for key in ("name", "alt", "address", "directions", "hours", "content", "price"):
-        value = _render(params.get(key, ""))
+        value = _render(_without_media(params.get(key, "")))
         if value is None:
             return None
         shown[key] = value
@@ -556,7 +545,7 @@ class _Reader:
         listings = [t for t in self._templates(first) if _name(t) in _LISTINGS]
         if listings:
             text = self._listed()
-            content = template_params(listings[0]).get("content", "")
+            content = listing_content(template_params(listings[0]))
             raw = _take_templates(content, [])
             colon = text.endswith(":") if text else _before_the_tail(raw).endswith(":")
             self._put("listing", text, colon)

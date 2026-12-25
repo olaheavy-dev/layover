@@ -501,3 +501,45 @@ def test_split_keeps_what_a_box_cannot_undo(wikitext: str, kept: list[str]) -> N
 
 def test_split_keeps_the_colon_of_a_line_that_is_only_an_unreadable_template() -> None:
     assert texts(f"{{{{closed beaches}}}}:\n{NORTH}{AFTER}") == ["After."]
+
+
+@pytest.mark.parametrize(
+    ("params", "kept"),
+    [
+        ("content=Open daily.|content=Closed permanently.", ["Cafe\nClosed permanently."]),
+        ("content=Open daily.|content=|price=€5", ["Cafe\n€5"]),
+        ("Closed for works.", ["Cafe\nClosed for works."]),
+        ("content=Open.|Content=Closed.", ["Cafe\nOpen."]),
+        ("content=Open.|lastedit=31/01/2024", []),
+        ("content=Open.|url=[[x|content=Closed.", []),
+    ],
+)
+def test_split_reads_a_listing_as_the_page_shows_it(params: str, kept: list[str]) -> None:
+    assert texts("* {{eat|name=Cafe|" + params + "}}") == kept
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["{{eur|5}}", "{{Usd|5}}", "{{iata|LIS}}", "{{NOWRAP|a}}", "{{MARKER|name=Tower}}"],
+)
+def test_split_leaves_out_a_template_the_page_does_not_have(template: str) -> None:
+    """Each renders on en.wikivoyage.org as a red "Template:..." link."""
+    assert texts(f"It is {template} now.") == []
+
+
+@pytest.mark.parametrize("name", ["EAT", "eAt", "SEE"])
+def test_split_does_not_read_a_listing_the_page_does_not_have(name: str) -> None:
+    assert texts("* {{" + name + "|name=Cafe|content=Open.}}") == []
+
+
+def test_split_reads_a_template_whose_first_letter_is_capital_or_small() -> None:
+    wikitext = "{{eUR|5}} at {{Lang|pt|Sé}}.\n\n* {{Eat|name=Cafe|content=Good.}}"
+
+    assert texts(wikitext) == ["€5 at Sé.", "Cafe\nGood."]
+
+
+def test_split_does_not_quote_a_picture_inside_a_listing() -> None:
+    picture = "[[File:A.jpg|thumb|300px|A [[train]].]]"
+    wikitext = "* {{see|name=Park|content=Rides." + picture + " Fun.}}"
+
+    assert texts(wikitext) == ["Park\nRides. Fun."]
