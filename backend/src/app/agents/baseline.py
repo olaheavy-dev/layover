@@ -41,6 +41,7 @@ from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
     WHICH_PLACE_TEXT,
     asked_place,
+    destinations,
     which_reply,
 )
 from app.agents.research import ResearchReply, advised, asks_advice, compose
@@ -279,10 +280,12 @@ async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     agent named no place for asks which place, with the official link.
 
     Every place the agent named is read together, as advice's, and as the team reads them: two
-    places on different pages are one question too many, never an answer about the last."""
-    if not run.asks:
+    places on different pages are one question too many, never an answer about the last. Where
+    the traveller leaves from ("from London to Japan") is not one of them."""
+    asks = destinations(run.asks, run.turn.text)
+    if not asks:
         return linked(which_reply(WHICH_PLACE_TEXT))
-    place = asked_place(run.asks, run.turn.places, advice=True, message=run.turn.text)
+    place = asked_place(asks, run.turn.places, advice=True, message=run.turn.text)
     if isinstance(place, Reply):
         return linked(place if place.text else replace(place, text=NO_SUCH_PLACE_TEXT))
     asked: list[tuple[FactKind, bool]] = []

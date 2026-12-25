@@ -715,6 +715,34 @@ async def test_baseline_answers_when_both_names_are_one_page(
 
 
 @pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("Do I need a visa to fly from London to Portugal?", ("London", "Portugal")),
+        ("Do I need a visa for Portugal if I fly from Manchester?", ("Portugal", "Manchester")),
+    ],
+)
+async def test_baseline_never_counts_where_the_traveller_leaves_from(
+    models: AgentModels, facts_server: MCPServer, text: str, named: tuple[str, str]
+) -> None:
+    reply = await answered(models, facts_server, text, [*asks(*named), entry_of()])
+
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert reply.checked == ("Checked travel advice for Portugal",)
+
+
+async def test_baseline_asks_which_place_when_only_the_departure_is_named(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    text = "Do I need a visa if I fly from Manchester?"
+    reply = await answered(models, facts_server, text, [*asks("Manchester"), entry_of()])
+
+    assert reply.text == WHICH_PLACE_TEXT
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+
+
+@pytest.mark.parametrize(
     ("text", "named", "current", "page"),
     [
         ("Is it safe?", "Valencia", ("Valencia", "Spain"), "Spain"),
