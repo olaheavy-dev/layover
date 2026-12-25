@@ -19,8 +19,11 @@ A table, a boxed note, or a line that is only templates Layover cannot read (a l
 drawn by a template, say) is a hidden part: a reader sees it and Layover cannot show it. Right
 after a colon, or between two items or listings of a governed list, it belongs to the block, so
 none of the block is stored (a paragraph after a table that ends in a colon starts afresh, as its
-own introduction). After the list's last item it is left out on its own. No list is
-joined into one passage across it.
+own introduction). A boxed note, a table or unreadable templates right after the block's last
+item or paragraph may qualify it, so they belong to it too; a box that is navigation, a drawn
+list, a chart or a price key does not. No list is joined into one passage across a hidden part.
+After an ordinary paragraph, or a list nothing introduces, a hidden part is only left out: the
+quote makes no claim it would undo, and it links to the page.
 
 What Layover cannot show as a reader of the page sees it is left out, never patched, so no sentence
 is left saying something else:
@@ -467,9 +470,9 @@ def _paragraph(text: str) -> list[str]:
 @dataclass(frozen=True)
 class _Unit:
     """One piece of the page. `kind` is "paragraph", "indented" (a `:` line), "item" (a list item
-    with those under it), "listing", "box", "table", "break" (a blank line, or something beside
-    the text such as a map) or "end" (a heading or
-    a rule). `text` is None when it cannot be shown."""
+    with those under it), "listing", "note" (a boxed note), "box" (any other box), "table",
+    "unread" (templates Layover cannot read), "break" (a blank line, or something beside the text
+    such as a map) or "end" (a heading or a rule). `text` is None when it cannot be shown."""
 
     kind: str
     section: str = ""
@@ -481,7 +484,11 @@ class _Unit:
 # What a run of list lines is made of.
 _RUN = frozenset({"indented", "item", "listing"})
 # What a reader sees and Layover cannot show.
-_HIDDEN = frozenset({"box", "table"})
+_HIDDEN = frozenset({"note", "box", "table", "unread"})
+# Those that, right after an introduced block, may qualify it.
+_QUALIFYING = frozenset({"note", "table", "unread"})
+# The boxes that are notes in words; the other _BOXES draw lists, routes, charts and price keys.
+_NOTES = frozenset({"infobox", "quote", "warningbox"})
 
 
 class _Reader:
@@ -567,10 +574,19 @@ class _Reader:
         self.words = []
         # Only templates and marks, and unreadable: a box drawn by a template, not a sentence.
         only = _SLOT.search(line) and not _TAIL.sub(" ", line).strip(" ,.;'")
-        if only and _render(line, taken=self.taken) is None:
-            self._put("box")
-        else:
+        if not only or _render(line, taken=self.taken) is not None:
             self._prose("paragraph", line)
+            return
+        self._put(self._kind(self._templates(line)))
+
+    def _kind(self, templates: list[str]) -> str:
+        """What a line that is only block templates is."""
+        names = {_name(t) for t in templates}
+        if names & _NOTES:
+            return "note"
+        if names & _BOXES:
+            return "box"
+        return "break" if names <= _BLOCKS | _INVISIBLE else "unread"
 
     def end(self, kind: str) -> None:
         self.end_paragraph()
@@ -601,7 +617,7 @@ class _Reader:
         elif line.startswith("==") and line.endswith("=="):
             self._heading(line)
         elif alone and all(_name(t) in _BLOCKS for t in templates):
-            self.end("box" if any(_name(t) in _BOXES for t in templates) else "break")
+            self.end(self._kind(templates))
         elif not (alone and all(_name(t) in _INVISIBLE for t in templates)):
             self._words(line, alone and any(_name(t) in _LISTINGS for t in templates))
 
@@ -691,7 +707,7 @@ def _governed(units: list[_Unit], at: int) -> tuple[list[_Unit], int]:
             block.append(units[at])
             at += 1
             continue
-        hidden: list[_Unit] = []  # met in a run, and not yet followed by more of it
+        hidden: list[_Unit] = []  # met, and not yet followed by more of a run
         if kind in _RUN:
             while at < len(units) and units[at].kind in _RUN | _HIDDEN | {"break"}:
                 if units[at].kind in _RUN:
@@ -703,10 +719,24 @@ def _governed(units: list[_Unit], at: int) -> tuple[list[_Unit], int]:
         else:
             block.append(units[at])
             at += 1
-        if not block[-1].introduces:
-            break
-        block += hidden  # right after a colon
+            while at < len(units) and units[at].kind in _HIDDEN | {"break"}:
+                if units[at].kind in _HIDDEN:
+                    hidden.append(units[at])
+                at += 1
+        if block[-1].introduces:
+            block += hidden  # right after a colon
+            continue
+        if any(u.kind in _QUALIFYING for u in hidden):
+            block += hidden
+        break
     return block, at
+
+
+def _boxed(units: list[_Unit], at: int) -> bool:
+    """Whether a part that may qualify what stands before `at` comes next, blank lines aside."""
+    while at < len(units) and units[at].kind == "break":
+        at += 1
+    return at < len(units) and units[at].kind in _QUALIFYING
 
 
 def split(wikitext: str) -> list[tuple[str, str, str]]:
@@ -723,6 +753,12 @@ def split(wikitext: str) -> list[tuple[str, str, str]]:
     at = 0
     while at < len(reader.units):
         unit = reader.units[at]
+        # An introduction inside one item, with its own list under it.
+        within = unit.kind == "item" and ":\n" in (unit.text or "")
+        if within and _boxed(reader.units, at + 1):
+            passages.flush()
+            at += 1
+            continue
         if unit.introduces:
             block, at = _governed(reader.units, at)
             passages.together(block)

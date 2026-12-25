@@ -429,10 +429,74 @@ def test_split_passes_over_what_a_reader_loses_nothing_by(passed_over: str) -> N
     assert texts(wikitext) == [f"{SUITABLE}\n• North beach\n• South beach"]
 
 
-def test_split_keeps_a_list_with_a_box_after_its_last_item() -> None:
-    wikitext = f"{SUITABLE}\n{NORTH}\n{SOUTH}\n{HIDDEN['box']}\n\nAfter."
+BOX = HIDDEN["box"]
+LIST = f"{SUITABLE}\n{NORTH}\n{SOUTH}"
+WHOLE = f"{SUITABLE}\n• North beach\n• South beach"
 
-    assert texts(wikitext) == [f"{SUITABLE}\n• North beach\n• South beach", "After."]
+
+@pytest.mark.parametrize(
+    "wikitext",
+    [
+        f"{LIST}\n{BOX}",
+        f"{LIST}\n\n\n{BOX}",
+        f"{LIST}\n<!-- note -->\n{BOX}",
+        f"{LIST}\n{{{{mapframe}}}}\n[[File:A.jpg|thumb]]\n{BOX}",
+        f"{LIST}\n{HIDDEN['box and a break tag']}",
+        f"{SUITABLE}\n{EATERIES[0]}\n{BOX}",
+        f"{SUITABLE}\n\nNorth beach and South beach.\n{BOX}",
+        f"* {SUITABLE}\n** North beach\n{BOX}",
+        f"{LIST}\n{{{{infobox|Closed|North beach is closed.}}}}",
+        f"{LIST}\n{{{{routebox|a|b}}}}\n{BOX}",
+        f"{LIST}\n{HIDDEN['table']}",
+        f"{LIST}\n{HIDDEN['HTML table']}",
+        f"{LIST}\n{HIDDEN['unknown block template']}",
+    ],
+    ids=[
+        "next line",
+        "after blank lines",
+        "after a comment",
+        "after a map and a picture",
+        "with a break tag",
+        "after listings",
+        "after an introduced paragraph",
+        "introduction inside one item",
+        "an information box",
+        "after a route box",
+        "a table",
+        "an HTML table",
+        "an unreadable template",
+    ],
+)
+def test_split_stores_nothing_of_an_introduced_block_with_a_box_right_after_it(
+    wikitext: str,
+) -> None:
+    assert texts(wikitext + AFTER) == ["After."]
+
+
+@pytest.mark.parametrize("between", ["==Warnings==", "Lifeguards work in summer."])
+def test_split_ends_an_introduced_block_at_a_heading_or_a_paragraph(between: str) -> None:
+    assert texts(f"{LIST}\n\n{between}\n\n{BOX}")[0] == WHOLE
+
+
+@pytest.mark.parametrize(
+    ("wikitext", "kept"),
+    [
+        (f"North beach is lovely.\n{BOX}", ["North beach is lovely."]),
+        (f"{NORTH}\n{SOUTH}\n{BOX}", ["• North beach\n• South beach"]),
+        (f"{LIST}\n{{{{mapframe}}}}<br>", [WHOLE]),
+        (f"{LIST}\n{{{{routebox|image1=A.png|directionl1=W}}}}", [WHOLE]),
+        (f"{LIST}\n{{{{regionlist|region1name=East}}}}", [WHOLE]),
+    ],
+    ids=[
+        "a box after a paragraph",
+        "a box after a plain list",
+        "a map with a break tag",
+        "a route box, which is navigation",
+        "a list of regions",
+    ],
+)
+def test_split_keeps_what_a_box_cannot_undo(wikitext: str, kept: list[str]) -> None:
+    assert texts(wikitext) == kept
 
 
 def test_split_keeps_the_colon_of_a_line_that_is_only_an_unreadable_template() -> None:
