@@ -251,9 +251,7 @@ async def run_chat(
             asked_town=bool(stored and stored.open_question == "place"),
         )
         if brief.origin is None:
-            places = replace(
-                places, airports=open_airport_question(messages, places.offered, today)
-            )
+            places = replace(places, airports=open_airport_question(messages, today))
         facts: tuple[StoredFact, ...] = ()
         if stored is not None and stored.place is not None:
             async with sessions() as session:
