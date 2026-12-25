@@ -15,6 +15,7 @@ import pytest
 import structlog
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.guides import store
@@ -190,32 +191,66 @@ async def later(sessions: Sessions, by: timedelta) -> None:
         await session.execute(update(GuideRetry).values(not_before=GuideRetry.not_before - by))
 
 
+def database_fault(error: Exception) -> Any:
+    async def broken(*args: object) -> None:
+        raise error
+
+    return broken
+
+
+FAULT = OperationalError("SELECT", {}, Exception("connection reset"))
+# What fails, whether an old copy is held, and the minutes before the next try.
+WAITS: list[tuple[str, httpx.Response | Exception, bool, int]] = [
+    ("timeout", httpx.ReadTimeout("slow"), False, 5),
+    ("connection error", httpx.ConnectError("refused"), False, 5),
+    ("database fault", FAULT, False, 5),
+    ("no free connection", PoolTimeout(), False, 5),
+    ("429", httpx.Response(429), False, 60),
+    ("503", httpx.Response(503), False, 60),
+    ("timeout, old copy", httpx.ReadTimeout("slow"), True, 60),
+    ("database fault, old copy", FAULT, True, 60),
+    ("429, old copy", httpx.Response(429), True, 60),
+]
+
+
 @pytest.mark.parametrize(
-    "failure", [httpx.Response(429), httpx.Response(503), httpx.ReadTimeout("slow")]
+    ("failure", "held", "minutes"), [w[1:] for w in WAITS], ids=[w[0] for w in WAITS]
 )
-async def test_a_failed_fetch_is_not_tried_again_for_an_hour(
-    failure: httpx.Response | Exception, sessions: Sessions
+async def test_how_long_a_failed_try_waits_before_the_next(
+    failure: httpx.Response | Exception,
+    held: bool,
+    minutes: int,
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with pytest.raises(SourceFailed):
-        await ensure(Wiki(failure=failure), sessions)
+    if held:
+        await ensure(Wiki({"Q597": OLD}), sessions)
+        await age(sessions, 31)
+    with monkeypatch.context() as broken:
+        if isinstance(failure, (OperationalError, PoolTimeout)):
+            broken.setattr(store, "_replace", database_fault(failure))
+            failing = Wiki({"Q597": NEW})
+        else:
+            failing = Wiki(failure=failure)
+        if held:
+            assert await ensure(failing, sessions)
+        else:
+            with pytest.raises(SourceFailed):
+                await ensure(failing, sessions)
+
     wiki = Wiki({"Q597": NEW})
-    await later(sessions, timedelta(minutes=59))
-    with pytest.raises(SourceFailed):
-        await ensure(wiki, sessions)
+
+    async def try_again() -> None:
+        if held:
+            assert await ensure(wiki, sessions)
+        else:
+            with pytest.raises(SourceFailed):
+                await ensure(wiki, sessions)
+
+    await later(sessions, timedelta(minutes=minutes - 1))
+    await try_again()
     assert wiki.seen == []
     await later(sessions, timedelta(minutes=2))
-    assert await ensure(wiki, sessions)
-    assert await stored(sessions) == [("Q597", 200, date(2026, 11, 30), "New words.")]
-
-
-async def test_a_failed_refresh_is_not_tried_again_for_an_hour(sessions: Sessions) -> None:
-    await ensure(Wiki({"Q597": OLD}), sessions)
-    await age(sessions, 31)
-    await ensure(Wiki(failure=httpx.Response(429)), sessions)
-    wiki = Wiki({"Q597": NEW})
-    assert await ensure(wiki, sessions)
-    assert wiki.seen == []
-    await later(sessions, timedelta(minutes=61))
     assert await ensure(wiki, sessions)
     assert await stored(sessions) == [("Q597", 200, date(2026, 11, 30), "New words.")]
 

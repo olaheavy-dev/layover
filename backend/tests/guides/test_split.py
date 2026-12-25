@@ -331,3 +331,26 @@ def test_split_keeps_a_sentence_whole_around_a_framed_picture() -> None:
         "Trams climb the steep hills."
     ]
     assert texts("One.\n[[File:A.jpg]]\nTwo.") == ["One.", "Two."]
+
+
+@pytest.mark.parametrize(
+    "introduction",
+    [
+        "These have closed:<sup>1</sup>",
+        "These have closed:{{unknown}}",
+        "The following have closed: [http://x.org]",
+        "<b>These have closed {{unknown}}:</b>",
+        "These have closed:[[File:A.svg|20px]] ''{{unknown}}''.",
+        "* {{see|name=Ritz|content=These have closed:{{unknown}}}}",
+    ],
+)
+def test_split_keeps_an_introduction_that_has_something_unreadable_after_its_colon(
+    introduction: str,
+) -> None:
+    assert texts(f"{introduction}\n* Ritz\n\n==Next==\nAfter.") == ["After."]
+
+
+def test_split_looks_for_a_colon_quickly_behind_a_long_tail() -> None:
+    started = time.monotonic()
+    split("Closed:" + "<b>{{x}} " * 40_000 + "\n* Ritz")
+    assert time.monotonic() - started < 5

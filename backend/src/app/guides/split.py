@@ -44,9 +44,9 @@ from app.sources.errors import SourceFailed
 from app.sources.wikivoyage_see import template_params
 
 MAX_PASSAGE = 1200
-# Anyone can edit a guide, so what one page may store is limited. The longest of 27 real guides
-# read in review is far inside each figure; the largest of the ten measured stores 309 passages and
-# 117,260 characters of text, so 600,000 characters (headings included) is about five times it.
+# Anyone can edit a guide, so what one page may store is limited. The largest of the ten measured
+# guides stores 302 passages and 116,282 characters of text, so 600,000 characters (headings
+# included) is about five times it.
 MAX_HEADING = 200
 MAX_PASSAGES = 2000
 MAX_STORED = 600_000
@@ -119,6 +119,28 @@ _SHORT_FORMS = frozenset(
 
 class PageUnusable(SourceFailed):
     """The page would store more than a guide may: it is treated as a failed fetch."""
+
+
+# What may stand after a colon and hide it, when a line cannot be shown: templates, raised or
+# struck notes, tags, links with no words.
+_TAIL = re.compile(
+    r"\x00\d+\x00|\x01|<(?:sup|sub|s)\b[^<>]*>[^<>]*</(?:sup|sub|s)>|</?[a-zA-Z][a-zA-Z0-9]*\b[^<>]*>"
+    r"|\[(?:https?:|mailto:|tel:|//)[^\s\[\]]*\]|&nbsp;",
+    re.IGNORECASE,
+)
+
+
+def _before_the_tail(line: str) -> str:
+    """`line` without what may trail its last words. Removing too much can only make a line that
+    cannot be shown introduce what follows, so that more is left out."""
+    end = len(line)
+    for part in reversed(list(_TAIL.finditer(line))):
+        while end and line[end - 1] in " '.,;":
+            end -= 1
+        if part.end() < end:
+            break
+        end = min(end, part.start())
+    return line[:end].rstrip(" '.,;")
 
 
 def _cut(text: str, opening: re.Pattern[str], close: str, instead: str) -> str:
@@ -474,8 +496,7 @@ class _Reader:
         """Whether the line ends in a colon, asked of its source too when it cannot be shown."""
         if text is not None:
             return text.endswith(":")
-        line = _SLOT.sub(lambda m: "" if _name(self.taken[int(m[1])]) in _INVISIBLE else m[0], line)
-        return line.rstrip(" '").endswith(":")
+        return _before_the_tail(line).endswith(":")
 
     def _prose(self, kind: str, line: str) -> None:
         text = _render(line, taken=self.taken)
@@ -520,7 +541,8 @@ class _Reader:
         if listings:
             text = self._listed()
             content = template_params(listings[0]).get("content", "")
-            colon = text.endswith(":") if text else content.rstrip(" '").endswith(":")
+            raw = _take_templates(content, [])
+            colon = text.endswith(":") if text else _before_the_tail(raw).endswith(":")
             self._put("listing", text, colon)
         else:
             text = self._plain_item()
