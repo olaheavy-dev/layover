@@ -75,13 +75,14 @@ def chosen(card: Passages, ids: list[str]) -> Passages:
 
 
 def official_advice(place: TripPlace) -> AdviceLink | None:
-    """GOV.UK's travel advice for the place's country: the general page when it has none for the
-    country, and None in the UK, which its foreign travel advice does not cover."""
+    """GOV.UK's travel advice for the place's country: the general page, naming no country, when
+    it has none for the place, and None in the UK, which its foreign travel advice does not
+    cover."""
     if is_uk(listed_today(place)):
         return None
     page = advice_page(place)
     if page is None:
-        return AdviceLink(country=place.country, url=HttpUrl(TRAVEL_ADVICE))
+        return AdviceLink(url=HttpUrl(TRAVEL_ADVICE))
     return AdviceLink(country=page.name, url=HttpUrl(page_url(page.slug)))
 
 

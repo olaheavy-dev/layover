@@ -81,6 +81,14 @@ _ADVICE = re.compile(
     r"|electronic travel authori[sz]ation|(?:un)?safe(?:r|st|ty|ly)?|danger\w*|dodgy|risk\w*"
     r"|crimes?|criminals?|pickpocket\w*|mugg\w*|theft|scam\w*|terroris\w*"
     r"|entry (?:requirements?|rules?)|travel advice|id cards?|identity cards?|my id"
+    r"|ghic|ehic|e111|travel insurance|schengen|overstay\w*|work(?:ing)? permits?"
+    r"|blank (?:passport )?pages|drinking age|altitude sickness|dengue|zika"
+    # Vaccinations, not drinks or photographs.
+    r"|(?:need|requir(?:e|ed))(?: any| some)? shots"
+    r"|shots (?:do|should|will|would) (?:i|we|you) need"
+    r"|gangs?|thieves|hassled|hassling"
+    # A rough area, not a rough sea or a rough idea.
+    r"|(?<!sea )(?<!water )rough(?! (?:idea|estimate|guide|cost|price|budget|figure|seas?|water))"
     r"|(?:what|which|any) (?:documents?|paperwork|papers)"
     r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit)"
     # Crime and unrest.
@@ -88,31 +96,36 @@ _ADVICE = re.compile(
     r"|demonstrations?|unrest|riots?"
     r"|conflict|invasion|war(?! (?:museums?|memorials?|cemeter\w*|history|sites?))"
     # Health.
-    r"|health(?:care)?|hospitals?|doctors?|pharmac\w*|medic(?:al|ines?|ations?)|mosquito\w*"
+    r"|health(?:care)?(?! (?:spas?|resorts?|retreats?))"
+    r"|hospitals?|doctors?|pharmac\w*|medic(?:al|ines?|ations?)|mosquito\w*"
     r"|diseases?|(?:tap|drinking) water|drink(?:ing)? the water"
     # Laws, and how people are treated. What a museum or a beach allows is its own rule, and
     # where to buy a drink is shopping.
     r"|laws?|legal\w*|illegal|drugs?|cannabis|weed|vap(?:e|es|ing)"
     r"|(?:banned|allowed)(?![^.?!]{0,40}\b(?:museums?|galler\w*|church\w*|cathedrals?|chapels?"
     r"|mosques?|temples?|restaurants?|beach(?:es)?|trams?|buses|metro|hotels?|hostels?)\b)"
-    r"|lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex|homosexual\w*"
-    r"|queer|solo"
-    r"|(?:women|woman|female)(?!(?:'s|')? ?(?:fashion|clothes|clothing|shoes|boutiques?))"
+    r"|(?:lgbt\w*|gay|lesbians?|queer)"
+    r"(?! (?:district|quarter|village|neighbou?rhood|area|bars?|clubs?))"
+    r"|bisexual|trans|transgender|transsexual|same[- ]sex|homosexual\w*"
+    r"|solo(?! (?:exhibitions?|shows?))"
+    r"|(?<!bars for )(?<!clubs for )(?:women|woman|female)"
+    r"(?!(?:'s|')? ?(?:fashion|clothes|clothing|shoes|boutiques?|football|rugby|cricket|sports?))"
     r"|travell?\w* (?:alone|on (?:my|your|their) own|by (?:myself|yourself|themselves))"
     # Borders. "Local customs" are not the border's.
-    r"|(?<!scottish )borders?|immigration|duty[- ]free|(?:at|through) customs"
+    r"|(?<!scottish )borders?(?! (?:towns?|villages?|cit(?:y|ies)))"
+    r"|immigration|duty[- ]free|(?:at|through) customs"
     r"|customs (?:at|control|rules|checks?|officers?|allowances?)"
     r"|customs\b[^.?!]{0,30}\bairport"
     # Disasters and help.
-    r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?|monsoons?"
+    r"|earthquakes?|hurricanes?|flood\w*|wildfires?|erupt\w*|typhoons?|tsunamis?"
     r"|cyclones?|natural disasters?|avalanches?|embass\w*|consul(?:ar|ates?)?|emergency number)\b"
     # Alcohol, unless the question is where to get it or is for the kind without.
     r"|^(?![^.?!]*\bwhere\b[^.?!]{0,30}\b(?:buy|get|find|taste)\b)[^\n]*?\balcohol\b(?![- ]free)"
     # Where not to go.
     r"|\b(?:areas?|neighbou?rhoods?|places?|districts?|parts?)\b[^.?!]{0,30}?\bavoid"
     r"|\bavoid\w*\b[^.?!]{0,30}?\b(?:areas?|neighbou?rhoods?|districts?)\b"
-    # "What's Naples like at night?", but not what the weather is like then.
-    r"|\bwhat(?:'?s| is| are)\b(?! the (?:weather|temperature|climate))"
+    # "What's Naples like at night?", but not what the weather or the nightlife is like then.
+    r"|\bwhat(?:'?s| is| are)\b(?! the (?:weather|temperature|climate))(?![^.?!]*\bnightlife\b)"
     r"[^.?!]*?\blike\b[^.?!]*?\b(?:at night|after dark)\b"
     r"|\b(?:walk\w*|alone|solo|on my own|by myself)\b.{0,60}\b(?:night|after dark|late)\b"
     r"|\b(?:night|after dark)\b.{0,60}\b(?:walk\w*|alone|solo|on my own|by myself)\b"

@@ -49,7 +49,9 @@ _CRIME_WORDS = re.compile(
     r"|robb(?:ed|er|ers|ery|eries|ing)|mugg(?:ed|er|ers|ing|ings)|pick-?pocket(?:s|ed|ing)?"
     r"|scam(?:s|med|mer|mers|ming)?|con (?:artists?|men|man|tricks?)|fraud\w*|rip(?:ped)?[- ]offs?"
     r"|burgl\w*|violen(?:t|ce)|assault\w*|harass\w*|police|danger\w*|unsafe|safety"
-    r"|beware|watch (?:out|your)|belongings|spik(?:ed|ing)|riots?|terroris\w*)\b",
+    r"|beware|watch (?:out|your)|belongings|spik(?:ed|ing)|riots?|terroris\w*"
+    r"|gangs?|dishonest|overcharg\w*|trick(?:s|ed|ing|sters?)?|rip(?:s|ped)? (?:you|them) off"
+    r"|wom[ae]n travell?ers?)\b",
     re.IGNORECASE,
 )
 _SAFETY_SECTION = "stay safe"

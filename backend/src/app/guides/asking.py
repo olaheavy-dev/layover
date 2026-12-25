@@ -56,19 +56,26 @@ _SECTIONS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 
 # Health and entry are GOV.UK's alone: the picker is not offered a guide's words on them.
 _HEALTH_SECTION = "stay healthy"
-_ENTRY = re.compile(r"\b(?:visas?|entry requirements?)\b", re.IGNORECASE)
-# A passport is about entry in "Get in" only: elsewhere it is for a discount or a ticket.
-_PASSPORT = re.compile(r"\bpassports?\b", re.IGNORECASE)
+_HEALTH_HEADING = re.compile(r"\b(?:hospitals?|pharmac(?:y|ies))\b", re.IGNORECASE)
+_ENTRY = re.compile(r"\b(?:visas?|entry requirements?|etias|schengen)\b", re.IGNORECASE)
+# About entry in "Get in" only: elsewhere a passport is for a discount, and a customs house or an
+# immigration museum is a sight.
+_ARRIVAL = re.compile(
+    r"\b(?:passports?|immigration|border (?:controls?|checks?)|customs)\b", re.IGNORECASE
+)
 _ARRIVAL_SECTION = "get in"
 
 
 def _offered(passage: GuidePassage) -> bool:
     if _HEALTH_SECTION in (passage.section.casefold(), passage.heading.casefold()):
         return False
+    # A heading that is only about them: "The pharmacy museum" is a sight.
+    if _HEALTH_HEADING.fullmatch(passage.heading.strip()):
+        return False
     words = f"{passage.heading} {passage.text}"
     if _ENTRY.search(words):
         return False
-    return passage.section.casefold() != _ARRIVAL_SECTION or not _PASSPORT.search(words)
+    return passage.section.casefold() != _ARRIVAL_SECTION or not _ARRIVAL.search(words)
 
 
 def sections_asked(question: str) -> tuple[str, ...]:
@@ -103,7 +110,7 @@ def guide_search(
                     sections=sections_asked(question),
                     keep=_offered,
                     # Shorter than the whole search's, so a slow fetch still leaves its fallback.
-                    fetch_limit_s=limit_s * 0.8,
+                    fetch_limit_s=limit_s * 0.7,
                 )
         except TimeoutError:
             log.warning("guide_search_too_slow", source=WIKIVOYAGE)

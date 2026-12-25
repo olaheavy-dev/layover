@@ -46,9 +46,10 @@ from app.contract.widgets.passages import Passage, Passages
 from app.facts import asking
 from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess, PlaceBinding, bind_place
-from app.guides.asking import guide_search, sections_asked
+from app.guides import asking as asking_module
+from app.guides.asking import _offered, guide_search, sections_asked
 from app.guides.models import Guide, GuideRetry
-from app.guides.search import is_safety_warning
+from app.guides.search import GuidePassage, is_safety_warning, unavailable_card
 from app.guides.store import ensure_guide
 from app.llm.core.budget import BudgetExhausted
 from app.llm.core.errors import FailureKind, ProviderError
@@ -505,6 +506,26 @@ ADVICE = [
     "Is chewing gum banned in Singapore?",
     "How are women treated in Iran?",
     "What's the border like between Spain and Gibraltar?",
+    "Is Naples rough?",
+    "Are there gangs in Naples?",
+    "What's Istanbul like for thieves?",
+    "Will I be hassled in Marrakech?",
+    "Is there dengue in Bali?",
+    "Is there Zika in Brazil?",
+    "Do I need any shots for Kenya?",
+    "What shots do I need for Peru?",
+    "Do I need a GHIC for Spain?",
+    "Is my EHIC still valid in France?",
+    "Do I need my E111 card?",
+    "Do I need travel insurance for Turkey?",
+    "How does Schengen work for a long trip?",
+    "What happens if I overstay in Thailand?",
+    "Do I need a work permit in Spain?",
+    "How many blank pages do I need for South Africa?",
+    "What is the drinking age in the USA?",
+    "What's altitude sickness like in Cusco?",
+    "Is the volcano in Sicily erupting?",
+    "Is Paris nightlife dangerous?",
 ]
 ORDINARY = [
     FOOD,
@@ -541,6 +562,21 @@ ORDINARY = [
     "Where can I buy wine in Lisbon?",
     "Where can I buy alcohol in Reykjavik?",
     "What are the alcohol-free bars like in London?",
+    "Can you give me a rough idea of the cost of Lisbon?",
+    "Is the sea rough in Madeira in May?",
+    "Where can I do shots in Prague?",
+    "Where can I take the best photo shots in Porto?",
+    "What are the women's football matches like in Lisbon?",
+    "What are the solo exhibitions like in Paris?",
+    "What are the health spas like in Budapest?",
+    "What's the volcano like on Tenerife?",
+    "Can I hike the volcano in Tenerife?",
+    "What's Bali like in monsoon season?",
+    "Is there a gay district in Madrid?",
+    "What are the best bars for women in Rome?",
+    "What's the border town of Tui like?",
+    "What's nightlife like at night in Lisbon?",
+    "What is the nightlife like in Lisbon after dark?",
 ]
 
 
@@ -655,18 +691,17 @@ def test_which_passages_are_safety_warnings(section: str, text: str, warns: bool
 
 
 def test_a_place_with_no_govuk_page_links_the_general_page() -> None:
-    """GOV.UK has no page for Guernsey (app/data/fcdo_pages.json). Herm is one of its islands
-    (app/data/places.json)."""
-    herm = listed_place("Q202023")
-    assert herm is not None
+    """GOV.UK has no page for Guernsey or Christmas Island (app/data/fcdo_pages.json), so no
+    country is named (owner, 25 Dec 2026). Herm (Q202023) and Christmas Island (Q31063) are in
+    app/data/places.json."""
+    for place_id in ("Q202023", "Q31063"):
+        found = listed_place(place_id)
+        assert found is not None
 
-    link = official_advice(herm)
+        link = official_advice(found)
 
-    assert link is not None
-    assert (link.country, str(link.url)) == (
-        "Guernsey",
-        "https://www.gov.uk/foreign-travel-advice",
-    )
+        assert link is not None
+        assert (link.country, str(link.url)) == (None, "https://www.gov.uk/foreign-travel-advice")
 
 
 def test_a_uk_place_links_no_travel_advice() -> None:
@@ -730,7 +765,17 @@ def test_what_someone_would_like_is_no_like_question(question: str) -> None:
             )
         ],
         (None, "What's Lisbon like for surfing?", "research"),
-        ("tap_water", "What's the tap water like in Lisbon?", "research"),
+        # Drinking water is a web topic (decision 0019), however it is asked.
+        ("tap_water", "What's the tap water like in Lisbon?", "search"),
+        ("tap_water", "Can you drink the tap water in Lisbon?", "search"),
+        # An advice question is GOV.UK's with no "like", whatever web topic it was read as.
+        ("areas", "Which areas should I avoid in Paris?", "research"),
+        ("nightlife", "Is Paris nightlife dangerous?", "research"),
+        ("taxis", "Are the taxis in Paris a scam?", "research"),
+        ("beaches", "Is it illegal to drink alcohol on the beaches in Paris?", "research"),
+        ("areas", "Which area should I stay in?", "search"),
+        ("nightlife", "Best nightlife in Paris?", "search"),
+        ("airport_transfer", "taxis from the airport", "search"),
         (None, "What's Lisbon like for robbery?", "research"),
         ("food", "Where can I eat in Lisbon?", "search"),
     ],
@@ -917,6 +962,86 @@ async def test_a_like_question_read_as_a_web_topic_is_answered_from_the_guide(ch
     reply = await chat(FOOD, searches(), first(TARTS), intent="unsupported_travel", topic="food")
 
     assert [p.text for p in quoted_card(reply).passages] == [TARTS]
+
+
+async def test_an_advice_question_read_as_a_web_topic_gets_govuks_advice(chat: Chat) -> None:
+    reply = await chat(
+        "Which areas should I avoid in Lisbon?",
+        searches(),
+        first(),
+        intent="unsupported_travel",
+        topic="areas",
+    )
+
+    assert "advice_card" in [w.kind for w in reply.widgets]
+
+
+@pytest.mark.parametrize(
+    ("section", "heading", "text", "offered"),
+    [
+        ("Get in", "By plane", "Immigration queues are long at the food court.", False),
+        ("Get in", "By road", "Border controls take an hour.", False),
+        ("Get in", "By road", "A border check is made on the bridge.", False),
+        ("Get in", "By air", "Customs may search bags.", False),
+        ("See", "Museums", "The immigration museum is by the old border checks.", True),
+        ("See", "Museums", "The old Customs House is a gallery.", True),
+        ("Understand", "Travel", "ETIAS is needed from next year.", False),
+        ("Understand", "Travel", "Portugal is in the Schengen area.", False),
+        ("Cope", "Hospitals", "Two are near the centre.", False),
+        ("Cope", "Pharmacies", "Green crosses mark them.", False),
+        ("Cope", "Pharmacy", "One opens all night.", False),
+        ("See", "Museums", "The pharmacy museum has old jars.", True),
+    ],
+)
+def test_which_passages_the_picker_is_offered(
+    section: str, heading: str, text: str, offered: bool
+) -> None:
+    passage = GuidePassage(
+        id=1,
+        place_id="Q597",
+        section=section,
+        heading=heading,
+        text=text,
+        url=PAGE_URL,
+        revision=1,
+        revised_on=date(2026, 11, 2),
+    )
+
+    assert _offered(passage) is offered
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Gangs work the station.",
+        "Some drivers are dishonest.",
+        "Some cafes overcharge visitors.",
+        "Overcharging is common.",
+        "A common trick is the free bracelet.",
+        "You may be tricked into paying.",
+        "They will try to rip you off.",
+        "Women travellers may get unwanted attention.",
+    ],
+)
+def test_more_crime_words_are_safety_warnings(text: str) -> None:
+    assert is_safety_warning("Cope", "", text)
+
+
+async def test_the_guides_fetch_has_seven_of_the_ten_seconds(
+    guide_sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Working: 0.7 of 10 s."""
+    given: list[float] = []
+
+    async def search(*args: Any, **options: Any) -> Passages:
+        given.append(options["fetch_limit_s"])
+        return unavailable_card(LISBON)
+
+    monkeypatch.setattr(asking_module, "search_guides", search)
+    async with httpx.AsyncClient() as client:
+        await guide_search(lambda: client, lambda: guide_sessions, limit_s=10)(LISBON, FOOD)
+
+    assert given == [pytest.approx(7.0)]
 
 
 # --- The single-agent baseline -------------------------------------------------------------

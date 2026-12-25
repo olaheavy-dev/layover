@@ -230,8 +230,28 @@ describe("Passages, a safety warning", () => {
     ).toBeTruthy();
   });
 
+  it("names no country where GOV.UK has no page for the place", async () => {
+    // Source: the owner's short line of 25 Dec 2026.
+    const url = "https://www.gov.uk/foreign-travel-advice";
+    render(<Passages widget={{ ...(await quoted()), advice_link: { country: null, url } }} />);
+    const link = screen.getByRole("link", { name: "GOV.UK's travel advice" });
+    expect(link).toHaveAttribute("href", url);
+    expect(link.closest("p")!.textContent).toBe(
+      "For official safety advice, see GOV.UK's travel advice.",
+    );
+  });
+
   it("says nothing of it for quotes with no warning", async () => {
     render(<Passages widget={await quoted()} />);
     expect(screen.queryByText(/official safety advice/)).toBeNull();
+  });
+});
+
+describe("Passages, a heading with its part's name", () => {
+  it("is bold, and still breaks a long word", async () => {
+    const widget = await quoted();
+    const passage = { ...widget.passages![0]!, heading: "Sample part", group: "Sample part" };
+    render(<Passages widget={{ ...widget, passages: [passage] }} />);
+    expect(screen.getByText("Sample part")).toHaveClass("wrap-anywhere", "font-semibold");
   });
 });

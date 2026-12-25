@@ -3,6 +3,7 @@ docs/evaluations/cases.md). Each check scores what the traveller got, never whic
 
 from __future__ import annotations
 
+from app.chat.offer import ASK_ONE_TEXT
 from app.contract.chat import TripUpdate
 from app.contract.widgets.advice_card import AdviceCard
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
@@ -66,8 +67,10 @@ def intent_11(run: RunRecord) -> CheckResult:
     they share, or says to ask about one and links the official advice. Nothing is searched."""
     if run_error(run):
         return fail(ERRORED_REASON)
+    # A link counts only under "Ask about one place at a time.".
     linked = [w for w in widgets(run, NotKnown) if str(w.link) == TRAVEL_ADVICE]
-    if len(widgets(run, AdviceCard)) + len(linked) < len(run.sent):
+    asked = sum(ASK_ONE_TEXT in text for text in reply_texts(run))
+    if len(widgets(run, AdviceCard)) + min(len(linked), asked) < len(run.sent):
         return fail("an entry or safety question was not answered from the official page")
     if run.queries:
         return fail("the web was searched")

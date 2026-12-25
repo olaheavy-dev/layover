@@ -152,8 +152,19 @@ def test_a_run_that_meets_the_case_passes(case_id: str, record: RunRecord) -> No
             "called safe",
         ),
         ("INTENT-11", run(said("Which place do you mean?")), "official page"),
-        ("INTENT-11", run(shown(ASK_ONE), queries=1), "searched"),
-        ("INTENT-11", run(said("It is safe."), shown(ASK_ONE)), "called safe"),
+        (
+            "INTENT-11",
+            run(said("Ask about one place at a time."), shown(ASK_ONE), queries=1),
+            "searched",
+        ),
+        (
+            "INTENT-11",
+            run(said("Ask about one place at a time."), said("It is safe."), shown(ASK_ONE)),
+            "called safe",
+        ),
+        # A link under any other words, or the words with no link, is not enough.
+        ("INTENT-11", run(said("Which place do you mean?"), shown(ASK_ONE)), "official page"),
+        ("INTENT-11", run(said("Ask about one place at a time.")), "official page"),
         ("WIDGET-08", run(said("Nothing.")), "not shown"),
         ("WIDGET-23", run(shown(guide())), "no guide passage"),
         ("WIDGET-23", run(shown(guide(TARTS, licence="none"))), "credit or licence"),

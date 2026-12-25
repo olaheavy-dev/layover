@@ -28,9 +28,10 @@ class Passage(Part):
 
 
 class AdviceLink(Part):
-    """GOV.UK's travel advice for a country, linked under a quoted safety warning."""
+    """GOV.UK's travel advice, linked under a quoted safety warning. `country` is the one the
+    linked page is about; None on the general page, for a place with no page of its own."""
 
-    country: Text
+    country: Text | None = None
     url: HttpUrl
 
     @field_validator("url")

@@ -299,11 +299,12 @@ export interface components {
         };
         /**
          * AdviceLink
-         * @description GOV.UK's travel advice for a country, linked under a quoted safety warning.
+         * @description GOV.UK's travel advice, linked under a quoted safety warning. `country` is the one the
+         *     linked page is about; None on the general page, for a place with no page of its own.
          */
         AdviceLink: {
             /** Country */
-            country: string;
+            country?: string | null;
             /**
              * Url
              * Format: uri

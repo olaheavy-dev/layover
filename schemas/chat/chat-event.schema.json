@@ -290,12 +290,20 @@
     },
     "AdviceLink": {
       "additionalProperties": false,
-      "description": "GOV.UK's travel advice for a country, linked under a quoted safety warning.",
+      "description": "GOV.UK's travel advice, linked under a quoted safety warning. `country` is the one the\nlinked page is about; None on the general page, for a place with no page of its own.",
       "properties": {
         "country": {
-          "minLength": 1,
-          "title": "Country",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
         },
         "url": {
           "format": "uri",
@@ -306,7 +314,6 @@
         }
       },
       "required": [
-        "country",
         "url"
       ],
       "title": "AdviceLink",

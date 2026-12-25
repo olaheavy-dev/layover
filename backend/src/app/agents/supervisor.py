@@ -405,14 +405,15 @@ class Supervisor:
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify")
         intent, topic = result.intent, classified.topic
-        # "What's Lisbon like for food?" asks what the place is like, which the travel guide
-        # answers, though its topic is also one the web search takes (#438) or none at all. So is
-        # a "like" question about crime, health or entry, which the official page answers. The
-        # web-only topics stay with the web search.
+        # An advice question is the official page's, whatever web topic it was read as. "What's
+        # Lisbon like for food?" asks what the place is like, which the travel guide answers,
+        # though its topic is also one the web search takes (#438) or none at all. Drinking water
+        # is the web search's (decision 0019), as are the other web-only topics.
+        liked = asks_what_it_is_like(turn.text) and (topic is None or topic in GUIDE_TOPICS)
         if (
             intent == "unsupported_travel"
-            and asks_what_it_is_like(turn.text)
-            and (topic is None or topic in GUIDE_TOPICS or asks_advice(turn.text))
+            and topic != "tap_water"
+            and (asks_advice(turn.text) or liked)
         ):
             intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
