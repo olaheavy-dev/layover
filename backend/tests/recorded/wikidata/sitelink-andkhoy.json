@@ -1,0 +1,26 @@
+{
+ "provider": "wikidata",
+ "captured_at": "2026-12-25",
+ "source": "https://www.wikidata.org/w/api.php",
+ "request": {
+  "method": "GET",
+  "params": {
+   "action": "wbgetentities",
+   "format": "json",
+   "ids": "Q1054127",
+   "props": "sitelinks",
+   "sitefilter": "enwikivoyage"
+  },
+  "user_agent": "data-refresh/1.0"
+ },
+ "response": {
+  "entities": {
+   "Q1054127": {
+    "type": "item",
+    "id": "Q1054127",
+    "sitelinks": {}
+   }
+  },
+  "success": 1
+ }
+}
