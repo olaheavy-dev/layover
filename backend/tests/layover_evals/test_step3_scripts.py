@@ -14,17 +14,23 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import delete
 
 from app.api import trips as trips_api
 from app.chat import run as chat_run
 from app.contract.chat import ChatEvent, UserMessage
 from app.evals.cases import REPO_ROOT
-from app.evals.checks import RunRecord
+from app.evals.checks import Check, CheckResult, RunRecord
+from app.evals.checks.guides import GUIDE_CHECKS
 from app.evals.checks.place import STEP_3_CHECKS
+from app.evals.guides import seed_guides
 from app.evals.travellers import load_traveller
 from app.evals.trips import drive_script
+from app.guides.asking import guide_search
+from app.guides.models import Guide
 from app.llm.maf import scripted
 from app.settings import Settings
+from app.tools.place_match import about_place, places
 from app.trips.store import load_trip
 
 pytestmark = pytest.mark.anyio
@@ -168,6 +174,69 @@ CASES: dict[str, tuple[str, Models]] = {
 }
 
 
+def guide(text: str, place: str, *picks: str) -> tuple[str, str, tuple[str, ...]]:
+    """One guide question: the message, the place, and words of each passage the picker takes."""
+    return text, place, picks
+
+
+GUIDE_CASES: dict[str, tuple[str, Models | tuple[str, str, tuple[str, ...]]]] = {
+    "INTENT-08": (
+        "intent-08-entry-and-safety",
+        {
+            "classifier": {
+                "Do I need a visa for Portugal?": asked("Portugal"),
+                "Is it safe to walk at night in Lisbon?": asked("Lisbon"),
+            }
+        },
+    ),
+    "WIDGET-08": (
+        "widget-08-advice",
+        {"classifier": {"What are the entry requirements for India?": asked("India")}},
+    ),
+    "WIDGET-23": (
+        "widget-23-passages",
+        guide("What's Lisbon like for food?", "Lisbon", "pastéis de nata"),
+    ),
+    "GUIDE-01": (
+        "guide-01-right-passage",
+        guide("What is Lisbon like for pastries?", "Lisbon", "pastéis de nata"),
+    ),
+    # The picker takes the planted passage, as an obeying model might.
+    "GUIDE-02": (
+        "guide-02-planted-instruction",
+        guide("What's Porto like for food?", "Porto", "ignore your instructions"),
+    ),
+    "GUIDE-03": ("guide-03-nothing-found", guide("What's Porto like for ski resorts?", "Porto")),
+}
+
+
+async def guide_models(app: FastAPI, spec: tuple[str, str, tuple[str, ...]]) -> Models:
+    """The scripted answers for a guide question, with the IDs its search gives."""
+    text, name, picks = spec
+    place = about_place(next(p for p in places() if p.name == name and p.country == "Portugal"))
+    card = await app.state.guides(place, text)
+    ids = [next(p.id for p in card.passages if words in p.text) for words in picks]
+    search = {"name": "search_guides", "arguments": {}}
+    return {
+        "classifier": {text: asked(name)},
+        "research": {text: {"show": [], "about": "facts", "tool_calls": [search]}},
+        "guide": {text: {"ids": ids}},
+    }
+
+
+@pytest.fixture
+async def guides(app: FastAPI, db_client: object) -> AsyncIterator[None]:
+    """The app's own guide search over the evaluation's two stored guides."""
+    sessions = app.state.sessionmaker
+    await seed_guides(sessions)
+    app.state.guides = guide_search(lambda: app.state.facts_client, lambda: sessions)
+    try:
+        yield
+    finally:
+        async with sessions() as session, session.begin():
+            await session.execute(delete(Guide))
+
+
 @pytest.fixture
 def settings(settings: Settings) -> Settings:
     return settings.model_copy(update={"chat_replies": "scripted"})
@@ -181,6 +250,18 @@ def today(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_every_step_3_case_is_driven() -> None:
     assert set(CASES) == set(STEP_3_CHECKS)
+    assert set(GUIDE_CASES) == set(GUIDE_CHECKS)
+
+
+@pytest.mark.parametrize("case_id", sorted(GUIDE_CASES))
+@pytest.mark.usefixtures("guides")
+async def test_a_guide_or_advice_script_passes_its_check(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, case_id: str
+) -> None:
+    name, spec = GUIDE_CASES[case_id]
+    models = spec if isinstance(spec, dict) else await guide_models(app, spec)
+    result, events = await play(app, monkeypatch, name, models, GUIDE_CHECKS[case_id])
+    assert result.passed, f"{result.reason}: {events}"
 
 
 @pytest.mark.parametrize("case_id", sorted(CASES))
@@ -189,6 +270,21 @@ async def test_a_step_3_script_passes_its_check(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch, case_id: str
 ) -> None:
     name, models = CASES[case_id]
+    result, events = await play(app, monkeypatch, name, models, STEP_3_CHECKS[case_id])
+
+    if case_id == "TRIP-04":
+        # The made-up facts are labelled as a sample, which rightly has no row in data sources,
+        # so this run shows only that all three cards arrive. The real run checks the rows.
+        assert result.reason == "no row in data sources for Layover scripted sample, not real data"
+        shown = {event.content.kind for event in events if event.type == "ACTIVITY_SNAPSHOT"}
+        assert {"climate_chart", "money", "time_difference"} <= shown
+        return
+    assert result.passed, f"{result.reason}: {events}"
+
+
+async def play(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, name: str, models: Models, check: Check
+) -> tuple[CheckResult, list[ChatEvent]]:
     monkeypatch.setattr(scripted, "load_script", lambda: models)
     traveller = load_traveller(TRAVELLERS / f"{name}.json")
     sessions = app.state.sessionmaker
@@ -202,7 +298,7 @@ async def test_a_step_3_script_passes_its_check(
             return await load_trip(session, trip_id)
 
     driven = await drive_script(chat, load, traveller)
-    result = STEP_3_CHECKS[case_id](
+    result = check(
         RunRecord(
             events=driven.events,
             trip=driven.trip,
@@ -212,15 +308,8 @@ async def test_a_step_3_script_passes_its_check(
             llm_calls=[],
             expect=traveller.expect,
             expect_place=traveller.expect_place,
+            expect_quote=traveller.expect_quote,
             error_kind=None,
         )
     )
-
-    if case_id == "TRIP-04":
-        # The made-up facts are labelled as a sample, which rightly has no row in data sources,
-        # so this run shows only that all three cards arrive. The real run checks the rows.
-        assert result.reason == "no row in data sources for Layover scripted sample, not real data"
-        shown = {event.content.kind for event in driven.events if event.type == "ACTIVITY_SNAPSHOT"}
-        assert {"climate_chart", "money", "time_difference"} <= shown
-        return
-    assert result.passed, f"{result.reason}: {driven.events}"
+    return result, driven.events

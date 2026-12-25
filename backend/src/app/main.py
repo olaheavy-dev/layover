@@ -28,6 +28,8 @@ from app.explore.cache import SourceCache
 from app.facts import registry as fact_registry
 from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess
+from app.guides.asking import guide_search
+from app.guides.vectors import guide_vectors
 from app.limits import BodyLimit, SecurityHeaders
 from app.llm.core.errors import install_failure_handlers
 from app.llm.maf.gateway import Gateway
@@ -86,6 +88,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     time_difference.warm()
     app.state.facts_client = httpx.AsyncClient()
     app.state.fact_sources = scripted_facts.SOURCES if scripted else fact_registry.SOURCES
+    # The travel guides the chat quotes (app/guides/). Search by meaning is off unless
+    # GUIDE_VECTORS is set: then there is one model for the process, loaded when first used.
+    # Scripted, a question gets a made-up card and nothing is fetched.
+    vectors = guide_vectors(settings)
+    app.state.guides = (
+        scripted_facts.read_guide
+        if scripted
+        else guide_search(
+            lambda: app.state.facts_client, lambda: app.state.sessionmaker, vectors=vectors
+        )
+    )
     # With no Tavily key the team has no search: web questions get "I can't help with that yet",
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,
     # the team always has one (the recorded one).
@@ -120,6 +133,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             uninstrument()
         await app.state.explore_client.aclose()
         await app.state.facts_client.aclose()
+        if vectors is not None:
+            await vectors.close()
         await app.state.gateway.aclose()
         await app.state.agent_models.aclose()
         await budget_engine.dispose()
@@ -196,6 +211,7 @@ def create_app(
             sources=lambda: app.state.fact_sources,
             client=lambda: app.state.facts_client,
             cache=lambda: SourceCache(app.state.sessionmaker),
+            guides=lambda place, question: app.state.guides(place, question),
         ),
     )
     app.mount(

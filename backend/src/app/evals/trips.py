@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.contract.chat import ChatEvent, RunError, RunStarted, TripCreated, UserMessage
 from app.contract.widgets.brief_summary import BriefSummary
 from app.evals.checks import RunRecord
+from app.evals.guides import seed_guides
 from app.evals.travellers import BRIEF_FIELDS, CONFIRM_TEXT, ScriptedTraveller
 from app.tools.search_query import SearchQuery
 from app.trips.store import StoredTrip
@@ -258,6 +259,7 @@ class RealDriver:
         from app.explore.cache import SourceCache
         from app.facts import registry
         from app.facts.asking import FactAccess
+        from app.guides.asking import guide_search
         from app.mcp.server import build_server
         from app.sources import fcdo
         from app.tools.query_check import WebSearch
@@ -284,6 +286,7 @@ class RealDriver:
                 sources=lambda: registry.SOURCES,
                 client=lambda: client,
                 cache=lambda: SourceCache(sessions),
+                guides=guide_search(lambda: client, lambda: sessions),
             ),
         )
         advise = advice.answerer(fcdo.reader(lambda: client))
@@ -333,6 +336,7 @@ class RealDriver:
         sessions = self._pass("claude-haiku-5-5", "team")[0]
         async with sessions() as session:
             await seed_month_spend(session, utc_today(), micro)
+        await seed_guides(sessions)
 
     async def month_spent(self) -> int:
         """The month's spend so far on this throwaway database, in micro-USD (`month_spend`)."""
@@ -395,6 +399,7 @@ class RealDriver:
             sent=driven.sent,
             expect=job.script.expect,
             expect_place=job.script.expect_place,
+            expect_quote=job.script.expect_quote,
             error_kind=_error_kind(logs),
         )
         return TripRun(record=record, seconds=seconds, refused=refused)

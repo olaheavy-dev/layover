@@ -1,9 +1,10 @@
 """The research agent (build step 3, spec 6c): answers one question about one place with the same
-fact sources as the trip's panel.
+fact sources as the trip's panel, and with the place's travel guide.
 
 Code chooses the place and binds it to Layover's MCP server, the model picks which facts to get,
 and code writes every sentence from the cards (`sentences`; register, 24 Dec 2026). No word the
-model writes reaches the traveller. Entry and safety questions are answered by
+model writes reaches the traveller. A guide's passages are picked and quoted by `guides`; this
+model, which has tools, never reads them. Entry and safety questions are answered by
 `app.agents.advice`, from the official page. Nothing here changes the trip. The traveller's words
 go to the model and nowhere else.
 
@@ -22,6 +23,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agents.advice import AdviceFn
 from app.agents.classifier import TurnSummary, conversation
+from app.agents.guides import NO_GUIDE_WHAT, guide_sentence, quoted
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import Reply
 from app.agents.sentences import sentence
@@ -32,6 +34,7 @@ from app.contract.facts import FactKind
 from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets.advice_card import AdviceCard
 from app.contract.widgets.not_known import NotKnown
+from app.contract.widgets.passages import Passages
 from app.facts.asking import PlaceBinding, bind_place
 from app.llm.core.errors import SchemaMismatch
 from app.llm.maf.mcp import mcp_tools
@@ -39,6 +42,9 @@ from app.llm.maf.prompts import load_prompt
 from app.trips.store import StoredFact
 
 FEATURE = "research"
+PLACE_TOOLS = ("place_fact", "search_guides")
+# A line in the reply's trace: a fact's kind, or the travel guide.
+Looked = FactKind | Literal["guide"]
 
 NOT_KNOWN_TEXT = "Layover doesn't know that."
 NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, daylight and holidays."
@@ -77,6 +83,17 @@ _ADVICE = re.compile(
     r"|\b(?:walk\w*|alone|solo|on my own|by myself)\b.{0,60}\b(?:night|after dark|late)\b"
     r"|\b(?:night|after dark)\b.{0,60}\b(?:walk\w*|alone|solo|on my own|by myself)\b"
 )
+
+
+# "What's Lisbon like for food?", "What is the nightlife like there?": what a place is like, which
+# the classifier's prompt may read as a topic for the web search.
+_LIKE = re.compile(
+    r"\bwhat(?:'s| is| are)\b[^.?!]{0,60}?\blike(?= (?:for|in|at)\b|(?: there)? *(?:[?.!]|$))"
+)
+
+
+def asks_what_it_is_like(question: str) -> bool:
+    return _LIKE.search(plain(question)) is not None
 
 
 class ResearchReply(BaseModel):
@@ -173,17 +190,28 @@ def _nothing_for(binding: PlaceBinding, place: TripPlace) -> list[str]:
     ]
 
 
-def compose(answer: ResearchReply, binding: PlaceBinding, place: TripPlace) -> Reply:
-    """The reply from the facts the model picked and the cards its calls found. Every word is
-    Layover's own. A choice of nothing shows every card there is, so the reply is never empty. A
-    question about entry or safety is answered before this (`advised`)."""
-    if not binding.cards:
+def compose(
+    answer: ResearchReply,
+    binding: PlaceBinding,
+    place: TripPlace,
+    guide: Passages | None = None,
+) -> Reply:
+    """The reply from the facts the model picked, the cards its calls found and the guide's card.
+    Every word outside a quote is Layover's own. A choice of nothing shows every card there is, so
+    the reply is never empty. A question about entry or safety is answered before this
+    (`advised`)."""
+    if not binding.cards and guide is None:
         return nothing_found(place) if answer.about == "other" else _without_cards(binding, place)
     found = list(binding.cards.items())
     cards = [
         card for kind in dict.fromkeys(answer.show) for key, card in found if key[0] == kind
     ] or [card for _, card in found]
     said = [sentence(card, place=place.name, today=binding.today) for card in cards]
+    if guide is not None:
+        said.append(
+            guide_sentence(guide) or NOTHING_FOR_TEXT.format(what=NO_GUIDE_WHAT, name=place.name)
+        )
+        cards.append(guide)
     said += _nothing_for(binding, place)
     said += _still_needed(binding, place)
     return Reply(" ".join(said), cards)
@@ -210,7 +238,7 @@ async def research(
     *,
     models: AgentModels,
     server: MCPServer,
-    on_tool: Callable[[FactKind, bool], None],
+    on_tool: Callable[[Looked, bool], None],
     saved: Sequence[StoredFact] = (),
     history: Sequence[TurnSummary] = (),
     today: date | None = None,
@@ -232,7 +260,7 @@ async def research(
     try:
         # Bound before the client connects: the server's tasks keep what is bound then.
         with bind_place(binding):
-            async with mcp_tools(server, allowed=["place_fact"]) as facts:
+            async with mcp_tools(server, allowed=list(PLACE_TOOLS)) as facts:
                 agent = gateway.agent([facts], instructions=prompt.text, name="research")
                 with gateway.call_options(ANONYMOUS, FEATURE, prompt):
                     response = await agent.run(
@@ -248,7 +276,18 @@ async def research(
         return await advised(question, place, advise=advise, on_tool=on_tool)
     for kind, got in binding.asked:
         on_tool(kind, got)
-    return compose(answer, binding, place)
+    guide = None
+    if binding.guides is not None:
+        guide = await quoted(question, place, binding.guides, models=models)
+        noted = guide_looked_up(guide)
+        if noted is not None:
+            on_tool("guide", noted)
+    return compose(answer, binding, place, guide)
+
+
+def guide_looked_up(card: Passages) -> bool | None:
+    """For the trace: whether the guide was read. None when the place has no guide."""
+    return None if card.state == "not_known" else card.state != "error"
 
 
 async def advised(
@@ -256,7 +295,7 @@ async def advised(
     place: TripPlace,
     *,
     advise: AdviceFn,
-    on_tool: Callable[[FactKind, bool], None],
+    on_tool: Callable[[Looked, bool], None],
 ) -> Reply:
     """The answer from the official page, noted for the trace when a page was looked up."""
     reply = await advise(question, place)

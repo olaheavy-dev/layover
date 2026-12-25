@@ -62,14 +62,18 @@ async def call(server: Any, name: str, arguments: dict[str, Any]) -> Any:
     return result.structured_content
 
 
-async def test_the_server_lists_its_three_tools_only(
+async def test_the_server_lists_its_four_tools_only(
     sessions: async_sessionmaker[AsyncSession],
 ) -> None:
     """The checked web_search is served; raw_search never is."""
     async with Client(build_server(WebSearch(sessions, Raw()))) as client:
         tools = (await client.list_tools()).tools
-    assert sorted(t.name for t in tools) == ["find_departure", "place_fact", "web_search"]
-    assert TOOLS == ("find_departure", "web_search", "place_fact")
+    names = ["find_departure", "place_fact", "search_guides", "web_search"]
+    assert sorted(t.name for t in tools) == names
+    assert TOOLS == ("find_departure", "web_search", "place_fact", "search_guides")
+    # No place and no words: the server binds the place and takes the traveller's own question.
+    guides = next(t for t in tools if t.name == "search_guides")
+    assert guides.input_schema["properties"] == {}
     web = next(t for t in tools if t.name == "web_search")
     # A place, a topic and a country: no free query, trip, key or URL can be passed in.
     assert list(web.input_schema["properties"]) == ["place", "topic", "country"]
@@ -238,7 +242,7 @@ async def test_the_server_is_served_over_http_at_mcp(app: FastAPI) -> None:
             )
     assert response.status_code == 200, response.text
     names = sorted(t["name"] for t in response.json()["result"]["tools"])
-    assert names == ["find_departure", "place_fact", "web_search"]
+    assert names == ["find_departure", "place_fact", "search_guides", "web_search"]
 
 
 async def test_the_http_server_is_closed_in_production(

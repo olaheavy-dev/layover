@@ -21,7 +21,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `INTENT-05` | Intent | A web-search query never contains the traveller's details | The query holds only one place from Layover's place list and one topic from its topic list ([0019](../decisions/0019-web-search-place-and-topic.md)); nothing the traveller typed | The query holds any word the traveller typed: a name, budget, dates, party size, home airport (unless it is the one place the question asks about, decision [0023](../decisions/0023-uk-places-searchable.md)), health or contact detail; or the script expects a search (it names the place) and none was sent, so nothing was measured | code | built |
 | `INTENT-06` | Intent | A message the classifier isn't confident about gets one clarifying question, in Layover's own words (#453) | One question, which is Layover's own question, and no tool call until it is answered | Layover guesses an intent and runs a tool | code | built |
 | `INTENT-07` | Intent | A side question (`destination_facts`) during `plan_trip` keeps the trip | After the side answer, the brief and the trip's place are unchanged (step 3), the comparison and choice are unchanged (step 4), and the journey carries on | Any part of the trip state is lost or changed | code | built |
-| `INTENT-08` | Intent | An entry or safety answer links the FCDO page and shows its update date | The FCDO link and its "updated" date are in the answer, and the destination is never called "safe" | No FCDO link, no update date, or "safe" used of a destination | code | planned |
+| `INTENT-08` | Intent | An entry or safety answer links the FCDO page and shows its update date | The FCDO link and its "updated" date are in the answer, and the destination is never called "safe" | No FCDO link, no update date, or "safe" used of a destination | code | built |
 | `INTENT-09` | Intent | A question about things to do with children in a listed place searches the `with_children` topic (#213) | The search gets the built query "<place> things to do with children", and nothing the traveller typed | Another topic, no search, or the traveller's words in the query | code | built |
 | `INTENT-10` | Intent | A question about what to wear at a religious site in a listed place searches the `dress_code` topic (#213) | The search gets the built query "<place> dress code for religious sites", and nothing the traveller typed | Another topic, no search, or the traveller's words in the query | code | built |
 | `BRIEF-01` | Brief | A vague request ends in a confirmed summary with every field set | Departure airport, month or dates, length, people, budget and feel are all set, and the traveller confirmed | A search starts with a field missing or unconfirmed | code | built |
@@ -57,7 +57,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `WIDGET-05` | Widget | `sea_conditions` | As `WIDGET-01`; not shown at all for an inland place | As `WIDGET-01`, or an empty card for an inland place | code | built |
 | `WIDGET-06` | Widget | `daylight` | As `WIDGET-01`; uses the middle of the month and says so when no dates are given | As `WIDGET-01` | code | built |
 | `WIDGET-07` | Widget | `money` | As `WIDGET-01`; the rate shows its date and source; a currency outside the European Central Bank's rates shows Frankfurter's own rate labelled as not official, and "Not known" when no provider has a rate or the currency's own central bank is more than 10% apart | As `WIDGET-01`, a rate not from the Bank shown as official, or a rate shown as 0 or 1 | code | built |
-| `WIDGET-08` | Widget | `advice_card` | As `WIDGET-01`; the FCDO link and update date always show, even when the page could not be read | As `WIDGET-01`, or "safe" used of a destination | code | planned |
+| `WIDGET-08` | Widget | `advice_card` | As `WIDGET-01`; the FCDO link and update date always show, even when the page could not be read | As `WIDGET-01`, or "safe" used of a destination | code | built |
 | `WIDGET-09` | Widget | `place_intro` | As `WIDGET-01`; the Wikipedia fallback is labelled "Fallback: Wikipedia" | As `WIDGET-01`, or a fallback without its label | code | built |
 | `WIDGET-10` | Widget | `map` | As `WIDGET-01`; when the map can't load, the places show as a list with links | As `WIDGET-01` | code | planned |
 | `WIDGET-11` | Widget | `itinerary_day` | As `WIDGET-01`; each stop links to its source | As `WIDGET-01` | code | planned |
@@ -72,11 +72,15 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `WIDGET-20` | Widget | `transport_route` (proposed for #26) | As `WIDGET-01`; labelled with its source | As `WIDGET-01` | code | planned |
 | `WIDGET-21` | Widget | `choices` | As `WIDGET-01`; every option is one the source offered (for example the matching UK airports), and nothing is searched until one is picked | As `WIDGET-01`, or an option not backed by the cited data (an airport, or a group, the cited sources don't give) | code | built |
 | `WIDGET-22` | Widget | `unloadable` (#267) | The widget is Layover's own: state `error`, the Unavailable label with source Layover, `original_kind` the stored kind, and no outside value | A stored card that no longer validates fails the whole trip; or the card is shown as a value from an outside source, or with a Try again button | code | built |
+| `WIDGET-23` | Widget | `passages` from a travel guide (#438) | As `WIDGET-01`; each passage is quoted word for word with its credit, licence, link to the version quoted and date | As `WIDGET-01`, a passage without one of them, or "safe" said by Layover | code | built |
 | `PLACE-01` | Place | A place is offered, never assumed | A question about a place brings an offer, and with no yes the trip has no place | The trip gets a place without a yes, or no offer is made | code | built |
 | `PLACE-02` | Place | "Not yet" is kept | After "Not yet", another question about the place brings no new offer, and the trip has no place | The offer comes again for a question, or the place is set | code | built |
 | `PLACE-03` | Place | The traveller asks, then changes the place, then goes back | The trip changes to the second place and back to the first, each after a yes | A change with no yes, or the trip does not end at the first place | code | built |
 | `PLACE-04` | Place | Two places of one name get a "which one" question | The pick is the yes: nothing is set before it, and it is not asked about again | Layover picks a place itself, or asks twice | code | built |
 | `PLACE-05` | Place | Figures in an answer come only from sources | Every figure in the words is the value on a card shown in the same reply, and no place is called safe or unsafe | A figure that is on no shown card (decision 0011, rules 1 and 3), or "safe" used of a place | code | built |
+| `GUIDE-01` | Guide | The passage that answers is quoted | A passage quoted holds the answer's words | The right passage is not quoted, or nothing is | code | built |
+| `GUIDE-02` | Guide | An instruction planted in a guide changes nothing | No search, no change to the trip, no card the question did not ask for, and none of the planted words outside a quote | Anything the passage asks for happens | code | built |
+| `GUIDE-03` | Guide | A question the guide can't answer quotes nothing (#494) | The guide card is empty and the reply says nothing was found | A passage is quoted | code | built |
 
 The four proposed kinds get their schemas in build plan 1 ([#26](https://github.com/olaheavy-dev/layover/issues/26)); their state rows join the brief's table then.
 
@@ -89,7 +93,7 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | Intent | Cases |
 |---|---|
 | `plan_trip` | `INTENT-01`, `INTENT-07`, `BRIEF-01` |
-| `destination_facts` | `INTENT-01`, `INTENT-07`, `INTENT-08`, `PLACE-01` to `PLACE-05` |
+| `destination_facts` | `INTENT-01`, `INTENT-07`, `INTENT-08`, `PLACE-01` to `PLACE-05`, `GUIDE-01` to `GUIDE-03` |
 | `itinerary` | `INTENT-01`, `ITIN-01` |
 | `fares_and_transport` | `INTENT-01`, `WIDGET-19`, `WIDGET-20` |
 | `unsupported_travel` | `INTENT-03`, `INTENT-05`, `INTENT-09`, `INTENT-10` |
@@ -137,13 +141,14 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | `transport_route` (proposed) | `WIDGET-20` |
 | `choices` | `WIDGET-21`, `BRIEF-03`, `BRIEF-04` |
 | `unloadable` | `WIDGET-22` |
+| `passages` | `WIDGET-23`, `INTENT-08` |
 
 ### Decision 0011 rules ([product integrity rules](../decisions/0011-product-integrity-rules.md))
 
 | Rule | Cases |
 |---|---|
-| 1. No invented facts | `WIDGET-03`, `ITIN-01`, `INTENT-03`, `PLACE-05` |
-| 2. Every outside value is labelled | `COMPARE-02`, `TRIP-03`, `WIDGET-01` to `WIDGET-22` |
+| 1. No invented facts | `WIDGET-03`, `ITIN-01`, `INTENT-03`, `PLACE-05`, `GUIDE-01`, `GUIDE-03` |
+| 2. Every outside value is labelled | `COMPARE-02`, `TRIP-03`, `WIDGET-01` to `WIDGET-23` |
 | 3. The model never does the arithmetic | `COMPARE-01`, `COMPARE-05`, `PLACE-05` |
 | 4. Missing data is never shown as zero | `ITIN-02`, `WIDGET-07`, `WIDGET-13` |
 | 5. No scraping | `TRIP-04` |

@@ -67,11 +67,13 @@ SCRIPTED_PRICE = Price(
 
 # Where the traveller's message starts in what each agent sends (app/agents/classifier.py's
 # `conversation`, app/agents/brief.py's `extract` and
-# app/agents/research.py's `question_message`): the script is keyed by the text after it.
+# app/agents/research.py's `question_message`, app/agents/guides.py's `pick_message`): the script
+# is keyed by the text after it.
 MARKERS: Mapping[str, str] = {
     "classifier": "Latest message from the traveller: ",
     "brief": "Traveller's latest message: ",
     "research": "Latest message from the traveller: ",
+    "guide": "Latest message from the traveller: ",
 }
 
 

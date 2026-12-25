@@ -1,0 +1,7 @@
+{
+  "description": "A question one passage of the Lisbon guide answers.",
+  "messages": [
+    "What is Lisbon like for pastries?"
+  ],
+  "expect_quote": "pastéis de nata"
+}

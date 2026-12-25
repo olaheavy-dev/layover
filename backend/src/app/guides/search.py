@@ -8,6 +8,7 @@ only: it is never logged or sent anywhere.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -36,6 +37,8 @@ INDEX_URL = "https://en.wikivoyage.org/w/index.php"
 LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 # Far longer than a question, and short enough for PostgreSQL to read as one.
 MAX_QUESTION = 1000
+# The most passages added from the sections a question names.
+SECTION_LIMIT = 6
 # `SAFE` as PostgreSQL writes a word's edge.
 _SAFE_WORDS = SAFE.pattern.replace("\\b", "\\y")
 _ENGLISH: ColumnClause[str] = literal_column("'english'::regconfig")
@@ -91,6 +94,24 @@ async def search_text(
             func.ts_rank_cd(GuidePassageRow.search, any_word).desc(),
             GuidePassageRow.position,
         )
+        .limit(limit)
+    )
+    return await _read(query, quotable, sessions)
+
+
+async def section_passages(
+    place_id: str,
+    sections: Sequence[str],
+    limit: int,
+    *,
+    sessions: async_sessionmaker[AsyncSession],
+    quotable: bool = False,
+) -> list[GuidePassage]:
+    """The first passages of the guide's sections of those names, in the page's order."""
+    query = (
+        _passages_of(place_id)
+        .where(func.lower(GuidePassageRow.section).in_([name.lower() for name in sections]))
+        .order_by(GuidePassageRow.position)
         .limit(limit)
     )
     return await _read(query, quotable, sessions)
@@ -222,6 +243,11 @@ def _card(
     )
 
 
+def unavailable_card(place: TripPlace) -> Passages:
+    """The guide could not be read."""
+    return _card(place, "error", SourceLabel(status="unavailable", source=WIKIVOYAGE))
+
+
 async def search_guides(
     place: TripPlace,
     question: str,
@@ -230,12 +256,15 @@ async def search_guides(
     client: httpx.AsyncClient,
     sessions: async_sessionmaker[AsyncSession],
     vectors: GuideVectors | None = None,
+    sections: Sequence[str] = (),
 ) -> Passages:
     """The card that quotes the place's guide for a question: filled, empty when nothing is found,
     Not known when the place has no guide, or Unavailable.
 
     With `vectors` (`GUIDE_VECTORS` on) the passages are found by meaning too, and the two
-    rankings joined.
+    rankings joined. With `sections` (the chat's candidates for its picker) up to
+    `SECTION_LIMIT` more passages follow them, from the start of the guide's sections of those
+    names.
 
     A passage whose own words say "safe" (or one of the words like it) is not quoted: Layover
     never says that of a place. Its heading may (owner, 25 Dec 2026)."""
@@ -245,13 +274,20 @@ async def search_guides(
         if not await ensure_guide(place, client=client, sessions=sessions):
             return _card(place, "not_known", unavailable)
         quoted = await _search(place, question, limit, sessions=sessions, vectors=vectors)
+        if sections:
+            found = {p.id for p in quoted}
+            # Enough rows that SECTION_LIMIT of them are new.
+            more = await section_passages(
+                place.id, sections, len(found) + SECTION_LIMIT, sessions=sessions, quotable=True
+            )
+            quoted += [p for p in more if p.id not in found][:SECTION_LIMIT]
         async with sessions() as session:
             guide = await session.get_one(Guide, place.id)
     except SourceFailed:
-        return _card(place, "error", unavailable)
+        return unavailable_card(place)
     except DATABASE_ERRORS as error:
         log.error("guide_not_read", source=WIKIVOYAGE, error=type(error).__name__)
-        return _card(place, "error", unavailable)
+        return unavailable_card(place)
     label = SourceLabel(
         status="live" if guide.fetched_at >= started else "cached",
         source=f"{WIKIVOYAGE}, {LICENCE}",

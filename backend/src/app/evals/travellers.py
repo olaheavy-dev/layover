@@ -29,6 +29,8 @@ class ScriptedTraveller(BaseModel):
     # The place a search should name (INTENT-05, -09, -10: `query.place.name`), or the trip's place
     # at the end (INTENT-07, PLACE-03, PLACE-04), as the place list spells it.
     expect_place: str | None = Field(default=None, min_length=1)
+    # Words a quoted guide passage must hold (GUIDE-01), as the stored guide has them.
+    expect_quote: str | None = Field(default=None, min_length=1)
     confirm: bool = False  # send CONFIRM_TEXT ("Yes") when Layover shows the brief to confirm
     place_to_pick: str | None = Field(default=None, min_length=1)
     approve: bool = False
