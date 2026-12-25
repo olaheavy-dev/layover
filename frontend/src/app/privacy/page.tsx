@@ -134,12 +134,12 @@ export default function Privacy() {
             difference and public holidays are worked out on Layover&apos;s own servers.
           </p>
           <p id="guides">
-            <strong>Travel guides.</strong> When you ask about a place, Layover&apos;s own servers may
-            ask Wikidata which Wikivoyage guide is about it, and then ask Wikivoyage for that guide.
-            Wikidata receives only the place&apos;s ID in Wikidata, and Wikivoyage only the
-            guide&apos;s title. Your question is not sent to either: Layover searches its own copy of
-            the guide. To choose what to quote, the AI model reads your question and some passages
-            from the guide.
+            <strong>Travel guides.</strong> When you ask about a place, Layover&apos;s own servers
+            may ask Wikidata which Wikivoyage guide is about it, and then ask Wikivoyage for that
+            guide. Wikidata receives only the place&apos;s ID in Wikidata, and Wikivoyage only the
+            guide&apos;s title. Your question is not sent to either: Layover searches its own copy
+            of the guide. To choose what to quote, the AI model reads your question and some
+            passages from the guide.
           </p>
           <p>
             <strong>Maps.</strong> The maps come from OpenFreeMap. When a map shows, your browser
