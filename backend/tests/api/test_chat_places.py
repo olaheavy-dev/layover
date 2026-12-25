@@ -169,7 +169,7 @@ def chat(app: FastAPI, db_client: httpx.AsyncClient) -> Chat:
     return Chat(app, db_client)
 
 
-async def plan(chat: Chat, text: str, *places: str, **fields: Any) -> Said:
+async def plan(chat: Chat, text: str, *places: str | tuple[str, str], **fields: Any) -> Said:
     return await chat.say(text, "plan_trip", places, Extracted(**fields))
 
 
