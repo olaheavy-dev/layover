@@ -88,8 +88,8 @@ class Settings(BaseSettings):
     # The embedding model gateway.embeddings() calls, "openai:model id", priced in
     # app/llm/prices.py EMBEDDING_PRICES. OpenAI only (Anthropic has no embeddings), so it needs
     # OPENAI_API_KEY whichever provider LLM_MODEL names. 1,536 dimensions, as the models use.
-    # Layover does not embed text yet; the gateway still needs a priced name to start, and gives
-    # embeddings a 503 without OPENAI_API_KEY.
+    # Layover sends it no text (guide search makes its own vectors, `guide_vectors`); the gateway
+    # still needs a priced name to start, and gives embeddings a 503 without OPENAI_API_KEY.
     embedding_model: str | None = "openai:text-embedding-3-small"
     # Read by the gateway only; the provider's own variable names, so the usual secret works.
     anthropic_api_key: SecretStr | None = None

@@ -35,12 +35,15 @@ MODEL = "BAAI/bge-small-en-v1.5"
 # short question (https://huggingface.co/BAAI/bge-small-en-v1.5). fastembed does not add it.
 QUESTION_PREFIX = "Represent this sentence for searching relevant passages: "
 DIMENSIONS = 384
-# Passages made into vectors at one time. A question waits behind at most one such batch.
-BATCH = 16
+# Passages made into vectors at one time. A question waits behind at most one such batch: 8 halves
+# that wait against 16, for about the same memory (measured, register 25 Dec 2026).
+BATCH = 8
 # The longest a question waits for its vector before text answers alone, in seconds.
 QUESTION_LIMIT = 2.0
-# The least cosine similarity, of a question to a passage, at which the passage is quoted.
-MIN_SIMILARITY = 0.5
+# The least cosine similarity, of a question to a passage, at which meaning finds the passage.
+# Meaning finds something for any question, so this is set just above the most alike passage for
+# any of the nine questions the guides cannot answer (0.636, docs/evaluations/guide-search.json).
+MIN_SIMILARITY = 0.64
 
 # Reciprocal rank fusion's constant, as its authors set it (Cormack, Clarke and Buettcher, SIGIR
 # 2009, https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf).
