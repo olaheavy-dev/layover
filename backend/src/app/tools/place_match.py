@@ -357,9 +357,18 @@ def ends_a_place(first: str, second: str) -> bool:
 
 
 def meanings(ask: PlaceAsk) -> list[Place]:
-    """Every listing a name could mean, regions and countries with the towns: what an entry or
-    safety question is asked about, where the wrong country's page would mislead."""
-    return _candidates(ask)
+    """Every place the name could mean, towns, regions and countries alike. Where one country
+    answers only because the name is a short form of its own ("Salvador"), the places whose own
+    name it is count too."""
+    found = _candidates(ask)
+    name = fold(ask.name)
+    if ask.country is not None or len(found) != 1:
+        return found
+    (only,) = found
+    if only.kind != "country" or fold(only.name) == name:
+        return found
+    own = [p for p in _index(places()).get(name, ()) if fold(p.name) == name]
+    return found + own
 
 
 def _offerable(found: Sequence[Place]) -> list[Place]:

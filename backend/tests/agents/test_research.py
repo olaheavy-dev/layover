@@ -809,6 +809,9 @@ def pages_offered(reply: Reply) -> set[str]:
         ("Saba", {"Honduras", "Netherlands"}),
         ("New Brunswick", {"Canada", "United States"}),
         ("Asturias", {"Philippines", "Spain"}),
+        # A country's short form is also a town's own name elsewhere.
+        ("Salvador", {"Brazil", "El Salvador", "Philippines"}),
+        ("Van", {"Turkey", "Vanuatu"}),
     ],
 )
 async def test_a_shared_name_asks_which_country_and_quotes_nothing(
@@ -839,6 +842,14 @@ async def test_kashmir_never_quotes_iran(run: Run) -> None:
     assert isinstance(card, NotKnown)
     assert str(card.link) == TRAVEL_ADVICE
     assert "Iran" not in everything(reply)
+
+
+async def test_the_sahel_is_not_a_town_in_morocco(run: Run) -> None:
+    """GOV.UK gives "Sahel" as another name of some twenty countries."""
+    reply = await run("Is the Sahel safe?", None, "Sahel", current=None)
+
+    assert kinds(reply) == ["not_known"]
+    assert run.pages.asked == []
 
 
 async def test_the_trips_own_place_answers_its_own_shared_name(run: Run) -> None:

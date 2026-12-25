@@ -482,7 +482,8 @@
  },
  "names": {
   "holland": {"country": "Netherlands", "read": "2026-12-25", "reason": "A common name for the Netherlands; the place list only has towns called Holland."},
-  "kashmir": {"country": null, "read": "2026-12-25", "reason": "The region is split between countries and the place list only has a town in Iran called Kashmir, so Layover asks which place."}
+  "kashmir": {"country": null, "read": "2026-12-25", "reason": "The region is split between countries and the place list only has a town in Iran called Kashmir, so Layover asks which place."},
+  "sahel": {"country": null, "read": "2026-12-25", "reason": "A region across many countries, which GOV.UK gives as another name of about twenty; the list holds only a town in Morocco."}
  },
  "places": [
   {"wikidata": "Q25596", "name": "Saint Martin", "country": "France", "page": "st-martin-and-st-barthelemy", "read": "2026-12-25", "reason": "The island is split; this listing is the French side."},
