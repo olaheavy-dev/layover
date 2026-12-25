@@ -526,6 +526,10 @@ ADVICE = [
     "What's altitude sickness like in Cusco?",
     "Is the volcano in Sicily erupting?",
     "Is Paris nightlife dangerous?",
+    "Is there a volcanic risk on La Palma?",
+    "Has Etna had volcanic activity this week?",
+    "Is there a volcano warning for Sicily?",
+    "Are there volcano alerts in Iceland?",
 ]
 ORDINARY = [
     FOOD,
@@ -577,6 +581,8 @@ ORDINARY = [
     "What's the border town of Tui like?",
     "What's nightlife like at night in Lisbon?",
     "What is the nightlife like in Lisbon after dark?",
+    "Which beaches have rough waves for surfing?",
+    "How rough is the ferry crossing to Ibiza?",
 ]
 
 
@@ -776,6 +782,16 @@ def test_what_someone_would_like_is_no_like_question(question: str) -> None:
         ("areas", "Which area should I stay in?", "search"),
         ("nightlife", "Best nightlife in Paris?", "search"),
         ("airport_transfer", "taxis from the airport", "search"),
+        # These topics stay on the web, though a word in the question is one of advice's.
+        ("opening_hours", "What time do pharmacies open on Sunday in Lisbon?", "search"),
+        ("dress_code", "What should women wear in mosques in Istanbul?", "search"),
+        ("language", "How do I say I need a doctor in Spanish in Madrid?", "search"),
+        ("plugs", "Can I plug in my medical device in Japan?", "search"),
+        (
+            "accessibility",
+            "Is there medical equipment hire for wheelchair users in Lisbon?",
+            "search",
+        ),
         (None, "What's Lisbon like for robbery?", "research"),
         ("food", "Where can I eat in Lisbon?", "search"),
     ],

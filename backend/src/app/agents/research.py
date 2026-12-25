@@ -87,8 +87,6 @@ _ADVICE = re.compile(
     r"|(?:need|requir(?:e|ed))(?: any| some)? shots"
     r"|shots (?:do|should|will|would) (?:i|we|you) need"
     r"|gangs?|thieves|hassled|hassling"
-    # A rough area, not a rough sea or a rough idea.
-    r"|(?<!sea )(?<!water )rough(?! (?:idea|estimate|guide|cost|price|budget|figure|seas?|water))"
     r"|(?:what|which|any) (?:documents?|paperwork|papers)"
     r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit)"
     # Crime and unrest.
@@ -118,9 +116,13 @@ _ADVICE = re.compile(
     r"|customs\b[^.?!]{0,30}\bairport"
     # Disasters and help.
     r"|earthquakes?|hurricanes?|flood\w*|wildfires?|erupt\w*|typhoons?|tsunamis?"
+    r"|volcanic|volcano (?:warnings?|alerts?)"
     r"|cyclones?|natural disasters?|avalanches?|embass\w*|consul(?:ar|ates?)?|emergency number)\b"
     # Alcohol, unless the question is where to get it or is for the kind without.
     r"|^(?![^.?!]*\bwhere\b[^.?!]{0,30}\b(?:buy|get|find|taste)\b)[^\n]*?\balcohol\b(?![- ]free)"
+    # A rough area, not a rough sea, crossing or idea.
+    r"|^(?![^.?!]*\b(?:waves?|crossing)\b)[^\n]*?(?<!sea )(?<!water )\brough\b"
+    r"(?! (?:idea|estimate|guide|cost|price|budget|figure|seas?|water))"
     # Where not to go.
     r"|\b(?:areas?|neighbou?rhoods?|places?|districts?|parts?)\b[^.?!]{0,30}?\bavoid"
     r"|\bavoid\w*\b[^.?!]{0,30}?\b(?:areas?|neighbou?rhoods?|districts?)\b"

@@ -274,6 +274,12 @@ STEP_NAMES: dict[str, str] = {
 }
 
 
+# Web topics whose questions often hold one of advice's words ("pharmacies", "women", "doctor"):
+# they stay with the web search.
+ADVICE_WORD_TOPICS = frozenset(
+    {"tap_water", "dress_code", "opening_hours", "language", "plugs", "accessibility"}
+)
+
 # The web search's topics a travel guide also covers.
 GUIDE_TOPICS = frozenset(
     {"food", "vegetarian", "nightlife", "areas", "beaches", "free_things", "with_children"}
@@ -408,11 +414,11 @@ class Supervisor:
         # An advice question is the official page's, whatever web topic it was read as. "What's
         # Lisbon like for food?" asks what the place is like, which the travel guide answers,
         # though its topic is also one the web search takes (#438) or none at all. Drinking water
-        # is the web search's (decision 0019), as are the other web-only topics.
+        # is the web search's (decision 0019), as are the other topics in ADVICE_WORD_TOPICS.
         liked = asks_what_it_is_like(turn.text) and (topic is None or topic in GUIDE_TOPICS)
         if (
             intent == "unsupported_travel"
-            and topic != "tap_water"
+            and topic not in ADVICE_WORD_TOPICS
             and (asks_advice(turn.text) or liked)
         ):
             intent, topic = "destination_facts", None

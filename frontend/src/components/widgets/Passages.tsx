@@ -78,7 +78,7 @@ function InParts({ passages }: { passages: Passage[] }) {
             <details key={passage.id} open={passage.open} className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
                 <span
-                  className={`min-w-0 wrap-anywhere${passage.heading === group ? "font-semibold" : ""}`}
+                  className={`min-w-0 wrap-anywhere ${passage.heading === group ? "font-semibold" : ""}`}
                 >
                   {passage.heading}
                 </span>
