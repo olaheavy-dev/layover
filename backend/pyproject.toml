@@ -24,6 +24,7 @@ dependencies = [
     # The clock rules `zoneinfo` reads, on every platform: the server image's own are older
     # (app/__init__.py). The owner approved exactly this version on 22 Dec 2026.
     "tzdata==2026.6",
+    "fastembed==0.10.0",
 ]
 
 [project.optional-dependencies]

@@ -1,6 +1,8 @@
 """Searching one place's stored guide by text, with PostgreSQL's text search
-(https://www.postgresql.org/docs/current/textsearch-controls.html). The question is matched in the
-database only: it is never logged or sent anywhere.
+(https://www.postgresql.org/docs/current/textsearch-controls.html), and with `GUIDE_VECTORS` on by
+meaning too (app/guides/vectors.py, pgvector's cosine distance,
+https://github.com/pgvector/pgvector#distances). The question is matched here and in the database
+only: it is never logged or sent anywhere.
 """
 
 from __future__ import annotations
@@ -13,15 +15,17 @@ from urllib.parse import urlencode
 
 import httpx
 import structlog
-from sqlalchemy import ColumnClause, Text, cast, func, literal_column, select
+from sqlalchemy import ColumnClause, Select, Text, cast, func, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.contract.common import SourceLabel
 from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets.passages import Passage, Passages
-from app.guides.models import Guide, GuidePassageRow
+from app.guides.models import EMBEDDING, Guide, GuidePassageRow
 from app.guides.store import DATABASE_ERRORS, ensure_guide
+from app.guides.vectors import GuideVectors, join_ranks
 from app.sources.errors import SourceFailed
 from app.sources.place_intro import LICENCE, SAFE
 from app.sources.wikivoyage_see import WIKIVOYAGE
@@ -68,8 +72,7 @@ async def search_text(
 
     `without` is a name left out of the question when other words remain: a place's own name is in
     much of its guide. `quotable` leaves out passages whose words say "safe"."""
-    # PostgreSQL text holds no NUL, and a lone surrogate is not UTF-8.
-    asked = question[:MAX_QUESTION].replace("\x00", " ").encode("utf-8", "replace").decode()
+    asked = _clean(question)
     rest = asked
     if without:
         name = rf"(?<!\w){re.escape(without)}(?:['\u2019]s)?(?!\w)"
@@ -81,9 +84,8 @@ async def search_text(
     any_word = cast(func.replace(every_word, "&", "|"), TSQUERY)
     as_written = func.websearch_to_tsquery(_ENGLISH, rest)
     query = (
-        select(GuidePassageRow, Guide)
-        .join(Guide, Guide.place_id == GuidePassageRow.place_id)
-        .where(GuidePassageRow.place_id == place_id, GuidePassageRow.search.op("@@")(any_word))
+        _passages_of(place_id)
+        .where(GuidePassageRow.search.op("@@")(any_word))
         .order_by(
             GuidePassageRow.search.op("@@")(as_written).desc(),
             func.ts_rank_cd(GuidePassageRow.search, any_word).desc(),
@@ -91,6 +93,98 @@ async def search_text(
         )
         .limit(limit)
     )
+    return await _read(query, quotable, sessions)
+
+
+async def search_meaning(
+    place_id: str,
+    vector: list[float],
+    limit: int = 8,
+    *,
+    sessions: async_sessionmaker[AsyncSession],
+    at_least: float,
+    quotable: bool = False,
+) -> list[GuidePassage]:
+    """The place's passages whose vector is nearest the question's, nearest first, and none with a
+    cosine similarity under `at_least`. Every passage of the one place is compared, so no vector
+    index is needed. A passage with no vector yet is not among them."""
+    distance = EMBEDDING.cosine_distance(vector)
+    query = (
+        _passages_of(place_id)
+        .where(distance <= 1 - at_least)
+        .order_by(distance, GuidePassageRow.position)
+        .limit(limit)
+    )
+    return await _read(query, quotable, sessions)
+
+
+async def _has_vectors(place_id: str, sessions: async_sessionmaker[AsyncSession]) -> bool:
+    made = select(GuidePassageRow.id).where(
+        GuidePassageRow.place_id == place_id, EMBEDDING.is_not(None)
+    )
+    async with sessions() as session:
+        return bool(await session.scalar(select(made.exists())))
+
+
+async def _search(
+    place: TripPlace,
+    question: str,
+    limit: int,
+    *,
+    sessions: async_sessionmaker[AsyncSession],
+    vectors: GuideVectors | None,
+) -> list[GuidePassage]:
+    """What may be quoted for the question: by text, and with `vectors` by meaning too."""
+    if vectors is None:
+        return await search_text(
+            place.id, question, limit, sessions=sessions, without=place.name, quotable=True
+        )
+    by_text = await search_text(
+        place.id, question, sessions=sessions, without=place.name, quotable=True
+    )
+    by_meaning: list[GuidePassage] = []
+    asked = _clean(question)
+    # Each read has its own session, closed (and so rolled back) if it fails.
+    try:
+        # Meaning finds something for any text, so a question with no word in it is not asked. With
+        # no vector to compare it with, the question does not wait for the model.
+        if re.search(r"\w", asked) and await _has_vectors(place.id, sessions):
+            vector = await vectors.question(asked)
+            if vector is not None:
+                by_meaning = await search_meaning(
+                    place.id,
+                    vector,
+                    sessions=sessions,
+                    at_least=vectors.min_similarity,
+                    quotable=True,
+                )
+        vectors.fill_later(place.id, sessions)
+    except SQLAlchemyError as error:
+        # Text has answered. The error's type only: its message could quote the question's vector.
+        log.error("guide_meaning_not_searched", error=type(error).__name__)
+    found = {p.id: p for p in [*by_text, *by_meaning]}
+    ranked = join_ranks([[p.id for p in by_text], [p.id for p in by_meaning]])
+    return [found[i] for i in ranked[:limit]]
+
+
+def _clean(question: str) -> str:
+    # PostgreSQL text holds no NUL, and a lone surrogate is not UTF-8.
+    return question[:MAX_QUESTION].replace("\x00", " ").encode("utf-8", "replace").decode()
+
+
+def _passages_of(place_id: str) -> Select[GuidePassageRow, Guide]:
+    return (
+        select(GuidePassageRow, Guide)
+        .join(Guide, Guide.place_id == GuidePassageRow.place_id)
+        .where(GuidePassageRow.place_id == place_id)
+    )
+
+
+async def _read(
+    query: Select[GuidePassageRow, Guide],
+    quotable: bool,
+    sessions: async_sessionmaker[AsyncSession],
+) -> list[GuidePassage]:
     if quotable:
         query = query.where(GuidePassageRow.text.op("!~*")(_SAFE_WORDS))
     # One statement, so a passage and its guide's revision are read together.
@@ -135,9 +229,13 @@ async def search_guides(
     *,
     client: httpx.AsyncClient,
     sessions: async_sessionmaker[AsyncSession],
+    vectors: GuideVectors | None = None,
 ) -> Passages:
     """The card that quotes the place's guide for a question: filled, empty when nothing is found,
     Not known when the place has no guide, or Unavailable.
+
+    With `vectors` (`GUIDE_VECTORS` on) the passages are found by meaning too, and the two
+    rankings joined.
 
     A passage whose own words say "safe" (or one of the words like it) is not quoted: Layover
     never says that of a place. Its heading may (owner, 25 Dec 2026)."""
@@ -146,9 +244,7 @@ async def search_guides(
     try:
         if not await ensure_guide(place, client=client, sessions=sessions):
             return _card(place, "not_known", unavailable)
-        quoted = await search_text(
-            place.id, question, limit, sessions=sessions, without=place.name, quotable=True
-        )
+        quoted = await _search(place, question, limit, sessions=sessions, vectors=vectors)
         async with sessions() as session:
             guide = await session.get_one(Guide, place.id)
     except SourceFailed:

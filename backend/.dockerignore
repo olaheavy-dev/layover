@@ -17,3 +17,5 @@ tests/
 compose.yaml
 compose/
 Dockerfile
+# The model `make guide-model` wrote; the image fetches its own.
+models/

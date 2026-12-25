@@ -78,7 +78,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
 | 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
-| 222 | #437 | Search guides by meaning on our own server, with a switch | Build 3 | Step 3, wave 2, PR 10 |
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
@@ -98,6 +97,8 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 248 | #486 | Two places in one question still hit the limit of seven | Build 3 | `noticed` in the review of #484 |
 | 249 | #487 | Some places have a Wikivoyage guide under another Wikidata item | Build 3 | `noticed` in the review of #436 |
 | 250 | #488 | Long lists with an introduction are left out of the stored guides | Build 3 | `noticed` while building #436 |
+| 254 | #494 | Guide search quotes passages for questions the guide can't answer | Build 3 | `noticed` while building #437; settle it before or in #438 |
+| 256 | #497 | Update `pillow` when its flaw is fixed, and remove the exception | Build 3 | From #437; waits for a fixed version |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |

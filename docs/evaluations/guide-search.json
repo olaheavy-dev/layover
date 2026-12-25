@@ -1,0 +1,429 @@
+{
+  "about": "Questions for measuring search over stored Wikivoyage guides (issue #437), with the search by meaning off and on. The questions and their right passages were fixed on 25 Dec 2026, before either mode was run, and are not changed to suit a result. A right passage is any stored passage of that guide that holds one of the strings in 'right'. An empty 'right' marks a question the guide cannot answer, where nothing should be quoted. The strings are quoted from Wikivoyage (CC BY-SA 4.0), at the revisions below (https://en.wikivoyage.org/w/index.php?oldid=<revision>).",
+  "guides": {
+    "Q597": {
+      "title": "Lisbon",
+      "revision": 5463699,
+      "revised_on": "2026-12-18"
+    },
+    "Q90": {
+      "title": "Paris",
+      "revision": 5453926,
+      "revised_on": "2026-12-10"
+    },
+    "Q220": {
+      "title": "Rome",
+      "revision": 5470685,
+      "revised_on": "2026-12-23"
+    },
+    "Q1492": {
+      "title": "Barcelona",
+      "revision": 5467524,
+      "revised_on": "2026-12-21"
+    },
+    "Q727": {
+      "title": "Amsterdam",
+      "revision": 5456129,
+      "revised_on": "2026-12-12"
+    },
+    "Q1722": {
+      "title": "Dubrovnik",
+      "revision": 5468156,
+      "revised_on": "2026-12-21"
+    },
+    "Q101625": {
+      "title": "Marrakech",
+      "revision": 5468643,
+      "revised_on": "2026-12-22"
+    },
+    "Q25444": {
+      "title": "Funchal",
+      "revision": 5402485,
+      "revised_on": "2026-10-25"
+    },
+    "Q42462": {
+      "title": "York",
+      "revision": 5461528,
+      "revised_on": "2026-12-16"
+    },
+    "Q1490": {
+      "title": "Tokyo (prefecture)",
+      "revision": 5439024,
+      "revised_on": "2026-11-24"
+    }
+  },
+  "questions": [
+    {
+      "id": "SEARCH-01",
+      "place_id": "Q597",
+      "question": "Where can I try the best custard tarts in Lisbon?",
+      "right": [
+        "Try the magnificent pastéis de nata at any pastry shop."
+      ]
+    },
+    {
+      "id": "SEARCH-02",
+      "place_id": "Q597",
+      "question": "Is Lisbon good for nightlife?",
+      "right": [
+        "Lisbon is known for its lively nightlife. For going out, str",
+        "Alcântara, Santos, Parque das Nações, and the castle area ar",
+        "Go out at night to the central Bairro Alto, or 'High Neighbo"
+      ]
+    },
+    {
+      "id": "SEARCH-03",
+      "place_id": "Q597",
+      "question": "How do I get from the airport into the city?",
+      "right": [
+        "Lisbon's efficient and dense public transportation network p",
+        "• Bus lines 22, 44, 83, 705, 708, 744, 745, or night bus lin",
+        "• Ride-hailing: Uber and Bolt serve the airport for about €1"
+      ]
+    },
+    {
+      "id": "SEARCH-04",
+      "place_id": "Q597",
+      "question": "Which tram goes past the old neighbourhoods?",
+      "right": [
+        "Instead of paying for a ride on one of the costly tourist bu"
+      ]
+    },
+    {
+      "id": "SEARCH-05",
+      "place_id": "Q597",
+      "question": "What should I watch out for so I don't get robbed?",
+      "right": [
+        "The most common crime against tourists is pickpocketing and ",
+        "Some areas are best avoided late at night because of the ris",
+        "There are some instances of violent crimes (e.g. robberies) "
+      ]
+    },
+    {
+      "id": "SEARCH-06",
+      "place_id": "Q597",
+      "question": "Where can I hear traditional Portuguese singing?",
+      "right": [
+        "Fado (fate) is a type of folk music which developed in Lisbo",
+        "Go out at night to the central Bairro Alto, or 'High Neighbo"
+      ]
+    },
+    {
+      "id": "SEARCH-07",
+      "place_id": "Q90",
+      "question": "Is there a cheap ticket for public transport?",
+      "right": [
+        "A Navigo card can be used to pay for all public transport jo"
+      ]
+    },
+    {
+      "id": "SEARCH-08",
+      "place_id": "Q90",
+      "question": "Can I drink the water from the tap?",
+      "right": [
+        "Eating out in Paris can be expensive. However don't believe "
+      ]
+    },
+    {
+      "id": "SEARCH-09",
+      "place_id": "Q90",
+      "question": "Where can I get a view over the whole city?",
+      "right": [
+        "Arc de Triomphe de l'Étoile",
+        "Sacré Coeur",
+        "Panthéon\nUnderneath, the final resting place for the great h"
+      ]
+    },
+    {
+      "id": "SEARCH-10",
+      "place_id": "Q90",
+      "question": "What are the common tricks people use to cheat tourists?",
+      "right": [
+        "At Sacré-Cœur, there are many men who will try to tie string",
+        "Besides them, you will notice many people walking around wit",
+        "Be careful around Barbès-Rochechouart and the bars near Moul",
+        "One scam involves a \"helpful\" local buying a ticket for you."
+      ]
+    },
+    {
+      "id": "SEARCH-11",
+      "place_id": "Q220",
+      "question": "Is it free to see the inside of the Vatican museums on any day?",
+      "right": [
+        "There's an alternative pass called OMNIA Vatican and Rome th"
+      ]
+    },
+    {
+      "id": "SEARCH-12",
+      "place_id": "Q220",
+      "question": "What should I wear to visit a church?",
+      "right": [
+        "Some churches in Rome deny admission to people who are dress"
+      ]
+    },
+    {
+      "id": "SEARCH-13",
+      "place_id": "Q220",
+      "question": "Where do locals go out in the evening?",
+      "right": [
+        "Pre-dinner drinks (aperitivi) accompanied with small hors d'",
+        "Given a heart for exploration, Testaccio is the place to wan",
+        "To the east of Termini Station, and near the first Universit",
+        "On the other side of the River Tiber (Tevere) is Trastevere "
+      ]
+    },
+    {
+      "id": "SEARCH-14",
+      "place_id": "Q220",
+      "question": "How do I get from Fiumicino airport to the centre?",
+      "right": [
+        "Another option, is to book a licensed limousine or minicab i"
+      ]
+    },
+    {
+      "id": "SEARCH-15",
+      "place_id": "Q1492",
+      "question": "When is the big local festival?",
+      "right": [
+        "Festes de la Mercè"
+      ]
+    },
+    {
+      "id": "SEARCH-16",
+      "place_id": "Q1492",
+      "question": "Which beaches can I visit?",
+      "right": [
+        "• Cruise miles of beachfront boardwalk starting from Barcelo",
+        "While Barcelona has decent, albeit crowded beaches, the loca"
+      ]
+    },
+    {
+      "id": "SEARCH-17",
+      "place_id": "Q1492",
+      "question": "Do people speak a language other than Spanish?",
+      "right": [
+        "Barcelona's official languages are Catalan and Spanish. Abou",
+        "You might find some locals answer in Catalan after being ask",
+        "The main cause of Spanish and Catalan social bilingualism in"
+      ]
+    },
+    {
+      "id": "SEARCH-18",
+      "place_id": "Q1492",
+      "question": "What should I know about pickpockets?",
+      "right": [
+        "Pickpocketing is the most pressing issue for visitors to Bar",
+        "If you need a police report to make an insurance claim for y",
+        "The Les Rambles, Sant Antoni, and Raval areas can be unsafe ",
+        "Take care when leaving the bars of the Olympic Port late at "
+      ]
+    },
+    {
+      "id": "SEARCH-19",
+      "place_id": "Q727",
+      "question": "Can I get around by bike?",
+      "right": [
+        "A pleasant way to cover a lot of ground is to rent a bicycle",
+        "Cycling is the main mode of transport for most locals in the",
+        "A good map for cycling routes, repairs, rentals and also pub",
+        "OV-fiets"
+      ]
+    },
+    {
+      "id": "SEARCH-20",
+      "place_id": "Q727",
+      "question": "Where can I see paintings by Van Gogh?",
+      "right": [
+        "Even someone with little knowledge of art must have heard ab"
+      ]
+    },
+    {
+      "id": "SEARCH-21",
+      "place_id": "Q727",
+      "question": "What are the rules about cannabis?",
+      "right": [
+        "Amsterdam is renowned for its liberal drug policy. Coffeesho",
+        "There are about 250 coffeeshops in Amsterdam, most of them i",
+        "Many coffeeshops offer a 'smoking lounge' where soft drugs m",
+        "It cannot be denied that many tourists come to Amsterdam for",
+        "Since 2023, smoking cannabis on the street is banned in the "
+      ]
+    },
+    {
+      "id": "SEARCH-22",
+      "place_id": "Q727",
+      "question": "Where can I go shopping for unusual things?",
+      "right": [
+        "Interesting independent shops and boutiques are located in t",
+        "Street markets originally sold mainly food, and most still s"
+      ]
+    },
+    {
+      "id": "SEARCH-23",
+      "place_id": "Q1722",
+      "question": "Can I walk on top of the old walls?",
+      "right": [
+        "City Walls\n08:00-19:30 summer, 10:00-15:00 winter, daily\nThe",
+        "Dubrovnik is surrounded by 2 km of city walls that are entir"
+      ]
+    },
+    {
+      "id": "SEARCH-24",
+      "place_id": "Q1722",
+      "question": "How do I get to the nearby islands?",
+      "right": [
+        "• Lokrum, Take a ferry to the Island of Lokrum which houses ",
+        "Nearby islands:",
+        "Dubrovnik is an excellent starting point for exploring south"
+      ]
+    },
+    {
+      "id": "SEARCH-25",
+      "place_id": "Q1722",
+      "question": "Where was the TV fantasy series filmed?",
+      "right": [
+        "• You're probably aware of the 2011-2019 TV fantasy series c",
+        "Today Dubrovnik is the proudest feather in Croatia's tourist"
+      ]
+    },
+    {
+      "id": "SEARCH-26",
+      "place_id": "Q101625",
+      "question": "Do I need to haggle in the markets?",
+      "right": [
+        "Along with the major souk (Arabic for 'market') adjacent to ",
+        "If you cannot stand the bargaining, there are two government",
+        "Also see Morocco#Buy. Do not offer a price that you are not ",
+        "The Souks (suuqs)"
+      ]
+    },
+    {
+      "id": "SEARCH-27",
+      "place_id": "Q101625",
+      "question": "What should I drink there?",
+      "right": [
+        "Street vendors offer fresh orange juice (jus d'Orange) by th",
+        "Confirm the price of your orange juice and pay for it before",
+        "Be wary also, that they do not always clean the glasses very"
+      ]
+    },
+    {
+      "id": "SEARCH-28",
+      "place_id": "Q101625",
+      "question": "Can I take a trip into the mountains?",
+      "right": [
+        "Jardin Sidi Mimoun",
+        "There is no train line further south than Marrakech in Moroc"
+      ]
+    },
+    {
+      "id": "SEARCH-29",
+      "place_id": "Q25444",
+      "question": "How can I go up to the gardens on the hill?",
+      "right": [
+        "Funchal Cable Car (Teleférico do Funchal)",
+        "Monte Palace Hotel Gardens (Jardim do Monte Palace)"
+      ]
+    },
+    {
+      "id": "SEARCH-30",
+      "place_id": "Q25444",
+      "question": "Where can I buy fresh fruit and flowers?",
+      "right": [
+        "Mercado Dos Lavradores (Peasants' Market)"
+      ]
+    },
+    {
+      "id": "SEARCH-31",
+      "place_id": "Q42462",
+      "question": "Are there any ghost walks?",
+      "right": [
+        "Walking tours: history, culture and ghost walks"
+      ]
+    },
+    {
+      "id": "SEARCH-32",
+      "place_id": "Q42462",
+      "question": "Where can I learn about the Vikings?",
+      "right": [
+        "Jorvik Viking Centre\n19 Coppergate, YO1 9WT (within the Copp",
+        "An independent charitable trust, York Archaeology, runs four",
+        "Jorvik Viking Festival (11-19 Feb 2023)",
+        "There's plenty to see in York, but if you leave without visi"
+      ]
+    },
+    {
+      "id": "SEARCH-33",
+      "place_id": "Q42462",
+      "question": "I love trains, what is there for me?",
+      "right": [
+        "National Railway Museum\nLeeman Road. (Access routes have cha",
+        "There's plenty to see in York, but if you leave without visi",
+        "Countess of York\nLeeman Road, YO26 4XJ (within the National "
+      ]
+    },
+    {
+      "id": "SEARCH-34",
+      "place_id": "Q1490",
+      "question": "How many special wards does it have?",
+      "right": [
+        "This article is about the prefecture of Japan. For the 23 sp",
+        "• Tokyo — The 23 special wards that form the core of the spr"
+      ]
+    },
+    {
+      "id": "SEARCH-35",
+      "place_id": "Q597",
+      "question": "What time does the sun set on 3 June?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-36",
+      "place_id": "Q597",
+      "question": "How much will my flight from Manchester cost?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-37",
+      "place_id": "Q90",
+      "question": "Which vaccinations does my cat need to travel with me?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-38",
+      "place_id": "Q220",
+      "question": "Is there a vegan sushi class on Sunday afternoons?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-39",
+      "place_id": "Q727",
+      "question": "Can I claim my mobile phone on travel insurance?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-40",
+      "place_id": "Q1492",
+      "question": "What is the pound to euro exchange rate today?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-41",
+      "place_id": "Q101625",
+      "question": "Where can I go skiing on artificial snow indoors?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-42",
+      "place_id": "Q42462",
+      "question": "Where can I swim with dolphins?",
+      "right": []
+    },
+    {
+      "id": "SEARCH-43",
+      "place_id": "Q25444",
+      "question": "Is there an underground metro system map?",
+      "right": []
+    }
+  ]
+}
