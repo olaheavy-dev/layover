@@ -17,7 +17,7 @@ CHECKS += check-fastapi
 FAST_CHECKS += check-fast-fastapi
 FAST_TESTS += test-fast-fastapi
 
-.PHONY: install-fastapi check-fastapi check-fast-fastapi test-fast-fastapi lock dev test db-up migrate migration record-llm eval image up llm-report
+.PHONY: install-fastapi check-fastapi check-fast-fastapi test-fast-fastapi lock dev test db-up migrate migration record-llm eval guide-model image up llm-report
 
 install-fastapi: ## Install the backend's Python and dependencies (from backend/uv.lock)
 	uv --directory backend sync --locked $(EXTRAS)
@@ -55,6 +55,9 @@ db-up: ## Start the local PostgreSQL with pgvector (backend/compose/db/compose.y
 
 llm-report: ## Model spend from llm_call: make llm-report [days=7] [by=day,model] (by: day, model, prompt, feature)
 	$(BACKEND) python -m app.llm.core.report --days $(or $(days),7) --by $(or $(by),day$(comma)model)
+
+guide-model: ## Write the guide search model (checked by checksum) to backend/models/, for GUIDE_VECTORS=true outside the image
+	docker build --target guide-model --output type=local,dest=backend/models/bge-small-en-v1.5 backend
 
 image: ## Build the API image from backend/Dockerfile
 	docker compose build api

@@ -318,3 +318,34 @@ def test_the_guides_migration_keeps_what_is_there(database_url: str) -> None:
         command.upgrade(config, "heads")
         with psycopg.connect(url, autocommit=True) as connection:
             connection.execute("DELETE FROM source_cache WHERE source = 'old-guide'")
+
+
+def test_the_guide_vectors_migration_keeps_the_passages(database_url: str) -> None:
+    """Revision f1b8d4a6c2e9 over a stored passage, up and down: the passage stays, and has no
+    vector until one is made."""
+    config = db.alembic_config(database_url)
+    url = database_url.replace("postgresql+psycopg://", "postgresql://")
+    kept = "SELECT text FROM guide_passages WHERE place_id = 'Q1'"
+    command.downgrade(config, "e4a7c9d1b3f5")
+    try:
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute(
+                "INSERT INTO guides (place_id, title, revision, revised_on, fetched_at) "
+                "VALUES ('Q1', 'A', 1, '2026-12-01', now())"
+            )
+            connection.execute(
+                "INSERT INTO guide_passages (place_id, position, section, heading, text) "
+                "VALUES ('Q1', 0, 'Eat', 'Eat', 'Sardines.')"
+            )
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(
+                "SELECT text, embedding FROM guide_passages WHERE place_id = 'Q1'"
+            ).fetchone() == ("Sardines.", None)
+        command.downgrade(config, "e4a7c9d1b3f5")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(kept).fetchone() == ("Sardines.",)
+    finally:
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute("DELETE FROM guides WHERE place_id = 'Q1'")

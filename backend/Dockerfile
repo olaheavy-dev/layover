@@ -26,6 +26,17 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-editable --extra db --extra maf
 
+# The model that searches guides by meaning (app/guides/vectors.py, issue #437): bge-small-en-v1.5
+# (MIT), as the ONNX files fastembed 0.10.0 names for it, at one revision, each checked against its
+# checksum (https://docs.docker.com/reference/dockerfile/#add---checksum). The running app never
+# downloads it. `make guide-model` writes these files to backend/models/ for a source checkout.
+FROM scratch AS guide-model
+ADD --checksum=sha256:13582bcf2effc85b7bf3d3f5532e686bc1c9ce86bb009d10f0ec33cbe92299dd --chmod=444 https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/aa8f8b060edb00e03bfdd08813a2949946c8ba55/config.json /
+ADD --checksum=sha256:51f1bd0addd6e859e42c2c8021a5e5461385bb676a649f4b269aa445449f2431 --chmod=444 https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/aa8f8b060edb00e03bfdd08813a2949946c8ba55/model_optimized.onnx /
+ADD --checksum=sha256:5d5b662e421ea9fac075174bb0688ee0d9431699900b90662acd44b2a350503a --chmod=444 https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/aa8f8b060edb00e03bfdd08813a2949946c8ba55/special_tokens_map.json /
+ADD --checksum=sha256:d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66 --chmod=444 https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/aa8f8b060edb00e03bfdd08813a2949946c8ba55/tokenizer.json /
+ADD --checksum=sha256:0b29c7bfc889e53b36d9dd3e686dd4300f6525110eaa98c76a5dafceb2029f53 --chmod=444 https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/aa8f8b060edb00e03bfdd08813a2949946c8ba55/tokenizer_config.json /
+
 FROM python:3.14-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
@@ -37,6 +48,7 @@ COPY migrations /app/migrations
 # additional_contexts, or `docker build --build-context samples=../schemas/samples .`). Layover
 # addition to a template-owned file.
 COPY --from=samples . /app/schemas/samples
+COPY --from=guide-model / /app/models/bge-small-en-v1.5
 # UVICORN_* set uvicorn's options. On SIGTERM it stops accepting connections and gives requests
 # in flight this long to finish: keep it under the platform's grace period (30 s on Kubernetes)
 # and above LLM_TIMEOUT_SECONDS for answers worth finishing. FORWARDED_ALLOW_IPS: the proxies
@@ -45,6 +57,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     APP_ENV=production \
     SAMPLES_DIR=/app/schemas/samples \
+    GUIDE_MODEL_DIR=/app/models/bge-small-en-v1.5 \
     LOG_JSON=true \
     UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN=25 \
     FORWARDED_ALLOW_IPS=127.0.0.1
