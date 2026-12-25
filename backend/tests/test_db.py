@@ -279,3 +279,42 @@ async def test_a_runaway_query_is_cancelled_by_the_statement_timeout(database_ur
                 await connection.execute(text("SELECT pg_sleep(2)"))
     finally:
         await engine.dispose()
+
+
+def test_the_guides_migration_keeps_what_is_there(database_url: str) -> None:
+    """Revision e4a7c9d1b3f5 over a stored outside answer, up and down."""
+    config = db.alembic_config(database_url)
+    url = database_url.replace("postgresql+psycopg://", "postgresql://")
+    kept = "SELECT count(*) FROM source_cache WHERE source = 'old-guide'"
+    gone = (
+        "SELECT to_regclass('guides'), to_regclass('guide_passages'), to_regclass('guide_retries')"
+    )
+    command.downgrade(config, "c8f5d2e0a3b7")
+    try:
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute(
+                "INSERT INTO source_cache (source, key, payload, fetched_at) "
+                "VALUES ('old-guide', 'york', '{}', '2026-12-01T00:00:00Z')"
+            )
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(kept).fetchone() == (1,)
+            connection.execute(
+                "INSERT INTO guides (place_id, title, revision, revised_on, fetched_at) "
+                "VALUES ('Q1', 'A', 1, '2026-12-01', now())"
+            )
+            connection.execute(
+                "INSERT INTO guide_passages (place_id, position, section, heading, text) "
+                "VALUES ('Q1', 0, 'Eat', 'Eat', 'Sardines.')"
+            )
+            assert connection.execute(
+                "SELECT search @@ to_tsquery('english', 'sardine') FROM guide_passages"
+            ).fetchone() == (True,)
+        command.downgrade(config, "c8f5d2e0a3b7")
+        with psycopg.connect(url, autocommit=True) as connection:
+            assert connection.execute(kept).fetchone() == (1,)
+            assert connection.execute(gone).fetchone() == (None, None, None)
+    finally:
+        command.upgrade(config, "heads")
+        with psycopg.connect(url, autocommit=True) as connection:
+            connection.execute("DELETE FROM source_cache WHERE source = 'old-guide'")
