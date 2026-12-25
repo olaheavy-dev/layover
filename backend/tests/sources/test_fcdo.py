@@ -228,6 +228,15 @@ def test_a_heading_straight_after_a_heading_keeps_both() -> None:
     assert (first.heading, first.text) == ("Areas", "The border\n\nText.")
 
 
+def test_a_heading_with_nothing_after_it_is_kept() -> None:
+    """No part ended this way on 25 Dec 2026; a heading is text all the same."""
+    page = page_with("<h2 id='a'>Areas</h2><p>Text.</p><h2 id='b'>More information</h2>")
+
+    first = next(b for b in page.blocks if b.section == "warnings")
+
+    assert (first.heading, first.text) == ("Areas", "Text.\n\nMore information")
+
+
 def page_with(warnings: str) -> fcdo.Page:
     payload = recorded("portugal")
     parts = [{**p} for p in payload["details"]["parts"]]

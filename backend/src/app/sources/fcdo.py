@@ -168,6 +168,9 @@ class _Reader(HTMLParser):
         self.feed(body)
         self.close()
         self._flush()
+        last = self.cuts[-1]
+        if last.heading is not None and not last.paragraphs:  # a heading the part ends on
+            self.cuts[-2].paragraphs.append((False, last.heading))
         return [cut for cut in self.cuts if cut.paragraphs]
 
 
