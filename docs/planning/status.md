@@ -28,7 +28,8 @@ The Claude GitHub App is installed on this repository, as on FastPilot and Vesta
 
 ## Open pull requests
 
-- None of our own besides the one that carries this file. The dependency updates merged on 24 Dec 2026: #457 (the app host's `tsx` and `@types/node`), #458 (the action pins) and #476 (the backend's, in place of Dependabot's #459, #460 and #461).
+- None of our own besides the one that carries this file. The dependency updates merged on 24 Dec 2026: #457 (the app host's `tsx` and `@types/node`), #458 (the action pins) and #476 (the backend's, in place of Dependabot's #459, #460 and #461). #477 (`langsmith`, `boto3`, `import-linter` and `ruff`) merged on 25 Dec 2026.
+- **Codex reached its usage limit on 25 Dec 2026.** Code waits until it can review again; the owner agreed an exception for #477 and #484 only (register).
 - **#123** (Dependabot, the website's npm-major group, 7 updates): major bumps; `make check` fails on `pnpm peers check` until other packages support the new versions (#71). The owner keeps this group open as the tracker (#71, 23 Nov 2026).
 
 ## Build step 3 (started 22 Dec 2026)
@@ -176,7 +177,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start of the next session:**
 1. **Build wave 2** (#435 and #436 together, then #437, then #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-2. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474, #478, #482, #483 and #485. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+2. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474, #478, #482, #483, #485 and #486. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 
