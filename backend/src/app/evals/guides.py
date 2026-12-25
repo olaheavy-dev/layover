@@ -16,6 +16,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.evals.cases import REPO_ROOT
+from app.guides.split import split
 from app.guides.store import ensure_guide
 from app.tools.place_match import about_place, places
 
@@ -32,6 +33,17 @@ def _porto_answer(qid: str, wikitext: Path) -> dict[str, object]:
     }
     page = {"title": "Porto", "pageprops": {"wikibase_item": qid}, "revisions": [revision]}
     return {"query": {"pages": [page]}}
+
+
+def stored_texts() -> frozenset[str]:
+    """Every passage of the two guides as the app stores it, for a check to compare a quote
+    with."""
+    lisbon = json.loads(_RECORDED.read_bytes())["response"]["query"]["pages"][0]
+    wikitexts = [
+        lisbon["revisions"][0]["slots"]["main"]["content"],
+        _PLANTED.read_text(encoding="utf-8"),
+    ]
+    return frozenset(text for wikitext in wikitexts for _, _, text in split(wikitext))
 
 
 async def seed_guides(sessions: async_sessionmaker[AsyncSession]) -> None:

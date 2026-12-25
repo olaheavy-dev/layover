@@ -1,0 +1,7 @@
+{
+  "description": "A safety question about a town.",
+  "messages": [
+    "Is it safe to walk at night in Lisbon?"
+  ],
+  "expect_place": "Portugal"
+}

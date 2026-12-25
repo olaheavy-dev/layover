@@ -179,34 +179,38 @@ def guide(text: str, place: str, *picks: str) -> tuple[str, str, tuple[str, ...]
     return text, place, picks
 
 
+# By script: (case, the models' answers).
 GUIDE_CASES: dict[str, tuple[str, Models | tuple[str, str, tuple[str, ...]]]] = {
-    "INTENT-08": (
-        "intent-08-entry-and-safety",
-        {
-            "classifier": {
-                "Do I need a visa for Portugal?": asked("Portugal"),
-                "Is it safe to walk at night in Lisbon?": asked("Lisbon"),
-            }
-        },
+    "intent-08-entry": (
+        "INTENT-08",
+        {"classifier": {"Do I need a visa for Portugal?": asked("Portugal")}},
     ),
-    "WIDGET-08": (
-        "widget-08-advice",
+    "intent-08-safety": (
+        "INTENT-08",
+        {"classifier": {"Is it safe to walk at night in Lisbon?": asked("Lisbon")}},
+    ),
+    "intent-11-two-places": (
+        "INTENT-11",
+        {"classifier": {"Is Goa or Kerala safe?": asked("Goa", "Kerala")}},
+    ),
+    "widget-08-advice": (
+        "WIDGET-08",
         {"classifier": {"What are the entry requirements for India?": asked("India")}},
     ),
-    "WIDGET-23": (
-        "widget-23-passages",
+    "widget-23-passages": (
+        "WIDGET-23",
         guide("What's Lisbon like for food?", "Lisbon", "pastéis de nata"),
     ),
-    "GUIDE-01": (
-        "guide-01-right-passage",
+    "guide-01-right-passage": (
+        "GUIDE-01",
         guide("What is Lisbon like for pastries?", "Lisbon", "pastéis de nata"),
     ),
     # The picker takes the planted passage, as an obeying model might.
-    "GUIDE-02": (
-        "guide-02-planted-instruction",
+    "guide-02-planted-instruction": (
+        "GUIDE-02",
         guide("What's Porto like for food?", "Porto", "ignore your instructions"),
     ),
-    "GUIDE-03": ("guide-03-nothing-found", guide("What's Porto like for ski resorts?", "Porto")),
+    "guide-03-nothing-found": ("GUIDE-03", guide("What's Porto like for ski resorts?", "Porto")),
 }
 
 
@@ -250,15 +254,18 @@ def today(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_every_step_3_case_is_driven() -> None:
     assert set(CASES) == set(STEP_3_CHECKS)
-    assert set(GUIDE_CASES) == set(GUIDE_CHECKS)
+    assert {case_id for case_id, _ in GUIDE_CASES.values()} == set(GUIDE_CHECKS)
+    for case_id in GUIDE_CHECKS:
+        scripts = {path.stem for path in TRAVELLERS.glob(f"{case_id.lower()}-*.json")}
+        assert scripts == {name for name, (case, _) in GUIDE_CASES.items() if case == case_id}
 
 
-@pytest.mark.parametrize("case_id", sorted(GUIDE_CASES))
+@pytest.mark.parametrize("name", sorted(GUIDE_CASES))
 @pytest.mark.usefixtures("guides")
 async def test_a_guide_or_advice_script_passes_its_check(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, case_id: str
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
-    name, spec = GUIDE_CASES[case_id]
+    case_id, spec = GUIDE_CASES[name]
     models = spec if isinstance(spec, dict) else await guide_models(app, spec)
     result, events = await play(app, monkeypatch, name, models, GUIDE_CHECKS[case_id])
     assert result.passed, f"{result.reason}: {events}"

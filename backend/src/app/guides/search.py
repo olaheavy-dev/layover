@@ -8,7 +8,7 @@ only: it is never logged or sent anywhere.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -25,7 +25,7 @@ from app.contract.common import SourceLabel
 from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets.passages import Passage, Passages
 from app.guides.models import EMBEDDING, Guide, GuidePassageRow
-from app.guides.store import DATABASE_ERRORS, ensure_guide
+from app.guides.store import DATABASE_ERRORS, FETCH_LIMIT_S, ensure_guide
 from app.guides.vectors import GuideVectors, join_ranks
 from app.sources.errors import SourceFailed
 from app.sources.place_intro import LICENCE, SAFE
@@ -257,6 +257,8 @@ async def search_guides(
     sessions: async_sessionmaker[AsyncSession],
     vectors: GuideVectors | None = None,
     sections: Sequence[str] = (),
+    keep: Callable[[GuidePassage], bool] = lambda passage: True,
+    fetch_limit_s: float = FETCH_LIMIT_S,
 ) -> Passages:
     """The card that quotes the place's guide for a question: filled, empty when nothing is found,
     Not known when the place has no guide, or Unavailable.
@@ -266,21 +268,26 @@ async def search_guides(
     `SECTION_LIMIT` more passages follow them, from the start of the guide's sections of those
     names.
 
+    A passage `keep` refuses is left out.
+
     A passage whose own words say "safe" (or one of the words like it) is not quoted: Layover
     never says that of a place. Its heading may (owner, 25 Dec 2026)."""
     started = datetime.now(UTC)
     unavailable = SourceLabel(status="unavailable", source=WIKIVOYAGE)
     try:
-        if not await ensure_guide(place, client=client, sessions=sessions):
+        if not await ensure_guide(
+            place, client=client, sessions=sessions, fetch_limit_s=fetch_limit_s
+        ):
             return _card(place, "not_known", unavailable)
-        quoted = await _search(place, question, limit, sessions=sessions, vectors=vectors)
+        found_by_search = await _search(place, question, limit, sessions=sessions, vectors=vectors)
+        quoted = [p for p in found_by_search if keep(p)]
         if sections:
-            found = {p.id for p in quoted}
+            found = {p.id for p in found_by_search}
             # Enough rows that SECTION_LIMIT of them are new.
             more = await section_passages(
                 place.id, sections, len(found) + SECTION_LIMIT, sessions=sessions, quotable=True
             )
-            quoted += [p for p in more if p.id not in found][:SECTION_LIMIT]
+            quoted += [p for p in more if p.id not in found and keep(p)][:SECTION_LIMIT]
         async with sessions() as session:
             guide = await session.get_one(Guide, place.id)
     except SourceFailed:

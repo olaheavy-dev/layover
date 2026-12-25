@@ -38,7 +38,7 @@ from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
-from app.agents.guides import quoted
+from app.agents.guides import Quoted, quoted
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
@@ -84,7 +84,6 @@ from app.chat.offer import month_text
 from app.contract.facts import FactKind
 from app.contract.intent import Intent
 from app.contract.place import TripPlace
-from app.contract.widgets.passages import Passages
 from app.contract.widgets.web_results import WebResults
 from app.facts.asking import PlaceBinding, bind_place
 from app.llm.core.errors import SchemaMismatch
@@ -198,11 +197,15 @@ class _Run:
         self.facts.missing.clear()
         self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
         self.facts.month_passed = False
-        self.facts.guides, self.facts.guide_asked = None, False
+        previous = self.facts.place
         ask = PlaceAsk(name=name, country=country)
         if ask not in self.asks:
             self.asks.append(ask)
         target = asked_place([ask], self.turn.places, advice=asks_advice(self.turn.text))
+        # The guide searched for this place still answers; another place's does not.
+        same = isinstance(target, TripPlace) and previous is not None and previous.id == target.id
+        if not same:
+            self.facts.guides, self.facts.guide_asked = None, False
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
             return PlaceChosen(status="unclear", name=None, country=None)
@@ -267,15 +270,15 @@ def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChos
     async def ask_about(place: str, country: str | None) -> PlaceChosen:
         """Choose the place a question is about: the place as the traveller wrote it (when they
         name none, as the lines above their message give it), and its country only when they, a
-        recent turn or those lines say it. Call it before `place_fact`; for an entry or safety
-        question call it once for each place, and call nothing else."""
+        recent turn or those lines say it. Call it before `place_fact` or `search_guides`; for an
+        entry or safety question call it once for each place, and call nothing else."""
         await run.route("research")
         return run.choose(place, country)
 
     return ask_about
 
 
-def _facts_reply(run: _Run, answer: BaselineAnswer, guide: Passages | None) -> Reply:
+def _facts_reply(run: _Run, answer: BaselineAnswer, guide: Quoted | None) -> Reply:
     """The research agent's replies, from the same tested code."""
     if run.unclear is not None:
         return run.unclear if run.unclear.text else replace(run.unclear, text=NO_SUCH_PLACE_TEXT)
@@ -285,7 +288,7 @@ def _facts_reply(run: _Run, answer: BaselineAnswer, guide: Passages | None) -> R
     said = ResearchReply(show=answer.show, about=answer.about or "facts")
     reply = compose(said, run.facts, place, guide)
     asked: list[tuple[Looked, bool]] = list(run.facts.asked)
-    noted = None if guide is None else guide_looked_up(guide)
+    noted = None if guide is None else guide_looked_up(guide.card)
     if noted is not None:
         asked.append(("guide", noted))
     return replace(reply, checked=checked_lines(asked, place))
@@ -388,7 +391,7 @@ class Baseline:
         yield GraphEvent("finished", route)
         yield GraphEvent("output", route, reply)
 
-    async def _guide(self, run: _Run, answer: BaselineAnswer) -> Passages | None:
+    async def _guide(self, run: _Run, answer: BaselineAnswer) -> Quoted | None:
         """The guide card for a `facts` reply, with the passages the picker chose."""
         place, card = run.facts.place, run.facts.guides
         if answer.outcome != "facts" or run.unclear is not None or place is None or card is None:
@@ -436,7 +439,7 @@ class Baseline:
         return value
 
     @staticmethod
-    def _reply(run: _Run, answer: BaselineAnswer, guide: Passages | None = None) -> Reply:
+    def _reply(run: _Run, answer: BaselineAnswer, guide: Quoted | None = None) -> Reply:
         outcome = answer.outcome
         refused = run.not_searchable
         if refused is not None and run.web is None and outcome in ("web_search", "clarify"):

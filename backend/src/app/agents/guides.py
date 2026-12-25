@@ -14,6 +14,7 @@ The wording is listed in the PR for the owner's copy review.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 import structlog
 from pydantic import BaseModel, ConfigDict
@@ -21,8 +22,7 @@ from pydantic import BaseModel, ConfigDict
 from app.agents.models import ANONYMOUS, AgentModels
 from app.contract.place import TripPlace
 from app.contract.widgets.passages import Passages
-from app.guides.search import unavailable_card
-from app.llm.core.errors import SchemaMismatch
+from app.llm.core.errors import ProviderError, SchemaMismatch
 from app.llm.maf.prompts import load_prompt
 
 log = structlog.get_logger()
@@ -34,7 +34,10 @@ GUIDE_TEXT = "Here is what Wikivoyage's travel guide to {name} says, quoted word
 GUIDE_EMPTY_TEXT = (
     "Layover found nothing about that in Wikivoyage's travel guide to {name}, so it quotes nothing."
 )
-GUIDE_UNREAD_TEXT = "Layover couldn't get Wikivoyage's travel guide to {name} just now."
+GUIDE_UNREAD_TEXT = "Layover couldn't read Wikivoyage's travel guide to {name} just now."
+GUIDE_UNPICKED_TEXT = (
+    "Layover couldn't choose a passage from Wikivoyage's travel guide to {name} just now."
+)
 NO_GUIDE_WHAT = "travel guide"  # "Layover has no travel guide for {name}."
 
 
@@ -68,19 +71,28 @@ def chosen(card: Passages, ids: list[str]) -> Passages:
     return card.model_copy(update={"state": "filled" if kept else "empty", "passages": kept})
 
 
-async def quoted(
-    question: str, place: TripPlace, card: Passages, *, models: AgentModels
-) -> Passages:
+@dataclass(frozen=True)
+class Quoted:
+    """The guide card for a reply. `chose` is False when the guide was read and the picker gave no
+    usable answer."""
+
+    card: Passages
+    chose: bool = True
+
+
+async def quoted(question: str, place: TripPlace, card: Passages, *, models: AgentModels) -> Quoted:
     """`card` with only the passages that answer the question. A card with no passage (nothing
     found, no guide, or unavailable) needs no model.
 
-    An answer that is not a list of IDs gives the card's Unavailable state, never a failed reply:
-    a passage must not be able to break the answer it is read for."""
+    A provider's error, or an answer that is not a list of IDs, quotes nothing and never fails the
+    reply: the facts already found still answer, and a passage must not be able to break the
+    answer it is read for. A budget stop is not caught: it ends the run as anywhere else."""
     if card.state != "filled":
-        return card
+        return Quoted(card)
     gateway = await models.gateway("research")
     prompt = load_prompt("guide")
     agent = gateway.agent(instructions=prompt.text, name="guide")
+    answer: object = None
     try:
         with gateway.call_options(ANONYMOUS, FEATURE, prompt):
             response = await agent.run(
@@ -88,22 +100,26 @@ async def quoted(
             )
         answer = response.value
     except SchemaMismatch:
-        answer = None
+        pass
+    except ProviderError as error:
+        log.warning("guide_picker_failed", kind=error.kind.value)
     if not isinstance(answer, Picked):
         log.warning("guide_not_picked")
-        return unavailable_card(place)
-    return chosen(card, answer.ids)
+        return Quoted(chosen(card, []), chose=False)
+    return Quoted(chosen(card, answer.ids))
 
 
-def guide_sentence(card: Passages) -> str:
+def guide_sentence(guide: Quoted) -> str:
     """Layover's words above the guide card; "" for no guide, which is said as other facts with no
     source are."""
-    match card.state:
+    if not guide.chose:
+        return GUIDE_UNPICKED_TEXT.format(name=guide.card.place)
+    match guide.card.state:
         case "filled":
-            return GUIDE_TEXT.format(name=card.place)
+            return GUIDE_TEXT.format(name=guide.card.place)
         case "empty":
-            return GUIDE_EMPTY_TEXT.format(name=card.place)
+            return GUIDE_EMPTY_TEXT.format(name=guide.card.place)
         case "error":
-            return GUIDE_UNREAD_TEXT.format(name=card.place)
+            return GUIDE_UNREAD_TEXT.format(name=guide.card.place)
         case _:
             return ""

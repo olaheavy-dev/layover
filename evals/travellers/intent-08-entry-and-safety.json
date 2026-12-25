@@ -1,8 +1,0 @@
-{
-  "description": "An entry question about a country and a safety question about a town in it.",
-  "messages": [
-    "Do I need a visa for Portugal?",
-    "Is it safe to walk at night in Lisbon?"
-  ],
-  "expect_place": "Portugal"
-}

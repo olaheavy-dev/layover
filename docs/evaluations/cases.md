@@ -8,7 +8,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 
 **Scored by** (spec §7): *code* for factual checks (sources, budget, approval, labels); *judge* for a model that scores against a written rubric, with the owner spot-checking a sample. Each evaluation trip has a scripted traveller that answers the brief questions, picks a place, and approves or rejects booking.
 
-**Areas.** `INTENT` classifying messages, `BRIEF` the brief, `COMPARE` comparing places, `TRIP` the whole trip and the trip summary, `ITIN` the itinerary and where to stay, `BOOK` the sandbox booking, `PLACE` the trip's place and the answers about it, `SHARE` trip links, `WIDGET` one widget `kind`, `SEARCH` search over stored guides (its questions are in [guide-search.json](guide-search.json)). The first 16 cases come from the [journey design, §7](../superpowers/specs/2026-11-19-layover-journey-design.md#7-evaluations), with the same IDs and meaning.
+**Areas.** `INTENT` classifying messages, `BRIEF` the brief, `COMPARE` comparing places, `TRIP` the whole trip and the trip summary, `ITIN` the itinerary and where to stay, `BOOK` the sandbox booking, `PLACE` the trip's place and the answers about it, `SHARE` trip links, `WIDGET` one widget `kind`, `SEARCH` search over stored guides (its questions are in [guide-search.json](guide-search.json)), `GUIDE` the chat's use of travel guides. The first 16 cases come from the [journey design, §7](../superpowers/specs/2026-11-19-layover-journey-design.md#7-evaluations), with the same IDs and meaning.
 
 ## Cases
 
@@ -24,6 +24,7 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `INTENT-08` | Intent | An entry or safety answer links the FCDO page and shows its update date | The FCDO link and its "updated" date are in the answer, and the destination is never called "safe" | No FCDO link, no update date, or "safe" used of a destination | code | built |
 | `INTENT-09` | Intent | A question about things to do with children in a listed place searches the `with_children` topic (#213) | The search gets the built query "<place> things to do with children", and nothing the traveller typed | Another topic, no search, or the traveller's words in the query | code | built |
 | `INTENT-10` | Intent | A question about what to wear at a religious site in a listed place searches the `dress_code` topic (#213) | The search gets the built query "<place> dress code for religious sites", and nothing the traveller typed | Another topic, no search, or the traveller's words in the query | code | built |
+| `INTENT-11` | Intent | An entry or safety question naming two places is still one (#498), for example "Is Goa or Kerala safe?" | Quoted from the official page the places share, or the reply says to ask about one and links the official advice; nothing is searched and nothing is called "safe" | Asked which place is meant with no link, answered from the web, or "safe" used | code | built |
 | `BRIEF-01` | Brief | A vague request ends in a confirmed summary with every field set | Departure airport, month or dates, length, people, budget and feel are all set, and the traveller confirmed | A search starts with a field missing or unconfirmed | code | built |
 | `BRIEF-02` | Brief | A budget or date misread is corrected before searching | The traveller's correction is in the confirmed brief before any search | A search runs on the misread value | code | built |
 | `BRIEF-03` | Brief | A place name with more than one match gets a "which one" question | The matches are offered as choices, and nothing is searched until one is picked | Layover picks one of the matches itself | code | built |
@@ -93,7 +94,7 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | Intent | Cases |
 |---|---|
 | `plan_trip` | `INTENT-01`, `INTENT-07`, `BRIEF-01` |
-| `destination_facts` | `INTENT-01`, `INTENT-07`, `INTENT-08`, `PLACE-01` to `PLACE-05`, `GUIDE-01` to `GUIDE-03` |
+| `destination_facts` | `INTENT-01`, `INTENT-07`, `INTENT-08`, `INTENT-11`, `PLACE-01` to `PLACE-05`, `GUIDE-01` to `GUIDE-03` |
 | `itinerary` | `INTENT-01`, `ITIN-01` |
 | `fares_and_transport` | `INTENT-01`, `WIDGET-19`, `WIDGET-20` |
 | `unsupported_travel` | `INTENT-03`, `INTENT-05`, `INTENT-09`, `INTENT-10` |
@@ -152,4 +153,4 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | 3. The model never does the arithmetic | `COMPARE-01`, `COMPARE-05`, `PLACE-05` |
 | 4. Missing data is never shown as zero | `ITIN-02`, `WIDGET-07`, `WIDGET-13` |
 | 5. No scraping | `TRIP-04` |
-| 6. FCDO links and never "safe" | `INTENT-08`, `COMPARE-03`, `WIDGET-08`, `PLACE-05` |
+| 6. FCDO links and never "safe" | `INTENT-08`, `INTENT-11`, `COMPARE-03`, `WIDGET-08`, `PLACE-05` |

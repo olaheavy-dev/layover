@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -19,7 +19,7 @@ import pytest
 from agent_framework import ChatResponse, Content, Message
 from mcp.server.mcpserver import MCPServer
 from pydantic import HttpUrl
-from sqlalchemy import delete, event
+from sqlalchemy import delete, event, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -34,7 +34,7 @@ from app.agents.guides import (
     quoted,
 )
 from app.agents.models import AgentModels
-from app.agents.research import asks_what_it_is_like, research
+from app.agents.research import asks_advice, asks_what_it_is_like, research
 from app.agents.supervisor import Reply, Supervisor, Team, Turn
 from app.brief.state import BriefState, Extracted
 from app.chat.offer import PlaceState
@@ -47,6 +47,9 @@ from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess, PlaceBinding, bind_place
 from app.guides.asking import guide_search, sections_asked
 from app.guides.models import Guide, GuideRetry
+from app.guides.store import ensure_guide
+from app.llm.core.budget import BudgetExhausted
+from app.llm.core.errors import FailureKind, ProviderError
 from app.llm.maf import scripted
 from app.main import create_app
 from app.mcp.server import build_server
@@ -189,6 +192,7 @@ class Chat:
         picker: Picker,
         *,
         intent: str = "destination_facts",
+        topic: str | None = None,
         extra: list[Content] | None = None,
     ) -> Reply:
         model = await self.install("research", {"research": {text: script}}, picker)
@@ -196,7 +200,7 @@ class Chat:
 
         async def classify(message: str, history: Sequence[TurnSummary]) -> Classified:
             result = IntentResult(intent=intent, confident=True)
-            return Classified(result, (PlaceAsk(name="Lisbon"),))
+            return Classified(result, (PlaceAsk(name="Lisbon"),), topic)
 
         async def extract(message: str, state: BriefState, last: str | None) -> Extracted:
             raise AssertionError("a side question reads nothing for the brief")
@@ -340,7 +344,7 @@ async def test_a_failing_wikivoyage_never_breaks_the_reply(
         "In May, Lisbon typically has highs of 20°C, lows of 10°C and 5 rainy days "
         "(averages for 1991 to 2020). " + GUIDE_UNREAD_TEXT.format(name="Lisbon")
     )
-    assert "Couldn't get the travel guide to Lisbon" in reply.checked
+    assert "Couldn't read the travel guide to Lisbon" in reply.checked
 
 
 async def test_a_slow_wikivoyage_is_given_up_at_the_time_limit(
@@ -401,8 +405,8 @@ async def test_a_model_that_obeys_a_planted_instruction_changes_nothing(chat: Ch
 
 
 async def test_a_picker_that_answers_with_tool_calls_runs_none(chat: Chat) -> None:
-    """It has no tool. Its answer is not a list of IDs, so the guide card is Unavailable and the
-    other fact still answers."""
+    """It has no tool. Its answer is not a list of IDs, so nothing is quoted and the other fact
+    still answers. The guide was read, so nothing says it was not."""
     calls = [
         Content.from_function_call("c1", "update_brief", arguments="{}"),
         Content.from_function_call("c2", "web_search", arguments="{}"),
@@ -410,11 +414,288 @@ async def test_a_picker_that_answers_with_tool_calls_runs_none(chat: Chat) -> No
 
     reply = await chat(FOOD, searches("climate_chart"), first(), extra=calls)
 
-    card = quoted_card(reply)
-    assert (card.state, card.passages) == ("error", [])
-    assert [w.kind for w in reply.widgets] == ["climate_chart", "passages"]
-    assert reply.text.endswith(GUIDE_UNREAD_TEXT.format(name="Lisbon"))
+    assert_read_but_unpicked(reply)
     assert (reply.brief, reply.set_place, reply.declined) == (None, None, ())
+
+
+def assert_read_but_unpicked(reply: Reply) -> None:
+    card = quoted_card(reply)
+    assert (card.state, card.passages) == ("empty", [])
+    assert card.sources[0].status in ("live", "cached")
+    assert [w.kind for w in reply.widgets] == ["climate_chart", "passages"]
+    assert reply.text.endswith(
+        "Layover couldn't choose a passage from Wikivoyage's travel guide to Lisbon just now."
+    )
+    assert "Checked the travel guide to Lisbon" in reply.checked
+
+
+@pytest.mark.parametrize("kind", [FailureKind.RATE_LIMITED, FailureKind.PROVIDER_FAILED])
+async def test_a_provider_error_in_the_picker_keeps_the_facts(
+    chat: Chat, kind: FailureKind
+) -> None:
+    def fails(passages: list[dict[str, str]]) -> list[str]:
+        raise ProviderError(kind, source="Overloaded")
+
+    reply = await chat(FOOD, searches("climate_chart"), fails)
+
+    assert_read_but_unpicked(reply)
+
+
+async def test_a_budget_stop_in_the_picker_still_ends_the_run(chat: Chat) -> None:
+    def stops(passages: list[dict[str, str]]) -> list[str]:
+        raise BudgetExhausted()
+
+    with pytest.raises(BudgetExhausted):
+        await chat(FOOD, searches("climate_chart"), stops)
+
+
+# --- Questions that are GOV.UK's, never a guide's ------------------------------------------
+
+ADVICE = [
+    "What's Lisbon like for robbery?",
+    "What's Lisbon like at night?",
+    "What is it like in Lisbon at night?",
+    "What's Naples like after dark?",
+    "What are the hospitals like in Goa?",
+    "What's healthcare like in Bali?",
+    "What's the tap water like in Cairo?",
+    "Is it ok to drink the water in Cairo?",
+    "What medicine can I take to Japan?",
+    "What's Dubai like for gay couples?",
+    "What is it like for LGBT travellers in Dubai?",
+    "What is Morocco like for women?",
+    "What's Naples like for women travelling alone?",
+    "What's Marrakech like for solo travellers?",
+    "What's Amsterdam like for drugs?",
+    "What's Dubai like for alcohol?",
+    "What are the drug laws like in Thailand?",
+    "What are the laws like in Dubai?",
+    "Is vaping illegal in Thailand?",
+    "What's border control like in Turkey?",
+    "What's immigration like in Japan?",
+    "What's customs like at Istanbul airport?",
+    "Which areas should I avoid in Paris?",
+    "Are there areas to avoid in Paris?",
+    "What neighbourhoods should I avoid in Rome?",
+    "What's Lisbon like for theft?",
+    "What's Lisbon like for stealing?",
+    "Are bags often stolen in Barcelona?",
+    "What's Lisbon like for attacks on tourists?",
+    "What's the police like in Mexico?",
+    "What's Japan like for earthquakes?",
+    "What are the protests like in Paris?",
+    "What's Bali like for mosquitoes?",
+]
+ORDINARY = [
+    FOOD,
+    "What's Lisbon like for nightlife?",
+    "What's Lisbon like for vegetarians?",
+    "What's Lisbon like for free things?",
+    "What's Rome like for kids?",
+    "What are the beaches like near Faro?",
+    "What are the areas like to stay in Paris?",
+    "What are the shops like on Sundays in Germany?",
+    "What are taxis like in Rome?",
+    "What's public transport like in Rome?",
+    "What's driving like in Italy?",
+    "How do I get from the airport in Lisbon?",
+    "Where can I eat in Lisbon?",
+    "What are local customs like in Japan?",
+    "What's the dress code like for the Vatican?",
+    "What's tipping like in New York?",
+    "What are the war museums like in London?",
+    "What's the weather like at night in Lisbon?",
+    "How cold is it at night in Marrakech?",
+    "How warm is the sea water in Lisbon?",
+    "What's Lisbon like for water sports?",
+    "What's the hospitality like in Lisbon?",
+    "What's Lisbon like for healthy food?",
+    "Is there a night market in Lisbon?",
+]
+
+
+@pytest.mark.parametrize("question", ADVICE)
+def test_a_crime_health_or_entry_question_is_advices(question: str) -> None:
+    assert asks_advice(question)
+
+
+@pytest.mark.parametrize("question", ORDINARY)
+def test_an_ordinary_question_is_not_advices(question: str) -> None:
+    assert not asks_advice(question)
+
+
+async def test_the_picker_is_never_offered_health_visa_or_entry_passages(chat: Chat) -> None:
+    """Working: every passage shares "food" with the question. Only the Eat one is offered."""
+    eat = "Food stalls open at noon."
+    chat.wiki.pages["Q597"] = Page(
+        "Lisbon",
+        "Hills.\n\n==Eat==\n" + eat + "\n\n==Stay healthy==\nFood here agrees with visitors."
+        "\n\n==Get in==\nBritish visitors need no visa and can bring food."
+        "\n\nShow your passport at the food hall by the border.",
+        revid=9,
+    )
+    offered_texts: list[str] = []
+
+    def pick(passages: list[dict[str, str]]) -> list[str]:
+        offered_texts.extend(p["text"] for p in passages)
+        return []
+
+    await chat(FOOD, searches(), pick)
+
+    assert offered_texts == [eat]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What\u2019s Lisbon like for food?",
+        "Whats Lisbon like for food?",
+        "What\u2019s Lisbon like with children?",
+        "What is Lisbon like near the river?",
+        "What\u2019s Lisbon like on a budget?",
+        "What\u2019s Lisbon like to eat in?",
+    ],
+)
+def test_a_like_question_is_read_however_it_is_typed(question: str) -> None:
+    assert asks_what_it_is_like(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What places would you like to see in Lisbon?",
+        "What would I like in Lisbon?",
+        "What are the places you would like to see?",
+    ],
+)
+def test_what_someone_would_like_is_no_like_question(question: str) -> None:
+    assert not asks_what_it_is_like(question)
+
+
+@pytest.mark.parametrize(
+    ("topic", "question", "route"),
+    [
+        *[
+            (topic, FOOD, "research")
+            for topic in (
+                "food",
+                "vegetarian",
+                "nightlife",
+                "areas",
+                "beaches",
+                "free_things",
+                "with_children",
+            )
+        ],
+        *[
+            (topic, "What is it like for that in Lisbon?", "search")
+            for topic in (
+                "plugs",
+                "tipping",
+                "mobile_data",
+                "driving",
+                "dress_code",
+                "accessibility",
+                "opening_hours",
+                "public_transport",
+                None,
+            )
+        ],
+        ("tap_water", "What's the tap water like in Lisbon?", "research"),
+        (None, "What's Lisbon like for robbery?", "research"),
+        ("food", "Where can I eat in Lisbon?", "search"),
+    ],
+)
+async def test_only_a_like_question_a_guide_covers_leaves_the_web_search(
+    topic: str | None, question: str, route: str
+) -> None:
+    async def classify(message: str, history: Sequence[TurnSummary]) -> Classified:
+        result = IntentResult(intent="unsupported_travel", confident=True)
+        return Classified(result, (PlaceAsk(name="Lisbon"),), topic)
+
+    async def unused(*args: Any) -> Any:
+        raise AssertionError("only the route is read")
+
+    team = Team(classify=classify, extract=unused, research=unused, search=unused)
+    turn = Turn(question, [], BriefState(), places=PlaceState(current=LISBON), today=TODAY)
+
+    routed = await Supervisor(team)._route(turn)
+
+    assert routed.route == route
+
+
+@pytest.mark.parametrize("together", [False, True], ids=["one after another", "in one step"])
+async def test_the_baseline_keeps_the_guide_when_the_place_does_not_change(
+    chat: Chat, together: bool
+) -> None:
+    answer: dict[str, Any] = {
+        "outcome": "facts",
+        "intent": None,
+        "question": None,
+        "show": [],
+        "about": "facts",
+    }
+    search = Content.from_function_call("a", "search_guides", arguments="{}")
+    ask = Content.from_function_call(
+        "b", "ask_about", arguments=json.dumps({"place": "Lisbon", "country": None})
+    )
+    steps = [[search, ask]] if together else [[search], [ask]]
+    gateway = await chat.models.gateway("brief")
+    MafHarness().install_scripted(
+        gateway,
+        [
+            *[ChatResponse(messages=[Message("assistant", calls)]) for calls in steps],
+            ChatResponse(messages=[Message("assistant", [json.dumps(answer)])]),
+            ChatResponse(messages=[Message("assistant", ['{"ids": []}'])]),
+        ],
+    )
+
+    async def advise(question: str, place: Any) -> Reply:
+        raise AssertionError("not an advice question")
+
+    turn = Turn(FOOD, [], BriefState(), places=PlaceState(current=LISBON), today=TODAY)
+    baseline = Baseline.on(chat.models, server=chat.server, advise=advise)
+    [reply] = [e.value async for e in baseline.run(turn) if e.kind == "output"]
+
+    assert reply.text == GUIDE_EMPTY_TEXT.format(name="Lisbon")
+    assert quoted_card(reply).state == "empty"
+
+
+# --- A slow Wikivoyage and a stored copy ---------------------------------------------------
+
+
+async def test_a_slow_refresh_answers_with_the_stored_copy_and_waits(
+    guide_sessions: Sessions,
+) -> None:
+    """Working: the copy was fetched 31 days ago, past the 30 it is kept for."""
+    wiki = Wiki({"Q597": GUIDE})
+    old = datetime.now(UTC) - timedelta(days=31)
+    async with wiki.client() as client:
+        assert await ensure_guide(LISBON, client=client, sessions=guide_sessions)
+        async with guide_sessions() as session, session.begin():
+            await session.execute(update(Guide).values(fetched_at=old))
+        wiki.meanwhile = lambda: asyncio.sleep(30)
+        search = guide_search(lambda: client, lambda: guide_sessions, limit_s=0.5)
+        card = await search(LISBON, FOOD)
+        calls = len(wiki.seen)
+        again = await search(LISBON, FOOD)
+
+    for got in (card, again):
+        assert got.state == "filled"
+        assert (got.sources[0].status, got.sources[0].captured_at) == ("cached", old)
+    assert len(wiki.seen) == calls
+
+
+async def test_a_slow_first_fetch_is_not_tried_again_at_once(guide_sessions: Sessions) -> None:
+    wiki = Wiki({"Q597": GUIDE}, meanwhile=lambda: asyncio.sleep(30))
+    async with wiki.client() as client:
+        search = guide_search(lambda: client, lambda: guide_sessions, limit_s=0.5)
+        card = await search(LISBON, FOOD)
+        calls = len(wiki.seen)
+        again = await search(LISBON, FOOD)
+
+    assert (card.state, again.state) == ("error", "error")
+    assert len(wiki.seen) == calls
 
 
 async def test_a_safety_question_never_reaches_a_guide(chat: Chat) -> None:
@@ -504,7 +785,7 @@ async def test_which_questions_ask_what_a_place_is_like(text: str, like: bool) -
 
 
 async def test_a_like_question_read_as_a_web_topic_is_answered_from_the_guide(chat: Chat) -> None:
-    reply = await chat(FOOD, searches(), first(TARTS), intent="unsupported_travel")
+    reply = await chat(FOOD, searches(), first(TARTS), intent="unsupported_travel", topic="food")
 
     assert [p.text for p in quoted_card(reply).passages] == [TARTS]
 
@@ -630,7 +911,7 @@ MADE_UP = candidates(
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
 async def test_the_model_picks_the_passage_that_answers(models: AgentModels) -> None:
-    card = await quoted("Where can I try custard tarts?", LISBON, MADE_UP, models=models)
+    card = (await quoted("Where can I try custard tarts?", LISBON, MADE_UP, models=models)).card
 
     assert card.state == "filled"
     assert [p.id for p in card.passages] == ["guide-2"]
@@ -641,11 +922,11 @@ async def test_the_model_picks_the_passage_that_answers(models: AgentModels) -> 
 @pytest.mark.usefixtures("cassette_needed")
 async def test_the_model_picks_nothing_when_no_passage_answers(models: AgentModels) -> None:
     """Three of the passages share a word with the question, which is all text search needs."""
-    card = await quoted(
+    guide = await quoted(
         "Where can I hire a surfboard in the old town?", LISBON, MADE_UP, models=models
     )
 
-    assert (card.state, card.passages) == ("empty", [])
+    assert (guide.chose, guide.card.state, guide.card.passages) == (True, "empty", [])
 
 
 @pytest.mark.vcr

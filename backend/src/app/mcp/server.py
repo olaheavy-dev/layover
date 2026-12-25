@@ -60,7 +60,7 @@ PLACE_FACT_DESCRIPTION = (
 SEARCH_GUIDES_DESCRIPTION = (
     "Search the travel guide to the place this question is about, with the traveller's own "
     "question; Layover has already chosen the place. It returns a status only: Layover picks and "
-    "quotes the passages itself."
+    "quotes the passages itself. Not for entry, health or safety questions."
 )
 TOOLS = ("find_departure", "web_search", "place_fact", "search_guides")
 RETRY_AFTER = {"Retry-After": "300"}

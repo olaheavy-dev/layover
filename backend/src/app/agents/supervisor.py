@@ -274,6 +274,10 @@ STEP_NAMES: dict[str, str] = {
 }
 
 
+# The web search's topics a travel guide also covers.
+GUIDE_TOPICS = frozenset(
+    {"food", "vegetarian", "nightlife", "areas", "beaches", "free_things", "with_children"}
+)
 # What the trace says for each fact looked up, and for the travel guide.
 CHECKED: dict[Looked, str] = {
     "map": "Checked the map of {name}",
@@ -297,7 +301,7 @@ COULD_NOT_GET: dict[Looked, str] = {
     "public_holidays": "Couldn't get public holidays for {name}",
     "money": "Couldn't get an exchange rate for {name}",
     "advice_card": "Couldn't get travel advice for {name}",
-    "guide": "Couldn't get the travel guide to {name}",
+    "guide": "Couldn't read the travel guide to {name}",
 }
 
 
@@ -402,8 +406,14 @@ class Supervisor:
             return Routed(turn, "clarify")
         intent, topic = result.intent, classified.topic
         # "What's Lisbon like for food?" asks what the place is like, which the travel guide
-        # answers, though its topic is also one the web search takes (#438).
-        if intent == "unsupported_travel" and asks_what_it_is_like(turn.text):
+        # answers, though its topic is also one the web search takes (#438). So is a "like"
+        # question about crime, health or entry, which the official page answers. Other topics
+        # stay with the web search.
+        if (
+            intent == "unsupported_travel"
+            and asks_what_it_is_like(turn.text)
+            and (topic in GUIDE_TOPICS or asks_advice(turn.text))
+        ):
             intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",

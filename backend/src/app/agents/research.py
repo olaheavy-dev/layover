@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agents.advice import AdviceFn
 from app.agents.classifier import TurnSummary, conversation
-from app.agents.guides import NO_GUIDE_WHAT, guide_sentence, quoted
+from app.agents.guides import NO_GUIDE_WHAT, Quoted, guide_sentence, quoted
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import Reply
 from app.agents.sentences import sentence
@@ -72,14 +72,41 @@ WHAT: dict[FactKind, str] = {
 NOTHING_FOR_TEXT = "Layover has no {what} for {name}."
 
 # Questions that never reach the model: they are answered from the official page (spec 6c.5). A
-# question caught by mistake only gets that page quoted; one missed can only get fact cards.
+# question caught by mistake only gets that page quoted. One missed reaches the model, which is told
+# to say it is one; if it does not, it can get fact cards or passages of the travel guide with no
+# link to GOV.UK. So the words here are wide, but for those of ordinary food, transport, taxi and
+# nightlife questions, which are not the official page's alone.
 _ADVICE = re.compile(
     r"\b(?:visas?|passports?|vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|etias|esta|eta"
     r"|electronic travel authori[sz]ation|(?:un)?safe(?:r|st|ty|ly)?|danger\w*|dodgy|risk\w*"
     r"|crimes?|criminals?|pickpocket\w*|mugg\w*|theft|scam\w*|terroris\w*"
     r"|entry (?:requirements?|rules?)|travel advice|id cards?|identity cards?|my id"
     r"|(?:what|which|any) (?:documents?|paperwork|papers)"
-    r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit))\b"
+    r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit)"
+    # Crime and unrest.
+    r"|robb\w*|burgl\w*|stolen|steal\w*|attacks?|police|protests?|demonstrations?|unrest|riots?"
+    r"|conflict|invasion|war(?! (?:museums?|memorials?|cemeter\w*|history|sites?))"
+    # Health.
+    r"|health(?:care)?|hospitals?|doctors?|pharmac\w*|medic(?:al|ines?|ations?)|mosquito\w*"
+    r"|diseases?|(?:tap|drinking) water|drink(?:ing)? the water"
+    # Laws, and how people are treated.
+    r"|laws?|legal\w*|illegal|banned|allowed|drugs?|alcohol|cannabis|weed|vap(?:e|es|ing)"
+    r"|lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex|homosexual\w*"
+    r"|queer|women|woman|female|solo"
+    r"|travell?\w* (?:alone|on (?:my|your|their) own|by (?:myself|yourself|themselves))"
+    # Borders. "Local customs" are not the border's.
+    r"|borders?|immigration|duty[- ]free|(?:at|through) customs"
+    r"|customs (?:at|control|rules|checks?|officers?|allowances?)"
+    r"|customs\b[^.?!]{0,30}\bairport"
+    # Disasters and help.
+    r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?|monsoons?"
+    r"|cyclones?|natural disasters?|avalanches?|embass\w*|consul(?:ar|ates?)?|emergency number)\b"
+    # Where not to go.
+    r"|\b(?:areas?|neighbou?rhoods?|places?|districts?|parts?)\b[^.?!]{0,30}?\bavoid"
+    r"|\bavoid\w*\b[^.?!]{0,30}?\b(?:areas?|neighbou?rhoods?|districts?)\b"
+    # "What's Naples like at night?", but not what the weather is like then.
+    r"|\bwhat(?:'?s| is| are)\b(?! the (?:weather|temperature|climate))"
+    r"[^.?!]*?\blike\b[^.?!]*?\b(?:at night|after dark)\b"
     r"|\b(?:walk\w*|alone|solo|on my own|by myself)\b.{0,60}\b(?:night|after dark|late)\b"
     r"|\b(?:night|after dark)\b.{0,60}\b(?:walk\w*|alone|solo|on my own|by myself)\b"
 )
@@ -88,12 +115,18 @@ _ADVICE = re.compile(
 # "What's Lisbon like for food?", "What is the nightlife like there?": what a place is like, which
 # the classifier's prompt may read as a topic for the web search.
 _LIKE = re.compile(
-    r"\bwhat(?:'s| is| are)\b[^.?!]{0,60}?\blike(?= (?:for|in|at)\b|(?: there)? *(?:[?.!]|$))"
+    r"\bwhat(?:'?s| is| are)\b[^.?!]{0,60}?(?<!would )(?<!'d )(?<!should )\blike"
+    r"(?= (?:for|in|at|with|near|on|to)\b|(?: there)? *(?:[?.!]|$))"
 )
 
 
+def _read(question: str) -> str:
+    """`plain`, with the apostrophe a phone types written as the plain one."""
+    return plain(question).replace("\u2019", "'")
+
+
 def asks_what_it_is_like(question: str) -> bool:
-    return _LIKE.search(plain(question)) is not None
+    return _LIKE.search(_read(question)) is not None
 
 
 class ResearchReply(BaseModel):
@@ -110,7 +143,7 @@ class ResearchError(Exception):
 
 
 def asks_advice(question: str) -> bool:
-    return _ADVICE.search(plain(question)) is not None
+    return _ADVICE.search(_read(question)) is not None
 
 
 def _not_known(
@@ -194,7 +227,7 @@ def compose(
     answer: ResearchReply,
     binding: PlaceBinding,
     place: TripPlace,
-    guide: Passages | None = None,
+    guide: Quoted | None = None,
 ) -> Reply:
     """The reply from the facts the model picked, the cards its calls found and the guide's card.
     Every word outside a quote is Layover's own. A choice of nothing shows every card there is, so
@@ -211,7 +244,7 @@ def compose(
         said.append(
             guide_sentence(guide) or NOTHING_FOR_TEXT.format(what=NO_GUIDE_WHAT, name=place.name)
         )
-        cards.append(guide)
+        cards.append(guide.card)
     said += _nothing_for(binding, place)
     said += _still_needed(binding, place)
     return Reply(" ".join(said), cards)
@@ -279,7 +312,7 @@ async def research(
     guide = None
     if binding.guides is not None:
         guide = await quoted(question, place, binding.guides, models=models)
-        noted = guide_looked_up(guide)
+        noted = guide_looked_up(guide.card)
         if noted is not None:
             on_tool("guide", noted)
     return compose(answer, binding, place, guide)

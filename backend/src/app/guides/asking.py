@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.contract.place import TripPlace
 from app.contract.widgets.passages import Passages
 from app.facts import OUTSIDE_LIMIT_S
-from app.guides.search import search_guides, unavailable_card
+from app.guides.search import GuidePassage, search_guides, unavailable_card
 from app.guides.vectors import GuideVectors
 from app.sources.wikivoyage_see import WIKIVOYAGE
 
@@ -54,6 +54,21 @@ _SECTIONS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 )
 
 
+# Health and entry are GOV.UK's alone: the picker is not offered a guide's words on them.
+_HEALTH_SECTION = "stay healthy"
+_ENTRY = re.compile(
+    r"\b(?:visas?|passports?|immigration|etias|schengen|entry (?:requirements?|rules?)"
+    r"|border (?:control|checks?))\b",
+    re.IGNORECASE,
+)
+
+
+def _offered(passage: GuidePassage) -> bool:
+    if _HEALTH_SECTION in (passage.section.casefold(), passage.heading.casefold()):
+        return False
+    return _ENTRY.search(f"{passage.heading} {passage.text}") is None
+
+
 def sections_asked(question: str) -> tuple[str, ...]:
     """The guide sections the question's words name."""
     return tuple(section for section, words in _SECTIONS if words.search(question))
@@ -84,6 +99,9 @@ def guide_search(
                     sessions=sessions(),
                     vectors=vectors,
                     sections=sections_asked(question),
+                    keep=_offered,
+                    # Shorter than the whole search's, so a slow fetch still leaves its fallback.
+                    fetch_limit_s=limit_s * 0.8,
                 )
         except TimeoutError:
             log.warning("guide_search_too_slow", source=WIKIVOYAGE)
