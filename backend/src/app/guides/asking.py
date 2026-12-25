@@ -69,8 +69,7 @@ _ARRIVAL_SECTION = "get in"
 def _offered(passage: GuidePassage) -> bool:
     if _HEALTH_SECTION in (passage.section.casefold(), passage.heading.casefold()):
         return False
-    # A heading that is only about them: "The pharmacy museum" is a sight.
-    if _HEALTH_HEADING.fullmatch(passage.heading.strip()):
+    if _HEALTH_HEADING.search(passage.heading):
         return False
     words = f"{passage.heading} {passage.text}"
     if _ENTRY.search(words):

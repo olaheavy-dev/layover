@@ -990,6 +990,7 @@ async def test_an_advice_question_read_as_a_web_topic_gets_govuks_advice(chat: C
         ("Cope", "Hospitals", "Two are near the centre.", False),
         ("Cope", "Pharmacies", "Green crosses mark them.", False),
         ("Cope", "Pharmacy", "One opens all night.", False),
+        ("Cope", "Hospitals and pharmacies", "Two are near the centre.", False),
         ("See", "Museums", "The pharmacy museum has old jars.", True),
     ],
 )
