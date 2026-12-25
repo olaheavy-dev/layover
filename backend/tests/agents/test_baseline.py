@@ -30,6 +30,7 @@ from app.agents.baseline import (
     BaselineAnswer,
     BaselineError,
     Outcome,
+    _message,
     _route_of,
     _Run,
 )
@@ -67,6 +68,7 @@ from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.contract.widgets.web_results import WebResults
 from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess
+from app.llm.maf.prompts import load_prompt
 from app.main import create_app
 from app.mcp.server import build_server
 from app.settings import Settings
@@ -484,10 +486,11 @@ async def answered(
     text: str,
     script: list[Any],
     current: TripPlace | None = None,
+    last: TripPlace | None = None,
 ) -> SupervisorReply:
     gateway = await models.gateway("brief")
     MafHarness().install_scripted(gateway, script)
-    places = PlaceState(current=current)
+    places = PlaceState(current=current, answered=last)
     turn = Turn(text, [], BriefState(when="May"), places=places, today=date(2026, 12, 22))
     outputs = [
         e.value
@@ -763,3 +766,68 @@ async def test_baseline_weather_still_answers_about_the_last_place_asked(
     )
 
     assert reply.checked == ("Checked typical weather for Porto",)
+
+
+def test_the_prompt_tells_the_agent_to_name_the_place_of_an_entry_question() -> None:
+    """The code answers only about a place `ask_about` was given, so the prompt must ask for it."""
+    text = load_prompt("baseline").text
+    (said,) = [p for p in text.split("\n\n") if p.startswith("Answering an entry or safety")]
+
+    assert "Call `ask_about` once for each place" in said
+    assert "Trip's place" in said
+    assert "no `place_fact` and no `web_search`" in said
+    assert "Last answer was about" in said
+    assert "call no tool, and never `facts`" not in text
+
+
+# A follow-up that names no place means the last answer's place, as the team reads it.
+@pytest.mark.parametrize(
+    ("last", "lines"),
+    [
+        (
+            ("Rome", "Italy"),
+            ["Last answer was about: Rome, Italy", "Trip's place: Lisbon, Portugal"],
+        ),
+        (("Valencia", "Spain"), ["Last answer was about: Valencia, Spain"]),
+        (None, ["Trip's place: Lisbon, Portugal"]),
+    ],
+)
+def test_the_agent_is_told_what_the_last_answer_was_about(
+    last: tuple[str, str] | None, lines: list[str]
+) -> None:
+    places = PlaceState(
+        current=trip_to("Lisbon", "Portugal"), answered=trip_to(*last) if last else None
+    )
+    said = _message(Turn("Do I need a visa there?", [], BriefState(), places=places)).split("\n")
+
+    assert set(lines) <= set(said)
+    assert any(line.startswith("Last answer was about") for line in said) is (last is not None)
+
+
+@pytest.mark.parametrize(
+    ("last", "named", "page"),
+    [
+        (("Rome", "Italy"), ("Rome", "Italy"), "Italy"),
+        (("Valencia", "Spain"), ("Valencia", "Spain"), "Spain"),
+        (None, ("Lisbon", "Portugal"), "Portugal"),
+    ],
+)
+async def test_baseline_follow_up_that_names_no_place(
+    models: AgentModels,
+    facts_server: MCPServer,
+    last: tuple[str, str] | None,
+    named: tuple[str, str],
+    page: str,
+) -> None:
+    """The agent passes the place its context line gives, with that line's country."""
+    reply = await answered(
+        models,
+        facts_server,
+        "Do I need a visa there?",
+        [tool_call("ask_about", place=named[0], country=named[1]), entry_of()],
+        current=trip_to("Lisbon", "Portugal"),
+        last=trip_to(*last) if last else None,
+    )
+
+    assert reply.widgets[0].kind == "advice_card"
+    assert reply.widgets[0].place == page

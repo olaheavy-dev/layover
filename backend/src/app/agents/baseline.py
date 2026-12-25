@@ -251,8 +251,10 @@ def update_brief_tool(run: _Run) -> Callable[[BriefExtraction], Awaitable[BriefS
 
 def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChosen]]:
     async def ask_about(place: str, country: str | None) -> PlaceChosen:
-        """Choose the place a question is about, before `place_fact`: the place as the traveller
-        wrote it, and its country only when they or a recent turn say it."""
+        """Choose the place a question is about: the place as the traveller wrote it (when they
+        name none, as the lines above their message give it), and its country only when they, a
+        recent turn or those lines say it. Call it before `place_fact`; for an entry or safety
+        question call it once for each place, and call nothing else."""
         await run.route("research")
         return run.choose(place, country)
 
@@ -273,8 +275,8 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
 
 async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     """An entry or safety question, answered as the research agent's are. The baseline's prompt
-    calls no tool for one, so a question whose place the agent did not choose is never answered
-    about the trip's place by guess: it asks which place, with the official link.
+    calls `ask_about` for one and no other tool. Code never guesses the place: a question the
+    agent named no place for asks which place, with the official link.
 
     Every place the agent named is read together, as advice's, and as the team reads them: two
     places on different pages are one question too many, never an answer about the last."""
@@ -318,6 +320,10 @@ def _message(turn: Turn) -> str:
         labels = ", ".join(o.label for o in turn.brief.pending_choices)
         lines.append(f"Airports offered for the traveller to pick from: {labels}")
     place, when = turn.places.current, travel_time(turn.brief.when, turn.today)
+    # What "there" means, as the team reads it: the last answer's place before the trip's.
+    last = turn.places.answered
+    if last is not None:
+        lines.append(f"Last answer was about: {last.name}, {last.country}")
     lines.append(f"Trip's place: {f'{place.name}, {place.country}' if place else '(none)'}")
     lines.append(f"Trip's travel month: {month_text(when) if when else 'not set'}")
     lines.append(conversation(turn.text, turn.history))
