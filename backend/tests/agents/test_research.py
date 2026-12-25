@@ -903,23 +903,56 @@ async def test_names_on_different_pages_are_asked_about_one_at_a_time(
     assert run.pages.asked == []
 
 
+# A name beside a country means its listing there only when the traveller's words join them.
 @pytest.mark.parametrize(
-    ("names", "current"),
+    ("question", "names", "current", "page"),
     [
-        (("Goa", "Kerala"), NEW_DELHI),
-        (("Goa", "India"), None),
-        (("Goa", "India"), LISBON),
-        (("Kashmir", "India"), None),
+        ("Is Goa or Kerala safe?", ("Goa", "Kerala"), NEW_DELHI, "india"),
+        ("Is Goa in India safe?", ("Goa", "India"), None, "india"),
+        ("Is Goa, India safe?", ("Goa", "India"), LISBON, "india"),
+        ("Is Goa (India) safe?", ("Goa", "India"), None, "india"),
+        ("Goa India: is it safe?", ("Goa", "India"), None, "india"),
+        ("Is India's Goa safe?", ("Goa", "India"), None, "india"),
+        ("Is  góa,  INDIA safe?", ("Goa", "India"), None, "india"),
+        ("Is Kashmir, India safe?", ("Kashmir", "India"), None, "india"),
+        ("Is Paris in the USA safe?", ("Paris", "USA"), None, "usa"),
+        ("Do I need a visa for Georgia, USA?", ("Georgia", "USA"), None, "usa"),
     ],
-    ids=["the-trips-page", "with-its-country", "on-another-trip", "a-reviewed-name"],
 )
 async def test_names_that_lead_to_one_page_quote_it_and_offer_nothing(
-    run: Run, names: tuple[str, str], current: TripPlace | None
+    run: Run, question: str, names: tuple[str, str], current: TripPlace | None, page: str
 ) -> None:
-    reply = await run(f"Is {names[0]} or {names[1]} safe?", None, *names, current=current)
+    reply = await run(question, None, *names, current=current)
 
-    assert run.pages.asked == ["india"]
-    assert kinds(reply) == ["advice_card", "passages"]
+    assert run.pages.asked == [page]
+    assert kinds(reply)[0] == "advice_card"
+    assert "place_offer" not in kinds(reply)
+
+
+@pytest.mark.parametrize(
+    ("question", "names"),
+    [
+        ("Is Paris or the USA safer?", ("Paris", "USA")),
+        ("Is Goa or India safer?", ("Goa", "India")),
+        ("Goa vs India, which is safer?", ("Goa", "India")),
+        ("Is India or Goa safer?", ("India", "Goa")),
+        ("Is India, Goa safe?", ("India", "Goa")),
+        ("Are Kashmir and Portugal safe?", ("Kashmir", "Portugal")),
+        ("Are Kashmir and India safe?", ("Kashmir", "India")),
+        ("Is Georgia or Armenia safer?", ("Georgia", "Armenia")),
+        # The model's spelling is not in the message: not joined.
+        ("Is Goa, Bharat safe?", ("Goa", "India")),
+    ],
+)
+async def test_two_places_side_by_side_are_asked_about_one_at_a_time(
+    run: Run, question: str, names: tuple[str, str]
+) -> None:
+    reply = await run(question, None, *names, current=None)
+
+    assert reply.text == ASK_ONE_TEXT
+    assert kinds(reply) == ["not_known"]
+    assert str(reply.widgets[0].link) == TRAVEL_ADVICE  # type: ignore[union-attr]
+    assert run.pages.asked == []
 
 
 # Georgia is a country and a US state: the trip decides, else Layover asks.

@@ -493,14 +493,14 @@ class Supervisor:
         text = (earlier_question(turn.text, turn.places) if asks else None) or turn.text
         # An entry or safety question is never answered for a guessed country.
         advice = asks_advice(text)
-        target = asked_place(asks, turn.places, advice=advice)
+        target = asked_place(asks, turn.places, advice=advice, message=turn.text)
         reply = Reply("")
         if isinstance(target, TripPlace):
             reply = await self._ask(turn, text, target)
             if not advice and is_advice(reply):
                 # The model said so where code did not: the name is read again as advice's.
                 advice = True
-                meant = asked_place(asks, turn.places, advice=True)
+                meant = asked_place(asks, turn.places, advice=True, message=turn.text)
                 if isinstance(meant, Reply):
                     target = meant
                 elif not same_advice(target, meant):

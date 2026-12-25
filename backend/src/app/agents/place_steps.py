@@ -12,6 +12,7 @@ The wording is listed in the PR for the owner's copy review.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -250,36 +251,50 @@ def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply
 
 
 def _country_named(ask: PlaceAsk) -> TripPlace | None:
-    """The country `ask` names, when it is a country's name."""
+    """The country `ask` names, when the list reads it as one ("India", "USA")."""
     read = _reviewed(ask)
     if read is None or read.country is not None:
         return None
-    found = meanings(read)
-    countries = [
-        place
-        for place in found
-        if (place.kind == "country" or fold(place.name) == fold(place.country))
-        and (fold(place.name) == fold(read.name) or len(found) == 1)
-    ]
-    return about_place(countries[0]) if len(countries) == 1 else None
+    match match_places([read]):
+        case OnePlace(place=listed) if listed.kind == "country" or listed.name == listed.country:
+            return about_place(listed)
+    return None
 
 
-def _all_meant(asks: Sequence[PlaceAsk], current: TripPlace | None) -> TripPlace | Reply | None:
+def _plain_words(text: str) -> str:
+    """Without case, accents or extra spaces."""
+    letters = unicodedata.normalize("NFKD", text.replace("\u2019", "'"))
+    return " ".join("".join(c for c in letters if not unicodedata.combining(c)).casefold().split())
+
+
+def _joined(name: str, country: str, message: str) -> bool:
+    """Whether the traveller's own words put `name` in `country`: "Goa in India", "Goa, India",
+    "Goa (India)", "Goa India", "India's Goa". A name the message does not hold as written is not
+    joined, and nor is "Paris or the USA"."""
+    town, land = re.escape(_plain_words(name)), re.escape(_plain_words(country))
+    between = r"(?: ?, ?| ?\( ?| in (?:the )?| )"
+    said = rf"(?<!\w)(?:{town}{between}{land}|{land}'s {town})(?!\w)"
+    return re.search(said, _plain_words(message)) is not None
+
+
+def _all_meant(
+    asks: Sequence[PlaceAsk], current: TripPlace | None, message: str
+) -> TripPlace | Reply | None:
     """Two or more names in an entry or safety question: each is worked out as one name is, and
-    a name beside a country means its listing there ("Goa" and "India"). One page is quoted only
-    when every name leads to it; otherwise one place at a time."""
+    a name the message joins to a country means its listing there ("Goa in India"). One page is
+    quoted only when every name leads to it; otherwise one place at a time."""
     meant = [_advice_meant(ask, current) for ask in asks]
     countries = [_country_named(ask) for ask in asks]
     for n, ask in enumerate(asks):
-        if countries[n] is not None or ask.country is not None:
+        if ask.country is not None:
             continue
         for m, country in enumerate(countries):
-            if country is None:
+            if m == n or country is None or not _joined(ask.name, asks[m].name, message):
                 continue
             narrowed = PlaceAsk(name=ask.name, country=country.country)
             known = known_name(fold(ask.name))
-            # "Kashmir" and "India": a name with no country of its own takes the one beside it.
-            if meanings(narrowed) or (len(asks) == 2 and known is not None and not known.country):
+            # "Kashmir, India": a name with no country of its own takes the one joined to it.
+            if meanings(narrowed) or (known is not None and not known.country):
                 meant[n], meant[m] = _advice_meant(narrowed, current), country
                 break
     if all(one is None for one in meant):
@@ -310,7 +325,7 @@ def same_advice(one: TripPlace, other: TripPlace) -> bool:
 
 
 def asked_place(
-    asks: Sequence[PlaceAsk], places: PlaceState, *, advice: bool = False
+    asks: Sequence[PlaceAsk], places: PlaceState, *, advice: bool = False, message: str = ""
 ) -> TripPlace | Reply:
     """The place a side question is about: the one it names, else the one the latest reply
     answered about, else the trip's. A `Reply` when
@@ -320,7 +335,11 @@ def asked_place(
         return current
     named = [ask for ask in asks if fold(ask.name)]
     if advice and named:
-        meant = _advice_meant(named[0], current) if len(named) == 1 else _all_meant(named, current)
+        meant = (
+            _advice_meant(named[0], current)
+            if len(named) == 1
+            else _all_meant(named, current, message)
+        )
         if meant is not None:
             return meant
     match match_places(asks):
