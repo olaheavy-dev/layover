@@ -128,6 +128,11 @@ def test_split_leaves_out_an_introduction_to_something_it_cannot_show() -> None:
     assert texts(wikitext) == ["A\nB."]
 
 
+@pytest.mark.parametrize("table", ["{|\n|5\n|}", "<table><tr><td>5</td></tr></table>"])
+def test_split_never_moves_an_introduction_past_a_table(table: str) -> None:
+    assert texts(f"Prices are:\n{table}\n\n* rivers") == ["• rivers"]
+
+
 def sentence(n: int, length: int = 100) -> str:
     """A sentence of exactly `length` characters that starts with a capital and ends with a dot."""
     start = f"Number {n} "
@@ -175,6 +180,11 @@ def test_split_stores_no_markup() -> None:
         "==" + " " * 200_000 + "x",
         "{|\n" * 50_000,
         "{{a|" * 3_000 + "}}" * 3_000,
+        "<" + "a" * 100_000,
+        "[//a" + " " * 100_000,
+        "." * 100_000,
+        "w [//a] " * 40_000,
+        "w [[File:a]] " * 40_000,
     ],
 )
 def test_split_stays_quick_on_a_page_built_to_slow_it(hostile: str) -> None:

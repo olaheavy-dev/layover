@@ -56,17 +56,21 @@ _AMOUNT = re.compile(r"\d[\d,]*(\.\d+)?(-\d[\d,]*(\.\d+)?)?")
 
 # Stands for something that cannot be shown: whatever holds it is left out.
 _BAD = "\x01"
+# Stands where a table was: it ends what came before, so no introduction moves past it.
+_TABLE = "\x02"
 _SLOT = re.compile("\x00(\\d+)\x00")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _LIST_LINE = re.compile(r"^([*#;]+)\s*(.*)$")
 _LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
-_EXTERNAL = re.compile(r"\[(?:https?:)?//[^\s\[\]]*(?:[ \t]+([^\[\]]*))?\]", re.IGNORECASE)
-_TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>")
+_EXTERNAL = re.compile(
+    r"\[(?:https?:)?//[^\s\[\]]*(?:[ \t]+([^\[\] \t][^\[\]]*)?)?\]", re.IGNORECASE
+)
+_TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)\b([^<>]*)>")
 # Tags whose words read the same without them. Any other tag leaves its passage out.
 _PLAIN_TAGS = frozenset({"abbr", "b", "big", "blockquote", "center", "div", "em", "font", "i",
                          "p", "small", "span", "strong", "u"})  # fmt: skip
 _INTERLANGUAGE = re.compile(r"[a-z]{2,3}(-[a-z]+)?:[^|]*")
-_SENTENCE_END = re.compile("[.!?…]+[\"'\u201d\u2019)\\]]*(?= )")
+_SENTENCE_END = re.compile("(?<![.!?…])[.!?…]+[\"'\u201d\u2019)\\]]*(?= )")
 # Marks a sentence may open with, before its capital.
 _OPENERS = "\"'\u201c\u2018(["
 # What may stand between a listing and the words around it without being words.
@@ -116,7 +120,7 @@ def _strip_elements(text: str) -> str:
     text = _cut(text, re.compile(r"<ref\b[^<>]*>", re.IGNORECASE), "</ref>", "")
     for name in ("gallery", "mapframe", "timeline", "table"):
         opening = re.compile(rf"<{name}\b[^<>]*>", re.IGNORECASE)
-        text = _cut(text, opening, f"</{name}>", "\n\n")
+        text = _cut(text, opening, f"</{name}>", f"\n{_TABLE}\n" if name == "table" else "\n\n")
     for name in ("nowiki", "pre", "math", "syntaxhighlight"):
         opening = re.compile(rf"<{name}\b[^<>]*>", re.IGNORECASE)
         text = _cut(text, opening, f"</{name}>", _BAD)
@@ -150,6 +154,13 @@ def _take_templates(text: str, taken: list[str]) -> str:
     return "".join(out)
 
 
+def _words_beside(text: str, at: int, step: int) -> bool:
+    """Whether anything but spaces stands from `at` to the line's end in that direction."""
+    while 0 <= at < len(text) and text[at] in " \t":
+        at += step
+    return 0 <= at < len(text) and text[at] != "\n"
+
+
 def _without_media(text: str) -> str:
     """Pictures and category and language links removed. A small picture between words reads as
     part of the sentence, so its passage is left out."""
@@ -160,10 +171,8 @@ def _without_media(text: str) -> str:
         kind = inner.split(":", 1)[0].strip().lower() if ":" in inner else ""
         if kind in ("file", "image"):
             framed = re.search(r"\|\s*(thumb|thumbnail|frame)\b", inner)
-            before = text[text.rfind("\n", 0, start) + 1 : start].strip()
-            line_end = text.find("\n", end)
-            after = text[end : len(text) if line_end == -1 else line_end].strip()
-            instead = _BAD if before and after and not framed else ""
+            between = _words_beside(text, start - 1, -1) and _words_beside(text, end, 1)
+            instead = _BAD if between and not framed else ""
         elif kind == "category" or _INTERLANGUAGE.fullmatch(inner):
             instead = ""
         else:
@@ -175,13 +184,13 @@ def _without_media(text: str) -> str:
 
 
 def _without_tables(lines: list[str]) -> Iterator[str]:
-    """The lines outside `{| ... |}` tables, with a blank line where a table stood."""
+    """The lines outside `{| ... |}` tables, with `_TABLE` where a table stood."""
     depth = 0
     for line in lines:
         start = line.lstrip(" \t:")
         if start.startswith("{|"):
             depth += 1
-            yield ""
+            yield _TABLE
         elif depth:
             if start.startswith("|}"):
                 depth -= 1
@@ -233,14 +242,16 @@ def _link(match: re.Match[str]) -> str:
     return label if label.strip() else _BAD
 
 
-def _external(match: re.Match[str]) -> str:
+def _external(match: re.Match[str], end: int) -> str:
     """A link's words. A link with none shows as a numbered footnote: after a sentence it is
     dropped, inside one it leaves a hole."""
     if match.group(1) and match.group(1).strip():
         return match.group(1)
-    before = match.string[: match.start()].rstrip()
-    after = match.string[match.end() :].strip()
-    return "" if not after and (not before or before[-1] in ".!?") else _BAD
+    text, before = match.string, match.start() - 1
+    while before >= 0 and text[before].isspace():
+        before -= 1
+    last = match.end() >= end
+    return "" if last and (before < 0 or text[before] in ".!?") else _BAD
 
 
 def _tag(match: re.Match[str]) -> str:
@@ -268,7 +279,8 @@ def _render(text: str, depth: int = 0, taken: list[str] | None = None) -> str | 
         text, count = _LINK.subn(_link, text)
         if not count:
             break
-    text = _EXTERNAL.sub(_external, text)
+    end = len(text.rstrip())  # once: a line can hold thousands of links
+    text = _EXTERNAL.sub(lambda m: _external(m, end), text)
     text = _TAG.sub(_tag, text)
     text = re.sub(r"__[A-Z]+__", "", text)
     text = re.sub("'{2,}", "", text)
@@ -456,6 +468,10 @@ class _Splitter:
         line = line.strip()
         templates = self._templates(line)
         alone = bool(templates) and not _SLOT.sub("", line).strip()
+        if line == _TABLE:
+            self.end()
+            self.lead = None
+            return
         if not line or line.startswith("----"):
             # A blank line ends a paragraph or a list. A lead-in waits for the list after it.
             self.end()
