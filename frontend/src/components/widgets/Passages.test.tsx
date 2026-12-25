@@ -83,7 +83,7 @@ describe("Passages, a page in parts", () => {
     render(<Passages widget={await advice()} />);
     const quoted = screen.getByText(/A sample rule/);
     expect(quoted.textContent).toBe("A sample rule:\n• one\n• two");
-    expect(quoted).toHaveClass("whitespace-pre-line");
+    expect(quoted).toHaveClass("whitespace-pre-wrap");
     expect(screen.getByRole("link", { name: "Sample: Visas", hidden: true })).toHaveAttribute(
       "href",
       "https://example.com/portugal#Visas",
@@ -94,5 +94,47 @@ describe("Passages, a page in parts", () => {
     render(<Passages widget={await advice()} />);
     expect(screen.getAllByText(/18 November 2026/)).toHaveLength(1);
     expect(screen.getAllByRole("link", { name: "Sample licence" })).toHaveLength(1);
+  });
+});
+
+// GOV.UK's "Entry requirements" part opens with a heading of the same name.
+describe("Passages, a part whose first heading has its name", () => {
+  async function doubled() {
+    const widget = (await sampleOf("passages", "filled")) as Parameters<
+      typeof Passages
+    >[0]["widget"];
+    const passage = widget.passages![0]!;
+    const made = (id: string, heading: string, text: string) => ({
+      ...passage,
+      id,
+      heading,
+      group: "Entry requirements",
+      open: false,
+      text,
+    });
+    return {
+      ...widget,
+      passages: [
+        made("a", "Entry requirements", "A sample rule."),
+        made("b", "Visa requirements", "A sample visa rule."),
+      ],
+    };
+  }
+
+  it("shows the name once, names the part and still opens by its name", async () => {
+    render(<Passages widget={await doubled()} />);
+    expect(screen.getAllByText("Entry requirements", { exact: true })).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "Entry requirements" })).toBeInTheDocument();
+    const name = screen.getByText("Entry requirements");
+    expect(name.closest("summary")).not.toBeNull();
+    fireEvent.click(name);
+    expect(name.closest("details")!.open).toBe(true);
+  });
+
+  it("keeps the indent of a list inside a list", async () => {
+    const widget = await doubled();
+    widget.passages[0]!.text = "• one\n  • inside";
+    render(<Passages widget={widget} />);
+    expect(screen.getByText(/inside/)).toHaveClass("whitespace-pre-wrap");
   });
 });

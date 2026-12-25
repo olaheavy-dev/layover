@@ -23,7 +23,7 @@ function Terms({ passage }: { passage: Passage }) {
 
 function Quote({ passage }: { passage: Passage }) {
   return (
-    <blockquote className="border-border-primary border-l-2 pl-3 text-sm whitespace-pre-line">
+    <blockquote className="border-border-primary border-l-2 pl-3 text-sm whitespace-pre-wrap">
       {passage.text}
     </blockquote>
   );
@@ -50,12 +50,16 @@ function InParts({ passages }: { passages: Passage[] }) {
     <div className="flex flex-col gap-4">
       {same ? <Terms passage={first} /> : null}
       {parts(passages).map(([group, held]) => (
-        <section key={group} className="flex flex-col gap-1">
-          {group ? <h4 className="font-semibold">{group}</h4> : null}
+        // A part whose first heading has the part's own name shows it once: the heading that
+        // opens it names the part.
+        <section key={group} aria-label={group || undefined} className="flex flex-col gap-1">
+          {group && held[0]!.heading !== group ? <h4 className="font-semibold">{group}</h4> : null}
           {held.map((passage) => (
             <details key={passage.id} open={passage.open} className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-                <span>{passage.heading}</span>
+                <span className={passage.heading === group ? "font-semibold" : undefined}>
+                  {passage.heading}
+                </span>
                 <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="flex flex-col gap-1.5 pb-2">

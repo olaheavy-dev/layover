@@ -17,6 +17,16 @@ const FCDO_INDEX_URL = "https://www.gov.uk/foreign-travel-advice";
 
 const ICON = <ArrowUpRight className="size-4" aria-hidden="true" />;
 
+// What FCDO advises against, in Layover's fixed lines, chosen by the server from the page's alert
+// status. Always above the link.
+function Warnings({ lines }: { lines: string[] | null | undefined }) {
+  return lines?.map((line) => (
+    <p key={line} className="text-text-primary text-sm font-semibold">
+      {line}
+    </p>
+  ));
+}
+
 // Entry advice always links to the FCDO page and shows its update date (decision 0011
 // rule 6). The link stays in every state. The widget never judges a destination itself.
 export function AdviceCard({
@@ -61,8 +71,10 @@ export function AdviceCard({
         ) : (
           <NotKnown missing="the date the FCDO last updated this advice" />
         )}
+        <Warnings lines={widget.warnings} />
         {widget.layover_copy ? <p className="text-sm">{widget.layover_copy}</p> : null}
         {readLink}
+        {widget.has_map ? link("GOV.UK's page also has a map.") : null}
       </div>
     );
   }
@@ -160,6 +172,7 @@ function AdviceRow({ widget }: { widget: Advice }) {
       source={source}
       extra={
         <>
+          <Warnings lines={widget.warnings} />
           {widget.layover_copy ? <p className="text-sm">{widget.layover_copy}</p> : null}
           {link(`Read the FCDO advice for ${widget.place}`)}
         </>
