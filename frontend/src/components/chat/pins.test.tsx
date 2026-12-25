@@ -92,6 +92,7 @@ describe("Add to trip", () => {
           url: `${page(slug)}/entry-requirements#visas`,
           source_name: "Sample",
           updated_on: "2026-11-18",
+          open: false,
         },
       ],
     }) as ChatWidget;
