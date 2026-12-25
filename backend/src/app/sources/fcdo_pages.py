@@ -62,3 +62,12 @@ def advice_page(place: TripPlace) -> AdvicePage | None:
 def page_url(slug: str | None) -> str:
     """The public page's address; with no slug, the general travel advice page."""
     return TRAVEL_ADVICE if slug is None else f"{TRAVEL_ADVICE}/{slug}"
+
+
+def quoted_page(url: str) -> str | None:
+    """The page an address is on, as `page_url` writes it; None for any other address, the
+    general travel advice page among them."""
+    if not url.startswith(f"{TRAVEL_ADVICE}/"):
+        return None
+    slug = url.removeprefix(f"{TRAVEL_ADVICE}/").split("/")[0].split("#")[0]
+    return page_url(slug) if slug else None
