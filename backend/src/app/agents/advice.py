@@ -65,7 +65,8 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             r"(?:un)?safe\w*|danger\w*|dodgy|risk\w*|crimes?|criminals?(?! records?)"
             r"|pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|terroris\w*|night"
             r"|after dark|alone|solo|on my own|by myself"
-            r"|lgbt\w*|gay|lesbians?|bisexual|trans(?:gender)?|same[- ]sex|homosexual\w*|queer"
+            r"|lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex"
+            r"|homosexual\w*|queer|transport|taxis?|bus|buses|trains?"
             r"|women|woman|female"
             r"|driv\w+|licen[cs]es?|roads?|car hire|hire a car"
             r"|protests?|demonstrations?|unrest|riots?|war|conflict|invasion"
@@ -74,35 +75,56 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?"
             r"|monsoons?|cyclones?|natural disasters?|avalanches?",
         ),
-        (("help",), r"embass\w*|consul\w*|emergency number|robbed|(?:lost|lose) my passport"),
+        (
+            ("help",),
+            r"embass\w*|consul(?:ar|ates?)?|emergency number|robbed|(?:lost|lose) my passport",
+        ),
     )
 )
-# Words of the question and words of a heading they are about, to open that heading.
+# Words of the question and words of a heading they are about, to open that heading. The question's
+# words are whole ones: "transport" is not "trans".
 _HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
-    (re.compile(rf"\b(?:{asked})"), re.compile(heading))
+    (re.compile(rf"\b(?:{asked})\b"), re.compile(heading))
     for asked, heading in (
-        (r"visa|how long", r"visa"),
-        (r"passport", r"passport"),
-        (r"vaccin|jab|inject|immuni", r"vaccin"),
+        (r"visas?|how long", r"visa"),
+        (r"passports?", r"passport"),
+        (r"vaccin\w*|jabs?|inject\w*|immuni\w*", r"vaccin"),
         (r"water|food|malaria", r"health risk"),
-        (r"medic", r"medic"),
-        (r"pickpocket|mugg|theft|scam|robb|stolen|burgl|crim(?!\w* record)", r"crime|scam|theft"),
-        (r"terroris", r"terroris"),
-        (r"driv|licen|road|car hire|hire a car", r"transport|road|driving|licen"),
-        (r"lgbt|gay|lesbian|bisexual|trans|same|homosexual|queer", r"laws and cultural|lgbt"),
-        (r"women|woman|female", r"laws and cultural|women"),
-        (r"law|legal|illegal|banned|allowed|dress|local customs", r"laws and cultural"),
-        (r"drug|alcohol|cannabis|weed|vap", r"laws and cultural|cannabis|drug|alcohol"),
-        (r"protest|demonstrat|unrest|riot", r"political|protest|demonstration"),
-        (r"war\b|conflict|invasion", r"political|security situation|conflict"),
+        (r"medic\w*", r"medic"),
         (
-            r"earthquake|hurricane|flood|wildfire|volcan|typhoon|tsunami|monsoon|cyclone"
-            r"|natural disaster|avalanche",
+            r"pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|crimes?"
+            r"|criminals?(?! records?)",
+            r"crime|scam|theft",
+        ),
+        (r"terroris\w*", r"terroris"),
+        (
+            r"driv\w+|licen[cs]es?|roads?|car hire|hire a car|transport|taxis?|bus|buses|trains?",
+            r"transport|road|driving|licen",
+        ),
+        (
+            r"lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex"
+            r"|homosexual\w*|queer",
+            r"laws and cultural|lgbt",
+        ),
+        (r"women|woman|female", r"laws and cultural|women"),
+        (r"laws?|legal\w*|illegal|banned|allowed|dress|local customs", r"laws and cultural"),
+        (
+            r"drugs?|alcohol|cannabis|weed|vap(?:e|es|ing)",
+            r"laws and cultural|cannabis|drug|alcohol",
+        ),
+        (r"protests?|demonstrat\w*|unrest|riots?", r"political|protest|demonstration"),
+        (r"war|conflict|invasion", r"political|security situation|conflict"),
+        (
+            r"earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?"
+            r"|monsoons?|cyclones?|natural disasters?|avalanches?",
             r"weather|natural disaster|volcan|hurricane|flood|earthquake|typhoon",
         ),
         (r"(?<!local )customs|duty", r"customs"),
-        (r"enter|entry|criminal record|convict", r"^entry requirements$"),
-        (r"embass|consul|lost my passport|lose my passport", r"contacting fcdo|embassy"),
+        (r"enter(?:ing)?|entry|criminal records?|convictions?|convicted", r"^entry requirements$"),
+        (
+            r"embass\w*|consul(?:ar|ates?)?|lost my passport|lose my passport",
+            r"contacting fcdo|embassy",
+        ),
         (r"emergency|robbed", r"^emergency"),
     )
 )
@@ -118,9 +140,15 @@ _STANDARD_WARNINGS = frozenset(
 )
 
 
+def _words(question: str) -> str:
+    """The question as its words are looked up. "How long am I allowed to stay?" asks about
+    entry, not about what is allowed."""
+    return re.sub(r"\bhow long\b[^?.!]*?\ballowed\b", "how long can", plain(question))
+
+
 def sections_for(question: str) -> tuple[fcdo.Section, ...]:
     """The sections the question asks about; none when no word of it says which."""
-    words = plain(question)
+    words = _words(question)
     found = [s for sections, asked in _ASKS if asked.search(words) for s in sections]
     return tuple(dict.fromkeys(found))
 
@@ -131,7 +159,7 @@ def _open(
     """The blocks shown without a tap: every warning against travel; for a safety question the
     page's own warnings too; and the headings the question is about, else the first that answers
     what it asked for. Where no section fits, the warnings against travel alone."""
-    words = plain(question)
+    words = _words(question)
     shown = {n for n, block in enumerate(blocks) if fcdo.advises_against(block)}
     if not sections:
         return frozenset(shown)

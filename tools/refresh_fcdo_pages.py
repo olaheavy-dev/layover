@@ -93,7 +93,8 @@ def render(table: Row) -> str:
     """One row to a line, so a change to one match is one line of a diff."""
     parts = [f' "{key}": {_line(table[key])}' for key in ("about", "source", "read")]
     for key in ("pages", "countries", "territories", "names"):
-        rows = ",\n".join(f"  {_line(name)}: {_line(value)}" for name, value in table.get(key, {}).items())
+        held = table.get(key, {})
+        rows = ",\n".join(f"  {_line(name)}: {_line(value)}" for name, value in held.items())
         parts.append(f' "{key}": {{\n{rows}\n }}')
     rows = ",\n".join(f"  {_line(value)}" for value in table["places"])
     parts.append(f' "places": [\n{rows}\n ]')

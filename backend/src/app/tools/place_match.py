@@ -359,15 +359,18 @@ def ends_a_place(first: str, second: str) -> bool:
 def meanings(ask: PlaceAsk) -> list[Place]:
     """Every place the name could mean, towns, regions and countries alike. Where one country
     answers only because the name is a short form of its own ("Salvador"), the places whose own
-    name it is count too."""
+    name it is count too; where it is the country's own name, the regions elsewhere called it
+    count (Georgia, the US state)."""
     found = _candidates(ask)
     name = fold(ask.name)
     if ask.country is not None or len(found) != 1:
         return found
     (only,) = found
-    if only.kind != "country" or fold(only.name) == name:
+    if only.kind != "country":
         return found
-    own = [p for p in _index(places()).get(name, ()) if fold(p.name) == name]
+    own = [p for p in _index(places()).get(name, ()) if fold(p.name) == name and p != only]
+    if fold(only.name) == name:
+        own = [p for p in own if p.kind == "region" and p.country != only.country]
     return found + own
 
 

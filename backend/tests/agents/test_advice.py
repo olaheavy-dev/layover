@@ -125,6 +125,69 @@ async def test_the_question_opens_its_heading(question: str, heading: str) -> No
     assert heading in opened(await about(question, "Portugal"))
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is public transport safe?",
+        "Are taxis safe?",
+        "Is the bus safe?",
+        "Are the trains safe?",
+    ],
+)
+async def test_getting_about_opens_the_transport_heading_not_the_laws(question: str) -> None:
+    """ "transport" starts with "trans"."""
+    headings = opened(await about(question, "Portugal"))
+
+    assert "Transport risks" in headings
+    assert "Laws and cultural differences" not in headings
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is the airport transfer safe?",  # trans
+        "Is it safe to do it all the same day?",  # same
+        "Is the vaporetto safe?",  # vap
+        "Is it safe to lose a day to roadworks?",  # law is not in it; road is not a word of it
+    ],
+)
+async def test_part_of_a_word_opens_no_laws_heading(question: str) -> None:
+    assert "Laws and cultural differences" not in opened(await about(question, "Portugal"))
+
+
+async def test_entertainment_is_no_entry_question() -> None:
+    assert advice.sections_for("Is the entertainment safe?") == ("warnings", "safety", "regional")
+
+
+async def test_a_consultant_is_not_the_consulate() -> None:
+    assert "help" not in advice.sections_for("Is it safe to see a consultant?")
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["How long am I allowed to stay?", "How long are we allowed to stay there?"],
+)
+async def test_how_long_i_am_allowed_to_stay_opens_the_visa_rules(question: str) -> None:
+    assert advice.sections_for(question) == ("entry",)
+
+    headings = opened(await about(question, "Portugal"))
+
+    assert "Visa requirements" in headings
+    assert "Laws and cultural differences" not in headings
+
+
+async def test_a_uk_place_saved_under_another_country_gets_no_page() -> None:
+    york = listed("York", "United Kingdom").model_copy(
+        update={"country": "France", "country_code": "FR"}
+    )
+    pages = Pages()
+
+    reply = await advice.answer("Is it safe?", york, read=pages)
+
+    assert reply.text == advice.UK_TEXT.format(name="York")
+    assert pages.asked == []
+
+
 async def test_a_criminal_record_is_an_entry_question_not_a_crime() -> None:
     reply = await about("Can I enter with a criminal record?", "Portugal")
 

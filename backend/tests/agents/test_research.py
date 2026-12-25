@@ -23,7 +23,7 @@ from app.agents import advice
 from app.agents.advice import ADVICE_TEXT, WHOLE_TEXT
 from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import AgentModels
-from app.agents.place_steps import WHICH_PLACE_TEXT
+from app.agents.place_steps import WHICH_PLACE_TEXT, asked_place
 from app.agents.research import (
     NEEDS_TOWN_TEXT,
     NOT_KNOWN_TEXT,
@@ -33,7 +33,7 @@ from app.agents.research import (
 )
 from app.agents.supervisor import Reply, Supervisor, Team, Turn
 from app.brief.state import BriefState, Extracted
-from app.chat.offer import PlaceState
+from app.chat.offer import ASK_ONE_TEXT, PlaceState
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import IntentResult
@@ -809,6 +809,7 @@ def pages_offered(reply: Reply) -> set[str]:
         ("Saba", {"Honduras", "Netherlands"}),
         ("New Brunswick", {"Canada", "United States"}),
         ("Asturias", {"Philippines", "Spain"}),
+        ("Georgia", {"Georgia", "United States"}),
         # A country's short form is also a town's own name elsewhere.
         ("Salvador", {"Brazil", "El Salvador", "Philippines"}),
         ("Van", {"Turkey", "Vanuatu"}),
@@ -869,6 +870,90 @@ async def test_the_model_saying_entry_asks_which_country_too(run: Run) -> None:
     assert pages_offered(reply) == {"India", "Philippines"}
     assert kinds(reply) == ["choices"]  # nothing quoted
     assert reply.checked == ()
+
+
+# Two names in one question (#435): each is worked out as one name is, and a page is quoted
+# only when they all lead to it.
+TBILISI = listed("Tbilisi", "Georgia")
+NEW_DELHI = listed("New Delhi", "India")
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("Goa", "Kerala"),
+        ("Kashmir", "Ladakh"),
+        ("Holland", "Belgium"),
+        ("Colorado", "Utah"),
+        ("Asturias", "Cantabria"),
+        ("Arizona", "Nevada"),
+        ("France", "Spain"),
+    ],
+)
+async def test_names_on_different_pages_are_asked_about_one_at_a_time(
+    run: Run, names: tuple[str, str]
+) -> None:
+    question = f"Is {names[0]} or {names[1]} safe?"
+
+    reply = await run(question, None, *names, current=None)
+
+    assert reply.text == ASK_ONE_TEXT
+    assert kinds(reply) == ["not_known"]  # nothing quoted, and no offer of either
+    assert str(reply.widgets[0].link) == TRAVEL_ADVICE  # type: ignore[union-attr]
+    assert run.pages.asked == []
+
+
+@pytest.mark.parametrize(
+    ("names", "current"),
+    [
+        (("Goa", "Kerala"), NEW_DELHI),
+        (("Goa", "India"), None),
+        (("Goa", "India"), LISBON),
+        (("Kashmir", "India"), None),
+    ],
+    ids=["the-trips-page", "with-its-country", "on-another-trip", "a-reviewed-name"],
+)
+async def test_names_that_lead_to_one_page_quote_it_and_offer_nothing(
+    run: Run, names: tuple[str, str], current: TripPlace | None
+) -> None:
+    reply = await run(f"Is {names[0]} or {names[1]} safe?", None, *names, current=current)
+
+    assert run.pages.asked == ["india"]
+    assert kinds(reply) == ["advice_card", "passages"]
+
+
+# Georgia is a country and a US state: the trip decides, else Layover asks.
+@pytest.mark.parametrize(
+    ("name", "current", "page"),
+    [
+        ("Georgia", TBILISI, "georgia"),
+        ("Georgia", listed("Atlanta", "United States"), "usa"),
+        ("Florida", listed("Miami", "United States"), "usa"),
+    ],
+)
+async def test_a_meaning_on_the_trips_own_page_answers(
+    run: Run, name: str, current: TripPlace, page: str
+) -> None:
+    await run(f"Is {name} safe?", None, name, current=current)
+
+    assert run.pages.asked == [page]
+
+
+@pytest.mark.parametrize(
+    ("name", "country", "found"),
+    [
+        ("Kashmir", "India", "India"),
+        ("Holland", "Netherlands", "Netherlands"),
+        ("Sahel", "Mali", "Mali"),
+    ],
+)
+def test_a_reviewed_name_with_its_country_takes_that_countrys_page(
+    name: str, country: str, found: str
+) -> None:
+    target = asked_place([PlaceAsk(name=name, country=country)], PlaceState(), advice=True)
+
+    assert isinstance(target, TripPlace)
+    assert target.country == found
 
 
 async def test_other_questions_about_a_shared_name_are_as_before(run: Run) -> None:

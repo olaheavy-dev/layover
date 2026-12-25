@@ -193,36 +193,54 @@ def _page_key(place: TripPlace) -> str:
     return "none" if page is None else page.slug
 
 
+def _best(name: str, places: Sequence[TripPlace]) -> TripPlace:
+    """Of the places that take one page, the one to name: the country, then the name asked."""
+    return min(
+        places,
+        key=lambda place: (
+            place.kind != "country",
+            fold(place.name) != name,
+            place.kind not in TRIP_PLACE_KINDS,
+            place.country,
+            place.id,
+        ),
+    )
+
+
+def _reviewed(ask: PlaceAsk) -> PlaceAsk | None:
+    """A reviewed name read as its own country ("Holland"), or as the country the traveller gave
+    with it ("Kashmir, India"). None when only a question can settle it."""
+    known = known_name(fold(ask.name))
+    if known is None:
+        return ask
+    if ask.country is None:
+        return None if known.country is None else PlaceAsk(name=known.country)
+    return ask if meanings(ask) else PlaceAsk(name=ask.country)
+
+
 def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply | None:
     """For an entry or safety question, the place a name means: regions and countries count with
-    the towns, and names on more than one GOV.UK page are asked about, never guessed. None leaves
-    the name to the usual matching, which also says when the list doesn't have it."""
+    the towns, and names on more than one GOV.UK page are asked about, never guessed, unless one
+    of them is on the trip's own page. None leaves the name to the usual matching, which also says
+    when the list doesn't have it."""
     name = fold(ask.name)
-    known = known_name(name) if ask.country is None else None
-    if known is not None:
-        if known.country is None:
-            return which_reply(WHICH_PLACE_TEXT)
-        ask = PlaceAsk(name=known.country)
-    found = [about_place(listed) for listed in meanings(ask)]
+    read = _reviewed(ask)
+    if read is None:
+        return which_reply(WHICH_PLACE_TEXT)
+    found = [about_place(listed) for listed in meanings(read)]
     if not found:
         return None
-    if current is not None and any(same_place(current, place) for place in found):
-        return current
+    if current is not None:
+        if any(same_place(current, place) for place in found):
+            return current
+        here = _page_key(current)
+        there = [place for place in found if _page_key(place) == here]
+        if here != "none" and there:
+            return _best(name, there)
     pages: dict[str, list[TripPlace]] = {}
     for place in found:
         pages.setdefault(_page_key(place), []).append(place)
-
-    def best(place: TripPlace) -> tuple[bool, bool, bool, str, str]:
-        unchoosable = place.kind not in TRIP_PLACE_KINDS
-        return (
-            place.kind != "country",
-            fold(place.name) != name,
-            unchoosable,
-            place.country,
-            place.id,
-        )
-
-    chosen = sorted((min(held, key=best) for held in pages.values()), key=lambda p: p.country)
+    chosen = sorted((_best(name, held) for held in pages.values()), key=lambda p: p.country)
     if len(chosen) == 1:
         return chosen[0]
     if len(chosen) > MAX_PLACES:
@@ -231,10 +249,53 @@ def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply
     return Reply("", [which_place(chosen, sets_place=False)])
 
 
+def _country_named(ask: PlaceAsk) -> TripPlace | None:
+    """The country `ask` names, when it is a country's name."""
+    read = _reviewed(ask)
+    if read is None or read.country is not None:
+        return None
+    found = meanings(read)
+    countries = [
+        place
+        for place in found
+        if (place.kind == "country" or fold(place.name) == fold(place.country))
+        and (fold(place.name) == fold(read.name) or len(found) == 1)
+    ]
+    return about_place(countries[0]) if len(countries) == 1 else None
+
+
+def _all_meant(asks: Sequence[PlaceAsk], current: TripPlace | None) -> TripPlace | Reply | None:
+    """Two or more names in an entry or safety question: each is worked out as one name is, and
+    a name beside a country means its listing there ("Goa" and "India"). One page is quoted only
+    when every name leads to it; otherwise one place at a time."""
+    meant = [_advice_meant(ask, current) for ask in asks]
+    countries = [_country_named(ask) for ask in asks]
+    for n, ask in enumerate(asks):
+        if countries[n] is not None or ask.country is not None:
+            continue
+        for m, country in enumerate(countries):
+            if country is None:
+                continue
+            narrowed = PlaceAsk(name=ask.name, country=country.country)
+            known = known_name(fold(ask.name))
+            # "Kashmir" and "India": a name with no country of its own takes the one beside it.
+            if meanings(narrowed) or (len(asks) == 2 and known is not None and not known.country):
+                meant[n], meant[m] = _advice_meant(narrowed, current), country
+                break
+    if all(one is None for one in meant):
+        return None
+    places = [one for one in meant if isinstance(one, TripPlace)]
+    if len(places) == len(meant) and len({_page_key(place) for place in places}) == 1:
+        return next((place for place in places if place.kind != "country"), places[0])
+    return which_reply(ASK_ONE_TEXT)
+
+
 def another_page(asks: Sequence[PlaceAsk], current: TripPlace | None, target: object) -> bool:
     """Whether the question about the place, after an entry or safety answer, would offer
-    somewhere the answer was not about."""
-    if len(asks) != 1 or _advice_meant(asks[0], current) is None:
+    somewhere the answer was not about. With two or more names it always might."""
+    if len(asks) > 1:
+        return True
+    if not asks or _advice_meant(asks[0], current) is None:
         return False
     if not isinstance(target, TripPlace):
         return True
@@ -257,8 +318,9 @@ def asked_place(
     current = places.current
     if current is not None and len(asks) == 1 and could_mean(asks[0], current):
         return current
-    if advice and len(asks) == 1 and fold(asks[0].name):
-        meant = _advice_meant(asks[0], current)
+    named = [ask for ask in asks if fold(ask.name)]
+    if advice and named:
+        meant = _advice_meant(named[0], current) if len(named) == 1 else _all_meant(named, current)
         if meant is not None:
             return meant
     match match_places(asks):
