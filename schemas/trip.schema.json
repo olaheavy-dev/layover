@@ -2402,6 +2402,19 @@
     "Passage": {
       "additionalProperties": false,
       "properties": {
+        "group": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        },
         "heading": {
           "minLength": 1,
           "title": "Heading",
@@ -2423,6 +2436,11 @@
           "minLength": 1,
           "title": "Licence Url",
           "type": "string"
+        },
+        "open": {
+          "default": false,
+          "title": "Open",
+          "type": "boolean"
         },
         "source_name": {
           "minLength": 1,
