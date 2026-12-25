@@ -3,9 +3,9 @@ fact sources as the trip's panel.
 
 Code chooses the place and binds it to Layover's MCP server, the model picks which facts to get,
 and code writes every sentence from the cards (`sentences`; register, 24 Dec 2026). No word the
-model writes reaches the traveller. Entry and safety questions get one fixed answer and the
-official link. Nothing here changes the trip. The traveller's words go to the model and nowhere
-else.
+model writes reaches the traveller. Entry and safety questions are answered by
+`app.agents.advice`, from the official page. Nothing here changes the trip. The traveller's words
+go to the model and nowhere else.
 
 The wording is listed in the PR for the owner's copy review.
 """
@@ -13,23 +13,25 @@ The wording is listed in the PR for the owner's copy review.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
-from pydantic import BaseModel, ConfigDict, HttpUrl
+from pydantic import BaseModel, ConfigDict
 
+from app.agents.advice import AdviceFn
 from app.agents.classifier import TurnSummary, conversation
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import Reply
 from app.agents.sentences import sentence
+from app.agents.text import plain
 from app.brief.travel_time import TravelTime
 from app.chat.offer import month_text
 from app.contract.facts import FactKind
 from app.contract.place import PlaceRef, TripPlace
-from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
+from app.contract.widgets.advice_card import AdviceCard
+from app.contract.widgets.not_known import NotKnown
 from app.facts.asking import PlaceBinding, bind_place
 from app.llm.core.errors import SchemaMismatch
 from app.llm.maf.mcp import mcp_tools
@@ -39,7 +41,6 @@ from app.trips.store import StoredFact
 FEATURE = "research"
 
 NOT_KNOWN_TEXT = "Layover doesn't know that."
-ADVICE_TEXT = "Layover can't answer that yet."
 NEEDS_MONTH_TEXT = "Tell Layover when you would go to see the weather, daylight and holidays."
 NEEDS_YEAR_TEXT = "Which year do you mean? Say the month and year together, for example May 2028."
 LOOKS_AHEAD_TEXT = (
@@ -60,11 +61,12 @@ WHAT: dict[FactKind, str] = {
     "time_difference": "time difference",
     "public_holidays": "public holiday list",
     "money": "exchange rate",
+    "advice_card": "travel advice",
 }
 NOTHING_FOR_TEXT = "Layover has no {what} for {name}."
 
-# Questions that never reach the model: they get the fixed answer (spec 6c.5). A question caught
-# by mistake only gets the official link; one missed can only get fact cards.
+# Questions that never reach the model: they are answered from the official page (spec 6c.5). A
+# question caught by mistake only gets that page quoted; one missed can only get fact cards.
 _ADVICE = re.compile(
     r"\b(?:visas?|passports?|vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|etias|esta|eta"
     r"|electronic travel authori[sz]ation|(?:un)?safe(?:r|st|ty|ly)?|danger\w*|dodgy|risk\w*"
@@ -74,11 +76,6 @@ _ADVICE = re.compile(
     r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit))\b"
     r"|\b(?:walk\w*|alone|solo|on my own|by myself)\b.{0,60}\b(?:night|after dark|late)\b"
     r"|\b(?:night|after dark)\b.{0,60}\b(?:walk\w*|alone|solo|on my own|by myself)\b"
-)
-# Letters of other alphabets that look like Latin ones.
-_LOOK_ALIKES = str.maketrans(
-    "\u0430\u0435\u043e\u0440\u0441\u0445\u0443\u0456\u0455\u0458\u0501\u03bf\u03b1\u03b5\u03b9\u03bd\u03c1\u0131",
-    "aeopcxyisjdoaeivpi",
 )
 
 
@@ -95,23 +92,14 @@ class ResearchError(Exception):
     """The research agent gave no usable answer. The message is fixed wording from code."""
 
 
-def _plain(text: str) -> str:
-    """The words without the tricks that hide them: odd forms of letters, accents, characters of
-    no width and letters of other alphabets that look like ours."""
-    spread = unicodedata.normalize("NFKD", text)
-    kept = "".join(c for c in spread if unicodedata.category(c) not in ("Cf", "Mn"))
-    return " ".join(kept.casefold().translate(_LOOK_ALIKES).split())
-
-
 def asks_advice(question: str) -> bool:
-    return _ADVICE.search(_plain(question)) is not None
+    return _ADVICE.search(plain(question)) is not None
 
 
 def _not_known(
     missing: str,
     reason: str,
     instead: str,
-    link: str | None = None,
     place: TripPlace | None = None,
 ) -> NotKnown:
     return NotKnown(
@@ -121,19 +109,8 @@ def _not_known(
         missing=missing,
         reason=reason,
         instead=instead,
-        link=None if link is None else HttpUrl(link),
         about=None if place is None else PlaceRef(id=place.id, country=place.country),
     )
-
-
-def advice_reply() -> Reply:
-    widget = _not_known(
-        "Entry and safety advice",
-        "Layover can't answer that yet",
-        "Read the official travel advice",
-        TRAVEL_ADVICE,
-    )
-    return Reply(ADVICE_TEXT, [widget])
 
 
 def nothing_found(place: TripPlace | None = None) -> Reply:
@@ -198,9 +175,8 @@ def _nothing_for(binding: PlaceBinding, place: TripPlace) -> list[str]:
 
 def compose(answer: ResearchReply, binding: PlaceBinding, place: TripPlace) -> Reply:
     """The reply from the facts the model picked and the cards its calls found. Every word is
-    Layover's own. A choice of nothing shows every card there is, so the reply is never empty."""
-    if answer.about == "entry_or_safety":
-        return advice_reply()
+    Layover's own. A choice of nothing shows every card there is, so the reply is never empty. A
+    question about entry or safety is answered before this (`advised`)."""
     if not binding.cards:
         return nothing_found(place) if answer.about == "other" else _without_cards(binding, place)
     found = list(binding.cards.items())
@@ -238,11 +214,12 @@ async def research(
     saved: Sequence[StoredFact] = (),
     history: Sequence[TurnSummary] = (),
     today: date | None = None,
+    advise: AdviceFn,
 ) -> Reply:
     """Answer `question` about `place`. `saved` is the trip's facts, only when `place` is the
     trip's place."""
     if asks_advice(question):
-        return advice_reply()
+        return await advised(question, place, advise=advise, on_tool=on_tool)
     gateway = await models.gateway("research")
     prompt = load_prompt("research")
     binding = PlaceBinding(
@@ -267,6 +244,23 @@ async def research(
         raise ResearchError("SchemaMismatch") from None
     if not isinstance(answer, ResearchReply):
         raise ResearchError("no structured answer")
+    if answer.about == "entry_or_safety":
+        return await advised(question, place, advise=advise, on_tool=on_tool)
     for kind, got in binding.asked:
         on_tool(kind, got)
     return compose(answer, binding, place)
+
+
+async def advised(
+    question: str,
+    place: TripPlace,
+    *,
+    advise: AdviceFn,
+    on_tool: Callable[[FactKind, bool], None],
+) -> Reply:
+    """The answer from the official page, noted for the trace when a page was looked up."""
+    reply = await advise(question, place)
+    for widget in reply.widgets:
+        if isinstance(widget, AdviceCard) and widget.state != "not_known":
+            on_tool("advice_card", widget.state == "filled")
+    return reply

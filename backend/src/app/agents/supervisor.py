@@ -46,6 +46,7 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
+from app.agents.advice import AdviceFn, linked
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
@@ -68,7 +69,7 @@ from app.agents.place_steps import (
     with_brief,
     without_departure,
 )
-from app.agents.research import advice_reply, asks_advice, research
+from app.agents.research import asks_advice, research
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
@@ -145,7 +146,14 @@ class Team:
     research: ResearchFn | None = None
 
     @classmethod
-    def on(cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None) -> Team:
+    def on(
+        cls,
+        models: AgentModels,
+        *,
+        server: MCPServer,
+        advise: AdviceFn,
+        search: SearchFn | None = None,
+    ) -> Team:
         """The model-backed team. The brief agent reaches `find_departure` through Layover's MCP
         server (`server`); the search step calls the checked `search` directly (a tool step)."""
 
@@ -174,6 +182,7 @@ class Team:
                 saved=saved,
                 history=history,
                 today=today,
+                advise=advise,
             )
 
         return cls(
@@ -262,6 +271,7 @@ CHECKED: dict[FactKind, str] = {
     "time_difference": "Checked the time difference for {name}",
     "public_holidays": "Checked public holidays in {name}",
     "money": "Checked money in {name}",
+    "advice_card": "Checked travel advice for {name}",
 }
 COULD_NOT_GET: dict[FactKind, str] = {
     "map": "Couldn't get the map of {name}",
@@ -272,6 +282,7 @@ COULD_NOT_GET: dict[FactKind, str] = {
     "time_difference": "Couldn't get the time difference for {name}",
     "public_holidays": "Couldn't get public holidays for {name}",
     "money": "Couldn't get an exchange rate for {name}",
+    "advice_card": "Couldn't get travel advice for {name}",
 }
 
 
@@ -456,20 +467,17 @@ class Supervisor:
         follow the answer."""
         turn = routed.turn
         asks = destinations(routed.places, turn.text)
-        if asks_advice(turn.text):
-            reply = advice_reply()
+        target = asked_place(asks, turn.places)
+        if isinstance(target, TripPlace):
+            # A town named after "many places called ..." is asked the earlier question.
+            # Only for a place the classifier read: "Nice" alone may be a word.
+            asked = earlier_question(turn.text, turn.places) if asks else None
+            reply = await self._ask(turn, asked or turn.text, target)
+        elif any(isinstance(widget, Choices) for widget in target.widgets):
+            # "Which one do you mean?": the answer follows the pick.
+            return with_answer(target, Question(), turn.brief)
         else:
-            target = asked_place(asks, turn.places)
-            if isinstance(target, TripPlace):
-                # A town named after "many places called ..." is asked the earlier question.
-                # Only for a place the classifier read: "Nice" alone may be a word.
-                asked = earlier_question(turn.text, turn.places) if asks else None
-                reply = await self._ask(turn, asked or turn.text, target)
-            elif any(isinstance(widget, Choices) for widget in target.widgets):
-                # "Which one do you mean?": the answer follows the pick.
-                return with_answer(target, Question(), turn.brief)
-            else:
-                reply = target
+            reply = linked(target) if asks_advice(turn.text) else target
         question = question_about(asks, turn.places, "destination_facts")
         if question is not None:
             return with_answer(reply, question, turn.brief)

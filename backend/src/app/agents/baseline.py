@@ -32,12 +32,13 @@ from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, ConfigDict
 
 from app.agents import brief as brief_agent
+from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place, which_reply
-from app.agents.research import ResearchReply, advice_reply, asks_advice, compose
+from app.agents.research import ResearchReply, advised, asks_advice, compose
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -163,6 +164,7 @@ class _Run:
             question=turn.text,
         )
         self.unclear: Reply | None = None  # why `ask_about` could choose no place
+        self.chosen = False  # `ask_about` chose the place, from words in this message
 
     async def route(self, route: Route) -> None:
         if self._routed:
@@ -184,7 +186,7 @@ class _Run:
             return PlaceChosen(status="unclear", name=None, country=None)
         current = self.turn.places.current
         held = current is not None and same_place(current, target)
-        self.unclear, self.facts.place = None, target
+        self.unclear, self.facts.place, self.chosen = None, target, True
         self.facts.saved = self.turn.saved if held else ()
         return PlaceChosen(status="chosen", name=target.name, country=target.country)
 
@@ -251,8 +253,6 @@ def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChos
 
 def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     """The research agent's replies, from the same tested code."""
-    if asks_advice(run.turn.text):
-        return advice_reply()
     if run.unclear is not None:
         return run.unclear if run.unclear.text else replace(run.unclear, text=NO_SUCH_PLACE_TEXT)
     place = run.facts.place
@@ -261,6 +261,26 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     said = ResearchReply(show=answer.show, about=answer.about or "facts")
     reply = compose(said, run.facts, place)
     return replace(reply, checked=checked_lines(run.facts.asked, place))
+
+
+async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
+    """An entry or safety question, answered as the research agent's are. The baseline's prompt
+    calls no tool for one, so a question whose place the agent did not choose is never answered
+    about the trip's place by guess: it asks which place, with the official link."""
+    if run.unclear is not None:
+        unclear = run.unclear
+        return linked(unclear if unclear.text else replace(unclear, text=NO_SUCH_PLACE_TEXT))
+    place = run.facts.place
+    if place is None or not run.chosen:
+        return linked(which_reply(WHICH_PLACE_TEXT))
+    asked: list[tuple[FactKind, bool]] = []
+    reply = await advised(
+        run.turn.text,
+        place,
+        advise=advise,
+        on_tool=lambda kind, got: asked.append((kind, got)),
+    )
+    return replace(reply, checked=checked_lines(asked, place))
 
 
 # A `not_yet` that names one of these gets the route and the fixed reply the team gives it.
@@ -300,13 +320,19 @@ class Baseline:
 
     models: AgentModels
     server: MCPServer
+    advise: AdviceFn
     search: SearchFn | None = None
 
     @classmethod
     def on(
-        cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None
+        cls,
+        models: AgentModels,
+        *,
+        server: MCPServer,
+        advise: AdviceFn,
+        search: SearchFn | None = None,
     ) -> Baseline:
-        return cls(models, server, search)
+        return cls(models, server, advise, search)
 
     async def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
         """The graph's events: `classify` while the agent decides (the trip is made inside it, at
@@ -318,7 +344,11 @@ class Baseline:
         await run.route(route)
         yield GraphEvent("finished", "classify")
         yield GraphEvent("started", route)
-        reply = Baseline._reply(run, answer)
+        about_entry = answer.about == "entry_or_safety" or asks_advice(run.turn.text)
+        if answer.outcome == "facts" and about_entry:
+            reply = await _advice_reply(run, self.advise)
+        else:
+            reply = Baseline._reply(run, answer)
         yield GraphEvent("finished", route)
         yield GraphEvent("output", route, reply)
 

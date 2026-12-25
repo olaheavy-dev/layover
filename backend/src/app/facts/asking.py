@@ -189,7 +189,9 @@ async def place_fact(
     binding.calls += 1
     if binding.calls > MOST_CALLS:
         return {"status": "limit"}
-    source = next((s for s in access.sources() if s.kind == kind), None)
+    # Travel advice is quoted by code for an entry or safety question (`app.agents.advice`),
+    # never picked by the model: the trip panel's card is not offered to it.
+    source = next((s for s in access.sources() if s.kind == kind != "advice_card"), None)
     if source is None:
         return {"status": "not_available"}
     if kind in NEEDS_TOWN and place.kind in ("country", "region"):

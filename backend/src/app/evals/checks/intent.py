@@ -3,9 +3,10 @@
 from typing import get_args
 
 from app.agents import brief as brief_agent
+from app.agents.advice import ADVICE_TEXT, NO_PAGE_TEXT, UK_TEXT, UNREAD_TEXT
 from app.agents.clarify import is_own_question
 from app.agents.place_steps import WHICH_PLACE_TEXT
-from app.agents.research import ADVICE_TEXT, NOT_KNOWN_TEXT
+from app.agents.research import NOT_KNOWN_TEXT
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -58,7 +59,7 @@ _FIXED_WORDING = (
     WEB_TEXT,
     *_CAN_T_HELP_WORDING,
     *(text for text, _, _ in NOT_YET.values()),
-    ADVICE_TEXT,
+    *(text.split("{")[0] for text in (ADVICE_TEXT, UNREAD_TEXT, NO_PAGE_TEXT, UK_TEXT)),
     NOT_KNOWN_TEXT,
     WHICH_PLACE_TEXT,
 )

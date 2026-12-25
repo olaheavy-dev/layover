@@ -137,7 +137,9 @@ def which_reply(text: str) -> Reply:
 
 def _said_twice(reply: Reply, question: Question) -> bool:
     """Whether the question that asks for a town already says what the reply's words say."""
-    if not question.ask_town or WHICH_CARD not in reply.widgets:
+    cards = (w for w in reply.widgets if isinstance(w, NotKnown))
+    # By what is missing: an advice question's card also carries the official link.
+    if not question.ask_town or all(w.missing != WHICH_CARD.missing for w in cards):
         return False
     if reply.text == ASK_ONE_TEXT:
         return question.text.startswith(MORE_PLACES_TEXT.split("{out}")[0])

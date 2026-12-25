@@ -22,7 +22,7 @@ from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.money import Conversion, Money
 from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.time_difference import TimeDifference
-from app.facts import FactContext, FactSource, month_params, no_params
+from app.facts import FactContext, FactSource, month_params, no_params, registry
 from app.facts.asking import FactAccess, PlaceBinding, bind_place
 from app.mcp.server import build_server
 from app.trips.store import StoredFact
@@ -545,3 +545,18 @@ async def test_a_source_with_no_card_is_noted_as_missing(
     assert answer == {"status": "not_available"}
     assert bound.asked == [("sea_conditions", False)]
     assert bound.missing == ["sea_conditions"]
+
+
+async def test_travel_advice_is_not_fetched_for_the_model_though_it_has_a_source(
+    client: httpx.AsyncClient,
+) -> None:
+    """The trip panel reads it; a question about entry or safety is answered by code."""
+    access = FactAccess(
+        sources=lambda: registry.SOURCES,
+        client=lambda: client,
+        cache=lambda: None,  # type: ignore[arg-type,return-value]  # nothing is read
+    )
+
+    (answer,) = await ask(build_server(no_search, facts=access), binding(), {"kind": "advice_card"})
+
+    assert answer == {"status": "not_available"}

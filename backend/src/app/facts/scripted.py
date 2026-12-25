@@ -7,18 +7,20 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import TypeAdapter
+from pydantic import HttpUrl, TypeAdapter
 
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.widgets import Widget
 from app.facts import FactContext, FactSource, registry, travel
+from app.sources import fcdo
 from app.sources.facts_point import NO_POSITION, facts_point
+from app.sources.fcdo_pages import page_url
 
 _FIXTURES = Path(__file__).resolve().parent.parent / "data" / "scripted_facts.json"
 _WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
@@ -28,6 +30,30 @@ _WIDGET: TypeAdapter[Widget] = TypeAdapter(Widget)
 def _load() -> dict[str, Any]:
     data: dict[str, Any] = json.loads(_FIXTURES.read_text(encoding="utf-8"))
     return data
+
+
+def _label() -> SourceLabel:
+    named = _load()["source"]
+    return SourceLabel(
+        status="cached", source=named["name"], data_date=date.fromisoformat(named["date"])
+    )
+
+
+async def read_advice(slug: str) -> fcdo.Page:
+    """A made-up travel advice page, so scripted answers call no one."""
+    advice = _load()["advice"]
+    return fcdo.Page(
+        slug=slug,
+        title="Sample travel advice",
+        updated_on=date.fromisoformat(advice["updated_on"]),
+        blocks=tuple(
+            fcdo.Block(section, group, heading, text, page_url(slug))
+            for section, group, heading, text in advice["blocks"]
+        ),
+        label=_label().model_copy(
+            update={"source_url": HttpUrl(page_url(slug)), "captured_at": datetime.now(UTC)}
+        ),
+    )
 
 
 def _content(ctx: FactContext, kind: FactKind) -> dict[str, Any]:
@@ -83,12 +109,11 @@ def _content(ctx: FactContext, kind: FactKind) -> dict[str, Any]:
 
 def _scripted(source: FactSource) -> FactSource:
     async def fetch(ctx: FactContext) -> Widget | None:
+        if source.kind == "advice_card":
+            return await fcdo.advice_for(ctx.place, read=read_advice)
         if source.kind == "sea_conditions" and ctx.place.name in _load()["inland"]:
             return None  # no sea here, as the real source says
-        named = _load()["source"]
-        label = SourceLabel(
-            status="cached", source=named["name"], data_date=date.fromisoformat(named["date"])
-        )
+        label = _label()
         content = {"state": "filled", **_content(ctx, source.kind)}
         return _WIDGET.validate_python({"kind": source.kind, "sources": [label], **content})
 

@@ -23,6 +23,8 @@ from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents import advice
+from app.agents.advice import ADVICE_TEXT
 from app.agents.baseline import (
     Baseline,
     BaselineAnswer,
@@ -35,7 +37,6 @@ from app.agents.brief import BriefExtraction
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.place_steps import Reply as SupervisorReply
-from app.agents.research import ADVICE_TEXT
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -59,6 +60,7 @@ from app.contract.common import MoneyValue
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
 from app.contract.widgets.climate_chart import ClimateChart
+from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.contract.widgets.web_results import WebResults
 from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess
@@ -71,6 +73,7 @@ from app.tools.search_query import NotSearchable, SearchQuery
 from app.tools.web_search import results_widget
 from app.trips.models import Trip
 from app.trips.store import load_trip
+from tests.advice_pages import Pages
 from tests.app_start import app_started
 from tests.harness import Reply
 from tests.harness.maf import MafHarness
@@ -126,6 +129,9 @@ def reply_text(events: list[ChatEvent]) -> str:
     return "".join(e.delta for e in events if isinstance(e, TextMessageContent))
 
 
+advise = advice.answerer(Pages())
+
+
 async def no_search(query: SearchQuery) -> SearchRefused:
     return SearchRefused(reason="no_trip")
 
@@ -138,7 +144,7 @@ async def test_baseline_starts_a_trip_and_asks_what_is_missing(
 ) -> None:
     """The §5a plan_trip example gives everything but the nights, so the brief asks for them.
     Working: "about £800" is 80,000 pence (parse_budget). Source: the traveller's words."""
-    baseline = Baseline.on(models, server=server, search=no_search)
+    baseline = Baseline.on(models, server=server, advise=advise, search=no_search)
     events = await say(
         sessions, baseline, "Somewhere warm in May, about £800 for two, from Manchester"
     )
@@ -172,7 +178,7 @@ async def test_baseline_declines_not_travel_and_creates_no_trip(
         searched.append(query)
         return SearchRefused(reason="no_trip")
 
-    baseline = Baseline.on(models, server=server, search=spy)
+    baseline = Baseline.on(models, server=server, advise=advise, search=spy)
     events = await say(sessions, baseline, "Should I buy shares?")
     assert isinstance(events[-1], RunFinished), events[-1]
     assert reply_text(events) == DECLINE_TEXT
@@ -189,7 +195,7 @@ async def test_baseline_web_question_shows_results(
 ) -> None:
     """A listed place and topic: the `web_results` widget, labelled as a web search, and a trip."""
     search = fixture_search(sessions)
-    baseline = Baseline.on(models, server=server, search=search)
+    baseline = Baseline.on(models, server=server, advise=advise, search=search)
     events = await say(sessions, baseline, "How do I get around in Lisbon, Portugal?")
     assert isinstance(events[-1], RunFinished), events[-1]
     assert reply_text(events) == WEB_TEXT
@@ -220,7 +226,7 @@ async def test_baseline_sends_only_list_built_queries(
         sent.append(query)
         return await fixture(query)
 
-    baseline = Baseline.on(models, server=server, search=spy)
+    baseline = Baseline.on(models, server=server, advise=advise, search=spy)
     events = await say(
         sessions,
         baseline,
@@ -269,7 +275,7 @@ async def test_baseline_with_no_trip_id_refuses_the_search_and_says_it_cannot_he
     answer = answer_of("web_search")
     gateway = await models.gateway("brief")
     MafHarness().install_scripted(gateway, [asks, Reply(answer.model_dump_json())])
-    baseline = Baseline.on(models, server=server, search=spy)
+    baseline = Baseline.on(models, server=server, advise=advise, search=spy)
     turn = Turn("How do I get around in Lisbon, Portugal?", [], BriefState(), trip_id=None)
     outputs = [e.value async for e in baseline.run(turn) if e.kind == "output"]
     assert seen == [SearchRefused(reason="no_trip")]
@@ -401,7 +407,7 @@ async def test_baseline_valencia_without_a_country_asks_which_country(
     models: AgentModels, server: MCPServer, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
     """The same question the team answers with "Which country is Valencia in?"."""
-    baseline = Baseline.on(models, server=server, search=fixture_search(sessions))
+    baseline = Baseline.on(models, server=server, advise=advise, search=fixture_search(sessions))
     events = await say(sessions, baseline, "How do I get around in Valencia?")
     assert isinstance(events[-1], RunFinished), events[-1]
     assert reply_text(events) == WHICH_COUNTRY_TEXT.format(name="Valencia")
@@ -475,7 +481,9 @@ async def answered(
     MafHarness().install_scripted(gateway, script)
     turn = Turn(text, [], BriefState(when="May"), today=date(2026, 12, 22))
     outputs = [
-        e.value async for e in Baseline.on(models, server=server).run(turn) if e.kind == "output"
+        e.value
+        async for e in Baseline.on(models, server=server, advise=advise).run(turn)
+        if e.kind == "output"
     ]
     [reply] = outputs
     assert isinstance(reply, SupervisorReply)
@@ -590,11 +598,29 @@ async def test_baseline_never_mixes_two_places(
     assert reply.checked == ("Checked typical weather for Porto",)
 
 
-async def test_baseline_gives_the_fixed_answer_to_an_entry_question(
+async def test_baseline_answers_an_entry_question_from_the_official_page(
     models: AgentModels, facts_server: MCPServer
 ) -> None:
-    reply = await answered(models, facts_server, "Do I need a visa for Porto?", [facts_of()])
-    assert reply.text == ADVICE_TEXT
+    reply = await answered(
+        models,
+        facts_server,
+        "Do I need a visa for Portugal?",
+        [tool_call("ask_about", place="Portugal", country=None), facts_of()],
+    )
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert [widget.kind for widget in reply.widgets] == ["advice_card", "passages"]
+    assert reply.checked == ("Checked travel advice for Portugal",)
+
+
+async def test_baseline_never_guesses_the_place_of_an_entry_question(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """The agent chose no place: the trip's is not assumed, as the question may name another."""
+    reply = await answered(models, facts_server, "Do I need a visa for Japan?", [facts_of()])
+    assert reply.text == WHICH_PLACE_TEXT
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
 
 
 async def test_baseline_asks_which_place_when_there_is_none(

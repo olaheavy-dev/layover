@@ -19,6 +19,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.telemetry import TelemetryConfig
 
 from app import api, db, health
+from app.agents import advice
 from app.agents.baseline import Baseline
 from app.agents.models import AgentModels
 from app.agents.supervisor import Team
@@ -35,7 +36,7 @@ from app.mcp.server import build_server
 from app.mcp.server import http_app as mcp_http_app
 from app.problems import UnhandledErrors, install_problem_handlers
 from app.settings import Settings, get_settings
-from app.sources import time_difference
+from app.sources import fcdo, time_difference
 from app.tools import search_query
 from app.tools.query_check import WebSearch
 from app.tracing import export_requested, instrument_database
@@ -89,12 +90,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # never a run error that each Try again would repeat (and pay a classifier call for). Scripted,
     # the team always has one (the recorded one).
     search = app.state.web_search if scripted or settings.tavily_api_key else None
+    # Entry and safety answers read the official page; a scripted app reads a made-up one.
+    advise = advice.answerer(
+        scripted_facts.read_advice if scripted else fcdo.reader(lambda: app.state.facts_client)
+    )
     # AGENT_DESIGN=baseline (the evaluations only; production refuses it) answers with one agent
     # on the same tools instead of the team. `run_chat` takes either.
     app.state.team = (
-        Baseline.on(app.state.agent_models, server=app.state.mcp_server, search=search)
+        Baseline.on(
+            app.state.agent_models, server=app.state.mcp_server, search=search, advise=advise
+        )
         if settings.agent_design == "baseline"
-        else Team.on(app.state.agent_models, server=app.state.mcp_server, search=search)
+        else Team.on(
+            app.state.agent_models, server=app.state.mcp_server, search=search, advise=advise
+        )
     )
     # Query spans only when a trace export is set up (or a provider was passed in, as tests do).
     provider = app.state.tracer_provider

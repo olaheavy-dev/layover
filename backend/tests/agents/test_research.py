@@ -19,11 +19,12 @@ import httpx
 import pytest
 from mcp.server.mcpserver import MCPServer
 
+from app.agents import advice
+from app.agents.advice import ADVICE_TEXT
 from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.research import (
-    ADVICE_TEXT,
     NEEDS_TOWN_TEXT,
     NOT_KNOWN_TEXT,
     ResearchError,
@@ -36,7 +37,7 @@ from app.chat.offer import PlaceState
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import IntentResult
-from app.contract.place import PlaceWidget, TripPlace
+from app.contract.place import PlaceRef, PlaceWidget, TripPlace
 from app.contract.widgets.climate_chart import ClimateChart, ClimateMonth
 from app.contract.widgets.money import Money
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
@@ -46,6 +47,7 @@ from app.llm.maf import scripted
 from app.mcp.server import build_server
 from app.tools.place_match import PlaceAsk, about_place, places
 from app.trips.store import StoredFact
+from tests.advice_pages import Pages
 from tests.facts.places import LISBON, month
 
 pytestmark = pytest.mark.anyio
@@ -97,6 +99,7 @@ class Run:
     def __init__(self, models: AgentModels, server: MCPServer) -> None:
         self.models, self.server = models, server
         self.asked: list[str] = []  # the tool calls reported for the trace
+        self.pages = Pages()  # the GOV.UK pages read
 
     async def __call__(
         self,
@@ -136,6 +139,7 @@ class Run:
                 saved=held,
                 history=history,
                 today=today,
+                advise=advice.answerer(self.pages),
             )
 
         team = Team(classify=classify, extract=extract, research=ask)
@@ -427,23 +431,51 @@ async def test_a_country_question_refuses_weather_and_asks_for_a_town(run: Run) 
     assert reply.ask_town
 
 
-async def test_an_entry_question_links_to_official_advice_and_shows_no_card(run: Run) -> None:
-    # No script entry: the model is never asked.
-    reply = await run("Do I need a visa for Lisbon?", None, "Lisbon")
+async def test_an_entry_question_is_answered_from_the_official_page(run: Run) -> None:
+    """INTENT-08. No script entry: the model is never asked."""
+    reply = await run("Do I need a visa for Portugal?", None, "Portugal")
 
-    assert reply.text == ADVICE_TEXT
-    (card,) = reply.widgets
-    assert isinstance(card, NotKnown)
-    assert str(card.link) == TRAVEL_ADVICE
-    assert run.asked == []
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert kinds(reply) == ["advice_card", "passages"]
+    assert reply.checked == ("Checked travel advice for Portugal",)
+    assert run.pages.asked == ["portugal"]
+    assert run.asked == ["advice_card"]
 
 
 async def test_the_model_can_also_say_a_question_is_about_entry(run: Run) -> None:
     said = answers(about="entry_or_safety", tools=[])
-    reply = await run("How long can I stay there?", said)
+    reply = await run("How are things for visitors there?", said)
 
-    assert reply.text == ADVICE_TEXT
-    assert kinds(reply) == ["not_known"]
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert kinds(reply) == ["advice_card", "passages"]
+
+
+async def test_an_advice_question_about_the_trips_own_place_asks_no_country(run: Run) -> None:
+    """Valencia is a name many places share; a trip about Spain's means that one (#287)."""
+    reply = await run("Is Valencia safe?", None, "Valencia", current=listed("Valencia", "Spain"))
+
+    assert kinds(reply) == ["advice_card"]  # no recording for Spain: the link alone
+    assert run.pages.asked == ["spain"]
+
+
+async def test_a_trip_saved_under_an_old_country_gets_todays_page(run: Run) -> None:
+    yalta = listed("Yalta", "Ukraine").model_copy(update={"country": "Russia"})
+
+    reply = await run("Is it safe?", None, current=yalta)
+
+    assert run.pages.asked == ["ukraine"]
+    assert reply.widgets[0].about == PlaceRef(id=yalta.id, country="Russia")  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("named", [(), ("Victoria",), ("Positano",)])
+async def test_an_advice_question_with_no_place_still_links_to_the_advice(
+    run: Run, named: tuple[str, ...]
+) -> None:
+    reply = await run("Do I need a visa?", None, *named, current=None)
+
+    (widget,) = [w for w in reply.widgets if isinstance(w, NotKnown)]
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert run.pages.asked == []
 
 
 @pytest.mark.parametrize(
@@ -696,6 +728,7 @@ async def recorded(
         server=server,
         on_tool=lambda kind, got: asked.append(kind),
         today=TODAY,
+        advise=advice.answerer(Pages()),
     )
     return reply, asked
 

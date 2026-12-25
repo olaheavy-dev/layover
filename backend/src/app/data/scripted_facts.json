@@ -11,5 +11,15 @@
   "daylight": {"sunrise": "06:00:00", "sunset": "20:00:00", "day_length_minutes": 840},
   "time_difference": {"uk_offset_minutes": 0, "place_offset_minutes": 60, "difference_minutes": 60},
   "holiday_name": "Sample holiday",
-  "money": {"to_currency": "EUR", "rate": "1.00", "rate_kind": "average"}
+  "money": {"to_currency": "EUR", "rate": "1.00", "rate_kind": "average"},
+  "advice": {
+    "updated_on": "2026-12-01",
+    "blocks": [
+      ["warnings", "Warnings and insurance", "Sample warnings", "A sample warning. It is not about any real place."],
+      ["entry", "Entry requirements", "Sample visa requirements", "A sample entry rule. It is not about any real place."],
+      ["safety", "Safety and security", "Sample crime", "A sample passage about crime. It is not about any real place."],
+      ["health", "Health", "Sample vaccine requirements", "A sample health note. It is not about any real place."],
+      ["help", "Getting help", "Sample emergency numbers", "A sample number to call. It is not about any real place."]
+    ]
+  }
 }

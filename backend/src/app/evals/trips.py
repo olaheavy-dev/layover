@@ -250,6 +250,7 @@ class RealDriver:
             return self._passes[key]
         import httpx
 
+        from app.agents import advice
         from app.agents.baseline import Baseline
         from app.agents.models import AgentModels
         from app.agents.supervisor import Team
@@ -258,6 +259,7 @@ class RealDriver:
         from app.facts import registry
         from app.facts.asking import FactAccess
         from app.mcp.server import build_server
+        from app.sources import fcdo
         from app.tools.query_check import WebSearch
 
         settings = pass_settings(self._url, model, design, self._cap)
@@ -284,10 +286,11 @@ class RealDriver:
                 cache=lambda: SourceCache(sessions),
             ),
         )
+        advise = advice.answerer(fcdo.reader(lambda: client))
         team: Any = (
-            Baseline.on(models, server=server, search=search)
+            Baseline.on(models, server=server, search=search, advise=advise)
             if design == "baseline"
-            else Team.on(models, server=server, search=search)
+            else Team.on(models, server=server, search=search, advise=advise)
         )
         built = (sessions, team, queries, models)
         self._passes[key] = built
