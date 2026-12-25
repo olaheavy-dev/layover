@@ -17,6 +17,7 @@ import httpx
 import structlog
 from sqlalchemy import ColumnClause, Select, Text, cast, func, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.contract.common import SourceLabel
@@ -143,19 +144,24 @@ async def _search(
     )
     by_meaning: list[GuidePassage] = []
     asked = _clean(question)
-    # Meaning finds something for any text, so a question with no word in it is not asked. With no
-    # vector to compare it with, the question does not wait for the model.
-    if re.search(r"\w", asked) and await _has_vectors(place.id, sessions):
-        vector = await vectors.question(asked)
-        if vector is not None:
-            by_meaning = await search_meaning(
-                place.id,
-                vector,
-                sessions=sessions,
-                at_least=vectors.min_similarity,
-                quotable=True,
-            )
-    vectors.fill_later(place.id, sessions)
+    # Each read has its own session, closed (and so rolled back) if it fails.
+    try:
+        # Meaning finds something for any text, so a question with no word in it is not asked. With
+        # no vector to compare it with, the question does not wait for the model.
+        if re.search(r"\w", asked) and await _has_vectors(place.id, sessions):
+            vector = await vectors.question(asked)
+            if vector is not None:
+                by_meaning = await search_meaning(
+                    place.id,
+                    vector,
+                    sessions=sessions,
+                    at_least=vectors.min_similarity,
+                    quotable=True,
+                )
+        vectors.fill_later(place.id, sessions)
+    except SQLAlchemyError as error:
+        # Text has answered. The error's type only: its message could quote the question's vector.
+        log.error("guide_meaning_not_searched", error=type(error).__name__)
     found = {p.id: p for p in [*by_text, *by_meaning]}
     ranked = join_ranks([[p.id for p in by_text], [p.id for p in by_meaning]])
     return [found[i] for i in ranked[:limit]]

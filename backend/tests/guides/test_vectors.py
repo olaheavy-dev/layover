@@ -6,21 +6,25 @@ Expected failure before the module exists: `app.guides.vectors` cannot be import
 from __future__ import annotations
 
 import asyncio
+import gc
 import re
 import subprocess
 import sys
 import threading
 from collections.abc import AsyncIterator, Callable, Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 import structlog
-from sqlalchemy import event, select, update
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import event, select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.contract.widgets.passages import Passages
-from app.guides.models import EMBEDDING, GuidePassageRow
+from app.guides import vectors as module
+from app.guides.models import EMBEDDING, Guide, GuidePassageRow
 from app.guides.search import search_guides
 from app.guides.store import ensure_guide
 from app.guides.vectors import (
@@ -76,11 +80,14 @@ class Fake:
         self.fails: Exception | None = None
         self.running = 0
         self.most_running = 0
+        self.order: list[str] = []  # each call as it starts
+        self.entered = threading.Event()  # a call has started
 
     def _enter(self, hold: threading.Event | None) -> None:
         self.threads.add(threading.current_thread().name)
         self.running += 1
         self.most_running = max(self.most_running, self.running)
+        self.entered.set()
         try:
             if hold is not None:
                 assert hold.wait(5)
@@ -91,11 +98,13 @@ class Fake:
 
     def passages(self, texts: Sequence[str]) -> list[list[float]]:
         self.batches.append(list(texts))
+        self.order.append("batch")
         self._enter(self.hold_passages)
         return [meaning(text, 100) for text in texts]
 
     def question(self, text: str) -> list[float]:
         self.questions.append(text)
+        self.order.append("question")
         self._enter(self.hold_question)
         return meaning(text, 200)
 
@@ -506,3 +515,166 @@ def test_the_real_model_puts_a_passage_that_means_the_question_first() -> None:
         return sum(a * b for a, b in zip(question, other, strict=True))
 
     assert alike(tarts) > alike(trams)
+
+
+async def until(true: Callable[[], bool]) -> None:
+    """Let the event loop run until `true` holds."""
+    async with asyncio.timeout(5):
+        while not true():  # noqa: ASYNC110 - what is waited for sets no event
+            await asyncio.sleep(0.01)
+
+
+async def seed(sessions: Sessions, place_id: str) -> None:
+    async with sessions() as session, session.begin():
+        day, now = date(2026, 12, 1), datetime.now(UTC)
+        session.add(
+            Guide(place_id=place_id, title=place_id, revision=1, revised_on=day, fetched_at=now)
+        )
+        await session.flush()
+        session.add(
+            GuidePassageRow(
+                place_id=place_id, position=0, section="Eat", heading="Eat", text="Dish."
+            )
+        )
+
+
+@pytest.mark.anyio
+async def test_a_cancelled_question_leaves_no_error_for_asyncio_to_log() -> None:
+    """asyncio logs a future's unread error, message and all, when the future is dropped."""
+    fake = Fake()
+    fake.hold_question = threading.Event()
+    fake.fails = RuntimeError("custard tarts, the traveller's words")
+    vectors = GuideVectors(lambda: fake)
+    loop = asyncio.get_running_loop()
+    reported: list[dict[str, Any]] = []
+    before = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _, context: reported.append(context))
+    try:
+        asking = asyncio.create_task(vectors.question("custard tarts"))
+        await until(fake.entered.is_set)
+        asking.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asking
+        fake.hold_question.set()
+        vectors._thread.submit(lambda: None).result(5)  # the model has raised
+        await asyncio.sleep(0.01)
+        await vectors.close()
+        del asking, vectors
+        gc.collect()
+    finally:
+        loop.set_exception_handler(before)
+    assert reported == []
+
+
+@pytest.mark.anyio
+async def test_a_question_waits_behind_one_batch_however_many_places_are_filling(
+    sessions: Sessions, make: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    places = ["Q1", "Q2", "Q3"]
+    for place_id in places:
+        await seed(sessions, place_id)
+    ready: list[str] = []  # each fill that has read its passages and next wants the model
+    real = module._passage_text
+
+    def reading(section: str, heading: str, text: str) -> str:
+        ready.append(text)
+        return real(section, heading, text)
+
+    monkeypatch.setattr(module, "_passage_text", reading)
+    fake = Fake()
+    fake.hold_passages = threading.Event()
+    vectors = make(fake)
+    for place_id in places:
+        vectors.fill_later(place_id, sessions)
+    await until(lambda: len(ready) == len(places) and fake.entered.is_set())
+    asking = asyncio.create_task(vectors.question("sweet"))
+    await asyncio.sleep(0)  # the question is now in the thread's queue
+    fake.hold_passages.set()
+    assert await asking is not None
+    await vectors.settle()
+    assert fake.order == ["batch", "question", "batch", "batch"]
+
+
+@pytest.mark.anyio
+async def test_a_question_that_ran_out_of_time_before_starting_never_runs(
+    sessions: Sessions, make: Make
+) -> None:
+    await seed(sessions, "Q1")
+    fake = Fake()
+    fake.hold_passages = threading.Event()
+    vectors = make(fake, limit=0.05)
+    vectors.fill_later("Q1", sessions)
+    await until(fake.entered.is_set)
+    assert await vectors.question("too late") is None
+    fake.hold_passages.set()
+    await vectors.settle()
+    assert await vectors.question("sweet") is not None
+    assert fake.questions == ["sweet"]
+
+
+@pytest.mark.anyio
+async def test_each_kind_of_fault_is_warned_of_once(make: Make) -> None:
+    fake = Fake()
+    fake.hold_question = threading.Event()
+    vectors = make(fake, limit=0.05)
+    with structlog.testing.capture_logs() as logs:
+        assert await vectors.question("one") is None
+        fake.hold_question.set()
+        await until(lambda: vectors._late is None or vectors._late.done())
+        vectors._limit = 5
+        fake.fails = RuntimeError("broken")
+        for question in ("two", "three"):
+            assert await vectors.question(question) is None
+    assert [entry["error"] for entry in logs] == ["slow", "RuntimeError"]
+
+
+@pytest.mark.anyio
+async def test_a_closed_model_answers_no_question() -> None:
+    fake = Fake()
+    fake.hold_question = threading.Event()
+    vectors = GuideVectors(lambda: fake)
+    running = asyncio.create_task(vectors.question("running"))
+    await until(fake.entered.is_set)
+    queued = asyncio.create_task(vectors.question("queued"))
+    await asyncio.sleep(0)
+    await vectors.close()
+    fake.hold_question.set()
+    assert (await running) is None
+    assert (await queued) is None
+    with structlog.testing.capture_logs() as logs:
+        assert await vectors.question("after") is None
+    assert logs == []
+    assert fake.questions == ["running"]
+
+
+@pytest.mark.anyio
+async def test_a_database_fault_in_the_search_by_meaning_keeps_the_text_result(
+    database_url: str,
+) -> None:
+    """The vector column is dropped inside a transaction that is rolled back. Every session is on
+    its one connection, so a failed statement left open would break the reads that follow."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    async with engine.connect() as connection:
+        transaction = await connection.begin()
+        shared = async_sessionmaker(
+            bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+        )
+        await store(shared)
+        async with shared() as session, session.begin():
+            await session.execute(text("ALTER TABLE guide_passages DROP COLUMN embedding"))
+        vectors = GuideVectors(Fake)
+        with structlog.testing.capture_logs() as logs:
+            card = await ask(shared, "custard tarts", vectors)
+        assert (card.state, texts(card)) == ("filled", [TARTS])
+        assert [(entry["event"], entry["error"]) for entry in logs] == [
+            ("guide_meaning_not_searched", "ProgrammingError")
+        ]
+        assert "custard" not in str(logs)
+        async with shared() as session, session.begin():  # a later write still commits
+            await session.execute(update(Guide).values(title="Lisbon"))
+        with structlog.testing.capture_logs() as logs:
+            await filled(shared, vectors)
+        assert [entry["event"] for entry in logs] == ["guide_vectors_not_stored"]
+        await vectors.close()
+        await transaction.rollback()
+    await engine.dispose()

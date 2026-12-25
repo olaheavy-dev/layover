@@ -6,7 +6,7 @@ Layover to be turned into a vector, and none is logged.
 
 A passage gets its vector in the background, after a question about its place: that question, and
 any asked before the vector is saved, is answered by text. A model that is missing, broken or slow
-is never waited for: text answers, and one warning is logged.
+is never waited for: text answers, and one warning is logged for each kind of fault.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from fractions import Fraction
 from functools import partial
 from pathlib import Path
@@ -22,10 +22,10 @@ from typing import Protocol
 
 import structlog
 from sqlalchemy import select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.guides.models import EMBEDDING, GuidePassageRow
-from app.guides.store import DATABASE_ERRORS
 from app.settings import Settings
 
 log = structlog.get_logger()
@@ -35,8 +35,10 @@ MODEL = "BAAI/bge-small-en-v1.5"
 # short question (https://huggingface.co/BAAI/bge-small-en-v1.5). fastembed does not add it.
 QUESTION_PREFIX = "Represent this sentence for searching relevant passages: "
 DIMENSIONS = 384
-# Passages made into vectors at one time. A question waits behind at most one such batch: 8 halves
-# that wait against 16, for about the same memory (measured, register 25 Dec 2026).
+# Passages made into vectors at one time. Only one batch is queued at a time, however many places
+# are being filled, so a question waits behind at most that batch and any questions before it. 8
+# halves that wait against 16, for about the same memory (measured with one guide being embedded,
+# register 25 Dec 2026).
 BATCH = 8
 # The longest a question waits for its vector before text answers alone, in seconds.
 QUESTION_LIMIT = 2.0
@@ -110,9 +112,11 @@ class GuideVectors:
         self._thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="guide-vectors")
         self._embedder: Embedder | None = None
         self._unloadable = False
-        self._warned = False
-        self._late: asyncio.Future[list[float]] | None = None  # a question that ran over time
+        self._closed = False
+        self._warned: set[str] = set()
+        self._late: asyncio.Future[list[float]] | None = None  # running past its question
         self._filling: dict[str, asyncio.Task[None]] = {}
+        self._turns: tuple[asyncio.AbstractEventLoop, asyncio.Lock] | None = None
 
     def _model(self) -> Embedder:
         """Runs on the model's thread."""
@@ -127,23 +131,30 @@ class GuideVectors:
         return self._embedder
 
     def _warn(self, error: str) -> None:
-        if not self._warned:
-            self._warned = True
+        """One warning for each kind of fault: an early slow answer hides no later broken model."""
+        if error not in self._warned:
+            self._warned.add(error)
             # The error's type only: its message could quote what was being embedded.
             log.warning("guide_vectors_unavailable", error=error)
 
     async def question(self, text: str) -> list[float] | None:
-        """The question's vector, or None when the model is missing, broken or slow."""
-        if self._unloadable or (self._late is not None and not self._late.done()):
+        """The question's vector, or None when the model is missing, broken, slow or closed."""
+        if self._closed or self._unloadable or (self._late is not None and not self._late.done()):
             return None
-        call = asyncio.get_running_loop().run_in_executor(
-            self._thread, lambda: self._model().question(text)
-        )
-        done, _ = await asyncio.wait({call}, timeout=self._limit)
+        job = self._thread.submit(lambda: self._model().question(text))
+        call = asyncio.wrap_future(job)
+        # Read its error, however this question ends: asyncio logs an unread one with its message,
+        # which could quote the question.
+        call.add_done_callback(lambda c: None if c.cancelled() else c.exception())
+        try:
+            done, _ = await asyncio.wait({call}, timeout=self._limit)
+        except asyncio.CancelledError:
+            self._abandon(job, call)
+            raise
+        if self._closed:
+            return None
         if not done:
-            self._late = call
-            # Read its error, if it has one, so asyncio does not log it with the question.
-            call.add_done_callback(lambda c: None if c.cancelled() else c.exception())
+            self._abandon(job, call)
             self._warn("slow")
             return None
         error = call.exception()
@@ -152,10 +163,16 @@ class GuideVectors:
             return None
         return call.result()
 
+    def _abandon(self, job: Future[list[float]], call: asyncio.Future[list[float]]) -> None:
+        """Drop a call nobody waits for. One not yet started never runs. One already running cannot
+        be stopped, so no other question is queued behind it."""
+        if not job.cancel():
+            self._late = call
+
     def fill_later(self, place_id: str, sessions: async_sessionmaker[AsyncSession]) -> None:
         """Start making the vectors the place's passages lack, unless that is already running.
         Nothing waits for it."""
-        if self._unloadable or place_id in self._filling:
+        if self._closed or self._unloadable or place_id in self._filling:
             return
         task = asyncio.get_running_loop().create_task(self._fill(place_id, sessions))
         self._filling[place_id] = task
@@ -181,18 +198,27 @@ class GuideVectors:
                     return
                 texts = [_passage_text(r.section, r.heading, r.text) for r in rows]
                 # No session is held while the model works.
-                made = await asyncio.get_running_loop().run_in_executor(
-                    self._thread, partial(self._passages, texts)
-                )
+                async with self._turn():
+                    made = await asyncio.get_running_loop().run_in_executor(
+                        self._thread, partial(self._passages, texts)
+                    )
                 async with sessions() as session, session.begin():
                     # By row: a passage a newer guide has replaced is simply not there.
                     for row, vector in zip(rows, made, strict=True):
                         one = update(EMBEDDING.table).where(EMBEDDING.table.c.id == row.id)
                         await session.execute(one.values(embedding=vector))
-        except DATABASE_ERRORS as error:
+        except SQLAlchemyError as error:
             log.error("guide_vectors_not_stored", error=type(error).__name__)
         except Exception as error:  # nothing waits for this task, so nothing else would see it
             self._warn(type(error).__name__)
+
+    def _turn(self) -> asyncio.Lock:
+        """Held while a batch is queued or running, so one place's batch is queued at a time and
+        the places take turns. A lock belongs to one event loop."""
+        loop = asyncio.get_running_loop()
+        if self._turns is None or self._turns[0] is not loop:
+            self._turns = (loop, asyncio.Lock())
+        return self._turns[1]
 
     def _passages(self, texts: Sequence[str]) -> list[list[float]]:
         return self._model().passages(texts)
@@ -203,6 +229,8 @@ class GuideVectors:
             await asyncio.wait(set(self._filling.values()))
 
     async def close(self) -> None:
+        """Stop. A question in flight or asked later gets None, so text answers it."""
+        self._closed = True
         for task in list(self._filling.values()):
             task.cancel()
         await asyncio.gather(*self._filling.values(), return_exceptions=True)
