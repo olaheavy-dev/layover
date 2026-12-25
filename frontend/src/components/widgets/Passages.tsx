@@ -23,7 +23,7 @@ function Terms({ passage }: { passage: Passage }) {
 
 function Quote({ passage }: { passage: Passage }) {
   return (
-    <blockquote className="border-border-primary border-l-2 pl-3 text-sm whitespace-pre-wrap">
+    <blockquote className="border-border-primary border-l-2 pl-3 text-sm wrap-anywhere whitespace-pre-wrap">
       {passage.text}
     </blockquote>
   );
@@ -108,6 +108,7 @@ export function Passages({ widget }: { widget: Quoted }) {
       state={frameState(widget.state)}
       sources={widget.sources}
       missing={widget.missing}
+      emptyText="Nothing is quoted."
     >
       {body}
     </WidgetFrame>

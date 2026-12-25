@@ -121,4 +121,13 @@ describe("Privacy", () => {
       "the place you choose and the facts shown about it",
     );
   });
+
+  it("names what the travel guide lookups receive, and that the question stays", () => {
+    render(<Privacy />);
+    const guides = (document.getElementById("guides")?.textContent ?? "").replace(/\s+/g, " ");
+    expect(guides).toContain("Wikidata receives only the place’s ID in Wikidata");
+    expect(guides).toContain("Wikivoyage only the guide’s title");
+    expect(guides).toContain("Your question is not sent to either");
+    expect(guides).toContain("the AI model reads your question and those passages");
+  });
 });

@@ -28,6 +28,22 @@ describe("Passages", () => {
   });
 });
 
+describe("Passages, a travel guide", () => {
+  it("empty: says nothing is quoted, not that something is still to come", async () => {
+    const widget = (await sampleOf("passages", "filled")) as Parameters<
+      typeof Passages
+    >[0]["widget"];
+    render(<Passages widget={{ ...widget, state: "empty", passages: [] }} />);
+    expect(screen.getByText("Nothing is quoted.")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing to show yet")).toBeNull();
+  });
+
+  it("breaks a long word rather than widening the card", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    expect(screen.getByText("Sample passage, not real advice.")).toHaveClass("wrap-anywhere");
+  });
+});
+
 describe("Passages, the date", () => {
   it("says the date is when the page was updated", async () => {
     render(<Passages widget={await sampleOf("passages", "filled")} />);

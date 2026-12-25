@@ -479,3 +479,25 @@ test.describe("a day with only a sunrise, or only a sunset", () => {
     });
   }
 });
+
+test("what a place is like for food is answered with the guide's own words", async ({ page }) => {
+  await agreeToLisbon(page);
+
+  // Scripted: the search gives four made-up passages, and the picker takes three of them.
+  await say(page, "What's Lisbon like for food?");
+  await expect(
+    log(page).getByText(
+      "Here is what Wikivoyage's travel guide to Lisbon says, quoted word for word.",
+    ),
+  ).toBeVisible();
+  const quotes = log(page).locator("blockquote").filter({ visible: true });
+  await expect(quotes).toHaveCount(3);
+  // A nested list keeps its indent.
+  await expect(quotes.nth(1)).toHaveCSS("white-space", "pre-wrap");
+  await expect(page.getByRole("link", { name: "CC BY-SA 4.0" }).first()).toBeVisible();
+  const wide = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(wide).toBe(0);
+  await scan(page);
+});

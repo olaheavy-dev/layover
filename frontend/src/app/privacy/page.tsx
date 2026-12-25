@@ -49,6 +49,10 @@ export const metadata: Metadata = { title: "Privacy" };
 //    are saved with the trip: backend/src/app/trips/models.py (trips.place, trip_facts). Travel
 //    advice asks GOV.UK for one page by its address, chosen from Layover's reviewed table:
 //    backend/src/app/sources/fcdo.py and fcdo_pages.py.
+// 13. Travel guides: backend/src/app/guides/fetch.py sends Wikidata the place's ID and
+//    Wikivoyage a page title; guides/search.py searches the stored copy; agents/guides.py sends the
+//    question and the passages to the model (test_guides.py, "the question is not sent to the
+//    guide's hosts").
 // 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
 const LINK = "text-text-link underline";
 
@@ -127,6 +131,14 @@ export default function Privacy() {
             trip&apos;s place or for a place you ask about entry or safety. GOV.UK receives only
             which country&apos;s or territory&apos;s page is asked for. Daylight, the time
             difference and public holidays are worked out on Layover&apos;s own servers.
+          </p>
+          <p id="guides">
+            <strong>Travel guides.</strong> When you ask what a place is like, Layover&apos;s own
+            servers may ask Wikidata which Wikivoyage guide is about the place, and then ask
+            Wikivoyage for that guide. Wikidata receives only the place&rsquo;s ID in Wikidata, and
+            Wikivoyage only the guide&rsquo;s title. Your question is not sent to either: Layover
+            searches its own copy of the guide. To choose which passages to quote, the AI model
+            reads your question and those passages.
           </p>
           <p>
             <strong>Maps.</strong> The maps come from OpenFreeMap. When a map shows, your browser
