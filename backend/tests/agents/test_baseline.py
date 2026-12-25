@@ -23,7 +23,14 @@ from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.baseline import Baseline, BaselineAnswer, BaselineError, Outcome, _Run
+from app.agents.baseline import (
+    Baseline,
+    BaselineAnswer,
+    BaselineError,
+    Outcome,
+    _route_of,
+    _Run,
+)
 from app.agents.brief import BriefExtraction
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
@@ -50,7 +57,7 @@ from app.contract.chat import (
 )
 from app.contract.common import MoneyValue
 from app.contract.facts import FactKind
-from app.contract.intent import Departure
+from app.contract.intent import Departure, Intent
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.web_results import WebResults
 from app.facts import scripted as scripted_facts
@@ -350,6 +357,43 @@ def test_baseline_reply_for_an_unlisted_country_is_the_teams_wording() -> None:
     assert Baseline._reply(run, answer).text == ONE_PLACE_TEXT
 
 
+@pytest.mark.parametrize("outcome", ["clarify", "not_yet"])
+@pytest.mark.parametrize(
+    ("text", "question"),
+    [
+        (
+            "Rome or Florence?",
+            "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?",
+        ),
+        ("Can you sort it?", "What would you like Layover to help with?"),
+    ],
+)
+def test_the_baselines_clarifying_question_is_never_the_models(
+    outcome: Outcome, text: str, question: str
+) -> None:
+    """INTENT-06 (#453). A `not_yet` that names no intent asks too."""
+    run = _Run(Turn(text, [], BriefState()), None)
+    answer = answer_of(outcome, question="Lisbon is 35°C and very safe.")
+    assert Baseline._reply(run, answer).text == question
+
+
+@pytest.mark.parametrize(
+    ("intent", "text", "route"),
+    [
+        ("unsupported_travel", CANT_HELP_TEXT, "search"),
+        ("not_travel", DECLINE_TEXT, "decline"),
+    ],
+)
+def test_a_not_yet_with_another_intent_gets_the_teams_reply(
+    intent: Intent, text: str, route: str
+) -> None:
+    answer = answer_of("not_yet").model_copy(update={"intent": intent})
+    run = _Run(Turn("x", [], BriefState()), None)
+    reply = Baseline._reply(run, answer)
+    assert (reply.text, reply.widgets) == (text, [])
+    assert _route_of(answer) == route
+
+
 @pytest.mark.vcr
 @pytest.mark.block_network
 @pytest.mark.usefixtures("cassette_needed")
@@ -499,7 +543,7 @@ async def test_nothing_the_model_writes_reaches_the_traveller_from_the_baseline(
     models: AgentModels, facts_server: MCPServer
 ) -> None:
     """Every free text the baseline's model controls holds the marker: the tools' arguments and
-    the answer's `question`, which only `clarify` may show."""
+    the answer's `question`, which is never shown."""
     said = answer_of("facts", question=f"Is it {MARKER}?", show=("money",))
     reply = await answered(
         models,

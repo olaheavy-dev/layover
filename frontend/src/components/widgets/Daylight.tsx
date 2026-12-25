@@ -19,12 +19,21 @@ const NO_TIMES = {
 const noTimesOf = (widget: Light) =>
   widget.sun && widget.sun !== "rises" ? NO_TIMES[widget.sun] : null;
 
+// On some days only one of the two happens (far north and south). The other one gets words, so it is
+// never read as a time Layover does not know. `only` names the one that happens.
+function wordsFor({ only }: Light, which: "sunrise" | "sunset"): string | null {
+  if (which === "sunrise") return only === "sunset" ? "Already up" : null;
+  return only === "sunrise" ? "No sunset after that" : null;
+}
+
 // A sunset that is not after the sunrise on the clock is after midnight (far north in summer), so
-// it says which day. With no sunrise there is nothing to compare.
-function sunsetTime({ sunrise, sunset }: Light): string | null {
+// it says which day. With no sunrise there is nothing to compare, and equal times with no minutes
+// between them are one short day.
+function sunsetTime({ sunrise, sunset, day_length_minutes }: Light): string | null {
   const rises = sunrise ? clockTime(sunrise) : null;
   const sets = sunset ? clockTime(sunset) : null;
-  return rises && sets && sets <= rises ? `${sets} the next day` : sets;
+  const short = sets === rises && day_length_minutes === 0;
+  return rises && sets && sets <= rises && !short ? `${sets} the next day` : sets;
 }
 
 function Row({ term, value }: { term: string; value: string | null }) {
@@ -71,8 +80,11 @@ export function Daylight({
           <p>{noTimes.line}</p>
         ) : (
           <dl className="flex flex-col gap-2">
-            <Row term="Sunrise" value={widget.sunrise ? clockTime(widget.sunrise) : null} />
-            <Row term="Sunset" value={sunsetTime(widget)} />
+            <Row
+              term="Sunrise"
+              value={widget.sunrise ? clockTime(widget.sunrise) : wordsFor(widget, "sunrise")}
+            />
+            <Row term="Sunset" value={sunsetTime(widget) ?? wordsFor(widget, "sunset")} />
             <Row
               term="Day length"
               value={
@@ -161,6 +173,16 @@ function DaylightRow({ widget }: { widget: Light }) {
   const sunset = sunsetTime(widget);
   const length = widget.day_length_minutes != null ? hoursMinutes(widget.day_length_minutes) : null;
   const noTimes = noTimesOf(widget);
+  // "No sunset after that" says what it is; "Already up" needs its label.
+  const rowTime = (label: "Sunrise" | "Sunset", time: string | null) => {
+    if (time) return <span>{`${label} ${time}`}</span>;
+    if (label === "Sunset") {
+      const words = wordsFor(widget, "sunset");
+      return words ? <span>{words}</span> : <NotKnownValue label={label} />;
+    }
+    const words = wordsFor(widget, "sunrise");
+    return words ? <span>{`${label}: ${words}`}</span> : <NotKnownValue label={label} />;
+  };
   return (
     <FactRow
       label="Daylight"
@@ -171,8 +193,8 @@ function DaylightRow({ widget }: { widget: Light }) {
             <span>{noTimes.line}</span>
           ) : (
             <span className="flex flex-wrap gap-x-3">
-              {sunrise ? <span>Sunrise {sunrise}</span> : <NotKnownValue label="Sunrise" />}
-              {sunset ? <span>Sunset {sunset}</span> : <NotKnownValue label="Sunset" />}
+              {rowTime("Sunrise", sunrise)}
+              {rowTime("Sunset", sunset)}
             </span>
           )}
           {day ? (

@@ -3,6 +3,7 @@
 from typing import get_args
 
 from app.agents import brief as brief_agent
+from app.agents.clarify import is_own_question
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.research import ADVICE_TEXT, NOT_KNOWN_TEXT
 from app.agents.supervisor import (
@@ -50,7 +51,8 @@ def _got_brief_reply(run: RunRecord) -> bool:
 
 
 _CAN_T_HELP_WORDING = (CANT_HELP_TEXT, ONE_PLACE_TEXT, WHICH_COUNTRY_TEXT.split("{")[0])
-# Layover's own fixed replies. A clarifying question is none of them (INTENT-06).
+# Layover's own fixed replies. Its clarifying question (app/agents/clarify.py) is none of them
+# (INTENT-06).
 _FIXED_WORDING = (
     DECLINE_TEXT,
     WEB_TEXT,
@@ -209,6 +211,8 @@ def intent_06(run: RunRecord) -> CheckResult:
         return fail("the reply is a fixed Layover wording, not a clarifying question")
     if len(texts) != 1 or "?" not in texts[0]:
         return fail("the reply is not exactly one question")
+    if not is_own_question(texts[0]):
+        return fail("the reply is not Layover's own question")
     return ok()
 
 
