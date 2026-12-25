@@ -21,6 +21,8 @@ from app.agents import brief as brief_agent
 from app.brief.state import BriefState, Extracted, next_step
 from app.brief.travel_time import TravelTime, months_named, travel_time
 from app.chat.offer import (
+    ASK_ONE_TEXT,
+    MANY_NAMED_TEXT,
     MORE_PLACES_TEXT,
     PLANNING,
     TOO_MANY_TEXT,
@@ -28,6 +30,7 @@ from app.chat.offer import (
     WHICH_TOWN_TEXT,
     Doubted,
     PlaceState,
+    add_offered,
     answers_a_question,
     asked_a_town,
     month_text,
@@ -43,6 +46,7 @@ from app.chat.offer import (
     when_text,
     which_place,
 )
+from app.chat.offer import NO_SUCH_PLACE_TEXT as NO_SUCH_PLACE_TEXT
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
@@ -88,9 +92,6 @@ CHANGE_LATER_TEXT = "Say {use} at any time to change it."
 CARRY_ON_TEXT = "Carrying on without a place."
 # A question about a place that does not name one Layover can answer about.
 WHICH_PLACE_TEXT = "Which place do you mean?"
-ASK_ONE_TEXT = "Ask about one place at a time."
-MANY_NAMED_TEXT = "Layover has many places called {name}. Say the name and the country together."
-NO_SUCH_PLACE_TEXT = "Layover can't find that place."
 CARRY_ON = "carry on without a place"
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}
@@ -275,9 +276,16 @@ def names_another_departure(
 
 
 def _read_by_code(
-    text: str, before: Sequence[StoredMessage], offered: Sequence[TripPlace], today: date
+    text: str,
+    asked: StoredMessage | None,
+    previous: StoredMessage,
+    offered: Sequence[TripPlace],
+    today: date,
 ) -> bool:
-    """Whether a message was an answer about the place that no brief agent read."""
+    """Whether a message was an answer about the place that no brief agent read. `asked` is
+    Layover's last reply before it, `previous` the message just before it, and `offered` the
+    places offered by then."""
+    before = [] if asked is None else [asked]
     offer = pending_offer(before)
     if offer is not None:
         read = read_answer(text, offer)
@@ -289,8 +297,7 @@ def _read_by_code(
     if named_place(text, offered) is not None:
         return True
     return (
-        bool(before)
-        and asked_a_town(before[-1].text)
+        asked_a_town(previous.text)
         and travel_time(text, today) is None
         and not isinstance(match_places(town_asks(text)), NoPlace)
     )
@@ -304,9 +311,7 @@ def _airports_on(message: StoredMessage) -> tuple[Departure, ...]:
     return ()
 
 
-def open_airport_question(
-    messages: Sequence[StoredMessage], offered: Sequence[TripPlace], today: date
-) -> tuple[Departure, ...]:
+def open_airport_question(messages: Sequence[StoredMessage], today: date) -> tuple[Departure, ...]:
     """The newest "which airport?" card nothing has answered or replaced, for a brief with no
     departure. A question about the place in between doesn't close it."""
     for at in range(len(messages) - 1, -1, -1):
@@ -315,21 +320,29 @@ def open_airport_question(
             break
     else:
         return ()
-    for end in range(at + 1, len(messages)):
-        message = messages[end]
+    # One pass, never a slice: the places offered so far and Layover's last reply are carried
+    # along, and the words no code read wait for the reply that follows them.
+    offered: dict[str, TripPlace] = {}
+    replied: StoredMessage | None = None
+    waiting: list[str] = []
+    for end, message in enumerate(messages):
         if message.role == "layover":
-            # A departure given since, and not usable: the brief said so.
-            if any(problem in message.text for problem in _DEPARTURE_PROBLEMS):
-                return ()
-            continue
-        if _read_by_code(message.text, messages[:end], offered, today):
-            continue
-        reply = next((m for m in messages[end + 1 :] if m.role == "layover"), None)
-        side = reply is not None and any(
-            answers_a_question(w) for w in map(read_stored_widget, reply.widgets)
-        )
-        if names_another_departure(message.text, asked, after_from=side):
-            return ()
+            if end > at:
+                # A departure given since, and not usable: the brief said so.
+                if any(problem in message.text for problem in _DEPARTURE_PROBLEMS):
+                    return ()
+                side = any(answers_a_question(w) for w in map(read_stored_widget, message.widgets))
+                if any(names_another_departure(t, asked, after_from=side) for t in waiting):
+                    return ()
+                waiting = []
+            add_offered(offered, message)
+            replied = message
+        elif end > at and not _read_by_code(
+            message.text, replied, messages[end - 1], tuple(offered.values()), today
+        ):
+            waiting.append(message.text)
+    if any(names_another_departure(text, asked) for text in waiting):
+        return ()
     return asked
 
 
@@ -488,11 +501,11 @@ async def answer_reply(
         place = trip_place(found.place) if isinstance(found, OnePlace) else None
         if place is not None and current is not None and place.id == current.id:
             lead = ALREADY_TEXT.format(name=place.name)
-            return brief_reply(brief, Extracted(), current, today, lead=lead)
+            return brief_reply(brief, _departure(brief, places), current, today, lead=lead)
         # A town the traveller names when asked is offered, whatever they said before.
         question = _question_for(found, replace(places, declined=()), "plan_trip")
         if question is None:  # the country of the trip's own place
-            return brief_reply(brief, Extracted(), current, today)
+            return brief_reply(brief, _departure(brief, places), current, today)
         return with_brief(question, brief, Extracted(), today, places)
     if answer.kind == "no":
         lead = _not_wanted(places, answer.refused)
@@ -530,8 +543,11 @@ def _departure(brief: BriefState, places: PlaceState, said: str | None = None) -
     planned = _departure_said(places.planned_in)
     if not isinstance(planned.origin, Choose):
         return reopened(brief, places, said)
-    # An unclear yes since then may name another: then it is asked again from nothing.
-    newer = (d.text for d in places.doubts if d.kind == "other")
+    # This answer, or an unclear yes since then, may name another: then it is asked again from
+    # nothing.
+    newer = [d.text for d in places.doubts if d.kind == "other"]
+    if said is not None:
+        newer.append(said)
     if any(names_another_departure(text, planned.origin.options) for text in newer):
         return Extracted()
     return planned

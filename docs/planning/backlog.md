@@ -85,7 +85,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
-| 231 | #451 | Airport question after a place question: four small gaps | Build 3 | `review-followup` during step 3 |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 3 | `noticed` during step 3 |
 | 236 | #450 | The chat can say a message was not sent when it was saved | Build 3 | `noticed` during step 3 |
 | 237 | #454 | The lines showing what Layover checked are lost on reload | Build 3 | `noticed` during step 3 |

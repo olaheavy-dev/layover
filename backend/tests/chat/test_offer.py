@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from random import Random
 
 import pytest
 
-from app.agents.place_steps import PlaceAnswer, Reply, answer_reply
+from app.agents.place_steps import (
+    PlaceAnswer,
+    Reply,
+    answer_reply,
+    open_airport_question,
+)
 from app.agents.research import nothing_found
 from app.brief.state import BriefState, Extracted
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
+    UNKNOWN_TEXT,
     Answer,
     Named,
     PlaceState,
@@ -27,9 +34,12 @@ from app.chat.offer import (
     when_text,
     which_place,
 )
-from app.contract.intent import Intent
+from app.contract.common import SourceLabel
+from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
+from app.contract.widgets.choices import ChoiceOption, Choices
 from app.contract.widgets.place_offer import PlaceOffer
+from app.tools.airports import Choose, find_departure, group_value
 from app.tools.place_match import (
     OnePlace,
     PlaceAsk,
@@ -476,3 +486,65 @@ def test_a_stored_reply_for_an_unknown_place_is_still_read(first: str, second: s
     ]
     state = PlaceState.from_stored(messages, None, (), asked_town=True)
     assert state.asked_about == "A trip to Positano in May"
+
+
+class _Counted(Sequence[StoredMessage]):
+    """Messages that count how many are read from them, a slice's copies included."""
+
+    def __init__(self, messages: list[StoredMessage]) -> None:
+        self.messages = messages
+        self.read = 0
+
+    def __len__(self) -> int:
+        return len(self.messages)
+
+    def __getitem__(self, at):  # type: ignore[no-untyped-def]
+        got = self.messages[at]
+        self.read += len(got) if isinstance(at, slice) else 1
+        return got
+
+
+def _airports_asked() -> tuple[StoredMessage, tuple[Departure, ...]]:
+    london = find_departure("London")
+    assert isinstance(london, Choose)
+    card = Choices(
+        kind="choices",
+        state="filled",
+        question="Which one?",
+        options=[
+            ChoiceOption(label=d.label, value=group_value(d), departure=d) for d in london.options
+        ],
+        sources=[SourceLabel(status="fallback", source="A test")],
+    )
+    return _message(2, "layover", card), tuple(london.options)
+
+
+@pytest.mark.parametrize("pairs", [50, 500])
+def test_the_airport_question_reads_each_message_a_few_times(pairs: int) -> None:
+    """Reading back must not copy the list at every step (#451). The bound is a count, so it
+    does not depend on the clock: each message is read at most three times."""
+    card, asked = _airports_asked()
+    messages = [_message(1, "traveller"), card]
+    for n in range(pairs):
+        messages.append(replace(_message(2 * n + 3, "traveller"), text="four nights"))
+        messages.append(_message(2 * n + 4, "layover"))
+    counted = _Counted(messages)
+
+    assert open_airport_question(counted, date(2026, 12, 22)) == asked
+    assert counted.read <= 3 * len(messages)
+
+
+@pytest.mark.parametrize("pairs", [50, 500])
+def test_a_long_run_of_town_questions_reads_each_message_a_few_times(pairs: int) -> None:
+    """The same for the walk back through "which town?" answers (#451)."""
+    messages = []
+    for n in range(pairs):
+        messages.append(replace(_message(2 * n + 1, "traveller"), text="Zzyzx"))
+        reply = _message(2 * n + 2, "layover")
+        messages.append(replace(reply, text=UNKNOWN_TEXT.format(out="carry on")))
+    counted = _Counted(messages)
+
+    state = PlaceState.from_stored(counted, None, (), asked_town=True)
+
+    assert state.asked_about == "Zzyzx"
+    assert counted.read <= 6 * len(messages)
