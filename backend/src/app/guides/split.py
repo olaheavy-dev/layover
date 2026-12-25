@@ -9,12 +9,18 @@ colon (a paragraph, a list item or a listing) introduces what follows it:
 
 - the run of list lines (`*`, `#`, `;`, `:`) and listings after it, over blank lines, pictures,
   maps and notes beside the text; or
-- when no such run follows, the next paragraph; or a table.
+- when no such run follows, the next paragraph.
 
 Whatever ends in a colon inside that introduces more in the same way. A heading or a horizontal
 rule always ends it. All of it is one passage: when any part cannot be shown, or the whole is over
-MAX_PASSAGE, none of it is stored. A boxed note, or a list of places drawn by a template, standing
-right after the colon counts as a part that cannot be shown.
+MAX_PASSAGE, none of it is stored.
+
+A table, a boxed note, or a line that is only templates Layover cannot read (a list of places
+drawn by a template, say) is a hidden part: a reader sees it and Layover cannot show it. Right
+after a colon, or between two items or listings of a governed list, it belongs to the block, so
+none of the block is stored (a paragraph after a table that ends in a colon starts afresh, as its
+own introduction). After the list's last item it is left out on its own. No list is
+joined into one passage across it.
 
 What Layover cannot show as a reader of the page sees it is left out, never patched, so no sentence
 is left saying something else:
@@ -45,7 +51,7 @@ from app.sources.wikivoyage_see import template_params
 
 MAX_PASSAGE = 1200
 # Anyone can edit a guide, so what one page may store is limited. The largest of the ten measured
-# guides stores 302 passages and 116,282 characters of text, so 600,000 characters (headings
+# guides stores 301 passages and 115,864 characters of text, so 600,000 characters (headings
 # included) is about five times it.
 MAX_HEADING = 200
 MAX_PASSAGES = 2000
@@ -461,7 +467,8 @@ def _paragraph(text: str) -> list[str]:
 @dataclass(frozen=True)
 class _Unit:
     """One piece of the page. `kind` is "paragraph", "indented" (a `:` line), "item" (a list item
-    with those under it), "listing", "box", "table", "break" (a blank line) or "end" (a heading or
+    with those under it), "listing", "box", "table", "break" (a blank line, or something beside
+    the text such as a map) or "end" (a heading or
     a rule). `text` is None when it cannot be shown."""
 
     kind: str
@@ -473,6 +480,8 @@ class _Unit:
 
 # What a run of list lines is made of.
 _RUN = frozenset({"indented", "item", "listing"})
+# What a reader sees and Layover cannot show.
+_HIDDEN = frozenset({"box", "table"})
 
 
 class _Reader:
@@ -552,9 +561,16 @@ class _Reader:
         self.item = []
 
     def end_paragraph(self) -> None:
-        if self.words:
-            self._prose("paragraph", " ".join(self.words))
-            self.words = []
+        if not self.words:
+            return
+        line = " ".join(self.words)
+        self.words = []
+        # Only templates and marks, and unreadable: a box drawn by a template, not a sentence.
+        only = _SLOT.search(line) and not _TAIL.sub(" ", line).strip(" ,.;'")
+        if only and _render(line, taken=self.taken) is None:
+            self._put("box")
+        else:
+            self._prose("paragraph", line)
 
     def end(self, kind: str) -> None:
         self.end_paragraph()
@@ -668,23 +684,28 @@ def _governed(units: list[_Unit], at: int) -> tuple[list[_Unit], int]:
             continue
         if kind == "end":
             break
-        if kind == "box":
+        if block[-1].kind == "table" and kind == "paragraph" and units[at].introduces:
+            break  # the table was what was introduced, and this introduces its own
+        if kind in _HIDDEN:
             # It cannot be shown, and may not be what was introduced: what follows goes with it.
             block.append(units[at])
             at += 1
             continue
+        hidden: list[_Unit] = []  # met in a run, and not yet followed by more of it
         if kind in _RUN:
-            while at < len(units) and (
-                units[at].kind in _RUN or units[at].kind in ("break", "box")
-            ):
+            while at < len(units) and units[at].kind in _RUN | _HIDDEN | {"break"}:
                 if units[at].kind in _RUN:
-                    block.append(units[at])
+                    block += [*hidden, units[at]]
+                    hidden = []
+                elif units[at].kind in _HIDDEN:
+                    hidden.append(units[at])
                 at += 1
         else:
             block.append(units[at])
             at += 1
         if not block[-1].introduces:
             break
+        block += hidden  # right after a colon
     return block, at
 
 
