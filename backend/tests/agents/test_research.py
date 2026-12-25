@@ -972,6 +972,71 @@ async def test_a_meaning_on_the_trips_own_page_answers(
     assert run.pages.asked == [page]
 
 
+# The trip's page settles a name only for a region or a country on it, never a town.
+NEW_YORK = listed("New York City", "United States")
+
+
+@pytest.mark.parametrize(
+    ("name", "current"),
+    [
+        ("Paris", NEW_YORK),
+        ("Barcelona", listed("Manila", "Philippines")),
+        ("Boston", listed("London", "United Kingdom")),
+    ],
+)
+async def test_a_town_on_the_trips_page_is_not_taken_for_the_name(
+    run: Run, name: str, current: TripPlace
+) -> None:
+    reply = await run(f"Is {name} safe?", None, name, current=current)
+
+    assert kinds(reply) == ["choices"]
+    assert len(pages_offered(reply)) > 1
+    assert run.pages.asked == []
+
+
+async def test_two_towns_on_the_trips_page_are_not_taken_for_the_names(run: Run) -> None:
+    reply = await run("Is Paris or Rome safe?", None, "Paris", "Rome", current=NEW_YORK)
+
+    assert reply.text == ASK_ONE_TEXT
+    assert run.pages.asked == []
+
+
+async def test_a_trip_with_no_gov_uk_page_settles_no_name(run: Run) -> None:
+    """Jersey has none, and nor has Christmas Island: having none in common settles nothing."""
+    helier = listed("Saint Helier", "Jersey")
+
+    reply = await run("Is Saint Peter safe?", None, "Saint Peter", current=helier)
+
+    assert pages_offered(reply) == {"Antigua and Barbuda", "Barbados", "Jersey"}
+    assert run.pages.asked == []
+
+
+# A town elsewhere with a country's own name does not put the country in question.
+@pytest.mark.parametrize(("name", "page"), [("Lebanon", "lebanon"), ("Jamaica", "jamaica")])
+async def test_a_countrys_own_name_means_the_country(run: Run, name: str, page: str) -> None:
+    await run(f"Is {name} safe?", None, name, current=None)
+
+    assert run.pages.asked == [page]
+
+
+@pytest.mark.parametrize("name", ["USA", "America"])
+@pytest.mark.parametrize("current", [None, LISBON], ids=["no-trip", "on-a-trip"])
+async def test_usa_and_america_are_the_united_states(
+    run: Run, name: str, current: TripPlace | None
+) -> None:
+    reply = await run(f"Do I need a visa for {name}?", None, name, current=current)
+
+    assert run.pages.asked == ["usa"]
+    assert kinds(reply)[0] == "advice_card"
+
+
+def test_usa_with_its_country_is_still_the_japanese_town() -> None:
+    target = asked_place([PlaceAsk(name="Usa", country="Japan")], PlaceState(), advice=True)
+
+    assert isinstance(target, TripPlace)
+    assert (target.name, target.country) == ("Usa", "Japan")
+
+
 @pytest.mark.parametrize(
     ("name", "country", "found"),
     [

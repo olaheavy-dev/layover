@@ -221,9 +221,9 @@ def _reviewed(ask: PlaceAsk) -> PlaceAsk | None:
 
 def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply | None:
     """For an entry or safety question, the place a name means: regions and countries count with
-    the towns, and names on more than one GOV.UK page are asked about, never guessed, unless one
-    of them is on the trip's own page. None leaves the name to the usual matching, which also says
-    when the list doesn't have it."""
+    the towns, and names on more than one GOV.UK page are asked about, never guessed, unless a
+    region or a country among them is on the trip's own page. None leaves the name to the usual
+    matching, which also says when the list doesn't have it."""
     name = fold(ask.name)
     read = _reviewed(ask)
     if read is None:
@@ -235,7 +235,12 @@ def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply
         if any(same_place(current, place) for place in found):
             return current
         here = _page_key(current)
-        there = [place for place in found if _page_key(place) == here]
+        # Never a town: a New York trip does not make "Paris" the one in the USA.
+        there = [
+            place
+            for place in found
+            if place.kind in ("country", "region") and _page_key(place) == here
+        ]
         if here != "none" and there:
             return _best(name, there)
     pages: dict[str, list[TripPlace]] = {}
