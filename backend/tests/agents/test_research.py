@@ -20,7 +20,7 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 
 from app.agents import advice
-from app.agents.advice import ADVICE_TEXT
+from app.agents.advice import ADVICE_TEXT, WHOLE_TEXT
 from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
@@ -452,7 +452,7 @@ async def test_the_model_can_also_say_a_question_is_about_entry(run: Run) -> Non
     said = answers(about="entry_or_safety", tools=[])
     reply = await run("How are things for visitors there?", said)
 
-    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert reply.text == WHOLE_TEXT.format(name="Portugal")
     assert kinds(reply) == ["advice_card", "passages"]
 
 

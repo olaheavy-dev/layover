@@ -13,7 +13,8 @@ from app.sources.fcdo_pages import advice_page
 def _params(ctx: FactContext) -> str:
     """The page the place takes, so a card read from another page is asked for again."""
     page = advice_page(ctx.place)
-    return "" if page is None else page.slug
+    # "warnings": a card kept before cards said what FCDO advises against is read again.
+    return "" if page is None else f"{page.slug} warnings"
 
 
 def _unavailable(ctx: FactContext) -> AdviceCard:

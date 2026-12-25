@@ -1,8 +1,9 @@
 """Tests for travel advice from GOV.UK (app.sources.fcdo and fcdo_pages), issue #435.
 
 The recordings in tests/recorded/govuk/ are Content API answers captured on 25 Dec 2026 (Open
-Government Licence v3.0): Portugal, India (which has regional risks) and Hong Kong, and the index
-of pages (written by tools/refresh_fcdo_pages.py). The `live` test rewrites the three pages.
+Government Licence v3.0): Portugal, India (which has regional risks), Hong Kong, Afghanistan, Saudi
+Arabia (a "Pilgrimage" part) and the United Arab Emirates, and the index
+of pages (written by tools/refresh_fcdo_pages.py). The `live` test rewrites the pages.
 
 Each expected date is the "Updated:" date read on the public page on 25 Dec 2026, and each
 expected quote was read on that page.
@@ -10,13 +11,15 @@ expected quote was read on that page.
 
 from __future__ import annotations
 
+import asyncio
 import html
 import itertools
 import json
 import re
 import time
+from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
@@ -26,13 +29,20 @@ from app.contract.place import TripPlace
 from app.contract.widgets.not_known import TRAVEL_ADVICE
 from app.sources import fcdo
 from app.sources.errors import SourceFailed
-from app.sources.fcdo_pages import advice_page, listed_today
+from app.sources.fcdo_pages import AdvicePage, advice_page, listed_today
 from app.tools.place_match import about_place, places
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
 
 pytestmark = pytest.mark.anyio
 
-RECORDED = ("portugal", "india", "hong-kong")
+RECORDED = (
+    "portugal",
+    "india",
+    "hong-kong",
+    "afghanistan",
+    "saudi-arabia",
+    "united-arab-emirates",
+)
 
 
 def listed(name: str, country: str) -> TripPlace:
@@ -59,6 +69,10 @@ async def card_for(place: TripPlace, answer: httpx.Response | Exception) -> Any:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         card = await fcdo.advice_for(place, read=lambda slug: fcdo.read_page(slug, client=client))
     return card, asked
+
+
+LISBON = listed("Lisbon", "Portugal")
+_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}")
 
 
 # --- which page -------------------------------------------------------------------------------
@@ -245,6 +259,153 @@ def page_with(warnings: str) -> fcdo.Page:
     return fcdo.parse_page("portugal", changed, read_at=datetime.now(UTC))
 
 
+def changed(slug: str, **details: Any) -> dict[str, Any]:
+    payload = recorded(slug)
+    return {**payload, "details": {**payload["details"], **details}}
+
+
+def read(slug: str, payload: Any) -> fcdo.Page:
+    return fcdo.parse_page(slug, payload, read_at=datetime(2026, 12, 25, tzinfo=UTC))
+
+
+@pytest.mark.parametrize(
+    ("slug", "name", "lines"),
+    [
+        (
+            "afghanistan",
+            "Afghanistan",
+            ["FCDO advises against all travel to Afghanistan."],
+        ),
+        (
+            "saudi-arabia",
+            "Saudi Arabia",
+            [
+                "FCDO advises against all travel to parts of Saudi Arabia.",
+                "FCDO advises against all but essential travel to parts of Saudi Arabia.",
+            ],
+        ),
+        ("portugal", "Portugal", []),
+    ],
+)
+def test_the_card_says_what_fcdo_advises_against(slug: str, name: str, lines: list[str]) -> None:
+    """Working: `details.alert_status` of each recording; "all travel" is said first. The
+    wording is the owner's (25 Dec 2026)."""
+    place = listed(name, name)
+
+    card = fcdo.filled_card(place, AdvicePage(slug, name), parsed(slug))
+
+    assert card.warnings == lines
+
+
+def test_a_whole_country_but_essential_alert_has_its_line() -> None:
+    status = ["avoid_all_but_essential_travel_to_whole_country"]
+    page = read("portugal", changed("portugal", alert_status=status))
+
+    card = fcdo.filled_card(LISBON, AdvicePage("portugal", "Portugal"), page)
+
+    assert card.warnings == ["FCDO advises against all but essential travel to Portugal."]
+
+
+@pytest.mark.parametrize(
+    "details",
+    [{"alert_status": None}, {"alert_status": ["avoid_everything"]}, {"alert_status": "x"}],
+    ids=["null", "unknown", "not-a-list"],
+)
+def test_an_alert_status_that_is_not_known_is_never_no_warning(details: dict[str, Any]) -> None:
+    with pytest.raises(SourceFailed):
+        read("portugal", changed("portugal", **details))
+
+
+def test_a_missing_alert_status_is_a_changed_format() -> None:
+    payload = recorded("portugal")
+    kept = {k: v for k, v in payload["details"].items() if k != "alert_status"}
+
+    with pytest.raises(SourceFailed):
+        read("portugal", {**payload, "details": kept})
+
+
+def test_the_card_says_when_the_page_has_a_map() -> None:
+    """Afghanistan's recording has `details.image`; Portugal's has none."""
+    for slug, name, has in (("afghanistan", "Afghanistan", True), ("portugal", "Portugal", False)):
+        page = AdvicePage(slug, name)
+        assert fcdo.filled_card(listed(name, name), page, parsed(slug)).has_map is has
+
+
+def test_a_new_part_is_offered_and_not_lost() -> None:
+    blocks = [b for b in parsed("saudi-arabia").blocks if b.section == "other"]
+
+    assert blocks
+    assert {b.group for b in blocks} == {"Pilgrimage"}
+    assert blocks[0].url.startswith(
+        "https://www.gov.uk/foreign-travel-advice/saudi-arabia/pilgrimage"
+    )
+
+
+@pytest.mark.parametrize("part", ["entry-requirements", "safety-and-security", "health"])
+def test_a_page_without_one_main_part_is_refused(part: str) -> None:
+    parts = [p for p in recorded("portugal")["details"]["parts"] if p["slug"] != part]
+
+    with pytest.raises(SourceFailed):
+        read("portugal", changed("portugal", parts=parts))
+
+
+@pytest.mark.parametrize("tag", ["dt", "dd", "section", "address", "blockquote", "article"])
+def test_the_words_of_two_blocks_never_join(tag: str) -> None:
+    page = page_with(f"<{tag}>one</{tag}><{tag}>two</{tag}>")
+
+    first = next(b for b in page.blocks if b.section == "warnings")
+
+    assert first.text == "one\n\ntwo"
+
+
+def test_a_script_left_open_never_swallows_the_rest_silently() -> None:
+    with pytest.raises(SourceFailed):
+        page_with("<p>One.</p><script>var a;<p>Two.</p>")
+
+
+def test_the_passages_hold_every_block_of_the_sections_asked() -> None:
+    page = parsed("portugal")
+    sections = get_args(fcdo.Section)
+
+    quoted = fcdo.passages_of(
+        LISBON, AdvicePage("portugal", "Portugal"), page, sections, lambda blocks: frozenset()
+    )
+
+    assert sorted(p.text for p in quoted.passages) == sorted(b.text for b in page.blocks)
+    assert len(quoted.passages) == len(page.blocks)
+
+
+class Drip(httpx.AsyncByteStream):
+    """An answer that keeps sending, a byte at a time, and never ends in time."""
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        while True:
+            await asyncio.sleep(0.02)
+            yield b" "
+
+
+async def test_a_page_that_drips_in_is_given_up_with_its_link(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(fcdo, "TOTAL_SECONDS", 0.2)
+
+    async with asyncio.timeout(5):
+        card, _ = await card_for(LISBON, httpx.Response(200, stream=Drip()))
+
+    assert (card.state, card.updated_on) == ("error", None)
+
+
+async def test_a_uk_place_saved_under_another_country_is_still_in_the_uk() -> None:
+    york = listed("York", "United Kingdom").model_copy(
+        update={"country": "France", "country_code": "FR"}
+    )
+
+    card, asked = await card_for(york, httpx.Response(500))
+
+    assert card is None
+    assert asked == []
+
+
 def test_html_is_read_as_text_and_never_kept() -> None:
     page = page_with(
         "<h2>One</h2><script>steal()</script><style>p{}</style>"
@@ -386,7 +547,8 @@ async def test_live_record_the_page(slug: str) -> None:
     keys = ("base_path", "document_type", "title", "public_updated_at", "updated_at")
     kept = {key: payload[key] for key in keys} | {"withdrawn_notice": payload["withdrawn_notice"]}
     details = payload["details"]
-    kept["details"] = {key: details[key] for key in ("reviewed_at", "updated_at", "parts")}
+    wanted = ("reviewed_at", "updated_at", "alert_status", "image", "parts")
+    kept["details"] = {key: details[key] for key in wanted if key in details}
     fcdo.parse_page(slug, kept, read_at=datetime.now(UTC))
     record = Recording(
         provider="govuk",
@@ -397,4 +559,5 @@ async def test_live_record_the_page(slug: str) -> None:
     )
     path = RECORDED_DIR / "govuk" / f"{slug}.json"
     text = json.dumps(record.model_dump(mode="json"), ensure_ascii=False, indent=1)
+    text = _ADDRESS.sub("[address removed]", text)  # a recording holds no email address
     path.write_text(text + "\n", encoding="utf-8")

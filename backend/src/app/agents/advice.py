@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
+from typing import get_args
 
 from pydantic import HttpUrl
 
@@ -24,7 +25,15 @@ from app.sources import fcdo
 from app.sources.fcdo_pages import advice_page, listed_today
 from app.sources.time_difference import is_uk
 
-ADVICE_TEXT = "Here is GOV.UK's travel advice for {name}, quoted word for word."
+# The owner's wording (25 Dec 2026). `WHOLE_TEXT`: no part of the page fits the question.
+ADVICE_TEXT = (
+    "Here is what GOV.UK's {name} travel advice says about this, quoted word for word. "
+    "The full page is linked below."
+)
+WHOLE_TEXT = (
+    "Here is what GOV.UK's {name} travel advice says, quoted word for word. "
+    "The full page is linked below."
+)
 UNREAD_TEXT = "Layover couldn't read GOV.UK's travel advice for {name} just now. The link is below."
 NO_PAGE_TEXT = (
     "Layover has no GOV.UK travel advice page for {name}. "
@@ -35,75 +44,115 @@ UK_TEXT = "GOV.UK's foreign travel advice does not cover the UK, so Layover has 
 # The answer about one place: the question and the place code chose.
 AdviceFn = Callable[[str, TripPlace], Awaitable[Reply]]
 
+_SAFETY: tuple[fcdo.Section, ...] = ("warnings", "safety", "regional")
 # Which sections a question asks about, by its words.
-_ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = (
-    (
-        ("entry",),
-        re.compile(
-            r"\b(?:visas?|passports?|etias|esta|eta|authori[sz]ation|entry|id cards?"
-            r"|identity cards?|my id|documents?|paperwork|papers|how long (?:can|may|could))\b"
+_ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
+    (sections, re.compile(rf"\b(?:{words})\b"))
+    for sections, words in (
+        (
+            ("entry",),
+            r"visas?|passports?|etias|esta|eta|authori[sz]ation|entry|enter(?:ing)?|id cards?"
+            r"|identity cards?|my id|documents?|paperwork|papers|how long (?:can|may|could)"
+            r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted",
         ),
-    ),
-    (
-        ("health",),
-        re.compile(
-            r"\b(?:vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|health\w*|water|medic\w*"
-            r"|doctors?|hospitals?)\b"
+        (
+            ("health",),
+            r"vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|health\w*|water|medic\w*"
+            r"|doctors?|hospitals?",
         ),
-    ),
-    (
-        ("warnings", "safety", "regional"),
-        re.compile(
-            r"\b(?:(?:un)?safe\w*|danger\w*|dodgy|risk\w*|crimes?|criminals?|pickpocket\w*"
-            r"|mugg\w*|theft|scam\w*|terroris\w*|night|after dark|alone|solo|on my own"
-            r"|by myself)\b"
+        (
+            _SAFETY,
+            r"(?:un)?safe\w*|danger\w*|dodgy|risk\w*|crimes?|criminals?(?! records?)"
+            r"|pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|terroris\w*|night"
+            r"|after dark|alone|solo|on my own|by myself"
+            r"|lgbt\w*|gay|lesbians?|bisexual|trans(?:gender)?|same[- ]sex|homosexual\w*|queer"
+            r"|women|woman|female"
+            r"|driv\w+|licen[cs]es?|roads?|car hire|hire a car"
+            r"|protests?|demonstrations?|unrest|riots?|war|conflict|invasion"
+            r"|laws?|legal\w*|illegal|banned|allowed|dress code|local customs"
+            r"|drugs?|alcohol|cannabis|weed|vap(?:e|es|ing)"
+            r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?"
+            r"|monsoons?|cyclones?|natural disasters?|avalanches?",
         ),
-    ),
-    (("help",), re.compile(r"\b(?:embass\w*|consul\w*|emergency number)\b")),
-)
-# A word of the question and the words of a heading it is about, to open that heading.
-_HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
-    (re.compile(asked), re.compile(heading))
-    for asked, heading in (
-        (r"\bvisa|how long", r"visa"),
-        (r"\bpassport", r"passport"),
-        (r"\b(?:vaccin|jab|inject|immuni)", r"vaccin"),
-        (r"\b(?:water|food|malaria)", r"health risk"),
-        (r"\b(?:medic|medication)", r"medic"),
-        (r"\b(?:pickpocket|mugg|theft|scam|crim)", r"crime|scam|theft"),
-        (r"\bterroris", r"terroris"),
-        (r"\b(?:drive|driving|road)", r"transport|road|driving"),
+        (("help",), r"embass\w*|consul\w*|emergency number|robbed|(?:lost|lose) my passport"),
     )
+)
+# Words of the question and words of a heading they are about, to open that heading.
+_HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
+    (re.compile(rf"\b(?:{asked})"), re.compile(heading))
+    for asked, heading in (
+        (r"visa|how long", r"visa"),
+        (r"passport", r"passport"),
+        (r"vaccin|jab|inject|immuni", r"vaccin"),
+        (r"water|food|malaria", r"health risk"),
+        (r"medic", r"medic"),
+        (r"pickpocket|mugg|theft|scam|robb|stolen|burgl|crim(?!\w* record)", r"crime|scam|theft"),
+        (r"terroris", r"terroris"),
+        (r"driv|licen|road|car hire|hire a car", r"transport|road|driving|licen"),
+        (r"lgbt|gay|lesbian|bisexual|trans|same|homosexual|queer", r"laws and cultural|lgbt"),
+        (r"women|woman|female", r"laws and cultural|women"),
+        (r"law|legal|illegal|banned|allowed|dress|local customs", r"laws and cultural"),
+        (r"drug|alcohol|cannabis|weed|vap", r"laws and cultural|cannabis|drug|alcohol"),
+        (r"protest|demonstrat|unrest|riot", r"political|protest|demonstration"),
+        (r"war\b|conflict|invasion", r"political|security situation|conflict"),
+        (
+            r"earthquake|hurricane|flood|wildfire|volcan|typhoon|tsunami|monsoon|cyclone"
+            r"|natural disaster|avalanche",
+            r"weather|natural disaster|volcan|hurricane|flood|earthquake|typhoon",
+        ),
+        (r"(?<!local )customs|duty", r"customs"),
+        (r"enter|entry|criminal record|convict", r"^entry requirements$"),
+        (r"embass|consul|lost my passport|lose my passport", r"contacting fcdo|embassy"),
+        (r"emergency|robbed", r"^emergency"),
+    )
+)
+# The warnings every page carries: the others are about this country.
+_STANDARD_WARNINGS = frozenset(
+    {
+        "warnings and insurance",
+        "before you travel",
+        "travel insurance",
+        "about fcdo travel advice",
+        "get travel advice updates",
+    }
 )
 
 
 def sections_for(question: str) -> tuple[fcdo.Section, ...]:
-    """The sections the question asks about; with none named, the warnings."""
+    """The sections the question asks about; none when no word of it says which."""
     words = plain(question)
     found = [s for sections, asked in _ASKS if asked.search(words) for s in sections]
-    return tuple(dict.fromkeys(found)) or ("warnings",)
+    return tuple(dict.fromkeys(found))
 
 
-def _open(question: str, blocks: Sequence[fcdo.Block]) -> frozenset[int]:
-    """The blocks shown without a tap: every warning against travel among them, and the headings
-    the question is about, else the first of what it asked for."""
+def _open(
+    question: str, sections: Sequence[fcdo.Section], blocks: Sequence[fcdo.Block]
+) -> frozenset[int]:
+    """The blocks shown without a tap: every warning against travel; for a safety question the
+    page's own warnings too; and the headings the question is about, else the first that answers
+    what it asked for. Where no section fits, the warnings against travel alone."""
     words = plain(question)
+    shown = {n for n, block in enumerate(blocks) if fcdo.advises_against(block)}
+    if not sections:
+        return frozenset(shown)
+    if "safety" in sections:
+        shown |= {
+            n
+            for n, block in enumerate(blocks)
+            if block.section == "warnings" and block.heading.casefold() not in _STANDARD_WARNINGS
+        }
     wanted = [heading for asked, heading in _HEADINGS if asked.search(words)]
-    against = {
-        n
-        for n, block in enumerate(blocks)
-        if block.section == "warnings"
-        and "advises against" in " ".join(f"{block.heading} {block.text}".split()).casefold()
-    }
-    asked = {
-        n
-        for n, block in enumerate(blocks)
-        if block.section != "warnings" and any(h.search(block.heading.casefold()) for h in wanted)
-    }
-    if not asked:
-        first = next((n for n, b in enumerate(blocks) if b.section != "warnings"), None)
-        asked = {first} if first is not None else set()
-    return frozenset(against | asked or {0})
+    asked_for = [
+        n for n, block in enumerate(blocks) if block.section in sections and n not in shown
+    ]
+    asked_for = [n for n in asked_for if blocks[n].section != "warnings"]
+    found = {n for n in asked_for if any(h.search(blocks[n].heading.casefold()) for h in wanted)}
+    if not found and asked_for:
+        # Past a part's introduction, which is headed like the part, when it has more.
+        headed = [n for n in asked_for if blocks[n].heading != blocks[n].group]
+        first_section = blocks[asked_for[0]].section
+        found = {headed[0] if headed and first_section == "safety" else asked_for[0]}
+    return frozenset(shown | found)
 
 
 def linked(reply: Reply) -> Reply:
@@ -151,11 +200,19 @@ async def answer(question: str, place: TripPlace, *, read: fcdo.ReadPage) -> Rep
     got = await fcdo.fetch_page(page, read)
     if got is None:
         return Reply(UNREAD_TEXT.format(name=page.name), [fcdo.unread_card(place, page)])
+    sections = sections_for(question)
+    # A page that lacks what was asked for is offered whole, and never as "about this".
+    if not any(block.section in sections for block in got.blocks):
+        sections = ()
     passages = fcdo.passages_of(
-        place, page, got, sections_for(question), lambda blocks: _open(question, blocks)
+        place,
+        page,
+        got,
+        sections or get_args(fcdo.Section),
+        lambda blocks: _open(question, sections, blocks),
     )
-    card = fcdo.filled_card(place, page, got)
-    return Reply(ADVICE_TEXT.format(name=page.name), [card, passages])
+    said = ADVICE_TEXT if sections else WHOLE_TEXT
+    return Reply(said.format(name=page.name), [fcdo.filled_card(place, page, got), passages])
 
 
 def answerer(read: fcdo.ReadPage) -> AdviceFn:

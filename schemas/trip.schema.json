@@ -21,6 +21,11 @@
           "title": "Fcdo Url",
           "type": "string"
         },
+        "has_map": {
+          "default": false,
+          "title": "Has Map",
+          "type": "boolean"
+        },
         "kind": {
           "const": "advice_card",
           "title": "Kind",
@@ -96,6 +101,21 @@
           ],
           "default": null,
           "title": "Updated On"
+        },
+        "warnings": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Warnings"
         }
       },
       "required": [

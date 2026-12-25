@@ -46,14 +46,28 @@ SOURCE = "FCDO, gov.uk"
 LICENCE = "Open Government Licence v3.0"
 LICENCE_URL = "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
 API = "https://www.gov.uk/api/content/foreign-travel-advice/"
-TIMEOUT_SECONDS = 10
+TIMEOUT_SECONDS = 10  # for each step of the call
+TOTAL_SECONDS = 15  # and for the whole read, however slowly the answer arrives
 MAX_BYTES = 1_000_000  # the largest page was 137 kB on 25 Dec 2026
 MIN_SECONDS_BETWEEN_CALLS = 0.1
 _LONDON = ZoneInfo("Europe/London")
 
-Section = Literal["warnings", "entry", "safety", "health", "help", "regional"]
+# "other": a part this code does not know by name ("Pilgrimage"), offered rather than lost.
+Section = Literal["warnings", "entry", "safety", "health", "help", "regional", "other"]
 # The parts every page must have: without one, the page was not read as expected.
 _REQUIRED: tuple[Section, ...] = ("warnings", "entry", "safety", "health")
+# The values of `details.alert_status` and Layover's line for each (owner, 25 Dec 2026), "all
+# travel" before "all but essential travel".
+_ALERTS = {
+    "avoid_all_travel_to_whole_country": "FCDO advises against all travel to {country}.",
+    "avoid_all_but_essential_travel_to_whole_country": (
+        "FCDO advises against all but essential travel to {country}."
+    ),
+    "avoid_all_travel_to_parts": "FCDO advises against all travel to parts of {country}.",
+    "avoid_all_but_essential_travel_to_parts": (
+        "FCDO advises against all but essential travel to parts of {country}."
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -74,13 +88,53 @@ class Page:
     updated_on: date
     blocks: tuple[Block, ...]
     label: SourceLabel
+    alerts: tuple[str, ...] = ()  # keys of `_ALERTS`, in its order
+    has_map: bool = False
 
 
 # Reads one page by its slug. Raises `SourceFailed`, `httpx.HTTPError` or `ValueError`.
 ReadPage = Callable[[str], Awaitable[Page]]
 
 _BLOCK_TAGS = frozenset(
-    {"p", "div", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "td", "th"}
+    [
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "caption",
+        "dd",
+        "details",
+        "div",
+        "dl",
+        "dt",
+        "figcaption",
+        "figure",
+        "footer",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hr",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "summary",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "ul",
+    ]
 )
 
 
@@ -167,6 +221,8 @@ class _Reader(HTMLParser):
     def read(self, body: str) -> list[_Cut]:
         self.feed(body)
         self.close()
+        if self._skipped:  # a script or style never closed: the text after it was not read
+            raise SourceFailed("an element is left open")
         self._flush()
         last = self.cuts[-1]
         if last.heading is not None and not last.paragraphs:  # a heading the part ends on
@@ -174,7 +230,7 @@ class _Reader(HTMLParser):
         return [cut for cut in self.cuts if cut.paragraphs]
 
 
-def _section(part_slug: str) -> Section | None:
+def _section(part_slug: str) -> Section:
     slug = part_slug.lower()
     if slug.endswith("safety-and-security"):  # three spellings on 25 Dec 2026
         return "safety"
@@ -185,7 +241,16 @@ def _section(part_slug: str) -> Section | None:
         "getting-help": "help",
         "regional-risks": "regional",
     }
-    return known.get(slug)
+    return known.get(slug, "other")
+
+
+def _alerts(slug: str, status: Any) -> tuple[str, ...]:
+    """What GOV.UK says it advises against. Anything but a list of the known values is a changed
+    format, never read as no warning."""
+    if not isinstance(status, list) or any(value not in _ALERTS for value in status):
+        log.error("advice_alert_status_unknown", page=slug)
+        raise SourceFailed("unknown alert status")
+    return tuple(value for value in _ALERTS if value in status)
 
 
 def parse_page(slug: str, payload: Any, *, read_at: datetime) -> Page:
@@ -200,10 +265,13 @@ def parse_page(slug: str, payload: Any, *, read_at: datetime) -> Page:
             raise SourceFailed("not this travel advice")
         updated = datetime.fromisoformat(payload["public_updated_at"])
         title = str(payload["title"]).strip()
+        details = payload["details"]
         parts = [
             (str(part["slug"]), " ".join(str(part["title"]).split()), str(part["body"]))
-            for part in payload["details"]["parts"]
+            for part in details["parts"]
         ]
+        alerts = _alerts(slug, details.get("alert_status"))
+        has_map = bool(details.get("image"))
     except (KeyError, TypeError) as error:
         raise SourceFailed("unexpected shape") from error
     if updated.tzinfo is None or not title:
@@ -211,8 +279,8 @@ def parse_page(slug: str, payload: Any, *, read_at: datetime) -> Page:
     blocks: list[Block] = []
     for part_slug, group, body in parts:
         section = _section(part_slug)
-        if section is None:
-            continue
+        if section == "other":
+            log.warning("advice_new_part", page=slug, part=part_slug)
         # The first part is the page itself; the others have their own address.
         url = page_url(slug) + ("" if section == "warnings" else f"/{part_slug}")
         for cut in _Reader().read(body):
@@ -233,7 +301,8 @@ def parse_page(slug: str, payload: Any, *, read_at: datetime) -> Page:
         source_url=HttpUrl(page_url(slug)),
         captured_at=read_at,
     )
-    return Page(slug, title, updated.astimezone(_LONDON).date(), tuple(blocks), label)
+    day = updated.astimezone(_LONDON).date()
+    return Page(slug, title, day, tuple(blocks), label, alerts, has_map)
 
 
 _next_call = 0.0
@@ -270,8 +339,9 @@ def reader(client: Callable[[], httpx.AsyncClient]) -> ReadPage:
 async def fetch_page(page: AdvicePage, read: ReadPage) -> Page | None:
     """The page, or None when it can't be read just now."""
     try:
-        return await read(page.slug)
-    except (httpx.HTTPError, ValueError, SourceFailed) as error:
+        async with asyncio.timeout(TOTAL_SECONDS):
+            return await read(page.slug)
+    except (httpx.HTTPError, ValueError, SourceFailed, TimeoutError) as error:
         log.error("advice_page_failed", error=type(error).__name__)
         return None
 
@@ -311,6 +381,8 @@ def filled_card(place: TripPlace, page: AdvicePage, read: Page) -> AdviceCard:
         title=read.title,
         fcdo_url=HttpUrl(page_url(page.slug)),
         updated_on=read.updated_on,
+        warnings=[_ALERTS[alert].format(country=page.name) for alert in read.alerts],
+        has_map=read.has_map,
         sources=[read.label],
         about=_about(place),
     )
@@ -327,6 +399,12 @@ async def advice_for(place: TripPlace, *, read: ReadPage) -> AdviceCard | None:
     return unread_card(place, page) if got is None else filled_card(place, page, got)
 
 
+def advises_against(block: Block) -> bool:
+    """A warning against travel: it is quoted first, whatever was asked (owner, 25 Dec 2026)."""
+    words = " ".join(f"{block.heading} {block.text}".split()).casefold()
+    return block.section == "warnings" and "advises against" in words
+
+
 def passages_of(
     place: TripPlace,
     page: AdvicePage,
@@ -334,14 +412,15 @@ def passages_of(
     sections: Sequence[Section],
     is_open: Callable[[Sequence[Block]], frozenset[int]],
 ) -> Passages:
-    """Every block of `sections`, in that order, quoted whole. `is_open` says which of them show
-    their text at once; the rest open on request."""
-    chosen = [
+    """The warnings against travel first, then every other block of `sections` and of any new
+    part, all quoted whole. `is_open` says which of them show their text at once; the rest open
+    on request."""
+    chosen = [b for b in read.blocks if advises_against(b)] + [
         b
         for section in get_args(Section)
-        if section in sections
+        if section in sections or section == "other"
         for b in read.blocks
-        if b.section == section
+        if b.section == section and not advises_against(b)
     ]
     shown = is_open(chosen)
     return Passages(

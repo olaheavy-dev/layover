@@ -316,8 +316,17 @@ def _advice(**over: Any) -> dict[str, Any]:
         "sources": [CACHED],
         "place": "Portugal",
         "fcdo_url": "https://www.gov.uk/foreign-travel-advice/portugal",
+        "warnings": [],
         **over,
     }
+
+
+def test_a_filled_advice_card_says_what_fcdo_advises_against() -> None:
+    """An empty list is "nothing"; no list at all is a card that doesn't know, and is refused."""
+    filled = _advice(updated_on="2026-12-18", sources=[CACHED])
+    TypeAdapter(Widget).validate_python(filled)
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python({**filled, "warnings": None})
 
 
 def test_filled_advice_card_needs_its_update_date() -> None:

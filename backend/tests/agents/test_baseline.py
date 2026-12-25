@@ -47,6 +47,7 @@ from app.agents.supervisor import (
     Turn,
 )
 from app.brief.state import BriefState
+from app.chat.offer import PlaceState
 from app.chat.run import run_chat
 from app.contract.chat import (
     ActivitySnapshot,
@@ -59,6 +60,7 @@ from app.contract.chat import (
 from app.contract.common import MoneyValue
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
+from app.contract.place import TripPlace
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.contract.widgets.web_results import WebResults
@@ -68,6 +70,7 @@ from app.main import create_app
 from app.mcp.server import build_server
 from app.settings import Settings
 from app.tools.airports import Choose, find_departure
+from app.tools.place_match import about_place, places
 from app.tools.query_check import SearchRefused, WebSearch
 from app.tools.search_query import NotSearchable, SearchQuery
 from app.tools.web_search import results_widget
@@ -475,11 +478,16 @@ def tool_call(name: str, **arguments: object) -> ChatResponse[Any]:
 
 
 async def answered(
-    models: AgentModels, server: MCPServer, text: str, script: list[Any]
+    models: AgentModels,
+    server: MCPServer,
+    text: str,
+    script: list[Any],
+    current: TripPlace | None = None,
 ) -> SupervisorReply:
     gateway = await models.gateway("brief")
     MafHarness().install_scripted(gateway, script)
-    turn = Turn(text, [], BriefState(when="May"), today=date(2026, 12, 22))
+    places = PlaceState(current=current)
+    turn = Turn(text, [], BriefState(when="May"), places=places, today=date(2026, 12, 22))
     outputs = [
         e.value
         async for e in Baseline.on(models, server=server, advise=advise).run(turn)
@@ -616,7 +624,13 @@ async def test_baseline_never_guesses_the_place_of_an_entry_question(
     models: AgentModels, facts_server: MCPServer
 ) -> None:
     """The agent chose no place: the trip's is not assumed, as the question may name another."""
-    reply = await answered(models, facts_server, "Do I need a visa for Japan?", [facts_of()])
+    reply = await answered(
+        models,
+        facts_server,
+        "Do I need a visa for Japan?",
+        [facts_of()],
+        current=about_place(next(p for p in places() if p.name == "Portugal")),
+    )
     assert reply.text == WHICH_PLACE_TEXT
     [widget] = reply.widgets
     assert isinstance(widget, NotKnown)

@@ -289,6 +289,13 @@ export interface components {
             updated_on?: string | null;
             /** Layover Copy */
             layover_copy?: string | null;
+            /** Warnings */
+            warnings?: string[] | null;
+            /**
+             * Has Map
+             * @default false
+             */
+            has_map: boolean;
         };
         /**
          * Airport
