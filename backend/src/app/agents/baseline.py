@@ -37,7 +37,13 @@ from app.agents.brief import BriefExtraction
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
 from app.agents.models import ANONYMOUS, AgentModels
-from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place, which_reply
+from app.agents.place_steps import (
+    NO_SUCH_PLACE_TEXT,
+    WHICH_PLACE_TEXT,
+    asked_place,
+    same_advice,
+    which_reply,
+)
 from app.agents.research import ResearchReply, advised, asks_advice, compose
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
@@ -165,6 +171,7 @@ class _Run:
         )
         self.unclear: Reply | None = None  # why `ask_about` could choose no place
         self.chosen = False  # `ask_about` chose the place, from words in this message
+        self.ask: PlaceAsk | None = None  # the name it was chosen from
 
     async def route(self, route: Route) -> None:
         if self._routed:
@@ -180,7 +187,8 @@ class _Run:
         self.facts.missing.clear()
         self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
         self.facts.month_passed = False
-        target = asked_place([PlaceAsk(name=name, country=country)], self.turn.places)
+        self.ask = PlaceAsk(name=name, country=country)
+        target = asked_place([self.ask], self.turn.places, advice=asks_advice(self.turn.text))
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
             return PlaceChosen(status="unclear", name=None, country=None)
@@ -273,6 +281,13 @@ async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     place = run.facts.place
     if place is None or not run.chosen:
         return linked(which_reply(WHICH_PLACE_TEXT))
+    if run.ask is not None and not asks_advice(run.turn.text):
+        # The model said so where code did not: the name is read again as advice's.
+        meant = asked_place([run.ask], run.turn.places, advice=True)
+        if isinstance(meant, Reply):
+            return linked(meant)
+        if not same_advice(place, meant):
+            place = meant
     asked: list[tuple[FactKind, bool]] = []
     reply = await advised(
         run.turn.text,

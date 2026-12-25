@@ -80,6 +80,7 @@ def dated(table: Row, index: dict[str, str], today: str) -> Row:
         "pages": {slug: index[slug] for slug in used},
         "countries": {name: row(r) for name, r in table["countries"].items()},
         "territories": {code: row(r) for code, r in table["territories"].items()},
+        "names": {name: row(r) for name, r in table.get("names", {}).items()},
         "places": [row(r) for r in table["places"]],
     }
 
@@ -91,8 +92,8 @@ def _line(value: Any) -> str:
 def render(table: Row) -> str:
     """One row to a line, so a change to one match is one line of a diff."""
     parts = [f' "{key}": {_line(table[key])}' for key in ("about", "source", "read")]
-    for key in ("pages", "countries", "territories"):
-        rows = ",\n".join(f"  {_line(name)}: {_line(value)}" for name, value in table[key].items())
+    for key in ("pages", "countries", "territories", "names"):
+        rows = ",\n".join(f"  {_line(name)}: {_line(value)}" for name, value in table.get(key, {}).items())
         parts.append(f' "{key}": {{\n{rows}\n }}')
     rows = ",\n".join(f"  {_line(value)}" for value in table["places"])
     parts.append(f' "places": [\n{rows}\n ]')

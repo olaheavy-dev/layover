@@ -38,6 +38,7 @@ from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import IntentResult
 from app.contract.place import PlaceRef, PlaceWidget, TripPlace
+from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart, ClimateMonth
 from app.contract.widgets.money import Money
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
@@ -142,7 +143,12 @@ class Run:
                 advise=advice.answerer(self.pages),
             )
 
-        team = Team(classify=classify, extract=extract, research=ask)
+        team = Team(
+            classify=classify,
+            extract=extract,
+            research=ask,
+            advise=advice.answerer(self.pages),
+        )
         turn = Turn(
             text,
             [],
@@ -776,3 +782,86 @@ async def test_the_model_passes_an_amount_in_pounds_to_the_tool(
     assert card.conversion is not None
     assert card.conversion.amount.amount_minor == 50000
     assert card.conversion.converted.amount_minor == 50000
+
+
+# --- A name several countries' pages answer to (#435) ----------------------------------------
+# An advice question never quotes one country's page for a name another country also has:
+# regions and countries count, not only towns. Working: the listings are in data/places.json.
+
+
+def pages_offered(reply: Reply) -> set[str]:
+    (choices,) = [w for w in reply.widgets if isinstance(w, Choices)]
+    return {option.place.country for option in choices.options or [] if option.place}
+
+
+@pytest.mark.parametrize(
+    ("name", "countries"),
+    [
+        ("Goa", {"India", "Philippines"}),
+        ("Boa Vista", {"Brazil", "Cape Verde"}),
+        ("Arizona", {"Honduras", "United States"}),
+        (
+            "Florida",
+            {"Argentina", "Colombia", "Cuba", "Honduras", "United States", "Uruguay"},
+        ),
+        ("Colorado", {"Brazil", "United States"}),
+        ("Montana", {"Bulgaria", "United States"}),
+        ("Saba", {"Honduras", "Netherlands"}),
+        ("New Brunswick", {"Canada", "United States"}),
+        ("Asturias", {"Philippines", "Spain"}),
+    ],
+)
+async def test_a_shared_name_asks_which_country_and_quotes_nothing(
+    run: Run, name: str, countries: set[str]
+) -> None:
+    reply = await run(f"Is {name} safe?", None, name, current=None)
+
+    assert pages_offered(reply) == countries
+    assert kinds(reply) == ["choices"]
+    assert run.pages.asked == []
+    # The official link goes with the question (design 6c.5).
+    assert str(reply.widgets[0].link) == TRAVEL_ADVICE  # type: ignore[union-attr]
+
+
+async def test_holland_is_the_netherlands(run: Run) -> None:
+    reply = await run("Is Holland safe?", None, "Holland", current=None)
+
+    assert run.pages.asked == ["netherlands"]
+    assert not [w for w in reply.widgets if isinstance(w, Choices)]
+
+
+async def test_kashmir_never_quotes_iran(run: Run) -> None:
+    """The list's only Kashmir is a town in Iran, so Layover asks, with the official link."""
+    reply = await run("Is Kashmir safe?", None, "Kashmir", current=None)
+
+    assert run.pages.asked == []
+    (card,) = reply.widgets
+    assert isinstance(card, NotKnown)
+    assert str(card.link) == TRAVEL_ADVICE
+    assert "Iran" not in everything(reply)
+
+
+async def test_the_trips_own_place_answers_its_own_shared_name(run: Run) -> None:
+    goa = listed("Goa", "Philippines")
+
+    await run("Is Goa safe?", None, "Goa", current=goa)
+
+    assert run.pages.asked == ["philippines"]
+
+
+async def test_the_model_saying_entry_asks_which_country_too(run: Run) -> None:
+    """Words the code does not catch: the model says the question is about entry or safety, and
+    the name is still not guessed."""
+    said = answers(about="entry_or_safety", tools=[])
+    reply = await run("Any advice for gay couples in Goa?", said, "Goa", current=None)
+
+    assert pages_offered(reply) == {"India", "Philippines"}
+    assert kinds(reply) == ["choices"]  # nothing quoted
+    assert reply.checked == ()
+
+
+async def test_other_questions_about_a_shared_name_are_as_before(run: Run) -> None:
+    """Weather for "Goa" is the town's, as it was: only advice asks."""
+    reply = await run("What's Goa like in May?", answers("climate_chart"), "Goa", current=None)
+
+    assert kinds(reply)[0] == "climate_chart"

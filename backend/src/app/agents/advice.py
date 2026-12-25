@@ -17,6 +17,8 @@ from pydantic import HttpUrl
 from app.agents.place_steps import Reply
 from app.agents.text import plain
 from app.contract.place import PlaceRef, TripPlace
+from app.contract.widgets.advice_card import AdviceCard
+from app.contract.widgets.choices import Choices
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.sources import fcdo
 from app.sources.fcdo_pages import advice_page, listed_today
@@ -105,12 +107,26 @@ def _open(question: str, blocks: Sequence[fcdo.Block]) -> frozenset[int]:
 
 
 def linked(reply: Reply) -> Reply:
-    """A reply that could name no place to an advice question still gives the official link."""
+    """A reply that could name no place to an advice question still gives the official link,
+    on the card that says so and on "which one do you mean?"."""
     link = HttpUrl(TRAVEL_ADVICE)
     widgets = [
-        w.model_copy(update={"link": link}) if isinstance(w, NotKnown) else w for w in reply.widgets
+        w.model_copy(update={"link": link}) if isinstance(w, NotKnown | Choices) else w
+        for w in reply.widgets
     ]
     return replace(reply, widgets=widgets)
+
+
+_UK_MISSING = "Travel advice for {name}"
+
+
+def is_advice(reply: Reply) -> bool:
+    """Whether a reply answers an entry or safety question about one place."""
+    uk = _UK_MISSING.format(name="")
+    return any(
+        isinstance(w, AdviceCard) or (isinstance(w, NotKnown) and (w.missing or "").startswith(uk))
+        for w in reply.widgets
+    )
 
 
 def _uk(place: TripPlace) -> Reply:
@@ -118,7 +134,7 @@ def _uk(place: TripPlace) -> Reply:
         kind="not_known",
         state="not_known",
         sources=[],
-        missing=f"Travel advice for {place.name}",
+        missing=_UK_MISSING.format(name=place.name),
         reason="GOV.UK's foreign travel advice does not cover the UK",
         about=PlaceRef(id=place.id, country=place.country),
     )

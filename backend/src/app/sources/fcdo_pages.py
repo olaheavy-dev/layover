@@ -71,3 +71,15 @@ def quoted_page(url: str) -> str | None:
         return None
     slug = url.removeprefix(f"{TRAVEL_ADVICE}/").split("/")[0].split("#")[0]
     return page_url(slug) if slug else None
+
+
+@dataclass(frozen=True)
+class KnownName:
+    country: str | None  # None: no page is right for the name, so Layover asks
+
+
+def known_name(name: str) -> KnownName | None:
+    """A reviewed name the place list would send to the wrong country ("Holland", "Kashmir"),
+    folded as the list's names are."""
+    row = _table()["names"].get(name)
+    return None if row is None else KnownName(row["country"])

@@ -423,6 +423,8 @@ export interface components {
             sets_place: boolean;
             /** Search Topic */
             search_topic?: string | null;
+            /** Link */
+            link?: string | null;
         };
         /** ClimateChart */
         ClimateChart: {

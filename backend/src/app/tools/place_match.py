@@ -356,6 +356,12 @@ def ends_a_place(first: str, second: str) -> bool:
     )
 
 
+def meanings(ask: PlaceAsk) -> list[Place]:
+    """Every listing a name could mean, regions and countries with the towns: what an entry or
+    safety question is asked about, where the wrong country's page would mislead."""
+    return _candidates(ask)
+
+
 def _offerable(found: Sequence[Place]) -> list[Place]:
     """Only a town or an island can be offered, so others give way when there is one."""
     return [place for place in found if _choosable(place)] or list(found)
