@@ -4,6 +4,13 @@ One passage is a paragraph, a list or a listing (name, address, hours, descripti
 phone or email). A passage is at most MAX_PASSAGE characters: a longer paragraph is cut between
 sentences, a longer list between items.
 
+**A list item is never stored without the items it is nested under.** An item and all the lines
+nested under it (deeper `*`, `#`, `;` and `:` lines, and `:` lines below a `*` or `#` item) are
+one piece, over blank lines, maps, pictures and hidden parts alike. A heading, a rule or a
+paragraph ends it. When a line cannot be shown, a hidden part stands inside it, or it is over
+MAX_PASSAGE, none of it is stored. A list that starts already nested has no item to be stored
+with, so it is stored only as part of what an introduction governs.
+
 **An introduction and all it governs stay together, or none of it is stored.** Text that ends in a
 colon (a paragraph, a list item or a listing) introduces what follows it:
 
@@ -11,7 +18,9 @@ colon (a paragraph, a list item or a listing) introduces what follows it:
   maps and notes beside the text; or
 - when no such run follows, the next paragraph.
 
-Whatever ends in a colon inside that introduces more in the same way. A heading or a horizontal
+A list item with lines nested under it introduces those lines, which are one piece with it; the
+items after it are not under it. Whatever ends in a colon inside that introduces more in the same
+way. A heading or a horizontal
 rule always ends it. All of it is one passage: when any part cannot be shown, or the whole is over
 MAX_PASSAGE, none of it is stored.
 
@@ -47,7 +56,7 @@ import html
 import itertools
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.sources.errors import SourceFailed
 from app.sources.wikivoyage_see import (
@@ -60,7 +69,7 @@ from app.sources.wikivoyage_see import (
 
 MAX_PASSAGE = 1200
 # Anyone can edit a guide, so what one page may store is limited. The largest of the ten measured
-# guides stores 301 passages and 115,864 characters of text, so 600,000 characters (headings
+# guides stores 300 passages and 115,865 characters of text, so 600,000 characters (headings
 # included) is about five times it.
 MAX_HEADING = 200
 MAX_PASSAGES = 2000
@@ -461,13 +470,16 @@ class _Unit:
     """One piece of the page. `kind` is "paragraph", "indented" (a `:` line), "item" (a list item
     with those under it), "listing", "note" (a boxed note), "box" (any other box), "table",
     "unread" (templates Layover cannot read), "break" (a blank line, or something beside the text
-    such as a map) or "end" (a heading or a rule). `text` is None when it cannot be shown."""
+    such as a map) or "end" (a heading or a rule). `text` is None when it cannot be shown. A list
+    line starts as a unit of its own, and `_trees` joins it to those nested under it."""
 
     kind: str
     section: str = ""
     heading: str = ""
     text: str | None = None
     introduces: bool = False  # it ends in a colon
+    marks: str = ""  # of a list line
+    led: bool = False  # a line in it ends in a colon
 
 
 # What a run of list lines is made of.
@@ -489,13 +501,15 @@ class _Reader:
         self.section = ""
         self.heading = ""
         self.words: list[str] = []  # the lines of the paragraph being read
-        self.item: list[tuple[str, str]] = []  # (marks, text with slots) of the item being read
 
     def _templates(self, line: str) -> list[str]:
         return [self.taken[int(n)] for n in _SLOT.findall(line)]
 
-    def _put(self, kind: str, text: str | None = None, introduces: bool = False) -> None:
-        self.units.append(_Unit(kind, self.section, self.heading, text, introduces))
+    def _put(
+        self, kind: str, text: str | None = None, introduces: bool = False, marks: str = ""
+    ) -> None:
+        unit = _Unit(kind, self.section, self.heading, text, introduces, marks, introduces)
+        self.units.append(unit)
 
     def _colon(self, line: str, text: str | None) -> bool:
         """Whether the line ends in a colon, asked of its source too when it cannot be shown."""
@@ -503,14 +517,13 @@ class _Reader:
             return text.endswith(":")
         return _before_the_tail(line).endswith(":")
 
-    def _prose(self, kind: str, line: str) -> None:
+    def _prose(self, kind: str, line: str, marks: str = "") -> None:
         text = _render(line, taken=self.taken)
         if text != "":
-            self._put(kind, text, self._colon(line, text))
+            self._put(kind, text, self._colon(line, text), marks)
 
-    def _listed(self) -> str | None:
-        """The listing an item is, with any words after it, or None."""
-        line = self.item[0][1]
+    def _listed(self, line: str) -> str | None:
+        """The listing a list line is, with any words after it, or None."""
         slots = [t for t in self._templates(line) if _name(t) in _LISTINGS]
         match = next(m for m in _SLOT.finditer(line) if _name(self.taken[int(m[1])]) in _LISTINGS)
         before = _render(line[: match.start()], taken=self.taken)
@@ -520,41 +533,20 @@ class _Reader:
         shown = _listing(slots[0])
         if shown is None:
             return None
-        lines = [shown, after if after.strip(_PUNCTUATION) else ""]
-        for _, under in self.item[1:]:
-            text = _render(under, taken=self.taken)
-            if text is None:
-                return None
-            lines.append(f"• {text}" if text else "")
-        return "\n".join(part for part in lines if part)
+        return f"{shown}\n{after}" if after.strip(_PUNCTUATION) else shown
 
-    def _plain_item(self) -> str | None:
-        lines = []
-        for marks, line in self.item:
-            text = _render(line, taken=self.taken)
-            if text is None:
-                return None
-            if text:
-                lines.append(text if marks.endswith(":") else f"• {text}")
-        return "\n".join(lines)
-
-    def end_item(self) -> None:
-        if not self.item:
-            return
-        first, last = self.item[0][1], self.item[-1][1]
-        listings = [t for t in self._templates(first) if _name(t) in _LISTINGS]
+    def _list_line(self, marks: str, line: str) -> None:
+        listings = [t for t in self._templates(line) if _name(t) in _LISTINGS]
         if listings:
-            text = self._listed()
+            text = self._listed(line)
             content = listing_content(template_params(listings[0]))
             raw = _take_templates(content, [])
             colon = text.endswith(":") if text else _before_the_tail(raw).endswith(":")
-            self._put("listing", text, colon)
+            self._put("listing", text, colon, marks)
+        elif not marks.strip(":"):
+            self._prose("indented", line, marks)
         else:
-            text = self._plain_item()
-            if text != "":
-                ends = _render(last, taken=self.taken)
-                self._put("item", text, self._colon(last, ends))
-        self.item = []
+            self._prose("item", line, marks)
 
     def end_paragraph(self) -> None:
         if not self.words:
@@ -579,7 +571,6 @@ class _Reader:
 
     def end(self, kind: str) -> None:
         self.end_paragraph()
-        self.end_item()
         self._put(kind)
 
     def _heading(self, line: str) -> None:
@@ -615,18 +606,67 @@ class _Reader:
         if item is None and bare_listing:
             item = _LIST_LINE.match(f"* {line}")
         if item is None:
-            self.end_item()
             self.words.append(line)
             return
         self.end_paragraph()
-        marks, text = item[1], item[2]
-        if not marks.strip(":") and not any(_name(t) in _LISTINGS for t in self._templates(text)):
-            self.end_item()
-            self._prose("indented", text)
-            return
-        if len(marks.lstrip(":")) <= 1:
-            self.end_item()
-        self.item.append((marks, text))
+        self._list_line(item[1], item[2])
+
+
+def _under(line: _Unit, root: _Unit) -> bool:
+    """Whether a list line is nested under `root`: deeper, or indented below a `*` or `#` item."""
+    if line.kind not in _RUN:
+        return False
+    indented = not line.marks.strip(":")
+    return len(line.marks) > len(root.marks) or (indented and bool(root.marks.strip(":")))
+
+
+def _tree(lines: list[_Unit], hidden: bool) -> _Unit:
+    """A list line and all nested under it, as one unit."""
+    root = lines[0]
+    if len(lines) == 1 and root.kind != "item":
+        return root
+    shown = []
+    for line in lines:
+        bare = line.marks.endswith(":") or (line is root and line.kind == "listing")
+        if line.text:
+            shown.append(line.text if bare else f"• {line.text}")
+    unreadable = hidden or any(line.text is None for line in lines)
+    return replace(
+        root,
+        kind="listing" if root.kind == "listing" else "item",
+        text=None if unreadable else "\n".join(shown),
+        introduces=lines[-1].introduces,
+        led=any(line.introduces for line in lines),
+    )
+
+
+def _trees(units: list[_Unit]) -> list[_Unit]:
+    """The units with each list item and all nested under it as one."""
+    found: list[_Unit] = []
+    at = 0
+    while at < len(units):
+        root = units[at]
+        at += 1
+        if root.kind not in _RUN:
+            found.append(root)
+            continue
+        lines, hidden = [root], False
+        while True:
+            ahead = at
+            while ahead < len(units) and units[ahead].kind in _HIDDEN | {"break"}:
+                ahead += 1
+            if ahead == len(units) or not _under(units[ahead], root):
+                break
+            hidden = hidden or any(u.kind in _HIDDEN for u in units[at:ahead])
+            lines.append(units[ahead])
+            at = ahead + 1
+        found.append(_tree(lines, hidden))
+    return found
+
+
+def _orphan(unit: _Unit) -> bool:
+    """Whether a tree starts nested, with no item on the page to be stored with."""
+    return unit.kind in _RUN and len(unit.marks.lstrip(":")) > 1
 
 
 class _Passages:
@@ -653,6 +693,9 @@ class _Passages:
 
     def alone(self, unit: _Unit) -> None:
         """A unit that no introduction governs."""
+        if _orphan(unit):
+            self.flush()
+            return
         if unit.kind == "item" and unit.text and len(unit.text) <= MAX_PASSAGE:
             self.run.append(unit)
             return
@@ -668,7 +711,7 @@ class _Passages:
     def together(self, block: list[_Unit]) -> None:
         """An introduction and what it governs: all of it, or nothing."""
         self.flush()
-        if len(block) < 2 or any(u.text is None for u in block):
+        if len(block) < 2 or _orphan(block[0]) or any(u.text is None for u in block):
             return
         whole = block[0].text or ""
         for before, unit in itertools.pairwise(block):
@@ -679,53 +722,31 @@ class _Passages:
 
 
 def _governed(units: list[_Unit], at: int) -> tuple[list[_Unit], int]:
-    """The introduction at `at` with all it governs, and where to read on."""
+    """The unit at `at` with all that belongs with it, and where to read on."""
     block = [units[at]]
     at += 1
-    while at < len(units):
-        kind = units[at].kind
-        if kind == "break":
-            at += 1
-            continue
-        if kind == "end":
-            break
-        if block[-1].kind == "table" and kind == "paragraph" and units[at].introduces:
-            break  # the table was what was introduced, and this introduces its own
-        if kind in _HIDDEN:
-            # It cannot be shown, and may not be what was introduced: what follows goes with it.
-            block.append(units[at])
-            at += 1
-            continue
-        hidden: list[_Unit] = []  # met, and not yet followed by more of a run
-        if kind in _RUN:
-            while at < len(units) and units[at].kind in _RUN | _HIDDEN | {"break"}:
-                if units[at].kind in _RUN:
-                    block += [*hidden, units[at]]
-                    hidden = []
-                elif units[at].kind in _HIDDEN:
-                    hidden.append(units[at])
-                at += 1
-        else:
-            block.append(units[at])
-            at += 1
-            while at < len(units) and units[at].kind in _HIDDEN | {"break"}:
-                if units[at].kind in _HIDDEN:
-                    hidden.append(units[at])
-                at += 1
-        if block[-1].introduces:
-            block += hidden  # right after a colon
-            continue
-        if any(u.kind in _QUALIFYING for u in hidden):
-            block += hidden
-        break
-    return block, at
-
-
-def _boxed(units: list[_Unit], at: int) -> bool:
-    """Whether a part that may qualify what stands before `at` comes next, blank lines aside."""
-    while at < len(units) and units[at].kind == "break":
+    hidden: list[_Unit] = []  # met, and not yet followed by more of the block
+    running = False  # the block has reached a run of list lines
+    while at < len(units) and units[at].kind != "end":
+        unit = units[at]
+        if unit.kind in _HIDDEN:
+            hidden.append(unit)
+        elif unit.kind != "break":
+            if block[-1].introduces:
+                # A table may be what was introduced: a paragraph introducing its own is apart.
+                table = bool(hidden) and hidden[-1].kind == "table"
+                if table and unit.kind == "paragraph" and unit.introduces:
+                    break
+            elif not (running and unit.kind in _RUN):
+                break
+            block += [*hidden, unit]
+            hidden = []
+            running = unit.kind in _RUN
         at += 1
-    return at < len(units) and units[at].kind in _QUALIFYING
+    # Right after a colon, or a note right after the block: it belongs to it.
+    if block[-1].introduces or any(u.kind in _QUALIFYING for u in hidden):
+        block += hidden
+    return block, at
 
 
 def split(wikitext: str) -> list[tuple[str, str, str]]:
@@ -738,19 +759,17 @@ def split(wikitext: str) -> list[tuple[str, str, str]]:
     for line in _without_tables(text.split("\n")):
         reader.line(line)
     reader.end("end")
+    units = _trees(reader.units)
     passages = _Passages()
     at = 0
-    while at < len(reader.units):
-        unit = reader.units[at]
-        # An introduction inside one item, with its own list under it.
-        within = unit.kind == "item" and ":\n" in (unit.text or "")
-        if within and _boxed(reader.units, at + 1):
-            passages.flush()
-            at += 1
-            continue
-        if unit.introduces:
-            block, at = _governed(reader.units, at)
-            passages.together(block)
+    while at < len(units):
+        unit = units[at]
+        if unit.led:
+            block, at = _governed(units, at)
+            if len(block) > 1 or unit.introduces:
+                passages.together(block)
+            else:
+                passages.alone(unit)  # its introduction is inside it
             continue
         passages.alone(unit)
         at += 1
