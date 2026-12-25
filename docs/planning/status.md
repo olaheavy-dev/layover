@@ -179,7 +179,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start of the next session:**
 1. **Build wave 2** (#435 and #436 are done; #437, then #438, [plan](../superpowers/plans/2026-12-22-build-step-3-wave-2.md)).
-2. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474, #478, #482, #483, #485, #486, #487, #488, #490, #491 and #492. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+2. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474, #478, #482, #483, #485, #486, #487, #488, #490, #491, #492 and #496. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 

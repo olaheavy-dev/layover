@@ -108,6 +108,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 251 | #490 | Yakassé-Feyassé is listed under France | Build 3 | `noticed` in the review of #435 |
 | 252 | #491 | Cook Islands, Niue and Tokelau are not in the place list | Build 3 | `noticed` in the review of #435 |
 | 253 | #492 | Links inside quoted travel advice are dropped | Build 3 | `noticed` in the review of #435 |
+| 255 | #496 | A budget such as "£800 for two" is asked for again | Build 3 | `noticed` while recording for #435 |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
 | 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |
