@@ -504,7 +504,13 @@ async def _pin_count(session: AsyncSession, trip_id: str) -> int:
 async def test_advice_about_another_country_is_not_pinned(
     db_session: AsyncSession, about: dict[str, str]
 ) -> None:
-    trip_id, seq = await _trip_with(db_session, {**ADVICE, "place": "France", "about": about})
+    france = {
+        **ADVICE,
+        "place": "France",
+        "about": about,
+        "fcdo_url": "https://www.gov.uk/foreign-travel-advice/france",
+    }
+    trip_id, seq = await _trip_with(db_session, france)
     await set_place(db_session, trip_id, LISBON)
     with pytest.raises(Unpinnable):
         await pin_widget(db_session, trip_id, seq, 0)
