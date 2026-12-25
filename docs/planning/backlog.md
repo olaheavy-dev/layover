@@ -96,6 +96,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 244 | #478 | Saved daylight cards are not refreshed after an astral or time zone override change | Build 3 | `noticed` while building #444 |
 | 245 | #482 | The baseline asks which country Jerusalem is in on a Jerusalem trip | Build 3 | `noticed` while building #287 |
 | 246 | #483 | A pin is hidden after its place moves to another country in the list | Build 3 | `noticed` in the review of #287 |
+| 247 | #485 | The linear-time tests can fail on a busy CI machine | Build 3 | `noticed` on #484 |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |

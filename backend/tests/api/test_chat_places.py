@@ -24,6 +24,7 @@ from app.agents.brief import (
     SUMMARY_TEXT_WITH_PLACE,
 )
 from app.agents.classifier import Classified, TurnSummary
+from app.agents.place_steps import search_after_pick
 from app.agents.research import nothing_found
 from app.agents.supervisor import NOT_YET, WHICH_COUNTRY_TEXT, Reply, Team
 from app.api import trips as trips_api
@@ -1579,6 +1580,42 @@ async def test_a_web_search_on_a_valencia_spain_trip_searches_spain(chat: Chat) 
     await _trip_about_valencia(chat)
     await chat.say("taxis in Valencia", "unsupported_travel", ["Valencia"], topic="taxis")
     assert chat.searched == [f"Valencia, Spain · {TOPICS['taxis']}"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "listed", "country"),
+    [("Victoria", "Victoria", "Seychelles"), ("San Jose", "San José", "Costa Rica")],
+)
+async def test_a_web_search_uses_the_trip_s_place_however_many_share_its_name(
+    chat: Chat, asked: str, listed: str, country: str
+) -> None:
+    """Each name is listed in eight countries, more than one question can offer (`MAX_PLACES`)."""
+    await plan(chat, f"A week in {asked}, {country}", (asked, country))
+    agreed = await chat.say("yes")
+    assert agreed.trip["place"]["country"] == country
+    await chat.say(f"taxis in {asked}", "unsupported_travel", [asked], topic="taxis")
+    assert chat.searched == [f"{listed}, {country} · {TOPICS['taxis']}"]
+
+
+async def test_a_question_uses_the_trip_s_place_however_many_share_its_name(chat: Chat) -> None:
+    await plan(chat, "A week in Victoria, Seychelles", ("Victoria", "Seychelles"))
+    await chat.say("yes")
+    await chat.say("What's Victoria like?", "destination_facts", ["Victoria"])
+    assert (chat.asked_about, chat.asked_in) == (["Victoria"], ["Seychelles"])
+    # A planning message that names it again asks nothing about the place.
+    again = await plan(chat, "Plan four nights in Victoria", "Victoria", nights=4)
+    assert "many places called" not in again.text
+    assert again.trip["place"]["country"] == "Seychelles"
+
+
+def test_a_search_finds_a_place_saved_under_its_former_country() -> None:
+    """A trip saved as "Yalta, Russia" before #287 still searches Yalta."""
+    yalta = listed_place("Q128499")
+    assert yalta is not None
+    assert yalta.country == "Ukraine"
+    query = search_after_pick(yalta.model_copy(update={"country": "Russia"}), "taxis")
+    assert query is not None
+    assert (query.place.name, query.place.country) == ("Yalta", "Ukraine")
 
 
 @pytest.mark.parametrize("on_a_trip", [True, False], ids=["a_lisbon_trip", "no_place"])

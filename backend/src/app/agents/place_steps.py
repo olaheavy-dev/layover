@@ -67,12 +67,12 @@ from app.tools.place_match import (
     MorePlaces,
     NoPlace,
     OnePlace,
-    Place,
     PlaceAsk,
     SeveralPlaces,
     TooManyPlaces,
     WhichTown,
     about_place,
+    could_mean,
     same_place,
     trip_place,
 )
@@ -185,10 +185,11 @@ def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Rep
     answered about, else the trip's. A `Reply` when
     Layover can't tell, or doesn't have the place: it never answers about another one."""
     current = places.current
+    if current is not None and len(asks) == 1 and could_mean(asks[0], current):
+        return current
     match match_places(asks):
         case OnePlace(place=listed):
-            named = about_place(listed)
-            return current if current is not None and same_place(current, named) else named
+            return about_place(listed)
         case SeveralPlaces(places=found):
             if current is not None and any(same_place(current, about_place(p)) for p in found):
                 return current
@@ -223,17 +224,11 @@ def search_for(
     query = build_query(asks, topic)
     if not isinstance(query, NotSearchable) or query.reason != "which_country":
         return query
-    meant: Sequence[Place] = ()
-    match match_places(asks):
-        case OnePlace(place=one):
-            meant = [one]
-        case SeveralPlaces(places=several):
-            meant = several
-    for place in meant:
-        if current is not None and same_place(current, about_place(place)):
-            return SearchQuery(place=place, topic=topic or "")
-    if len(meant) > 1 and len({place.id for place in meant}) == 1:
-        asked = which_place([about_place(place) for place in meant], sets_place=False)
+    if current is not None and any(could_mean(ask, current) for ask in asks):
+        return search_after_pick(current, topic or "") or query
+    found = match_places(asks)
+    if isinstance(found, SeveralPlaces) and len({place.id for place in found.places}) == 1:
+        asked = which_place([about_place(place) for place in found.places], sets_place=False)
         return asked.model_copy(update={"search_topic": topic})
     return query
 
@@ -244,7 +239,7 @@ def search_after_pick(picked: TripPlace, topic: str) -> SearchQuery | None:
     if topic not in TOPICS:
         return None
     for place in list_places():
-        if place.id == picked.id and place.country == picked.country:
+        if same_place(picked, about_place(place)):
             return SearchQuery(place=place, topic=topic)
     return None
 
@@ -471,17 +466,8 @@ def _question_for(found: Matched, places: PlaceState, intent: Intent) -> Questio
 def question_about(asks: Sequence[PlaceAsk], places: PlaceState, intent: Intent) -> Question | None:
     """What the places named in a message add to the reply, or None for nothing."""
     current = places.current
-    others = []
-    for ask in asks:
-        found = match_places([ask])
-        meant: Sequence[Place] = ()
-        if isinstance(found, OnePlace):
-            meant = [found.place]
-        elif isinstance(found, SeveralPlaces):
-            meant = found.places
-        # A name that means the trip's own place asks nothing.
-        if current is None or not any(same_place(current, about_place(p)) for p in meant):
-            others.append(ask)
+    # A name that means the trip's own place asks nothing.
+    others = [ask for ask in asks if current is None or not could_mean(ask, current)]
     return _question_for(match_places(others), places, intent)
 
 

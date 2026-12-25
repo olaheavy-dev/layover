@@ -361,6 +361,12 @@ def _offerable(found: Sequence[Place]) -> list[Place]:
     return [place for place in found if _choosable(place)] or list(found)
 
 
+def could_mean(ask: PlaceAsk, place: TripPlace) -> bool:
+    """Whether this name could mean `place`, however many places share it: `match` gives none of
+    them when there are more than a question can offer ("Victoria")."""
+    return any(same_place(place, about_place(found)) for found in _offerable(_candidates(ask)))
+
+
 def match(asks: Sequence[PlaceAsk]) -> Matched:
     """The place or places the traveller named. Two named places give `SeveralPlaces`."""
     named = [ask for ask in asks if fold(ask.name)]
