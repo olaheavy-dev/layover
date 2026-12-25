@@ -9,12 +9,16 @@ label, which links to the guide page.
 The guide is trusted only when its Wikidata item (`pageprops.wikibase_item`) is the place's own
 QID, so a page title that leads to another place gives no guide. A listing is read from a
 `{{see}}` template (https://en.wikivoyage.org/wiki/Template:See): `name`, `wikidata`, `content`.
+It is read as MediaWiki reads it (https://www.mediawiki.org/wiki/Help:Templates): parameter names
+keep their case, the last of a repeated one wins, and an unnamed value is numbered. A listing the
+page would not show as Layover reads it is left out.
 Phone, email and address are never read. A listing joins an OpenStreetMap sight only by Wikidata
 ID, never by name.
 """
 
 from __future__ import annotations
 
+import html
 import re
 from typing import Any
 
@@ -86,7 +90,8 @@ def _matching_close(text: str, start: int) -> int:
     return -1
 
 
-_SEE_START = re.compile(r"\{\{\s*see\s*(?=\||\n|\})", re.IGNORECASE)
+# Only a template's first letter may differ in case: `{{SEE}}` is a red link on the page.
+_SEE_START = re.compile(r"\{\{\s*[Ss]ee\s*(?=\||\n|\})")
 
 
 def see_templates(wikitext: str) -> list[str]:
@@ -99,48 +104,104 @@ def see_templates(wikitext: str) -> list[str]:
     return found
 
 
+def cut(text: str, opening: re.Pattern[str], close: str, instead: str) -> str:
+    """`text` with each element from `opening` to the next `close` replaced by `instead`."""
+    out: list[str] = []
+    done = 0
+    lowered = text.lower()
+    for match in opening.finditer(text):
+        if match.start() < done:
+            continue
+        end = lowered.find(close, match.end())
+        if end == -1:
+            break  # no later element can close either
+        out += [text[done : match.start()], instead]
+        done = end + len(close)
+    out.append(text[done:])
+    return "".join(out)
+
+
+def without_comments(text: str) -> str:
+    """`text` without its comments, as the page is read before anything else."""
+    out: list[str] = []
+    done = 0
+    while (start := text.find("<!--", done)) != -1:
+        out.append(text[done:start])
+        end = text.find("-->", start + 4)
+        if end == -1:
+            return "".join(out)  # an unclosed comment hides the rest of the page
+        done = end + 3
+    out.append(text[done:])
+    return "".join(out)
+
+
+def without_notes(text: str) -> str:
+    """`text` without its comments and footnotes: neither is part of the words around it."""
+    text = re.sub(r"<ref\b[^<>]*/>", "", without_comments(text), flags=re.IGNORECASE)
+    return cut(text, re.compile(r"<ref\b[^<>]*>", re.IGNORECASE), "</ref>", "")
+
+
 def template_params(template: str) -> dict[str, str]:
-    """The named parameters of one template, split on `|` outside `{{ }}` and `[[ ]]`."""
-    body = template[2:-2]
-    parts: list[str] = []
+    """The parameters of one template as MediaWiki reads them, split on `|` and `=` outside
+    `{{ }}` and `[[ ]]`. An unnamed value is numbered from "1". The last of a repeated name wins.
+    Empty for a template with an unmatched `{{` or `[[`: where its parameters end is not known."""
+    body = without_notes(template)[2:-2]
+    parts: list[tuple[str, int]] = []  # each part, and where its first "=" is (-1: none)
     current: list[str] = []
+    length, equals = 0, -1
     braces = brackets = 0
     i = 0
     while i < len(body):
         pair = body[i : i + 2]
-        if pair == "{{":
-            braces += 1
+        if pair in ("{{", "}}", "[[", "]]"):
+            braces += {"{{": 1, "}}": -1}.get(pair, 0)
+            brackets += {"[[": 1, "]]": -1}.get(pair, 0)
+            if braces < 0 or brackets < 0:
+                return {}
             current.append(pair)
+            length += 2
             i += 2
-        elif pair == "}}":
-            braces -= 1
-            current.append(pair)
-            i += 2
-        elif pair == "[[":
-            brackets += 1
-            current.append(pair)
-            i += 2
-        elif pair == "]]":
-            brackets -= 1
-            current.append(pair)
-            i += 2
-        elif body[i] == "|" and braces == 0 and brackets == 0:
-            parts.append("".join(current))
-            current = []
-            i += 1
+            continue
+        if body[i] == "|" and braces == 0 and brackets == 0:
+            parts.append(("".join(current), equals))
+            current, length, equals = [], 0, -1
         else:
+            if body[i] == "=" and equals == -1 and braces == 0 and brackets == 0:
+                equals = length
             current.append(body[i])
-            i += 1
-    parts.append("".join(current))
+            length += 1
+        i += 1
+    if braces or brackets:
+        return {}
+    parts.append(("".join(current), equals))
     params: dict[str, str] = {}
-    for part in parts[1:]:  # parts[0] is the template's own name
-        key, separator, value = part.partition("=")
-        if separator and key.strip():
-            params.setdefault(key.strip().lower(), value.strip())
+    unnamed = 0
+    for part, at in parts[1:]:  # parts[0] is the template's own name
+        if at == -1:
+            unnamed += 1
+            params[str(unnamed)] = part.strip()
+        else:
+            params[part[:at].strip()] = part[at + 1 :].strip()
     return params
 
 
-_MARKER = re.compile(r"\{\{\s*marker\s*\|[^{}]*\}\}", re.IGNORECASE)
+# `lastedit` values the listing template can format as a date; others can replace the whole
+# listing with an error.
+_DATE = re.compile(r"\d{4}(-(0?[1-9]|1[0-2])(-(0?[1-9]|[12]\d|3[01]))?)?")
+
+
+def shows_listing(params: dict[str, str]) -> bool:
+    """Whether the page shows a listing with these parameters rather than an error."""
+    edited = params.get("lastedit", "")
+    return not edited or bool(_DATE.fullmatch(edited))
+
+
+def listing_content(params: dict[str, str]) -> str:
+    """A listing's description: `content`, or else the first unnamed value, as the page does."""
+    return params.get("content") or params.get("1", "")
+
+
+_MARKER = re.compile(r"\{\{\s*[Mm]arker\s*\|[^{}]*\}\}")
 
 
 def _markers_as_names(text: str) -> str:
@@ -153,36 +214,56 @@ def _markers_as_names(text: str) -> str:
     return _MARKER.sub(name_of, text)
 
 
+# Markup that changes what its words say, or hides them from the page's reader.
+_CHANGED = re.compile(r"<(?:s|strike|del|sup|sub|includeonly)\b|display\s*:\s*none", re.IGNORECASE)
+
+
+_EXTERNAL_WORDS = re.compile(r"\[(?:https?:)?//[^\s\[\]]*(?:\s+([^\[\]]*))?\]")
+_WIKI_LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
+
+
+def _link_words(match: re.Match[str]) -> str:
+    """A wiki link's words, and nothing for a picture, whose caption is not part of the text."""
+    target, bar, label = match.group(1).partition("|")
+    if target.strip().lower().startswith(("file:", "image:")):
+        return ""
+    return label.rsplit("|", 1)[-1] if bar else target
+
+
 def _plain(text: str) -> str | None:
-    """Wiki markup as plain text. None when nothing is left, or when a template that Layover does
-    not understand sits in the text."""
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-    text = re.sub(r"<ref[^>]*?/>", "", text)
-    text = re.sub(r"<ref[^>]*>.*?</ref>", "", text, flags=re.DOTALL)
+    """Wiki markup as plain text. None when nothing is left, when a template that Layover does not
+    understand sits in the text, or when a tag changes what the words say."""
     text = _markers_as_names(text)
-    if "{{" in text:
+    if "{{" in text or _CHANGED.search(text):
         # An inline template Layover does not understand would leave a hole in the sentence
         # ("don't miss the , who was..."): no text at all is better than broken text.
         return None
-    text = re.sub(r"\[\[(?:[^\[\]|]*\|)?([^\[\]]*)\]\]", r"\1", text)
-    text = re.sub(r"\[(?:https?:)?//\S+\s+([^\]]*)\]", r"\1", text)
-    text = re.sub(r"\[(?:https?:)?//\S+\]", "", text)
+    text = _EXTERNAL_WORDS.sub(lambda m: m[1] or "", text)
+    for _ in range(3):  # a picture's caption can hold links of its own
+        text = _WIKI_LINK.sub(_link_words, text)
+    if "[[" in text or "]]" in text:
+        return None
+    text = re.sub(r"<br\b[^<>]*>", " ", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", "", text)
     text = text.replace("'''", "").replace("''", "")
-    text = " ".join(text.split())
+    text = " ".join(html.unescape(text).split())
     return text or None
 
 
 def _listings(wikitext: str) -> dict[str, SeeListing]:
     found: dict[str, SeeListing] = {}
-    for template in see_templates(wikitext):
+    for template in see_templates(without_notes(wikitext)):
+        if re.search(r"<(?:nowiki|pre)\b", template, re.IGNORECASE):
+            continue  # a `|` in there is text to the page: splitting on it would cut the words
         params = template_params(template)
+        if not shows_listing(params):
+            continue
         wikidata = params.get("wikidata", "")
         name = _plain(params.get("name", ""))
         if not _QID.match(wikidata) or name is None or wikidata in found:
             continue
         found[wikidata] = SeeListing(
-            name=name, wikidata=wikidata, content=_plain(params.get("content", ""))
+            name=name, wikidata=wikidata, content=_plain(listing_content(params))
         )
     return found
 

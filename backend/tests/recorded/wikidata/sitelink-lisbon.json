@@ -1,0 +1,34 @@
+{
+ "provider": "wikidata",
+ "captured_at": "2026-12-25",
+ "source": "https://www.wikidata.org/w/api.php",
+ "request": {
+  "method": "GET",
+  "params": {
+   "action": "wbgetentities",
+   "format": "json",
+   "ids": "Q597",
+   "props": "sitelinks",
+   "sitefilter": "enwikivoyage"
+  },
+  "user_agent": "data-refresh/1.0"
+ },
+ "response": {
+  "entities": {
+   "Q597": {
+    "type": "item",
+    "id": "Q597",
+    "sitelinks": {
+     "enwikivoyage": {
+      "site": "enwikivoyage",
+      "title": "Lisbon",
+      "badges": [
+       "Q17559452"
+      ]
+     }
+    }
+   }
+  },
+  "success": 1
+ }
+}
