@@ -335,6 +335,18 @@
       "default": null,
       "title": "Question"
     },
+    "search_topic": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Search Topic"
+    },
     "sets_place": {
       "default": false,
       "title": "Sets Place",

@@ -30,6 +30,15 @@ EXTRA_CATEGORIES: dict[str, tuple[str, ...]] = {"MA": ("government",)}
 SOURCE = "holidays (Python library)"
 _ALPHA2 = re.compile(r"^[A-Z]{2}$")
 _RELEASE = Path(__file__).resolve().parent.parent / "data" / "holidays_release.json"
+# Codes whose list the library has but Layover must not show, each with its reason and source.
+# Kept small and reviewed: a code here reads "Not known", never the library's list or "none".
+_NOT_SHOWN = {
+    # Western Sahara (owner, 24 Dec 2026: "Not known", #287). The library's only calendar is the
+    # Sahrawi Republic's official one, while "Most of Western Sahara is under administration of
+    # Morocco" (GOV.UK, read 24 Dec 2026:
+    # https://www.gov.uk/foreign-travel-advice/western-sahara/safety-and-security).
+    "EH",
+}
 
 
 def _release() -> dict[str, str]:
@@ -83,6 +92,8 @@ def national_holidays(
         )
     where = place or code
     try:
+        if code in _NOT_SHOWN:
+            raise NotImplementedError(code)
         calendar = holidays_lib.country_holidays(
             code,
             years=range(first[0], last[0] + 1),

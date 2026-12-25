@@ -47,6 +47,7 @@ from app.tools.place_match import (
     _index,
     _one_in_country,
     _raw,
+    in_countries,
     places,
 )
 from app.tools.search_topics import TOPICS
@@ -144,8 +145,10 @@ def build_query(asks: Sequence[PlaceAsk], topic: str | None) -> SearchQuery | No
             if len(uk) == 1:
                 return SearchQuery(place=uk[0], topic=topic)
         matches: list[Place] = []
-        for key in keys:
-            in_country = [place for place in found if fold(place.country) == fold(key)]
+        asked = in_countries(found, keys)
+        # A former country's places are under the country that lists them today.
+        for key in dict.fromkeys(place.country for place in asked):
+            in_country = [place for place in asked if place.country == key]
             countries = [place for place in in_country if place.kind == "country"]
             match = _one_in_country(countries or in_country, name)
             if match is not None:

@@ -7,7 +7,6 @@
     {"wikidata": "Q25528", "name": "Saba", "code": "BQ", "source": "https://www.wikidata.org/wiki/Q27561"},
     {"wikidata": "Q26180", "name": "Sint Eustatius", "code": "BQ", "source": "https://www.wikidata.org/wiki/Q27561"},
     {"wikidata": "Q25231", "name": "Svalbard", "code": "SJ", "source": "https://www.wikidata.org/wiki/Q842829"},
-    {"wikidata": "Q14056", "name": "Jan Mayen", "code": "SJ", "source": "https://www.wikidata.org/wiki/Q842829"},
-    {"wikidata": "Q3544425", "name": "El Marsa", "code": null, "reason": "disputed status, waits for #287", "source": "https://github.com/olaheavy-dev/layover/issues/287"}
+    {"wikidata": "Q14056", "name": "Jan Mayen", "code": "SJ", "source": "https://www.wikidata.org/wiki/Q842829"}
   ]
 }

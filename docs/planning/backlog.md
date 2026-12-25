@@ -73,7 +73,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 141 | #266 | Links that open a new tab don't say so | Build 3 | `noticed` in #114's visual review; project-wide, not new in #114 |
 | 146 | #275 | A real retry for widget errors: re-run a message whose reply had an error | Build 3 | from #203; the owner chose to plan it separately |
 | 149 | #281 | A place with two countries on Wikidata is listed under both (Sfax under France and Tunisia) | Build 3 | `noticed` in #270b's refresh; added to this list late (12 Dec 2026) |
-| 151 | #287 | Decide how the place list treats places with disputed status | Build 3 | from the Gilo move in #286; the owner accepted Wikidata for Gilo; decided 24 Dec 2026: follow GOV.UK (register) |
 | 127 | #126 | Use prebuilt gitleaks and actionlint binaries instead of building them from Go | Build 3 | **Parked (owner, 9 Dec 2026)**: a low-priority template idea, out of batch D. Template-candidate CI tooling; no milestone until the step 2 gate |
 | 133 | #243 | Template: record-llm's key check asks only for the OpenAI key, but its Anthropic cassettes need one too | Build 3 | `noticed` in the plan for #179 (batch A); template candidate |
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
@@ -95,6 +94,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 242 | #473 | An empty month in Slovakia says regional holidays may apply | Build 3 | `noticed` in the update to `holidays` 0.111 |
 | 243 | #474 | Move off meteorjson before 31 May 2027 | Build 7 | `noticed` in the dependency review; its makers maintain it until then |
 | 244 | #478 | Saved daylight cards are not refreshed after an astral or time zone override change | Build 3 | `noticed` while building #444 |
+| 245 | #482 | The baseline asks which country Jerusalem is in on a Jerusalem trip | Build 3 | `noticed` while building #287 |
+| 246 | #483 | A pin is hidden after its place moves to another country in the list | Build 3 | `noticed` in the review of #287 |
+| 247 | #485 | The linear-time tests can fail on a busy CI machine | Build 3 | `noticed` on #484 |
+| 248 | #486 | Two places in one question still hit the limit of seven | Build 3 | `noticed` in the review of #484 |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |

@@ -24,8 +24,9 @@ from app.agents.brief import (
     SUMMARY_TEXT_WITH_PLACE,
 )
 from app.agents.classifier import Classified, TurnSummary
+from app.agents.place_steps import search_after_pick
 from app.agents.research import nothing_found
-from app.agents.supervisor import NOT_YET, Reply, Team
+from app.agents.supervisor import NOT_YET, WHICH_COUNTRY_TEXT, Reply, Team
 from app.api import trips as trips_api
 from app.brief.state import BriefState, Extracted
 from app.chat import run as chat_run
@@ -38,7 +39,9 @@ from app.contract.widgets.not_known import NotKnown
 from app.settings import Settings
 from app.tools.airports import find_departure
 from app.tools.place_match import listed_place
-from app.tools.search_query import PlaceAsk
+from app.tools.query_check import SearchRefused
+from app.tools.search_query import PlaceAsk, SearchQuery
+from app.tools.search_topics import TOPICS
 from app.trips.stored_widgets import read_stored_widget
 
 from .test_chat_run import body, parse, said
@@ -106,6 +109,8 @@ class Chat:
     answer: Callable[[], Reply] = nothing_found
     lookups: tuple[FactKind, ...] = ()
     asked_about: list[str] = field(default_factory=list)  # the places the research step was given
+    asked_in: list[str] = field(default_factory=list)  # and the country of each
+    searched: list[str] = field(default_factory=list)  # what the web search was asked for
     questions: list[str] = field(default_factory=list)  # and the questions
 
     async def say(
@@ -115,6 +120,7 @@ class Chat:
         places: Sequence[str | tuple[str, str]] = (),
         extracted: Extracted | None = None,
         message_id: str | None = None,
+        topic: str | None = None,
     ) -> Said:
         asks = tuple(
             PlaceAsk(name=p) if isinstance(p, str) else PlaceAsk(name=p[0], country=p[1])
@@ -124,7 +130,7 @@ class Chat:
         async def classify(said_text: str, history: Sequence[TurnSummary]) -> Classified:
             self.calls.append("classify")
             assert intent is not None, "the classifier was not expected to run"
-            return Classified(IntentResult(intent=intent, confident=True), asks)
+            return Classified(IntentResult(intent=intent, confident=True), asks, topic)
 
         async def extract(said_text: str, state: BriefState, last: str | None) -> Extracted:
             self.calls.append(f"extract: {said_text}")
@@ -134,13 +140,18 @@ class Chat:
         async def research(*args: Any) -> Reply:
             self.calls.append("research")
             self.asked_about.append(args[1].name)
+            self.asked_in.append(args[1].country)
             self.questions.append(args[0])
             on_tool = args[-1]
             for kind in self.lookups:
                 on_tool(kind, True)
             return self.answer()
 
-        self.app.state.team = Team(classify, extract, research=research)
+        async def search(query: SearchQuery) -> SearchRefused:
+            self.searched.append(query.label)
+            return SearchRefused(reason="no_trip")
+
+        self.app.state.team = Team(classify, extract, search=search, research=research)
         self.calls.clear()
         if message_id is None:
             self.count += 1
@@ -158,7 +169,7 @@ def chat(app: FastAPI, db_client: httpx.AsyncClient) -> Chat:
     return Chat(app, db_client)
 
 
-async def plan(chat: Chat, text: str, *places: str, **fields: Any) -> Said:
+async def plan(chat: Chat, text: str, *places: str | tuple[str, str], **fields: Any) -> Said:
     return await chat.say(text, "plan_trip", places, Extracted(**fields))
 
 
@@ -1441,6 +1452,192 @@ def test_a_stored_not_known_card_without_a_place_still_reads() -> None:
     card = read_stored_widget(old)
     assert isinstance(card, NotKnown)
     assert card.about is None
+
+
+async def test_jerusalem_asks_and_the_trip_follows_the_country_chosen(chat: Chat) -> None:
+    """One ID under Israel and Palestine (owner, 24 Dec 2026: "Both, and ask")."""
+    asked = await plan(chat, "A week in Jerusalem", "Jerusalem")
+    [choices] = asked.widgets
+    assert [o.label for o in choices.options] == [
+        "Jerusalem, Israel",
+        "Jerusalem, Palestine",
+        "Not yet",
+    ]
+    assert len({o.value for o in choices.options}) == 3
+    reply = await chat.say("Jerusalem, Israel")
+    assert chat.calls == []
+    assert (reply.trip["place"]["country"], reply.trip["place"]["country_code"]) == ("Israel", "IL")
+
+    other = await chat.say(
+        "Plan Jerusalem, Palestine instead", "plan_trip", [("Jerusalem", "Palestine")], Extracted()
+    )
+    assert other.offer.place.country == "Palestine"
+    assert other.offer.question == (
+        "Change this trip from Jerusalem, Israel to Jerusalem, Palestine?"
+    )
+    swapped = await chat.say(other.offer.yes_label)
+    assert chat.calls == []
+    assert swapped.text.startswith("Your trip is now about Jerusalem, Palestine.")
+    assert (swapped.trip["place"]["country"], swapped.trip["place"]["country_code"]) == (
+        "Palestine",
+        "PS",
+    )
+    assert "cards are kept" not in swapped.text
+
+
+async def test_a_side_question_about_jerusalem_is_answered_for_the_country_picked(
+    chat: Chat,
+) -> None:
+    asked = await chat.say("What's Jerusalem like?", "destination_facts", ["Jerusalem"])
+    assert asked.kinds == ["choices"]
+    seen: list[str] = []
+
+    def answer() -> Reply:
+        card = NotKnown(
+            kind="not_known",
+            state="not_known",
+            sources=[],
+            missing="That fact",
+            about=PlaceRef(id="Q1218", country="Palestine"),
+        )
+        seen.append("answered")
+        return Reply("Here.", [card])
+
+    chat.answer = answer
+    picked = await chat.say("Jerusalem, Palestine")
+    assert seen == ["answered"]
+    assert picked.offer.place.country == "Palestine"
+    # The next question, naming no place, is about the listing just answered.
+    await chat.say("Not yet")
+    chat.answer = nothing_found
+    await chat.say("And in August?", "destination_facts", [])
+    assert chat.asked_in[-1] == "Palestine"
+
+
+async def _trip_about_jerusalem(chat: Chat, country: str) -> None:
+    await plan(chat, "A week in Jerusalem", "Jerusalem")
+    await chat.say(f"Jerusalem, {country}")
+
+
+async def test_keeping_one_jerusalem_says_which(chat: Chat) -> None:
+    await _trip_about_jerusalem(chat, "Israel")
+    await chat.say(
+        "Plan Jerusalem, Palestine", "plan_trip", [("Jerusalem", "Palestine")], Extracted()
+    )
+    reply = await chat.say("Keep Jerusalem, Israel")
+    assert chat.calls == []
+    assert reply.text.startswith("Your trip stays about Jerusalem, Israel.")
+    assert "use Jerusalem" not in reply.text
+    assert reply.trip["place"]["country"] == "Israel"
+
+
+@pytest.mark.parametrize("country", ["Israel", "Palestine"])
+async def test_a_web_search_on_a_jerusalem_trip_uses_the_trip_s_listing(
+    chat: Chat, country: str
+) -> None:
+    await _trip_about_jerusalem(chat, country)
+    reply = await chat.say("taxis in Jerusalem", "unsupported_travel", ["Jerusalem"], topic="taxis")
+    assert chat.searched == [f"Jerusalem, {country} · {TOPICS['taxis']}"]
+    assert WHICH_COUNTRY_TEXT.format(name="Jerusalem") not in reply.text
+
+
+async def test_a_web_search_for_jerusalem_with_no_trip_listing_asks_which(chat: Chat) -> None:
+    reply = await chat.say("taxis in Jerusalem", "unsupported_travel", ["Jerusalem"], topic="taxis")
+    assert chat.searched == []
+    [choices] = [w for w in reply.widgets if w.kind == "choices"]
+    assert choices.question == "Which Jerusalem do you mean?"
+    assert [o.label for o in choices.options] == ["Jerusalem, Israel", "Jerusalem, Palestine"]
+
+
+@pytest.mark.parametrize("pick", ["Jerusalem, Israel", "Israel", "Jerusalem in Israel"])
+async def test_a_pick_after_a_web_search_question_runs_the_search(chat: Chat, pick: str) -> None:
+    """The button sends the label; the others are typed. Each message is answered from the stored
+    conversation, so the topic is read back from the saved question."""
+    asked = await chat.say("taxis in Jerusalem", "unsupported_travel", ["Jerusalem"], topic="taxis")
+    assert asked.kinds == ["choices"]
+    assert chat.searched == []
+
+    await chat.say(pick)  # no classifier and no research: a call of either fails the run
+    assert chat.calls == []
+    assert chat.searched == [f"Jerusalem, Israel · {TOPICS['taxis']}"]
+
+
+async def test_a_pick_after_a_research_question_is_still_researched(chat: Chat) -> None:
+    await chat.say("What's Jerusalem like?", "destination_facts", ["Jerusalem"])
+    await chat.say("Jerusalem, Israel")
+    assert chat.calls == ["research"]
+    assert chat.searched == []
+
+
+async def _trip_about_valencia(chat: Chat) -> None:
+    await plan(chat, "A week in Valencia, Spain", "Valencia")
+    agreed = await chat.say("Valencia, Spain")
+    assert agreed.trip["place"]["country"] == "Spain"
+
+
+async def test_a_web_search_on_a_valencia_spain_trip_searches_spain(chat: Chat) -> None:
+    """Owner, 24 Dec 2026: "Use the trip's place"."""
+    await _trip_about_valencia(chat)
+    await chat.say("taxis in Valencia", "unsupported_travel", ["Valencia"], topic="taxis")
+    assert chat.searched == [f"Valencia, Spain · {TOPICS['taxis']}"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "listed", "country"),
+    [("Victoria", "Victoria", "Seychelles"), ("San Jose", "San José", "Costa Rica")],
+)
+async def test_a_web_search_uses_the_trip_s_place_however_many_share_its_name(
+    chat: Chat, asked: str, listed: str, country: str
+) -> None:
+    """Each name is listed in eight countries, more than one question can offer (`MAX_PLACES`)."""
+    await plan(chat, f"A week in {asked}, {country}", (asked, country))
+    agreed = await chat.say("yes")
+    assert agreed.trip["place"]["country"] == country
+    await chat.say(f"taxis in {asked}", "unsupported_travel", [asked], topic="taxis")
+    assert chat.searched == [f"{listed}, {country} · {TOPICS['taxis']}"]
+
+
+async def test_a_question_uses_the_trip_s_place_however_many_share_its_name(chat: Chat) -> None:
+    await plan(chat, "A week in Victoria, Seychelles", ("Victoria", "Seychelles"))
+    await chat.say("yes")
+    await chat.say("What's Victoria like?", "destination_facts", ["Victoria"])
+    assert (chat.asked_about, chat.asked_in) == (["Victoria"], ["Seychelles"])
+    # A planning message that names it again asks nothing about the place.
+    again = await plan(chat, "Plan four nights in Victoria", "Victoria", nights=4)
+    assert "many places called" not in again.text
+    assert again.trip["place"]["country"] == "Seychelles"
+
+
+def test_a_search_finds_a_place_saved_under_its_former_country() -> None:
+    """A trip saved as "Yalta, Russia" before #287 still searches Yalta."""
+    yalta = listed_place("Q128499")
+    assert yalta is not None
+    assert yalta.country == "Ukraine"
+    query = search_after_pick(yalta.model_copy(update={"country": "Russia"}), "taxis")
+    assert query is not None
+    assert (query.place.name, query.place.country) == ("Yalta", "Ukraine")
+
+
+@pytest.mark.parametrize("on_a_trip", [True, False], ids=["a_lisbon_trip", "no_place"])
+async def test_a_web_search_for_valencia_elsewhere_still_asks_which_country(
+    chat: Chat, on_a_trip: bool
+) -> None:
+    if on_a_trip:
+        await about_lisbon(chat)
+    reply = await chat.say("taxis in Valencia", "unsupported_travel", ["Valencia"], topic="taxis")
+    assert reply.text == WHICH_COUNTRY_TEXT.format(name="Valencia")
+    assert chat.searched == []
+
+
+async def test_changing_between_two_valencias_says_whose_cards_are_kept(chat: Chat) -> None:
+    """Owner's wording, 24 Dec 2026."""
+    await _trip_about_valencia(chat)
+    offered = await chat.say(
+        "Change to Valencia, Venezuela", "plan_trip", [("Valencia", "Venezuela")], Extracted()
+    )
+    reply = await chat.say(offered.offer.yes_label)
+    assert reply.text.startswith("Your trip is now about Valencia, Venezuela.")
+    assert "The cards for Valencia, Spain are kept if you go back." in reply.text
 
 
 # The follow-ups of #451.

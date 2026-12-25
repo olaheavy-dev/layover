@@ -26,7 +26,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from app.contract.common import GeoPoint, SourceLabel
-from app.contract.place import FactsPoint, PlaceKind, TripPlace
+from app.contract.place import FactsPoint, PlaceKind, PlaceRef, TripPlace
 from app.contract.widgets.choices import MAX_PLACES
 from app.sources.country_codes import country_code_for
 from app.tools.folding import fold
@@ -257,8 +257,7 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
             keys: tuple[str, ...] = (_UK_COUNTRY_KEY,)
         else:
             keys = _country_names(all_places).get(country, (country,))
-        wanted = {fold(key) for key in keys}
-        found = [place for place in found if fold(place.country) in wanted]
+        found = in_countries(found, keys)
     if name in _UK_COUNTRY_NAMES and (not country or country in _UK_NATION_NAMES):
         uk = [p for p in all_places if p.kind == "country" and p.country == _UK_COUNTRY_KEY]
         if len(uk) == 1:
@@ -282,10 +281,41 @@ def _candidates(ask: PlaceAsk) -> list[Place]:
     return matches
 
 
-def listed_place(place_id: str) -> TripPlace | None:
-    """The listed place with this ID."""
-    found = next((place for place in places() if place.id == place_id), None)
-    return None if found is None else about_place(found)
+def listed_place(place_id: str, country: str | None = None) -> TripPlace | None:
+    """The listed place with this ID. `country` picks the listing of an ID that is listed under
+    several (Jerusalem); a country the list no longer has it under gives the listing there is."""
+    found = [place for place in places() if place.id == place_id]
+    if not found:
+        return None
+    return about_place(next((p for p in found if p.country == country), found[0]))
+
+
+@cache
+def _listed_in_several() -> frozenset[str]:
+    seen: set[str] = set()
+    several: set[str] = set()
+    for place in places():
+        (several if place.id in seen else seen).add(place.id)
+    return frozenset(several)
+
+
+def same_place(one: TripPlace | PlaceRef, other: TripPlace | PlaceRef) -> bool:
+    """Whether two are the same listing. The country counts only for an ID listed under several:
+    a place saved before it moved to another country is still the same place."""
+    if one.id != other.id:
+        return False
+    return one.country == other.country or one.id not in _listed_in_several()
+
+
+def in_countries(found: Sequence[Place], keys: Sequence[str]) -> list[Place]:
+    """The entries of `found` in one of the countries `keys`. When there are none, those the list
+    once had there ("Dakhla, Morocco"): each under the country it is listed under today."""
+    wanted = {fold(key) for key in keys}
+    listed = [place for place in found if fold(place.country) in wanted]
+    if listed:
+        return listed
+    formerly = _raw().get("formerly", {})
+    return [p for p in found if wanted & {fold(c) for c in formerly.get(p.id, ())}]
 
 
 def countries_of(ask: PlaceAsk) -> frozenset[str]:
@@ -307,7 +337,8 @@ def listed_name(words: str) -> str | None:
 def ends_a_place(first: str, second: str) -> bool:
     """Whether `second` says where a place called `first` is, so that "Rome, Italy" is one
     place: a country, or a region that no town of the same country shares a name with. A town
-    elsewhere with the same name doesn't count ("Cancun, Mexico")."""
+    elsewhere with the same name doesn't count ("Cancun, Mexico"). A country the list once had
+    the place in still counts ("Yalta, Russia")."""
     index = _index(places())
     named = [p for p in index.get(fold(second), ()) if fold(p.name) == fold(second)]
     towns = {p.country for p in named if p.kind == "place"}
@@ -316,8 +347,11 @@ def ends_a_place(first: str, second: str) -> bool:
         for p in named
         if p.kind == "country" or (p.kind == "region" and p.country not in towns)
     }
+    formerly = _raw().get("formerly", {})
     return any(
-        fold(p.name) == fold(first) and p.country in countries and p.name != second
+        fold(p.name) == fold(first)
+        and p.name != second
+        and not countries.isdisjoint((p.country, *formerly.get(p.id, ())))
         for p in index.get(fold(first), ())
     )
 
@@ -327,13 +361,21 @@ def _offerable(found: Sequence[Place]) -> list[Place]:
     return [place for place in found if _choosable(place)] or list(found)
 
 
+def could_mean(ask: PlaceAsk, place: TripPlace) -> bool:
+    """Whether this name could mean `place`, however many places share it: `match` gives none of
+    them when there are more than a question can offer ("Victoria")."""
+    return any(same_place(place, about_place(found)) for found in _offerable(_candidates(ask)))
+
+
 def match(asks: Sequence[PlaceAsk]) -> Matched:
     """The place or places the traveller named. Two named places give `SeveralPlaces`."""
     named = [ask for ask in asks if fold(ask.name)]
     if not named:
         return NoPlace(reason="none")
     each = [(fold(ask.name), _candidates(ask)) for ask in named]
-    pool = _offerable(list({place.id: place for _, found in each for place in found}.values()))
+    # By ID and country: one ID listed under two countries is two places to choose between.
+    listings = {(place.id, place.country): place for _, found in each for place in found}
+    pool = _offerable(list(listings.values()))
     if not pool:
         return NoPlace(reason="unknown")
     if len(pool) == 1:

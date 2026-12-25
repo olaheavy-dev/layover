@@ -51,7 +51,8 @@ def test_uk_places_are_listed_under_the_united_kingdom() -> None:
 def test_the_file_has_no_uk_names_key() -> None:
     raw = json.loads(DATA_FILE.read_text(encoding="utf-8"))
     assert "uk_names" not in raw
-    assert set(raw) == {"source", "fields", "places"}
+    # "formerly": the countries the table of disputed places took places from (#287).
+    assert set(raw) == {"source", "fields", "formerly", "places"}
 
 
 def test_saint_helier_is_listed_only_under_jersey() -> None:

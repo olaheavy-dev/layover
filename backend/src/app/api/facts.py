@@ -161,7 +161,7 @@ async def trip_facts(
                 raise Problem(404, detail="No such trip.")
             if trip.place is None or trip.place.id != place_id:
                 raise Problem(409, detail="This trip's place has just changed.")
-            stored = await load_facts(session, trip_id, place_id)
+            stored = await load_facts(session, trip_id, place_id, trip.place.country)
         ctx = FactContext(
             place=trip.place,
             when=travel_time(trip.brief.when if trip.brief else None, today),

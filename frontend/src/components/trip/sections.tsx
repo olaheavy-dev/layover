@@ -67,11 +67,11 @@ function loadingCard(kind: FactKind, place: TripPlace): PlaceWidget {
 }
 
 // The pins the panel shows: those of the trip's place or of none, each card once.
-export function pinnedFor(pinned: PinnedCard[], placeId: string | undefined): PinnedCard[] {
+export function pinnedFor(pinned: PinnedCard[], place: TripPlace | undefined): PinnedCard[] {
   const seen = new Set<string>();
   return pinned.filter((card) => {
     const key = `${card.message_seq}:${card.widget_index}`;
-    if (!shownWith(card, placeId) || seen.has(key)) return false;
+    if (!shownWith(card, place) || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
@@ -90,7 +90,7 @@ export function workingPlace(
   const coming = [...loading].map((kind) => loadingCard(kind, place));
   return {
     ...placeParts({ place_widgets: [...(facts as PlaceWidget[]), ...coming] }),
-    pinned: pinnedFor(pinned, place.id),
+    pinned: pinnedFor(pinned, place),
   };
 }
 

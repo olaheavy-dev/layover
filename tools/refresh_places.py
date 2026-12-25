@@ -26,7 +26,15 @@ country entry, its first-level regions (England, Scotland, Wales, Northern Irela
 of 15,000 people or more (or a national capital, decision 0026) with an English Wikipedia article; an item Wikidata
 also reaches under another country (Saint Helier
 under Jersey, Suakin under Sudan) is listed only there. The tool never types a place or a position: the list is only
-what Wikidata returns. The one hand-kept input is the recorded alias list, tools/data/place-aliases.json (#308, owner's
+what Wikidata returns. Two hand-kept inputs change that. The first is the table of places in disputed areas,
+tools/data/disputed-places.json (#287, owner's choice, 24 Dec 2026: "Follow GOV.UK"). For each place it names the
+country whose GOV.UK travel advice page covers it, with the page, a quote and the date read; the place is left once,
+under that country (or left out, where the row names another entry for the same area). It also holds the Western
+Sahara country entry, which is not a sovereign state on Wikidata. It is applied last, and a row that matches no
+place stops the tool. `--apply-disputed` applies it to the file given by --output with no download. After a refresh,
+every place whose country changed since the compared list is printed under "Needs the owner", in the table or not.
+
+The second is the recorded alias list, tools/data/place-aliases.json (#308, owner's
 choice, 14 Dec 2026): each row names a Wikidata ID that is already in the list and an alias to add to it or take off it,
 with its reason, issue and date. It never adds an entry, a name or a position, and a row for an ID not in the list stops
 the tool. It is applied after Wikidata's aliases and before the generic-word, short-alias and UK rules.
@@ -103,6 +111,11 @@ DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "backend" / "src" / "a
 DEFAULT_COMPARE = DEFAULT_OUTPUT
 # The recorded alias list (#308): aliases to add to or take off places already in the list, each with its reason.
 ALIASES_PATH = Path(__file__).resolve().parent / "data" / "place-aliases.json"
+# Places in disputed areas and the country each takes, hand-kept (#287).
+DISPUTED_PATH = Path(__file__).resolve().parent / "data" / "disputed-places.json"
+# Western Sahara (Q6250): not a sovereign state on Wikidata, and a country entry here because GOV.UK has a travel
+# advice page for it (#287). It joins the country set, so a place Wikidata puts only there is listed too.
+ADVICE_COUNTRIES = ("Q6250",)
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
 TIMEOUT_SECONDS = 120
@@ -187,15 +200,15 @@ OVERSEAS_TERRITORIES = (
     "Q25305", "Q35086", "Q35672", "Q37362", "Q43448", "Q5785", "Q9648",
 )
 NOT_UK = CROWN_DEPENDENCIES + OVERSEAS_TERRITORIES
-_CROWN_IDS = " ".join("wd:" + q for q in NOT_UK)
+_ADDED_IDS = " ".join("wd:" + q for q in NOT_UK + ADVICE_COUNTRIES)
 
 
 def _country_set(var: str) -> str:
-    """A pattern that binds ?var to a sovereign state that is not dissolved, a Crown Dependency or a British
-    Overseas Territory."""
+    """A pattern that binds ?var to a sovereign state that is not dissolved, a Crown Dependency, a British
+    Overseas Territory or Western Sahara."""
     return (
         f"{{ ?{var} wdt:P31 wd:Q3624078 . FILTER NOT EXISTS {{ ?{var} wdt:P576 [] }} }} "
-        f"UNION {{ VALUES ?{var} {{ {_CROWN_IDS} }} }}\n"
+        f"UNION {{ VALUES ?{var} {{ {_ADDED_IDS} }} }}\n"
     )
 
 
@@ -538,6 +551,117 @@ def apply_extra_aliases(rows: list[Row], extra: Row) -> list[Row]:
     return out
 
 
+def load_disputed(path: Path | None = None) -> Row:
+    """The table of places in disputed areas as written in `tools/data/disputed-places.json`."""
+    return json.loads((path or DISPUTED_PATH).read_text(encoding="utf-8"))
+
+
+def apply_disputed(rows: list[Row], table: Row) -> tuple[list[Row], list[str]]:
+    """The places with the table applied (a new list, sorted as `render` writes it), and notes for the owner.
+
+    A row leaves its place once, under `take`: the copy already there is kept, or else one is moved there. `take` null
+    leaves the place out, because `same_as` is another entry for the same area. A row that matches no place, or names a
+    country that is not listed, stops the tool (SystemExit): the table must be fixed, not skipped. A copy under a
+    country the row does not name is dropped too, and noted."""
+    out = [dict(row) for row in rows]
+    listed_ids = {row["id"] for row in out}
+    for added in table.get("countries", []):
+        if added["wikidata"] not in listed_ids:
+            country = {"id": added["wikidata"], "name": added["name"], "aliases": list(added["aliases"]), "country": added["name"], "kind": "country"}
+            if added.get("position"):
+                country["position"] = list(added["position"])
+            out.append(country)
+    countries = {row["country"] for row in out if row["kind"] == "country"}
+    copies: dict[str, list[Row]] = {}
+    for row in out:
+        copies.setdefault(row["id"], []).append(row)
+    notes: list[str] = []
+    dropped: set[int] = set()
+    for entry in table.get("places", []):
+        qid, take = entry["wikidata"], entry["take"]
+        found = copies.get(qid, [])
+        # A place left out is matched by the entry it is the same as, so applying the table twice is safe.
+        if not (found if take is not None else copies.get(entry["same_as"])):
+            raise SystemExit(f"disputed-places.json: {qid} ({entry['name']!r}) matches no place in the list, so nothing was written.")
+        for row in found:
+            if row["name"] != entry["name"]:
+                raise SystemExit(f"disputed-places.json: {qid} is called {entry['name']!r}, but the list has {row['name']!r}, so nothing was written.")
+        if take is not None and take not in countries:
+            raise SystemExit(f"disputed-places.json: {qid} takes {take!r}, which is not a listed country, so nothing was written.")
+        for row in found:
+            if row["country"] != take and row["country"] not in entry["drops"]:
+                notes.append(f"{qid} {entry['name']}: also listed under {row['country']}, which its table row does not name")
+        if take is None:
+            dropped.update(id(row) for row in found)
+            continue
+        kept = next((row for row in found if row["country"] == take), found[0])
+        kept["country"] = take
+        dropped.update(id(row) for row in found if row is not kept)
+    return sorted((row for row in out if id(row) not in dropped), key=lambda p: (p["name"], p["country"])), notes
+
+
+def moved_places(before: list[Row], after: list[Row]) -> list[str]:
+    """One line for each place listed in both whose countries differ."""
+
+    def by_id(rows: list[Row]) -> dict[str, tuple[str, set[str]]]:
+        found: dict[str, tuple[str, set[str]]] = {}
+        for row in rows:
+            found.setdefault(row["id"], (row["name"], set()))[1].add(row["country"])
+        return found
+
+    old, new = by_id(before), by_id(after)
+    return [
+        f"{qid} {new[qid][0]}: {', '.join(sorted(old[qid][1]))} -> {', '.join(sorted(new[qid][1]))}"
+        for qid in sorted(old.keys() & new.keys())
+        if old[qid][1] != new[qid][1]
+    ]
+
+
+def formerly(table: Row) -> dict[str, list[str]]:
+    """Each place's ID and the countries the table took it from, so the app still finds it named with one of them.
+    A place left out passes them to the entry that is the same area (`same_as`)."""
+    found: dict[str, set[str]] = {}
+    for entry in table.get("places", []):
+        if entry.get("match") == "error":
+            continue  # a wrong country in Wikidata was never right, so nobody should find the place by it
+        found.setdefault(entry["wikidata"] if entry["take"] is not None else entry["same_as"], set()).update(entry["drops"])
+    return {qid: sorted(found[qid]) for qid in sorted(found)}
+
+
+def newly_shared(before: list[Row], after: list[Row]) -> list[str]:
+    """One line for each place listed under several countries that was not listed under all of them before."""
+
+    def by_id(rows: list[Row]) -> dict[str, tuple[str, set[str]]]:
+        found: dict[str, tuple[str, set[str]]] = {}
+        for row in rows:
+            found.setdefault(row["id"], (row["name"], set()))[1].add(row["country"])
+        return found
+
+    old, new = by_id(before), by_id(after)
+    return [
+        f"{qid} {name}: listed under {', '.join(sorted(countries))}"
+        for qid, (name, countries) in sorted(new.items())
+        if len(countries) > 1 and not countries <= old.get(qid, ("", set()))[1]
+    ]
+
+
+def _changes(before: list[Row], after: list[Row]) -> list[str]:
+    """The owner's lines for what changed between two lists."""
+    moves, shared = moved_places(before, after), newly_shared(before, after)
+    lines = [f"places that moved between countries: {len(moves)}", *moves] if moves else []
+    return lines + ([f"places newly listed under several countries: {len(shared)}", *shared] if shared else [])
+
+
+def _reviewed(table: Row) -> Row:
+    """What the file's `source` says about the hand-kept table."""
+    return {"table": "tools/data/disputed-places.json", "read": table["read"]}
+
+
+def _needs_owner(lines: list[str]) -> None:
+    if lines:
+        print("Needs the owner:\n  " + "\n  ".join(lines))
+
+
 def apply_alias_rules(rows: list[Row], extra: Row | None = None) -> list[Row]:
     """The alias rules that come after Wikidata's aliases, in order (a new list; the rows are not changed).
 
@@ -746,7 +870,10 @@ def render(document: Row) -> str:
         f"    {json.dumps(country, ensure_ascii=False)}: [\n" + ",\n".join(groups[country]) + "\n    ]" for country in sorted(groups)
     )
     head = json.dumps(document["source"], indent=2, ensure_ascii=False).replace("\n", "\n  ")
-    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},\n  "places": {{\n{body}\n  }}\n}}\n'
+    # One place per line here too: the countries the disputed-places table took each from.
+    former = ",\n".join(f"    {json.dumps(qid)}: {json.dumps(left, ensure_ascii=False)}" for qid, left in document.get("formerly", {}).items())
+    former = f'\n  "formerly": {{\n{former}\n  }},' if former else ""
+    return f'{{\n  "source": {head},\n  "fields": {json.dumps(FIELDS)},{former}\n  "places": {{\n{body}\n  }}\n}}\n'
 
 
 def reapply_alias_rules(document: Row, extra: Row | None = None) -> tuple[Row, dict[str, int]]:
@@ -776,7 +903,7 @@ def load_document(path: Path) -> Row:
         for country, rows in raw["places"].items()
         for row in rows
     ]
-    return {"source": raw["source"], "places": places}
+    return {"source": raw["source"], **({"formerly": raw["formerly"]} if "formerly" in raw else {}), "places": places}
 
 
 MAX_TOTAL_DROP = 0.10  # the agent's call (default): refuse a refresh that loses more than 10% of the entries
@@ -874,6 +1001,12 @@ def main(
         action="store_true",
         help="apply the alias rules and the recorded alias list to the file given by --output again, with no download, and say what was removed",
     )
+    parser.add_argument(
+        "--apply-disputed",
+        action="store_true",
+        help="apply the table of places in disputed areas to the file given by --output, with no download",
+    )
+    parser.add_argument("--disputed", type=Path, default=DISPUTED_PATH, help="the table of places in disputed areas (default: tools/data/disputed-places.json)")
     parser.add_argument("--aliases", type=Path, default=ALIASES_PATH, help="the recorded alias list (default: tools/data/place-aliases.json)")
     args = parser.parse_args(argv)
 
@@ -881,6 +1014,15 @@ def main(
         document, removed = reapply_alias_rules(load_document(args.output), load_extra_aliases(args.aliases))
         _write_whole(args.output, render(document))
         print(f"Rewrote {args.output}: removed {sum(removed.values())} aliases ({json.dumps(removed, sort_keys=True)}).")
+        return 0
+
+    if args.apply_disputed:
+        document, table = load_document(args.output), load_disputed(args.disputed)
+        places, notes = apply_disputed(document["places"], table)
+        source = {**document["source"], **({"reviewed": _reviewed(table)} if "read" in table else {})}
+        _write_whole(args.output, render({"source": source, "formerly": formerly(table), "places": places}))
+        print(f"Rewrote {args.output}: {len(document['places'])} entries before, {len(places)} after.")
+        _needs_owner(notes + _changes(document["places"], places))
         return 0
 
     if args.positions_only:
@@ -910,7 +1052,8 @@ def main(
     queries = build_queries()
     try:
         results = fetch(queries)
-        places = parse_results(results, load_extra_aliases(args.aliases))
+        table = load_disputed(args.disputed)
+        places, notes = apply_disputed(parse_results(results, load_extra_aliases(args.aliases)), table)
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1
@@ -925,11 +1068,13 @@ def main(
             "url": SPARQL_URL,
             "downloaded": datetime.now(timezone.utc).date().isoformat(),
             "licence": "CC0",
+            **({"reviewed": _reviewed(table)} if "read" in table else {}),
             "query": "\n\n".join(
                 [f"# {name}\n{text}" for name, text in queries.items()]
                 + [f"# {name} (territories)\n{text}" for name, text in build_territory_queries().items()]
             ),
         },
+        "formerly": formerly(table),
         "places": places,
     }
     compare = args.compare_with or DEFAULT_COMPARE
@@ -945,18 +1090,22 @@ def main(
             return 1
         if refusal:
             print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
-        try:
-            old_places = load_document(compare)["places"]
-        except (OSError, ValueError, KeyError, TypeError):
-            old_places = []  # nothing readable to compare with
+    try:
+        old_places = load_document(compare)["places"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        old_places = []  # nothing readable to compare with
+        print(f"Could not compare with {compare} ({type(error).__name__}), so no move between countries is listed.")
+    if old_places:
         position_problems = _position_problems(old_places, places)
         if position_problems and not args.accept_position_loss:
             _refuse_position_loss(position_problems)
             return 1
         if position_problems:
             print("Accepted (--accept-position-loss):\n  " + "\n  ".join(position_problems))
+        notes += _changes(old_places, places)
     _write_whole(args.output, render(document))
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
+    _needs_owner(notes)
     return 0
 
 

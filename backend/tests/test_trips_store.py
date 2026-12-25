@@ -469,6 +469,28 @@ async def test_advice_about_another_town_of_the_country_can_be_pinned(
     assert _places(await pin_widget(db_session, trip_id, seq, 0)) == ["Q36433"]
 
 
+async def test_a_place_listed_in_two_countries_keeps_each_listing_s_cards_apart(
+    db_session: AsyncSession,
+) -> None:
+    """Jerusalem is one ID under Israel and Palestine (owner, 24 Dec 2026): a card about one
+    listing is neither a saved fact nor a pin for the other."""
+    about = {"id": "Q1218", "country": "Israel"}
+    card = {"kind": "climate_chart", **LOADING, "place": "Jerusalem", "about": about}
+    trip_id, seq = await _trip_with(db_session, card)
+    jerusalem = _place("Q1218", "Jerusalem")
+    israel = jerusalem.model_copy(update={"country": "Israel", "country_code": "IL"})
+    palestine = jerusalem.model_copy(update={"country": "Palestine", "country_code": "PS"})
+    await set_place(db_session, trip_id, israel)
+    widget = _WIDGET.validate_python(card)
+    await save_fact(db_session, trip_id, "Q1218", "climate_chart", "", widget)
+    assert len(await load_facts(db_session, trip_id, "Q1218", "Israel")) == 1
+    assert await load_facts(db_session, trip_id, "Q1218", "Palestine") == []
+
+    await set_place(db_session, trip_id, palestine)
+    with pytest.raises(Unpinnable):
+        await pin_widget(db_session, trip_id, seq, 0)
+
+
 async def _pin_count(session: AsyncSession, trip_id: str) -> int:
     count = await session.scalar(select(func.count()).where(TripPin.trip_id == trip_id))
     return count or 0
@@ -721,3 +743,29 @@ async def test_the_new_writes_need_a_trip(db_session: AsyncSession) -> None:
         await set_open_question(db_session, "no-such-trip", None)
     with pytest.raises(LookupError):
         await save_fact(db_session, "no-such-trip", "Q597", "money", "", None)
+
+
+@pytest.mark.parametrize(
+    ("place_id", "name", "country", "code"),
+    [("Q128499", "Yalta", "Russia", "RU"), ("Q842810", "Smara", "Morocco", "MA")],
+)
+async def test_a_trip_saved_before_a_disputed_place_moved_still_loads(
+    db_session: AsyncSession, place_id: str, name: str, country: str, code: str
+) -> None:
+    """#287 moved these places to another country. The trip keeps the place as it was saved."""
+    saved = TripPlace.model_validate(
+        {
+            "id": place_id,
+            "name": name,
+            "country": country,
+            "country_code": code,
+            "kind": "town",
+            "position": None,
+            "facts_at": None,
+        }
+    )
+    trip_id = await create_trip(db_session)
+    await set_place(db_session, trip_id, saved)
+    trip = await load_trip(db_session, trip_id)
+    assert trip is not None
+    assert trip.place == saved
