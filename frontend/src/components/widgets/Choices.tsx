@@ -7,7 +7,7 @@ import { useChatActions } from "@/components/chat/actions";
 
 import type { components } from "@/lib/api/schema";
 
-import { LoadingBody, Skeleton, TextBar } from "./WidgetParts";
+import { ActionLink, LoadingBody, Skeleton, TextBar } from "./WidgetParts";
 import { WidgetFrame } from "./WidgetFrame";
 
 type ChoicesContract = components["schemas"]["Choices"];
@@ -100,6 +100,11 @@ export function Choices({ widget }: { widget: ChoicesContract }) {
             <p className="text-text-secondary text-sm">Or type your own answer.</p>
           </>
         )}
+        {widget.link ? (
+          <ActionLink href={widget.link} paragraph>
+            Read the official travel advice
+          </ActionLink>
+        ) : null}
       </div>
     </WidgetFrame>
   );
