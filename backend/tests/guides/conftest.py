@@ -10,7 +10,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.guides.models import Guide
+from app.guides.models import Guide, GuideRetry
 
 
 @pytest.fixture
@@ -22,4 +22,5 @@ async def sessions(database_url: str) -> AsyncIterator[async_sessionmaker[AsyncS
     finally:
         async with maker() as session, session.begin():
             await session.execute(delete(Guide))  # its passages go with it
+            await session.execute(delete(GuideRetry))
         await engine.dispose()

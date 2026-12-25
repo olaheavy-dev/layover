@@ -1,19 +1,33 @@
 """A guide's wikitext as passages of plain text, each quoted word for word (issue #436).
 
-One passage is a paragraph, a list (with the paragraph that introduces it, when that ends with a
-colon) or a listing (name, address, hours, description, price; never phone or email). A passage is
-at most MAX_PASSAGE characters: a longer paragraph is cut between sentences, a longer list between
-items, and passages are never joined to each other.
+One passage is a paragraph, a list or a listing (name, address, hours, description, price; never
+phone or email). A passage is at most MAX_PASSAGE characters: a longer paragraph is cut between
+sentences, a longer list between items.
+
+**An introduction and all it governs stay together, or none of it is stored.** Text that ends in a
+colon (a paragraph, a list item or a listing) introduces what follows it:
+
+- the run of list lines (`*`, `#`, `;`, `:`) and listings after it, over blank lines, pictures,
+  maps and notes beside the text; or
+- when no such run follows, the next paragraph; or a table.
+
+Whatever ends in a colon inside that introduces more in the same way. A heading or a horizontal
+rule always ends it. All of it is one passage: when any part cannot be shown, or the whole is over
+MAX_PASSAGE, none of it is stored. A boxed note, or a list of places drawn by a template, standing
+right after the colon counts as a part that cannot be shown.
 
 What Layover cannot show as a reader of the page sees it is left out, never patched, so no sentence
 is left saying something else:
 
 - a paragraph, list item or listing that holds a template Layover cannot read, an unmatched `{{`
-  or `[[`, a picture in the middle of its words, a tag that changes meaning (`<sup>`, `<s>`) or a
-  link with no words in the middle of a sentence;
-- the whole of an introduced list when one of its items cannot be read;
+  or `[[`, a picture in the middle of a sentence, a tag that changes meaning (`<sup>`, `<s>`), a
+  link with no words in the middle of a sentence, or a mail or telephone address;
 - a paragraph with a sentence over MAX_PASSAGE, and a listing over it;
-- tables, pictures, maps, banners and boxed notes, and an introduction (a last colon) to one.
+- tables, pictures, maps, banners and boxed notes.
+
+A heading that cannot be shown, or is over MAX_HEADING, gives way to the section's, and a section's
+to the page's title. A page that would store over MAX_PASSAGES passages or MAX_STORED characters
+is refused.
 
 Every pass over the text is linear or bounded: anyone can edit the page.
 """
@@ -21,13 +35,21 @@ Every pass over the text is linear or bounded: anyone can edit the page.
 from __future__ import annotations
 
 import html
+import itertools
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
+from app.sources.errors import SourceFailed
 from app.sources.wikivoyage_see import template_params
 
 MAX_PASSAGE = 1200
+# Anyone can edit a guide, so what one page may store is limited. The longest of 27 real guides
+# read in review is far inside each figure; the largest of the ten measured stores 309 passages and
+# 117,260 characters of text, so 600,000 characters (headings included) is about five times it.
+MAX_HEADING = 200
+MAX_PASSAGES = 2000
+MAX_STORED = 600_000
 # How deep templates inside templates are read.
 _MAX_DEPTH = 4
 
@@ -54,13 +76,25 @@ _AFTER = {"dkk": "kr", "huf": "Ft", "mad": "dirham", "nok": "kr", "sek": "kr", "
           "try": "TL"}  # fmt: skip
 _AMOUNT = re.compile(r"\d[\d,]*(\.\d+)?(-\d[\d,]*(\.\d+)?)?")
 
+# Blocks whose words a colon before them may be introducing: the other blocks stand beside the text.
+_BOXES = frozenset(
+    {
+        "citylist", "climate", "climate chart", "destinationlist", "eatpricerange", "infobox",
+        "pricerange", "printdistricts", "quickbar", "quote", "regionlist", "routebox",
+        "seedistricts", "sleeppricerange", "warningbox",
+    }
+)  # fmt: skip
 # Stands for something that cannot be shown: whatever holds it is left out.
 _BAD = "\x01"
 # Stands where a table was: it ends what came before, so no introduction moves past it.
 _TABLE = "\x02"
 _SLOT = re.compile("\x00(\\d+)\x00")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-_LIST_LINE = re.compile(r"^([*#;]+)\s*(.*)$")
+_LIST_LINE = re.compile(r"^([*#;:]+)\s*(.*)$")
+_CONTACT = re.compile(
+    r"\[(?:mailto|tel):[^\s\[\]]*(?:[ \t]+([^\[\] \t][^\[\]]*)?)?\]", re.IGNORECASE
+)
+_ADDRESS = re.compile(r"\bmailto:|\btel:\+?\d", re.IGNORECASE)
 _LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
 _EXTERNAL = re.compile(
     r"\[(?:https?:)?//[^\s\[\]]*(?:[ \t]+([^\[\] \t][^\[\]]*)?)?\]", re.IGNORECASE
@@ -81,6 +115,10 @@ _SHORT_FORMS = frozenset(
      "fig", "fr", "ft", "gen", "gov", "inc", "jr", "lt", "ltd", "mr", "mrs", "ms", "mt", "no",
      "nr", "pl", "prof", "rd", "rev", "rua", "sgt", "sr", "st", "sta", "sto", "vol", "vs"}
 )  # fmt: skip
+
+
+class PageUnusable(SourceFailed):
+    """The page would store more than a guide may: it is treated as a failed fetch."""
 
 
 def _cut(text: str, opening: re.Pattern[str], close: str, instead: str) -> str:
@@ -154,31 +192,57 @@ def _take_templates(text: str, taken: list[str]) -> str:
     return "".join(out)
 
 
-def _words_beside(text: str, at: int, step: int) -> bool:
-    """Whether anything but spaces stands from `at` to the line's end in that direction."""
+def _beside(text: str, at: int, step: int) -> str | None:
+    """What stands next to a picture, going `step` from `at`: "line" for words on its own line,
+    "near" for a sentence running on from the line above or to the line below, else None."""
     while 0 <= at < len(text) and text[at] in " \t":
         at += step
-    return 0 <= at < len(text) and text[at] != "\n"
+    if not 0 <= at < len(text):
+        return None
+    if text[at] != "\n":
+        return "line"
+    at += step
+    if not 0 <= at < len(text) or text[at] == "\n":
+        return None
+    if step < 0:
+        line = text[text.rfind("\n", 0, at) + 1 : at + 1]
+    else:
+        end = text.find("\n", at)
+        line = text[at : len(text) if end == -1 else end]
+    line = line.strip()
+    words = _SLOT.sub("", line)
+    if not any(c.isalnum() for c in words) or line[0] in "*#:;={|[-":
+        return None
+    return None if step < 0 and line[-1] in ".!?:" else "near"
 
 
 def _without_media(text: str) -> str:
-    """Pictures and category and language links removed. A small picture between words reads as
-    part of the sentence, so its passage is left out."""
+    """Pictures and category and language links removed. A small picture inside a sentence reads
+    as part of it, so its paragraph is left out; a framed one floats beside the sentence."""
     out: list[str] = []
     done = 0
     for start, end in _pairs(text, "[[", "]]"):
         inner = text[start + 2 : end - 2]
         kind = inner.split(":", 1)[0].strip().lower() if ":" in inner else ""
+        if start < done:
+            continue
+        instead, stop = "", end
         if kind in ("file", "image"):
             framed = re.search(r"\|\s*(thumb|thumbnail|frame)\b", inner)
-            between = _words_beside(text, start - 1, -1) and _words_beside(text, end, 1)
-            instead = _BAD if between and not framed else ""
-        elif kind == "category" or _INTERLANGUAGE.fullmatch(inner):
-            instead = ""
-        else:
+            before, after = _beside(text, start - 1, -1), _beside(text, end, 1)
+            if before and after and not framed:
+                instead = _BAD
+            elif before and after and "near" in (before, after):
+                # A framed picture on its own line inside a sentence: the sentence is joined up.
+                out += [text[done:start].rstrip(), " "]
+                while stop < len(text) and text[stop] in " \t\n":
+                    stop += 1
+                done = stop
+                continue
+        elif not (kind == "category" or _INTERLANGUAGE.fullmatch(inner)):
             continue
         out += [text[done:start], instead]
-        done = end
+        done = stop
     out.append(text[done:])
     return "".join(out)
 
@@ -217,8 +281,12 @@ def _template(template: str, depth: int) -> str:
     if name in _INVISIBLE:
         return ""
     if name == "marker":
-        shown = template_params(template).get("name", "")
-        return (_render(shown, depth + 1) if shown else None) or _BAD
+        params = template_params(template)
+        shown = _render(params.get("name", ""), depth + 1)
+        alt = _render(params.get("alt", ""), depth + 1)
+        if not shown or alt is None:
+            return _BAD
+        return f"{shown} ({alt})" if alt else shown
     args = _positional(template)
     if args is None:
         return _BAD
@@ -254,6 +322,20 @@ def _external(match: re.Match[str], end: int) -> str:
     return "" if last and (before < 0 or text[before] in ".!?") else _BAD
 
 
+def _contact(match: re.Match[str]) -> str:
+    """A mail or telephone link's words, never the address."""
+    words = (match.group(1) or "").strip()
+    if not words or "@" in words or sum(c.isdigit() for c in words) >= 5:
+        return _BAD
+    return words
+
+
+def _apostrophes(match: re.Match[str]) -> str:
+    """Bold and italic marks. MediaWiki shows the extra ones of four, or of more than five."""
+    length = len(match.group())
+    return "'" if length == 4 else "'" * max(length - 5, 0)
+
+
 def _tag(match: re.Match[str]) -> str:
     _, name, rest = match.groups()
     name = name.lower()
@@ -279,12 +361,13 @@ def _render(text: str, depth: int = 0, taken: list[str] | None = None) -> str | 
         text, count = _LINK.subn(_link, text)
         if not count:
             break
+    text = _CONTACT.sub(_contact, text)
     end = len(text.rstrip())  # once: a line can hold thousands of links
     text = _EXTERNAL.sub(lambda m: _external(m, end), text)
     text = _TAG.sub(_tag, text)
     text = re.sub(r"__[A-Z]+__", "", text)
-    text = re.sub("'{2,}", "", text)
-    if "[[" in text or "]]" in text or _BAD in text:
+    text = re.sub("'{2,}", _apostrophes, text)
+    if "[[" in text or "]]" in text or _BAD in text or _ADDRESS.search(text):
         return None
     text = html.unescape(text)
     if re.search(r"<[a-zA-Z/!]", text) or _CONTROL.search(text):
@@ -353,47 +436,55 @@ def _paragraph(text: str) -> list[str]:
     return _packed(sentences, " ")
 
 
-@dataclass
-class _Item:
-    """A top-level list item with the items under it."""
+@dataclass(frozen=True)
+class _Unit:
+    """One piece of the page. `kind` is "paragraph", "indented" (a `:` line), "item" (a list item
+    with those under it), "listing", "box", "table", "break" (a blank line) or "end" (a heading or
+    a rule). `text` is None when it cannot be shown."""
 
-    lines: list[tuple[int, str]] = field(default_factory=list)  # (depth, text with slots)
+    kind: str
+    section: str = ""
+    heading: str = ""
+    text: str | None = None
+    introduces: bool = False  # it ends in a colon
 
 
-class _Splitter:
+# What a run of list lines is made of.
+_RUN = frozenset({"indented", "item", "listing"})
+
+
+class _Reader:
+    """The page's lines as units."""
+
     def __init__(self, taken: list[str]) -> None:
         self.taken = taken
-        self.found: list[tuple[str, str, str]] = []
+        self.units: list[_Unit] = []
         self.section = ""
         self.heading = ""
         self.words: list[str] = []  # the lines of the paragraph being read
-        self.items: list[_Item] = []
-        self.lead: str | None = None  # a paragraph ending in a colon, waiting for its list
-
-    def _add(self, text: str) -> None:
-        if any(c.isalnum() for c in text):
-            self.found.append((self.section, self.heading, text))
+        self.item: list[tuple[str, str]] = []  # (marks, text with slots) of the item being read
 
     def _templates(self, line: str) -> list[str]:
         return [self.taken[int(n)] for n in _SLOT.findall(line)]
 
-    def end_paragraph(self) -> None:
-        if not self.words:
-            return
-        text = _render(" ".join(self.words), taken=self.taken)
-        self.words = []
-        self.lead = None
-        if not text:
-            return
-        if text.endswith(":"):
-            self.lead = text  # shown only with the list it introduces
-            return
-        for part in _paragraph(text):
-            self._add(part)
+    def _put(self, kind: str, text: str | None = None, introduces: bool = False) -> None:
+        self.units.append(_Unit(kind, self.section, self.heading, text, introduces))
 
-    def _listed(self, item: _Item) -> str | None:
+    def _colon(self, line: str, text: str | None) -> bool:
+        """Whether the line ends in a colon, asked of its source too when it cannot be shown."""
+        if text is not None:
+            return text.endswith(":")
+        line = _SLOT.sub(lambda m: "" if _name(self.taken[int(m[1])]) in _INVISIBLE else m[0], line)
+        return line.rstrip(" '").endswith(":")
+
+    def _prose(self, kind: str, line: str) -> None:
+        text = _render(line, taken=self.taken)
+        if text != "":
+            self._put(kind, text, self._colon(line, text))
+
+    def _listed(self) -> str | None:
         """The listing an item is, with any words after it, or None."""
-        line = item.lines[0][1]
+        line = self.item[0][1]
         slots = [t for t in self._templates(line) if _name(t) in _LISTINGS]
         match = next(m for m in _SLOT.finditer(line) if _name(self.taken[int(m[1])]) in _LISTINGS)
         before = _render(line[: match.start()], taken=self.taken)
@@ -404,122 +495,196 @@ class _Splitter:
         if shown is None:
             return None
         lines = [shown, after if after.strip(_PUNCTUATION) else ""]
-        for _, under in item.lines[1:]:
+        for _, under in self.item[1:]:
             text = _render(under, taken=self.taken)
             if text is None:
                 return None
             lines.append(f"• {text}" if text else "")
-        text = "\n".join(part for part in lines if part)
-        return text if "\n" in text and len(text) <= MAX_PASSAGE else None
+        return "\n".join(part for part in lines if part)
 
-    def _is_listing(self, item: _Item) -> bool:
-        return any(_name(t) in _LISTINGS for t in self._templates(item.lines[0][1]))
-
-    def _plain_item(self, item: _Item) -> str | None:
+    def _plain_item(self) -> str | None:
         lines = []
-        for _, line in item.lines:
+        for marks, line in self.item:
             text = _render(line, taken=self.taken)
             if text is None:
                 return None
             if text:
-                lines.append(f"• {text}")
+                lines.append(text if marks.endswith(":") else f"• {text}")
         return "\n".join(lines)
 
-    def end_list(self) -> None:
-        if not self.items:
+    def end_item(self) -> None:
+        if not self.item:
             return
-        items, self.items = self.items, []
-        lead, self.lead = self.lead, None
-        if any(self._is_listing(item) for item in items):
-            lead = None  # each listing stands on its own
-        run: list[str] = []
+        first, last = self.item[0][1], self.item[-1][1]
+        listings = [t for t in self._templates(first) if _name(t) in _LISTINGS]
+        if listings:
+            text = self._listed()
+            content = template_params(listings[0]).get("content", "")
+            colon = text.endswith(":") if text else content.rstrip(" '").endswith(":")
+            self._put("listing", text, colon)
+        else:
+            text = self._plain_item()
+            if text != "":
+                ends = _render(last, taken=self.taken)
+                self._put("item", text, self._colon(last, ends))
+        self.item = []
 
-        def flush() -> None:
-            for part in _packed([t for t in run if len(t) <= MAX_PASSAGE], "\n"):
-                self._add(part)
-            run.clear()
+    def end_paragraph(self) -> None:
+        if self.words:
+            self._prose("paragraph", " ".join(self.words))
+            self.words = []
 
-        if lead is not None:
-            shown = [self._plain_item(item) for item in items]
-            if all(t is not None for t in shown):
-                whole = "\n".join([lead, *(t for t in shown if t)])
-                if "\n" in whole and len(whole) <= MAX_PASSAGE:
-                    self._add(whole)
-            return
-        for item in items:
-            if self._is_listing(item):
-                flush()
-                listing = self._listed(item)
-                if listing is not None:
-                    self._add(listing)
-                continue
-            text = self._plain_item(item)
-            if text is None or len(text) > MAX_PASSAGE:
-                flush()  # never pack across a gap
-            elif text:
-                run.append(text)
-        flush()
-
-    def end(self) -> None:
+    def end(self, kind: str) -> None:
         self.end_paragraph()
-        self.end_list()
+        self.end_item()
+        self._put(kind)
+
+    def _heading(self, line: str) -> None:
+        self.end("end")
+        level = len(line) - len(line.lstrip("="))
+        heading = _render(line.strip("= \t"), taken=self.taken) or ""
+        if len(heading) > MAX_HEADING:
+            heading = ""
+        if level <= 2:
+            self.section = self.heading = heading
+        else:
+            self.heading = heading or self.section
 
     def line(self, line: str) -> None:
         line = line.strip()
         templates = self._templates(line)
         alone = bool(templates) and not _SLOT.sub("", line).strip()
         if line == _TABLE:
-            self.end()
-            self.lead = None
-            return
-        if not line or line.startswith("----"):
-            # A blank line ends a paragraph or a list. A lead-in waits for the list after it.
-            self.end()
-            return
-        if line.startswith("==") and line.endswith("=="):
-            self.end()
-            self.lead = None
-            level = len(line) - len(line.lstrip("="))
-            title = _SLOT.sub(
-                lambda m: "" if _name(self.taken[int(m[1])]) in _INVISIBLE else m[0],
-                line.strip("= \t"),
-            )
-            heading = _render(title, taken=self.taken) or _SLOT.sub("", title).strip() or ""
-            if level <= 2:
-                self.section = self.heading = heading
-            else:
-                self.heading = heading or self.section
-            return
-        if alone and all(_name(t) in _BLOCKS for t in templates):
-            self.end()
-            self.lead = None
-            return
-        if alone and all(_name(t) in _INVISIBLE for t in templates):
-            return
+            self.end("table")
+        elif line.startswith("----"):
+            self.end("end")
+        elif not line:
+            self.end("break")
+        elif line.startswith("==") and line.endswith("=="):
+            self._heading(line)
+        elif alone and all(_name(t) in _BLOCKS for t in templates):
+            self.end("box" if any(_name(t) in _BOXES for t in templates) else "break")
+        elif not (alone and all(_name(t) in _INVISIBLE for t in templates)):
+            self._words(line, alone and any(_name(t) in _LISTINGS for t in templates))
+
+    def _words(self, line: str, bare_listing: bool) -> None:
         item = _LIST_LINE.match(line)
-        if item is None and alone and any(_name(t) in _LISTINGS for t in templates):
+        if item is None and bare_listing:
             item = _LIST_LINE.match(f"* {line}")
-        if item is not None:
-            self.end_paragraph()
-            depth = len(item[1])
-            if depth == 1 or not self.items:
-                self.items.append(_Item())
-            self.items[-1].lines.append((depth, item[2]))
+        if item is None:
+            self.end_item()
+            self.words.append(line)
             return
-        self.end_list()
-        if line.startswith(":"):
-            self.end_paragraph()
-            line = line.lstrip(":").strip()
-        self.words.append(line)
+        self.end_paragraph()
+        marks, text = item[1], item[2]
+        if not marks.strip(":") and not any(_name(t) in _LISTINGS for t in self._templates(text)):
+            self.end_item()
+            self._prose("indented", text)
+            return
+        if len(marks.lstrip(":")) <= 1:
+            self.end_item()
+        self.item.append((marks, text))
+
+
+class _Passages:
+    """Units put together into passages, within the limits of one page."""
+
+    def __init__(self) -> None:
+        self.found: list[tuple[str, str, str]] = []
+        self.stored = 0
+        self.run: list[_Unit] = []  # list items waiting to be packed
+
+    def add(self, unit: _Unit, text: str) -> None:
+        if not any(c.isalnum() for c in text):
+            return
+        self.found.append((unit.section, unit.heading, text))
+        self.stored += len(unit.section) + len(unit.heading) + len(text)
+        if len(self.found) > MAX_PASSAGES or self.stored > MAX_STORED:
+            raise PageUnusable("too much to store")
+
+    def flush(self) -> None:
+        if self.run:
+            for part in _packed([u.text for u in self.run if u.text], "\n"):
+                self.add(self.run[0], part)
+            self.run = []
+
+    def alone(self, unit: _Unit) -> None:
+        """A unit that no introduction governs."""
+        if unit.kind == "item" and unit.text and len(unit.text) <= MAX_PASSAGE:
+            self.run.append(unit)
+            return
+        self.flush()  # never pack across a gap
+        if unit.text is None:
+            return
+        if unit.kind in ("paragraph", "indented"):
+            for part in _paragraph(unit.text):
+                self.add(unit, part)
+        elif unit.kind == "listing" and "\n" in unit.text and len(unit.text) <= MAX_PASSAGE:
+            self.add(unit, unit.text)  # a name alone says nothing
+
+    def together(self, block: list[_Unit]) -> None:
+        """An introduction and what it governs: all of it, or nothing."""
+        self.flush()
+        if len(block) < 2 or any(u.text is None for u in block):
+            return
+        whole = block[0].text or ""
+        for before, unit in itertools.pairwise(block):
+            apart = before.kind == unit.kind == "listing"  # two places
+            whole += ("\n\n" if apart else "\n") + (unit.text or "")
+        if len(whole) <= MAX_PASSAGE:
+            self.add(block[0], whole)
+
+
+def _governed(units: list[_Unit], at: int) -> tuple[list[_Unit], int]:
+    """The introduction at `at` with all it governs, and where to read on."""
+    block = [units[at]]
+    at += 1
+    while at < len(units):
+        kind = units[at].kind
+        if kind == "break":
+            at += 1
+            continue
+        if kind == "end":
+            break
+        if kind == "box":
+            # It cannot be shown, and may not be what was introduced: what follows goes with it.
+            block.append(units[at])
+            at += 1
+            continue
+        if kind in _RUN:
+            while at < len(units) and (
+                units[at].kind in _RUN or units[at].kind in ("break", "box")
+            ):
+                if units[at].kind in _RUN:
+                    block.append(units[at])
+                at += 1
+        else:
+            block.append(units[at])
+            at += 1
+        if not block[-1].introduces:
+            break
+    return block, at
 
 
 def split(wikitext: str) -> list[tuple[str, str, str]]:
     """The guide's passages in page order, as (section, heading, text). The opening text before
-    the first heading has an empty section and heading."""
+    the first heading has an empty section and heading. Raises `PageUnusable` when the page would
+    store more than a guide may."""
     taken: list[str] = []
     text = _without_media(_take_templates(_strip_elements(wikitext), taken))
-    splitter = _Splitter(taken)
+    reader = _Reader(taken)
     for line in _without_tables(text.split("\n")):
-        splitter.line(line)
-    splitter.end()
-    return splitter.found
+        reader.line(line)
+    reader.end("end")
+    passages = _Passages()
+    at = 0
+    while at < len(reader.units):
+        unit = reader.units[at]
+        if unit.introduces:
+            block, at = _governed(reader.units, at)
+            passages.together(block)
+            continue
+        passages.alone(unit)
+        at += 1
+    passages.flush()
+    return passages.found

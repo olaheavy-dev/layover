@@ -154,3 +154,19 @@ def test_live_guide_rewrites_the_recordings() -> None:
     """
     with httpx.Client(headers={"User-Agent": RECORDER}, timeout=30) as client:
         record(client)
+
+
+@pytest.mark.anyio
+async def test_fetch_guide_follows_a_redirected_title() -> None:
+    client, seen = recorded_client()
+    async with client:
+        await fetch_guide("Q597", client=client)
+    assert seen[1].url.params["redirects"] == "1"
+
+
+@pytest.mark.anyio
+async def test_fetch_guide_reads_no_answer_over_5_mb() -> None:
+    """Working: a page of 5,000,000 letters makes an answer over 5,000,000 bytes."""
+    async with Wiki({"Q597": Page("Lisbon", "x" * 5_000_000)}).client() as client:
+        with pytest.raises(SourceFailed):
+            await fetch_guide("Q597", client=client)

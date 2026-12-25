@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from app.db import Base
 from app.explore.models import SourceCacheRow, SourceCall, SourceCallDay
-from app.guides.models import Guide, GuidePassageRow
+from app.guides.models import Guide, GuidePassageRow, GuideRetry
 from app.llm.core.budget import LlmCall, LlmSpendDay, LlmSpendUserDay
 from app.llm.core.checkpoints import WorkflowCheckpointRow
 from app.llm.core.sessions import AgentSessionRow
@@ -29,6 +29,7 @@ __all__ = [
     "Base",
     "Guide",
     "GuidePassageRow",
+    "GuideRetry",
     "LlmCall",
     "LlmSpendDay",
     "LlmSpendUserDay",

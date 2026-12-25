@@ -6,6 +6,7 @@ Expected failure before the module exists: `app.guides.store` cannot be imported
 from __future__ import annotations
 
 import asyncio
+import threading
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -13,11 +14,11 @@ import httpx
 import pytest
 import structlog
 from sqlalchemy import func, select, update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.guides import store
-from app.guides.models import Guide, GuidePassageRow
+from app.guides.models import Guide, GuidePassageRow, GuideRetry
 from app.guides.split import split
 from app.guides.store import ensure_guide
 from app.sources.errors import SourceFailed
@@ -118,10 +119,24 @@ async def test_a_guide_is_fetched_again_after_30_days(sessions: Sessions) -> Non
         Wiki(failure=httpx.Response(503)),
         Wiki(failure=httpx.ConnectTimeout("slow")),
         Wiki(failure=httpx.Response(200, text="not json")),
-        Wiki(),  # no page any more
-        Wiki({"Q597": Page("Lisbon", "{{pagebanner|A.jpg}}")}),  # blanked
+        Wiki(),  # the item links to no page any more
+        Wiki({"Q597": Page("Lisbon", "", deleted=True)}),
+        Wiki({"Q597": Page("Lisbon", "Words.", item="Q999")}),
+        Wiki({"Q597": Page("Lisbon", "")}),
+        Wiki({"Q597": Page("Lisbon", "{{pagebanner|A.jpg}}")}),
+        Wiki({"Q597": Page("Lisbon", "\n\n".join(["One."] * 2001))}),
     ],
-    ids=["refused", "timeout", "unreadable", "gone", "blank"],
+    ids=[
+        "refused",
+        "timeout",
+        "unreadable",
+        "no link",
+        "deleted page",
+        "page of another item",
+        "empty page",
+        "blanked page",
+        "too many passages",
+    ],
 )
 async def test_a_failed_refresh_keeps_the_old_copy_with_its_own_date(
     wiki: Wiki, sessions: Sessions
@@ -146,8 +161,7 @@ async def test_a_guide_is_replaced_in_one_transaction(
     # PostgreSQL text cannot hold NUL, so the second passage's insert fails after the delete.
     broken = [("Eat", "Eat", "New words."), ("Eat", "Eat", "\x00")]
     monkeypatch.setattr(store, "split", lambda _: broken)
-    with pytest.raises((DBAPIError, ValueError)):
-        await ensure(Wiki({"Q597": NEW}), sessions)
+    assert await ensure(Wiki({"Q597": NEW}), sessions)
     assert await stored(sessions) == [("Q597", 100, date(2026, 10, 1), "Old words.")]
 
 
@@ -157,3 +171,120 @@ async def test_nothing_from_the_guide_is_logged(sessions: Sessions) -> None:
     with structlog.testing.capture_logs() as logs:
         await ensure(Wiki(failure=httpx.Response(503)), sessions)
     assert [set(entry) for entry in logs] == [{"event", "log_level", "source", "error"}]
+
+
+async def test_the_second_of_two_requests_leaves_the_first_ones_copy(sessions: Sessions) -> None:
+    """Another request stores revision 200 while this one is still being answered: revision 100,
+    arriving after it, is not put over it."""
+
+    async def other_request() -> None:
+        await ensure(Wiki({"Q597": NEW}), sessions)
+
+    assert await ensure(Wiki({"Q597": OLD}, meanwhile=other_request), sessions)
+    assert await stored(sessions) == [("Q597", 200, date(2026, 11, 30), "New words.")]
+
+
+async def later(sessions: Sessions, by: timedelta) -> None:
+    """As if `by` had passed since each wait was set."""
+    async with sessions() as session, session.begin():
+        await session.execute(update(GuideRetry).values(not_before=GuideRetry.not_before - by))
+
+
+@pytest.mark.parametrize(
+    "failure", [httpx.Response(429), httpx.Response(503), httpx.ReadTimeout("slow")]
+)
+async def test_a_failed_fetch_is_not_tried_again_for_an_hour(
+    failure: httpx.Response | Exception, sessions: Sessions
+) -> None:
+    with pytest.raises(SourceFailed):
+        await ensure(Wiki(failure=failure), sessions)
+    wiki = Wiki({"Q597": NEW})
+    await later(sessions, timedelta(minutes=59))
+    with pytest.raises(SourceFailed):
+        await ensure(wiki, sessions)
+    assert wiki.seen == []
+    await later(sessions, timedelta(minutes=2))
+    assert await ensure(wiki, sessions)
+    assert await stored(sessions) == [("Q597", 200, date(2026, 11, 30), "New words.")]
+
+
+async def test_a_failed_refresh_is_not_tried_again_for_an_hour(sessions: Sessions) -> None:
+    await ensure(Wiki({"Q597": OLD}), sessions)
+    await age(sessions, 31)
+    await ensure(Wiki(failure=httpx.Response(429)), sessions)
+    wiki = Wiki({"Q597": NEW})
+    assert await ensure(wiki, sessions)
+    assert wiki.seen == []
+    await later(sessions, timedelta(minutes=61))
+    assert await ensure(wiki, sessions)
+    assert await stored(sessions) == [("Q597", 200, date(2026, 11, 30), "New words.")]
+
+
+async def test_a_place_with_no_guide_is_not_asked_about_again_for_a_day(
+    sessions: Sessions,
+) -> None:
+    assert not await ensure(Wiki(), sessions)
+    wiki = Wiki({"Q597": NEW})
+    await later(sessions, timedelta(hours=23))
+    assert not await ensure(wiki, sessions)
+    assert wiki.seen == []
+    await later(sessions, timedelta(hours=2))
+    assert await ensure(wiki, sessions)
+
+
+@pytest.mark.parametrize("step", ["_replace", "_note"])
+async def test_a_database_error_while_refreshing_keeps_the_old_copy(
+    step: str, sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await ensure(Wiki({"Q597": OLD}), sessions)
+    await age(sessions, 31)
+
+    async def broken(*args: object) -> None:
+        raise OperationalError("SELECT", {}, Exception("disk full"))
+
+    monkeypatch.setattr(store, step, broken)
+    wiki = Wiki({"Q597": NEW}) if step == "_replace" else Wiki(failure=httpx.Response(503))
+    with structlog.testing.capture_logs() as logs:
+        assert await ensure(wiki, sessions)
+    assert await stored(sessions) == [("Q597", 100, date(2026, 10, 1), "Old words.")]
+    assert logs[-1] == {
+        "event": "guide_not_stored",
+        "log_level": "error",
+        "source": "Wikivoyage",
+        "error": "OperationalError",
+    }
+
+
+async def test_a_database_error_with_no_old_copy_is_a_failed_source(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(store, "split", lambda _: [("Eat", "Eat", "\x00")])
+    with pytest.raises(SourceFailed):
+        await ensure(Wiki({"Q597": NEW}), sessions)
+    assert await stored(sessions) == []
+
+
+async def test_a_programming_error_is_not_hidden(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*args: object) -> None:
+        raise ProgrammingError("SELECT", {}, Exception("no such column"))
+
+    monkeypatch.setattr(store, "_replace", broken)
+    with pytest.raises(ProgrammingError):
+        await ensure(Wiki({"Q597": NEW}), sessions)
+
+
+async def test_a_long_page_is_split_off_the_event_loop(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    threads: list[int] = []
+
+    def watched(wikitext: str) -> list[tuple[str, str, str]]:
+        threads.append(threading.get_ident())
+        return split(wikitext)
+
+    monkeypatch.setattr(store, "split", watched)
+    await ensure(Wiki({"Q597": NEW}), sessions)
+    assert threads
+    assert threading.get_ident() not in threads

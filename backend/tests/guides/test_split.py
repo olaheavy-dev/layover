@@ -15,7 +15,7 @@ import time
 
 import pytest
 
-from app.guides.split import MAX_PASSAGE, split
+from app.guides.split import MAX_PASSAGE, MAX_PASSAGES, PageUnusable, split
 
 
 def texts(wikitext: str) -> list[str]:
@@ -125,7 +125,7 @@ def test_split_leaves_out_only_the_unreadable_item_of_a_list_with_no_introductio
 
 def test_split_leaves_out_an_introduction_to_something_it_cannot_show() -> None:
     wikitext = "Prices are:\n{|\n|5\n|}\n\nThe best places:\n* {{see|name=A|content=B.}}"
-    assert texts(wikitext) == ["A\nB."]
+    assert texts(wikitext) == ["The best places:\nA\nB."]
 
 
 @pytest.mark.parametrize("table", ["{|\n|5\n|}", "<table><tr><td>5</td></tr></table>"])
@@ -193,3 +193,141 @@ def test_split_stays_quick_on_a_page_built_to_slow_it(hostile: str) -> None:
     started = time.monotonic()
     split(hostile)
     assert time.monotonic() - started < 5
+
+
+# An introduction and all it governs stay together, or none of it is stored.
+
+
+@pytest.mark.parametrize(
+    ("wikitext", "expected"),
+    [
+        ("Do not drink from:\n:* rivers", ["Do not drink from:\n• rivers"]),
+        ("Do not drink from:\n:# rivers\n:# wells", ["Do not drink from:\n• rivers\n• wells"]),
+        ("Avoid these at night:\n: The docks.", ["Avoid these at night:\nThe docks."]),
+        (
+            "These places have closed:\n\nThe old zoo and the pier.",
+            ["These places have closed:\nThe old zoo and the pier."],
+        ),
+        (
+            "The following hotels have closed:\n* {{sleep|name=A|content=Old.}}\n"
+            "{{sleep|name=B|content=Older.}}",
+            ["The following hotels have closed:\nA\nOld.\n\nB\nOlder."],
+        ),
+        (
+            "Never do these:\n* swim\n\n* dive\n[[File:A.jpg|thumb|A]]\n\n* jump",
+            ["Never do these:\n• swim\n• dive\n• jump"],
+        ),
+        ("Never do these:\n{{mapframe}}\n\n* swim", ["Never do these:\n• swim"]),
+        ("First:\n\nThen these:\n* swim", ["First:\nThen these:\n• swim"]),
+        ("* Old rules:\n* swim\n* dive", ["• Old rules:\n• swim\n• dive"]),
+    ],
+)
+def test_split_keeps_an_introduction_with_all_it_governs(
+    wikitext: str, expected: list[str]
+) -> None:
+    assert texts(wikitext) == expected
+    assert texts(f"{wikitext}\n\n==Next==\nAfter.") == [*expected, "After."]
+
+
+@pytest.mark.parametrize(
+    "wikitext",
+    [
+        "Do not drink from:\n:* rivers\n:* {{unheard of}}",
+        "Avoid these at night:\n: The {{unheard of}} docks.",
+        "These places have closed:\n\nThe {{unheard of}} zoo.",
+        "These {{unheard of}} places have closed:\n\nThe zoo.",
+        "The following hotels have closed:\n* {{sleep|name=A|content={{km|1}}}}\n"
+        "* {{sleep|name=B|content=Older.}}",
+        "Never do these:\n* swim\n\n* {{unheard of}}",
+        "Never do these:\n{{warningbox|Sharks}}\n* swim",
+        "Never do these:\n{|\n|5\n|}",
+        "Never do these:\n* " + "x" * 700 + "\n\n* " + "y" * 700,
+    ],
+)
+def test_split_stores_none_of_an_introduction_it_cannot_keep_whole(wikitext: str) -> None:
+    assert texts(f"{wikitext}\n\n==Next==\nAfter.") == ["After."]
+
+
+def test_split_ends_what_an_introduction_governs_after_one_paragraph_or_one_run() -> None:
+    assert texts("Note:\n\nOne.\n\nTwo.") == ["Note:\nOne.", "Two."]
+    assert texts("Note:\n* a\n\nTwo.\n\n* b") == ["Note:\n• a", "Two.", "• b"]
+
+
+@pytest.mark.parametrize("ending", ["==Next==", "===Sub===", "----"])
+def test_split_ends_an_introduction_at_a_heading_or_a_rule(ending: str) -> None:
+    assert texts(f"Never:\n{ending}\n* swim") == ["• swim"]
+
+
+# Limits.
+
+
+def test_split_reads_a_heading_over_200_characters_as_unreadable() -> None:
+    at_limit, over = "H" * 200, "H" * 201
+    assert split(f"=={at_limit}==\nText.") == [(at_limit, at_limit, "Text.")]
+    assert split(f"=={over}==\nText.") == [("", "", "Text.")]
+    assert split(f"==Eat==\n==={over}===\nText.") == [("Eat", "Eat", "Text.")]
+
+
+@pytest.mark.parametrize(
+    "heading", ["<script>alert(1)</script>", "It is {{km|5}} away", "A [[ bracket"]
+)
+def test_split_never_keeps_raw_markup_in_a_heading(heading: str) -> None:
+    assert split(f"=={heading}==\nText.") == [("", "", "Text.")]
+    assert split(f"==Eat==\n==={heading}===\nText.") == [("Eat", "Eat", "Text.")]
+
+
+def test_split_refuses_a_page_with_over_2000_passages() -> None:
+    assert len(split("\n\n".join("One." for _ in range(MAX_PASSAGES)))) == MAX_PASSAGES
+    with pytest.raises(PageUnusable):
+        split("\n\n".join("One." for _ in range(MAX_PASSAGES + 1)))
+
+
+def test_split_refuses_a_page_with_too_much_text_to_store() -> None:
+    # Working: a paragraph of 1,200 characters under a heading of 200 stores 200 (section) +
+    # 200 (heading) + 1,200 = 1,600 characters. 375 of them are 600,000, the limit.
+    heading = "H" * 200
+    paragraph = "x" * 1200
+    assert len(split(f"=={heading}==\n" + f"{paragraph}\n\n" * 375)) == 375
+    with pytest.raises(PageUnusable):
+        split(f"=={heading}==\n" + f"{paragraph}\n\n" * 376)
+
+
+# Words.
+
+
+@pytest.mark.parametrize(
+    ("wikitext", "expected"),
+    [
+        ("Write to [mailto:info@example.org the office].", "Write to the office."),
+        ("Ring [tel:+39-06-1234 the desk] today.", "Ring the desk today."),
+        ("See {{marker|type=see|name=Castle|alt=Castelo}}.", "See Castle (Castelo)."),
+        ("Try '''Juvenia''''s stadium.", "Try Juvenia's stadium."),
+        ("The ''''Ox'''' inn.", "The 'Ox' inn."),
+    ],
+)
+def test_split_keeps_the_words_a_reader_sees(wikitext: str, expected: str) -> None:
+    assert texts(wikitext) == [expected]
+
+
+@pytest.mark.parametrize(
+    "unreadable",
+    [
+        "Write to [mailto:info@example.org].",
+        "Write to [mailto:info@example.org info@example.org].",
+        "Write to mailto:info@example.org today.",
+        "Ring [tel:+39061234] today.",
+        "Ring [tel:+39061234 +39 06 1234] today.",
+        "Look for the\n[[File:Metro.svg|20px]]\nsign.",
+        "Look for the\n[[File:Metro.svg|20px]] sign.",
+        'Seen <span style="display:none">not this</span> here.',
+    ],
+)
+def test_split_leaves_out_an_address_or_a_broken_sentence(unreadable: str) -> None:
+    assert texts(f"Before.\n\n{unreadable}\n\nAfter.") == ["Before.", "After."]
+
+
+def test_split_keeps_a_sentence_whole_around_a_framed_picture() -> None:
+    assert texts("Trams climb the\n[[File:A.jpg|thumb|A tram]]\nsteep hills.") == [
+        "Trams climb the steep hills."
+    ]
+    assert texts("One.\n[[File:A.jpg]]\nTwo.") == ["One.", "Two."]

@@ -1,7 +1,8 @@
 """Stored travel guides (build step 3, #436)
 
-Two new tables, `guides` (one revision for each place) and `guide_passages` (its passages, with the
-column PostgreSQL's text search reads). Existing tables are not touched. Downgrading drops both:
+Three new tables: `guides` (one revision for each place), `guide_passages` (its passages, with the
+column PostgreSQL's text search reads) and `guide_retries` (when a guide may next be asked for).
+Existing tables are not touched. Downgrading drops them:
 each guide is fetched again when next needed.
 
 Revision ID: e4a7c9d1b3f5
@@ -61,7 +62,16 @@ def upgrade() -> None:
         sa.UniqueConstraint("place_id", "position", name="uq_guide_passages_place_id"),
     )
 
+    op.create_table(
+        "guide_retries",
+        sa.Column("place_id", sa.String(length=32), nullable=False),
+        sa.Column("not_before", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("failed", sa.Boolean(), nullable=False),
+        sa.PrimaryKeyConstraint("place_id", name=op.f("pk_guide_retries")),
+    )
+
 
 def downgrade() -> None:
+    op.drop_table("guide_retries")
     op.drop_table("guide_passages")
     op.drop_table("guides")

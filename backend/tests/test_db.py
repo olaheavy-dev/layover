@@ -286,7 +286,9 @@ def test_the_guides_migration_keeps_what_is_there(database_url: str) -> None:
     config = db.alembic_config(database_url)
     url = database_url.replace("postgresql+psycopg://", "postgresql://")
     kept = "SELECT count(*) FROM source_cache WHERE source = 'old-guide'"
-    gone = "SELECT to_regclass('guides'), to_regclass('guide_passages')"
+    gone = (
+        "SELECT to_regclass('guides'), to_regclass('guide_passages'), to_regclass('guide_retries')"
+    )
     command.downgrade(config, "c8f5d2e0a3b7")
     try:
         with psycopg.connect(url, autocommit=True) as connection:
@@ -311,7 +313,7 @@ def test_the_guides_migration_keeps_what_is_there(database_url: str) -> None:
         command.downgrade(config, "c8f5d2e0a3b7")
         with psycopg.connect(url, autocommit=True) as connection:
             assert connection.execute(kept).fetchone() == (1,)
-            assert connection.execute(gone).fetchone() == (None, None)
+            assert connection.execute(gone).fetchone() == (None, None, None)
     finally:
         command.upgrade(config, "heads")
         with psycopg.connect(url, autocommit=True) as connection:

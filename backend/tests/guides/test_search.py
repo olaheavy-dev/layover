@@ -7,19 +7,22 @@ PostgreSQL text search: https://www.postgresql.org/docs/current/textsearch-contr
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.contract.widgets.passages import Passages
+from app.guides import search
 from app.guides.models import Guide
 from app.guides.search import search_guides, search_text
 from app.guides.store import ensure_guide
 from tests.facts.places import LISBON, ROME
-from tests.guides.wiki import Page, Wiki
+from tests.guides.wiki import Page, Wiki, recorded_client
 
 pytestmark = pytest.mark.anyio
 
@@ -108,6 +111,11 @@ async def test_a_question_with_nothing_to_match_finds_nothing(sessions: Sessions
         assert await found(sessions, question) == []
 
 
+async def ensure_one(sessions: Sessions, text: str) -> None:
+    async with Wiki({"Q597": Page("Lisbon", text)}).client() as client:
+        await ensure_guide(LISBON, client=client, sessions=sessions)
+
+
 async def guides(sessions: Sessions, question: str, wiki: Wiki | None = None) -> Passages:
     async with (wiki or Wiki({"Q597": LISBON_PAGE})).client() as client:
         return await search_guides(LISBON, question, client=client, sessions=sessions)
@@ -145,14 +153,109 @@ async def test_search_guides_gives_at_most_three(sessions: Sessions) -> None:
     assert len(card.passages) == 3
 
 
-async def test_search_guides_never_quotes_a_passage_that_says_safe(sessions: Sessions) -> None:
-    """A "safe" in the text or the heading leaves a passage out; "safety" would not (register,
-    22 Dec 2026). Working: of the two passages about streets and pickpockets, one says "safe" and
-    the other sits under "Stay safe", so both are left out."""
+@pytest.mark.parametrize("word", ["safe", "Safer", "safest", "SAFELY", "unsafe"])
+async def test_search_guides_never_quotes_words_that_say_safe(
+    word: str, sessions: Sessions
+) -> None:
+    text = f"The {word} beach.\n\nThe safety flag on the beach."
+    card = await guides(sessions, "beach", Wiki({"Q597": Page("Lisbon", text)}))
+    assert [p.text for p in card.passages] == ["The safety flag on the beach."]
+    assert await found(sessions, "beach") != [
+        "The safety flag on the beach."
+    ]  # the store keeps both
+
+
+async def test_search_guides_quotes_a_passage_under_a_stay_safe_heading(
+    sessions: Sessions,
+) -> None:
+    """Only the passage's own words are checked (owner, 25 Dec 2026)."""
     await store(sessions)
-    card = await guides(sessions, "night streets pickpockets")
-    assert (card.state, card.passages) == ("empty", [])
-    assert await found(sessions, "night streets")  # the store itself keeps them
+    card = await guides(sessions, "pickpockets")
+    [passage] = card.passages
+    assert (passage.heading, passage.text) == ("Stay safe", "Watch for pickpockets on tram 28.")
+
+
+async def test_search_guides_reads_past_the_passages_it_cannot_quote(sessions: Sessions) -> None:
+    """Working: 60 passages that match best say "safe"; one weaker one does not."""
+    text = "\n\n".join([f"Beach beach safe {n}." for n in range(60)] + ["A quiet beach."])
+    card = await guides(sessions, "beach", Wiki({"Q597": Page("Lisbon", text)}))
+    assert [p.text for p in card.passages] == ["A quiet beach."]
+
+
+async def test_search_guides_is_unavailable_on_a_database_error(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*args: object, **kwargs: object) -> None:
+        raise OperationalError("SELECT", {}, Exception("gone away"))
+
+    monkeypatch.setattr(search, "search_text", broken)
+    card = await guides(sessions, "custard")
+    assert (card.state, card.passages) == ("error", [])
+
+
+async def test_the_whole_question_comes_before_a_better_ranked_part(sessions: Sessions) -> None:
+    text = "Sardines, sardines, sardines and sardines.\n\nSardines are best grilled."
+    await ensure_one(sessions, text)
+    assert (await found(sessions, "grilled sardines"))[0] == "Sardines are best grilled."
+
+
+async def test_a_better_ranked_passage_comes_first_wherever_it_is(sessions: Sessions) -> None:
+    text = "One beach by a long road far from town.\n\nBeach, beach and beach."
+    await ensure_one(sessions, text)
+    assert await found(sessions, "beach surfing") == [
+        "Beach, beach and beach.",
+        "One beach by a long road far from town.",
+    ]
+
+
+async def test_the_places_name_is_left_out_of_the_question(sessions: Sessions) -> None:
+    text = "Lisbon, Lisbon and Lisbon.\n\nThe food is good."
+    card = await guides(
+        sessions, "What's Lisbon like for food?", Wiki({"Q597": Page("Lisbon", text)})
+    )
+    assert [p.text for p in card.passages] == ["The food is good."]
+
+
+@pytest.mark.parametrize("question", ["Lisbon", "What about Lisbon?"])
+async def test_the_places_name_is_kept_when_nothing_else_is_asked(
+    question: str, sessions: Sessions
+) -> None:
+    card = await guides(sessions, question, Wiki({"Q597": Page("Lisbon", "Lisbon is old.")}))
+    assert [p.text for p in card.passages] == ["Lisbon is old."]
+
+
+async def test_a_question_about_the_recorded_guide_quotes_the_page(sessions: Sessions) -> None:
+    """Copied by hand from the recording's page text, markup removed by hand, not taken from
+    split(). Source: tests/recorded/wikivoyage/guide-lisbon.json."""
+    client, _ = recorded_client()
+    async with client:
+        card = await search_guides(LISBON, "pastéis de nata", client=client, sessions=sessions)
+        taxi = await search_guides(LISBON, "taxi driver", client=client, sessions=sessions)
+    assert card.passages[0].text == "Try the magnificent pastéis de nata at any pastry shop."
+    assert taxi.passages[0].text == (
+        "Never ask a taxi driver about which restaurant you should go to \u2013 they will take you "
+        "to an expensive tourist-oriented restaurant, where they will receive a commission."
+    )
+    every = [p.text for p in await search_text("Q597", "Lisbon tram card", 200, sessions=sessions)]
+    for copied in (
+        "While numbering may suggest otherwise, Lisbon retains only six of the 28 tram lines it "
+        "became famous for.",
+        "The Navegante card can be charged in two different modes.",
+        'The "Remodelado" tram cars, built in the 1930s and extensively modernised in the 90s, '
+        "are used on all lines. The modern low-floor trams are only used on line 15.",
+    ):
+        assert copied in every
+
+
+async def test_whats_lisbon_like_for_food(sessions: Sessions) -> None:
+    client, _ = recorded_client()
+    async with client:
+        card = await search_guides(
+            LISBON, "What's Lisbon like for food?", client=client, sessions=sessions
+        )
+    assert card.state == "filled"
+    for passage in card.passages:
+        assert re.search(r"(?i)\b(food|foods|like|likes|liked)\b", passage.heading + passage.text)
 
 
 async def test_search_guides_is_empty_when_nothing_is_found(sessions: Sessions) -> None:

@@ -5,12 +5,14 @@ database only: it is never logged or sent anywhere.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
+import structlog
 from sqlalchemy import ColumnClause, Text, cast, func, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -19,17 +21,19 @@ from app.contract.common import SourceLabel
 from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets.passages import Passage, Passages
 from app.guides.models import Guide, GuidePassageRow
-from app.guides.store import ensure_guide
+from app.guides.store import DATABASE_ERRORS, ensure_guide
 from app.sources.errors import SourceFailed
 from app.sources.place_intro import LICENCE, SAFE
 from app.sources.wikivoyage_see import WIKIVOYAGE
+
+log = structlog.get_logger()
 
 INDEX_URL = "https://en.wikivoyage.org/w/index.php"
 LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 # Far longer than a question, and short enough for PostgreSQL to read as one.
 MAX_QUESTION = 1000
-# How many matches `search_guides` reads to find enough it may quote.
-_CANDIDATES = 50
+# `SAFE` as PostgreSQL writes a word's edge.
+_SAFE_WORDS = SAFE.pattern.replace("\\b", "\\y")
 _ENGLISH: ColumnClause[str] = literal_column("'english'::regconfig")
 
 
@@ -56,14 +60,26 @@ async def search_text(
     limit: int = 8,
     *,
     sessions: async_sessionmaker[AsyncSession],
+    without: str = "",
+    quotable: bool = False,
 ) -> list[GuidePassage]:
     """The place's passages that hold any of the question's words, those that match it as a whole
-    first, then the best ranked."""
+    first, then the best ranked.
+
+    `without` is a name left out of the question when other words remain: a place's own name is in
+    much of its guide. `quotable` leaves out passages whose words say "safe"."""
     # PostgreSQL text holds no NUL, and a lone surrogate is not UTF-8.
     asked = question[:MAX_QUESTION].replace("\x00", " ").encode("utf-8", "replace").decode()
-    every_word = cast(func.plainto_tsquery(_ENGLISH, asked), Text)
+    rest = asked
+    if without:
+        name = rf"(?<!\w){re.escape(without)}(?:['\u2019]s)?(?!\w)"
+        rest = re.sub(name, " ", asked, flags=re.IGNORECASE)
+    every_word = func.coalesce(
+        func.nullif(cast(func.plainto_tsquery(_ENGLISH, rest), Text), ""),
+        cast(func.plainto_tsquery(_ENGLISH, asked), Text),
+    )
     any_word = cast(func.replace(every_word, "&", "|"), TSQUERY)
-    as_written = func.websearch_to_tsquery(_ENGLISH, asked)
+    as_written = func.websearch_to_tsquery(_ENGLISH, rest)
     query = (
         select(GuidePassageRow, Guide)
         .join(Guide, Guide.place_id == GuidePassageRow.place_id)
@@ -75,6 +91,8 @@ async def search_text(
         )
         .limit(limit)
     )
+    if quotable:
+        query = query.where(GuidePassageRow.text.op("!~*")(_SAFE_WORDS))
     # One statement, so a passage and its guide's revision are read together.
     async with sessions() as session:
         rows = (await session.execute(query)).all()
@@ -121,19 +139,23 @@ async def search_guides(
     """The card that quotes the place's guide for a question: filled, empty when nothing is found,
     Not known when the place has no guide, or Unavailable.
 
-    A passage that says "safe" (or one of the words like it), or sits under a heading that does,
-    is not quoted: Layover never says that of a place."""
+    A passage whose own words say "safe" (or one of the words like it) is not quoted: Layover
+    never says that of a place. Its heading may (owner, 25 Dec 2026)."""
     started = datetime.now(UTC)
     unavailable = SourceLabel(status="unavailable", source=WIKIVOYAGE)
     try:
         if not await ensure_guide(place, client=client, sessions=sessions):
             return _card(place, "not_known", unavailable)
+        quoted = await search_text(
+            place.id, question, limit, sessions=sessions, without=place.name, quotable=True
+        )
+        async with sessions() as session:
+            guide = await session.get_one(Guide, place.id)
     except SourceFailed:
         return _card(place, "error", unavailable)
-    found = await search_text(place.id, question, _CANDIDATES, sessions=sessions)
-    quoted = [p for p in found if not SAFE.search(f"{p.section}\n{p.heading}\n{p.text}")][:limit]
-    async with sessions() as session:
-        guide = await session.get_one(Guide, place.id)
+    except DATABASE_ERRORS as error:
+        log.error("guide_not_read", source=WIKIVOYAGE, error=type(error).__name__)
+        return _card(place, "error", unavailable)
     label = SourceLabel(
         status="live" if guide.fetched_at >= started else "cached",
         source=f"{WIKIVOYAGE}, {LICENCE}",

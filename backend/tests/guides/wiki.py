@@ -5,6 +5,7 @@ https://www.mediawiki.org/wiki/API:Revisions), and the recorded Lisbon answers."
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,6 +25,7 @@ class Page:
     timestamp: str = "2026-11-02T23:30:00Z"
     item: str | None = None  # the page's own Wikidata item, when not the place asked about
     disambiguation: bool = False
+    deleted: bool = False  # the item still links to it, and it is not there
 
 
 def sitelinks(qid: str, title: str | None) -> dict[str, Any]:
@@ -52,6 +54,7 @@ class Wiki:
     failure: httpx.Response | Exception | None = None
     seen: list[httpx.Request] = field(default_factory=list)
     hold: asyncio.Barrier | None = None  # Wikivoyage answers once this many are waiting
+    meanwhile: Callable[[], Awaitable[object]] | None = None  # runs before Wikivoyage answers
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(request)
@@ -66,6 +69,11 @@ class Wiki:
         assert request.url.host == WIKIVOYAGE
         title = request.url.params["titles"]
         qid, page = next((q, p) for q, p in self.pages.items() if p.title == title)
+        if self.meanwhile is not None:
+            await self.meanwhile()
+        if page.deleted:
+            gone = {"title": title, "missing": True}
+            return httpx.Response(200, json={"query": {"pages": [gone]}})
         if self.hold is not None:
             await asyncio.wait_for(self.hold.wait(), 5)
         return httpx.Response(200, json=answer(qid, page))

@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Computed,
     Date,
     DateTime,
@@ -55,3 +56,15 @@ class GuidePassageRow(Base):
     heading: Mapped[str] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text)
     search: Mapped[str] = mapped_column(TSVECTOR, Computed(SEARCH_VECTOR, persisted=True))
+
+
+class GuideRetry(Base):
+    """When a place's guide may next be asked for, after a fetch that stored nothing. In the
+    database, so every server process waits."""
+
+    __tablename__ = "guide_retries"
+
+    place_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    not_before: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # True: the last try failed. False: the place had no usable guide.
+    failed: Mapped[bool] = mapped_column(Boolean)
