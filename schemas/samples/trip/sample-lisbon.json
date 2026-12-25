@@ -658,6 +658,7 @@
       "title": "FCDO travel advice: Portugal",
       "fcdo_url": "https://www.gov.uk/foreign-travel-advice/portugal",
       "updated_on": "2026-11-12",
+      "warnings": [],
       "sources": [
         {
           "status": "cached",

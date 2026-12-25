@@ -46,6 +46,7 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
+from app.agents.advice import AdviceFn, is_advice, linked
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
@@ -55,12 +56,14 @@ from app.agents.place_steps import (
     PlaceAnswer,
     Question,
     Reply,
+    another_page,
     answer_reply,
     asked_place,
     brief_reply,
     destinations,
     question_about,
     reopened,
+    same_advice,
     search_after_pick,
     search_for,
     town_answer,
@@ -68,7 +71,7 @@ from app.agents.place_steps import (
     with_brief,
     without_departure,
 )
-from app.agents.research import advice_reply, asks_advice, research
+from app.agents.research import advised, asks_advice, research
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
@@ -143,9 +146,18 @@ class Team:
     # The research agent (questions about a place); None: that step answers "I can't help with
     # that yet".
     research: ResearchFn | None = None
+    # The official page's answer to an entry or safety question the model named as one.
+    advise: AdviceFn | None = None
 
     @classmethod
-    def on(cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None) -> Team:
+    def on(
+        cls,
+        models: AgentModels,
+        *,
+        server: MCPServer,
+        advise: AdviceFn,
+        search: SearchFn | None = None,
+    ) -> Team:
         """The model-backed team. The brief agent reaches `find_departure` through Layover's MCP
         server (`server`); the search step calls the checked `search` directly (a tool step)."""
 
@@ -174,10 +186,15 @@ class Team:
                 saved=saved,
                 history=history,
                 today=today,
+                advise=advise,
             )
 
         return cls(
-            classify=classify_with, extract=extract_with, search=search, research=research_with
+            classify=classify_with,
+            extract=extract_with,
+            search=search,
+            research=research_with,
+            advise=advise,
         )
 
 
@@ -262,6 +279,7 @@ CHECKED: dict[FactKind, str] = {
     "time_difference": "Checked the time difference for {name}",
     "public_holidays": "Checked public holidays in {name}",
     "money": "Checked money in {name}",
+    "advice_card": "Checked travel advice for {name}",
 }
 COULD_NOT_GET: dict[FactKind, str] = {
     "map": "Couldn't get the map of {name}",
@@ -272,6 +290,7 @@ COULD_NOT_GET: dict[FactKind, str] = {
     "time_difference": "Couldn't get the time difference for {name}",
     "public_holidays": "Couldn't get public holidays for {name}",
     "money": "Couldn't get an exchange rate for {name}",
+    "advice_card": "Couldn't get travel advice for {name}",
 }
 
 
@@ -451,26 +470,49 @@ class Supervisor:
         )
         return replace(reply, checked=checked_lines(asked, place))
 
+    async def _advise(self, turn: Turn, question: str, place: TripPlace) -> Reply:
+        """The official page's answer about `place`."""
+        if self._team.advise is None:
+            return Reply(CANT_HELP_TEXT)
+        asked: list[tuple[FactKind, bool]] = []
+        reply = await advised(
+            question,
+            place,
+            advise=self._team.advise,
+            on_tool=lambda kind, got: asked.append((kind, got)),
+        )
+        return replace(reply, checked=checked_lines(asked, place))
+
     async def _research(self, routed: Routed) -> Reply:
         """A question about a place. Nothing about the trip changes; an offer of the place may
         follow the answer."""
         turn = routed.turn
         asks = destinations(routed.places, turn.text)
-        if asks_advice(turn.text):
-            reply = advice_reply()
-        else:
-            target = asked_place(asks, turn.places)
-            if isinstance(target, TripPlace):
-                # A town named after "many places called ..." is asked the earlier question.
-                # Only for a place the classifier read: "Nice" alone may be a word.
-                asked = earlier_question(turn.text, turn.places) if asks else None
-                reply = await self._ask(turn, asked or turn.text, target)
-            elif any(isinstance(widget, Choices) for widget in target.widgets):
+        # A town named after "many places called ..." is asked the earlier question.
+        # Only for a place the classifier read: "Nice" alone may be a word.
+        text = (earlier_question(turn.text, turn.places) if asks else None) or turn.text
+        # An entry or safety question is never answered for a guessed country.
+        advice = asks_advice(text)
+        target = asked_place(asks, turn.places, advice=advice, message=turn.text)
+        reply = Reply("")
+        if isinstance(target, TripPlace):
+            reply = await self._ask(turn, text, target)
+            if not advice and is_advice(reply):
+                # The model said so where code did not: the name is read again as advice's.
+                advice = True
+                meant = asked_place(asks, turn.places, advice=True, message=turn.text)
+                if isinstance(meant, Reply):
+                    target = meant
+                elif not same_advice(target, meant):
+                    target, reply = meant, await self._advise(turn, text, meant)
+        if isinstance(target, Reply):
+            reply = linked(target) if advice else target
+            if any(isinstance(widget, Choices) for widget in reply.widgets):
                 # "Which one do you mean?": the answer follows the pick.
-                return with_answer(target, Question(), turn.brief)
-            else:
-                reply = target
+                return with_answer(reply, Question(), turn.brief)
         question = question_about(asks, turn.places, "destination_facts")
+        if question is not None and advice and another_page(asks, turn.places.current, target):
+            question = None
         if question is not None:
             return with_answer(reply, question, turn.brief)
         if not reply.text:

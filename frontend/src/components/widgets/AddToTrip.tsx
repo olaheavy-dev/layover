@@ -14,13 +14,41 @@ import { ActionButton } from "./WidgetParts";
 // results never (decision 0017), nor choices, a brief or a booking.
 const ADDABLE = new Set<string>([...PLACE_ORDER, "place_intro", "map", "passages"]);
 
+const ADVICE = "https://www.gov.uk/foreign-travel-advice/";
+
+// The one GOV.UK travel advice page a card links to or quotes from, or null.
+function advicePage(widget: ChatWidget): string | null {
+  const urls =
+    widget.kind === "advice_card"
+      ? [widget.fcdo_url]
+      : widget.kind === "passages"
+        ? (widget.passages ?? []).map((passage) => passage.url)
+        : [];
+  const pages = new Set(
+    urls.map((url) => (url.startsWith(ADVICE) ? url.slice(ADVICE.length).split(/[/#]/)[0]! : "")),
+  );
+  const [page] = pages;
+  return pages.size === 1 && page ? page : null;
+}
+
 // A filled card about the trip's place. It is compared by the place's ID, never by a name: two
-// places can share one. Travel advice is about a country, so it counts for the trip's country. A
-// card that says nothing about its place is not offered, and nothing is without a chosen place.
-export function canAddToTrip(widget: ChatWidget, place: TripPlace | undefined): boolean {
+// places can share one. Travel advice is about a GOV.UK page, which several places can share, so it
+// counts when the trip's own advice card, in the panel, links to the same page (the server's rule,
+// `_is_about`). Before the panel has one, an advice card counts for the trip's country and the
+// server has the last word. A card that says nothing about its place is not offered, and nothing is
+// without a chosen place.
+export function canAddToTrip(
+  widget: ChatWidget,
+  place: TripPlace | undefined,
+  facts: ChatWidget[] = [],
+): boolean {
   if (!place || widget.state !== "filled" || !ADDABLE.has(widget.kind)) return false;
   const about = aboutOf(widget);
   if (!about) return false;
+  const page = advicePage(widget);
+  const own = facts.find((fact) => fact.kind === "advice_card" && isAbout(fact, place));
+  const ownPage = own ? advicePage(own) : null;
+  if (page && ownPage) return page === ownPage;
   return widget.kind === "advice_card" ? about.country === place.country : isAbout(widget, place);
 }
 
@@ -54,7 +82,8 @@ function otherSum(card: ChatWidget, held: ChatWidget): boolean {
 function inPanel(widget: ChatWidget, facts: ChatWidget[]): boolean {
   const key = (card: ChatWidget) => {
     const about = aboutOf(card);
-    const where = card.kind === "advice_card" ? about?.country : about && listingOf(about);
+    const listing = about && listingOf(about);
+    const where = card.kind === "advice_card" ? (advicePage(card) ?? listing) : listing;
     return JSON.stringify([card.kind, where, monthOf(card)]);
   };
   return facts.some(
@@ -88,7 +117,8 @@ export function AddToTrip({
   // The trip's place when a press here saved the card. It counts only while the trip has it.
   const [sentFor, setSentFor] = useState<string | null>(null);
   const pinned = pins !== null && seq !== undefined && pins.isPinned(seq, index);
-  const offered = pins !== null && seq !== undefined && canAddToTrip(widget, pins.place);
+  const offered =
+    pins !== null && seq !== undefined && canAddToTrip(widget, pins.place, pins.facts);
   const elsewhere = pins !== null && seq !== undefined ? pins.savedWith(seq, index) : null;
   // The server may save a press under a place this page does not show yet (changed in another tab).
   const savedAway =

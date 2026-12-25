@@ -181,6 +181,11 @@
           "title": "Fcdo Url",
           "type": "string"
         },
+        "has_map": {
+          "default": false,
+          "title": "Has Map",
+          "type": "boolean"
+        },
         "kind": {
           "const": "advice_card",
           "title": "Kind",
@@ -256,6 +261,21 @@
           ],
           "default": null,
           "title": "Updated On"
+        },
+        "warnings": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Warnings"
         }
       },
       "required": [
@@ -686,6 +706,21 @@
           "const": "choices",
           "title": "Kind",
           "type": "string"
+        },
+        "link": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Link"
         },
         "missing": {
           "anyOf": [
@@ -2562,6 +2597,19 @@
     "Passage": {
       "additionalProperties": false,
       "properties": {
+        "group": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        },
         "heading": {
           "minLength": 1,
           "title": "Heading",
@@ -2583,6 +2631,11 @@
           "minLength": 1,
           "title": "Licence Url",
           "type": "string"
+        },
+        "open": {
+          "default": false,
+          "title": "Open",
+          "type": "boolean"
         },
         "source_name": {
           "minLength": 1,

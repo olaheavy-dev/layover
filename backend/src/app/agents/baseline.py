@@ -32,12 +32,19 @@ from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, ConfigDict
 
 from app.agents import brief as brief_agent
+from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
 from app.agents.models import ANONYMOUS, AgentModels
-from app.agents.place_steps import NO_SUCH_PLACE_TEXT, WHICH_PLACE_TEXT, asked_place, which_reply
-from app.agents.research import ResearchReply, advice_reply, asks_advice, compose
+from app.agents.place_steps import (
+    NO_SUCH_PLACE_TEXT,
+    WHICH_PLACE_TEXT,
+    asked_place,
+    destinations,
+    which_reply,
+)
+from app.agents.research import ResearchReply, advised, asks_advice, compose
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -163,6 +170,7 @@ class _Run:
             question=turn.text,
         )
         self.unclear: Reply | None = None  # why `ask_about` could choose no place
+        self.asks: list[PlaceAsk] = []  # every place `ask_about` was given, each once
 
     async def route(self, route: Route) -> None:
         if self._routed:
@@ -178,7 +186,10 @@ class _Run:
         self.facts.missing.clear()
         self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
         self.facts.month_passed = False
-        target = asked_place([PlaceAsk(name=name, country=country)], self.turn.places)
+        ask = PlaceAsk(name=name, country=country)
+        if ask not in self.asks:
+            self.asks.append(ask)
+        target = asked_place([ask], self.turn.places, advice=asks_advice(self.turn.text))
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
             return PlaceChosen(status="unclear", name=None, country=None)
@@ -241,8 +252,10 @@ def update_brief_tool(run: _Run) -> Callable[[BriefExtraction], Awaitable[BriefS
 
 def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChosen]]:
     async def ask_about(place: str, country: str | None) -> PlaceChosen:
-        """Choose the place a question is about, before `place_fact`: the place as the traveller
-        wrote it, and its country only when they or a recent turn say it."""
+        """Choose the place a question is about: the place as the traveller wrote it (when they
+        name none, as the lines above their message give it), and its country only when they, a
+        recent turn or those lines say it. Call it before `place_fact`; for an entry or safety
+        question call it once for each place, and call nothing else."""
         await run.route("research")
         return run.choose(place, country)
 
@@ -251,8 +264,6 @@ def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChos
 
 def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     """The research agent's replies, from the same tested code."""
-    if asks_advice(run.turn.text):
-        return advice_reply()
     if run.unclear is not None:
         return run.unclear if run.unclear.text else replace(run.unclear, text=NO_SUCH_PLACE_TEXT)
     place = run.facts.place
@@ -261,6 +272,30 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     said = ResearchReply(show=answer.show, about=answer.about or "facts")
     reply = compose(said, run.facts, place)
     return replace(reply, checked=checked_lines(run.facts.asked, place))
+
+
+async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
+    """An entry or safety question, answered as the research agent's are. The baseline's prompt
+    calls `ask_about` for one and no other tool. Code never guesses the place: a question the
+    agent named no place for asks which place, with the official link.
+
+    Every place the agent named is read together, as advice's, and as the team reads them: two
+    places on different pages are one question too many, never an answer about the last. Where
+    the traveller leaves from ("from London to Japan") is not one of them."""
+    asks = destinations(run.asks, run.turn.text)
+    if not asks:
+        return linked(which_reply(WHICH_PLACE_TEXT))
+    place = asked_place(asks, run.turn.places, advice=True, message=run.turn.text)
+    if isinstance(place, Reply):
+        return linked(place if place.text else replace(place, text=NO_SUCH_PLACE_TEXT))
+    asked: list[tuple[FactKind, bool]] = []
+    reply = await advised(
+        run.turn.text,
+        place,
+        advise=advise,
+        on_tool=lambda kind, got: asked.append((kind, got)),
+    )
+    return replace(reply, checked=checked_lines(asked, place))
 
 
 # A `not_yet` that names one of these gets the route and the fixed reply the team gives it.
@@ -288,6 +323,10 @@ def _message(turn: Turn) -> str:
         labels = ", ".join(o.label for o in turn.brief.pending_choices)
         lines.append(f"Airports offered for the traveller to pick from: {labels}")
     place, when = turn.places.current, travel_time(turn.brief.when, turn.today)
+    # What "there" means, as the team reads it: the last answer's place before the trip's.
+    last = turn.places.answered
+    if last is not None:
+        lines.append(f"Last answer was about: {last.name}, {last.country}")
     lines.append(f"Trip's place: {f'{place.name}, {place.country}' if place else '(none)'}")
     lines.append(f"Trip's travel month: {month_text(when) if when else 'not set'}")
     lines.append(conversation(turn.text, turn.history))
@@ -300,13 +339,19 @@ class Baseline:
 
     models: AgentModels
     server: MCPServer
+    advise: AdviceFn
     search: SearchFn | None = None
 
     @classmethod
     def on(
-        cls, models: AgentModels, *, server: MCPServer, search: SearchFn | None = None
+        cls,
+        models: AgentModels,
+        *,
+        server: MCPServer,
+        advise: AdviceFn,
+        search: SearchFn | None = None,
     ) -> Baseline:
-        return cls(models, server, search)
+        return cls(models, server, advise, search)
 
     async def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
         """The graph's events: `classify` while the agent decides (the trip is made inside it, at
@@ -318,7 +363,11 @@ class Baseline:
         await run.route(route)
         yield GraphEvent("finished", "classify")
         yield GraphEvent("started", route)
-        reply = Baseline._reply(run, answer)
+        about_entry = answer.about == "entry_or_safety" or asks_advice(run.turn.text)
+        if answer.outcome == "facts" and about_entry:
+            reply = await _advice_reply(run, self.advise)
+        else:
+            reply = Baseline._reply(run, answer)
         yield GraphEvent("finished", route)
         yield GraphEvent("output", route, reply)
 

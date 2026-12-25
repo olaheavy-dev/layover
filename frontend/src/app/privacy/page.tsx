@@ -46,7 +46,9 @@ export const metadata: Metadata = { title: "Privacy" };
 // 12. A place's facts: the outside calls carry a position, dates, a currency code or a page title only
 //    (build step 3 plan, "Global Constraints"; backend/src/app/sources/); daylight, time difference
 //    and holidays are offline libraries (astral, timezonefinder, holidays). The place and its facts
-//    are saved with the trip: backend/src/app/trips/models.py (trips.place, trip_facts).
+//    are saved with the trip: backend/src/app/trips/models.py (trips.place, trip_facts). Travel
+//    advice asks GOV.UK for one page by its address, chosen from Layover's reviewed table:
+//    backend/src/app/sources/fcdo.py and fcdo_pages.py.
 // 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
 const LINK = "text-text-link underline";
 
@@ -121,8 +123,10 @@ export default function Privacy() {
             fetch facts about it: the introduction from Wikivoyage or Wikipedia, weather and sea
             averages from Open-Meteo, and the exchange rate from Frankfurter. These services receive
             only the place&apos;s map position, dates, a currency code or the title of its page,
-            never your words or your trip. Daylight, the time difference and public holidays are
-            worked out on Layover&apos;s own servers.
+            never your words or your trip. Layover also reads travel advice from GOV.UK, for your
+            trip&apos;s place or for a place you ask about entry or safety. GOV.UK receives only
+            which country&apos;s or territory&apos;s page is asked for. Daylight, the time
+            difference and public holidays are worked out on Layover&apos;s own servers.
           </p>
           <p>
             <strong>Maps.</strong> The maps come from OpenFreeMap. When a map shows, your browser

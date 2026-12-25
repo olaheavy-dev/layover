@@ -65,16 +65,14 @@ function about(
 
 // The cards a place with none saved can expect, shown loading before the route answers, so nothing
 // below them jumps. The route's `start` then says which are coming. Never the sea's (the place may be
-// inland) or advice, which the route does not gather yet; no time difference in the UK (the
-// backend's `is_uk`).
+// inland); no time difference and no foreign travel advice in the UK (the backend's `is_uk`).
 function expectedOf(place: TripPlace, monthKey: string | null): ReadonlySet<FactKind> {
   const uk = place.country_code ? place.country_code === "GB" : place.country === "United Kingdom";
   return new Set(
     FACT_KINDS.filter(
       (kind) =>
         kind !== "sea_conditions" &&
-        kind !== "advice_card" &&
-        !(uk && kind === "time_difference") &&
+        !(uk && (kind === "time_difference" || kind === "advice_card")) &&
         !(monthKey === null && DATED_KINDS.has(kind)),
     ),
   );

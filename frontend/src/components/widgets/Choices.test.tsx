@@ -170,3 +170,13 @@ describe("Choices between places", () => {
     expect(screen.queryByText(/Nothing is searched/)).not.toBeInTheDocument();
   });
 });
+
+// An entry or safety question asked about a shared name (#435; design 6c.5).
+it("gives the official travel advice link while the place is unknown", async () => {
+  const sample = (await sampleOf("choices", "filled")) as Parameters<typeof Choices>[0]["widget"];
+  render(<Choices widget={{ ...sample, link: "https://www.gov.uk/foreign-travel-advice" }} />);
+  expect(screen.getByRole("link", { name: "Read the official travel advice" })).toHaveAttribute(
+    "href",
+    "https://www.gov.uk/foreign-travel-advice",
+  );
+});

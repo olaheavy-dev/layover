@@ -87,6 +87,7 @@ describe("useTripFacts", () => {
     const { result } = await hook();
     // Never the sea's (the place may be inland).
     expect([...result.current.loading].sort()).toEqual([
+      "advice_card",
       "climate_chart",
       "daylight",
       "map",
@@ -99,11 +100,18 @@ describe("useTripFacts", () => {
 
   it("expects no dated card with no month, and no time difference in the UK", async () => {
     const noMonth = await hook([], { place: LISBON, monthKey: null });
-    expect([...noMonth.result.current.loading].sort()).toEqual(["map", "money", "place_intro"]);
+    expect([...noMonth.result.current.loading].sort()).toEqual([
+      "advice_card",
+      "map",
+      "money",
+      "place_intro",
+    ]);
     // The backend's rule (`is_uk`, sources/time_difference.py).
     const york = { ...LISBON, id: "Q42462", name: "York", country: "United Kingdom" };
     const uk = await hook([], { place: { ...york, country_code: "GB" }, monthKey: "2027-05" });
     expect(uk.result.current.loading.has("time_difference")).toBe(false);
+    // GOV.UK's foreign travel advice does not cover the UK.
+    expect(uk.result.current.loading.has("advice_card")).toBe(false);
     expect(uk.result.current.loading.has("daylight")).toBe(true);
   });
 
@@ -478,6 +486,7 @@ describe("useTripFacts, a finished run that leaves expected cards out", () => {
     "time_difference",
     "public_holidays",
     "money",
+    "advice_card",
   ] as const;
   const all = () => EXPECTED.map((kind) => card(kind));
 
@@ -531,6 +540,7 @@ describe("useTripFacts, a failed card another run has since fixed", () => {
     "daylight",
     "time_difference",
     "public_holidays",
+    "advice_card",
   ] as const;
   const failed = () => card("money", LISBON, { state: "error", sources: [] });
   const withMoney = (money: FactWidget) => [...OTHERS.map((kind) => card(kind)), money];

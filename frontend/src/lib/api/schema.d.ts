@@ -289,6 +289,13 @@ export interface components {
             updated_on?: string | null;
             /** Layover Copy */
             layover_copy?: string | null;
+            /** Warnings */
+            warnings?: string[] | null;
+            /**
+             * Has Map
+             * @default false
+             */
+            has_map: boolean;
         };
         /**
          * Airport
@@ -423,6 +430,8 @@ export interface components {
             sets_place: boolean;
             /** Search Topic */
             search_topic?: string | null;
+            /** Link */
+            link?: string | null;
         };
         /** ClimateChart */
         ClimateChart: {
@@ -1180,6 +1189,13 @@ export interface components {
              * Format: date
              */
             updated_on: string;
+            /** Group */
+            group?: string | null;
+            /**
+             * Open
+             * @default false
+             */
+            open: boolean;
         };
         /** Passages */
         Passages: {

@@ -9,12 +9,13 @@ traveller picks one.
 import re
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, HttpUrl, field_validator, model_validator
 
 from app.contract.common import WidgetBase
 from app.contract.intent import Departure
 from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets._parts import Part
+from app.contract.widgets.not_known import TRAVEL_ADVICE
 
 _IATA = re.compile(r"[A-Z]{3}")
 NOT_YET = "Not yet"
@@ -40,6 +41,15 @@ class Choices(WidgetBase):
     sets_place: bool = False
     # The topic ID of the web search waiting on this place question: a pick then searches.
     search_topic: str | None = None
+    # For an entry or safety question: the official travel advice, while the place is unknown.
+    link: HttpUrl | None = None
+
+    @field_validator("link")
+    @classmethod
+    def _is_the_travel_advice_page(cls, url: HttpUrl | None) -> HttpUrl | None:
+        if url is not None and str(url) != TRAVEL_ADVICE:
+            raise ValueError(f"a choices link is {TRAVEL_ADVICE}")
+        return url
 
     @model_validator(mode="after")
     def _check_options(self) -> Self:

@@ -12,6 +12,7 @@ The wording is listed in the PR for the owner's copy review.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -49,10 +50,12 @@ from app.chat.offer import (
 )
 from app.chat.offer import NO_SUCH_PLACE_TEXT as NO_SUCH_PLACE_TEXT
 from app.contract.intent import Departure, Intent
-from app.contract.place import TripPlace
+from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets import Widget
-from app.contract.widgets.choices import Choices
+from app.contract.widgets.choices import MAX_PLACES, Choices
 from app.contract.widgets.not_known import NotKnown
+from app.sources.fcdo_pages import advice_page, known_name
+from app.sources.time_difference import is_uk
 from app.tools.airports import (
     Choose,
     DepartureMatch,
@@ -73,6 +76,7 @@ from app.tools.place_match import (
     WhichTown,
     about_place,
     could_mean,
+    meanings,
     same_place,
     trip_place,
 )
@@ -137,7 +141,9 @@ def which_reply(text: str) -> Reply:
 
 def _said_twice(reply: Reply, question: Question) -> bool:
     """Whether the question that asks for a town already says what the reply's words say."""
-    if not question.ask_town or WHICH_CARD not in reply.widgets:
+    cards = (w for w in reply.widgets if isinstance(w, NotKnown))
+    # By what is missing: an advice question's card also carries the official link.
+    if not question.ask_town or all(w.missing != WHICH_CARD.missing for w in cards):
         return False
     if reply.text == ASK_ONE_TEXT:
         return question.text.startswith(MORE_PLACES_TEXT.split("{out}")[0])
@@ -180,13 +186,167 @@ def destinations(asks: Sequence[PlaceAsk], text: str) -> list[PlaceAsk]:
     return [ask for ask in asks if not _after_from(ask.name, text)]
 
 
-def asked_place(asks: Sequence[PlaceAsk], places: PlaceState) -> TripPlace | Reply:
+def _page_key(place: TripPlace) -> str:
+    """Which travel advice a place takes: its GOV.UK page, the UK's none, or no page."""
+    if is_uk(place):
+        return "uk"
+    page = advice_page(place)
+    return "none" if page is None else page.slug
+
+
+def _best(name: str, places: Sequence[TripPlace]) -> TripPlace:
+    """Of the places that take one page, the one to name: the country, then the name asked."""
+    return min(
+        places,
+        key=lambda place: (
+            place.kind != "country",
+            fold(place.name) != name,
+            place.kind not in TRIP_PLACE_KINDS,
+            place.country,
+            place.id,
+        ),
+    )
+
+
+def _reviewed(ask: PlaceAsk) -> PlaceAsk | None:
+    """A reviewed name read as its own country ("Holland"), or as the country the traveller gave
+    with it ("Kashmir, India"). None when only a question can settle it."""
+    known = known_name(fold(ask.name))
+    if known is None:
+        return ask
+    if ask.country is None:
+        return None if known.country is None else PlaceAsk(name=known.country)
+    return ask if meanings(ask) else PlaceAsk(name=ask.country)
+
+
+def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply | None:
+    """For an entry or safety question, the place a name means: regions and countries count with
+    the towns, and names on more than one GOV.UK page are asked about, never guessed, unless a
+    region or a country among them is on the trip's own page. None leaves the name to the usual
+    matching, which also says when the list doesn't have it."""
+    name = fold(ask.name)
+    read = _reviewed(ask)
+    if read is None:
+        return which_reply(WHICH_PLACE_TEXT)
+    found = [about_place(listed) for listed in meanings(read)]
+    if not found:
+        return None
+    if current is not None:
+        if any(same_place(current, place) for place in found):
+            return current
+        here = _page_key(current)
+        # Never a town: a New York trip does not make "Paris" the one in the USA.
+        there = [
+            place
+            for place in found
+            if place.kind in ("country", "region") and _page_key(place) == here
+        ]
+        if here != "none" and there:
+            return _best(name, there)
+    pages: dict[str, list[TripPlace]] = {}
+    for place in found:
+        pages.setdefault(_page_key(place), []).append(place)
+    chosen = sorted((_best(name, held) for held in pages.values()), key=lambda p: p.country)
+    if len(chosen) == 1:
+        return chosen[0]
+    if len(chosen) > MAX_PLACES:
+        own = next((p.name for p in chosen if fold(p.name) == name), chosen[0].name)
+        return which_reply(MANY_NAMED_TEXT.format(name=own))
+    return Reply("", [which_place(chosen, sets_place=False)])
+
+
+def _country_named(ask: PlaceAsk) -> TripPlace | None:
+    """The country `ask` names, when the list reads it as one ("India", "USA")."""
+    read = _reviewed(ask)
+    if read is None or read.country is not None:
+        return None
+    match match_places([read]):
+        case OnePlace(place=listed) if listed.kind == "country" or listed.name == listed.country:
+            return about_place(listed)
+    return None
+
+
+def _plain_words(text: str) -> str:
+    """Without case, accents or extra spaces."""
+    letters = unicodedata.normalize("NFKD", text.replace("\u2019", "'"))
+    return " ".join("".join(c for c in letters if not unicodedata.combining(c)).casefold().split())
+
+
+def _joined(name: str, country: str, message: str) -> bool:
+    """Whether the traveller's own words put `name` in `country`: "Goa in India", "Goa, India",
+    "Goa (India)", "Goa India", "India's Goa". A name the message does not hold as written is not
+    joined, and nor is "Paris or the USA"."""
+    town, land = re.escape(_plain_words(name)), re.escape(_plain_words(country))
+    between = r"(?: ?, ?| ?\( ?| in (?:the )?| )"
+    said = rf"(?<!\w)(?:{town}{between}{land}|{land}'s {town})(?!\w)"
+    return re.search(said, _plain_words(message)) is not None
+
+
+def _all_meant(
+    asks: Sequence[PlaceAsk], current: TripPlace | None, message: str
+) -> TripPlace | Reply | None:
+    """Two or more names in an entry or safety question: each is worked out as one name is, and
+    a name the message joins to a country means its listing there ("Goa in India"). One page is
+    quoted only when every name leads to it; otherwise one place at a time."""
+    meant = [_advice_meant(ask, current) for ask in asks]
+    countries = [_country_named(ask) for ask in asks]
+    for n, ask in enumerate(asks):
+        if ask.country is not None:
+            continue
+        for m, country in enumerate(countries):
+            if m == n or country is None or not _joined(ask.name, asks[m].name, message):
+                continue
+            narrowed = PlaceAsk(name=ask.name, country=country.country)
+            known = known_name(fold(ask.name))
+            # "Kashmir, India": a name with no country of its own takes the one joined to it.
+            if meanings(narrowed) or (known is not None and not known.country):
+                meant[n], meant[m] = _advice_meant(narrowed, current), country
+                break
+    if all(one is None for one in meant):
+        return None
+    places = [one for one in meant if isinstance(one, TripPlace)]
+    if len(places) == len(meant) and len({_page_key(place) for place in places}) == 1:
+        return next((place for place in places if place.kind != "country"), places[0])
+    return which_reply(ASK_ONE_TEXT)
+
+
+def another_page(asks: Sequence[PlaceAsk], current: TripPlace | None, target: object) -> bool:
+    """Whether the question about the place, after an entry or safety answer, would offer
+    somewhere the answer was not about. With two or more names it always might."""
+    if len(asks) > 1:
+        return True
+    if not asks or _advice_meant(asks[0], current) is None:
+        return False
+    if not isinstance(target, TripPlace):
+        return True
+    found = match_places(asks)
+    return not (
+        isinstance(found, OnePlace) and _page_key(about_place(found.place)) == _page_key(target)
+    )
+
+
+def same_advice(one: TripPlace, other: TripPlace) -> bool:
+    return _page_key(one) == _page_key(other)
+
+
+def asked_place(
+    asks: Sequence[PlaceAsk], places: PlaceState, *, advice: bool = False, message: str = ""
+) -> TripPlace | Reply:
     """The place a side question is about: the one it names, else the one the latest reply
     answered about, else the trip's. A `Reply` when
     Layover can't tell, or doesn't have the place: it never answers about another one."""
     current = places.current
     if current is not None and len(asks) == 1 and could_mean(asks[0], current):
         return current
+    named = [ask for ask in asks if fold(ask.name)]
+    if advice and named:
+        meant = (
+            _advice_meant(named[0], current)
+            if len(named) == 1
+            else _all_meant(named, current, message)
+        )
+        if meant is not None:
+            return meant
     match match_places(asks):
         case OnePlace(place=listed):
             return about_place(listed)

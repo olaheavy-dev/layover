@@ -182,8 +182,9 @@ async def test_a_second_run_asks_only_for_what_failed_and_retry_asks_for_one(
     fresh = _events(await _post(facts_client, trip_id, {"retry": "daylight"}))
 
     # The sources whose call was refused are Unavailable and due again.
-    assert sorted(_states(again)) == ["climate_chart", "money", "place_intro", "sea_conditions"]
-    assert again[0].kinds == ["place_intro", "climate_chart", "money"]
+    refused = ["advice_card", "climate_chart", "money", "place_intro", "sea_conditions"]
+    assert sorted(_states(again)) == refused
+    assert again[0].kinds == ["place_intro", "climate_chart", "money", "advice_card"]
     assert [e.type for e in one] == ["start", "fact", "done"]
     assert (one[0].kinds, one[1].widget.kind) == (["money"], "money")
     assert [e.type for e in fresh] == ["start", "done"]
@@ -196,8 +197,8 @@ async def test_no_month_leaves_the_dated_cards_out(
 
     events = _events(await _post(facts_client, trip_id))
 
-    assert events[0].kinds == ["map", "place_intro", "money"]
-    assert sorted(_states(events)) == ["map", "money", "place_intro"]
+    assert events[0].kinds == ["map", "place_intro", "money", "advice_card"]
+    assert sorted(_states(events)) == ["advice_card", "map", "money", "place_intro"]
 
 
 async def test_an_unknown_trip_is_404(facts_client: httpx.AsyncClient) -> None:
@@ -338,7 +339,8 @@ async def test_a_place_with_no_position(
     not_known = {"map", "climate_chart", "sea_conditions", "daylight", "time_difference"}
     assert {kind for kind, state in states.items() if state == "not_known"} == not_known
     assert states["public_holidays"] == "filled"
-    assert sorted(c.url.host for c in calls) == ["api.frankfurter.dev", "en.wikivoyage.org"]
+    hosts = sorted(c.url.host for c in calls)
+    assert hosts == ["api.frankfurter.dev", "en.wikivoyage.org", "www.gov.uk"]
 
 
 async def test_a_failing_source_leaves_the_others_and_names_no_trip_in_the_log(

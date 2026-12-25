@@ -246,6 +246,7 @@ async def test_the_first_event_lists_the_expected_cards_without_the_sea(
         "time_difference",
         "public_holidays",
         "money",
+        "advice_card",
     ]
     assert "time_difference" not in expected(_with(ctx, place=LONDON), registry.SOURCES)
 
@@ -533,8 +534,7 @@ def test_the_registry_lists_every_module_in_kinds() -> None:
     ]
 
     assert sorted(m.SOURCE.kind for m in modules) == sorted(s.kind for s in registry.SOURCES)
-    order = get_args(FactKind)
-    assert [s.kind for s in registry.SOURCES] == [k for k in order if k != "advice_card"]
+    assert [s.kind for s in registry.SOURCES] == list(get_args(FactKind))
     for source in registry.SOURCES:
         assert source.needs_month is (source.kind in DATED_KINDS)
 
@@ -558,10 +558,13 @@ async def test_every_card_is_about_the_place_and_can_be_sent(
             FactReady(type="fact", place_id=place.id, widget=card)
     for source in sources:
         card = source.unavailable(here)
-        assert (card.kind, card.state) == (source.kind, "error")
-    # Only the exchange rate and the introduction go outside, and a UK place needs no rate.
+        # A UK place has no GOV.UK page, so its advice card can only be Not known.
+        uk_advice = source.kind == "advice_card" and place == LONDON
+        assert (card.kind, card.state) == (source.kind, "not_known" if uk_advice else "error")
+    # Only the exchange rate, the introduction and the advice go outside, and a UK place needs
+    # neither a rate nor advice.
     wiki = ["en.wikivoyage.org"]
-    asked = wiki if place == LONDON else ["api.frankfurter.dev", *wiki]
+    asked = wiki if place == LONDON else ["api.frankfurter.dev", *wiki, "www.gov.uk"]
     hosts = sorted(request.url.host for request in outside_calls)
     assert hosts == (asked if which == "registry" else [])
 

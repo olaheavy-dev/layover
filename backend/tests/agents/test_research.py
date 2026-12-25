@@ -19,11 +19,12 @@ import httpx
 import pytest
 from mcp.server.mcpserver import MCPServer
 
+from app.agents import advice
+from app.agents.advice import ADVICE_TEXT, WHOLE_TEXT
 from app.agents.classifier import Classified, TurnSummary
 from app.agents.models import AgentModels
-from app.agents.place_steps import WHICH_PLACE_TEXT
+from app.agents.place_steps import WHICH_PLACE_TEXT, asked_place
 from app.agents.research import (
-    ADVICE_TEXT,
     NEEDS_TOWN_TEXT,
     NOT_KNOWN_TEXT,
     ResearchError,
@@ -32,11 +33,12 @@ from app.agents.research import (
 )
 from app.agents.supervisor import Reply, Supervisor, Team, Turn
 from app.brief.state import BriefState, Extracted
-from app.chat.offer import PlaceState
+from app.chat.offer import ASK_ONE_TEXT, PlaceState
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import IntentResult
-from app.contract.place import PlaceWidget, TripPlace
+from app.contract.place import PlaceRef, PlaceWidget, TripPlace
+from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart, ClimateMonth
 from app.contract.widgets.money import Money
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
@@ -46,6 +48,7 @@ from app.llm.maf import scripted
 from app.mcp.server import build_server
 from app.tools.place_match import PlaceAsk, about_place, places
 from app.trips.store import StoredFact
+from tests.advice_pages import Pages
 from tests.facts.places import LISBON, month
 
 pytestmark = pytest.mark.anyio
@@ -97,6 +100,7 @@ class Run:
     def __init__(self, models: AgentModels, server: MCPServer) -> None:
         self.models, self.server = models, server
         self.asked: list[str] = []  # the tool calls reported for the trace
+        self.pages = Pages()  # the GOV.UK pages read
 
     async def __call__(
         self,
@@ -136,9 +140,15 @@ class Run:
                 saved=held,
                 history=history,
                 today=today,
+                advise=advice.answerer(self.pages),
             )
 
-        team = Team(classify=classify, extract=extract, research=ask)
+        team = Team(
+            classify=classify,
+            extract=extract,
+            research=ask,
+            advise=advice.answerer(self.pages),
+        )
         turn = Turn(
             text,
             [],
@@ -427,23 +437,51 @@ async def test_a_country_question_refuses_weather_and_asks_for_a_town(run: Run) 
     assert reply.ask_town
 
 
-async def test_an_entry_question_links_to_official_advice_and_shows_no_card(run: Run) -> None:
-    # No script entry: the model is never asked.
-    reply = await run("Do I need a visa for Lisbon?", None, "Lisbon")
+async def test_an_entry_question_is_answered_from_the_official_page(run: Run) -> None:
+    """INTENT-08. No script entry: the model is never asked."""
+    reply = await run("Do I need a visa for Portugal?", None, "Portugal")
 
-    assert reply.text == ADVICE_TEXT
-    (card,) = reply.widgets
-    assert isinstance(card, NotKnown)
-    assert str(card.link) == TRAVEL_ADVICE
-    assert run.asked == []
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert kinds(reply) == ["advice_card", "passages"]
+    assert reply.checked == ("Checked travel advice for Portugal",)
+    assert run.pages.asked == ["portugal"]
+    assert run.asked == ["advice_card"]
 
 
 async def test_the_model_can_also_say_a_question_is_about_entry(run: Run) -> None:
     said = answers(about="entry_or_safety", tools=[])
-    reply = await run("How long can I stay there?", said)
+    reply = await run("How are things for visitors there?", said)
 
-    assert reply.text == ADVICE_TEXT
-    assert kinds(reply) == ["not_known"]
+    assert reply.text == WHOLE_TEXT.format(name="Portugal")
+    assert kinds(reply) == ["advice_card", "passages"]
+
+
+async def test_an_advice_question_about_the_trips_own_place_asks_no_country(run: Run) -> None:
+    """Valencia is a name many places share; a trip about Spain's means that one (#287)."""
+    reply = await run("Is Valencia safe?", None, "Valencia", current=listed("Valencia", "Spain"))
+
+    assert kinds(reply) == ["advice_card"]  # no recording for Spain: the link alone
+    assert run.pages.asked == ["spain"]
+
+
+async def test_a_trip_saved_under_an_old_country_gets_todays_page(run: Run) -> None:
+    yalta = listed("Yalta", "Ukraine").model_copy(update={"country": "Russia"})
+
+    reply = await run("Is it safe?", None, current=yalta)
+
+    assert run.pages.asked == ["ukraine"]
+    assert reply.widgets[0].about == PlaceRef(id=yalta.id, country="Russia")  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("named", [(), ("Victoria",), ("Positano",)])
+async def test_an_advice_question_with_no_place_still_links_to_the_advice(
+    run: Run, named: tuple[str, ...]
+) -> None:
+    reply = await run("Do I need a visa?", None, *named, current=None)
+
+    (widget,) = [w for w in reply.widgets if isinstance(w, NotKnown)]
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert run.pages.asked == []
 
 
 @pytest.mark.parametrize(
@@ -696,6 +734,7 @@ async def recorded(
         server=server,
         on_tool=lambda kind, got: asked.append(kind),
         today=TODAY,
+        advise=advice.answerer(Pages()),
     )
     return reply, asked
 
@@ -743,3 +782,280 @@ async def test_the_model_passes_an_amount_in_pounds_to_the_tool(
     assert card.conversion is not None
     assert card.conversion.amount.amount_minor == 50000
     assert card.conversion.converted.amount_minor == 50000
+
+
+# --- A name several countries' pages answer to (#435) ----------------------------------------
+# An advice question never quotes one country's page for a name another country also has:
+# regions and countries count, not only towns. Working: the listings are in data/places.json.
+
+
+def pages_offered(reply: Reply) -> set[str]:
+    (choices,) = [w for w in reply.widgets if isinstance(w, Choices)]
+    return {option.place.country for option in choices.options or [] if option.place}
+
+
+@pytest.mark.parametrize(
+    ("name", "countries"),
+    [
+        ("Goa", {"India", "Philippines"}),
+        ("Boa Vista", {"Brazil", "Cape Verde"}),
+        ("Arizona", {"Honduras", "United States"}),
+        (
+            "Florida",
+            {"Argentina", "Colombia", "Cuba", "Honduras", "United States", "Uruguay"},
+        ),
+        ("Colorado", {"Brazil", "United States"}),
+        ("Montana", {"Bulgaria", "United States"}),
+        ("Saba", {"Honduras", "Netherlands"}),
+        ("New Brunswick", {"Canada", "United States"}),
+        ("Asturias", {"Philippines", "Spain"}),
+        ("Georgia", {"Georgia", "United States"}),
+        # A country's short form is also a town's own name elsewhere.
+        ("Salvador", {"Brazil", "El Salvador", "Philippines"}),
+        ("Van", {"Turkey", "Vanuatu"}),
+    ],
+)
+async def test_a_shared_name_asks_which_country_and_quotes_nothing(
+    run: Run, name: str, countries: set[str]
+) -> None:
+    reply = await run(f"Is {name} safe?", None, name, current=None)
+
+    assert pages_offered(reply) == countries
+    assert kinds(reply) == ["choices"]
+    assert run.pages.asked == []
+    # The official link goes with the question (design 6c.5).
+    assert str(reply.widgets[0].link) == TRAVEL_ADVICE  # type: ignore[union-attr]
+
+
+async def test_holland_is_the_netherlands(run: Run) -> None:
+    reply = await run("Is Holland safe?", None, "Holland", current=None)
+
+    assert run.pages.asked == ["netherlands"]
+    assert not [w for w in reply.widgets if isinstance(w, Choices)]
+
+
+async def test_kashmir_never_quotes_iran(run: Run) -> None:
+    """The list's only Kashmir is a town in Iran, so Layover asks, with the official link."""
+    reply = await run("Is Kashmir safe?", None, "Kashmir", current=None)
+
+    assert run.pages.asked == []
+    (card,) = reply.widgets
+    assert isinstance(card, NotKnown)
+    assert str(card.link) == TRAVEL_ADVICE
+    assert "Iran" not in everything(reply)
+
+
+async def test_the_sahel_is_not_a_town_in_morocco(run: Run) -> None:
+    """GOV.UK gives "Sahel" as another name of some twenty countries."""
+    reply = await run("Is the Sahel safe?", None, "Sahel", current=None)
+
+    assert kinds(reply) == ["not_known"]
+    assert run.pages.asked == []
+
+
+async def test_the_trips_own_place_answers_its_own_shared_name(run: Run) -> None:
+    goa = listed("Goa", "Philippines")
+
+    await run("Is Goa safe?", None, "Goa", current=goa)
+
+    assert run.pages.asked == ["philippines"]
+
+
+async def test_the_model_saying_entry_asks_which_country_too(run: Run) -> None:
+    """Words the code does not catch: the model says the question is about entry or safety, and
+    the name is still not guessed."""
+    said = answers(about="entry_or_safety", tools=[])
+    reply = await run("Any advice for gay couples in Goa?", said, "Goa", current=None)
+
+    assert pages_offered(reply) == {"India", "Philippines"}
+    assert kinds(reply) == ["choices"]  # nothing quoted
+    assert reply.checked == ()
+
+
+# Two names in one question (#435): each is worked out as one name is, and a page is quoted
+# only when they all lead to it.
+TBILISI = listed("Tbilisi", "Georgia")
+NEW_DELHI = listed("New Delhi", "India")
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("Goa", "Kerala"),
+        ("Kashmir", "Ladakh"),
+        ("Holland", "Belgium"),
+        ("Colorado", "Utah"),
+        ("Asturias", "Cantabria"),
+        ("Arizona", "Nevada"),
+        ("France", "Spain"),
+    ],
+)
+async def test_names_on_different_pages_are_asked_about_one_at_a_time(
+    run: Run, names: tuple[str, str]
+) -> None:
+    question = f"Is {names[0]} or {names[1]} safe?"
+
+    reply = await run(question, None, *names, current=None)
+
+    assert reply.text == ASK_ONE_TEXT
+    assert kinds(reply) == ["not_known"]  # nothing quoted, and no offer of either
+    assert str(reply.widgets[0].link) == TRAVEL_ADVICE  # type: ignore[union-attr]
+    assert run.pages.asked == []
+
+
+# A name beside a country means its listing there only when the traveller's words join them.
+@pytest.mark.parametrize(
+    ("question", "names", "current", "page"),
+    [
+        ("Is Goa or Kerala safe?", ("Goa", "Kerala"), NEW_DELHI, "india"),
+        ("Is Goa in India safe?", ("Goa", "India"), None, "india"),
+        ("Is Goa, India safe?", ("Goa", "India"), LISBON, "india"),
+        ("Is Goa (India) safe?", ("Goa", "India"), None, "india"),
+        ("Goa India: is it safe?", ("Goa", "India"), None, "india"),
+        ("Is India's Goa safe?", ("Goa", "India"), None, "india"),
+        ("Is  góa,  INDIA safe?", ("Goa", "India"), None, "india"),
+        ("Is Kashmir, India safe?", ("Kashmir", "India"), None, "india"),
+        ("Is Paris in the USA safe?", ("Paris", "USA"), None, "usa"),
+        ("Do I need a visa for Georgia, USA?", ("Georgia", "USA"), None, "usa"),
+    ],
+)
+async def test_names_that_lead_to_one_page_quote_it_and_offer_nothing(
+    run: Run, question: str, names: tuple[str, str], current: TripPlace | None, page: str
+) -> None:
+    reply = await run(question, None, *names, current=current)
+
+    assert run.pages.asked == [page]
+    assert kinds(reply)[0] == "advice_card"
+    assert "place_offer" not in kinds(reply)
+
+
+@pytest.mark.parametrize(
+    ("question", "names"),
+    [
+        ("Is Paris or the USA safer?", ("Paris", "USA")),
+        ("Is Goa or India safer?", ("Goa", "India")),
+        ("Goa vs India, which is safer?", ("Goa", "India")),
+        ("Is India or Goa safer?", ("India", "Goa")),
+        ("Is India, Goa safe?", ("India", "Goa")),
+        ("Are Kashmir and Portugal safe?", ("Kashmir", "Portugal")),
+        ("Are Kashmir and India safe?", ("Kashmir", "India")),
+        ("Is Georgia or Armenia safer?", ("Georgia", "Armenia")),
+        # The model's spelling is not in the message: not joined.
+        ("Is Goa, Bharat safe?", ("Goa", "India")),
+    ],
+)
+async def test_two_places_side_by_side_are_asked_about_one_at_a_time(
+    run: Run, question: str, names: tuple[str, str]
+) -> None:
+    reply = await run(question, None, *names, current=None)
+
+    assert reply.text == ASK_ONE_TEXT
+    assert kinds(reply) == ["not_known"]
+    assert str(reply.widgets[0].link) == TRAVEL_ADVICE  # type: ignore[union-attr]
+    assert run.pages.asked == []
+
+
+# Georgia is a country and a US state: the trip decides, else Layover asks.
+@pytest.mark.parametrize(
+    ("name", "current", "page"),
+    [
+        ("Georgia", TBILISI, "georgia"),
+        ("Georgia", listed("Atlanta", "United States"), "usa"),
+        ("Florida", listed("Miami", "United States"), "usa"),
+    ],
+)
+async def test_a_meaning_on_the_trips_own_page_answers(
+    run: Run, name: str, current: TripPlace, page: str
+) -> None:
+    await run(f"Is {name} safe?", None, name, current=current)
+
+    assert run.pages.asked == [page]
+
+
+# The trip's page settles a name only for a region or a country on it, never a town.
+NEW_YORK = listed("New York City", "United States")
+
+
+@pytest.mark.parametrize(
+    ("name", "current"),
+    [
+        ("Paris", NEW_YORK),
+        ("Barcelona", listed("Manila", "Philippines")),
+        ("Boston", listed("London", "United Kingdom")),
+    ],
+)
+async def test_a_town_on_the_trips_page_is_not_taken_for_the_name(
+    run: Run, name: str, current: TripPlace
+) -> None:
+    reply = await run(f"Is {name} safe?", None, name, current=current)
+
+    assert kinds(reply) == ["choices"]
+    assert len(pages_offered(reply)) > 1
+    assert run.pages.asked == []
+
+
+async def test_two_towns_on_the_trips_page_are_not_taken_for_the_names(run: Run) -> None:
+    reply = await run("Is Paris or Rome safe?", None, "Paris", "Rome", current=NEW_YORK)
+
+    assert reply.text == ASK_ONE_TEXT
+    assert run.pages.asked == []
+
+
+async def test_a_trip_with_no_gov_uk_page_settles_no_name(run: Run) -> None:
+    """Jersey has none, and nor has Christmas Island: having none in common settles nothing."""
+    helier = listed("Saint Helier", "Jersey")
+
+    reply = await run("Is Saint Peter safe?", None, "Saint Peter", current=helier)
+
+    assert pages_offered(reply) == {"Antigua and Barbuda", "Barbados", "Jersey"}
+    assert run.pages.asked == []
+
+
+# A town elsewhere with a country's own name does not put the country in question.
+@pytest.mark.parametrize(("name", "page"), [("Lebanon", "lebanon"), ("Jamaica", "jamaica")])
+async def test_a_countrys_own_name_means_the_country(run: Run, name: str, page: str) -> None:
+    await run(f"Is {name} safe?", None, name, current=None)
+
+    assert run.pages.asked == [page]
+
+
+@pytest.mark.parametrize("name", ["USA", "America"])
+@pytest.mark.parametrize("current", [None, LISBON], ids=["no-trip", "on-a-trip"])
+async def test_usa_and_america_are_the_united_states(
+    run: Run, name: str, current: TripPlace | None
+) -> None:
+    reply = await run(f"Do I need a visa for {name}?", None, name, current=current)
+
+    assert run.pages.asked == ["usa"]
+    assert kinds(reply)[0] == "advice_card"
+
+
+def test_usa_with_its_country_is_still_the_japanese_town() -> None:
+    target = asked_place([PlaceAsk(name="Usa", country="Japan")], PlaceState(), advice=True)
+
+    assert isinstance(target, TripPlace)
+    assert (target.name, target.country) == ("Usa", "Japan")
+
+
+@pytest.mark.parametrize(
+    ("name", "country", "found"),
+    [
+        ("Kashmir", "India", "India"),
+        ("Holland", "Netherlands", "Netherlands"),
+        ("Sahel", "Mali", "Mali"),
+    ],
+)
+def test_a_reviewed_name_with_its_country_takes_that_countrys_page(
+    name: str, country: str, found: str
+) -> None:
+    target = asked_place([PlaceAsk(name=name, country=country)], PlaceState(), advice=True)
+
+    assert isinstance(target, TripPlace)
+    assert target.country == found
+
+
+async def test_other_questions_about_a_shared_name_are_as_before(run: Run) -> None:
+    """Weather for "Goa" is the town's, as it was: only advice asks."""
+    reply = await run("What's Goa like in May?", answers("climate_chart"), "Goa", current=None)
+
+    assert kinds(reply)[0] == "climate_chart"

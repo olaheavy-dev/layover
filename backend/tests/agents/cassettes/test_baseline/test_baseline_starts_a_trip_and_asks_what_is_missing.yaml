@@ -76,18 +76,31 @@ interactions:
       to do\\n- `with_children`: things to do with children\\n- `nightlife`: nightlife\\n-
       `beaches`: best beaches\\n- `driving`: driving rules and car hire for visitors\\n-
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
-      about a place: Layover's code writes the answer from the cards, so you only
-      pick the facts. When the question names a place, call `ask_about` with it first.
-      With no place named, Layover chooses the place. Then call `place_fact` for what
-      the question needs, at most four calls: `map`, `place_intro` (what it is like),
-      `climate_chart` (weather), `sea_conditions`, `daylight`, `time_difference`,
-      `public_holidays` or `money`. Pass `month` (1 to 12) only for a month the question
-      names, once for each of two months. Pass `amount` only for money, as a sum in
-      pounds exactly as the message writes it; never add, multiply or convert. Set
-      `show` to the kinds of the cards that answer, and `about` to `entry_or_safety`
-      (visas, documents, entry rules, length of stay, health, crime, safety or walking
-      at night: call no tool, and never `facts`), `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
+      about a place: Layover's code writes the answer, so you only name the place
+      and pick the facts. An entry or safety question (visas, documents, entry rules,
+      length of stay, health, crime, safety or walking at night) is answered as the
+      next paragraph says, and every other question as this one says. When the question
+      names a place, call `ask_about` with it first. With no place named, Layover
+      chooses the place. Then call `place_fact` for what the question needs, at most
+      four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
+      `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Pass `month` (1 to 12) only for a month the question names, once for each of
+      two months. Pass `amount` only for money, as a sum in pounds exactly as the
+      message writes it; never add, multiply or convert. Set `show` to the kinds of
+      the cards that answer, and `about` to `other` (none of the facts can answer)
+      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
+      it from the official travel advice, so you only name the place. Call `ask_about`
+      once for each place the question names, in the order it names them. A country
+      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
+      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
+      is a place of its own. When the question names no place (\\\"do I need a visa
+      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
+      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
+      its name as `place` and its country as `country`. When it names no place, there
+      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
+      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
+      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
+      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
       (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
       null), and `show` and `about` (only for `facts`, otherwise an empty list and
       null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
@@ -97,8 +110,10 @@ interactions:
       the model copies out of the traveller's latest message.\",\"properties\":{\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
       Text\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
-      the place a question is about, before `place_fact`: the place as the traveller\\nwrote
-      it, and its country only when they or a recent turn say it.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      the place a question is about: the place as the traveller wrote it (when they\\nname
+      none, as the lines above their message give it), and its country only when they,
+      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
+      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -131,13 +146,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '12708'
+      - '13861'
       content-type:
       - application/json
       host:
       - api.anthropic.com
       user-agent:
-      - agent-framework-python/1.27.0
+      - agent-framework-python/1.28.0
       x-stainless-arch:
       - arm64
       x-stainless-async:
@@ -162,8 +177,8 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiLS42gYz1yVh9dUbYSLw\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSkgoKEAgkGAI4AUIIdGhpbmtpbmcSDE29wP7/A/IhznlushoMi8QmlF/jm58Ec72DIjD0pbFoSCc4HKQndh4/rtjIpmiN/PNgg7/d7Zj3484cgtY2Otn89MiCg0nAg/exyVUqrwkm8iJKkYiAMDKMjdftwzEoMJJdOb5993D47dZ+8gRfJKr4Ozr3ZVMB2yH9kIws3V4Q7Yr+nk0PfxRZ6x0fjnPfpLM5PM3r4+XVJ13Bi9BCkRcSRY7txhhochXpjgeD5UBy1cOcvM69C6mmzocB1kRhRnmHNzMh9ixsVfLuixzDkYPXy1b3ZGEUDGr4blMQ+O9z4YdvfXNOYzKWVFzCWUc/aWKN1fwzT5WkTMucusE2N3tqOLeqqXKzHRCURUqmB4D5Gp5Jts7fy/rn/BrqrWbRCc+QVogItfJX1szqxxHlBQK12oKveiHaHCYjQMzlw6IIPknZJpI/cFTJCFDSdhwZVuCksORFKSC/z3QjlC5WZq6gYVEKOv4nrYNFBWo/LIFmvg9JsE2u5cNPwUkAY5UMzqu3FbR57DVCX0s+vfgpc39uzoOtxXerbtF0d9LIF1y/k4DUa2+TjMF04ZVtwCKgrYxNNL9SWnyYMWFzmXfOZBF7AJvJK6zwU+hN7GIHD/vDLKoN8sUVUPWsZJuugn6dYrAQWDjBU5LUNYkWHSY50LY7wkMOLsIJrlo5HbOxorBRlaAZmYDFoafTxKAkxuGmzVLDaqpAGZJgbNaOHVEuwnGxZtP+ieH39aFqUl2OVEU4B4ZK35K5I9MVsrPTrPU8bhRjuWRlSXacrIrGJGDxLhREVuNzdFI2tlbnT3Ab4DSu+T3eBnmhL07s5Ulo8HSJJ/bsGux3I1zQRz8T3ZXtl5z9jVNiN3Sop6LiXLjv4HmOkCZtP9yFZCWa0WZiX5UyCeAyV6wM1gug4j3tDiADUPjRyo18KWwjdkrJqKz4ki59b/Ps3Ln8SeK1eXneMj44q0ijws9z3tmLOkCh6myOHEr1ZCnbA4rmAGx7JskOn9dbrNm/iGjpynee4yZHepyZwVG2pxc+ijNFF6TnW/BpT8SnyZI6uQv+dmMB/l4C1SczjW27sQVTINV7mm2MVkdtZIPQq26PVFBiYiY7NueQCPNPRt9GjKgdwviDEJDUmVRkb44KOR681qTlaflYHCau506OBVrDNga9dC182zsgDJQLvt+WgzkPoEvNNKnv+oMv72hlaSc1msLBmLSnGiJUPUA90No0LlVpOt03i5ND8TiT96JDIO2g3KAFbEgncC4ksSEYNYqeuVfXq9iMtVPnG+PGRM+PA85B70KCbNs0AG/g49WZ9Nq5jPqNetNm1oP18pqil2JOY/SUrTh6AuvXwBfcG67v+mXO2AY3oIsTIa7HybzfvA8iQWKTeiI2jiBoWK7oMtKRF9XmDfZAAEap73X3PJUfDk6PFEsFE+S2NTf926BsjiDOkfzNzvgYyU4dqxw7LU1/k2gDe+03572HitGJrkk03RT3aWbdvoJHAfuAsLYGbP10ZaHGTbQYjnmN74B1D74wZf9N8wT0UTiNp7VGRBsjJFZjrPksS4yEKf75kFJ5WJ1glkd03H0gjo8LosgKMTvyJdOz4Ju5FG4mTV/UJGlotxSKcvNbIdImWwPwDCXa2JSi9C5BboIAi8xmJ8eKbcywW+XWPr/YnxqpOEI0KTG1kRD/acfWD/Qme4n6J2zjmrm5H8u2HvGpKhgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_01JaXc6TfSK8xK1H78jX95ar\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"},\"caller\":{\"type\":\"direct\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01HuySuTTEymEJrQhhzi99Uc\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
-        \xA3800\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":5169,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":299,\"output_tokens_details\":{\"thinking_tokens\":199},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiNXekfT8oaz3s82txwXT\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS5QoKEAgkGAI4AUIIdGhpbmtpbmcSDAfxMl9yZUgQrThqMBoMH/oKnia5+opsHpqQIjDt0/PF8cKgoCp7SR8fu6fSauW5Qa6DCKA35U9zvpT/QQVNRfTuBU4QyJI7a1QSbowqggoxzoGV3FZfkQ4rn6Ztm3P1itS+6jiemq9s4ZyUF/3Wk+VnU29sIxlRJzn74AkkGby3uLiTv2QVhiAb6tuRDZIGDP64KDOSBdXZqFloYeNX92YqWsN/jtQVE1ZqyCD0/mJw6Mr2rXURf6VqhO6g5UNEcsn7Gv9YTSQY6WE+CD/R1oEyg0E1RRMzEiduEQzohv4gGwNBEbiotPTNTQFYvyJtUeakZVNgkGbtmrMKdB7mz+gr57ZSZLfWc3VvxH76/B8KHHlAIsE5mNuAbyNxAxdVKh+IqOD8URKOX8bilvMBAwwyf5YsHSkOAK+u2hDlL7cm9GCAsLpMPYokEZgqvUbyxwCXgKZr+y9XEyvyG/6JTDV3ryYrNRun2ia4Kq9IyWSPOk3B+x15tsMzyVbeDIXFTGu8vwMNqwAZcRxB3i9tmbPZ+hKs3Usye8+JhYfvj0zSn+NeqdOq9RJQ0OOpnZ7Jf0tX76q8W+eeFA2biE2m5Emeec6UQHO8MeVtJT7YInbRaM0IPVwM8t0sewzl5VpuwzmC86RMCBP974Xl8guinSDzpFKp5OgjZAlMfzlykaj1+dM2I+R+3ymBgrPJUWZbYYyzoEtbK1plWG3b8LXSScij6Mw3BsuVHv0ITpSzJP1Wgdacbf1l/sWkX13ZcCVMaqeaDcC9yi3fzG/XoqKG4kphgE6Zc1GPhyplbuERJkzfyeFGg3bezNDFcTHohBK2SAgYp7rcMJOKYFp6XplyJtGTqAfYDbCOf2pcELjPVhJj9aYdiU23NyzOT8+fwjsgCtcLUnxxl9ZuvsXXvWwjUajoZN+QgbcIzp7iTw+NE+9OSlX2tWT6pPI1aypAmUMLWI9wmZ4RLNg9d2IRf45quYIMNY/6N+BRb4monHj/bv5KEhAwmKEkShRU8H0ke9lmMYVPvo37sVb01K3WZQ4fSOMni80Dmde+nQERhvjL+Wv8dG/rctP8IFkxAjHeIEHpcaG/nxWJHTslfmnKFe10Mb/j5GNLTAKGLBhkpXxKCN99r/I+7x4COPzUQaPrLYKKW7UmdyoEWS/bjNIDi8oLJUBwKxNrnhaaz9o8q/eL87JUnj9AtWK0vMzvXmamR3k1QVJDorpxw28zJUQIw44cbq3d6KPjXU07hSgDRqnLrOEng8Ktb6BCxzaEeUClQkHgROdtBlzK5J0V9pH96lCfEAZjIdwWTpmaoR5QwCTMT2j73E7gHhgs6HELoLjgnhkdrhVXnVwVHOe0Jc2R73+O8DISV5d5Ea1wJeGjPDp+QIGTzslX19gdi0xWPi+9h2Ozw3e5pwde+ozYQ6QaOTOxtMfSnNSUrnhap23i+XSmqIT3ugw6dlhQDLl/0TIo9s2OJ4p92eXYGK1wQwE0vdND+TKS/3dCGHNkt59KNvkXOhvgTXdQkevyo3UPN7XH9l0RGqm2K1psPqI3vmKv58oMLgkOtKjAFmYv8uGJn90BiXtWGeqG2/ltQt+332yV8Qy/m7SeCVOYq9Ga4SsX20NTcRaRvxkzMMrrfLjAgdxrg2bzXu6iYvczF5GWDbZYYwpxA3wzNEQWIEL2xWBxOjn3Xyhil6dQ3ktdVmFMAYRwCdZLtv6CSIQv1zzJX+VBbcuRmG7ruiTSTWsOXTYOJTjVr0QUCKXY9/FKHNsFzjDQK2xYVnF3T1ZjudM6FLJWtYCf14wrh46LtI7lmZqoEO7aMWJiGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"},\"caller\":{\"type\":\"direct\"}},{\"type\":\"tool_use\",\"id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
+        \xA3800 for two\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":5509,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":340,\"output_tokens_details\":{\"thinking_tokens\":237},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json
@@ -174,11 +189,10 @@ interactions:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
       so far: {}\\nLayover asked last: (nothing yet)\\nTrip's place: (none)\\nTrip's
       travel month: not set\\nLatest message from the traveller: Somewhere warm in
-      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSkgoKEAgkGAI4AUIIdGhpbmtpbmcSDE29wP7/A/IhznlushoMi8QmlF/jm58Ec72DIjD0pbFoSCc4HKQndh4/rtjIpmiN/PNgg7/d7Zj3484cgtY2Otn89MiCg0nAg/exyVUqrwkm8iJKkYiAMDKMjdftwzEoMJJdOb5993D47dZ+8gRfJKr4Ozr3ZVMB2yH9kIws3V4Q7Yr+nk0PfxRZ6x0fjnPfpLM5PM3r4+XVJ13Bi9BCkRcSRY7txhhochXpjgeD5UBy1cOcvM69C6mmzocB1kRhRnmHNzMh9ixsVfLuixzDkYPXy1b3ZGEUDGr4blMQ+O9z4YdvfXNOYzKWVFzCWUc/aWKN1fwzT5WkTMucusE2N3tqOLeqqXKzHRCURUqmB4D5Gp5Jts7fy/rn/BrqrWbRCc+QVogItfJX1szqxxHlBQK12oKveiHaHCYjQMzlw6IIPknZJpI/cFTJCFDSdhwZVuCksORFKSC/z3QjlC5WZq6gYVEKOv4nrYNFBWo/LIFmvg9JsE2u5cNPwUkAY5UMzqu3FbR57DVCX0s+vfgpc39uzoOtxXerbtF0d9LIF1y/k4DUa2+TjMF04ZVtwCKgrYxNNL9SWnyYMWFzmXfOZBF7AJvJK6zwU+hN7GIHD/vDLKoN8sUVUPWsZJuugn6dYrAQWDjBU5LUNYkWHSY50LY7wkMOLsIJrlo5HbOxorBRlaAZmYDFoafTxKAkxuGmzVLDaqpAGZJgbNaOHVEuwnGxZtP+ieH39aFqUl2OVEU4B4ZK35K5I9MVsrPTrPU8bhRjuWRlSXacrIrGJGDxLhREVuNzdFI2tlbnT3Ab4DSu+T3eBnmhL07s5Ulo8HSJJ/bsGux3I1zQRz8T3ZXtl5z9jVNiN3Sop6LiXLjv4HmOkCZtP9yFZCWa0WZiX5UyCeAyV6wM1gug4j3tDiADUPjRyo18KWwjdkrJqKz4ki59b/Ps3Ln8SeK1eXneMj44q0ijws9z3tmLOkCh6myOHEr1ZCnbA4rmAGx7JskOn9dbrNm/iGjpynee4yZHepyZwVG2pxc+ijNFF6TnW/BpT8SnyZI6uQv+dmMB/l4C1SczjW27sQVTINV7mm2MVkdtZIPQq26PVFBiYiY7NueQCPNPRt9GjKgdwviDEJDUmVRkb44KOR681qTlaflYHCau506OBVrDNga9dC182zsgDJQLvt+WgzkPoEvNNKnv+oMv72hlaSc1msLBmLSnGiJUPUA90No0LlVpOt03i5ND8TiT96JDIO2g3KAFbEgncC4ksSEYNYqeuVfXq9iMtVPnG+PGRM+PA85B70KCbNs0AG/g49WZ9Nq5jPqNetNm1oP18pqil2JOY/SUrTh6AuvXwBfcG67v+mXO2AY3oIsTIa7HybzfvA8iQWKTeiI2jiBoWK7oMtKRF9XmDfZAAEap73X3PJUfDk6PFEsFE+S2NTf926BsjiDOkfzNzvgYyU4dqxw7LU1/k2gDe+03572HitGJrkk03RT3aWbdvoJHAfuAsLYGbP10ZaHGTbQYjnmN74B1D74wZf9N8wT0UTiNp7VGRBsjJFZjrPksS4yEKf75kFJ5WJ1glkd03H0gjo8LosgKMTvyJdOz4Ju5FG4mTV/UJGlotxSKcvNbIdImWwPwDCXa2JSi9C5BboIAi8xmJ8eKbcywW+XWPr/YnxqpOEI0KTG1kRD/acfWD/Qme4n6J2zjmrm5H8u2HvGpKhgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_01JaXc6TfSK8xK1H78jX95ar\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01HuySuTTEymEJrQhhzi99Uc\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
-      \xA3800\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01JaXc6TfSK8xK1H78jX95ar\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
+      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS5QoKEAgkGAI4AUIIdGhpbmtpbmcSDAfxMl9yZUgQrThqMBoMH/oKnia5+opsHpqQIjDt0/PF8cKgoCp7SR8fu6fSauW5Qa6DCKA35U9zvpT/QQVNRfTuBU4QyJI7a1QSbowqggoxzoGV3FZfkQ4rn6Ztm3P1itS+6jiemq9s4ZyUF/3Wk+VnU29sIxlRJzn74AkkGby3uLiTv2QVhiAb6tuRDZIGDP64KDOSBdXZqFloYeNX92YqWsN/jtQVE1ZqyCD0/mJw6Mr2rXURf6VqhO6g5UNEcsn7Gv9YTSQY6WE+CD/R1oEyg0E1RRMzEiduEQzohv4gGwNBEbiotPTNTQFYvyJtUeakZVNgkGbtmrMKdB7mz+gr57ZSZLfWc3VvxH76/B8KHHlAIsE5mNuAbyNxAxdVKh+IqOD8URKOX8bilvMBAwwyf5YsHSkOAK+u2hDlL7cm9GCAsLpMPYokEZgqvUbyxwCXgKZr+y9XEyvyG/6JTDV3ryYrNRun2ia4Kq9IyWSPOk3B+x15tsMzyVbeDIXFTGu8vwMNqwAZcRxB3i9tmbPZ+hKs3Usye8+JhYfvj0zSn+NeqdOq9RJQ0OOpnZ7Jf0tX76q8W+eeFA2biE2m5Emeec6UQHO8MeVtJT7YInbRaM0IPVwM8t0sewzl5VpuwzmC86RMCBP974Xl8guinSDzpFKp5OgjZAlMfzlykaj1+dM2I+R+3ymBgrPJUWZbYYyzoEtbK1plWG3b8LXSScij6Mw3BsuVHv0ITpSzJP1Wgdacbf1l/sWkX13ZcCVMaqeaDcC9yi3fzG/XoqKG4kphgE6Zc1GPhyplbuERJkzfyeFGg3bezNDFcTHohBK2SAgYp7rcMJOKYFp6XplyJtGTqAfYDbCOf2pcELjPVhJj9aYdiU23NyzOT8+fwjsgCtcLUnxxl9ZuvsXXvWwjUajoZN+QgbcIzp7iTw+NE+9OSlX2tWT6pPI1aypAmUMLWI9wmZ4RLNg9d2IRf45quYIMNY/6N+BRb4monHj/bv5KEhAwmKEkShRU8H0ke9lmMYVPvo37sVb01K3WZQ4fSOMni80Dmde+nQERhvjL+Wv8dG/rctP8IFkxAjHeIEHpcaG/nxWJHTslfmnKFe10Mb/j5GNLTAKGLBhkpXxKCN99r/I+7x4COPzUQaPrLYKKW7UmdyoEWS/bjNIDi8oLJUBwKxNrnhaaz9o8q/eL87JUnj9AtWK0vMzvXmamR3k1QVJDorpxw28zJUQIw44cbq3d6KPjXU07hSgDRqnLrOEng8Ktb6BCxzaEeUClQkHgROdtBlzK5J0V9pH96lCfEAZjIdwWTpmaoR5QwCTMT2j73E7gHhgs6HELoLjgnhkdrhVXnVwVHOe0Jc2R73+O8DISV5d5Ea1wJeGjPDp+QIGTzslX19gdi0xWPi+9h2Ozw3e5pwde+ozYQ6QaOTOxtMfSnNSUrnhap23i+XSmqIT3ugw6dlhQDLl/0TIo9s2OJ4p92eXYGK1wQwE0vdND+TKS/3dCGHNkt59KNvkXOhvgTXdQkevyo3UPN7XH9l0RGqm2K1psPqI3vmKv58oMLgkOtKjAFmYv8uGJn90BiXtWGeqG2/ltQt+332yV8Qy/m7SeCVOYq9Ga4SsX20NTcRaRvxkzMMrrfLjAgdxrg2bzXu6iYvczF5GWDbZYYwpxA3wzNEQWIEL2xWBxOjn3Xyhil6dQ3ktdVmFMAYRwCdZLtv6CSIQv1zzJX+VBbcuRmG7ruiTSTWsOXTYOJTjVr0QUCKXY9/FKHNsFzjDQK2xYVnF3T1ZjudM6FLJWtYCf14wrh46LtI7lmZqoEO7aMWJiGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
+      \xA3800 for two\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
       \\\"found\\\", \\\"options\\\": [{\\\"kind\\\": \\\"airport\\\", \\\"codes\\\":
-      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01HuySuTTEymEJrQhhzi99Uc\",\"content\":[{\"type\":\"text\",\"text\":\"clear
-      amount in pounds\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"content\":[{\"type\":\"text\",\"text\":\"unclear\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
       the agent decided. Only the outcome, the intent for `not_yet`, the question
       for\\n`clarify` and, for `facts`, which facts answer are read: every other word
       is Layover's own.\",\"properties\":{\"outcome\":{\"enum\":[\"brief\",\"web_search\",\"facts\",\"decline\",\"not_yet\",\"clarify\"],\"title\":\"Outcome\",\"type\":\"string\"},\"intent\":{\"anyOf\":[{\"enum\":[\"plan_trip\",\"destination_facts\",\"itinerary\",\"fares_and_transport\",\"unsupported_travel\",\"not_travel\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Intent\"},\"question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Question\"},\"show\":{\"items\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"type\":\"string\"},\"title\":\"Show\",\"type\":\"array\"},\"about\":{\"anyOf\":[{\"enum\":[\"facts\",\"entry_or_safety\",\"other\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"About\"}},\"required\":[\"outcome\",\"intent\",\"question\",\"show\",\"about\"],\"title\":\"BaselineAnswer\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
@@ -251,18 +265,31 @@ interactions:
       to do\\n- `with_children`: things to do with children\\n- `nightlife`: nightlife\\n-
       `beaches`: best beaches\\n- `driving`: driving rules and car hire for visitors\\n-
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
-      about a place: Layover's code writes the answer from the cards, so you only
-      pick the facts. When the question names a place, call `ask_about` with it first.
-      With no place named, Layover chooses the place. Then call `place_fact` for what
-      the question needs, at most four calls: `map`, `place_intro` (what it is like),
-      `climate_chart` (weather), `sea_conditions`, `daylight`, `time_difference`,
-      `public_holidays` or `money`. Pass `month` (1 to 12) only for a month the question
-      names, once for each of two months. Pass `amount` only for money, as a sum in
-      pounds exactly as the message writes it; never add, multiply or convert. Set
-      `show` to the kinds of the cards that answer, and `about` to `entry_or_safety`
-      (visas, documents, entry rules, length of stay, health, crime, safety or walking
-      at night: call no tool, and never `facts`), `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
+      about a place: Layover's code writes the answer, so you only name the place
+      and pick the facts. An entry or safety question (visas, documents, entry rules,
+      length of stay, health, crime, safety or walking at night) is answered as the
+      next paragraph says, and every other question as this one says. When the question
+      names a place, call `ask_about` with it first. With no place named, Layover
+      chooses the place. Then call `place_fact` for what the question needs, at most
+      four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
+      `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Pass `month` (1 to 12) only for a month the question names, once for each of
+      two months. Pass `amount` only for money, as a sum in pounds exactly as the
+      message writes it; never add, multiply or convert. Set `show` to the kinds of
+      the cards that answer, and `about` to `other` (none of the facts can answer)
+      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
+      it from the official travel advice, so you only name the place. Call `ask_about`
+      once for each place the question names, in the order it names them. A country
+      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
+      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
+      is a place of its own. When the question names no place (\\\"do I need a visa
+      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
+      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
+      its name as `place` and its country as `country`. When it names no place, there
+      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
+      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
+      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
+      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
       (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
       null), and `show` and `about` (only for `facts`, otherwise an empty list and
       null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
@@ -272,8 +299,10 @@ interactions:
       the model copies out of the traveller's latest message.\",\"properties\":{\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
       Text\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
-      the place a question is about, before `place_fact`: the place as the traveller\\nwrote
-      it, and its country only when they or a recent turn say it.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      the place a question is about: the place as the traveller wrote it (when they\\nname
+      none, as the lines above their message give it), and its country only when they,
+      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
+      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -306,13 +335,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '15172'
+      - '16430'
       content-type:
       - application/json
       host:
       - api.anthropic.com
       user-agent:
-      - agent-framework-python/1.27.0
+      - agent-framework-python/1.28.0
       x-stainless-arch:
       - arm64
       x-stainless-async:
@@ -337,8 +366,8 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiLS4JMsfDRFhJinwVfwi\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01QHN4Sois5XzYYPymJtcNJm\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
-        \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":5583,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":116,\"output_tokens_details\":{\"thinking_tokens\":0},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiNXevou7jHbgJeqWhSJn\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSvQcKEAgkGAI4AUIIdGhpbmtpbmcSDLr7St0Wn6tS9XmbjxoMzawy3tkjpuOoAu+VIjDz0KvllZBiiDCRcapynIBVWnKi1MF50l69IHuAlBL3zlY0YpPUj8OA9oRj5TfL2eAq2gbfKl1lOLUAlkUaN21e278txDnAV9ZRnnXesRzoRLlqgdui8tTMM8jTpC8meBRMfbpniY35a2/hlWhYPaYQhFmxJO/S2KCRSKHKGrs3VQ0YP36CAgAud1Mmn/ZTcfzQPdOSPZVeV2w/XETejHUEsx8mDKO9O0utE4Nt8zzKDg0bKA9WJ7Lx3IYXEAVESG6asB+55hYBGT+pj8cjplCWMhjFfGyDzW0YydN3n0o021565cvlknzXU4X/HtQBY2rgLCglTXnyqPZFkfQ+V7gqbIS6oisjUv5GG6wxVtQp0rG3T3CtsJXMRUGgwLlvZPTBsehrgRUk7uYWYjLpL1GEUqJmiJpanm1jAJH5YQyEBHafxJRCo8d0TF/v7+e48vfCXKIqp0/t/SGdV7zlQa9mxE4espELW56VXYHrVezo1urpwGisE+oxugZSY9ahJTumxPdkuuyLIuMZ7zCtojq0d0uVOSfLhG3X4HwUT2HEVqDo6arjI+G3Ov3JcgWbCcxhpGi1dxEUbuUIEB4pEsRaEO3IXcnwLGNiBcAjtrlKrlHCS2RuWnoq7L94YDg9pptNjYYWRa1dSvdqmnY7cMMBnviTFK9Cy5PxbRTNA8THyXEEeYRoZfWoctKN7/wv2loiQncaio1/4WRxbCqt6fCO/x0u73uuB/xIK1ss4nPq4D446tfCxOr+yvKrd4J+KMYnx1UcMu2u4a/CxIrhGeAyRJJTrS1zomMwScl0D38jTNe45I24He6cRyFTFWxrqUXT53/SZn9i8MR5WZEv1eI+Q0yZ4Ru7OWG/tliDnSE/V9uVGT6IArEhrSdDSPeexyJYgHOe7e//cQvoyUeV6SqET4zccvrmZqYm5YQ/NsrsOIVoiv/Br69AKYBlLu+ZYEl1tfoJsI3nRSDAGOxM8blOO8z5xjVhY/UyNHFbuyoxzSTOIzfpdfYq8860BE8CCbKifYgtvugfvxctGopn0EejjKQPArGT6ICGV4d1pUghCD43zCCaD0TlKONV9Jilx3+XuiRRXCRPeNoUlW2yxECichFcpK26VdB8b75IOmbUHJyUCJeyKw18ndjYFtywmWzOgl80AVr1JchcTP3+g++mFeJDwPWLyOJdOD0Xsfx4I9iaPBfVCA4fWToK+qUYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XVm5txHZtRfEeUpUUuLmrm\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
+        \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":5959,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":204,\"output_tokens_details\":{\"thinking_tokens\":87},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json
@@ -349,12 +378,11 @@ interactions:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
       so far: {}\\nLayover asked last: (nothing yet)\\nTrip's place: (none)\\nTrip's
       travel month: not set\\nLatest message from the traveller: Somewhere warm in
-      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSkgoKEAgkGAI4AUIIdGhpbmtpbmcSDE29wP7/A/IhznlushoMi8QmlF/jm58Ec72DIjD0pbFoSCc4HKQndh4/rtjIpmiN/PNgg7/d7Zj3484cgtY2Otn89MiCg0nAg/exyVUqrwkm8iJKkYiAMDKMjdftwzEoMJJdOb5993D47dZ+8gRfJKr4Ozr3ZVMB2yH9kIws3V4Q7Yr+nk0PfxRZ6x0fjnPfpLM5PM3r4+XVJ13Bi9BCkRcSRY7txhhochXpjgeD5UBy1cOcvM69C6mmzocB1kRhRnmHNzMh9ixsVfLuixzDkYPXy1b3ZGEUDGr4blMQ+O9z4YdvfXNOYzKWVFzCWUc/aWKN1fwzT5WkTMucusE2N3tqOLeqqXKzHRCURUqmB4D5Gp5Jts7fy/rn/BrqrWbRCc+QVogItfJX1szqxxHlBQK12oKveiHaHCYjQMzlw6IIPknZJpI/cFTJCFDSdhwZVuCksORFKSC/z3QjlC5WZq6gYVEKOv4nrYNFBWo/LIFmvg9JsE2u5cNPwUkAY5UMzqu3FbR57DVCX0s+vfgpc39uzoOtxXerbtF0d9LIF1y/k4DUa2+TjMF04ZVtwCKgrYxNNL9SWnyYMWFzmXfOZBF7AJvJK6zwU+hN7GIHD/vDLKoN8sUVUPWsZJuugn6dYrAQWDjBU5LUNYkWHSY50LY7wkMOLsIJrlo5HbOxorBRlaAZmYDFoafTxKAkxuGmzVLDaqpAGZJgbNaOHVEuwnGxZtP+ieH39aFqUl2OVEU4B4ZK35K5I9MVsrPTrPU8bhRjuWRlSXacrIrGJGDxLhREVuNzdFI2tlbnT3Ab4DSu+T3eBnmhL07s5Ulo8HSJJ/bsGux3I1zQRz8T3ZXtl5z9jVNiN3Sop6LiXLjv4HmOkCZtP9yFZCWa0WZiX5UyCeAyV6wM1gug4j3tDiADUPjRyo18KWwjdkrJqKz4ki59b/Ps3Ln8SeK1eXneMj44q0ijws9z3tmLOkCh6myOHEr1ZCnbA4rmAGx7JskOn9dbrNm/iGjpynee4yZHepyZwVG2pxc+ijNFF6TnW/BpT8SnyZI6uQv+dmMB/l4C1SczjW27sQVTINV7mm2MVkdtZIPQq26PVFBiYiY7NueQCPNPRt9GjKgdwviDEJDUmVRkb44KOR681qTlaflYHCau506OBVrDNga9dC182zsgDJQLvt+WgzkPoEvNNKnv+oMv72hlaSc1msLBmLSnGiJUPUA90No0LlVpOt03i5ND8TiT96JDIO2g3KAFbEgncC4ksSEYNYqeuVfXq9iMtVPnG+PGRM+PA85B70KCbNs0AG/g49WZ9Nq5jPqNetNm1oP18pqil2JOY/SUrTh6AuvXwBfcG67v+mXO2AY3oIsTIa7HybzfvA8iQWKTeiI2jiBoWK7oMtKRF9XmDfZAAEap73X3PJUfDk6PFEsFE+S2NTf926BsjiDOkfzNzvgYyU4dqxw7LU1/k2gDe+03572HitGJrkk03RT3aWbdvoJHAfuAsLYGbP10ZaHGTbQYjnmN74B1D74wZf9N8wT0UTiNp7VGRBsjJFZjrPksS4yEKf75kFJ5WJ1glkd03H0gjo8LosgKMTvyJdOz4Ju5FG4mTV/UJGlotxSKcvNbIdImWwPwDCXa2JSi9C5BboIAi8xmJ8eKbcywW+XWPr/YnxqpOEI0KTG1kRD/acfWD/Qme4n6J2zjmrm5H8u2HvGpKhgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_01JaXc6TfSK8xK1H78jX95ar\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01HuySuTTEymEJrQhhzi99Uc\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
-      \xA3800\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01JaXc6TfSK8xK1H78jX95ar\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
+      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS5QoKEAgkGAI4AUIIdGhpbmtpbmcSDAfxMl9yZUgQrThqMBoMH/oKnia5+opsHpqQIjDt0/PF8cKgoCp7SR8fu6fSauW5Qa6DCKA35U9zvpT/QQVNRfTuBU4QyJI7a1QSbowqggoxzoGV3FZfkQ4rn6Ztm3P1itS+6jiemq9s4ZyUF/3Wk+VnU29sIxlRJzn74AkkGby3uLiTv2QVhiAb6tuRDZIGDP64KDOSBdXZqFloYeNX92YqWsN/jtQVE1ZqyCD0/mJw6Mr2rXURf6VqhO6g5UNEcsn7Gv9YTSQY6WE+CD/R1oEyg0E1RRMzEiduEQzohv4gGwNBEbiotPTNTQFYvyJtUeakZVNgkGbtmrMKdB7mz+gr57ZSZLfWc3VvxH76/B8KHHlAIsE5mNuAbyNxAxdVKh+IqOD8URKOX8bilvMBAwwyf5YsHSkOAK+u2hDlL7cm9GCAsLpMPYokEZgqvUbyxwCXgKZr+y9XEyvyG/6JTDV3ryYrNRun2ia4Kq9IyWSPOk3B+x15tsMzyVbeDIXFTGu8vwMNqwAZcRxB3i9tmbPZ+hKs3Usye8+JhYfvj0zSn+NeqdOq9RJQ0OOpnZ7Jf0tX76q8W+eeFA2biE2m5Emeec6UQHO8MeVtJT7YInbRaM0IPVwM8t0sewzl5VpuwzmC86RMCBP974Xl8guinSDzpFKp5OgjZAlMfzlykaj1+dM2I+R+3ymBgrPJUWZbYYyzoEtbK1plWG3b8LXSScij6Mw3BsuVHv0ITpSzJP1Wgdacbf1l/sWkX13ZcCVMaqeaDcC9yi3fzG/XoqKG4kphgE6Zc1GPhyplbuERJkzfyeFGg3bezNDFcTHohBK2SAgYp7rcMJOKYFp6XplyJtGTqAfYDbCOf2pcELjPVhJj9aYdiU23NyzOT8+fwjsgCtcLUnxxl9ZuvsXXvWwjUajoZN+QgbcIzp7iTw+NE+9OSlX2tWT6pPI1aypAmUMLWI9wmZ4RLNg9d2IRf45quYIMNY/6N+BRb4monHj/bv5KEhAwmKEkShRU8H0ke9lmMYVPvo37sVb01K3WZQ4fSOMni80Dmde+nQERhvjL+Wv8dG/rctP8IFkxAjHeIEHpcaG/nxWJHTslfmnKFe10Mb/j5GNLTAKGLBhkpXxKCN99r/I+7x4COPzUQaPrLYKKW7UmdyoEWS/bjNIDi8oLJUBwKxNrnhaaz9o8q/eL87JUnj9AtWK0vMzvXmamR3k1QVJDorpxw28zJUQIw44cbq3d6KPjXU07hSgDRqnLrOEng8Ktb6BCxzaEeUClQkHgROdtBlzK5J0V9pH96lCfEAZjIdwWTpmaoR5QwCTMT2j73E7gHhgs6HELoLjgnhkdrhVXnVwVHOe0Jc2R73+O8DISV5d5Ea1wJeGjPDp+QIGTzslX19gdi0xWPi+9h2Ozw3e5pwde+ozYQ6QaOTOxtMfSnNSUrnhap23i+XSmqIT3ugw6dlhQDLl/0TIo9s2OJ4p92eXYGK1wQwE0vdND+TKS/3dCGHNkt59KNvkXOhvgTXdQkevyo3UPN7XH9l0RGqm2K1psPqI3vmKv58oMLgkOtKjAFmYv8uGJn90BiXtWGeqG2/ltQt+332yV8Qy/m7SeCVOYq9Ga4SsX20NTcRaRvxkzMMrrfLjAgdxrg2bzXu6iYvczF5GWDbZYYwpxA3wzNEQWIEL2xWBxOjn3Xyhil6dQ3ktdVmFMAYRwCdZLtv6CSIQv1zzJX+VBbcuRmG7ruiTSTWsOXTYOJTjVr0QUCKXY9/FKHNsFzjDQK2xYVnF3T1ZjudM6FLJWtYCf14wrh46LtI7lmZqoEO7aMWJiGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
+      \xA3800 for two\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
       \\\"found\\\", \\\"options\\\": [{\\\"kind\\\": \\\"airport\\\", \\\"codes\\\":
-      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01HuySuTTEymEJrQhhzi99Uc\",\"content\":[{\"type\":\"text\",\"text\":\"clear
-      amount in pounds\"}],\"is_error\":false}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01QHN4Sois5XzYYPymJtcNJm\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
-      \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01QHN4Sois5XzYYPymJtcNJm\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"action\\\":
+      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"content\":[{\"type\":\"text\",\"text\":\"unclear\"}],\"is_error\":false}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSvQcKEAgkGAI4AUIIdGhpbmtpbmcSDLr7St0Wn6tS9XmbjxoMzawy3tkjpuOoAu+VIjDz0KvllZBiiDCRcapynIBVWnKi1MF50l69IHuAlBL3zlY0YpPUj8OA9oRj5TfL2eAq2gbfKl1lOLUAlkUaN21e278txDnAV9ZRnnXesRzoRLlqgdui8tTMM8jTpC8meBRMfbpniY35a2/hlWhYPaYQhFmxJO/S2KCRSKHKGrs3VQ0YP36CAgAud1Mmn/ZTcfzQPdOSPZVeV2w/XETejHUEsx8mDKO9O0utE4Nt8zzKDg0bKA9WJ7Lx3IYXEAVESG6asB+55hYBGT+pj8cjplCWMhjFfGyDzW0YydN3n0o021565cvlknzXU4X/HtQBY2rgLCglTXnyqPZFkfQ+V7gqbIS6oisjUv5GG6wxVtQp0rG3T3CtsJXMRUGgwLlvZPTBsehrgRUk7uYWYjLpL1GEUqJmiJpanm1jAJH5YQyEBHafxJRCo8d0TF/v7+e48vfCXKIqp0/t/SGdV7zlQa9mxE4espELW56VXYHrVezo1urpwGisE+oxugZSY9ahJTumxPdkuuyLIuMZ7zCtojq0d0uVOSfLhG3X4HwUT2HEVqDo6arjI+G3Ov3JcgWbCcxhpGi1dxEUbuUIEB4pEsRaEO3IXcnwLGNiBcAjtrlKrlHCS2RuWnoq7L94YDg9pptNjYYWRa1dSvdqmnY7cMMBnviTFK9Cy5PxbRTNA8THyXEEeYRoZfWoctKN7/wv2loiQncaio1/4WRxbCqt6fCO/x0u73uuB/xIK1ss4nPq4D446tfCxOr+yvKrd4J+KMYnx1UcMu2u4a/CxIrhGeAyRJJTrS1zomMwScl0D38jTNe45I24He6cRyFTFWxrqUXT53/SZn9i8MR5WZEv1eI+Q0yZ4Ru7OWG/tliDnSE/V9uVGT6IArEhrSdDSPeexyJYgHOe7e//cQvoyUeV6SqET4zccvrmZqYm5YQ/NsrsOIVoiv/Br69AKYBlLu+ZYEl1tfoJsI3nRSDAGOxM8blOO8z5xjVhY/UyNHFbuyoxzSTOIzfpdfYq8860BE8CCbKifYgtvugfvxctGopn0EejjKQPArGT6ICGV4d1pUghCD43zCCaD0TlKONV9Jilx3+XuiRRXCRPeNoUlW2yxECichFcpK26VdB8b75IOmbUHJyUCJeyKw18ndjYFtywmWzOgl80AVr1JchcTP3+g++mFeJDwPWLyOJdOD0Xsfx4I9iaPBfVCA4fWToK+qUYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XVm5txHZtRfEeUpUUuLmrm\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
+      \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01XVm5txHZtRfEeUpUUuLmrm\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"action\\\":
       \\\"ask\\\", \\\"ask\\\": \\\"nights\\\", \\\"problem\\\": null, \\\"options\\\":
       [], \\\"missing\\\": [\\\"nights\\\"]}\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
       the agent decided. Only the outcome, the intent for `not_yet`, the question
@@ -429,18 +457,31 @@ interactions:
       to do\\n- `with_children`: things to do with children\\n- `nightlife`: nightlife\\n-
       `beaches`: best beaches\\n- `driving`: driving rules and car hire for visitors\\n-
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
-      about a place: Layover's code writes the answer from the cards, so you only
-      pick the facts. When the question names a place, call `ask_about` with it first.
-      With no place named, Layover chooses the place. Then call `place_fact` for what
-      the question needs, at most four calls: `map`, `place_intro` (what it is like),
-      `climate_chart` (weather), `sea_conditions`, `daylight`, `time_difference`,
-      `public_holidays` or `money`. Pass `month` (1 to 12) only for a month the question
-      names, once for each of two months. Pass `amount` only for money, as a sum in
-      pounds exactly as the message writes it; never add, multiply or convert. Set
-      `show` to the kinds of the cards that answer, and `about` to `entry_or_safety`
-      (visas, documents, entry rules, length of stay, health, crime, safety or walking
-      at night: call no tool, and never `facts`), `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
+      about a place: Layover's code writes the answer, so you only name the place
+      and pick the facts. An entry or safety question (visas, documents, entry rules,
+      length of stay, health, crime, safety or walking at night) is answered as the
+      next paragraph says, and every other question as this one says. When the question
+      names a place, call `ask_about` with it first. With no place named, Layover
+      chooses the place. Then call `place_fact` for what the question needs, at most
+      four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
+      `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Pass `month` (1 to 12) only for a month the question names, once for each of
+      two months. Pass `amount` only for money, as a sum in pounds exactly as the
+      message writes it; never add, multiply or convert. Set `show` to the kinds of
+      the cards that answer, and `about` to `other` (none of the facts can answer)
+      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
+      it from the official travel advice, so you only name the place. Call `ask_about`
+      once for each place the question names, in the order it names them. A country
+      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
+      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
+      is a place of its own. When the question names no place (\\\"do I need a visa
+      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
+      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
+      its name as `place` and its country as `country`. When it names no place, there
+      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
+      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
+      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
+      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
       (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
       null), and `show` and `about` (only for `facts`, otherwise an empty list and
       null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
@@ -450,8 +491,10 @@ interactions:
       the model copies out of the traveller's latest message.\",\"properties\":{\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
       Text\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
-      the place a question is about, before `place_fact`: the place as the traveller\\nwrote
-      it, and its country only when they or a recent turn say it.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      the place a question is about: the place as the traveller wrote it (when they\\nname
+      none, as the lines above their message give it), and its country only when they,
+      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
+      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -484,13 +527,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '15718'
+      - '18313'
       content-type:
       - application/json
       host:
       - api.anthropic.com
       user-agent:
-      - agent-framework-python/1.27.0
+      - agent-framework-python/1.28.0
       x-stainless-arch:
       - arm64
       x-stainless-async:
@@ -515,9 +558,9 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: '{"model":"claude-haiku-5-5","id":"msg_011CiLS4Pwj7r3HPQd1yjXfH","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":
+      string: '{"model":"claude-haiku-5-5","id":"msg_011CiNXf26tTgfkpCYpHa5KL","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":
         \"brief\", \"intent\": null, \"question\": null, \"show\": [], \"about\":
-        null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":5746,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":33,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+        null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":6210,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":33,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
     headers:
       content-type:
       - application/json

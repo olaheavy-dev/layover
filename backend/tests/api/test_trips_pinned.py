@@ -5,6 +5,7 @@ it never copies it."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from structlog.testing import capture_logs
 
 from app.contract.place import TripPlace
 from app.settings import DEFAULT_SAMPLES_DIR
+from app.tools.place_match import about_place, places
 from app.trips.store import append_message, create_trip, set_place
 
 pytestmark = pytest.mark.anyio
@@ -118,7 +120,11 @@ async def test_unpinnable_kinds_answer_409(
 async def test_advice_about_another_country_answers_409_and_stores_nothing(
     db_client: httpx.AsyncClient, db_session: AsyncSession
 ) -> None:
-    france = {**_sample("advice_card", "filled"), "about": {"id": "Q142", "country": "France"}}
+    france = {
+        **_sample("advice_card", "filled"),
+        "fcdo_url": "https://www.gov.uk/foreign-travel-advice/france",
+        "about": {"id": "Q142", "country": "France"},
+    }
     trip_id, seq = await _trip_with(db_session, [france])
     lisbon = TripPlace.model_validate(
         {
@@ -225,3 +231,75 @@ async def test_pinning_one_sum_pins_only_that_card(
         f"/v1/trips/{trip_id}/pinned", json={"message_seq": seq, "widget_index": 0}
     )
     assert [pin["widget_index"] for pin in response.json()] == [0]
+
+
+def _listed(name: str, country: str) -> TripPlace:
+    return about_place(next(p for p in places() if p.name == name and p.country == country))
+
+
+def _advice(slug: str, about: TripPlace) -> dict[str, Any]:
+    return {
+        **_sample("advice_card", "filled"),
+        "fcdo_url": f"https://www.gov.uk/foreign-travel-advice/{slug}",
+        "about": {"id": about.id, "country": about.country},
+    }
+
+
+def _quoted(slug: str, about: TripPlace) -> dict[str, Any]:
+    sample = _sample("passages", "filled")
+    url = f"https://www.gov.uk/foreign-travel-advice/{slug}/entry-requirements#visa-requirements"
+    return {
+        **sample,
+        "passages": [{**passage, "url": url} for passage in sample["passages"]],
+        "about": {"id": about.id, "country": about.country},
+    }
+
+
+async def _pin(
+    client: httpx.AsyncClient, session: AsyncSession, card: dict[str, Any], place: TripPlace
+) -> int:
+    trip_id, seq = await _trip_with(session, [card])
+    await set_place(session, trip_id, place)
+    response = await client.post(
+        f"/v1/trips/{trip_id}/pinned", json={"message_seq": seq, "widget_index": 0}
+    )
+    return response.status_code
+
+
+@pytest.mark.parametrize("card", [_advice, _quoted], ids=["card", "passages"])
+@pytest.mark.parametrize(
+    ("slug", "about", "place"),
+    [
+        # Yalta saved before it was listed under Ukraine: today's page is Ukraine's.
+        ("ukraine", ("Kyiv", "Ukraine"), ("Yalta", "Ukraine", "Russia")),
+        # Hong Kong saved under China has its own page.
+        ("hong-kong", ("Hong Kong", None), ("Hong Kong", None, "China")),
+        # Two places the one page covers.
+        ("portugal", ("Porto", "Portugal"), ("Lisbon", "Portugal", "Portugal")),
+    ],
+)
+async def test_advice_counts_for_a_trip_by_its_gov_uk_page(
+    db_client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    card: Callable[[str, TripPlace], dict[str, Any]],
+    slug: str,
+    about: tuple[str, str | None],
+    place: tuple[str, str | None, str],
+) -> None:
+    def found(name: str, country: str | None) -> TripPlace:
+        return about_place(
+            next(p for p in places() if p.name == name and country in (None, p.country))
+        )
+
+    trip_place = found(place[0], place[1]).model_copy(update={"country": place[2]})
+
+    assert await _pin(db_client, db_session, card(slug, found(*about)), trip_place) == 200
+
+
+async def test_advice_from_the_saved_countrys_page_is_not_about_the_place(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    yalta = _listed("Yalta", "Ukraine").model_copy(update={"country": "Russia"})
+    russia = _advice("russia", yalta)
+
+    assert await _pin(db_client, db_session, russia, yalta) == 409

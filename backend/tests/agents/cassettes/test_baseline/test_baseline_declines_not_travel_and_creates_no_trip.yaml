@@ -75,18 +75,31 @@ interactions:
       to do\\n- `with_children`: things to do with children\\n- `nightlife`: nightlife\\n-
       `beaches`: best beaches\\n- `driving`: driving rules and car hire for visitors\\n-
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
-      about a place: Layover's code writes the answer from the cards, so you only
-      pick the facts. When the question names a place, call `ask_about` with it first.
-      With no place named, Layover chooses the place. Then call `place_fact` for what
-      the question needs, at most four calls: `map`, `place_intro` (what it is like),
-      `climate_chart` (weather), `sea_conditions`, `daylight`, `time_difference`,
-      `public_holidays` or `money`. Pass `month` (1 to 12) only for a month the question
-      names, once for each of two months. Pass `amount` only for money, as a sum in
-      pounds exactly as the message writes it; never add, multiply or convert. Set
-      `show` to the kinds of the cards that answer, and `about` to `entry_or_safety`
-      (visas, documents, entry rules, length of stay, health, crime, safety or walking
-      at night: call no tool, and never `facts`), `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
+      about a place: Layover's code writes the answer, so you only name the place
+      and pick the facts. An entry or safety question (visas, documents, entry rules,
+      length of stay, health, crime, safety or walking at night) is answered as the
+      next paragraph says, and every other question as this one says. When the question
+      names a place, call `ask_about` with it first. With no place named, Layover
+      chooses the place. Then call `place_fact` for what the question needs, at most
+      four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
+      `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Pass `month` (1 to 12) only for a month the question names, once for each of
+      two months. Pass `amount` only for money, as a sum in pounds exactly as the
+      message writes it; never add, multiply or convert. Set `show` to the kinds of
+      the cards that answer, and `about` to `other` (none of the facts can answer)
+      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
+      it from the official travel advice, so you only name the place. Call `ask_about`
+      once for each place the question names, in the order it names them. A country
+      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
+      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
+      is a place of its own. When the question names no place (\\\"do I need a visa
+      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
+      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
+      its name as `place` and its country as `country`. When it names no place, there
+      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
+      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
+      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
+      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
       (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
       null), and `show` and `about` (only for `facts`, otherwise an empty list and
       null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
@@ -96,8 +109,10 @@ interactions:
       the model copies out of the traveller's latest message.\",\"properties\":{\"adults\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Adults\"},\"budget_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Budget
       Text\"},\"children\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Children\"},\"confirms\":{\"title\":\"Confirms\",\"type\":\"boolean\"},\"feel\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Feel\"},\"nights\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}],\"title\":\"Nights\"},\"origin_text\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Origin
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
-      the place a question is about, before `place_fact`: the place as the traveller\\nwrote
-      it, and its country only when they or a recent turn say it.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      the place a question is about: the place as the traveller wrote it (when they\\nname
+      none, as the lines above their message give it), and its country only when they,
+      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
+      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -130,13 +145,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '12669'
+      - '13822'
       content-type:
       - application/json
       host:
       - api.anthropic.com
       user-agent:
-      - agent-framework-python/1.27.0
+      - agent-framework-python/1.28.0
       x-stainless-arch:
       - arm64
       x-stainless-async:
@@ -161,7 +176,7 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: '{"model":"claude-haiku-5-5","id":"msg_011CiLS4UMtNyKwU4g4rLxnZ","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":\"decline\",\"intent\":\"not_travel\",\"question\":null,\"show\":[],\"about\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":5155,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":35,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+      string: '{"model":"claude-haiku-5-5","id":"msg_011CiNKsCnGfpWNQrFumb4k7","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":\"decline\",\"intent\":\"not_travel\",\"question\":null,\"show\":[],\"about\":null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":5495,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":35,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
     headers:
       content-type:
       - application/json

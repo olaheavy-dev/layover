@@ -28,8 +28,11 @@ from app.contract.intent import Departure
 from app.contract.place import TRIP_PLACE_KINDS, PlaceRef, PlaceWidget, TripPlace
 from app.contract.trip import Pin
 from app.contract.widgets import Widget
+from app.contract.widgets.advice_card import AdviceCard
 from app.contract.widgets.brief_summary import BriefSummary
+from app.contract.widgets.passages import Passages
 from app.contract.widgets.web_results import upgrade_stored_widget
+from app.sources.fcdo_pages import advice_page, page_url, quoted_page
 from app.tools.place_match import same_place
 from app.trips.models import Trip, TripBrief, TripFact, TripMessage, TripPin
 from app.trips.stored_widgets import read_stored_widget
@@ -361,16 +364,28 @@ async def pin_widget(
 
 
 def _is_about(widget: Widget, place: TripPlace) -> bool:
-    """Whether a card may go to a trip about `place`. Travel advice is about a country, so its
-    country must be the place's; any other card with `about` must be about the place itself. A
-    card of those kinds that does not say its place is not about it. Other kinds have no `about`."""
+    """Whether a card may go to a trip about `place`. Travel advice, the card or its quoted
+    passages, is about a GOV.UK page, so it must be the page the place takes today; any other card
+    with `about` must be about the place itself. A card of those kinds that does not say its place
+    is not about it. Other kinds have no `about`."""
     if not isinstance(widget, PlaceWidget):
         return True
     if widget.about is None:
         return False
-    if widget.kind == "advice_card":
-        return widget.about.country == place.country
+    quoted, page = _advice_page_of(widget), advice_page(place)
+    if quoted is not None and page is not None:
+        return quoted == page_url(page.slug)
     return same_place(widget.about, PlaceRef(id=place.id, country=place.country))
+
+
+def _advice_page_of(widget: Widget) -> str | None:
+    """The one GOV.UK travel advice page a card links to or quotes from."""
+    if isinstance(widget, AdviceCard):
+        return quoted_page(str(widget.fcdo_url))
+    if isinstance(widget, Passages):
+        pages = {quoted_page(str(passage.url)) for passage in widget.passages}
+        return pages.pop() if len(pages) == 1 else None
+    return None
 
 
 async def set_place(session: AsyncSession, trip_id: str, place: TripPlace) -> None:

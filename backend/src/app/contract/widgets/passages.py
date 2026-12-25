@@ -20,6 +20,8 @@ class Passage(Part):
     url: HttpUrl
     source_name: Text
     updated_on: date
+    group: Text | None = None  # the part of the page it is in, as the page names it
+    open: bool = False  # shown at once; the rest open on request
 
 
 class Passages(PlaceWidget):

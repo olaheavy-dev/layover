@@ -169,3 +169,48 @@ describe("AdviceCard as a fact row", () => {
     expect(within(card).getByText("Layover’s copy")).toBeInTheDocument();
   });
 });
+
+// The lines are the owner's wording (25 Dec 2026), written by the server from the page's alert
+// status; here Saudi Arabia's two, "all travel" first.
+describe("AdviceCard, what FCDO advises against", () => {
+  const LINES = [
+    "FCDO advises against all travel to parts of Saudi Arabia.",
+    "FCDO advises against all but essential travel to parts of Saudi Arabia.",
+  ];
+
+  async function warned() {
+    return { ...(await sampleOf("advice_card", "filled")), warnings: LINES, has_map: true };
+  }
+
+  const inOrder = (first: Element, then: Element) =>
+    Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("the card shows each line above the link", async () => {
+    render(<AdviceCard widget={await warned()} />);
+    const [all, essential] = LINES.map((line) => screen.getByText(line));
+    const link = screen.getByRole("link", { name: /Read the FCDO advice/ });
+    expect(inOrder(all!, essential!)).toBe(true);
+    expect(inOrder(essential!, link)).toBe(true);
+  });
+
+  it("the closed row shows the lines too", async () => {
+    renderRow(<AdviceCard variant="row" widget={await warned()} />);
+    expect(screen.queryByRole("button", { name: /Hide details/ })).not.toBeInTheDocument();
+    for (const line of LINES) expect(screen.getByText(line)).toBeVisible();
+    const link = screen.getByRole("link", { name: /Read the FCDO advice/ });
+    expect(inOrder(screen.getByText(LINES[0]!), link)).toBe(true);
+  });
+
+  it("says when the official page has a map, with its link", async () => {
+    render(<AdviceCard widget={await warned()} />);
+    expect(screen.getByRole("link", { name: /GOV\.UK's page also has a map\./ })).toHaveAttribute(
+      "href",
+      "https://www.gov.uk/foreign-travel-advice/portugal",
+    );
+  });
+
+  it("says nothing of warnings or a map when there are none", async () => {
+    const { container } = render(<AdviceCard widget={await sampleOf("advice_card", "filled")} />);
+    expect(container.textContent).not.toMatch(/advises against|has a map/);
+  });
+});
