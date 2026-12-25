@@ -21,6 +21,22 @@ function Terms({ passage }: { passage: Passage }) {
   );
 }
 
+// Where one quote is from, on one line under it: the page, its date and its licence.
+function Source({ passage }: { passage: Passage }) {
+  return (
+    <p className="text-text-secondary text-sm">
+      <ActionLink href={passage.url}>
+        {passage.source_name}
+        <span className="sr-only">: {passage.heading}</span>
+      </ActionLink>
+      {" · "}
+      Updated {longDate(passage.updated_on)}
+      {" · "}
+      <ActionLink href={passage.licence_url}>{passage.licence}</ActionLink>
+    </p>
+  );
+}
+
 function Quote({ passage }: { passage: Passage }) {
   return (
     <blockquote className="border-border-primary border-l-2 pl-3 text-sm wrap-anywhere whitespace-pre-wrap">
@@ -53,22 +69,29 @@ function InParts({ passages }: { passages: Passage[] }) {
         // A part whose first heading has the part's own name shows it once: the heading that
         // opens it names the part.
         <section key={group} aria-label={group || undefined} className="flex flex-col gap-1">
-          {group && held[0]!.heading !== group ? <h4 className="font-semibold">{group}</h4> : null}
+          {group && held[0]!.heading !== group ? (
+            <h4 className="font-semibold wrap-anywhere">{group}</h4>
+          ) : null}
           {held.map((passage) => (
             <details key={passage.id} open={passage.open} className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-                <span className={passage.heading === group ? "font-semibold" : undefined}>
+                <span
+                  className={`min-w-0 wrap-anywhere${passage.heading === group ? "font-semibold" : ""}`}
+                >
                   {passage.heading}
                 </span>
                 <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="flex flex-col gap-1.5 pb-2">
                 <Quote passage={passage} />
-                {same ? null : <Terms passage={passage} />}
-                <ActionLink href={passage.url} paragraph>
-                  {passage.source_name}
-                  <span className="sr-only">: {passage.heading}</span>
-                </ActionLink>
+                {same ? (
+                  <ActionLink href={passage.url} paragraph>
+                    {passage.source_name}
+                    <span className="sr-only">: {passage.heading}</span>
+                  </ActionLink>
+                ) : (
+                  <Source passage={passage} />
+                )}
               </div>
             </details>
           ))}
@@ -91,12 +114,9 @@ export function Passages({ widget }: { widget: Quoted }) {
       <ul className="flex flex-col gap-4">
         {passages.map((passage) => (
           <li key={passage.id} className="flex flex-col gap-1.5">
-            <h4 className="font-medium">{passage.heading}</h4>
+            <h4 className="font-medium wrap-anywhere">{passage.heading}</h4>
             <Quote passage={passage} />
-            <Terms passage={passage} />
-            <ActionLink href={passage.url} paragraph>
-              {passage.source_name}
-            </ActionLink>
+            <Source passage={passage} />
           </li>
         ))}
       </ul>

@@ -14,8 +14,8 @@ describe("Passages", () => {
       "href",
       "https://example.com/licence",
     );
-    // The first "Sample" link is the passage's own page.
-    expect(screen.getByRole("link", { name: "Sample" })).toHaveAttribute(
+    // The passage's own page, named by its heading for a screen reader.
+    expect(screen.getByRole("link", { name: "Sample: Sample heading" })).toHaveAttribute(
       "href",
       "https://example.com/portugal",
     );
@@ -41,6 +41,22 @@ describe("Passages, a travel guide", () => {
   it("breaks a long word rather than widening the card", async () => {
     render(<Passages widget={await sampleOf("passages", "filled")} />);
     expect(screen.getByText("Sample passage, not real advice.")).toHaveClass("wrap-anywhere");
+  });
+});
+
+describe("Passages, where a quote is from", () => {
+  it("puts the source, the date and the licence on one line under the quote", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    const line = screen.getByText(/Updated 18 November 2026/).closest("p")!;
+    expect(line.textContent).toBe(
+      "Sample: Sample heading · Updated 18 November 2026 · Sample licence",
+    );
+    expect(line.previousElementSibling?.tagName).toBe("BLOCKQUOTE");
+  });
+
+  it("lets a long heading break", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    expect(screen.getByRole("heading", { level: 4 })).toHaveClass("wrap-anywhere");
   });
 });
 
@@ -77,6 +93,17 @@ describe("Passages, a page in parts", () => {
       ],
     };
   }
+
+  it("lets a long part name or heading break", async () => {
+    render(<Passages widget={await advice()} />);
+    for (const part of screen.getAllByRole("heading", { level: 4 })) {
+      expect(part).toHaveClass("wrap-anywhere");
+    }
+    expect(screen.getByText("Visas").closest("summary")!.firstElementChild).toHaveClass(
+      "min-w-0",
+      "wrap-anywhere",
+    );
+  });
 
   it("names each part once, in the page's order", async () => {
     render(<Passages widget={await advice()} />);

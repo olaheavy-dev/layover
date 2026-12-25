@@ -69,6 +69,18 @@ async function scan(page: Page) {
   expect(violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }))).toEqual([]);
 }
 
+// Whether anything sticks out of a box that scrolls or clips it, from the element up.
+const overflowing = (element: Element) => {
+  const found: string[] = [];
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    const { overflowX } = getComputedStyle(box);
+    if (overflowX !== "visible" && box.scrollWidth > box.clientWidth) {
+      found.push(`${box.tagName} ${box.scrollWidth}px in ${box.clientWidth}px`);
+    }
+  }
+  return found;
+};
+
 async function filled(page: Page, place: string) {
   await open(page, "Trip");
   await expect(heading(page, place)).toBeVisible();
@@ -500,4 +512,15 @@ test("what a place is like for food is answered with the guide's own words", asy
   );
   expect(wide).toBe(0);
   await scan(page);
+});
+
+test("a long word in a guide heading stays inside the chat", async ({ page }) => {
+  await agreeToLisbon(page);
+
+  await say(page, "What's Lisbon like for nightlife?");
+  const heading = log(page).getByRole("heading", { level: 4, name: /^Sample nightlife/ });
+  await expect(heading).toBeVisible();
+
+  expect(await heading.evaluate(overflowing)).toEqual([]);
+  expect(await log(page).locator("blockquote").first().evaluate(overflowing)).toEqual([]);
 });
