@@ -181,3 +181,57 @@ describe("Passages, a part whose first heading has its name", () => {
     expect(screen.getByText(/inside/)).toHaveClass("whitespace-pre-wrap");
   });
 });
+
+async function quoted() {
+  return (await sampleOf("passages", "filled")) as Parameters<typeof Passages>[0]["widget"];
+}
+
+describe("Passages, the card's title", () => {
+  it("says what the card is", async () => {
+    render(<Passages widget={{ ...(await quoted()), title: "Travel guide: Lisbon" }} />);
+    expect(screen.getByRole("heading", { name: "Travel guide: Lisbon" })).toBeInTheDocument();
+  });
+
+  it("shows the place on a card saved without a title", async () => {
+    const widget = await quoted();
+    render(<Passages widget={{ ...widget, title: null }} />);
+    expect(screen.getByRole("heading", { name: widget.place })).toBeInTheDocument();
+  });
+});
+
+describe("Passages, nothing to quote", () => {
+  it.each(["empty", "error", "not_known"] as const)(
+    "draws no card for a hidden %s one",
+    async (state) => {
+      const widget = await quoted();
+      const { container } = render(
+        <Passages widget={{ ...widget, state, passages: [], hidden: true }} />,
+      );
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
+});
+
+describe("Passages, a safety warning", () => {
+  it("links GOV.UK's travel advice under the quotes", async () => {
+    // Source: the owner's wording of 25 Dec 2026 and GOV.UK's page address for Portugal.
+    const url = "https://www.gov.uk/foreign-travel-advice/portugal";
+    render(
+      <Passages widget={{ ...(await quoted()), advice_link: { country: "Portugal", url } }} />,
+    );
+    const link = screen.getByRole("link", { name: "GOV.UK's travel advice for Portugal" });
+    expect(link).toHaveAttribute("href", url);
+    const line = link.closest("p")!;
+    expect(line.textContent).toBe(
+      "For official safety advice, see GOV.UK's travel advice for Portugal.",
+    );
+    expect(
+      screen.getByRole("list").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("says nothing of it for quotes with no warning", async () => {
+    render(<Passages widget={await quoted()} />);
+    expect(screen.queryByText(/official safety advice/)).toBeNull();
+  });
+});

@@ -5,7 +5,9 @@ import type { components } from "@/lib/api/schema";
 import { longDate } from "./format";
 import { ErrorNote, frameState } from "./PlaceParts";
 import { WidgetFrame } from "./WidgetFrame";
-import { ActionLink } from "./WidgetParts";
+import { ActionLink, httpUrl } from "./WidgetParts";
+
+const TRAVEL_ADVICE_URL = "https://www.gov.uk/foreign-travel-advice";
 
 type Quoted = components["schemas"]["Passages"];
 type Passage = NonNullable<Quoted["passages"]>[number];
@@ -101,8 +103,28 @@ function InParts({ passages }: { passages: Passage[] }) {
   );
 }
 
+// GOV.UK's advice, under quotes that warn about crime or safety: a guide is written by anyone.
+function AdviceLink({ link }: { link: NonNullable<Quoted["advice_link"]> }) {
+  return (
+    <p className="border-border-primary border-t pt-3 text-sm">
+      For official safety advice, see{" "}
+      <a
+        href={httpUrl(link.url) ?? TRAVEL_ADVICE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-text-link underline"
+      >
+        GOV.UK&apos;s travel advice for {link.country}
+      </a>
+      .
+    </p>
+  );
+}
+
 // Text from travel advice and guides, word for word, with where it came from and its date.
 export function Passages({ widget }: { widget: Quoted }) {
+  // Nothing is quoted and the reply's words say why.
+  if (widget.hidden) return null;
   let body: React.ReactNode = null;
   const passages = widget.passages ?? [];
   if (widget.state === "error") {
@@ -124,13 +146,14 @@ export function Passages({ widget }: { widget: Quoted }) {
   }
   return (
     <WidgetFrame
-      title={widget.place}
+      title={widget.title ?? widget.place}
       state={frameState(widget.state)}
       sources={widget.sources}
       missing={widget.missing}
       emptyText="Nothing is quoted."
     >
       {body}
+      {widget.advice_link ? <AdviceLink link={widget.advice_link} /> : null}
     </WidgetFrame>
   );
 }

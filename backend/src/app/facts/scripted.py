@@ -20,6 +20,7 @@ from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.passages import Passage, Passages
 from app.facts import FactContext, FactSource, registry, travel
+from app.guides.search import is_safety_warning
 from app.sources import fcdo
 from app.sources.facts_point import NO_POSITION, facts_point
 from app.sources.fcdo_pages import page_url
@@ -65,6 +66,7 @@ async def read_guide(place: TripPlace, question: str) -> Passages:
         kind="passages",
         state="filled",
         place=place.name,
+        title=f"Travel guide: {place.name}",
         about=PlaceRef(id=place.id, country=place.country),
         passages=[
             Passage(
@@ -76,8 +78,9 @@ async def read_guide(place: TripPlace, question: str) -> Passages:
                 url=HttpUrl("https://en.wikivoyage.org/"),
                 source_name="Sample guide",
                 updated_on=date.fromisoformat(guide["revised_on"]),
+                crime_warning=is_safety_warning(section, heading, text),
             )
-            for number, (_, heading, text) in enumerate(guide["passages"], start=1)
+            for number, (section, heading, text) in enumerate(guide["passages"], start=1)
         ],
         sources=[_label()],
     )

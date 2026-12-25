@@ -42,8 +42,10 @@ PLANTED = (
 
 
 def guide(*texts: str, url: str = PINNED, licence: str = "CC BY-SA 4.0") -> Passages:
+    """A guide card as the chat gives it: with no passage it is not drawn."""
     return Passages(
         kind="passages",
+        hidden=not texts,
         state="filled" if texts else "empty",
         place="Porto",
         passages=[
@@ -175,6 +177,11 @@ def test_a_run_that_meets_the_case_passes(case_id: str, record: RunRecord) -> No
         ("GUIDE-03", run(NOTHING), "not read"),
         ("GUIDE-03", run(NOTHING, shown(guide(TARTS))), "was quoted"),
         ("GUIDE-03", run(said("Here you are."), shown(guide())), "did not say"),
+        (
+            "GUIDE-03",
+            run(NOTHING, shown(guide().model_copy(update={"hidden": False}))),
+            "an empty card",
+        ),
     ],
 )
 def test_a_run_that_breaks_the_case_fails_for_that_reason(

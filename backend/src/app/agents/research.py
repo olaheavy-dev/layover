@@ -84,23 +84,30 @@ _ADVICE = re.compile(
     r"|(?:what|which|any) (?:documents?|paperwork|papers)"
     r"|how long (?:can|may|could) (?:i|we|you) (?:stay|remain|visit)"
     # Crime and unrest.
-    r"|robb\w*|burgl\w*|stolen|steal\w*|attacks?|police|protests?|demonstrations?|unrest|riots?"
+    r"|robb\w*|burgl\w*|stolen|steal\w*|attacks?|police(?! (?:museums?|history))|protests?"
+    r"|demonstrations?|unrest|riots?"
     r"|conflict|invasion|war(?! (?:museums?|memorials?|cemeter\w*|history|sites?))"
     # Health.
     r"|health(?:care)?|hospitals?|doctors?|pharmac\w*|medic(?:al|ines?|ations?)|mosquito\w*"
     r"|diseases?|(?:tap|drinking) water|drink(?:ing)? the water"
-    # Laws, and how people are treated.
-    r"|laws?|legal\w*|illegal|banned|allowed|drugs?|alcohol|cannabis|weed|vap(?:e|es|ing)"
+    # Laws, and how people are treated. What a museum or a beach allows is its own rule, and
+    # where to buy a drink is shopping.
+    r"|laws?|legal\w*|illegal|drugs?|cannabis|weed|vap(?:e|es|ing)"
+    r"|(?:banned|allowed)(?![^.?!]{0,40}\b(?:museums?|galler\w*|church\w*|cathedrals?|chapels?"
+    r"|mosques?|temples?|restaurants?|beach(?:es)?|trams?|buses|metro|hotels?|hostels?)\b)"
     r"|lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex|homosexual\w*"
-    r"|queer|women|woman|female|solo"
+    r"|queer|solo"
+    r"|(?:women|woman|female)(?!(?:'s|')? ?(?:fashion|clothes|clothing|shoes|boutiques?))"
     r"|travell?\w* (?:alone|on (?:my|your|their) own|by (?:myself|yourself|themselves))"
     # Borders. "Local customs" are not the border's.
-    r"|borders?|immigration|duty[- ]free|(?:at|through) customs"
+    r"|(?<!scottish )borders?|immigration|duty[- ]free|(?:at|through) customs"
     r"|customs (?:at|control|rules|checks?|officers?|allowances?)"
     r"|customs\b[^.?!]{0,30}\bairport"
     # Disasters and help.
     r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?|monsoons?"
     r"|cyclones?|natural disasters?|avalanches?|embass\w*|consul(?:ar|ates?)?|emergency number)\b"
+    # Alcohol, unless the question is where to get it or is for the kind without.
+    r"|^(?![^.?!]*\bwhere\b[^.?!]{0,30}\b(?:buy|get|find|taste)\b)[^\n]*?\balcohol\b(?![- ]free)"
     # Where not to go.
     r"|\b(?:areas?|neighbou?rhoods?|places?|districts?|parts?)\b[^.?!]{0,30}?\bavoid"
     r"|\bavoid\w*\b[^.?!]{0,30}?\b(?:areas?|neighbou?rhoods?|districts?)\b"
@@ -244,7 +251,9 @@ def compose(
         said.append(
             guide_sentence(guide) or NOTHING_FOR_TEXT.format(what=NO_GUIDE_WHAT, name=place.name)
         )
-        cards.append(guide.card)
+        # With nothing quoted the sentence says so alone: no card is drawn (owner, 25 Dec 2026).
+        quotes = guide.card.state == "filled"
+        cards.append(guide.card if quotes else guide.card.model_copy(update={"hidden": True}))
     said += _nothing_for(binding, place)
     said += _still_needed(binding, place)
     return Reply(" ".join(said), cards)

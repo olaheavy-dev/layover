@@ -520,6 +520,14 @@ test("a long word in a guide heading stays inside the chat", async ({ page }) =>
   await say(page, "What's Lisbon like for nightlife?");
   const heading = log(page).getByRole("heading", { level: 4, name: /^Sample nightlife/ });
   await expect(heading).toBeVisible();
+  await expect(
+    log(page).getByRole("heading", { name: "Travel guide: Lisbon" }).first(),
+  ).toBeVisible();
+  // The quoted passage warns of bag theft, so the official advice is linked under it.
+  await expect(
+    log(page).getByRole("link", { name: "GOV.UK's travel advice for Portugal" }),
+  ).toHaveAttribute("href", "https://www.gov.uk/foreign-travel-advice/portugal");
+  await scan(page);
 
   expect(await heading.evaluate(overflowing)).toEqual([]);
   expect(await log(page).locator("blockquote").first().evaluate(overflowing)).toEqual([]);

@@ -93,8 +93,10 @@ describe("Add to trip", () => {
           source_name: "Sample",
           updated_on: "2026-11-18",
           open: false,
+          crime_warning: false,
         },
       ],
+      hidden: false,
     }) as ChatWidget;
   const own = [advice(LISBON, "portugal")];
   // Saved before Yalta was listed under Ukraine.

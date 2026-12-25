@@ -328,9 +328,9 @@ async def pin_widget(
 
     Raises LookupError for an unknown trip, message or widget (the caller must not say which), and
     `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, a card in the
-    `error` state, or, once the trip has a place, a card that is not about it (`_is_about`). The
-    check is made on every request, under the trip's lock, so it also holds for a repeated request
-    and for one that meets a change of place. The caller commits."""
+    `error` state or one that is never drawn, or, once the trip has a place, a card that is not
+    about it (`_is_about`). The check is made on every request, under the trip's lock, so it also
+    holds for a repeated request and for one that meets a change of place. The caller commits."""
     await _lock_trip(session, trip_id)
     stored = await session.scalar(
         select(TripMessage.widgets).where(
@@ -340,7 +340,8 @@ async def pin_widget(
     if stored is None or not 0 <= widget_index < len(stored):
         raise LookupError("unknown widget")
     widget = read_stored_widget(stored[widget_index])
-    if widget.kind in UNPINNABLE_KINDS or widget.state == "error":
+    hidden = isinstance(widget, Passages) and widget.hidden
+    if widget.kind in UNPINNABLE_KINDS or widget.state == "error" or hidden:
         raise Unpinnable(widget.kind)
     place = _stored_place(await session.scalar(select(Trip.place).where(Trip.id == trip_id)))
     if place and not _is_about(widget, place):

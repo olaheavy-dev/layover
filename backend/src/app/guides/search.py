@@ -41,7 +41,26 @@ MAX_QUESTION = 1000
 SECTION_LIMIT = 6
 # `SAFE` as PostgreSQL writes a word's edge.
 _SAFE_WORDS = SAFE.pattern.replace("\\b", "\\y")
+# Words of crime or danger. A quoted passage with one, or from "Stay safe", gets GOV.UK's travel
+# advice linked under it (owner, 25 Dec 2026). Wide on purpose: a passage caught by mistake only
+# adds a link.
+_CRIME_WORDS = re.compile(
+    r"\b(?:crimes?|criminals?|thefts?|thief|thieves|steal(?:s|ing)?|stolen"
+    r"|robb(?:ed|er|ers|ery|eries|ing)|mugg(?:ed|er|ers|ing|ings)|pick-?pocket(?:s|ed|ing)?"
+    r"|scam(?:s|med|mer|mers|ming)?|con (?:artists?|men|man|tricks?)|fraud\w*|rip(?:ped)?[- ]offs?"
+    r"|burgl\w*|violen(?:t|ce)|assault\w*|harass\w*|police|danger\w*|unsafe|safety"
+    r"|beware|watch (?:out|your)|belongings|spik(?:ed|ing)|riots?|terroris\w*)\b",
+    re.IGNORECASE,
+)
+_SAFETY_SECTION = "stay safe"
 _ENGLISH: ColumnClause[str] = literal_column("'english'::regconfig")
+
+
+def is_safety_warning(section: str, heading: str, text: str) -> bool:
+    """Whether a passage warns about crime or safety."""
+    if _SAFETY_SECTION in (section.casefold(), heading.casefold()):
+        return True
+    return _CRIME_WORDS.search(f"{heading} {text}") is not None
 
 
 def revision_url(title: str, revision: int) -> str:
@@ -238,6 +257,7 @@ def _card(
         place=place.name,
         about=PlaceRef(id=place.id, country=place.country),
         passages=passages or [],
+        title=f"Travel guide: {place.name}",
         missing=f"a travel guide to {place.name}" if state == "not_known" else None,
         sources=[label],
     )
@@ -311,6 +331,7 @@ async def search_guides(
             url=p.url,
             source_name=WIKIVOYAGE,
             updated_on=p.revised_on,
+            crime_warning=is_safety_warning(p.section, p.heading, p.text),
         )
         for p in quoted
     ]

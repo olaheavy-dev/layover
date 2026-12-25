@@ -31,6 +31,7 @@ from app.agents.guides import (
     GUIDE_EMPTY_TEXT,
     GUIDE_TEXT,
     GUIDE_UNREAD_TEXT,
+    official_advice,
     quoted,
 )
 from app.agents.models import AgentModels
@@ -47,6 +48,7 @@ from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess, PlaceBinding, bind_place
 from app.guides.asking import guide_search, sections_asked
 from app.guides.models import Guide, GuideRetry
+from app.guides.search import is_safety_warning
 from app.guides.store import ensure_guide
 from app.llm.core.budget import BudgetExhausted
 from app.llm.core.errors import FailureKind, ProviderError
@@ -54,10 +56,10 @@ from app.llm.maf import scripted
 from app.main import create_app
 from app.mcp.server import build_server
 from app.settings import Settings
-from app.tools.place_match import PlaceAsk
+from app.tools.place_match import PlaceAsk, listed_place
 from tests.advice_pages import Pages
 from tests.app_start import app_started
-from tests.facts.places import LISBON
+from tests.facts.places import LISBON, LONDON
 from tests.guides.wiki import Page, Wiki
 from tests.harness.maf import MafHarness
 
@@ -252,6 +254,12 @@ def quoted_card(reply: Reply) -> Passages:
     return card
 
 
+def assert_no_card_and_wikivoyage_named(card: Passages) -> None:
+    """The website draws no hidden card; its source label is still read for the reply's trace."""
+    assert card.hidden
+    assert card.sources[0].source.startswith("Wikivoyage")
+
+
 async def test_the_picked_passages_are_shown_as_stored(chat: Chat) -> None:
     """Working: the fake page's second and first Eat paragraphs, in the order picked. Source:
     GUIDE above."""
@@ -271,6 +279,7 @@ async def test_the_picked_passages_are_shown_as_stored(chat: Chat) -> None:
         assert passage.updated_on == date(2026, 11, 2)
     assert card.sources[0].source == "Wikivoyage, CC BY-SA 4.0"
     assert reply.checked == ("Checked the travel guide to Lisbon",)
+    assert (card.title, card.hidden, card.advice_link) == ("Travel guide: Lisbon", False, None)
 
 
 async def test_an_id_no_search_returned_is_dropped(chat: Chat) -> None:
@@ -302,6 +311,7 @@ async def test_a_question_no_passage_answers_quotes_nothing(chat: Chat, picker: 
     card = quoted_card(reply)
     assert (card.state, card.passages) == ("empty", [])
     assert reply.text == GUIDE_EMPTY_TEXT.format(name="Lisbon")
+    assert_no_card_and_wikivoyage_named(card)
 
 
 async def test_a_search_that_finds_nothing_asks_no_picker(chat: Chat) -> None:
@@ -312,6 +322,7 @@ async def test_a_search_that_finds_nothing_asks_no_picker(chat: Chat) -> None:
 
     assert quoted_card(reply).state == "empty"
     assert reply.text == GUIDE_EMPTY_TEXT.format(name="Lisbon")
+    assert_no_card_and_wikivoyage_named(quoted_card(reply))
 
 
 async def test_a_place_with_no_guide_says_so(chat: Chat) -> None:
@@ -322,6 +333,7 @@ async def test_a_place_with_no_guide_says_so(chat: Chat) -> None:
     assert quoted_card(reply).state == "not_known"
     assert reply.text == "Layover has no travel guide for Lisbon."
     assert reply.checked == ()
+    assert_no_card_and_wikivoyage_named(quoted_card(reply))
 
 
 @pytest.mark.parametrize(
@@ -339,6 +351,7 @@ async def test_a_failing_wikivoyage_never_breaks_the_reply(
     reply = await chat(FOOD, searches("climate_chart"), first())
 
     assert quoted_card(reply).state == "error"
+    assert_no_card_and_wikivoyage_named(quoted_card(reply))
     assert [w.kind for w in reply.widgets] == ["climate_chart", "passages"]
     assert reply.text == (
         "In May, Lisbon typically has highs of 20°C, lows of 10°C and 5 rainy days "
@@ -421,6 +434,7 @@ async def test_a_picker_that_answers_with_tool_calls_runs_none(chat: Chat) -> No
 def assert_read_but_unpicked(reply: Reply) -> None:
     card = quoted_card(reply)
     assert (card.state, card.passages) == ("empty", [])
+    assert_no_card_and_wikivoyage_named(card)
     assert card.sources[0].status in ("live", "cached")
     assert [w.kind for w in reply.widgets] == ["climate_chart", "passages"]
     assert reply.text.endswith(
@@ -485,6 +499,12 @@ ADVICE = [
     "What's Japan like for earthquakes?",
     "What are the protests like in Paris?",
     "What's Bali like for mosquitoes?",
+    "Is alcohol legal in Dubai?",
+    "Can I drink alcohol in the street in Spain?",
+    "Is cannabis allowed in Amsterdam?",
+    "Is chewing gum banned in Singapore?",
+    "How are women treated in Iran?",
+    "What's the border like between Spain and Gibraltar?",
 ]
 ORDINARY = [
     FOOD,
@@ -511,6 +531,16 @@ ORDINARY = [
     "What's the hospitality like in Lisbon?",
     "What's Lisbon like for healthy food?",
     "Is there a night market in Lisbon?",
+    "Is photography allowed in the museum?",
+    "Are dogs allowed on the beach in Faro?",
+    "Is flash banned in the Uffizi gallery?",
+    "What's Milan like for women's fashion?",
+    "What's Paris like for womens shoes?",
+    "What's the police museum in Lisbon like?",
+    "What are the Scottish Borders like for walking?",
+    "Where can I buy wine in Lisbon?",
+    "Where can I buy alcohol in Reykjavik?",
+    "What are the alcohol-free bars like in London?",
 ]
 
 
@@ -543,6 +573,105 @@ async def test_the_picker_is_never_offered_health_visa_or_entry_passages(chat: C
     await chat(FOOD, searches(), pick)
 
     assert offered_texts == [eat]
+
+
+async def test_a_passage_that_only_mentions_a_passport_or_a_border_is_offered(chat: Chat) -> None:
+    """Working: a passport counts only in Get in, and a border or immigration alone is not entry.
+    Source: the owner's round 2 correction on #438, 25 Dec 2026."""
+    texts = [
+        "Show your passport for a food discount at the museum.",
+        "The food market sits by the old border checkpoint.",
+        "The immigration of the 1970s shaped the local food.",
+    ]
+    dropped = [
+        "A food hall with entry requirements for groups.",
+        "Food at the visas office.",
+    ]
+    chat.wiki.pages["Q597"] = Page(
+        "Lisbon", "Hills.\n\n==See==\n" + "\n\n".join(texts + dropped), revid=10
+    )
+    offered_texts: list[str] = []
+
+    def pick(passages: list[dict[str, str]]) -> list[str]:
+        offered_texts.extend(p["text"] for p in passages)
+        return []
+
+    await chat(FOOD, searches(), pick)
+
+    assert sorted(offered_texts) == sorted(texts)
+
+
+# --- A quoted safety warning links GOV.UK --------------------------------------------------
+
+LOCKED = "Keep your food stall money close."
+THIEVES = "Pickpockets work the food queues."
+SAFETY_GUIDE = Page(
+    "Lisbon",
+    f"Hills.\n\n==Eat==\n{SARDINES}\n\n{THIEVES}\n\n==Stay safe==\n{LOCKED}",
+    revid=11,
+)
+PORTUGAL_ADVICE = "https://www.gov.uk/foreign-travel-advice/portugal"
+
+
+@pytest.mark.parametrize(
+    "warning", [LOCKED, THIEVES], ids=["in Stay safe", "crime words in another section"]
+)
+async def test_a_quoted_safety_warning_links_govuk(chat: Chat, warning: str) -> None:
+    """The country's page is the one the reviewed table gives Lisbon
+    (app/data/fcdo_pages.json)."""
+    chat.wiki.pages["Q597"] = SAFETY_GUIDE
+
+    reply = await chat(FOOD, searches(), first(SARDINES, warning))
+
+    link = quoted_card(reply).advice_link
+    assert link is not None
+    assert (link.country, str(link.url)) == ("Portugal", PORTUGAL_ADVICE)
+
+
+async def test_quotes_with_no_warning_link_nothing(chat: Chat) -> None:
+    chat.wiki.pages["Q597"] = SAFETY_GUIDE
+
+    reply = await chat(FOOD, searches(), first(SARDINES))
+
+    assert quoted_card(reply).advice_link is None
+
+
+@pytest.mark.parametrize(
+    ("section", "text", "warns"),
+    [
+        ("Stay safe", "Keep to lit streets.", True),
+        ("Get around", "Watch your bags on tram 28.", True),
+        ("Eat", "Beware of tourist traps.", True),
+        ("Drink", "Drink spiking happens in some clubs.", True),
+        ("Do", "Muggings are rare on the hill.", True),
+        ("Buy", "Some sellers run scams.", True),
+        ("Eat", "Grilled sardines are the local food.", False),
+        ("Drink", "Coffee comes in a small mug.", False),
+        ("See", "The castle was a fortress against attackers.", False),
+    ],
+)
+def test_which_passages_are_safety_warnings(section: str, text: str, warns: bool) -> None:
+    assert is_safety_warning(section, "", text) is warns
+
+
+def test_a_place_with_no_govuk_page_links_the_general_page() -> None:
+    """GOV.UK has no page for Guernsey (app/data/fcdo_pages.json). Herm is one of its islands
+    (app/data/places.json)."""
+    herm = listed_place("Q202023")
+    assert herm is not None
+
+    link = official_advice(herm)
+
+    assert link is not None
+    assert (link.country, str(link.url)) == (
+        "Guernsey",
+        "https://www.gov.uk/foreign-travel-advice",
+    )
+
+
+def test_a_uk_place_links_no_travel_advice() -> None:
+    """GOV.UK's foreign travel advice does not cover the UK."""
+    assert official_advice(LONDON) is None
 
 
 @pytest.mark.parametrize(
@@ -598,9 +727,9 @@ def test_what_someone_would_like_is_no_like_question(question: str) -> None:
                 "accessibility",
                 "opening_hours",
                 "public_transport",
-                None,
             )
         ],
+        (None, "What's Lisbon like for surfing?", "research"),
         ("tap_water", "What's the tap water like in Lisbon?", "research"),
         (None, "What's Lisbon like for robbery?", "research"),
         ("food", "Where can I eat in Lisbon?", "search"),

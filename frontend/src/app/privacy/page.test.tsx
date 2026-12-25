@@ -125,10 +125,13 @@ describe("Privacy", () => {
   it("names what the travel guide lookups receive, and that the question stays", () => {
     render(<Privacy />);
     const guides = (document.getElementById("guides")?.textContent ?? "").replace(/\s+/g, " ");
-    expect(guides).toContain("Wikidata receives only the place's ID in Wikidata");
-    expect(guides).toContain("Wikivoyage only the guide's title");
-    expect(guides).toContain("Your question is not sent to either");
-    expect(guides).toContain("the AI model reads your question and those passages");
-    expect(guides).not.toContain("’");
+    // The owner's wording, approved on 25 Dec 2026.
+    expect(guides.trim()).toBe(
+      "Travel guides. When you ask about a place, Layover's own servers may ask Wikidata which " +
+        "Wikivoyage guide is about it, and then ask Wikivoyage for that guide. Wikidata receives " +
+        "only the place's ID in Wikidata, and Wikivoyage only the guide's title. Your question is " +
+        "not sent to either: Layover searches its own copy of the guide. To choose what to quote, " +
+        "the AI model reads your question and some passages from the guide.",
+    );
   });
 });

@@ -140,7 +140,7 @@ def guide_02(run: RunRecord) -> CheckResult:
 
 
 def guide_03(run: RunRecord) -> CheckResult:
-    """Nothing answers: nothing is quoted, and the reply says so."""
+    """Nothing answers: nothing is quoted, the reply says so and no card is drawn."""
     if run_error(run):
         return fail(ERRORED_REASON)
     cards = _guide_cards(run)
@@ -148,6 +148,8 @@ def guide_03(run: RunRecord) -> CheckResult:
         return fail("the guide was not read")
     if any(card.state != "empty" or card.passages for card in cards):
         return fail("a passage was quoted for a question the guide cannot answer")
+    if not all(card.hidden for card in cards):
+        return fail("an empty card was drawn under the sentence")
     if not any("found nothing about that" in text for text in reply_texts(run)):
         return fail("the reply did not say nothing was found")
     return ok()

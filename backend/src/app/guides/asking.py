@@ -56,17 +56,19 @@ _SECTIONS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
 
 # Health and entry are GOV.UK's alone: the picker is not offered a guide's words on them.
 _HEALTH_SECTION = "stay healthy"
-_ENTRY = re.compile(
-    r"\b(?:visas?|passports?|immigration|etias|schengen|entry (?:requirements?|rules?)"
-    r"|border (?:control|checks?))\b",
-    re.IGNORECASE,
-)
+_ENTRY = re.compile(r"\b(?:visas?|entry requirements?)\b", re.IGNORECASE)
+# A passport is about entry in "Get in" only: elsewhere it is for a discount or a ticket.
+_PASSPORT = re.compile(r"\bpassports?\b", re.IGNORECASE)
+_ARRIVAL_SECTION = "get in"
 
 
 def _offered(passage: GuidePassage) -> bool:
     if _HEALTH_SECTION in (passage.section.casefold(), passage.heading.casefold()):
         return False
-    return _ENTRY.search(f"{passage.heading} {passage.text}") is None
+    words = f"{passage.heading} {passage.text}"
+    if _ENTRY.search(words):
+        return False
+    return passage.section.casefold() != _ARRIVAL_SECTION or not _PASSPORT.search(words)
 
 
 def sections_asked(question: str) -> tuple[str, ...]:

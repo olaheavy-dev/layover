@@ -8,7 +8,7 @@ has no tool, and whose whole answer is a list of strings. A string that is not a
 search returned is dropped. A planted instruction that the model obeys can therefore choose which
 of the place's own passages are quoted, or none, and nothing else.
 
-The wording is listed in the PR for the owner's copy review.
+The owner approved the wording on 25 Dec 2026 (register).
 """
 
 from __future__ import annotations
@@ -17,13 +17,16 @@ import json
 from dataclasses import dataclass
 
 import structlog
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, HttpUrl
 
 from app.agents.models import ANONYMOUS, AgentModels
 from app.contract.place import TripPlace
-from app.contract.widgets.passages import Passages
+from app.contract.widgets.not_known import TRAVEL_ADVICE
+from app.contract.widgets.passages import AdviceLink, Passages
 from app.llm.core.errors import ProviderError, SchemaMismatch
 from app.llm.maf.prompts import load_prompt
+from app.sources.fcdo_pages import advice_page, listed_today, page_url
+from app.sources.time_difference import is_uk
 
 log = structlog.get_logger()
 
@@ -71,6 +74,17 @@ def chosen(card: Passages, ids: list[str]) -> Passages:
     return card.model_copy(update={"state": "filled" if kept else "empty", "passages": kept})
 
 
+def official_advice(place: TripPlace) -> AdviceLink | None:
+    """GOV.UK's travel advice for the place's country: the general page when it has none for the
+    country, and None in the UK, which its foreign travel advice does not cover."""
+    if is_uk(listed_today(place)):
+        return None
+    page = advice_page(place)
+    if page is None:
+        return AdviceLink(country=place.country, url=HttpUrl(TRAVEL_ADVICE))
+    return AdviceLink(country=page.name, url=HttpUrl(page_url(page.slug)))
+
+
 @dataclass(frozen=True)
 class Quoted:
     """The guide card for a reply. `chose` is False when the guide was read and the picker gave no
@@ -106,7 +120,10 @@ async def quoted(question: str, place: TripPlace, card: Passages, *, models: Age
     if not isinstance(answer, Picked):
         log.warning("guide_not_picked")
         return Quoted(chosen(card, []), chose=False)
-    return Quoted(chosen(card, answer.ids))
+    picked = chosen(card, answer.ids)
+    if any(passage.crime_warning for passage in picked.passages):
+        picked = picked.model_copy(update={"advice_link": official_advice(place)})
+    return Quoted(picked)
 
 
 def guide_sentence(guide: Quoted) -> str:

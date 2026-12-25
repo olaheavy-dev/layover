@@ -128,6 +128,30 @@
       "title": "AdviceCard",
       "type": "object"
     },
+    "AdviceLink": {
+      "additionalProperties": false,
+      "description": "GOV.UK's travel advice for a country, linked under a quoted safety warning.",
+      "properties": {
+        "country": {
+          "minLength": 1,
+          "title": "Country",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "country",
+        "url"
+      ],
+      "title": "AdviceLink",
+      "type": "object"
+    },
     "Airport": {
       "additionalProperties": false,
       "description": "An airport the map can place. An airport we cannot place is not sent.",
@@ -2437,6 +2461,11 @@
     "Passage": {
       "additionalProperties": false,
       "properties": {
+        "crime_warning": {
+          "default": false,
+          "title": "Crime Warning",
+          "type": "boolean"
+        },
         "group": {
           "anyOf": [
             {
@@ -2527,6 +2556,22 @@
           ],
           "default": null
         },
+        "advice_link": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdviceLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hidden": {
+          "default": false,
+          "title": "Hidden",
+          "type": "boolean"
+        },
         "kind": {
           "const": "passages",
           "title": "Kind",
@@ -2572,6 +2617,19 @@
           ],
           "title": "State",
           "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
         }
       },
       "required": [
