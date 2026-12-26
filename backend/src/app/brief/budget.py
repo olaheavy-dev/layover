@@ -29,7 +29,8 @@ class Unclear:
 BudgetParse = Pounds | OtherCurrency | Unclear
 
 
-_NUMBER = r"(?P<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?P<k>k)?"
+_DIGITS = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+_NUMBER = rf"(?P<number>{_DIGITS})(?P<k>k)?"
 
 # Currency names a traveller may write: ISO 4217 code -> symbol and words. A bare "$" or the word
 # "dollars" fits several currencies (US, Canadian, Australian), so neither is listed: it stays
@@ -52,6 +53,12 @@ def _patterns() -> list[tuple[str, re.Pattern[str]]]:
 
 
 _PATTERNS = _patterns()
+# A sum in pounds, written any way `parse_budget` reads one, for the "yes" that carries a budget.
+_POUND_WORDS = _CURRENCIES["GBP"][1]
+POUNDS_FIGURE = (
+    rf"(?:{_CURRENCIES['GBP'][0]}\s*{_DIGITS}k?|{_DIGITS}k?\s*(?:{_POUND_WORDS})"
+    rf"|(?:{_POUND_WORDS})\s*{_DIGITS}k?)"
+)
 
 # A budget above this is more likely a slip than a request, so it is asked about again (#501).
 _MOST_POUNDS = Decimal(1_000_000)

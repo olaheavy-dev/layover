@@ -733,6 +733,12 @@ def test_a_long_run_of_town_questions_reads_each_message_a_few_times(pairs: int)
         "\u00a3800 for two children",
         "\u00a3800 budget",
         "roughly \u00a3800 all in",
+        # Every way `parse_budget` reads pounds (round 1 of the gate's review).
+        "\u00a31.5k",
+        "800 quid",
+        "1.5k pounds in total",
+        "800 gbp",
+        "gbp 800",
     ],
 )
 def test_a_budget_after_yes_is_understood(rest: str) -> None:
