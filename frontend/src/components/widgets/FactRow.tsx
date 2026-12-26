@@ -28,12 +28,12 @@ export function UnavailableFigure() {
 
 // A row's source labels: every label the widget carries, or "Source: Not known" when it has none
 // (the same rule the card's footer follows). Links inside a row are 44 px tall (#365).
-export function RowSources({ labels }: { labels: Label[] }) {
+export function RowSources({ labels, nameOnly }: { labels: Label[]; nameOnly?: boolean }) {
   if (labels.length === 0) return <SourceNotKnown />;
   return (
     <>
       {labels.map((label, index) => (
-        <SourceLabel key={`${label.source}-${index}`} label={label} touch />
+        <SourceLabel key={`${label.source}-${index}`} label={label} nameOnly={nameOnly} touch />
       ))}
     </>
   );

@@ -275,7 +275,13 @@ function ClimateRow({ widget }: { widget: Climate }) {
   const months = widget.months ?? [];
   const names = months.map((m) => monthName(m.month)).filter((n): n is string => n !== null);
   const label = names.length > 0 ? `Weather in ${joinNames(names)}` : "Weather";
-  const source = <RowSources labels={widget.sources} />;
+  // A source that answered with no months has no value to call Live or Cached: its name only.
+  const source = (
+    <RowSources
+      labels={widget.sources}
+      nameOnly={widget.state !== "error" && months.length === 0}
+    />
+  );
   const more = <ClimateChart widget={widget} />;
   // What the loading row holds room for, which a row with no months keeps (#416).
   const shape: LoadingShape = {
