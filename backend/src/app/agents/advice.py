@@ -53,17 +53,20 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             ("entry",),
             r"visas?|passports?|etias|esta|eta|authori[sz]ation|entry|enter(?:ing)?|id cards?"
             r"|identity cards?|my id|documents?|paperwork|papers|how long (?:can|may|could)"
-            r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted",
+            r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted"
+            r"|schengen|overstay\w*|work(?:ing)? permits?",
         ),
         (
             ("health",),
             r"vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|health\w*|water|medic\w*"
-            r"|doctors?|hospitals?",
+            r"|doctors?|hospitals?|pharmac\w*|shots|dengue|zika|disease\w*|mosquito\w*"
+            r"|altitude sickness|ghic|ehic|e111",
         ),
         (
             _SAFETY,
             r"(?:un)?safe\w*|danger\w*|dodgy|risk\w*|crimes?|criminals?(?! records?)"
             r"|pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|terroris\w*|night"
+            r"|gangs?|thieves|attacks?|police|drinking age"
             r"|after dark|alone|solo|on my own|by myself"
             r"|lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex"
             r"|homosexual\w*|queer|transport|taxis?|bus|buses|trains?"
@@ -75,6 +78,8 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?"
             r"|monsoons?|cyclones?|natural disasters?|avalanches?",
         ),
+        # GOV.UK's "Warnings and insurance" part.
+        (("warnings",), r"insurance|insured"),
         (
             ("help",),
             r"embass\w*|consul(?:ar|ates?)?|emergency number|robbed|(?:lost|lose) my passport",
@@ -86,17 +91,23 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
 _HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
     (re.compile(rf"\b(?:{asked})\b"), re.compile(heading))
     for asked, heading in (
-        (r"visas?|how long", r"visa"),
+        (r"visas?|how long|overstay\w*|work(?:ing)? permits?", r"visa"),
+        (r"schengen", r"schengen"),
+        (r"insurance|insured", r"insurance|before you travel"),
         (r"passports?", r"passport"),
-        (r"vaccin\w*|jabs?|inject\w*|immuni\w*", r"vaccin"),
-        (r"water|food|malaria", r"health risk"),
+        (r"vaccin\w*|jabs?|inject\w*|immuni\w*|shots", r"vaccin"),
+        (
+            r"water|food|malaria|dengue|zika|disease\w*|mosquito\w*|altitude sickness",
+            r"health risk",
+        ),
+        (r"pharmac\w*|ghic|ehic|e111", r"healthcare"),
         (r"medic\w*", r"medic"),
         (
             r"pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|crimes?"
-            r"|criminals?(?! records?)",
+            r"|criminals?(?! records?)|gangs?|thieves|police",
             r"crime|scam|theft",
         ),
-        (r"terroris\w*", r"terroris"),
+        (r"terroris\w*|attacks?", r"terroris"),
         (
             r"driv\w+|licen[cs]es?|roads?|car hire|hire a car|transport|taxis?|bus|buses|trains?",
             r"transport|road|driving|licen",
@@ -109,7 +120,7 @@ _HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"women|woman|female", r"laws and cultural|women"),
         (r"laws?|legal\w*|illegal|banned|allowed|dress|local customs", r"laws and cultural"),
         (
-            r"drugs?|alcohol|cannabis|weed|vap(?:e|es|ing)",
+            r"drugs?|alcohol|drinking age|cannabis|weed|vap(?:e|es|ing)",
             r"laws and cultural|cannabis|drug|alcohol",
         ),
         (r"protests?|demonstrat\w*|unrest|riots?", r"political|protest|demonstration"),
@@ -140,16 +151,27 @@ _STANDARD_WARNINGS = frozenset(
 )
 
 
+# An animal's attack is no act of terrorism.
+_ANIMAL_ATTACK = re.compile(r"\b(?:shark|bear|dog|crocodile|snake|animal)s? attacks?\b")
+
+
 def _words(question: str) -> str:
     """The question as its words are looked up. "How long am I allowed to stay?" asks about
     entry, not about what is allowed."""
-    return re.sub(r"\bhow long\b[^?.!]*?\ballowed\b", "how long can", plain(question))
+    words = re.sub(r"\bhow long\b[^?.!]*?\ballowed\b", "how long can", plain(question))
+    return _ANIMAL_ATTACK.sub("animals", words)
+
+
+# A border is an entry question, unless a safety word asks about the area there.
+_BORDER = re.compile(r"\bborders?\b")
 
 
 def sections_for(question: str) -> tuple[fcdo.Section, ...]:
     """The sections the question asks about; none when no word of it says which."""
     words = _words(question)
     found = [s for sections, asked in _ASKS if asked.search(words) for s in sections]
+    if "safety" not in found and _BORDER.search(words):
+        found.insert(0, "entry")
     return tuple(dict.fromkeys(found))
 
 
@@ -173,9 +195,14 @@ def _open(
     asked_for = [
         n for n, block in enumerate(blocks) if block.section in sections and n not in shown
     ]
-    asked_for = [n for n in asked_for if blocks[n].section != "warnings"]
+    # Of the warnings, only an insurance question asks for a part; the rest are shown above.
+    insurance = re.search(r"\b(?:insurance|insured)\b", words) is not None
+    asked_for = [n for n in asked_for if insurance or blocks[n].section != "warnings"]
     found = {n for n in asked_for if any(h.search(blocks[n].heading.casefold()) for h in wanted)}
-    if not found and asked_for:
+    # A question about an animal's attack that no heading answers opens nothing: the part that
+    # would open first is Terrorism.
+    animal = _ANIMAL_ATTACK.search(plain(question)) is not None
+    if not found and asked_for and not animal:
         # Past a part's introduction, which is headed like the part, when it has more.
         headed = [n for n in asked_for if blocks[n].heading != blocks[n].group]
         first_section = blocks[asked_for[0]].section

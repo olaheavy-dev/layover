@@ -35,6 +35,9 @@ WIKIVOYAGE = "Wikivoyage"
 API_URL = "https://en.wikivoyage.org/w/api.php"
 PAGE_URL = "https://en.wikivoyage.org/wiki/"
 TIMEOUT_SECONDS = 15
+# A page holds 2 MB of wikitext at most (https://www.mediawiki.org/wiki/Manual:$wgMaxArticleSize);
+# escaping it into JSON can double that.
+MAX_BYTES = 5_000_000
 _QID = re.compile(r"^Q[0-9]+$")
 
 
@@ -292,7 +295,11 @@ async def guide_for(title: str, qid: str, *, client: httpx.AsyncClient) -> Guide
     (`ratelimited` included, with no retry) or an answer it cannot read."""
     try:
         payload = await mediawiki.query(
-            API_URL, request_params(title), client=client, limit_s=TIMEOUT_SECONDS
+            API_URL,
+            request_params(title),
+            client=client,
+            limit_s=TIMEOUT_SECONDS,
+            max_bytes=MAX_BYTES,
         )
         return _read(payload, qid)
     except SourceFailed as error:

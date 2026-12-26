@@ -421,3 +421,36 @@ def test_parse_budget_other_currency_for_two_is_still_named() -> None:
     Source: the traveller's words "€900 for two"; ISO 4217 code EUR for the euro sign.
     """
     assert parse_budget("€900 for two") == OtherCurrency("EUR")
+
+
+# The ceiling (#501, agent's call, 26 Dec 2026): above £1,000,000 is unclear, and never raises.
+
+
+def test_parse_budget_at_the_ceiling_gives_pence() -> None:
+    """Working: £1,000,000 is 1,000,000 x 100 = 100,000,000 pence.
+
+    Source: the ceiling in the decisions register, 26 Dec 2026; 1 pound = 100 pence (GBP's
+    minor-unit exponent 2, backend/src/app/data/currencies.json, ISO 4217 List One).
+    """
+    assert parse_budget("£1,000,000") == pence(100_000_000)
+    assert parse_budget("£1000k") == pence(100_000_000)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "£1,000,001",
+        "£1,000,000.01",
+        "£1001k",
+        "£" + "9" * 27,
+        "£" + "9" * 300,
+        "9" * 300 + " pounds",
+        "£" + "9" * 300 + "k",
+    ],
+    ids=["one_over", "one_penny_over", "k_over", "27_digits", "300_digits", "words", "k_300"],
+)
+def test_parse_budget_over_the_ceiling_is_unclear(text: str) -> None:
+    """Working: each is more than £1,000,000 (1,000,001 and 1,000,000.01 are above it; 1001k is
+    1,001,000; 27 and 300 nines are far above). Source: the register's ceiling, 26 Dec 2026.
+    """
+    assert parse_budget(text) == Unclear(text)

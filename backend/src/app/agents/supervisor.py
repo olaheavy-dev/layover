@@ -38,6 +38,7 @@ The trip's state is loaded and saved by the caller (app/chat/run.py), never kept
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
@@ -47,14 +48,14 @@ from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, is_advice, linked
-from app.agents.clarify import clarifying_question
+from app.agents.clarify import clarifying_question, places_in
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
+    WHICH_PLACE_TEXT,
     ExtractFn,
     PlaceAnswer,
-    Question,
     Reply,
     another_page,
     answer_reply,
@@ -67,16 +68,25 @@ from app.agents.place_steps import (
     search_after_pick,
     search_for,
     town_answer,
+    which_reply,
     with_answer,
     with_brief,
     without_departure,
 )
+from app.agents.questions import behind_its_question
 from app.agents.research import (
     Looked,
     advised,
     asks_advice,
+    asks_clear_advice,
     asks_what_it_is_like,
     research,
+)
+from app.agents.side_lines import (
+    CANT_HELP_TEXT,
+    DECLINE_TEXT,
+    ONE_PLACE_TEXT,
+    WHICH_COUNTRY_TEXT,
 )
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.brief.travel_time import TravelTime, travel_time
@@ -234,11 +244,12 @@ class Routed:
     places: tuple[PlaceAsk, ...] = ()
     topic: str | None = None
     answer: PlaceAnswer | None = None  # the "place" route only
+    # A misread advice question in which code reads no place.
+    unnamed: bool = False
 
 
-# Fixed wording (listed in the PR for the owner's copy review). The decline is the approved sample
-# wording (schemas/samples/chat/declined.json).
-DECLINE_TEXT = 'I can\'t help with that. I plan trips: try "Three days in Porto".'
+# Fixed wording (listed in the PR for the owner's copy review); the side lines are in
+# app/agents/side_lines.py.
 INSTEAD = "Plan a trip: tell Layover where you would fly from, when, and your budget"
 NOT_YET: dict[Intent, tuple[str, str, str]] = {
     # intent: (the reply, what is missing, why)
@@ -253,15 +264,11 @@ NOT_YET: dict[Intent, tuple[str, str, str]] = {
         "Layover can't look up fares or transport yet",
     ),
 }
-# The web search's replies (listed in the PR for the owner's copy review). "I can't help with that
-# yet" is the approved wording (information architecture, "Web search").
+# The web search's reply (listed in the PR for the owner's copy review).
 WEB_TEXT = (
     "These results come from a web search. Layover has not checked them. "
     "Layover can also help you plan a trip."
 )
-CANT_HELP_TEXT = "I can't help with that yet."
-WHICH_COUNTRY_TEXT = "Which country is {name} in? Tell Layover, and it will search for it."
-ONE_PLACE_TEXT = "Ask about one place at a time, and Layover will search for it."
 STEP_NAMES: dict[str, str] = {
     "classify": "Sorts your message",
     "brief": "Gathers your brief",
@@ -284,6 +291,57 @@ ADVICE_WORD_TOPICS = frozenset(
 GUIDE_TOPICS = frozenset(
     {"food", "vegetarian", "nightlife", "areas", "beaches", "free_things", "with_children"}
 )
+# The intents an advice question may be misread as. From these it takes a clear phrase
+# (`asks_clear_advice`, research.py) to go to GOV.UK.
+MISREAD_INTENTS: frozenset[Intent] = frozenset({"fares_and_transport", "itinerary", "not_travel"})
+
+
+def _says_there(text: str) -> bool:
+    return re.search(r"\bthere\b", text, re.IGNORECASE) is not None
+
+
+def advice_or_guide(
+    text: str, intent: Intent | None, topic: str | None
+) -> Literal["advice", "guide"] | None:
+    """Whether a message the model read as `intent` is a question about a place after all, for
+    the team and the baseline alike. None: the model's reading stands.
+
+    An advice question is the official page's, whatever it was read as (owner, 26 Dec 2026: "Yes,
+    always GOV.UK"), but never a message that plans a trip, which may use these words in
+    passing. "What's Lisbon like
+    for food?" asks what the place is like, which the travel guide answers, though its topic is
+    also one the web search takes (#438) or none at all. Drinking water is the web search's
+    (decision 0019), as are the other topics in ADVICE_WORD_TOPICS."""
+    if intent is None or intent == "plan_trip" or topic in ADVICE_WORD_TOPICS:
+        return None
+    if intent in MISREAD_INTENTS:
+        clear = asks_clear_advice(
+            text,
+            fares=intent == "fares_and_transport",
+            plan=intent == "itinerary",
+            somewhere=intent != "not_travel"
+            or bool(places_in(text, any_case=True))
+            or _says_there(text),
+        )
+        return "advice" if clear else None
+    if asks_advice(text):
+        return "advice"
+    liked = asks_what_it_is_like(text) and (topic is None or topic in GUIDE_TOPICS)
+    return "guide" if liked and intent == "unsupported_travel" else None
+
+
+def question_asked(text: str, places: PlaceState) -> str:
+    """The question a message asks: its own words, but for a pick from "which one do you mean?",
+    the question that was waiting for it."""
+    choices = places.choices
+    if choices is None or choices.sets_place:
+        return text
+    option = pick_place(text, choices)
+    if option is None or option.place is None:
+        return text
+    return places.asked_about or text
+
+
 # What the trace says for each fact looked up, and for the travel guide.
 CHECKED: dict[Looked, str] = {
     "map": "Checked the map of {name}",
@@ -356,9 +414,12 @@ class Supervisor:
             default="clarify",
         )
 
-    def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
+    async def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
         """The graph's events: each step starting and finishing, then the `Reply` as output."""
-        return self._graph.run(turn)
+        async for event in self._graph.run(turn):
+            if event.kind == "output":
+                event = replace(event, value=behind_its_question(event.value, turn.brief))
+            yield event
 
     async def _classify(self, turn: Turn) -> Routed:
         routed = await self._route(turn)
@@ -411,16 +472,15 @@ class Supervisor:
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify")
         intent, topic = result.intent, classified.topic
-        # An advice question is the official page's, whatever web topic it was read as. "What's
-        # Lisbon like for food?" asks what the place is like, which the travel guide answers,
-        # though its topic is also one the web search takes (#438) or none at all. Drinking water
-        # is the web search's (decision 0019), as are the other topics in ADVICE_WORD_TOPICS.
-        liked = asks_what_it_is_like(turn.text) and (topic is None or topic in GUIDE_TOPICS)
-        if (
-            intent == "unsupported_travel"
-            and topic not in ADVICE_WORD_TOPICS
-            and (asks_advice(turn.text) or liked)
-        ):
+        asks = classified.places
+        unnamed = False
+        read = advice_or_guide(turn.text, intent, topic)
+        if read is not None:
+            if intent in MISREAD_INTENTS:
+                # Only a place code reads in the message is answered about, never the trip's:
+                # "no place" and "a place code can't read" look the same.
+                asks = tuple(PlaceAsk(name=name) for name in places_in(turn.text))
+                unnamed = not destinations(asks, turn.text)
             intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
@@ -428,7 +488,7 @@ class Supervisor:
             "unsupported_travel": "search",
             "destination_facts": "research",
         }.get(intent, "not_yet")
-        return Routed(turn, route, intent=intent, places=classified.places, topic=topic)
+        return Routed(turn, route, intent=intent, places=asks, topic=topic, unnamed=unnamed)
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -476,7 +536,7 @@ class Supervisor:
             turn.places,
             turn.today,
             self._team.extract,
-            lambda place: self._ask(turn, turn.places.asked_about or turn.text, place),
+            lambda place: self._ask(turn, question_asked(turn.text, turn.places), place),
         )
 
     async def _ask(self, turn: Turn, question: str, place: TripPlace) -> Reply:
@@ -514,6 +574,8 @@ class Supervisor:
         """A question about a place. Nothing about the trip changes; an offer of the place may
         follow the answer."""
         turn = routed.turn
+        if routed.unnamed:
+            return linked(which_reply(WHICH_PLACE_TEXT))
         asks = destinations(routed.places, turn.text)
         # A town named after "many places called ..." is asked the earlier question.
         # Only for a place the classifier read: "Nice" alone may be a word.
@@ -536,7 +598,7 @@ class Supervisor:
             reply = linked(target) if advice else target
             if any(isinstance(widget, Choices) for widget in reply.widgets):
                 # "Which one do you mean?": the answer follows the pick.
-                return with_answer(reply, Question(), turn.brief)
+                return reply
         question = question_about(asks, turn.places, "destination_facts")
         if question is not None and advice and another_page(asks, turn.places.current, target):
             question = None
@@ -553,7 +615,7 @@ class Supervisor:
         # Only a query built from the place and topic lists is searched (INTENT-05).
         query = search_for(routed.places, routed.topic, turn.places.current)
         if isinstance(query, Choices):
-            return with_answer(Reply("", [query]), Question(), turn.brief)
+            return Reply("", [query])
         if isinstance(query, NotSearchable):
             if query.reason == "which_country":
                 return Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
@@ -593,4 +655,5 @@ class Supervisor:
 
     async def _clarify(self, routed: Routed) -> Reply:
         # Never the model's question: code writes it, from the traveller's own message.
-        return Reply(clarifying_question(routed.turn.text))
+        turn = routed.turn
+        return Reply(clarifying_question(turn.text))

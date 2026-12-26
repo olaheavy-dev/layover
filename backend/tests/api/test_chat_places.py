@@ -1896,3 +1896,30 @@ async def test_a_shared_town_name_takes_the_month_only_in_a_country_named(
     agreed = await chat.say("yes")
     assert agreed.place == "Lagos"
     assert agreed.trip["month_key"] == month
+
+
+MALARIA = "Do I need a vaccine for malaria?"
+
+
+@pytest.mark.parametrize(
+    ("on_a_trip", "place"),
+    [(False, "Lisbon"), (True, "Porto")],
+    ids=["no_place", "a_lisbon_trip_another_place"],
+)
+async def test_a_bare_place_after_which_place_carries_the_waiting_question(
+    chat: Chat, on_a_trip: bool, place: str
+) -> None:
+    """Round 3 of the gate's review. The answer is about the place just named."""
+    if on_a_trip:
+        await lisbon_trip(chat)
+    which = await chat.say(MALARIA, "fares_and_transport")
+    assert which.text == "Which place do you mean?"
+    await chat.say(place, "destination_facts", [place])
+    assert chat.questions == [MALARIA]
+    assert chat.asked_about == [place]
+
+
+async def test_a_new_question_after_which_place_stays_a_new_question(chat: Chat) -> None:
+    await chat.say(MALARIA, "fares_and_transport")
+    await chat.say("Is it safe in Porto?", "destination_facts", ["Porto"])
+    assert chat.questions == ["Is it safe in Porto?"]

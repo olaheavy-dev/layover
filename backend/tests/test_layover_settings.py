@@ -113,3 +113,33 @@ def test_production_refuses_baseline() -> None:
             database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
             agent_design="baseline",
         )
+
+
+def test_production_refuses_redaction_off() -> None:
+    """/privacy says common contact, bank and ID details are replaced before a message goes to
+    Anthropic (#381)."""
+    with pytest.raises(ValueError, match="LLM_REDACTION"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
+            llm_redaction="off",
+        )
+    assert Settings(_env_file=None, llm_redaction="off").llm_redaction == "off"
+
+
+@pytest.mark.parametrize(
+    "left_out",
+    ["EMAIL", "PHONE", "NINO", "IBAN", "SORT_CODE", "ACCOUNT", "CARD", "NHS", "DOB"],
+)
+def test_production_refuses_a_redaction_kind_left_out(left_out: str) -> None:
+    """/privacy names email addresses, phone numbers, bank and card numbers, National Insurance
+    and NHS numbers and dates of birth as replaced (bank numbers: IBAN, sort code, account)."""
+    kinds = ["EMAIL", "PHONE", "NINO", "IBAN", "SORT_CODE", "ACCOUNT", "CARD", "NHS", "DOB"]
+    given = ",".join(kind for kind in kinds if kind != left_out)
+    url = SecretStr("postgresql+psycopg://a:b@db.internal/app")
+    with pytest.raises(ValueError, match=left_out):
+        Settings(_env_file=None, app_env="production", database_url=url, llm_redact_kinds=given)
+    assert Settings(_env_file=None, llm_redact_kinds=given).llm_redact_kinds == given
+    every = " , ".join(reversed(kinds))
+    Settings(_env_file=None, app_env="production", database_url=url, llm_redact_kinds=every)

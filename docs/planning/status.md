@@ -29,7 +29,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 ## Open pull requests
 
-- **Step 3's gate tidy-up:** the records (this file came with them), then the backend and the website. The last two each take their own issues off the [backlog](backlog.md).
+- **Step 3's gate tidy-up:** the records (#509), then the backend (this file came with it), then the website, which takes its own issues off the [backlog](backlog.md).
 - **#123** (Dependabot, the website's npm major group): `make check` fails on `pnpm peers check` until other packages support the new versions. The owner keeps it open as the tracker (#71).
 
 ## Next steps

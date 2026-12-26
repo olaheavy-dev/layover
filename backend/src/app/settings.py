@@ -26,6 +26,11 @@ DEFAULT_SAMPLES_DIR = Path(__file__).resolve().parents[3] / "schemas" / "samples
 DEFAULT_GUIDE_MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "bge-small-en-v1.5"
 
 
+# The kinds /privacy says are replaced before a message leaves (frontend/src/app/privacy/page.tsx,
+# claim 7): the default, and the least production accepts.
+_NAMED_ON_PRIVACY = "EMAIL,PHONE,NINO,IBAN,SORT_CODE,ACCOUNT,CARD,NHS,DOB"
+
+
 class Settings(BaseSettings):
     # ENV_FILE="" turns the file off: the tests set it before any app code loads, so a
     # developer's backend/.env (real keys included) never reaches them.
@@ -156,7 +161,7 @@ class Settings(BaseSettings):
     llm_redaction: Literal["on", "off"] = "on"
     # The detector kinds to run, from app/llm/redaction_rules.py (comma separated). A name no
     # detector has stops the app starting.
-    llm_redact_kinds: str = "EMAIL,PHONE,NINO,IBAN,SORT_CODE,ACCOUNT,CARD,NHS,DOB"
+    llm_redact_kinds: str = _NAMED_ON_PRIVACY
 
     @model_validator(mode="before")
     @classmethod
@@ -213,6 +218,14 @@ class Settings(BaseSettings):
             problems.append("CHAT_REPLIES=scripted answers from a script, never real replies")
         if self.agent_design == "baseline":
             problems.append("AGENT_DESIGN=baseline is for the evaluations only")
+        if self.llm_redaction == "off":
+            problems.append("LLM_REDACTION=off sends personal details to the model provider")
+        given = {name.strip() for name in self.llm_redact_kinds.split(",")}
+        if missing := [kind for kind in _NAMED_ON_PRIVACY.split(",") if kind not in given]:
+            problems.append(
+                f"LLM_REDACT_KINDS leaves out {', '.join(missing)}, which /privacy says are "
+                "replaced"
+            )
         if problems:
             raise ValueError("production settings: " + "; ".join(problems))
         return self
