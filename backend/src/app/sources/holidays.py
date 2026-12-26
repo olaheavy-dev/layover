@@ -2,7 +2,7 @@
 
 The library holds its rules in code, so a value is "cached" and dated by the library release
 (`data/holidays_release.json`). It covers national holidays only; local or regional ones may be
-missing, and the widget says so (`national_only`). A country whose public holidays differ between
+missing, and the widget says so (`national_only`). A country whose holidays differ between
 its regions (`has_regions`) gets a regional line on an empty month. An unsupported country is
 "not known", never an empty list (decision 0011 rule 4).
 """

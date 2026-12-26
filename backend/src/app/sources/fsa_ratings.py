@@ -106,7 +106,9 @@ async def ratings_near(
         rows = body["establishments"]
         if not isinstance(rows, list):
             raise SourceFailed("unexpected shape")
-        # The API may cap the page: a venue past the cap would read as not rated (#360).
+        # The API may cap the page: a venue past the cap would read as not rated (#360). An answer
+        # with no `meta` is accepted: nothing says it was cut, and the recording holds none,
+        # keeping only the fields read.
         meta = body.get("meta")
         total = meta.get("totalCount") if isinstance(meta, dict) else None
         if isinstance(total, int) and total > len(rows):
