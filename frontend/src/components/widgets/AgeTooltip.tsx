@@ -9,6 +9,25 @@ const CLOSE_DELAY_MS = 300;
 // The least space kept between the tooltip and the edge of the screen, in pixels.
 const EDGE_MARGIN_PX = 8;
 
+// The space between the tooltip and the label it opens below, in pixels.
+const BELOW_GAP_PX = 4;
+
+// Where a tooltip would be cut off, above and below: the screen, and every box round it that
+// scrolls or hides what runs over its edge (the chat, the trip panel, the phone's sheet).
+function shownBetween(element: Element): [number, number] {
+  let top = 0;
+  let bottom = document.documentElement.clientHeight;
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    if (box === document.documentElement || box === document.body) break;
+    const overflow = getComputedStyle(box).overflowY;
+    if (!overflow || overflow === "visible") continue;
+    const edges = box.getBoundingClientRect();
+    top = Math.max(top, edges.top);
+    bottom = Math.min(bottom, edges.bottom);
+  }
+  return [top, bottom];
+}
+
 // The word of a source label ("Cached") with its age in a tooltip (decision 0025). The trigger can
 // be reached with Tab (it is the word; the icon beside it is only a mark), and the tooltip's text is its accessible description, so a screen reader
 // reads it whether or not it is open (aria-describedby). It follows WCAG 1.4.13, Content on Hover
@@ -16,7 +35,8 @@ const EDGE_MARGIN_PX = 8;
 // tapping elsewhere closes it (dismissable); the pointer can move onto it without it closing
 // (hoverable); it stays until one of those happens (persistent). It sits above the label, clear of the
 // 44 px box a touch row gives the source link beside it (it reaches 14 px above the word's line), so it never
-// covers that link. It stays inside the screen: it grows to the right of the word, grows to the left
+// covers that link. With no room there, where it would be cut off (#422), it opens below the whole
+// label, the link's box included. It stays inside the screen: it grows to the right of the word, grows to the left
 // instead when a right-aligned label is near the right edge, and is nudged in if that is still not enough.
 export function AgeTooltip({
   word,
@@ -40,7 +60,7 @@ export function AgeTooltip({
   };
   useEffect(() => cancelClose, []);
 
-  // When it opens, measure it and keep it inside the screen. It starts from the word's left edge;
+  // When it opens, measure it and keep it inside the screen. It starts above the word, from the word's left edge;
   // if it runs past the right edge, it is anchored to the word's right edge instead; if it then
   // runs past the left edge, it is moved in by the amount it overflows.
   useLayoutEffect(() => {
@@ -55,6 +75,23 @@ export function AgeTooltip({
       const overflow = EDGE_MARGIN_PX - el.getBoundingClientRect().left;
       if (overflow > 0) el.style.right = `${-overflow}px`;
     }
+    el.style.top = "";
+    el.style.bottom = "";
+    el.style.marginBottom = "";
+    const [top, bottom] = shownBetween(el);
+    const above = el.getBoundingClientRect();
+    if (above.top >= top) return;
+    const word = el.parentElement!.getBoundingClientRect();
+    const label = el.closest("[data-source-label]") ?? el.parentElement!;
+    const under = Math.max(
+      label.getBoundingClientRect().bottom,
+      label.querySelector("a")?.getBoundingClientRect().bottom ?? 0,
+    );
+    // Cut off on both sides: it takes the side with more of it showing.
+    if (bottom - under - BELOW_GAP_PX < Math.min(above.height, above.bottom - top)) return;
+    el.style.top = `${under - word.top + BELOW_GAP_PX}px`;
+    el.style.bottom = "auto";
+    el.style.marginBottom = "0px";
   }, [open, age]);
 
   useEffect(() => {

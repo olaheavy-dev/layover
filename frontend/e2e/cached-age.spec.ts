@@ -121,3 +121,72 @@ test.describe("Cached label tooltip with a mouse", () => {
     await expect(tooltip).toBeHidden();
   });
 });
+
+// #422: a label near the top of what scrolls has no room for the age above it, where it would be
+// cut off. The age then opens below the label, clear of its source link (decision 0025).
+for (const [where, path] of [
+  ["the shared trip's page", PAGE],
+  ["the trip panel's sheet", "/trip/sample-lisbon"],
+] as const) {
+  for (const how of ["tap", "hover", "keyboard"] as const) {
+    test.describe(`with no room above, on ${where}, by ${how}`, () => {
+      if (how === "hover") test.use({ hasTouch: false, isMobile: false });
+
+      test("the age opens below the label, whole, and never over its source link", async ({
+        page,
+      }) => {
+        await page.goto(path);
+        const label = page.locator(WITH_LINK).locator("visible=true").first();
+        const word = label.locator(WORD);
+        const tooltip = label.getByRole("tooltip");
+        // The label to the very top of what scrolls it (the sheet, or else the page). The section
+        // index that sticks there is unstuck for the test, so that nothing lies over the label, as
+        // nothing does at the top of the chat. Returns where the top is on the screen.
+        const toTheTop = () =>
+          word.evaluate((el) => {
+            const source = el.closest("[data-source-label]")!;
+            let box = el.parentElement!;
+            while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+            for (const nav of box.querySelectorAll("nav")) nav.style.position = "static";
+            const target = box.getBoundingClientRect().top;
+            box.scrollBy({ top: source.getBoundingClientRect().top - target, behavior: "instant" });
+            return target;
+          });
+        let top = 0;
+        if (how === "keyboard") {
+          // Away from the word and back with Tab, which does not scroll to a word in view.
+          await word.focus();
+          await page.keyboard.press("Shift+Tab");
+          top = await toTheTop();
+          await page.keyboard.press("Tab");
+          await expect(word).toBeFocused();
+        } else {
+          top = await toTheTop();
+          if (how === "tap") await word.tap();
+          else await word.hover();
+        }
+        await expect(tooltip).toBeVisible();
+        const tip = (await tooltip.boundingBox())!;
+        const link = (await label.locator("a").boundingBox())!;
+        // The label is where it was put: at the top, not somewhere with room above.
+        expect(Math.abs((await label.boundingBox())!.y - top)).toBeLessThanOrEqual(2);
+        expect(tip.y, "below the word").toBeGreaterThan((await word.boundingBox())!.y);
+        const overlap =
+          tip.x < link.x + link.width &&
+          link.x < tip.x + tip.width &&
+          tip.y < link.y + link.height &&
+          link.y < tip.y + tip.height;
+        expect(overlap, JSON.stringify({ tip, link })).toBe(false);
+        // Nothing cuts it off or lies over it: its corners are its own.
+        const whole = await tooltip.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [
+            [r.left + 4, r.top + 4],
+            [r.right - 4, r.bottom - 4],
+          ].every(([x, y]) => el.contains(document.elementFromPoint(x!, y!)));
+        });
+        expect(whole).toBe(true);
+      });
+    });
+  }
+}
