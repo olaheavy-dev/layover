@@ -190,3 +190,37 @@ for (const [where, path] of [
     });
   }
 }
+
+// Scrolling with the age open moves its label: the age is placed again, not left where it was cut.
+for (const [where, path] of [
+  ["the shared trip's page", PAGE],
+  ["the trip panel's sheet", "/trip/sample-lisbon"],
+] as const) {
+  test(`an open age moves below its label when a scroll takes the room above, on ${where}`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const label = page.locator(WITH_LINK).locator("visible=true").first();
+    const word = label.locator(WORD);
+    const tooltip = label.getByRole("tooltip");
+    // Puts the label this far under the top of what scrolls it, with the sticky index unstuck.
+    const scrollTo = (under: number) =>
+      word.evaluate((el, gap) => {
+        const source = el.closest("[data-source-label]")!;
+        let box = el.parentElement!;
+        while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+        for (const nav of box.querySelectorAll("nav")) nav.style.position = "static";
+        const by = source.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
+        box.scrollBy({ top: by, behavior: "instant" });
+      }, under);
+    const above = async () =>
+      (await tooltip.boundingBox())!.y < (await word.boundingBox())!.y ? "above" : "below";
+    await scrollTo(100);
+    await word.tap();
+    await expect.poll(above).toBe("above");
+    await scrollTo(0);
+    await expect.poll(above).toBe("below");
+    await scrollTo(100);
+    await expect.poll(above).toBe("above");
+  });
+}

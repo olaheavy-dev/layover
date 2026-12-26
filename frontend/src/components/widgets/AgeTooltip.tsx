@@ -28,6 +28,38 @@ function shownBetween(element: Element): [number, number] {
   return [top, bottom];
 }
 
+// Puts an open tooltip where none of it is cut off. It starts above the word, from the word's left
+// edge; if it runs past the right edge, it is anchored to the word's right edge instead; if it then
+// runs past the left edge, it is moved in by the amount it overflows.
+function place(el: HTMLElement) {
+  const screen = document.documentElement.clientWidth;
+  el.style.left = "0px";
+  el.style.right = "auto";
+  if (el.getBoundingClientRect().right > screen - EDGE_MARGIN_PX) {
+    el.style.left = "auto";
+    el.style.right = "0px";
+    const overflow = EDGE_MARGIN_PX - el.getBoundingClientRect().left;
+    if (overflow > 0) el.style.right = `${-overflow}px`;
+  }
+  el.style.top = "";
+  el.style.bottom = "";
+  el.style.marginBottom = "";
+  const [top, bottom] = shownBetween(el);
+  const above = el.getBoundingClientRect();
+  if (above.top >= top) return;
+  const word = el.parentElement!.getBoundingClientRect();
+  const label = el.closest("[data-source-label]") ?? el.parentElement!;
+  const under = Math.max(
+    label.getBoundingClientRect().bottom,
+    label.querySelector("a")?.getBoundingClientRect().bottom ?? 0,
+  );
+  // Cut off on both sides: it takes the side with more of it showing.
+  if (bottom - under - BELOW_GAP_PX < Math.min(above.height, above.bottom - top)) return;
+  el.style.top = `${under - word.top + BELOW_GAP_PX}px`;
+  el.style.bottom = "auto";
+  el.style.marginBottom = "0px";
+}
+
 // The word of a source label ("Cached") with its age in a tooltip (decision 0025). The trigger can
 // be reached with Tab (it is the word; the icon beside it is only a mark), and the tooltip's text is its accessible description, so a screen reader
 // reads it whether or not it is open (aria-describedby). It follows WCAG 1.4.13, Content on Hover
@@ -60,38 +92,15 @@ export function AgeTooltip({
   };
   useEffect(() => cancelClose, []);
 
-  // When it opens, measure it and keep it inside the screen. It starts above the word, from the word's left edge;
-  // if it runs past the right edge, it is anchored to the word's right edge instead; if it then
-  // runs past the left edge, it is moved in by the amount it overflows.
+  // Placed when it opens, and again on every scroll while it is open, since a scroll moves the word
+  // towards or away from an edge. A scroll does not bubble, so it is heard on the way down.
   useLayoutEffect(() => {
     const el = tip.current;
     if (!open || !el) return;
-    const screen = document.documentElement.clientWidth;
-    el.style.left = "0px";
-    el.style.right = "auto";
-    if (el.getBoundingClientRect().right > screen - EDGE_MARGIN_PX) {
-      el.style.left = "auto";
-      el.style.right = "0px";
-      const overflow = EDGE_MARGIN_PX - el.getBoundingClientRect().left;
-      if (overflow > 0) el.style.right = `${-overflow}px`;
-    }
-    el.style.top = "";
-    el.style.bottom = "";
-    el.style.marginBottom = "";
-    const [top, bottom] = shownBetween(el);
-    const above = el.getBoundingClientRect();
-    if (above.top >= top) return;
-    const word = el.parentElement!.getBoundingClientRect();
-    const label = el.closest("[data-source-label]") ?? el.parentElement!;
-    const under = Math.max(
-      label.getBoundingClientRect().bottom,
-      label.querySelector("a")?.getBoundingClientRect().bottom ?? 0,
-    );
-    // Cut off on both sides: it takes the side with more of it showing.
-    if (bottom - under - BELOW_GAP_PX < Math.min(above.height, above.bottom - top)) return;
-    el.style.top = `${under - word.top + BELOW_GAP_PX}px`;
-    el.style.bottom = "auto";
-    el.style.marginBottom = "0px";
+    const again = () => place(el);
+    again();
+    document.addEventListener("scroll", again, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", again, { capture: true });
   }, [open, age]);
 
   useEffect(() => {
