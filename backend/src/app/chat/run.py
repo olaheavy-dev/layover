@@ -67,6 +67,7 @@ from app.contract.intent import Departure
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import Choices
 from app.contract.widgets.place_offer import PlaceOffer
+from app.facts.service import read_back
 from app.trips.store import (
     StoredFact,
     StoredMessage,
@@ -210,9 +211,9 @@ async def run_chat(
                 now = trip_state(stored, _today())
                 if now.place or now.name or now.month_key or now.passed_key:
                     yield TripUpdate(name="trip_update", value=now)
-                for event in reply_events(
-                    f"{run_id}-reply", saved.text, read_widgets(saved.widgets)
-                ):
+                # What was Live when saved is Cached now (decision 0025).
+                widgets = [read_back(w, saved.created_at) for w in read_widgets(saved.widgets)]
+                for event in reply_events(f"{run_id}-reply", saved.text, widgets):
                     yield event
                 yield RunFinished(thread_id=thread_id, run_id=run_id)
                 return
