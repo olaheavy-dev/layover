@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -229,10 +230,11 @@ class ChangedSuites(unittest.TestCase):
 
     def test_exit_codes(self) -> None:
         """0 runs the suite and SKIP skips it; a crash exits 1 and a bad suite 2, which also run it."""
-        with mock.patch.object(cs, "decide", return_value=(True, "x")):
-            self.assertEqual(cs.main(["backend"]), 0)
-        with mock.patch.object(cs, "decide", return_value=(False, "x")):
-            self.assertEqual(cs.main(["backend"]), cs.SKIP)
+        for run, code in ((True, 0), (False, cs.SKIP)):
+            with mock.patch.object(cs, "decide", return_value=(run, "x")), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(cs.main(["backend"]), code)
+            self.assertEqual(out.getvalue(), "x\n")
         self.assertNotIn(cs.SKIP, (0, 1, 2))
         self.assertEqual(cs.SKIP, 10)  # mk/fastapi.mk and mk/nextjs.mk test -ne 10
 
