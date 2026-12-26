@@ -50,6 +50,7 @@ export function Composer({
   // Whether the traveller was typing when the reply started: a disabled box drops its focus, so it
   // is given back when the reply ends.
   const refocus = useRef(false);
+  const shownPlaceholder = busy ? "Layover is answering" : placeholder;
   // Where the caret goes after an insert: set with the new text, applied once it is drawn.
   const nextCaret = useRef<number | null>(null);
 
@@ -129,30 +130,46 @@ export function Composer({
       <label htmlFor="chat-message" className="sr-only">
         Message to Layover
       </label>
-      <textarea
-        ref={input}
-        id="chat-message"
-        rows={compact ? 1 : 2}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            send();
-          }
-        }}
-        placeholder={busy ? "Layover is answering" : placeholder}
-        disabled={busy}
-        maxLength={MAX_MESSAGE_LENGTH}
-        autoComplete="off"
-        style={{ maxHeight: compact ? SHORT_MAX_HEIGHT : `${MAX_LINES * 1.5}em` }}
-        className={`placeholder:text-text-secondary resize-none bg-transparent px-2 text-base leading-normal outline-none disabled:opacity-60 ${
-          compact
-            ? // A long placeholder ends in "…", not on a second line cut in half.
-              "min-h-11 min-w-24 flex-1 py-2.5 placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
-            : "min-h-[3.25rem] w-full py-1"
-        }`}
-      />
+      {/* The wrapper is a box only in the short window; the text area keeps its place in the page,
+          so turning a phone never takes the focus or the caret. */}
+      <div className={compact ? "relative flex min-w-24 flex-1" : "contents"}>
+        <textarea
+          ref={input}
+          id="chat-message"
+          rows={compact ? 1 : 2}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              send();
+            }
+          }}
+          placeholder={shownPlaceholder}
+          disabled={busy}
+          maxLength={MAX_MESSAGE_LENGTH}
+          autoComplete="off"
+          style={{ maxHeight: compact ? SHORT_MAX_HEIGHT : `${MAX_LINES * 1.5}em` }}
+          className={`placeholder:text-text-secondary w-full resize-none bg-transparent px-2 text-base leading-normal outline-none disabled:opacity-60 ${
+            compact
+              ? "min-h-11 py-2.5 placeholder:overflow-hidden placeholder:whitespace-nowrap placeholder:opacity-0"
+              : "min-h-[3.25rem] py-1"
+          }`}
+        />
+        {/* Chromium draws no "…" on a text area's placeholder, so the one-line box draws the same
+            words over itself. The text area's own stays, unseen, as its hint to a screen reader. */}
+        {compact && draft === "" ? (
+          <span
+            aria-hidden="true"
+            data-placeholder
+            className={`text-text-secondary pointer-events-none absolute inset-x-0 top-0 truncate px-2 py-2.5 text-base leading-normal ${
+              busy ? "opacity-60" : ""
+            }`}
+          >
+            {shownPlaceholder}
+          </span>
+        ) : null}
+      </div>
       <div className={`flex items-start justify-between gap-3 ${compact ? "ml-auto" : ""}`}>
         <div className={`flex min-w-0 flex-1 items-center gap-3 ${compact ? "empty:hidden" : ""}`}>
           {footer}

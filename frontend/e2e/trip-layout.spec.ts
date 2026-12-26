@@ -529,6 +529,39 @@ for (const { width, height } of SHORT) {
   });
 }
 
+// Chromium draws no "…" on a text area's own placeholder: it cuts the words through a letter. The
+// one-line box draws the same words itself, over the box, where they end in "…".
+for (const [name, path] of [
+  ["the trip's chat", TRIP],
+  ["the home page's conversation", "/"],
+] as const) {
+  test(`a placeholder that doesn't fit ends in "…" in ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 195, height: 422 });
+    await page.goto(path);
+    const message = page.getByRole("textbox", { name: "Message to Layover" });
+    if (path === "/") {
+      await message.fill(NOT_TRAVEL);
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText("I can't help with that.")).toBeVisible();
+      await expect(message).toBeEnabled();
+    } else {
+      await page.getByRole("tab", { name: "Chat" }).click();
+    }
+    const words = (await message.getAttribute("placeholder"))!;
+    const drawn = page.locator("[data-placeholder]");
+    await expect(drawn).toHaveText(words);
+    await expect(drawn).toHaveCSS("text-overflow", "ellipsis");
+    await expect(drawn).toHaveCSS("white-space", "nowrap");
+    // It doesn't fit, and it stays inside the box; the box's own placeholder is not drawn too.
+    expect(await drawn.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const [inner, outer] = [(await drawn.boundingBox())!, (await message.boundingBox())!];
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
+    expect(await message.evaluate((el) => getComputedStyle(el, "::placeholder").opacity)).toBe("0");
+    await message.fill("Hello");
+    await expect(drawn).toHaveCount(0);
+  });
+}
+
 // A window so short that the sheet and the map's caption leave the map no free height. Framing the
 // trip into that room gave MapLibre a camera of NaN, and the page crashed (the step 3 gate).
 test.describe("a trip with no free map in a short window", () => {
