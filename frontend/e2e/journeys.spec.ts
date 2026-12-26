@@ -461,3 +461,30 @@ test.describe("the chat", () => {
     expect(pinCalls).toBe(0);
   });
 });
+
+// #469: Next keeps the home page hidden while the trip shows (cacheComponents, React's Activity),
+// and runs its effects again when Back shows it: the home page must not open the trip a second time.
+test("Back from a new trip shows the home page, and a second trip still opens", async ({
+  page,
+}) => {
+  const tripId = await newTrip(page);
+  const trip = new RegExp(`/trip/${tripId}$`);
+
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  // Long enough for a second push to have happened.
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("group", { name: "Or try one of these" })).toBeVisible();
+  await expect(page.getByRole("log", { name: "Conversation with Layover" })).toBeEmpty();
+
+  await page.goForward();
+  await expect(page).toHaveURL(trip);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("textbox", { name: "Message to Layover" }).fill(FULL_BRIEF);
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.waitForURL(/\/trip\/[A-Za-z0-9_-]{22}$/);
+  await expect(page).not.toHaveURL(trip);
+});
