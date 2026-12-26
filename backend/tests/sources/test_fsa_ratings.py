@@ -260,3 +260,21 @@ def test_live_fsa_rewrites_the_recording() -> None:
     path = RECORDED_DIR / "fsa" / "york.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(recording, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("total", "cut"), [(2, True), (1, False), (0, False)])
+async def test_an_answer_cut_short_is_unavailable_never_not_known(total: int, cut: bool) -> None:
+    """#360: the API may cap the page (https://api.ratings.food.gov.uk/help). One row is returned:
+    a total of 2 means a venue's rating may be among the rows left out, so the ratings are
+    unavailable; a total of 1 (or less) means every row is here."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"establishments": [row()], "meta": {"totalCount": total}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        if cut:
+            with pytest.raises(SourceFailed):
+                await fsa_ratings.ratings_near(YORK, client=client)
+        else:
+            assert list(await fsa_ratings.ratings_near(YORK, client=client)) == [999001]

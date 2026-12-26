@@ -90,7 +90,8 @@ async def ratings_near(
 ) -> dict[int, HygieneRating]:
     """Every rating within a mile of `position`, keyed by FHRSID.
 
-    Raises `SourceFailed` on a timeout, any answer other than 200 or an answer it cannot read.
+    Raises `SourceFailed` on a timeout, any answer other than 200, an answer it cannot read or
+    one that holds fewer rows than its own total.
     """
     try:
         answer = await client.get(
@@ -101,9 +102,15 @@ async def ratings_near(
         )
         if answer.status_code != 200:
             raise SourceFailed(f"http {answer.status_code}")
-        rows = answer.json()["establishments"]
+        body = answer.json()
+        rows = body["establishments"]
         if not isinstance(rows, list):
             raise SourceFailed("unexpected shape")
+        # The API may cap the page: a venue past the cap would read as not rated (#360).
+        meta = body.get("meta")
+        total = meta.get("totalCount") if isinstance(meta, dict) else None
+        if isinstance(total, int) and total > len(rows):
+            raise SourceFailed("answer cut short")
         return _read(rows, datetime.now(UTC))
     except SourceFailed as error:
         log.error("fsa_failed", source=FSA_SOURCE, error=type(error).__name__)
