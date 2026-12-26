@@ -65,6 +65,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 165 | #342 | Place photo: choose the photo source | Build 4 | After batch H; G2b fills the sample trip's photo only |
 | 237 | #454 | The lines showing what Layover checked are lost on reload | Build 4 | `noticed` during step 3 |
 | 273 | #506 | An airline's name can be read as a place in a misread safety question | Build 4 | `noticed` in the step 3 gate's review; rare, and the reply names the place |
+| 275 | #508 | Split the two largest chat modules by job | Build 4 | `noticed` in the step 3 gate's review; before step 4 adds fares to them |
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 5 | `noticed` in the plan for #80 (batch B) |
 | 188 | #361 | Dining must not be wired to the agent before #350 settles the production Overpass host | Build 5 | `noticed` while building #304 |
@@ -98,6 +99,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 266 | #414 | The 'How it works' Wikidata row doesn't say what Layover takes from Wikidata | Build 7 | `noticed` |
 | 269 | #420 | TraceRow is its own live region inside the chat log | Build 7 | `noticed` |
 | 272 | #505 | The daylight row can change height for far-north places on a small phone | Build 7 | `noticed`; named in #455 and not covered by its fix |
+| 274 | #507 | Limit the size of the other five sources' answers | Build 7 | `noticed` in the step 3 gate's review |
 | 262 | #258 | Template: make check-fast run the tests, add make check-quick for the stop hook, run the stop hook from the repo root | Build 3 | Template change from #251's PR |
 | 263 | #296 | Design review epic: Studio & Map visual elevation (page by page) | Build 7 | The owner's page-by-page redesign; the order is in the issue |
 | 264 | #333 | Tracking: infra service request for sandbox disk space | Build 7 | Service request olaheavy-dev/infra#209 |
