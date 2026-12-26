@@ -379,7 +379,9 @@ _EXAMPLES: list[tuple[str, tuple[str, str] | None]] = [
     ("Is Spain in Schengen?", ("entry", "New Schengen entry requirements")),
     ("Can I overstay in Turkey?", ("entry", "Visa requirements")),
     ("Do I need a work permit for Spain?", ("entry", "Visa requirements")),
-    ("Do I need travel insurance for Turkey?", None),
+    ("Do I need travel insurance for Turkey?", ("warnings", "Before you travel")),
+    ("Does travel insurance matter there?", ("warnings", "Before you travel")),
+    ("Will the border be closed?", ("entry", "Entry requirements")),
     (
         "Will I get altitude sickness in Cusco?",
         _HEALTH_RISKS,
@@ -428,3 +430,16 @@ async def test_the_new_words_open_the_same_parts_of_another_page(
     question: str, heading: str
 ) -> None:
     assert heading in opened(await about(question, "India"))
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Are there shark attacks there?",
+        "Is it safe to swim, given the shark attacks?",
+        "Is it safe to hike with bear attacks about?",
+    ],
+)
+@pytest.mark.parametrize("country", ["Portugal", "India"])
+async def test_an_animals_attack_never_opens_terrorism(question: str, country: str) -> None:
+    assert "Terrorism" not in opened(await about(question, country))

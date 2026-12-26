@@ -54,7 +54,8 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             r"visas?|passports?|etias|esta|eta|authori[sz]ation|entry|enter(?:ing)?|id cards?"
             r"|identity cards?|my id|documents?|paperwork|papers|how long (?:can|may|could)"
             r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted"
-            r"|schengen|overstay\w*|work(?:ing)? permits?",
+            r"|schengen|overstay\w*|work(?:ing)? permits?"
+            r"|borders?(?! (?:areas?|towns?|villages?|regions?))",
         ),
         (
             ("health",),
@@ -78,6 +79,8 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             r"|earthquakes?|hurricanes?|flood\w*|wildfires?|volcan\w*|typhoons?|tsunamis?"
             r"|monsoons?|cyclones?|natural disasters?|avalanches?",
         ),
+        # GOV.UK's "Warnings and insurance" part.
+        (("warnings",), r"insurance|insured"),
         (
             ("help",),
             r"embass\w*|consul(?:ar|ates?)?|emergency number|robbed|(?:lost|lose) my passport",
@@ -91,6 +94,7 @@ _HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
     for asked, heading in (
         (r"visas?|how long|overstay\w*|work(?:ing)? permits?", r"visa"),
         (r"schengen", r"schengen"),
+        (r"insurance|insured", r"insurance|before you travel"),
         (r"passports?", r"passport"),
         (r"vaccin\w*|jabs?|inject\w*|immuni\w*|shots", r"vaccin"),
         (
@@ -148,10 +152,15 @@ _STANDARD_WARNINGS = frozenset(
 )
 
 
+# An animal's attack is no act of terrorism.
+_ANIMAL_ATTACK = re.compile(r"\b(?:shark|bear|dog|crocodile|snake|animal)s? attacks?\b")
+
+
 def _words(question: str) -> str:
     """The question as its words are looked up. "How long am I allowed to stay?" asks about
     entry, not about what is allowed."""
-    return re.sub(r"\bhow long\b[^?.!]*?\ballowed\b", "how long can", plain(question))
+    words = re.sub(r"\bhow long\b[^?.!]*?\ballowed\b", "how long can", plain(question))
+    return _ANIMAL_ATTACK.sub("animals", words)
 
 
 def sections_for(question: str) -> tuple[fcdo.Section, ...]:
@@ -181,9 +190,14 @@ def _open(
     asked_for = [
         n for n, block in enumerate(blocks) if block.section in sections and n not in shown
     ]
-    asked_for = [n for n in asked_for if blocks[n].section != "warnings"]
+    # Of the warnings, only an insurance question asks for a part; the rest are shown above.
+    insurance = re.search(r"\b(?:insurance|insured)\b", words) is not None
+    asked_for = [n for n in asked_for if insurance or blocks[n].section != "warnings"]
     found = {n for n in asked_for if any(h.search(blocks[n].heading.casefold()) for h in wanted)}
-    if not found and asked_for:
+    # A question about an animal's attack that no heading answers opens nothing: the part that
+    # would open first is Terrorism.
+    animal = _ANIMAL_ATTACK.search(plain(question)) is not None
+    if not found and asked_for and not animal:
         # Past a part's introduction, which is headed like the part, when it has more.
         headed = [n for n in asked_for if blocks[n].heading != blocks[n].group]
         first_section = blocks[asked_for[0]].section
