@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
-from app.agents.clarify import clarifying_question, places_in
+from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
 from app.agents.guides import Quoted, quoted
 from app.agents.models import ANONYMOUS, AgentModels
@@ -249,10 +249,7 @@ class _Run:
         if answer.outcome == "clarify":
             # Nothing was searched for want of a country: the question was a web search's.
             intent = None if self.not_searchable is None else "unsupported_travel"
-        read = [PlaceAsk(name=name) for name in places_in(self.question)]
-        placed = bool(destinations([*self.named, *read], self.question))
-        placed = placed or self.turn.places.current is not None
-        return advice_or_guide(self.question, intent, self.topic, placed=placed)
+        return advice_or_guide(self.question, intent, self.topic)
 
     async def search(self, query: SearchQuery) -> WebResults | SearchRefused:
         # The trip is made before the search, as the team's search route does: the checked search

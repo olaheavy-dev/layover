@@ -47,6 +47,7 @@ _MOST_WORDS = 5
 _WITH_THE = frozenset(
     {
         "British Virgin Islands",
+        "Canary Islands",
         "Cayman Islands",
         "Central African Republic",
         "Comoros",
@@ -117,13 +118,36 @@ def places_listed(message: str) -> list[str]:
     return list(dict.fromkeys(names)) if len(names) > 1 else []
 
 
-def places_in(message: str) -> list[str]:
-    """The places a sentence names, each as written: a place's own name on the list, a reviewed
-    name such as "Holland", or a short form in capitals ("USA"). The longest name wins, and an
-    ordinary word that is also a place's name is not one. For a message the classifier reads no
-    places from (an advice question it read as something else)."""
-    words = list(_WORD.finditer(message))
-    found: list[str] = []
+# A word in a sentence is a place only right after one of these, or after a comma.
+_BEFORE_A_PLACE = frozenset(
+    {"to", "in", "for", "of", "from", "near", "around", "about", "visit", "and", "or"}
+)
+_OPENING = frozenset({"is", "are"})
+# After these, something that can't be read is somewhere else, not the trip's place.
+_POINTING = frozenset({"to", "in", "for", "into", "near", "visit", "visiting"})
+# What may follow one of those without naming a place: the agent's call, and too short a list
+# only means Layover asks which place.
+_ORDINARY_WORDS = """
+there here my the a an our your their his her its this that these those it me us them him
+we you i some any all each both no one two three someone anyone people
+woman women man men kid kids child children family families solo travellers tourists british brits
+fly go travel visit walk take get drive swim use be see stay drink eat bring carry enter pay book
+cycle hike ride catch cross leave return come head camp ski sail hire rent buy have do wear apply
+renew change transit connect
+abroad general case now night day week weekend month year morning afternoon evening today
+tonight tomorrow summer autumn winter spring fall january february march april may june july
+august september october november december monday tuesday wednesday thursday friday saturday
+sunday easter christmas half early late next
+malaria dengue zika vaccine vaccines vaccination vaccinations jab jabs visa visas passport
+passports entry
+"""
+_ORDINARY = frozenset(_ORDINARY_WORDS.split())
+
+
+def _places_at(message: str, words: Sequence[re.Match[str]]) -> dict[int, int]:
+    """Where a place's name starts and ends, in words: a place's own name on the list, a
+    reviewed name such as "Holland", or a short form in capitals ("USA"). The longest wins."""
+    found: dict[int, int] = {}
     at = 0
     while at < len(words):
         for end in range(min(len(words), at + _MOST_WORDS), at, -1):
@@ -131,17 +155,90 @@ def places_in(message: str) -> list[str]:
             folded = fold(phrase)
             if folded in _NOT_PLACES or folded in _IN_A_SENTENCE:
                 before = words[at - 1].group().lower() if at else ""
+                asked = (
+                    before in _OPENING
+                    and end < len(words)
+                    and words[end].group().lower() in ("safe", "unsafe", "dangerous")
+                )
                 is_place = (
-                    folded in _TRAVELLED_TO and phrase[0].isupper() and before in ("to", "in")
+                    folded in _TRAVELLED_TO
+                    and phrase[0].isupper()
+                    and (before in ("to", "in") or asked)
                 )
             else:
                 is_place = phrase in _SHORT_FORMS or bool(listed_name(phrase) or known_name(folded))
             if is_place:
-                found.append(phrase)
+                found[at] = end
                 at = end - 1
                 break
         at += 1
+    return found
+
+
+def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, end: int) -> bool:
+    """Whether the name is written where a place is: after "to", "in" and the like, after a
+    comma, or after an opening "Is" or "Are", with "the" between only for a name that takes it."""
+    start, before = words[at].start(), at - 1
+    phrase = message[start : words[end - 1].end()]
+    if before >= 0 and words[before].group().lower() == "the":
+        short = phrase.upper() in _SHORT_FORMS or known_name(fold(phrase))
+        if _name(f"the {phrase}") not in _WITH_THE and not short:
+            return False
+        start, before = words[before].start(), before - 1
+    lead = message[:start].rstrip()
+    if lead.endswith(","):
+        return True
+    if before < 0:
+        return False
+    word = words[before].group().lower()
+    if word in _BEFORE_A_PLACE:
+        return True
+    opening = message[: words[before].start()].rstrip()
+    return word in _OPENING and (not opening or opening[-1] in ".?!")
+
+
+def places_in(message: str) -> list[str]:
+    """The places a sentence names, each as written, where a place is written: "the metro" and
+    "on Delta" name none. An ordinary word that is also a place's name is not one. For a message
+    the classifier reads no places from (an advice question it read as something else)."""
+    words = list(_WORD.finditer(message))
+    found = [
+        message[words[at].start() : words[end - 1].end()]
+        for at, end in _places_at(message, words).items()
+        if _stands_as_a_place(message, words, at, end)
+    ]
     return list(dict.fromkeys(found))
+
+
+def points_elsewhere(message: str, current: str | None) -> bool:
+    """Whether the message points at somewhere `places_in` can't read, so the trip's place
+    (`current`) must not stand in for it: something unknown after "to", "in" and the like, or
+    a listed name written elsewhere ("a Turkey visa")."""
+    words = list(_WORD.finditer(message))
+    spans = _places_at(message, words)
+    read = {at: end for at, end in spans.items() if _stands_as_a_place(message, words, at, end)}
+    for at, end in spans.items():
+        phrase = message[words[at].start() : words[end - 1].end()]
+        ordinary = fold(phrase) in _ORDINARY
+        theirs = current is not None and fold(phrase) == fold(current)
+        if at and at not in read and phrase[0].isupper() and not ordinary and not theirs:
+            return True
+    for at, word in enumerate(words[:-1]):
+        if word.group().lower() not in _POINTING:
+            continue
+        after = at + 1
+        if words[after].group().lower() == "the" and after + 1 < len(words):
+            # "the old town" names nowhere; "the Costa del Sol" does.
+            after += 1
+            if after not in read and words[after].group()[0].isupper():
+                return True
+            continue
+        spoken = words[after].group()
+        if after in read or fold(spoken) in _ORDINARY or spoken.lower().endswith("ing"):
+            continue
+        if spoken[0].isupper() or not read:
+            return True
+    return False
 
 
 def question_for(names: Sequence[str]) -> str:

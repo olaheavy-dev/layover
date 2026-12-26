@@ -159,6 +159,14 @@ def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
         ("Is there a risk of strikes, or is it nice and safe?", []),
         ("Is it safe for a man travelling alone in March?", []),
         ("Write me a poem about danger", []),
+        # A place is written where a place is (round 1 of the gate's review).
+        ("Is the metro safe at night?", []),
+        ("Is it safe to fly on Delta?", []),
+        ("Is the bus to the temple safe?", []),
+        ("Is it safe to fly to the usa?", ["usa"]),
+        ("Are the Canary Islands safe?", ["Canary Islands"]),
+        ("Is Nice safe to fly to?", ["Nice"]),
+        ("Rome, Italy: is it safe?", ["Italy"]),
     ],
 )
 def test_places_named_in_a_sentence(message: str, names: list[str]) -> None:

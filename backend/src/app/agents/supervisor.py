@@ -47,11 +47,12 @@ from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, is_advice, linked
-from app.agents.clarify import clarifying_question, places_in
+from app.agents.clarify import clarifying_question, places_in, points_elsewhere
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
+    WHICH_PLACE_TEXT,
     ExtractFn,
     PlaceAnswer,
     Question,
@@ -67,6 +68,7 @@ from app.agents.place_steps import (
     search_after_pick,
     search_for,
     town_answer,
+    which_reply,
     with_answer,
     with_brief,
     without_departure,
@@ -75,6 +77,7 @@ from app.agents.research import (
     Looked,
     advised,
     asks_advice,
+    asks_clear_advice,
     asks_what_it_is_like,
     research,
 )
@@ -240,6 +243,8 @@ class Routed:
     places: tuple[PlaceAsk, ...] = ()
     topic: str | None = None
     answer: PlaceAnswer | None = None  # the "place" route only
+    # A misread advice question pointing somewhere code can't read.
+    elsewhere: bool = False
 
 
 # Fixed wording (listed in the PR for the owner's copy review); the side lines are in
@@ -285,25 +290,31 @@ ADVICE_WORD_TOPICS = frozenset(
 GUIDE_TOPICS = frozenset(
     {"food", "vegetarian", "nightlife", "areas", "beaches", "free_things", "with_children"}
 )
-# The intents an advice question may be misread as. It goes to GOV.UK from these only when there
-# is a place to answer about: named in the message, or the trip's.
+# The intents an advice question may be misread as. From these it takes a clear phrase
+# (`asks_clear_advice`, research.py) to go to GOV.UK.
 MISREAD_INTENTS: frozenset[Intent] = frozenset({"fares_and_transport", "itinerary", "not_travel"})
 
 
 def advice_or_guide(
-    text: str, intent: Intent | None, topic: str | None, *, placed: bool
+    text: str, intent: Intent | None, topic: str | None
 ) -> Literal["advice", "guide"] | None:
     """Whether a message the model read as `intent` is a question about a place after all, for
     the team and the baseline alike. None: the model's reading stands.
 
     An advice question is the official page's, whatever it was read as (owner, 26 Dec 2026: "Yes,
-    always GOV.UK"), but never a plan, which may use these words in passing. "What's Lisbon like
+    always GOV.UK"), but never a message that plans a trip, which may use these words in
+    passing. "What's Lisbon like
     for food?" asks what the place is like, which the travel guide answers, though its topic is
     also one the web search takes (#438) or none at all. Drinking water is the web search's
     (decision 0019), as are the other topics in ADVICE_WORD_TOPICS."""
     if intent is None or intent == "plan_trip" or topic in ADVICE_WORD_TOPICS:
         return None
-    if asks_advice(text) and (placed or intent not in MISREAD_INTENTS):
+    if intent in MISREAD_INTENTS:
+        clear = asks_clear_advice(
+            text, fares=intent == "fares_and_transport", plan=intent == "itinerary"
+        )
+        return "advice" if clear else None
+    if asks_advice(text):
         return "advice"
     liked = asks_what_it_is_like(text) and (topic is None or topic in GUIDE_TOPICS)
     return "guide" if liked and intent == "unsupported_travel" else None
@@ -449,14 +460,14 @@ class Supervisor:
             return Routed(turn, "clarify")
         intent, topic = result.intent, classified.topic
         asks = classified.places
-        if intent in MISREAD_INTENTS and not asks:
-            # The classifier reads no places for these, so code reads them.
-            asks = tuple(PlaceAsk(name=name) for name in places_in(turn.text))
-        placed = bool(destinations(asks, turn.text)) or turn.places.current is not None
-        read = advice_or_guide(turn.text, intent, topic, placed=placed)
-        if read is None:
-            asks = classified.places
-        else:
+        elsewhere = False
+        read = advice_or_guide(turn.text, intent, topic)
+        if read is not None:
+            if intent in MISREAD_INTENTS and not asks:
+                # The classifier reads no places for these, so code reads them.
+                asks = tuple(PlaceAsk(name=name) for name in places_in(turn.text))
+                current = turn.places.current
+                elsewhere = points_elsewhere(turn.text, current.name if current else None)
             intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
@@ -464,7 +475,7 @@ class Supervisor:
             "unsupported_travel": "search",
             "destination_facts": "research",
         }.get(intent, "not_yet")
-        return Routed(turn, route, intent=intent, places=asks, topic=topic)
+        return Routed(turn, route, intent=intent, places=asks, topic=topic, elsewhere=elsewhere)
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -550,6 +561,9 @@ class Supervisor:
         """A question about a place. Nothing about the trip changes; an offer of the place may
         follow the answer."""
         turn = routed.turn
+        if routed.elsewhere:
+            # The message points somewhere code can't read: asked, never the trip's place.
+            return with_answer(linked(which_reply(WHICH_PLACE_TEXT)), Question(), turn.brief)
         asks = destinations(routed.places, turn.text)
         # A town named after "many places called ..." is asked the earlier question.
         # Only for a place the classifier read: "Nice" alone may be a word.
