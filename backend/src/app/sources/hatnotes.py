@@ -8,19 +8,28 @@ from __future__ import annotations
 
 import re
 
-_HATNOTE = re.compile(
-    r"""["“][^"”]{1,40}["”] redirects here\b"""
-    r"|Not to be confused with "
-    r"|For (?:"
+# A page's title, as a note names it: capitalised, and with no full stop but an abbreviation's.
+_TITLE = r"(?=[A-ZÀ-Þ])(?:(?:St|Mt|Ft)\. |[^.!?;]){1,80}?"
+_SEE = rf", (?:please )?see (?:{_TITLE}|the [^.]{{1,60}}? article)"
+_FOR = (
+    r"For (?:"
     r"other (?:places|uses|users|cities|towns)\b[^.]{0,80}?"
     r"|the (?:\w+ )?(?:city|town|village|municipality|county|island|state|province|suburb"
-    r"|district|region|country|airport|lighthouse|microstate)\b[^.]{0,80}?"
+    r"|district|region|country|airport|lighthouse|microstate)(?: (?:in|of|on) [^.,]{1,60})?"
     r"|[A-ZÀ-Þ][\w'-]*(?: [A-ZÀ-Þ][\w'-]*)* (?:of|in) (?:the )?[A-ZÀ-Þ][^.,]{0,60}"
-    # What it points to: a page's title, or "the ... article".
-    r"), (?:please )?see (?:[A-ZÀ-Þ]|the [^.]{1,60}? article\b)"
+    rf"){_SEE}"
 )
+_SENTENCE = (
+    "(?:"
+    rf"""["“][^"”]{{1,40}}["”] redirects here(?:; for [^.]{{1,150}}?{_SEE})?"""
+    r"|Not to be confused with (?:(?:St|Mt|Ft)\. |[^.!?;])+"
+    rf"|{_FOR}"
+    ")"
+)
+# Every sentence of the line must be a note: words after one are the guide's own.
+_HATNOTE = re.compile(rf"(?:{_SENTENCE}(?:\.(?: |$)|$))+")
 _MOST = 300
 
 
 def is_hatnote(text: str) -> bool:
-    return len(text) <= _MOST and _HATNOTE.match(text) is not None
+    return len(text) <= _MOST and _HATNOTE.fullmatch(text) is not None

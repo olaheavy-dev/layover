@@ -53,6 +53,20 @@ REAL = [
         ":''For other places by the name, see [[Pilar (disambiguation)]].''",
     ),
 ]
+# More first lines of real extracts, read the same day.
+MORE_REAL = [
+    '"AM" redirects here. For the Brazilian state, see Amazonas.',
+    '"FL" redirects here; for the microstate with the same international vehicle registration '
+    "code, see Liechtenstein.",
+    "For the municipality in the Philippines, see San Felipe (Zambales).",
+    "For the city in South Korea, see Anyang (Gyeonggi).",
+    "For other places by the name, see Pilar (disambiguation).",
+    "For the Sydney suburb, see Sydney/Sydney Olympic Park",
+    "For other places with the same name, see St. Albans.",
+    "For other places with the same or similar names, see Moron (disambiguation).",
+    "For the municipality in the Philippines, see Labrador (Pangasinan)",
+    "For the town in France, see Limay (Yvelines)",
+]
 # Sentences a guide may open with.
 OPENINGS = [
     "Kristiansand is the capital of Vest-Agder County, Norway.",
@@ -62,11 +76,21 @@ OPENINGS = [
     "For the city at its best, see it after dark.",
     "For many, Venice is the city to see.",
     "Not to be missed is the old harbour.",
+    "For the island's best beaches, see Elafonisi. The west coast is quieter, with small "
+    "villages and tavernas.",
+    "For the city skyline, see Calton Hill.",
+    "Not to be confused with Kristiansund. Kristiansand is the capital of Agder, with 93,000 "
+    "people.",
 ]
 
 
 @pytest.mark.parametrize("line", [plain for plain, _ in REAL])
 def test_a_hatnote_is_known_in_the_extracts_plain_text(line: str) -> None:
+    assert is_hatnote(line)
+
+
+@pytest.mark.parametrize("line", MORE_REAL)
+def test_the_other_real_hatnotes_are_still_known(line: str) -> None:
     assert is_hatnote(line)
 
 
