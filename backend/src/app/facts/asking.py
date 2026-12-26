@@ -1,6 +1,7 @@
-"""The research agent's `place_fact` tool (build step 3, spec 6c): the same fact sources as the
-trip's panel, for a place tested code has already matched. Nothing here calls a model, and
-nothing is saved: a side question never changes the trip.
+"""The research agent's tools, `place_fact` and `search_guides` (build step 3, spec 6c): the same
+fact sources as the trip's panel, and the place's travel guide, for a place tested code has
+already matched. Nothing here calls a model, and nothing about the trip is saved: a side question
+never changes it.
 
 The place is bound by the server for one run (`bind_place`), so a model or an MCP client can't
 name one. A task the MCP client starts inside the block sees the binding.
@@ -31,9 +32,11 @@ from app.contract.facts import DATED_KINDS, FactKind
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.money import Money
+from app.contract.widgets.passages import Passages
 from app.explore.cache import SourceCache
 from app.facts import FactContext, FactSource
 from app.facts.service import due, gather, read_back
+from app.guides.asking import GuideSearch
 from app.sources.exchange_rate import conversion_of
 from app.trips.store import StoredFact
 
@@ -65,6 +68,7 @@ class FactAccess:
     sources: Callable[[], Sequence[FactSource]]
     client: Callable[[], httpx.AsyncClient]
     cache: Callable[[], SourceCache]
+    guides: GuideSearch | None = None
 
 
 @dataclass
@@ -87,6 +91,10 @@ class PlaceBinding:
     needs_year: bool = False  # the question says a year, but not beside the month it asks about
     needs_town: bool = False
     month_passed: bool = False  # the question gives a month and year that are over
+    # The guide search's card, with more passages than the chat quotes. Its text goes to the
+    # picker (app/agents/guides.py) and never to a model that has tools.
+    guides: Passages | None = None
+    guide_asked: bool = False
 
 
 _BOUND: ContextVar[PlaceBinding | None] = ContextVar("layover_place", default=None)
@@ -244,3 +252,31 @@ async def place_fact(
         binding.cards[(kind, (month_key(when) or "") if kind in DATED_KINDS else "")] = card
     answer["card"] = card.model_dump(mode="json", exclude=_NOT_SHOWN, exclude_none=True)
     return answer
+
+
+def _guide_status(card: Passages | None) -> str:
+    if card is None:
+        return "unavailable"
+    return {"filled": "found", "empty": "nothing", "not_known": "no_guide"}.get(
+        card.state, "unavailable"
+    )
+
+
+async def search_guides(access: FactAccess | None) -> dict[str, Any]:
+    """The tool's answer: a status and no word of the guide. The search uses the traveller's own
+    question, once: a model chooses neither the place nor the words."""
+    binding = bound_place()
+    if binding is None or binding.place is None or access is None:
+        return {"status": "no_place"}
+    if access.guides is None:
+        return {"status": "not_available"}
+    place = binding.place
+    if not binding.guide_asked:
+        binding.guide_asked = True
+        card = await access.guides(place, binding.question)
+        # The baseline may have chosen another place while the guide was read.
+        if binding.place is not None and binding.place.id == place.id:
+            binding.guides = card
+    elif binding.guides is None:
+        return {"status": "searching"}
+    return {"status": _guide_status(binding.guides)}

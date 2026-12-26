@@ -8,8 +8,8 @@ selects it and production refuses that setting (app/settings.py).
 Its tools:
 
 - through Layover's MCP server: `find_departure`, `web_search` (place, topic and country from
-  Layover's lists; the server builds the query, so the agent can't send free text) and
-  `place_fact`, the research agent's tool;
+  Layover's lists; the server builds the query, so the agent can't send free text), and
+  `place_fact` and `search_guides`, the research agent's tools;
 - as functions: `update_brief`, a thin wrapper over the brief's `next_step`, `parse_budget`, and
   `ask_about`, which has Layover's code choose the place that `place_fact` answers about.
 
@@ -18,7 +18,9 @@ the same trip and sends the same `ChatEvent`s. The agent's answer only names an 
 replies are the same fixed wording and widgets the team uses, built by the same code from what the
 tools returned (the brief step, the search result). `clarify` shows Layover's own question, as
 the team's does (app/agents/clarify.py). A `facts` reply is written by the same code
-as the research agent's. The baseline offers no place for the trip.
+as the research agent's. A travel guide's passages are picked by the research agent's picker
+(app/agents/guides.py): this agent, which can change the trip and search the web, never reads
+them. The baseline offers no place for the trip.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
 from app.agents.clarify import clarifying_question
 from app.agents.classifier import conversation
+from app.agents.guides import Quoted, quoted
 from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
@@ -44,7 +47,15 @@ from app.agents.place_steps import (
     destinations,
     which_reply,
 )
-from app.agents.research import ResearchReply, advised, asks_advice, compose
+from app.agents.research import (
+    PLACE_TOOLS,
+    Looked,
+    ResearchReply,
+    advised,
+    asks_advice,
+    compose,
+    guide_looked_up,
+)
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -186,10 +197,15 @@ class _Run:
         self.facts.missing.clear()
         self.facts.needs_month = self.facts.needs_year = self.facts.needs_town = False
         self.facts.month_passed = False
+        previous = self.facts.place
         ask = PlaceAsk(name=name, country=country)
         if ask not in self.asks:
             self.asks.append(ask)
         target = asked_place([ask], self.turn.places, advice=asks_advice(self.turn.text))
+        # The guide searched for this place still answers; another place's does not.
+        same = isinstance(target, TripPlace) and previous is not None and previous.id == target.id
+        if not same:
+            self.facts.guides, self.facts.guide_asked = None, False
         if not isinstance(target, TripPlace):
             self.unclear, self.facts.place = target, None
             return PlaceChosen(status="unclear", name=None, country=None)
@@ -254,15 +270,15 @@ def ask_about_tool(run: _Run) -> Callable[[str, str | None], Awaitable[PlaceChos
     async def ask_about(place: str, country: str | None) -> PlaceChosen:
         """Choose the place a question is about: the place as the traveller wrote it (when they
         name none, as the lines above their message give it), and its country only when they, a
-        recent turn or those lines say it. Call it before `place_fact`; for an entry or safety
-        question call it once for each place, and call nothing else."""
+        recent turn or those lines say it. Call it before `place_fact` or `search_guides`; for an
+        entry or safety question call it once for each place, and call nothing else."""
         await run.route("research")
         return run.choose(place, country)
 
     return ask_about
 
 
-def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
+def _facts_reply(run: _Run, answer: BaselineAnswer, guide: Quoted | None) -> Reply:
     """The research agent's replies, from the same tested code."""
     if run.unclear is not None:
         return run.unclear if run.unclear.text else replace(run.unclear, text=NO_SUCH_PLACE_TEXT)
@@ -270,8 +286,12 @@ def _facts_reply(run: _Run, answer: BaselineAnswer) -> Reply:
     if place is None:
         return which_reply(WHICH_PLACE_TEXT)
     said = ResearchReply(show=answer.show, about=answer.about or "facts")
-    reply = compose(said, run.facts, place)
-    return replace(reply, checked=checked_lines(run.facts.asked, place))
+    reply = compose(said, run.facts, place, guide)
+    asked: list[tuple[Looked, bool]] = list(run.facts.asked)
+    noted = None if guide is None else guide_looked_up(guide.card)
+    if noted is not None:
+        asked.append(("guide", noted))
+    return replace(reply, checked=checked_lines(asked, place))
 
 
 async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
@@ -288,7 +308,7 @@ async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     place = asked_place(asks, run.turn.places, advice=True, message=run.turn.text)
     if isinstance(place, Reply):
         return linked(place if place.text else replace(place, text=NO_SUCH_PLACE_TEXT))
-    asked: list[tuple[FactKind, bool]] = []
+    asked: list[tuple[Looked, bool]] = []
     reply = await advised(
         run.turn.text,
         place,
@@ -367,9 +387,16 @@ class Baseline:
         if answer.outcome == "facts" and about_entry:
             reply = await _advice_reply(run, self.advise)
         else:
-            reply = Baseline._reply(run, answer)
+            reply = Baseline._reply(run, answer, await self._guide(run, answer))
         yield GraphEvent("finished", route)
         yield GraphEvent("output", route, reply)
+
+    async def _guide(self, run: _Run, answer: BaselineAnswer) -> Quoted | None:
+        """The guide card for a `facts` reply, with the passages the picker chose."""
+        place, card = run.facts.place, run.facts.guides
+        if answer.outcome != "facts" or run.unclear is not None or place is None or card is None:
+            return None
+        return await quoted(run.turn.text, place, card, models=self.models)
 
     async def _decide(self, run: _Run) -> BaselineAnswer:
         gateway = await self.models.gateway("brief")
@@ -389,11 +416,11 @@ class Baseline:
                 bind_trip(run.turn.trip_id) if run.turn.trip_id else nullcontext(),
                 bind_place(run.facts),
             ):
-                # `place_fact` is on the app's server, which holds the fact sources; the search
-                # may be on a server built for this run.
+                # `place_fact` and `search_guides` are on the app's server, which holds their
+                # sources; the search may be on a server built for this run.
                 async with (
                     mcp_tools(server, allowed=allowed) as tools,
-                    mcp_tools(self.server, allowed=["place_fact"]) as facts,
+                    mcp_tools(self.server, allowed=list(PLACE_TOOLS)) as facts,
                 ):
                     agent = gateway.agent(
                         [tools, facts, update_brief_tool(run), ask_about_tool(run), parse_budget],
@@ -412,7 +439,7 @@ class Baseline:
         return value
 
     @staticmethod
-    def _reply(run: _Run, answer: BaselineAnswer) -> Reply:
+    def _reply(run: _Run, answer: BaselineAnswer, guide: Quoted | None = None) -> Reply:
         outcome = answer.outcome
         refused = run.not_searchable
         if refused is not None and run.web is None and outcome in ("web_search", "clarify"):
@@ -438,7 +465,7 @@ class Baseline:
                 raise WebSearchFailed
             return Reply(CANT_HELP_TEXT)
         if outcome == "facts":
-            return _facts_reply(run, answer)
+            return _facts_reply(run, answer, guide)
         if outcome == "decline":
             return Reply(DECLINE_TEXT)
         if outcome == "not_yet" and answer.intent in NOT_YET:

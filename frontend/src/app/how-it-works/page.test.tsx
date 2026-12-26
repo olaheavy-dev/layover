@@ -225,6 +225,12 @@ describe("/how-it-works", () => {
     );
   });
 
+  it("says Wikidata also says which Wikivoyage guide is about a place", async () => {
+    expect((await entry("Wikipedia and Wikidata")).textContent).toContain(
+      "which Wikivoyage guide is about a place",
+    );
+  });
+
   it("says Wikivoyage is quoted without its footnote marks", async () => {
     expect((await entry("Wikivoyage")).textContent).toContain("quoted, without its footnote marks");
   });

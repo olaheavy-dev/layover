@@ -606,8 +606,8 @@ def test_checks_has_exactly_the_step_2_cases() -> None:
 def test_every_check_has_a_case_row_marked_built() -> None:
     status = {c.case_id: c.status for c in parse_cases(CASES_MD)}
     assert {case_id: status[case_id] for case_id in CHECKS} == dict.fromkeys(CHECKS, "built")
-    # The advice case needs the advice work of step 3's second wave.
-    assert status["INTENT-08"] == "planned"
+    # Its check came with the travel guides, the last of step 3's second wave (#438).
+    assert status["INTENT-08"] == "built"
 
 
 PASSING = _passing()

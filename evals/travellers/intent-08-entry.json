@@ -1,0 +1,7 @@
+{
+  "description": "An entry question about a country.",
+  "messages": [
+    "Do I need a visa for Portugal?"
+  ],
+  "expect_place": "Portugal"
+}

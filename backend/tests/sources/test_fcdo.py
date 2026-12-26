@@ -373,6 +373,7 @@ def test_the_passages_hold_every_block_of_the_sections_asked() -> None:
 
     assert sorted(p.text for p in quoted.passages) == sorted(b.text for b in page.blocks)
     assert len(quoted.passages) == len(page.blocks)
+    assert quoted.title == "Travel advice: Portugal"
 
 
 class Drip(httpx.AsyncByteStream):

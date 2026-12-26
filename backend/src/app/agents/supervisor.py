@@ -71,7 +71,13 @@ from app.agents.place_steps import (
     with_brief,
     without_departure,
 )
-from app.agents.research import advised, asks_advice, research
+from app.agents.research import (
+    Looked,
+    advised,
+    asks_advice,
+    asks_what_it_is_like,
+    research,
+)
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
@@ -83,7 +89,6 @@ from app.chat.offer import (
     pick_place,
     read_answer,
 )
-from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
 from app.contract.widgets.choices import Choices
@@ -128,7 +133,7 @@ ResearchFn = Callable[
         Sequence[StoredFact],
         Sequence[TurnSummary],
         date,
-        Callable[[FactKind, bool], None],
+        Callable[[Looked, bool], None],
     ],
     Awaitable[Reply],
 ]
@@ -174,7 +179,7 @@ class Team:
             saved: Sequence[StoredFact],
             history: Sequence[TurnSummary],
             today: date,
-            on_tool: Callable[[FactKind, bool], None],
+            on_tool: Callable[[Looked, bool], None],
         ) -> Reply:
             return await research(
                 question,
@@ -269,8 +274,18 @@ STEP_NAMES: dict[str, str] = {
 }
 
 
-# What the trace says for each fact looked up.
-CHECKED: dict[FactKind, str] = {
+# Web topics whose questions often hold one of advice's words ("pharmacies", "women", "doctor"):
+# they stay with the web search.
+ADVICE_WORD_TOPICS = frozenset(
+    {"tap_water", "dress_code", "opening_hours", "language", "plugs", "accessibility"}
+)
+
+# The web search's topics a travel guide also covers.
+GUIDE_TOPICS = frozenset(
+    {"food", "vegetarian", "nightlife", "areas", "beaches", "free_things", "with_children"}
+)
+# What the trace says for each fact looked up, and for the travel guide.
+CHECKED: dict[Looked, str] = {
     "map": "Checked the map of {name}",
     "place_intro": "Read about {name}",
     "climate_chart": "Checked typical weather for {name}",
@@ -280,8 +295,9 @@ CHECKED: dict[FactKind, str] = {
     "public_holidays": "Checked public holidays in {name}",
     "money": "Checked money in {name}",
     "advice_card": "Checked travel advice for {name}",
+    "guide": "Checked the travel guide to {name}",
 }
-COULD_NOT_GET: dict[FactKind, str] = {
+COULD_NOT_GET: dict[Looked, str] = {
     "map": "Couldn't get the map of {name}",
     "place_intro": "Couldn't get an introduction to {name}",
     "climate_chart": "Couldn't get typical weather for {name}",
@@ -291,10 +307,11 @@ COULD_NOT_GET: dict[FactKind, str] = {
     "public_holidays": "Couldn't get public holidays for {name}",
     "money": "Couldn't get an exchange rate for {name}",
     "advice_card": "Couldn't get travel advice for {name}",
+    "guide": "Couldn't read the travel guide to {name}",
 }
 
 
-def checked_lines(asked: Sequence[tuple[FactKind, bool]], place: TripPlace) -> tuple[str, ...]:
+def checked_lines(asked: Sequence[tuple[Looked, bool]], place: TripPlace) -> tuple[str, ...]:
     """One line for each fact looked up: "Checked ..." only when it was found."""
     lines = (
         (CHECKED[kind] if got else COULD_NOT_GET[kind]).format(name=place.name)
@@ -393,15 +410,25 @@ class Supervisor:
         result = classified.result
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify")
+        intent, topic = result.intent, classified.topic
+        # An advice question is the official page's, whatever web topic it was read as. "What's
+        # Lisbon like for food?" asks what the place is like, which the travel guide answers,
+        # though its topic is also one the web search takes (#438) or none at all. Drinking water
+        # is the web search's (decision 0019), as are the other topics in ADVICE_WORD_TOPICS.
+        liked = asks_what_it_is_like(turn.text) and (topic is None or topic in GUIDE_TOPICS)
+        if (
+            intent == "unsupported_travel"
+            and topic not in ADVICE_WORD_TOPICS
+            and (asks_advice(turn.text) or liked)
+        ):
+            intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
             "not_travel": "decline",
             "unsupported_travel": "search",
             "destination_facts": "research",
-        }.get(result.intent, "not_yet")
-        return Routed(
-            turn, route, intent=result.intent, places=classified.places, topic=classified.topic
-        )
+        }.get(intent, "not_yet")
+        return Routed(turn, route, intent=intent, places=classified.places, topic=topic)
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -458,7 +485,7 @@ class Supervisor:
             return Reply(CANT_HELP_TEXT)
         current = turn.places.current
         saved = turn.saved if current is not None and same_place(current, place) else ()
-        asked: list[tuple[FactKind, bool]] = []
+        asked: list[tuple[Looked, bool]] = []
         reply = await self._team.research(
             question,
             place,
@@ -474,7 +501,7 @@ class Supervisor:
         """The official page's answer about `place`."""
         if self._team.advise is None:
             return Reply(CANT_HELP_TEXT)
-        asked: list[tuple[FactKind, bool]] = []
+        asked: list[tuple[Looked, bool]] = []
         reply = await advised(
             question,
             place,

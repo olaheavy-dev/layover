@@ -11,6 +11,9 @@ One server serves Layover's tools to any MCP client:
 - `place_fact(kind, month, amount)`: one of the trip panel's facts (app/facts/asking.py), for the
   place the server bound with `bind_place` before the run. A client names no place, at most four
   calls are answered for one question, and nothing is saved.
+- `search_guides()`: searches the bound place's travel guide with the traveller's own question
+  (app/facts/asking.py). It takes nothing from the client and gives back a status only, never the
+  guide's text: anyone can edit a guide.
 
 Keys come from settings only, through the search the server is built with; no tool takes a key,
 a link or a trip. Layover's agents connect in process (`mcp.Client(server)`, the MCP Python SDK
@@ -54,7 +57,12 @@ PLACE_FACT_DESCRIPTION = (
     "time_difference uses today's date. amount: only for money, a sum in pounds exactly as the "
     'question writes it, such as "£500". Never add, multiply or convert it.'
 )
-TOOLS = ("find_departure", "web_search", "place_fact")
+SEARCH_GUIDES_DESCRIPTION = (
+    "Search the travel guide to the place this question is about, with the traveller's own "
+    "question; Layover has already chosen the place. It returns a status only: Layover picks and "
+    "quotes the passages itself. Not for entry, health or safety questions."
+)
+TOOLS = ("find_departure", "web_search", "place_fact", "search_guides")
 RETRY_AFTER = {"Retry-After": "300"}
 
 SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
@@ -67,12 +75,13 @@ def build_server(
     facts: asking.FactAccess | None = None,
 ) -> MCPServer:
     """`on_not_searchable` (the baseline's) is told why a question could not be searched, so its
-    reply can use the same fixed wording as the team's. Without `facts`, `place_fact` answers
-    that there is no place."""
+    reply can use the same fixed wording as the team's. Without `facts`, `place_fact` and
+    `search_guides` answer that there is no place."""
     server = MCPServer(
         "layover",
         instructions=(
-            "Layover's tools: UK departure airports, a checked web search and facts about a place."
+            "Layover's tools: UK departure airports, a checked web search, facts about a place and "
+            "its travel guide."
         ),
     )
 
@@ -108,6 +117,10 @@ def build_server(
         amount: str | None = None,
     ) -> dict[str, Any]:
         return await asking.place_fact(facts, kind, month, amount)
+
+    @server.tool(name="search_guides", description=SEARCH_GUIDES_DESCRIPTION)
+    async def search_guides() -> dict[str, Any]:
+        return await asking.search_guides(facts)
 
     return server
 

@@ -37,6 +37,9 @@ MAX_AGE = timedelta(days=30)
 RETRY_PASSING = timedelta(minutes=5)
 RETRY_FAILED = timedelta(hours=1)
 RETRY_NO_GUIDE = timedelta(days=1)
+# How long the two calls for a guide may take together. Ending here, not at the caller's limit,
+# leaves time to use a stored copy and to note the wait.
+FETCH_LIMIT_S = 8.0
 # The database failing to answer or to hold a value. A mistake in a query is not among them.
 DATABASE_ERRORS = (OperationalError, DataError, PoolTimeout)
 
@@ -111,7 +114,11 @@ async def _wait(
 
 
 async def ensure_guide(
-    place: TripPlace, *, client: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession]
+    place: TripPlace,
+    *,
+    client: httpx.AsyncClient,
+    sessions: async_sessionmaker[AsyncSession],
+    fetch_limit_s: float = FETCH_LIMIT_S,
 ) -> bool:
     """Store the place's guide if it is missing or old. False when there is no guide; raises
     `SourceFailed` when there is no stored copy and it cannot be read or saved."""
@@ -129,7 +136,12 @@ async def ensure_guide(
             raise SourceFailed("not tried again yet")
         return held is not None
     try:
-        fetched = await fetch_guide(place.id, client=client)
+        try:
+            async with asyncio.timeout(fetch_limit_s):
+                fetched = await fetch_guide(place.id, client=client)
+        except TimeoutError as error:
+            log.warning("guide_fetch_too_slow", source=WIKIVOYAGE)
+            raise SourceFailed("too slow") from error
         # Splitting a long page takes a moment: off the event loop.
         passages = [] if fetched is None else await asyncio.to_thread(split, fetched.wikitext)
         if fetched is None or not passages:
@@ -140,7 +152,7 @@ async def ensure_guide(
         if isinstance(error, PageUnusable):  # the fetch logs its own failures
             log.error("guide_failed", source=WIKIVOYAGE, error=type(error).__name__)
         # A timeout or a lost connection, not an answer such as a 429.
-        passing = held is None and isinstance(error.__cause__, httpx.TransportError)
+        passing = held is None and isinstance(error.__cause__, httpx.TransportError | TimeoutError)
         await _wait(place.id, True, RETRY_PASSING if passing else RETRY_FAILED, sessions)
         if held is not None:
             return True

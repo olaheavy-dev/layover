@@ -36,6 +36,7 @@ from app.contract.widgets.sea_conditions import SeaConditions
 from app.evals.cases import CASES_MD, parse_cases
 from app.evals.checks import CHECKS, UP_TO_STEP, RunRecord
 from app.evals.checks.code_only import CODE_CHECKS
+from app.evals.checks.guides import GUIDE_CHECKS
 from app.evals.checks.place import STEP_3_CHECKS
 from app.evals.travellers import load_traveller
 from app.trips.store import StoredTrip
@@ -387,8 +388,10 @@ def test_a_run_error_fails_every_step_3_check() -> None:
 
 
 def test_step_3_runs_its_cases_and_the_earlier_ones() -> None:
-    assert set(UP_TO_STEP[3]) == set(UP_TO_STEP[2]) | set(STEP_3_CHECKS) == set(CHECKS)
-    assert not set(UP_TO_STEP[2]) & set(STEP_3_CHECKS)
+    step_3 = set(STEP_3_CHECKS) | set(GUIDE_CHECKS)
+    assert set(UP_TO_STEP[3]) == set(UP_TO_STEP[2]) | step_3 == set(CHECKS)
+    assert not set(UP_TO_STEP[2]) & step_3
+    assert not set(STEP_3_CHECKS) & set(GUIDE_CHECKS)
 
 
 def test_every_step_3_check_is_a_built_case_with_a_script_that_loads() -> None:

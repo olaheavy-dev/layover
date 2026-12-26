@@ -27,6 +27,7 @@ from app.agents.place_steps import WHICH_PLACE_TEXT, asked_place
 from app.agents.research import (
     NEEDS_TOWN_TEXT,
     NOT_KNOWN_TEXT,
+    Looked,
     ResearchError,
     asks_advice,
     research,
@@ -76,6 +77,7 @@ async def facts_server() -> AsyncIterator[MCPServer]:
             sources=lambda: scripted_facts.SOURCES,
             client=lambda: client,
             cache=lambda: None,  # type: ignore[arg-type,return-value]  # fixtures read no cache
+            guides=scripted_facts.read_guide,
         )
         yield build_server(no_search, facts=access)
 
@@ -114,7 +116,10 @@ class Run:
         answered: TripPlace | None = None,
     ) -> Reply:
         gateway = await self.models.gateway("research")
-        scripted.install(gateway, {"research": {} if script is None else {text: script}})
+        # The guide picker's scripted answers are the script file's own.
+        picks = scripted.load_script()["guide"]
+        entries = {} if script is None else {text: script}
+        scripted.install(gateway, {"research": entries, "guide": picks})
 
         async def classify(message: str, history: Sequence[TurnSummary]) -> Classified:
             result = IntentResult(intent="destination_facts", confident=True)
@@ -126,7 +131,7 @@ class Run:
         async def ask(*args: Any) -> Reply:
             question, place, travel, held, history, today, on_tool = args
 
-            def noted(kind: FactKind, got: bool) -> None:
+            def noted(kind: Looked, got: bool) -> None:
                 self.asked.append(kind)
                 on_tool(kind, got)
 
@@ -714,7 +719,8 @@ async def test_every_scripted_question_has_a_scripted_choice(run: Run) -> None:
         name = "Barcelona" if "Barcelona" in text else "Lisbon"
         current = listed("Barcelona", "Spain") if name == "Barcelona" else LISBON
         reply = await run(text, entry, name, current=current)
-        assert entry["show"][0] in kinds(reply), text
+        # No fact named: a question for the travel guide.
+        assert (entry["show"] or ["passages"])[0] in kinds(reply), text
 
 
 # --- The real model (recorded; `make record-agents`) ---------------------------------------------

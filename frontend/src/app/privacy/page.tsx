@@ -36,6 +36,7 @@ export const metadata: Metadata = { title: "Privacy" };
 // 9. Maps send the IP address and the map area to OpenFreeMap: register 9 Dec 2026 ("Accept, name it
 //    in notice"); frontend/src/lib/csp.ts (OPENFREEMAP_ORIGIN); the welcome map, the trip map and the
 //    shared-trip map all use it (WelcomeMap.tsx, TripMap.tsx).
+// 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
 // 11. Explore: the browser asks Layover only (src/lib/explore.ts calls /api/v1/places and
 //    /api/v1/explore/{slug}); Layover's backend then asks Overpass, the FSA ratings service and
 //    Wikivoyage, with the place's name or position from Layover's own list and never the visitor's
@@ -49,7 +50,11 @@ export const metadata: Metadata = { title: "Privacy" };
 //    are saved with the trip: backend/src/app/trips/models.py (trips.place, trip_facts). Travel
 //    advice asks GOV.UK for one page by its address, chosen from Layover's reviewed table:
 //    backend/src/app/sources/fcdo.py and fcdo_pages.py.
-// 10. Fonts come from Layover's own site: frontend/src/app/fonts.ts; CSP `font-src 'self'`.
+// 13. Travel guides: backend/src/app/guides/fetch.py sends Wikidata the place's ID and
+//    Wikivoyage a page title; guides/search.py searches the stored copy; agents/guides.py sends the
+//    question and the passages to the model (test_guides.py, "the question is not sent to the
+//    guide's hosts").
+
 const LINK = "text-text-link underline";
 
 function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -127,6 +132,14 @@ export default function Privacy() {
             trip&apos;s place or for a place you ask about entry or safety. GOV.UK receives only
             which country&apos;s or territory&apos;s page is asked for. Daylight, the time
             difference and public holidays are worked out on Layover&apos;s own servers.
+          </p>
+          <p id="guides">
+            <strong>Travel guides.</strong> When you ask about a place, Layover&apos;s own servers
+            may ask Wikidata which Wikivoyage guide is about it, and then ask Wikivoyage for that
+            guide. Wikidata receives only the place&apos;s ID in Wikidata, and Wikivoyage only the
+            guide&apos;s title. Your question is not sent to either: Layover searches its own copy
+            of the guide. To choose what to quote, the AI model reads your question and some
+            passages from the guide.
           </p>
           <p>
             <strong>Maps.</strong> The maps come from OpenFreeMap. When a map shows, your browser

@@ -16,8 +16,11 @@ from pydantic import HttpUrl, TypeAdapter
 
 from app.contract.common import SourceLabel
 from app.contract.facts import FactKind
+from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets import Widget
+from app.contract.widgets.passages import Passage, Passages
 from app.facts import FactContext, FactSource, registry, travel
+from app.guides.search import is_safety_warning
 from app.sources import fcdo
 from app.sources.facts_point import NO_POSITION, facts_point
 from app.sources.fcdo_pages import page_url
@@ -53,6 +56,33 @@ async def read_advice(slug: str) -> fcdo.Page:
         label=_label().model_copy(
             update={"source_url": HttpUrl(page_url(slug)), "captured_at": datetime.now(UTC)}
         ),
+    )
+
+
+async def read_guide(place: TripPlace, question: str) -> Passages:
+    """A made-up travel guide card, so scripted answers fetch and store no guide."""
+    guide = _load()["guide"]
+    return Passages(
+        kind="passages",
+        state="filled",
+        place=place.name,
+        title=f"Travel guide: {place.name}",
+        about=PlaceRef(id=place.id, country=place.country),
+        passages=[
+            Passage(
+                id=f"sample-guide-{number}",
+                licence="CC BY-SA 4.0",
+                licence_url=HttpUrl("https://creativecommons.org/licenses/by-sa/4.0/"),
+                heading=heading,
+                text=text,
+                url=HttpUrl("https://en.wikivoyage.org/"),
+                source_name="Sample guide",
+                updated_on=date.fromisoformat(guide["revised_on"]),
+                crime_warning=is_safety_warning(section, heading, text),
+            )
+            for number, (section, heading, text) in enumerate(guide["passages"], start=1)
+        ],
+        sources=[_label()],
     )
 
 

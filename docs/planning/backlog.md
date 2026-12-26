@@ -78,7 +78,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 134 | #244 | Evaluations: "no search was made" should say what the traveller got instead | Build 3 | `noticed` in the plan for #236 (batch A) |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 3 | `noticed` in the plan for #80 (batch B) |
 | 213 | #427 | Eleven open issues have no backlog row, and `TASKS.md` points at closed #35 | Build 3 | `noticed` at the start of the 22 Dec 2026 session |
-| 223 | #438 | The research agent uses travel advice and guides | Build 3 | Step 3, wave 2, PR 11 |
 | 224 | #456 | Run wave 1's evaluations with the real models | Build 3 | Step 3, wave 1: moved from #434; the owner starts it, from January 2027 |
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; needs a plan, because the place list holds no population |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 3 | `noticed` during step 3 |
@@ -97,8 +96,11 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 248 | #486 | Two places in one question still hit the limit of seven | Build 3 | `noticed` in the review of #484 |
 | 249 | #487 | Some places have a Wikivoyage guide under another Wikidata item | Build 3 | `noticed` in the review of #436 |
 | 250 | #488 | Long lists with an introduction are left out of the stored guides | Build 3 | `noticed` while building #436 |
-| 254 | #494 | Guide search quotes passages for questions the guide can't answer | Build 3 | `noticed` while building #437; settle it before or in #438 |
+| 254 | #494 | Guide search quotes passages for questions the guide can't answer | Build 3 | `noticed` while building #437; built in #438; close it with the counts from #456 |
 | 256 | #497 | Update `pillow` when its flaw is fixed, and remove the exception | Build 3 | From #437; waits for a fixed version |
+| 258 | #499 | Search the web when a place's guide has nothing? | Build 3 | From #438: the owner decides after trying it |
+| 259 | #500 | Should a tap water question show GOV.UK's health advice? | Build 3 | `noticed` while building #438 |
+| 260 | #501 | Budgets: a very long number raises an error, and four yeses with a budget are missed | Build 3 | `noticed` in #438's last review |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
@@ -109,8 +111,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 251 | #490 | Yakassé-Feyassé is listed under France | Build 3 | `noticed` in the review of #435 |
 | 252 | #491 | Cook Islands, Niue and Tokelau are not in the place list | Build 3 | `noticed` in the review of #435 |
 | 253 | #492 | Links inside quoted travel advice are dropped | Build 3 | `noticed` in the review of #435 |
-| 255 | #496 | A budget such as "£800 for two" is asked for again | Build 3 | `noticed` while recording for #435 |
-| 257 | #498 | The comparison agent's instructions on entry and safety questions need four small fixes | Build 3 | `review-followup` from #435; do it in #438, which records again |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
 | 119 | #222 | Before step 7: the first-message lock needs a direct database connection and pool headroom | Build 7 | `noticed` in PR E1 (#158); settle before step 7 opens chat to the public |

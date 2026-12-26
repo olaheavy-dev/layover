@@ -298,6 +298,20 @@ export interface components {
             has_map: boolean;
         };
         /**
+         * AdviceLink
+         * @description GOV.UK's travel advice, linked under a quoted safety warning. `country` is the one the
+         *     linked page is about; None on the general page, for a place with no page of its own.
+         */
+        AdviceLink: {
+            /** Country */
+            country?: string | null;
+            /**
+             * Url
+             * Format: uri
+             */
+            url: string;
+        };
+        /**
          * Airport
          * @description An airport the map can place. An airport we cannot place is not sent.
          */
@@ -1196,6 +1210,11 @@ export interface components {
              * @default false
              */
             open: boolean;
+            /**
+             * Crime Warning
+             * @default false
+             */
+            crime_warning: boolean;
         };
         /** Passages */
         Passages: {
@@ -1218,6 +1237,14 @@ export interface components {
             place: string;
             /** Passages */
             passages?: components["schemas"]["Passage"][];
+            /** Title */
+            title?: string | null;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            advice_link?: components["schemas"]["AdviceLink"] | null;
         };
         /**
          * Pin

@@ -23,49 +23,51 @@ interactions:
       `web_search`: a travel question that is not a plan and not about facts, a day-by-day
       plan or fares, for example packing, tipping customs, plug sockets or local transport.
       Call `web_search` once, then give this outcome.\\n- `facts`: a question about
-      one place (entry and visa rules, weather, what it is like, money and exchange,
-      holidays, time difference, safety advice). Answer it as \\\"Answering a question
-      about a place\\\" says, then give this outcome.\\n- `not_yet`: a day-by-day
-      plan for a stay (a length of stay with one place and nothing else, for example
-      \\\"a week in Seville\\\"), or flights, fares, airports or getting to and from
-      an airport or station. Set `intent` to `itinerary` or `fares_and_transport`.
-      Call no tool.\\n- `decline`: anything not about travel (for example investing,
-      coding, homework, health advice unrelated to a trip). Call no tool.\\n- `clarify`:
-      you are not confident which outcome fits, or `web_search` told you which country
-      is needed or that only one place can be searched. Write one short question in
-      British English in `question`. Never guess.\\n\\nReading a trip message for
-      `update_brief`: fill in only what the latest message says, including corrections
-      to the brief so far. Leave everything else null. Never guess, never fill in
-      a value the traveller did not give, and never do arithmetic.\\n\\n- `origin_text`:
-      the traveller's own words for where they would fly from (a town, an airport
-      or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool
-      `find_departure` to see whether the words name a UK airport, but copy the traveller's
-      words, not the tool's answer. When the traveller picks one of the airports offered,
-      copy that airport's name.\\n- `when`: the traveller's words for when they want
-      to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
-      a date they did not give.\\n- `nights`: the number of nights, only when they
-      give it as a number of nights or a number of days or weeks you can read without
-      arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise null.\\n- `adults`
-      and `children`: how many adults and children are going, only when the message
-      says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\" is 2 adults).\\n-
-      `budget_text`: the traveller's own words for their total budget, for example
-      \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget` to see
-      whether the words are a clear amount in pounds, but copy the traveller's words,
-      not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
-      for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
-      message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
+      one place (entry and visa rules, weather, what it is like, what it is like for
+      something such as food or nightlife, money and exchange, holidays, time difference,
+      safety advice), or an entry or safety question about one place or more. Answer
+      it as \\\"Answering a question about a place\\\" says, then give this outcome.\\n-
+      `not_yet`: a day-by-day plan for a stay (a length of stay with one place and
+      nothing else, for example \\\"a week in Seville\\\"), or flights, fares, airports
+      or getting to and from an airport or station. Set `intent` to `itinerary` or
+      `fares_and_transport`. Call no tool.\\n- `decline`: anything not about travel
+      (for example investing, coding, homework, health advice unrelated to a trip).
+      Call no tool.\\n- `clarify`: you are not confident which outcome fits, or `web_search`
+      told you which country is needed or that only one place can be searched. Write
+      one short question in British English in `question`. Never guess.\\n\\nReading
+      a trip message for `update_brief`: fill in only what the latest message says,
+      including corrections to the brief so far. Leave everything else null. Never
+      guess, never fill in a value the traveller did not give, and never do arithmetic.\\n\\n-
+      `origin_text`: the traveller's own words for where they would fly from (a town,
+      an airport or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use
+      the tool `find_departure` to see whether the words name a UK airport, but copy
+      the traveller's words, not the tool's answer. When the traveller picks one of
+      the airports offered, copy that airport's name.\\n- `when`: the traveller's
+      words for when they want to go, for example \\\"May 2027\\\" or \\\"late May\\\".
+      Never add a year or a date they did not give.\\n- `nights`: the number of nights,
+      only when they give it as a number of nights or a number of days or weeks you
+      can read without arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise
+      null.\\n- `adults` and `children`: how many adults and children are going, only
+      when the message says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\"
+      is 2 adults).\\n- `budget_text`: the traveller's own words for their total budget,
+      for example \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget`
+      to see whether the words are a clear amount in pounds, but copy the traveller's
+      words, not the tool's answer.\\n- `feel`: the kind of trip they want, in their
+      words, for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only
+      when the message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
       the web with `web_search`: give the one place the question names, as the traveller
       wrote it, and its `country` only when the traveller or a recent turn says it.
       If Layover last asked which country a place is in, a short reply that is only
       a country answers that question: search again with the place from the earlier
       question. Choose `topic` from this list only when the question is clearly about
       that topic, and otherwise do not search: choose `clarify` or `not_yet`. Medicines,
-      weather, prices, visas, entry rules and safety are not topics. Never put people,
-      dates, numbers, health details or contact details in a place. If the traveller
-      names two places, do not search: choose `clarify` and ask for one place at a
-      time. If you have no `web_search` tool, choose `web_search` without calling
-      anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency and
-      paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
+      weather, prices, visas, entry rules and safety are not topics. A question about
+      drinking the tap water is the topic `tap_water`, not a safety question. Never
+      put people, dates, numbers, health details or contact details in a place. If
+      the traveller names two places, do not search: choose `clarify` and ask for
+      one place at a time. If you have no `web_search` tool, choose `web_search` without
+      calling anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency
+      and paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
       from the airport to the city centre\\n- `public_transport`: public transport\\n-
       `taxis`: taxis and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`:
       mobile data and eSIMs for visitors\\n- `customs`: local customs and etiquette
@@ -78,32 +80,47 @@ interactions:
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
       about a place: Layover's code writes the answer, so you only name the place
       and pick the facts. An entry or safety question (visas, documents, entry rules,
-      length of stay, health, crime, safety or walking at night) is answered as the
-      next paragraph says, and every other question as this one says. When the question
+      length of stay, health, crime, safety, hospitals, drugs and alcohol laws, local
+      laws, how women or LGBT travellers are treated, areas to avoid, what a place
+      is like at night or walking at night) is answered as the next paragraph says,
+      and every other question as this one says. A question about walking or being
+      alone at night or after dark is a safety question, whatever it says about the
+      weather (\\\"Is it warm enough to walk at night?\\\" is one). When the question
       names a place, call `ask_about` with it first. With no place named, Layover
       chooses the place. Then call `place_fact` for what the question needs, at most
       four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
       `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Call `search_guides`, once, when the question asks what the place is like for
+      something its travel guide covers and no fact above answers it (food and drink,
+      things to see and do, areas, nightlife, shopping, vegetarian food, free things,
+      things to do with children): it takes nothing and gives back a status only,
+      and Layover picks and quotes the guide's words itself. A question of what a
+      place is like for such a thing is `facts`, not `web_search`: \\\"What's Lisbon
+      like for food?\\\" is one. A practical question on a topic in the list above
+      (\\\"Where can I eat in Lisbon?\\\", \\\"How does public transport work in Rome?\\\")
+      is `web_search`. Never call `search_guides` for an entry or safety question.
       Pass `month` (1 to 12) only for a month the question names, once for each of
       two months. Pass `amount` only for money, as a sum in pounds exactly as the
       message writes it; never add, multiply or convert. Set `show` to the kinds of
-      the cards that answer, and `about` to `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
-      it from the official travel advice, so you only name the place. Call `ask_about`
-      once for each place the question names, in the order it names them. A country
-      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
-      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
-      is a place of its own. When the question names no place (\\\"do I need a visa
-      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
-      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
-      its name as `place` and its country as `country`. When it names no place, there
-      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
-      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
-      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
-      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
-      (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
-      null), and `show` and `about` (only for `facts`, otherwise an empty list and
-      null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
+      the cards that answer, and `about` to `other` (neither the facts nor the travel
+      guide can answer) or `facts`.\\n\\nAnswering an entry or safety question: Layover's
+      code answers it from the official travel advice, so you only name the place.
+      Call `ask_about` once for each place the question names, in the order it names
+      them. Never name where the traveller leaves from or flies from. Do not call
+      `ask_about` again for the same place when its status was `unclear`, with a country
+      added or in any other form. A country the question puts a place in (\\\"Goa
+      in India\\\") is that place's `country`, not a second place; a country it sets
+      beside a place (\\\"Paris or the USA\\\") is a place of its own. When the question
+      names no place (\\\"do I need a visa there?\\\"), call `ask_about` once with
+      the place under \\\"Last answer was about\\\" or, when there is no such line,
+      the place under \\\"Trip's place\\\": its name as `place` and its country as
+      `country`. When it names no place, there is no \\\"Last answer was about\\\"
+      line and \\\"Trip's place\\\" is (none), call nothing. Call no other tool: no
+      `place_fact` and no `web_search`, and no `search_guides`. Then give the outcome
+      `facts`, with `show` empty and `about` set to `entry_or_safety`, never `facts`.\\n\\nAnswer
+      only with the structured result: `outcome`, `intent` (only for `not_yet`, otherwise
+      null), `question` (only for `clarify`, otherwise null), and `show` and `about`
+      (only for `facts`, otherwise an empty list and null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
       what the traveller's latest message says about their trip and get the next\\nstep.
       Fill in only what the latest message says; leave the rest null. Layover's code\\nchecks
       the departure and the budget again and decides what happens next.\",\"input_schema\":{\"$defs\":{\"BriefExtraction\":{\"additionalProperties\":false,\"description\":\"What
@@ -112,8 +129,9 @@ interactions:
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
       the place a question is about: the place as the traveller wrote it (when they\\nname
       none, as the lines above their message give it), and its country only when they,
-      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
-      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      a\\nrecent turn or those lines say it. Call it before `place_fact` or `search_guides`;
+      for an\\nentry or safety question call it once for each place, and call nothing
+      else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -133,7 +151,10 @@ interactions:
       for a month the question names; call once for each month. With no month, the
       trip's month is used, and time_difference uses today's date. amount: only for
       money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
-      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"search_guides\",\"description\":\"Search
+      the travel guide to the place this question is about, with the traveller's own
+      question; Layover has already chosen the place. It returns a status only: Layover
+      picks and quotes the passages itself. Not for entry, health or safety questions.\",\"input_schema\":{\"properties\":{},\"title\":\"search_guidesArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -146,7 +167,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '13861'
+      - '15699'
       content-type:
       - application/json
       host:
@@ -177,8 +198,8 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiNXekfT8oaz3s82txwXT\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS5QoKEAgkGAI4AUIIdGhpbmtpbmcSDAfxMl9yZUgQrThqMBoMH/oKnia5+opsHpqQIjDt0/PF8cKgoCp7SR8fu6fSauW5Qa6DCKA35U9zvpT/QQVNRfTuBU4QyJI7a1QSbowqggoxzoGV3FZfkQ4rn6Ztm3P1itS+6jiemq9s4ZyUF/3Wk+VnU29sIxlRJzn74AkkGby3uLiTv2QVhiAb6tuRDZIGDP64KDOSBdXZqFloYeNX92YqWsN/jtQVE1ZqyCD0/mJw6Mr2rXURf6VqhO6g5UNEcsn7Gv9YTSQY6WE+CD/R1oEyg0E1RRMzEiduEQzohv4gGwNBEbiotPTNTQFYvyJtUeakZVNgkGbtmrMKdB7mz+gr57ZSZLfWc3VvxH76/B8KHHlAIsE5mNuAbyNxAxdVKh+IqOD8URKOX8bilvMBAwwyf5YsHSkOAK+u2hDlL7cm9GCAsLpMPYokEZgqvUbyxwCXgKZr+y9XEyvyG/6JTDV3ryYrNRun2ia4Kq9IyWSPOk3B+x15tsMzyVbeDIXFTGu8vwMNqwAZcRxB3i9tmbPZ+hKs3Usye8+JhYfvj0zSn+NeqdOq9RJQ0OOpnZ7Jf0tX76q8W+eeFA2biE2m5Emeec6UQHO8MeVtJT7YInbRaM0IPVwM8t0sewzl5VpuwzmC86RMCBP974Xl8guinSDzpFKp5OgjZAlMfzlykaj1+dM2I+R+3ymBgrPJUWZbYYyzoEtbK1plWG3b8LXSScij6Mw3BsuVHv0ITpSzJP1Wgdacbf1l/sWkX13ZcCVMaqeaDcC9yi3fzG/XoqKG4kphgE6Zc1GPhyplbuERJkzfyeFGg3bezNDFcTHohBK2SAgYp7rcMJOKYFp6XplyJtGTqAfYDbCOf2pcELjPVhJj9aYdiU23NyzOT8+fwjsgCtcLUnxxl9ZuvsXXvWwjUajoZN+QgbcIzp7iTw+NE+9OSlX2tWT6pPI1aypAmUMLWI9wmZ4RLNg9d2IRf45quYIMNY/6N+BRb4monHj/bv5KEhAwmKEkShRU8H0ke9lmMYVPvo37sVb01K3WZQ4fSOMni80Dmde+nQERhvjL+Wv8dG/rctP8IFkxAjHeIEHpcaG/nxWJHTslfmnKFe10Mb/j5GNLTAKGLBhkpXxKCN99r/I+7x4COPzUQaPrLYKKW7UmdyoEWS/bjNIDi8oLJUBwKxNrnhaaz9o8q/eL87JUnj9AtWK0vMzvXmamR3k1QVJDorpxw28zJUQIw44cbq3d6KPjXU07hSgDRqnLrOEng8Ktb6BCxzaEeUClQkHgROdtBlzK5J0V9pH96lCfEAZjIdwWTpmaoR5QwCTMT2j73E7gHhgs6HELoLjgnhkdrhVXnVwVHOe0Jc2R73+O8DISV5d5Ea1wJeGjPDp+QIGTzslX19gdi0xWPi+9h2Ozw3e5pwde+ozYQ6QaOTOxtMfSnNSUrnhap23i+XSmqIT3ugw6dlhQDLl/0TIo9s2OJ4p92eXYGK1wQwE0vdND+TKS/3dCGHNkt59KNvkXOhvgTXdQkevyo3UPN7XH9l0RGqm2K1psPqI3vmKv58oMLgkOtKjAFmYv8uGJn90BiXtWGeqG2/ltQt+332yV8Qy/m7SeCVOYq9Ga4SsX20NTcRaRvxkzMMrrfLjAgdxrg2bzXu6iYvczF5GWDbZYYwpxA3wzNEQWIEL2xWBxOjn3Xyhil6dQ3ktdVmFMAYRwCdZLtv6CSIQv1zzJX+VBbcuRmG7ruiTSTWsOXTYOJTjVr0QUCKXY9/FKHNsFzjDQK2xYVnF3T1ZjudM6FLJWtYCf14wrh46LtI7lmZqoEO7aMWJiGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"},\"caller\":{\"type\":\"direct\"}},{\"type\":\"tool_use\",\"id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
-        \xA3800 for two\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":5509,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":340,\"output_tokens_details\":{\"thinking_tokens\":237},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiQXAciSpg4t7wSKZhUym\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSyAgKEAgkGAI4AUIIdGhpbmtpbmcSDOZWzMuWj4DKnkKWlhoMCWi0Q2eRKvBFam+fIjAp50CbI8G0SJdwPO+c524QBUPw9LpyoCZIBjP43p5BDi8guGAIMiipgcC5j6LDPKoq5Qcco2D60v0kEC476/kHT0pehqOwvRmWlYt5d3gLN5y4tsIQXnDGV+6HIFVEm/JDLWfNjTORQnL2K9u2b6iAgw6R54s9Wfl+FcP+pj/tXiWBI3R3WggEm7nJgRVd9PkLBIks0IYXMpddoaEhByj5AkfWMH6vgYv48ch4oxvHXHrK//1ezCTjJ8yD/i78GDrNNjtN+pgujOcBXJK34B+3ANQts4jiRFIuGpeaynkvwZeVX6+euFej7yHva7hTcsoZ9y4v5PpFsgkgE9wauIhF25DIDWMTI3v3IDBQerCqJvTQ/T604OUjw8TneSnieG1/5H52AWn3Ac8AitY2PJwIGQk32DVbTuWQHMGHQ1T3PV7zRNaDGTipFbTYtgySFecFTgxCD70yGoL+8Yw9uY4+e29JqrGmxnf+M4Ej03KFVjALcitbpOqNQPn6QK5H4sVMzXF2OdSPAzmKefB6BiLV8q9mq6DVmda4m8OSyUftbSA+xAdrQQ8MsK/Wwi3w+QWqbz0KeN5tg8IIujMNBhkLp0TBeXdNCTVq27b++7Ne01NEBbz6/wJMNrfAIqEtuejMJDQnxQOfVvfcq2xe7Ju06fjzazH7RNwr8HUOtuqf0QQeh3XBx3Q0y4CkQCBjhAJMtRj6FdvqZcvaSqov7mUBtrnq6gA2hrwgWl5iohVif+hzrqAtbCQpLmYIBh/oTk4Wk1DLoRPSjnWCO3fH+zPcwwle5aMfQ7XItKj42oxjAhbeA4WtEsx9TFG/Xxx2Ygyx1vNVMjW/1ApdH9oYHjm7Rx/yOky11DUbkKJU2DBzLuWeBszNncmBa3Hmm9uXPu/V7009XUU3ZbfA5dGjRjD02TNVNdSq093rfwLma3DpvPB6HnAk7eBxiaeq8u84u1I9s8QDdY2n3v8XT78uIEDGcFglbIy4fB5wLB37Oq8DjgyP5FN5nv8GgZCygX6smQ69KHb1ESwvtve+F+z05bulLhEs84XneolAH2ZawmSeu6d3E+WgqYZap2EabeM9fH1TQ6L7ArVwYiZA6oNleoGlGulfbCb1lnjGhCG7sZ5EeWJFDdR4KzErfC4gMTui18JIRHkmcNOCHt0r/BVUWY45GC1vEB9DJkGivpm9LKHzcDgHAFDepgHWN4KLWWFpWhUyC/CutCQsZXyZeyQEcqlheFIc0zHllCfY+LRR2EejRJ3bi6yuzneHII4B0hHiKhWtatdzZuM6itHcPkS2Hj5SloUNS8mdYLzPwlqKfTRTADVMeVP/Xan2KC+7TGgDZ6PKvDfJKjbpgRZ+GNh/0aH25fdpja5gxnGBny003b7TQiKVKmKXPZX/GAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XszVmUwGS1novcA7P4MXt3\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"},\"caller\":{\"type\":\"direct\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01Pvj1NPczZJ7ENrSXZaE2dD\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
+        \xA3800\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":6080,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":257,\"output_tokens_details\":{\"thinking_tokens\":157},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json
@@ -189,10 +210,11 @@ interactions:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
       so far: {}\\nLayover asked last: (nothing yet)\\nTrip's place: (none)\\nTrip's
       travel month: not set\\nLatest message from the traveller: Somewhere warm in
-      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS5QoKEAgkGAI4AUIIdGhpbmtpbmcSDAfxMl9yZUgQrThqMBoMH/oKnia5+opsHpqQIjDt0/PF8cKgoCp7SR8fu6fSauW5Qa6DCKA35U9zvpT/QQVNRfTuBU4QyJI7a1QSbowqggoxzoGV3FZfkQ4rn6Ztm3P1itS+6jiemq9s4ZyUF/3Wk+VnU29sIxlRJzn74AkkGby3uLiTv2QVhiAb6tuRDZIGDP64KDOSBdXZqFloYeNX92YqWsN/jtQVE1ZqyCD0/mJw6Mr2rXURf6VqhO6g5UNEcsn7Gv9YTSQY6WE+CD/R1oEyg0E1RRMzEiduEQzohv4gGwNBEbiotPTNTQFYvyJtUeakZVNgkGbtmrMKdB7mz+gr57ZSZLfWc3VvxH76/B8KHHlAIsE5mNuAbyNxAxdVKh+IqOD8URKOX8bilvMBAwwyf5YsHSkOAK+u2hDlL7cm9GCAsLpMPYokEZgqvUbyxwCXgKZr+y9XEyvyG/6JTDV3ryYrNRun2ia4Kq9IyWSPOk3B+x15tsMzyVbeDIXFTGu8vwMNqwAZcRxB3i9tmbPZ+hKs3Usye8+JhYfvj0zSn+NeqdOq9RJQ0OOpnZ7Jf0tX76q8W+eeFA2biE2m5Emeec6UQHO8MeVtJT7YInbRaM0IPVwM8t0sewzl5VpuwzmC86RMCBP974Xl8guinSDzpFKp5OgjZAlMfzlykaj1+dM2I+R+3ymBgrPJUWZbYYyzoEtbK1plWG3b8LXSScij6Mw3BsuVHv0ITpSzJP1Wgdacbf1l/sWkX13ZcCVMaqeaDcC9yi3fzG/XoqKG4kphgE6Zc1GPhyplbuERJkzfyeFGg3bezNDFcTHohBK2SAgYp7rcMJOKYFp6XplyJtGTqAfYDbCOf2pcELjPVhJj9aYdiU23NyzOT8+fwjsgCtcLUnxxl9ZuvsXXvWwjUajoZN+QgbcIzp7iTw+NE+9OSlX2tWT6pPI1aypAmUMLWI9wmZ4RLNg9d2IRf45quYIMNY/6N+BRb4monHj/bv5KEhAwmKEkShRU8H0ke9lmMYVPvo37sVb01K3WZQ4fSOMni80Dmde+nQERhvjL+Wv8dG/rctP8IFkxAjHeIEHpcaG/nxWJHTslfmnKFe10Mb/j5GNLTAKGLBhkpXxKCN99r/I+7x4COPzUQaPrLYKKW7UmdyoEWS/bjNIDi8oLJUBwKxNrnhaaz9o8q/eL87JUnj9AtWK0vMzvXmamR3k1QVJDorpxw28zJUQIw44cbq3d6KPjXU07hSgDRqnLrOEng8Ktb6BCxzaEeUClQkHgROdtBlzK5J0V9pH96lCfEAZjIdwWTpmaoR5QwCTMT2j73E7gHhgs6HELoLjgnhkdrhVXnVwVHOe0Jc2R73+O8DISV5d5Ea1wJeGjPDp+QIGTzslX19gdi0xWPi+9h2Ozw3e5pwde+ozYQ6QaOTOxtMfSnNSUrnhap23i+XSmqIT3ugw6dlhQDLl/0TIo9s2OJ4p92eXYGK1wQwE0vdND+TKS/3dCGHNkt59KNvkXOhvgTXdQkevyo3UPN7XH9l0RGqm2K1psPqI3vmKv58oMLgkOtKjAFmYv8uGJn90BiXtWGeqG2/ltQt+332yV8Qy/m7SeCVOYq9Ga4SsX20NTcRaRvxkzMMrrfLjAgdxrg2bzXu6iYvczF5GWDbZYYwpxA3wzNEQWIEL2xWBxOjn3Xyhil6dQ3ktdVmFMAYRwCdZLtv6CSIQv1zzJX+VBbcuRmG7ruiTSTWsOXTYOJTjVr0QUCKXY9/FKHNsFzjDQK2xYVnF3T1ZjudM6FLJWtYCf14wrh46LtI7lmZqoEO7aMWJiGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
-      \xA3800 for two\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
+      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSyAgKEAgkGAI4AUIIdGhpbmtpbmcSDOZWzMuWj4DKnkKWlhoMCWi0Q2eRKvBFam+fIjAp50CbI8G0SJdwPO+c524QBUPw9LpyoCZIBjP43p5BDi8guGAIMiipgcC5j6LDPKoq5Qcco2D60v0kEC476/kHT0pehqOwvRmWlYt5d3gLN5y4tsIQXnDGV+6HIFVEm/JDLWfNjTORQnL2K9u2b6iAgw6R54s9Wfl+FcP+pj/tXiWBI3R3WggEm7nJgRVd9PkLBIks0IYXMpddoaEhByj5AkfWMH6vgYv48ch4oxvHXHrK//1ezCTjJ8yD/i78GDrNNjtN+pgujOcBXJK34B+3ANQts4jiRFIuGpeaynkvwZeVX6+euFej7yHva7hTcsoZ9y4v5PpFsgkgE9wauIhF25DIDWMTI3v3IDBQerCqJvTQ/T604OUjw8TneSnieG1/5H52AWn3Ac8AitY2PJwIGQk32DVbTuWQHMGHQ1T3PV7zRNaDGTipFbTYtgySFecFTgxCD70yGoL+8Yw9uY4+e29JqrGmxnf+M4Ej03KFVjALcitbpOqNQPn6QK5H4sVMzXF2OdSPAzmKefB6BiLV8q9mq6DVmda4m8OSyUftbSA+xAdrQQ8MsK/Wwi3w+QWqbz0KeN5tg8IIujMNBhkLp0TBeXdNCTVq27b++7Ne01NEBbz6/wJMNrfAIqEtuejMJDQnxQOfVvfcq2xe7Ju06fjzazH7RNwr8HUOtuqf0QQeh3XBx3Q0y4CkQCBjhAJMtRj6FdvqZcvaSqov7mUBtrnq6gA2hrwgWl5iohVif+hzrqAtbCQpLmYIBh/oTk4Wk1DLoRPSjnWCO3fH+zPcwwle5aMfQ7XItKj42oxjAhbeA4WtEsx9TFG/Xxx2Ygyx1vNVMjW/1ApdH9oYHjm7Rx/yOky11DUbkKJU2DBzLuWeBszNncmBa3Hmm9uXPu/V7009XUU3ZbfA5dGjRjD02TNVNdSq093rfwLma3DpvPB6HnAk7eBxiaeq8u84u1I9s8QDdY2n3v8XT78uIEDGcFglbIy4fB5wLB37Oq8DjgyP5FN5nv8GgZCygX6smQ69KHb1ESwvtve+F+z05bulLhEs84XneolAH2ZawmSeu6d3E+WgqYZap2EabeM9fH1TQ6L7ArVwYiZA6oNleoGlGulfbCb1lnjGhCG7sZ5EeWJFDdR4KzErfC4gMTui18JIRHkmcNOCHt0r/BVUWY45GC1vEB9DJkGivpm9LKHzcDgHAFDepgHWN4KLWWFpWhUyC/CutCQsZXyZeyQEcqlheFIc0zHllCfY+LRR2EejRJ3bi6yuzneHII4B0hHiKhWtatdzZuM6itHcPkS2Hj5SloUNS8mdYLzPwlqKfTRTADVMeVP/Xan2KC+7TGgDZ6PKvDfJKjbpgRZ+GNh/0aH25fdpja5gxnGBny003b7TQiKVKmKXPZX/GAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XszVmUwGS1novcA7P4MXt3\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01Pvj1NPczZJ7ENrSXZaE2dD\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
+      \xA3800\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01XszVmUwGS1novcA7P4MXt3\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
       \\\"found\\\", \\\"options\\\": [{\\\"kind\\\": \\\"airport\\\", \\\"codes\\\":
-      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"content\":[{\"type\":\"text\",\"text\":\"unclear\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
+      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01Pvj1NPczZJ7ENrSXZaE2dD\",\"content\":[{\"type\":\"text\",\"text\":\"clear
+      amount in pounds\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
       the agent decided. Only the outcome, the intent for `not_yet`, the question
       for\\n`clarify` and, for `facts`, which facts answer are read: every other word
       is Layover's own.\",\"properties\":{\"outcome\":{\"enum\":[\"brief\",\"web_search\",\"facts\",\"decline\",\"not_yet\",\"clarify\"],\"title\":\"Outcome\",\"type\":\"string\"},\"intent\":{\"anyOf\":[{\"enum\":[\"plan_trip\",\"destination_facts\",\"itinerary\",\"fares_and_transport\",\"unsupported_travel\",\"not_travel\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Intent\"},\"question\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Question\"},\"show\":{\"items\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"type\":\"string\"},\"title\":\"Show\",\"type\":\"array\"},\"about\":{\"anyOf\":[{\"enum\":[\"facts\",\"entry_or_safety\",\"other\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"About\"}},\"required\":[\"outcome\",\"intent\",\"question\",\"show\",\"about\"],\"title\":\"BaselineAnswer\",\"type\":\"object\"}}},\"stream\":false,\"system\":\"You
@@ -212,49 +234,51 @@ interactions:
       `web_search`: a travel question that is not a plan and not about facts, a day-by-day
       plan or fares, for example packing, tipping customs, plug sockets or local transport.
       Call `web_search` once, then give this outcome.\\n- `facts`: a question about
-      one place (entry and visa rules, weather, what it is like, money and exchange,
-      holidays, time difference, safety advice). Answer it as \\\"Answering a question
-      about a place\\\" says, then give this outcome.\\n- `not_yet`: a day-by-day
-      plan for a stay (a length of stay with one place and nothing else, for example
-      \\\"a week in Seville\\\"), or flights, fares, airports or getting to and from
-      an airport or station. Set `intent` to `itinerary` or `fares_and_transport`.
-      Call no tool.\\n- `decline`: anything not about travel (for example investing,
-      coding, homework, health advice unrelated to a trip). Call no tool.\\n- `clarify`:
-      you are not confident which outcome fits, or `web_search` told you which country
-      is needed or that only one place can be searched. Write one short question in
-      British English in `question`. Never guess.\\n\\nReading a trip message for
-      `update_brief`: fill in only what the latest message says, including corrections
-      to the brief so far. Leave everything else null. Never guess, never fill in
-      a value the traveller did not give, and never do arithmetic.\\n\\n- `origin_text`:
-      the traveller's own words for where they would fly from (a town, an airport
-      or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool
-      `find_departure` to see whether the words name a UK airport, but copy the traveller's
-      words, not the tool's answer. When the traveller picks one of the airports offered,
-      copy that airport's name.\\n- `when`: the traveller's words for when they want
-      to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
-      a date they did not give.\\n- `nights`: the number of nights, only when they
-      give it as a number of nights or a number of days or weeks you can read without
-      arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise null.\\n- `adults`
-      and `children`: how many adults and children are going, only when the message
-      says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\" is 2 adults).\\n-
-      `budget_text`: the traveller's own words for their total budget, for example
-      \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget` to see
-      whether the words are a clear amount in pounds, but copy the traveller's words,
-      not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
-      for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
-      message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
+      one place (entry and visa rules, weather, what it is like, what it is like for
+      something such as food or nightlife, money and exchange, holidays, time difference,
+      safety advice), or an entry or safety question about one place or more. Answer
+      it as \\\"Answering a question about a place\\\" says, then give this outcome.\\n-
+      `not_yet`: a day-by-day plan for a stay (a length of stay with one place and
+      nothing else, for example \\\"a week in Seville\\\"), or flights, fares, airports
+      or getting to and from an airport or station. Set `intent` to `itinerary` or
+      `fares_and_transport`. Call no tool.\\n- `decline`: anything not about travel
+      (for example investing, coding, homework, health advice unrelated to a trip).
+      Call no tool.\\n- `clarify`: you are not confident which outcome fits, or `web_search`
+      told you which country is needed or that only one place can be searched. Write
+      one short question in British English in `question`. Never guess.\\n\\nReading
+      a trip message for `update_brief`: fill in only what the latest message says,
+      including corrections to the brief so far. Leave everything else null. Never
+      guess, never fill in a value the traveller did not give, and never do arithmetic.\\n\\n-
+      `origin_text`: the traveller's own words for where they would fly from (a town,
+      an airport or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use
+      the tool `find_departure` to see whether the words name a UK airport, but copy
+      the traveller's words, not the tool's answer. When the traveller picks one of
+      the airports offered, copy that airport's name.\\n- `when`: the traveller's
+      words for when they want to go, for example \\\"May 2027\\\" or \\\"late May\\\".
+      Never add a year or a date they did not give.\\n- `nights`: the number of nights,
+      only when they give it as a number of nights or a number of days or weeks you
+      can read without arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise
+      null.\\n- `adults` and `children`: how many adults and children are going, only
+      when the message says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\"
+      is 2 adults).\\n- `budget_text`: the traveller's own words for their total budget,
+      for example \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget`
+      to see whether the words are a clear amount in pounds, but copy the traveller's
+      words, not the tool's answer.\\n- `feel`: the kind of trip they want, in their
+      words, for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only
+      when the message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
       the web with `web_search`: give the one place the question names, as the traveller
       wrote it, and its `country` only when the traveller or a recent turn says it.
       If Layover last asked which country a place is in, a short reply that is only
       a country answers that question: search again with the place from the earlier
       question. Choose `topic` from this list only when the question is clearly about
       that topic, and otherwise do not search: choose `clarify` or `not_yet`. Medicines,
-      weather, prices, visas, entry rules and safety are not topics. Never put people,
-      dates, numbers, health details or contact details in a place. If the traveller
-      names two places, do not search: choose `clarify` and ask for one place at a
-      time. If you have no `web_search` tool, choose `web_search` without calling
-      anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency and
-      paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
+      weather, prices, visas, entry rules and safety are not topics. A question about
+      drinking the tap water is the topic `tap_water`, not a safety question. Never
+      put people, dates, numbers, health details or contact details in a place. If
+      the traveller names two places, do not search: choose `clarify` and ask for
+      one place at a time. If you have no `web_search` tool, choose `web_search` without
+      calling anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency
+      and paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
       from the airport to the city centre\\n- `public_transport`: public transport\\n-
       `taxis`: taxis and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`:
       mobile data and eSIMs for visitors\\n- `customs`: local customs and etiquette
@@ -267,32 +291,47 @@ interactions:
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
       about a place: Layover's code writes the answer, so you only name the place
       and pick the facts. An entry or safety question (visas, documents, entry rules,
-      length of stay, health, crime, safety or walking at night) is answered as the
-      next paragraph says, and every other question as this one says. When the question
+      length of stay, health, crime, safety, hospitals, drugs and alcohol laws, local
+      laws, how women or LGBT travellers are treated, areas to avoid, what a place
+      is like at night or walking at night) is answered as the next paragraph says,
+      and every other question as this one says. A question about walking or being
+      alone at night or after dark is a safety question, whatever it says about the
+      weather (\\\"Is it warm enough to walk at night?\\\" is one). When the question
       names a place, call `ask_about` with it first. With no place named, Layover
       chooses the place. Then call `place_fact` for what the question needs, at most
       four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
       `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Call `search_guides`, once, when the question asks what the place is like for
+      something its travel guide covers and no fact above answers it (food and drink,
+      things to see and do, areas, nightlife, shopping, vegetarian food, free things,
+      things to do with children): it takes nothing and gives back a status only,
+      and Layover picks and quotes the guide's words itself. A question of what a
+      place is like for such a thing is `facts`, not `web_search`: \\\"What's Lisbon
+      like for food?\\\" is one. A practical question on a topic in the list above
+      (\\\"Where can I eat in Lisbon?\\\", \\\"How does public transport work in Rome?\\\")
+      is `web_search`. Never call `search_guides` for an entry or safety question.
       Pass `month` (1 to 12) only for a month the question names, once for each of
       two months. Pass `amount` only for money, as a sum in pounds exactly as the
       message writes it; never add, multiply or convert. Set `show` to the kinds of
-      the cards that answer, and `about` to `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
-      it from the official travel advice, so you only name the place. Call `ask_about`
-      once for each place the question names, in the order it names them. A country
-      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
-      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
-      is a place of its own. When the question names no place (\\\"do I need a visa
-      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
-      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
-      its name as `place` and its country as `country`. When it names no place, there
-      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
-      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
-      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
-      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
-      (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
-      null), and `show` and `about` (only for `facts`, otherwise an empty list and
-      null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
+      the cards that answer, and `about` to `other` (neither the facts nor the travel
+      guide can answer) or `facts`.\\n\\nAnswering an entry or safety question: Layover's
+      code answers it from the official travel advice, so you only name the place.
+      Call `ask_about` once for each place the question names, in the order it names
+      them. Never name where the traveller leaves from or flies from. Do not call
+      `ask_about` again for the same place when its status was `unclear`, with a country
+      added or in any other form. A country the question puts a place in (\\\"Goa
+      in India\\\") is that place's `country`, not a second place; a country it sets
+      beside a place (\\\"Paris or the USA\\\") is a place of its own. When the question
+      names no place (\\\"do I need a visa there?\\\"), call `ask_about` once with
+      the place under \\\"Last answer was about\\\" or, when there is no such line,
+      the place under \\\"Trip's place\\\": its name as `place` and its country as
+      `country`. When it names no place, there is no \\\"Last answer was about\\\"
+      line and \\\"Trip's place\\\" is (none), call nothing. Call no other tool: no
+      `place_fact` and no `web_search`, and no `search_guides`. Then give the outcome
+      `facts`, with `show` empty and `about` set to `entry_or_safety`, never `facts`.\\n\\nAnswer
+      only with the structured result: `outcome`, `intent` (only for `not_yet`, otherwise
+      null), `question` (only for `clarify`, otherwise null), and `show` and `about`
+      (only for `facts`, otherwise an empty list and null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
       what the traveller's latest message says about their trip and get the next\\nstep.
       Fill in only what the latest message says; leave the rest null. Layover's code\\nchecks
       the departure and the budget again and decides what happens next.\",\"input_schema\":{\"$defs\":{\"BriefExtraction\":{\"additionalProperties\":false,\"description\":\"What
@@ -301,8 +340,9 @@ interactions:
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
       the place a question is about: the place as the traveller wrote it (when they\\nname
       none, as the lines above their message give it), and its country only when they,
-      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
-      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      a\\nrecent turn or those lines say it. Call it before `place_fact` or `search_guides`;
+      for an\\nentry or safety question call it once for each place, and call nothing
+      else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -322,7 +362,10 @@ interactions:
       for a month the question names; call once for each month. With no month, the
       trip's month is used, and time_difference uses today's date. amount: only for
       money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
-      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"search_guides\",\"description\":\"Search
+      the travel guide to the place this question is about, with the traveller's own
+      question; Layover has already chosen the place. It returns a status only: Layover
+      picks and quotes the passages itself. Not for entry, health or safety questions.\",\"input_schema\":{\"properties\":{},\"title\":\"search_guidesArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -335,7 +378,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '16430'
+      - '17895'
       content-type:
       - application/json
       host:
@@ -366,8 +409,8 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiNXevou7jHbgJeqWhSJn\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSvQcKEAgkGAI4AUIIdGhpbmtpbmcSDLr7St0Wn6tS9XmbjxoMzawy3tkjpuOoAu+VIjDz0KvllZBiiDCRcapynIBVWnKi1MF50l69IHuAlBL3zlY0YpPUj8OA9oRj5TfL2eAq2gbfKl1lOLUAlkUaN21e278txDnAV9ZRnnXesRzoRLlqgdui8tTMM8jTpC8meBRMfbpniY35a2/hlWhYPaYQhFmxJO/S2KCRSKHKGrs3VQ0YP36CAgAud1Mmn/ZTcfzQPdOSPZVeV2w/XETejHUEsx8mDKO9O0utE4Nt8zzKDg0bKA9WJ7Lx3IYXEAVESG6asB+55hYBGT+pj8cjplCWMhjFfGyDzW0YydN3n0o021565cvlknzXU4X/HtQBY2rgLCglTXnyqPZFkfQ+V7gqbIS6oisjUv5GG6wxVtQp0rG3T3CtsJXMRUGgwLlvZPTBsehrgRUk7uYWYjLpL1GEUqJmiJpanm1jAJH5YQyEBHafxJRCo8d0TF/v7+e48vfCXKIqp0/t/SGdV7zlQa9mxE4espELW56VXYHrVezo1urpwGisE+oxugZSY9ahJTumxPdkuuyLIuMZ7zCtojq0d0uVOSfLhG3X4HwUT2HEVqDo6arjI+G3Ov3JcgWbCcxhpGi1dxEUbuUIEB4pEsRaEO3IXcnwLGNiBcAjtrlKrlHCS2RuWnoq7L94YDg9pptNjYYWRa1dSvdqmnY7cMMBnviTFK9Cy5PxbRTNA8THyXEEeYRoZfWoctKN7/wv2loiQncaio1/4WRxbCqt6fCO/x0u73uuB/xIK1ss4nPq4D446tfCxOr+yvKrd4J+KMYnx1UcMu2u4a/CxIrhGeAyRJJTrS1zomMwScl0D38jTNe45I24He6cRyFTFWxrqUXT53/SZn9i8MR5WZEv1eI+Q0yZ4Ru7OWG/tliDnSE/V9uVGT6IArEhrSdDSPeexyJYgHOe7e//cQvoyUeV6SqET4zccvrmZqYm5YQ/NsrsOIVoiv/Br69AKYBlLu+ZYEl1tfoJsI3nRSDAGOxM8blOO8z5xjVhY/UyNHFbuyoxzSTOIzfpdfYq8860BE8CCbKifYgtvugfvxctGopn0EejjKQPArGT6ICGV4d1pUghCD43zCCaD0TlKONV9Jilx3+XuiRRXCRPeNoUlW2yxECichFcpK26VdB8b75IOmbUHJyUCJeyKw18ndjYFtywmWzOgl80AVr1JchcTP3+g++mFeJDwPWLyOJdOD0Xsfx4I9iaPBfVCA4fWToK+qUYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XVm5txHZtRfEeUpUUuLmrm\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
-        \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":5959,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":204,\"output_tokens_details\":{\"thinking_tokens\":87},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiQXAmP6HdDB7z86S5fdV\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01TxEt7bdwKtY5qUXXwzcxAy\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
+        \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":6452,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":116,\"output_tokens_details\":{\"thinking_tokens\":0},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json
@@ -378,11 +421,12 @@ interactions:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Brief
       so far: {}\\nLayover asked last: (nothing yet)\\nTrip's place: (none)\\nTrip's
       travel month: not set\\nLatest message from the traveller: Somewhere warm in
-      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS5QoKEAgkGAI4AUIIdGhpbmtpbmcSDAfxMl9yZUgQrThqMBoMH/oKnia5+opsHpqQIjDt0/PF8cKgoCp7SR8fu6fSauW5Qa6DCKA35U9zvpT/QQVNRfTuBU4QyJI7a1QSbowqggoxzoGV3FZfkQ4rn6Ztm3P1itS+6jiemq9s4ZyUF/3Wk+VnU29sIxlRJzn74AkkGby3uLiTv2QVhiAb6tuRDZIGDP64KDOSBdXZqFloYeNX92YqWsN/jtQVE1ZqyCD0/mJw6Mr2rXURf6VqhO6g5UNEcsn7Gv9YTSQY6WE+CD/R1oEyg0E1RRMzEiduEQzohv4gGwNBEbiotPTNTQFYvyJtUeakZVNgkGbtmrMKdB7mz+gr57ZSZLfWc3VvxH76/B8KHHlAIsE5mNuAbyNxAxdVKh+IqOD8URKOX8bilvMBAwwyf5YsHSkOAK+u2hDlL7cm9GCAsLpMPYokEZgqvUbyxwCXgKZr+y9XEyvyG/6JTDV3ryYrNRun2ia4Kq9IyWSPOk3B+x15tsMzyVbeDIXFTGu8vwMNqwAZcRxB3i9tmbPZ+hKs3Usye8+JhYfvj0zSn+NeqdOq9RJQ0OOpnZ7Jf0tX76q8W+eeFA2biE2m5Emeec6UQHO8MeVtJT7YInbRaM0IPVwM8t0sewzl5VpuwzmC86RMCBP974Xl8guinSDzpFKp5OgjZAlMfzlykaj1+dM2I+R+3ymBgrPJUWZbYYyzoEtbK1plWG3b8LXSScij6Mw3BsuVHv0ITpSzJP1Wgdacbf1l/sWkX13ZcCVMaqeaDcC9yi3fzG/XoqKG4kphgE6Zc1GPhyplbuERJkzfyeFGg3bezNDFcTHohBK2SAgYp7rcMJOKYFp6XplyJtGTqAfYDbCOf2pcELjPVhJj9aYdiU23NyzOT8+fwjsgCtcLUnxxl9ZuvsXXvWwjUajoZN+QgbcIzp7iTw+NE+9OSlX2tWT6pPI1aypAmUMLWI9wmZ4RLNg9d2IRf45quYIMNY/6N+BRb4monHj/bv5KEhAwmKEkShRU8H0ke9lmMYVPvo37sVb01K3WZQ4fSOMni80Dmde+nQERhvjL+Wv8dG/rctP8IFkxAjHeIEHpcaG/nxWJHTslfmnKFe10Mb/j5GNLTAKGLBhkpXxKCN99r/I+7x4COPzUQaPrLYKKW7UmdyoEWS/bjNIDi8oLJUBwKxNrnhaaz9o8q/eL87JUnj9AtWK0vMzvXmamR3k1QVJDorpxw28zJUQIw44cbq3d6KPjXU07hSgDRqnLrOEng8Ktb6BCxzaEeUClQkHgROdtBlzK5J0V9pH96lCfEAZjIdwWTpmaoR5QwCTMT2j73E7gHhgs6HELoLjgnhkdrhVXnVwVHOe0Jc2R73+O8DISV5d5Ea1wJeGjPDp+QIGTzslX19gdi0xWPi+9h2Ozw3e5pwde+ozYQ6QaOTOxtMfSnNSUrnhap23i+XSmqIT3ugw6dlhQDLl/0TIo9s2OJ4p92eXYGK1wQwE0vdND+TKS/3dCGHNkt59KNvkXOhvgTXdQkevyo3UPN7XH9l0RGqm2K1psPqI3vmKv58oMLgkOtKjAFmYv8uGJn90BiXtWGeqG2/ltQt+332yV8Qy/m7SeCVOYq9Ga4SsX20NTcRaRvxkzMMrrfLjAgdxrg2bzXu6iYvczF5GWDbZYYwpxA3wzNEQWIEL2xWBxOjn3Xyhil6dQ3ktdVmFMAYRwCdZLtv6CSIQv1zzJX+VBbcuRmG7ruiTSTWsOXTYOJTjVr0QUCKXY9/FKHNsFzjDQK2xYVnF3T1ZjudM6FLJWtYCf14wrh46LtI7lmZqoEO7aMWJiGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
-      \xA3800 for two\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016ALjs7GEcXYxHLSLZxJKEc\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
+      May, about \xA3800 for two, from Manchester\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSyAgKEAgkGAI4AUIIdGhpbmtpbmcSDOZWzMuWj4DKnkKWlhoMCWi0Q2eRKvBFam+fIjAp50CbI8G0SJdwPO+c524QBUPw9LpyoCZIBjP43p5BDi8guGAIMiipgcC5j6LDPKoq5Qcco2D60v0kEC476/kHT0pehqOwvRmWlYt5d3gLN5y4tsIQXnDGV+6HIFVEm/JDLWfNjTORQnL2K9u2b6iAgw6R54s9Wfl+FcP+pj/tXiWBI3R3WggEm7nJgRVd9PkLBIks0IYXMpddoaEhByj5AkfWMH6vgYv48ch4oxvHXHrK//1ezCTjJ8yD/i78GDrNNjtN+pgujOcBXJK34B+3ANQts4jiRFIuGpeaynkvwZeVX6+euFej7yHva7hTcsoZ9y4v5PpFsgkgE9wauIhF25DIDWMTI3v3IDBQerCqJvTQ/T604OUjw8TneSnieG1/5H52AWn3Ac8AitY2PJwIGQk32DVbTuWQHMGHQ1T3PV7zRNaDGTipFbTYtgySFecFTgxCD70yGoL+8Yw9uY4+e29JqrGmxnf+M4Ej03KFVjALcitbpOqNQPn6QK5H4sVMzXF2OdSPAzmKefB6BiLV8q9mq6DVmda4m8OSyUftbSA+xAdrQQ8MsK/Wwi3w+QWqbz0KeN5tg8IIujMNBhkLp0TBeXdNCTVq27b++7Ne01NEBbz6/wJMNrfAIqEtuejMJDQnxQOfVvfcq2xe7Ju06fjzazH7RNwr8HUOtuqf0QQeh3XBx3Q0y4CkQCBjhAJMtRj6FdvqZcvaSqov7mUBtrnq6gA2hrwgWl5iohVif+hzrqAtbCQpLmYIBh/oTk4Wk1DLoRPSjnWCO3fH+zPcwwle5aMfQ7XItKj42oxjAhbeA4WtEsx9TFG/Xxx2Ygyx1vNVMjW/1ApdH9oYHjm7Rx/yOky11DUbkKJU2DBzLuWeBszNncmBa3Hmm9uXPu/V7009XUU3ZbfA5dGjRjD02TNVNdSq093rfwLma3DpvPB6HnAk7eBxiaeq8u84u1I9s8QDdY2n3v8XT78uIEDGcFglbIy4fB5wLB37Oq8DjgyP5FN5nv8GgZCygX6smQ69KHb1ESwvtve+F+z05bulLhEs84XneolAH2ZawmSeu6d3E+WgqYZap2EabeM9fH1TQ6L7ArVwYiZA6oNleoGlGulfbCb1lnjGhCG7sZ5EeWJFDdR4KzErfC4gMTui18JIRHkmcNOCHt0r/BVUWY45GC1vEB9DJkGivpm9LKHzcDgHAFDepgHWN4KLWWFpWhUyC/CutCQsZXyZeyQEcqlheFIc0zHllCfY+LRR2EejRJ3bi6yuzneHII4B0hHiKhWtatdzZuM6itHcPkS2Hj5SloUNS8mdYLzPwlqKfTRTADVMeVP/Xan2KC+7TGgDZ6PKvDfJKjbpgRZ+GNh/0aH25fdpja5gxnGBny003b7TQiKVKmKXPZX/GAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XszVmUwGS1novcA7P4MXt3\",\"name\":\"find_departure\",\"input\":{\"place\":\"Manchester\"}},{\"type\":\"tool_use\",\"id\":\"toolu_01Pvj1NPczZJ7ENrSXZaE2dD\",\"name\":\"parse_budget\",\"input\":{\"text\":\"about
+      \xA3800\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01XszVmUwGS1novcA7P4MXt3\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":
       \\\"found\\\", \\\"options\\\": [{\\\"kind\\\": \\\"airport\\\", \\\"codes\\\":
-      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016juDqFw91WXxGCAQTAgZqZ\",\"content\":[{\"type\":\"text\",\"text\":\"unclear\"}],\"is_error\":false}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQSvQcKEAgkGAI4AUIIdGhpbmtpbmcSDLr7St0Wn6tS9XmbjxoMzawy3tkjpuOoAu+VIjDz0KvllZBiiDCRcapynIBVWnKi1MF50l69IHuAlBL3zlY0YpPUj8OA9oRj5TfL2eAq2gbfKl1lOLUAlkUaN21e278txDnAV9ZRnnXesRzoRLlqgdui8tTMM8jTpC8meBRMfbpniY35a2/hlWhYPaYQhFmxJO/S2KCRSKHKGrs3VQ0YP36CAgAud1Mmn/ZTcfzQPdOSPZVeV2w/XETejHUEsx8mDKO9O0utE4Nt8zzKDg0bKA9WJ7Lx3IYXEAVESG6asB+55hYBGT+pj8cjplCWMhjFfGyDzW0YydN3n0o021565cvlknzXU4X/HtQBY2rgLCglTXnyqPZFkfQ+V7gqbIS6oisjUv5GG6wxVtQp0rG3T3CtsJXMRUGgwLlvZPTBsehrgRUk7uYWYjLpL1GEUqJmiJpanm1jAJH5YQyEBHafxJRCo8d0TF/v7+e48vfCXKIqp0/t/SGdV7zlQa9mxE4espELW56VXYHrVezo1urpwGisE+oxugZSY9ahJTumxPdkuuyLIuMZ7zCtojq0d0uVOSfLhG3X4HwUT2HEVqDo6arjI+G3Ov3JcgWbCcxhpGi1dxEUbuUIEB4pEsRaEO3IXcnwLGNiBcAjtrlKrlHCS2RuWnoq7L94YDg9pptNjYYWRa1dSvdqmnY7cMMBnviTFK9Cy5PxbRTNA8THyXEEeYRoZfWoctKN7/wv2loiQncaio1/4WRxbCqt6fCO/x0u73uuB/xIK1ss4nPq4D446tfCxOr+yvKrd4J+KMYnx1UcMu2u4a/CxIrhGeAyRJJTrS1zomMwScl0D38jTNe45I24He6cRyFTFWxrqUXT53/SZn9i8MR5WZEv1eI+Q0yZ4Ru7OWG/tliDnSE/V9uVGT6IArEhrSdDSPeexyJYgHOe7e//cQvoyUeV6SqET4zccvrmZqYm5YQ/NsrsOIVoiv/Br69AKYBlLu+ZYEl1tfoJsI3nRSDAGOxM8blOO8z5xjVhY/UyNHFbuyoxzSTOIzfpdfYq8860BE8CCbKifYgtvugfvxctGopn0EejjKQPArGT6ICGV4d1pUghCD43zCCaD0TlKONV9Jilx3+XuiRRXCRPeNoUlW2yxECichFcpK26VdB8b75IOmbUHJyUCJeyKw18ndjYFtywmWzOgl80AVr1JchcTP3+g++mFeJDwPWLyOJdOD0Xsfx4I9iaPBfVCA4fWToK+qUYAQ==\"},{\"type\":\"tool_use\",\"id\":\"toolu_01XVm5txHZtRfEeUpUUuLmrm\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
-      \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01XVm5txHZtRfEeUpUUuLmrm\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"action\\\":
+      [\\\"MAN\\\"], \\\"label\\\": \\\"Manchester (MAN)\\\"}]}\"}],\"is_error\":false},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01Pvj1NPczZJ7ENrSXZaE2dD\",\"content\":[{\"type\":\"text\",\"text\":\"clear
+      amount in pounds\"}],\"is_error\":false}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01TxEt7bdwKtY5qUXXwzcxAy\",\"name\":\"update_brief\",\"input\":{\"extraction\":{\"origin_text\":\"Manchester\",\"when\":\"May\",\"nights\":null,\"adults\":2,\"children\":null,\"budget_text\":\"about
+      \xA3800\",\"feel\":\"somewhere warm\",\"confirms\":false}}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01TxEt7bdwKtY5qUXXwzcxAy\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"action\\\":
       \\\"ask\\\", \\\"ask\\\": \\\"nights\\\", \\\"problem\\\": null, \\\"options\\\":
       [], \\\"missing\\\": [\\\"nights\\\"]}\"}],\"is_error\":false}]}],\"model\":\"claude-haiku-5-5\",\"output_config\":{\"format\":{\"type\":\"json_schema\",\"schema\":{\"additionalProperties\":false,\"description\":\"What
       the agent decided. Only the outcome, the intent for `not_yet`, the question
@@ -404,49 +448,51 @@ interactions:
       `web_search`: a travel question that is not a plan and not about facts, a day-by-day
       plan or fares, for example packing, tipping customs, plug sockets or local transport.
       Call `web_search` once, then give this outcome.\\n- `facts`: a question about
-      one place (entry and visa rules, weather, what it is like, money and exchange,
-      holidays, time difference, safety advice). Answer it as \\\"Answering a question
-      about a place\\\" says, then give this outcome.\\n- `not_yet`: a day-by-day
-      plan for a stay (a length of stay with one place and nothing else, for example
-      \\\"a week in Seville\\\"), or flights, fares, airports or getting to and from
-      an airport or station. Set `intent` to `itinerary` or `fares_and_transport`.
-      Call no tool.\\n- `decline`: anything not about travel (for example investing,
-      coding, homework, health advice unrelated to a trip). Call no tool.\\n- `clarify`:
-      you are not confident which outcome fits, or `web_search` told you which country
-      is needed or that only one place can be searched. Write one short question in
-      British English in `question`. Never guess.\\n\\nReading a trip message for
-      `update_brief`: fill in only what the latest message says, including corrections
-      to the brief so far. Leave everything else null. Never guess, never fill in
-      a value the traveller did not give, and never do arithmetic.\\n\\n- `origin_text`:
-      the traveller's own words for where they would fly from (a town, an airport
-      or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use the tool
-      `find_departure` to see whether the words name a UK airport, but copy the traveller's
-      words, not the tool's answer. When the traveller picks one of the airports offered,
-      copy that airport's name.\\n- `when`: the traveller's words for when they want
-      to go, for example \\\"May 2027\\\" or \\\"late May\\\". Never add a year or
-      a date they did not give.\\n- `nights`: the number of nights, only when they
-      give it as a number of nights or a number of days or weeks you can read without
-      arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise null.\\n- `adults`
-      and `children`: how many adults and children are going, only when the message
-      says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\" is 2 adults).\\n-
-      `budget_text`: the traveller's own words for their total budget, for example
-      \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget` to see
-      whether the words are a clear amount in pounds, but copy the traveller's words,
-      not the tool's answer.\\n- `feel`: the kind of trip they want, in their words,
-      for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only when the
-      message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
+      one place (entry and visa rules, weather, what it is like, what it is like for
+      something such as food or nightlife, money and exchange, holidays, time difference,
+      safety advice), or an entry or safety question about one place or more. Answer
+      it as \\\"Answering a question about a place\\\" says, then give this outcome.\\n-
+      `not_yet`: a day-by-day plan for a stay (a length of stay with one place and
+      nothing else, for example \\\"a week in Seville\\\"), or flights, fares, airports
+      or getting to and from an airport or station. Set `intent` to `itinerary` or
+      `fares_and_transport`. Call no tool.\\n- `decline`: anything not about travel
+      (for example investing, coding, homework, health advice unrelated to a trip).
+      Call no tool.\\n- `clarify`: you are not confident which outcome fits, or `web_search`
+      told you which country is needed or that only one place can be searched. Write
+      one short question in British English in `question`. Never guess.\\n\\nReading
+      a trip message for `update_brief`: fill in only what the latest message says,
+      including corrections to the brief so far. Leave everything else null. Never
+      guess, never fill in a value the traveller did not give, and never do arithmetic.\\n\\n-
+      `origin_text`: the traveller's own words for where they would fly from (a town,
+      an airport or a code), for example \\\"Manchester\\\" or \\\"Gatwick\\\". Use
+      the tool `find_departure` to see whether the words name a UK airport, but copy
+      the traveller's words, not the tool's answer. When the traveller picks one of
+      the airports offered, copy that airport's name.\\n- `when`: the traveller's
+      words for when they want to go, for example \\\"May 2027\\\" or \\\"late May\\\".
+      Never add a year or a date they did not give.\\n- `nights`: the number of nights,
+      only when they give it as a number of nights or a number of days or weeks you
+      can read without arithmetic (\\\"5 nights\\\", \\\"a week\\\" is 7). Otherwise
+      null.\\n- `adults` and `children`: how many adults and children are going, only
+      when the message says so (\\\"two of us\\\" is 2 adults; \\\"me and my partner\\\"
+      is 2 adults).\\n- `budget_text`: the traveller's own words for their total budget,
+      for example \\\"about \xA3800\\\" or \\\"1.2k quid\\\". Use the tool `parse_budget`
+      to see whether the words are a clear amount in pounds, but copy the traveller's
+      words, not the tool's answer.\\n- `feel`: the kind of trip they want, in their
+      words, for example \\\"warm, beach, good food\\\".\\n- `confirms`: true only
+      when the message agrees that the summary Layover showed is right, with no change.\\n\\nSearching
       the web with `web_search`: give the one place the question names, as the traveller
       wrote it, and its `country` only when the traveller or a recent turn says it.
       If Layover last asked which country a place is in, a short reply that is only
       a country answers that question: search again with the place from the earlier
       question. Choose `topic` from this list only when the question is clearly about
       that topic, and otherwise do not search: choose `clarify` or `not_yet`. Medicines,
-      weather, prices, visas, entry rules and safety are not topics. Never put people,
-      dates, numbers, health details or contact details in a place. If the traveller
-      names two places, do not search: choose `clarify` and ask for one place at a
-      time. If you have no `web_search` tool, choose `web_search` without calling
-      anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency and
-      paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
+      weather, prices, visas, entry rules and safety are not topics. A question about
+      drinking the tap water is the topic `tap_water`, not a safety question. Never
+      put people, dates, numbers, health details or contact details in a place. If
+      the traveller names two places, do not search: choose `clarify` and ask for
+      one place at a time. If you have no `web_search` tool, choose `web_search` without
+      calling anything.\\n\\n- `plugs`: plug sockets and voltage\\n- `money`: currency
+      and paying by card\\n- `tipping`: tipping customs\\n- `airport_transfer`: getting
       from the airport to the city centre\\n- `public_transport`: public transport\\n-
       `taxis`: taxis and ride apps\\n- `tap_water`: drinking tap water\\n- `mobile_data`:
       mobile data and eSIMs for visitors\\n- `customs`: local customs and etiquette
@@ -459,32 +505,47 @@ interactions:
       `opening_hours`: shop opening hours and Sunday closing\\n\\nAnswering a question
       about a place: Layover's code writes the answer, so you only name the place
       and pick the facts. An entry or safety question (visas, documents, entry rules,
-      length of stay, health, crime, safety or walking at night) is answered as the
-      next paragraph says, and every other question as this one says. When the question
+      length of stay, health, crime, safety, hospitals, drugs and alcohol laws, local
+      laws, how women or LGBT travellers are treated, areas to avoid, what a place
+      is like at night or walking at night) is answered as the next paragraph says,
+      and every other question as this one says. A question about walking or being
+      alone at night or after dark is a safety question, whatever it says about the
+      weather (\\\"Is it warm enough to walk at night?\\\" is one). When the question
       names a place, call `ask_about` with it first. With no place named, Layover
       chooses the place. Then call `place_fact` for what the question needs, at most
       four calls: `map`, `place_intro` (what it is like), `climate_chart` (weather),
       `sea_conditions`, `daylight`, `time_difference`, `public_holidays` or `money`.
+      Call `search_guides`, once, when the question asks what the place is like for
+      something its travel guide covers and no fact above answers it (food and drink,
+      things to see and do, areas, nightlife, shopping, vegetarian food, free things,
+      things to do with children): it takes nothing and gives back a status only,
+      and Layover picks and quotes the guide's words itself. A question of what a
+      place is like for such a thing is `facts`, not `web_search`: \\\"What's Lisbon
+      like for food?\\\" is one. A practical question on a topic in the list above
+      (\\\"Where can I eat in Lisbon?\\\", \\\"How does public transport work in Rome?\\\")
+      is `web_search`. Never call `search_guides` for an entry or safety question.
       Pass `month` (1 to 12) only for a month the question names, once for each of
       two months. Pass `amount` only for money, as a sum in pounds exactly as the
       message writes it; never add, multiply or convert. Set `show` to the kinds of
-      the cards that answer, and `about` to `other` (none of the facts can answer)
-      or `facts`.\\n\\nAnswering an entry or safety question: Layover's code answers
-      it from the official travel advice, so you only name the place. Call `ask_about`
-      once for each place the question names, in the order it names them. A country
-      the question puts a place in (\\\"Goa in India\\\") is that place's `country`,
-      not a second place; a country it sets beside a place (\\\"Paris or the USA\\\")
-      is a place of its own. When the question names no place (\\\"do I need a visa
-      there?\\\"), call `ask_about` once with the place under \\\"Last answer was
-      about\\\" or, when there is no such line, the place under \\\"Trip's place\\\":
-      its name as `place` and its country as `country`. When it names no place, there
-      is no \\\"Last answer was about\\\" line and \\\"Trip's place\\\" is (none),
-      call nothing. Call no other tool: no `place_fact` and no `web_search`. Then
-      give the outcome `facts`, with `show` empty and `about` set to `entry_or_safety`,
-      never `facts`.\\n\\nAnswer only with the structured result: `outcome`, `intent`
-      (only for `not_yet`, otherwise null), `question` (only for `clarify`, otherwise
-      null), and `show` and `about` (only for `facts`, otherwise an empty list and
-      null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
+      the cards that answer, and `about` to `other` (neither the facts nor the travel
+      guide can answer) or `facts`.\\n\\nAnswering an entry or safety question: Layover's
+      code answers it from the official travel advice, so you only name the place.
+      Call `ask_about` once for each place the question names, in the order it names
+      them. Never name where the traveller leaves from or flies from. Do not call
+      `ask_about` again for the same place when its status was `unclear`, with a country
+      added or in any other form. A country the question puts a place in (\\\"Goa
+      in India\\\") is that place's `country`, not a second place; a country it sets
+      beside a place (\\\"Paris or the USA\\\") is a place of its own. When the question
+      names no place (\\\"do I need a visa there?\\\"), call `ask_about` once with
+      the place under \\\"Last answer was about\\\" or, when there is no such line,
+      the place under \\\"Trip's place\\\": its name as `place` and its country as
+      `country`. When it names no place, there is no \\\"Last answer was about\\\"
+      line and \\\"Trip's place\\\" is (none), call nothing. Call no other tool: no
+      `place_fact` and no `web_search`, and no `search_guides`. Then give the outcome
+      `facts`, with `show` empty and `about` set to `entry_or_safety`, never `facts`.\\n\\nAnswer
+      only with the structured result: `outcome`, `intent` (only for `not_yet`, otherwise
+      null), `question` (only for `clarify`, otherwise null), and `show` and `about`
+      (only for `facts`, otherwise an empty list and null).\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"update_brief\",\"description\":\"Record
       what the traveller's latest message says about their trip and get the next\\nstep.
       Fill in only what the latest message says; leave the rest null. Layover's code\\nchecks
       the departure and the budget again and decides what happens next.\",\"input_schema\":{\"$defs\":{\"BriefExtraction\":{\"additionalProperties\":false,\"description\":\"What
@@ -493,8 +554,9 @@ interactions:
       Text\"},\"when\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"When\"}},\"required\":[\"origin_text\",\"when\",\"nights\",\"adults\",\"children\",\"budget_text\",\"feel\",\"confirms\"],\"title\":\"BriefExtraction\",\"type\":\"object\"}},\"properties\":{\"extraction\":{\"$ref\":\"#/$defs/BriefExtraction\"}},\"required\":[\"extraction\"],\"title\":\"update_brief_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"ask_about\",\"description\":\"Choose
       the place a question is about: the place as the traveller wrote it (when they\\nname
       none, as the lines above their message give it), and its country only when they,
-      a\\nrecent turn or those lines say it. Call it before `place_fact`; for an entry
-      or safety\\nquestion call it once for each place, and call nothing else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
+      a\\nrecent turn or those lines say it. Call it before `place_fact` or `search_guides`;
+      for an\\nentry or safety question call it once for each place, and call nothing
+      else.\",\"input_schema\":{\"properties\":{\"country\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Country\"},\"place\":{\"title\":\"Place\",\"type\":\"string\"}},\"required\":[\"place\",\"country\"],\"title\":\"ask_about_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"parse_budget\",\"description\":\"Check
       whether the traveller's words are a clear total budget in pounds.\\n\\nReturns
       \\\"clear amount in pounds\\\", \\\"another currency\\\" or \\\"unclear\\\".\",\"input_schema\":{\"properties\":{\"text\":{\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"parse_budget_input\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"find_departure\",\"description\":\"Check
       whether the traveller's words name a UK airport, a UK city's airports, a place\\noutside
@@ -514,7 +576,10 @@ interactions:
       for a month the question names; call once for each month. With no month, the
       trip's month is used, and time_difference uses today's date. amount: only for
       money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
-      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"search_guides\",\"description\":\"Search
+      the travel guide to the place this question is about, with the traveller's own
+      question; Layover has already chosen the place. It returns a status only: Layover
+      picks and quotes the passages itself. Not for entry, health or safety questions.\",\"input_schema\":{\"properties\":{},\"title\":\"search_guidesArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -527,7 +592,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '18313'
+      - '18441'
       content-type:
       - application/json
       host:
@@ -558,9 +623,9 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: '{"model":"claude-haiku-5-5","id":"msg_011CiNXf26tTgfkpCYpHa5KL","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":
+      string: '{"model":"claude-haiku-5-5","id":"msg_011CiQXAqX8ebcGWBYaMvdNg","type":"message","role":"assistant","content":[{"type":"text","text":"{\"outcome\":
         \"brief\", \"intent\": null, \"question\": null, \"show\": [], \"about\":
-        null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":6210,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":33,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+        null}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":6615,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":33,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
     headers:
       content-type:
       - application/json

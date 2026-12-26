@@ -427,6 +427,7 @@ def passages_of(
         kind="passages",
         state="filled" if chosen else "empty",
         place=page.name,
+        title=f"Travel advice: {page.name}",
         passages=[
             Passage(
                 id=f"{page.slug}#{n}-{block.section}",

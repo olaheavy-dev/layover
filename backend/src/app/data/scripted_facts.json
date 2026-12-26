@@ -21,5 +21,30 @@
       ["health", "Health", "Sample vaccine requirements", "A sample health note. It is not about any real place."],
       ["help", "Getting help", "Sample emergency numbers", "A sample number to call. It is not about any real place."]
     ]
+  },
+  "guide": {
+    "revised_on": "2026-12-22",
+    "passages": [
+      [
+        "Eat",
+        "Eat",
+        "A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps. A sample paragraph about eating out, made up to show how a long passage wraps."
+      ],
+      [
+        "Eat",
+        "Sample dishes",
+        "Sample dishes to look for:\n• A made-up stew\n  • served with made-up bread\n  • and a made-up sauce\n• A made-up pastry"
+      ],
+      [
+        "Eat",
+        "Sample market",
+        "A made-up market hall sells made-up food from stalls."
+      ],
+      [
+        "Drink",
+        "Sample nightlife on Sampleamalgamationstreetofmadeupplacesthatgoeswellpastthewidthofaphonescreenandpastthecard",
+        "A made-up street with a very long name, Sampleamalgamationstreetofmadeupplacesthatgoeswellpastthewidthofaphone, has made-up bars. Watch your bag there: a made-up warning."
+      ]
+    ]
   }
 }

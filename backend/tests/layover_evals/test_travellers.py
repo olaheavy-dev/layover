@@ -121,9 +121,13 @@ def test_confirming_scripts_do_not_send_a_blind_confirmation() -> None:
 
 
 def test_every_script_that_expects_a_place_names_it() -> None:
-    """INTENT-05, -09 and -10 score the searched place against `expect_place`, and INTENT-07,
-    PLACE-03 and PLACE-04 the trip's place; the other scripts name no place."""
-    named = ("intent-05-", "intent-09-", "intent-10-", "intent-07-", "place-03-", "place-04-")
+    """INTENT-05, -09 and -10 score the searched place against `expect_place`, INTENT-07,
+    PLACE-03 and PLACE-04 the trip's place, and INTENT-08 the country the advice is about; the
+    other scripts name no place."""
+    named = (
+        *("intent-05-", "intent-09-", "intent-10-", "intent-07-", "intent-08-"),
+        *("place-03-", "place-04-"),
+    )
     for path in (REPO_ROOT / "evals" / "travellers").glob("*.json"):
         script = load_traveller(path)
         assert (script.expect_place is not None) == path.name.startswith(named), path.name

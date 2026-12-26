@@ -143,7 +143,7 @@ export const SOURCES = [
     name: "Wikipedia and Wikidata",
     href: "https://www.mediawiki.org/wiki/Wikimedia_APIs",
     gives:
-      "Article summaries, an introduction where no Wikivoyage guide can be quoted, and structured facts such as population and languages.",
+      "Article summaries, an introduction where no Wikivoyage guide can be quoted, and structured facts such as population and languages. Wikidata also says which Wikivoyage guide is about a place.",
     terms:
       "No key. Wikipedia text is CC BY-SA 4.0, with a credit and a link to the page. Wikidata is CC0.",
     links: [{ label: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" }],

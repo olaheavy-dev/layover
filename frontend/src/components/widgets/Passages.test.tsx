@@ -14,8 +14,8 @@ describe("Passages", () => {
       "href",
       "https://example.com/licence",
     );
-    // The first "Sample" link is the passage's own page.
-    expect(screen.getByRole("link", { name: "Sample" })).toHaveAttribute(
+    // The passage's own page, named by its heading for a screen reader.
+    expect(screen.getByRole("link", { name: "Sample: Sample heading" })).toHaveAttribute(
       "href",
       "https://example.com/portugal",
     );
@@ -25,6 +25,38 @@ describe("Passages", () => {
     render(<Passages widget={await sampleOf("passages", "error")} />);
     expect(screen.queryByText("Sample passage, not real advice.")).toBeNull();
     expect(screen.getByText(/Nothing is quoted/)).toBeInTheDocument();
+  });
+});
+
+describe("Passages, a travel guide", () => {
+  it("empty: says nothing is quoted, not that something is still to come", async () => {
+    const widget = (await sampleOf("passages", "filled")) as Parameters<
+      typeof Passages
+    >[0]["widget"];
+    render(<Passages widget={{ ...widget, state: "empty", passages: [] }} />);
+    expect(screen.getByText("Nothing is quoted.")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing to show yet")).toBeNull();
+  });
+
+  it("breaks a long word rather than widening the card", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    expect(screen.getByText("Sample passage, not real advice.")).toHaveClass("wrap-anywhere");
+  });
+});
+
+describe("Passages, where a quote is from", () => {
+  it("puts the source, the date and the licence on one line under the quote", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    const line = screen.getByText(/Updated 18 November 2026/).closest("p")!;
+    expect(line.textContent).toBe(
+      "Sample: Sample heading · Updated 18 November 2026 · Sample licence",
+    );
+    expect(line.previousElementSibling?.tagName).toBe("BLOCKQUOTE");
+  });
+
+  it("lets a long heading break", async () => {
+    render(<Passages widget={await sampleOf("passages", "filled")} />);
+    expect(screen.getByRole("heading", { level: 4 })).toHaveClass("wrap-anywhere");
   });
 });
 
@@ -61,6 +93,17 @@ describe("Passages, a page in parts", () => {
       ],
     };
   }
+
+  it("lets a long part name or heading break", async () => {
+    render(<Passages widget={await advice()} />);
+    for (const part of screen.getAllByRole("heading", { level: 4 })) {
+      expect(part).toHaveClass("wrap-anywhere");
+    }
+    expect(screen.getByText("Visas").closest("summary")!.firstElementChild).toHaveClass(
+      "min-w-0",
+      "wrap-anywhere",
+    );
+  });
 
   it("names each part once, in the page's order", async () => {
     render(<Passages widget={await advice()} />);
@@ -136,5 +179,79 @@ describe("Passages, a part whose first heading has its name", () => {
     widget.passages[0]!.text = "• one\n  • inside";
     render(<Passages widget={widget} />);
     expect(screen.getByText(/inside/)).toHaveClass("whitespace-pre-wrap");
+  });
+});
+
+async function quoted() {
+  return (await sampleOf("passages", "filled")) as Parameters<typeof Passages>[0]["widget"];
+}
+
+describe("Passages, the card's title", () => {
+  it("says what the card is", async () => {
+    render(<Passages widget={{ ...(await quoted()), title: "Travel guide: Lisbon" }} />);
+    expect(screen.getByRole("heading", { name: "Travel guide: Lisbon" })).toBeInTheDocument();
+  });
+
+  it("shows the place on a card saved without a title", async () => {
+    const widget = await quoted();
+    render(<Passages widget={{ ...widget, title: null }} />);
+    expect(screen.getByRole("heading", { name: widget.place })).toBeInTheDocument();
+  });
+});
+
+describe("Passages, nothing to quote", () => {
+  it.each(["empty", "error", "not_known"] as const)(
+    "draws no card for a hidden %s one",
+    async (state) => {
+      const widget = await quoted();
+      const { container } = render(
+        <Passages widget={{ ...widget, state, passages: [], hidden: true }} />,
+      );
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
+});
+
+describe("Passages, a safety warning", () => {
+  it("links GOV.UK's travel advice under the quotes", async () => {
+    // Source: the owner's wording of 25 Dec 2026 and GOV.UK's page address for Portugal.
+    const url = "https://www.gov.uk/foreign-travel-advice/portugal";
+    render(
+      <Passages widget={{ ...(await quoted()), advice_link: { country: "Portugal", url } }} />,
+    );
+    const link = screen.getByRole("link", { name: "GOV.UK's travel advice for Portugal" });
+    expect(link).toHaveAttribute("href", url);
+    const line = link.closest("p")!;
+    expect(line.textContent).toBe(
+      "For official safety advice, see GOV.UK's travel advice for Portugal.",
+    );
+    expect(
+      screen.getByRole("list").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("names no country where GOV.UK has no page for the place", async () => {
+    // Source: the owner's short line of 25 Dec 2026.
+    const url = "https://www.gov.uk/foreign-travel-advice";
+    render(<Passages widget={{ ...(await quoted()), advice_link: { country: null, url } }} />);
+    const link = screen.getByRole("link", { name: "GOV.UK's travel advice" });
+    expect(link).toHaveAttribute("href", url);
+    expect(link.closest("p")!.textContent).toBe(
+      "For official safety advice, see GOV.UK's travel advice.",
+    );
+  });
+
+  it("says nothing of it for quotes with no warning", async () => {
+    render(<Passages widget={await quoted()} />);
+    expect(screen.queryByText(/official safety advice/)).toBeNull();
+  });
+});
+
+describe("Passages, a heading with its part's name", () => {
+  it("is bold, and still breaks a long word", async () => {
+    const widget = await quoted();
+    const passage = { ...widget.passages![0]!, heading: "Sample part", group: "Sample part" };
+    render(<Passages widget={{ ...widget, passages: [passage] }} />);
+    expect(screen.getByText("Sample part")).toHaveClass("wrap-anywhere", "font-semibold");
   });
 });

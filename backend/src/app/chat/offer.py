@@ -31,7 +31,9 @@ from app.contract.place import TRIP_PLACE_KINDS, PlaceWidget, TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.choices import NOT_YET, ChoiceOption, Choices
 from app.contract.widgets.not_known import NotKnown
+from app.contract.widgets.passages import Passages
 from app.contract.widgets.place_offer import PlaceOffer
+from app.contract.widgets.web_results import WebResults
 from app.tools.airports import Choose, Found, find_departure
 from app.tools.folding import fold
 from app.tools.place_match import (
@@ -403,7 +405,7 @@ def _named_in(question: str, name: str) -> bool:
 
 def answers_a_question(widget: Widget) -> bool:
     """Whether a widget only comes with the answer to a question about a place."""
-    if isinstance(widget, NotKnown) or widget.kind in get_args(FactKind):
+    if isinstance(widget, NotKnown | Passages | WebResults) or widget.kind in get_args(FactKind):
         return True
     places = isinstance(widget, Choices) and any(o.place for o in widget.options or [])
     return places and not widget.sets_place  # type: ignore[union-attr]

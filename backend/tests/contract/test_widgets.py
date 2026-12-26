@@ -1540,3 +1540,47 @@ def test_a_passage_needs_its_link_and_date(field: str) -> None:
 
 def test_filled_passages_are_not_an_empty_list() -> None:
     _rejected({**_payload("passages"), "state": "filled", "sources": [SOURCE], "passages": []})
+
+
+def _quote() -> dict[str, Any]:
+    return {
+        "kind": "passages",
+        "state": "filled",
+        "place": "Lisbon",
+        "passages": [
+            {
+                "id": "guide-1",
+                "licence": "CC BY-SA 4.0",
+                "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                "heading": "Eat",
+                "text": "Sample text.",
+                "url": "https://en.wikivoyage.org/",
+                "source_name": "Wikivoyage",
+                "updated_on": "2026-11-02",
+            }
+        ],
+        "sources": [{"status": "cached", "source": "Wikivoyage", "data_date": "2026-11-02"}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("https://www.gov.uk/foreign-travel-advice", True),
+        ("https://www.gov.uk/foreign-travel-advice/portugal", True),
+        ("https://www.gov.uk/foreign-travel-advice-not", False),
+        ("https://example.com/foreign-travel-advice/portugal", False),
+    ],
+)
+def test_an_advice_link_is_only_govuks_travel_advice(url: str, allowed: bool) -> None:
+    widget = {**_quote(), "advice_link": {"country": "Portugal", "url": url}}
+    if allowed:
+        TypeAdapter(Widget).validate_python(widget)
+    else:
+        with pytest.raises(ValidationError):
+            TypeAdapter(Widget).validate_python(widget)
+
+
+def test_a_hidden_card_quotes_nothing() -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Widget).validate_python({**_quote(), "hidden": True})

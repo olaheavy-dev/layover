@@ -9,20 +9,28 @@ interactions:
       place, and writes the answer itself from the cards your tool calls return. You
       never write to the traveller. You get the place, the trip's travel month, the
       earlier turns and the traveller's latest message.\\n\\nCall `place_fact` for
-      what the question needs, and nothing more: at most four calls.\\n\\n- `map`:
+      the facts the question needs, and nothing more: at most four calls.\\n\\n- `map`:
       where the place is\\n- `place_intro`: what the place is, or what it is like\\n-
       `climate_chart`: typical weather, temperature and rain\\n- `sea_conditions`:
       sea temperature and swimming\\n- `daylight`: sunrise, sunset and hours of daylight\\n-
       `time_difference`: the time difference from the UK\\n- `public_holidays`: public
-      holidays\\n- `money`: currency and exchange rate\\n\\nPass `month` (1 to 12)
-      only for a month the question names. For two months, call once for each. Pass
-      `amount` only for money, as a sum in pounds exactly as the message writes it,
-      such as \\\"\xA3500\\\". Never add, multiply or convert.\\n\\nThen give the
-      structured result:\\n\\n- `show`: the kinds of the cards that answer the question,
-      the most useful first.\\n- `about`: `entry_or_safety` for a question about visas,
-      documents, entry rules, length of stay, health, crime, safety or walking at
-      night (call no tool); `other` when none of the facts can answer (call no tool);
-      otherwise `facts`. Those questions are never `facts`.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"place_fact\",\"description\":\"Get
+      holidays\\n- `money`: currency and exchange rate\\n\\nCall `search_guides`,
+      once, when the question asks what the place is like for something its travel
+      guide covers and no fact above answers it: for example food and drink, things
+      to see and do, areas, nightlife, shopping, vegetarian food, free things or things
+      to do with children. It takes nothing and gives back a status only: Layover
+      picks and quotes the guide's words itself.\\n\\nPass `month` (1 to 12) only
+      for a month the question names. For two months, call once for each. Pass `amount`
+      only for money, as a sum in pounds exactly as the message writes it, such as
+      \\\"\xA3500\\\". Never add, multiply or convert.\\n\\nThen give the structured
+      result:\\n\\n- `show`: the kinds of the cards that answer the question, the
+      most useful first.\\n- `about`: `entry_or_safety` for a question about visas,
+      documents, entry rules, length of stay, health, crime, safety, hospitals, tap
+      water, drugs and alcohol laws, local laws, how women or LGBT travellers are
+      treated, areas to avoid, what a place is like at night or walking at night (call
+      no tool, and never `search_guides`); `other` when neither the facts nor the
+      travel guide can answer (call no tool); otherwise `facts`, also when you called
+      only `search_guides`. Those questions are never `facts`.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"place_fact\",\"description\":\"Get
       one fact about the place this question is about; Layover has already chosen
       the place. kind: map, place_intro (what the place is), climate_chart (typical
       weather), sea_conditions (sea temperature), daylight (sunrise and sunset), time_difference,
@@ -30,7 +38,10 @@ interactions:
       for a month the question names; call once for each month. With no month, the
       trip's month is used, and time_difference uses today's date. amount: only for
       money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
-      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"search_guides\",\"description\":\"Search
+      the travel guide to the place this question is about, with the traveller's own
+      question; Layover has already chosen the place. It returns a status only: Layover
+      picks and quotes the passages itself. Not for entry, health or safety questions.\",\"input_schema\":{\"properties\":{},\"title\":\"search_guidesArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -43,13 +54,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '3431'
+      - '4443'
       content-type:
       - application/json
       host:
       - api.anthropic.com
       user-agent:
-      - agent-framework-python/1.27.0
+      - agent-framework-python/1.28.0
       x-stainless-arch:
       - arm64
       x-stainless-async:
@@ -74,7 +85,7 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiLS5n8kQ29Qyz3XZ8baN\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS2QYKEAgkGAI4AUIIdGhpbmtpbmcSDLMvZMEsxnOzCo1ZFBoM0eWV901s+ZcrDRBPIjCvqLu0GttcrVRfNuFT/LmSnvgAVcZhPMdn1uslfU3obSnUZodgMizpbg79gEBukRkq9gWTTjxh9wfeZvtBzlpQfthD+srBAWqzvBcpc/bGjD9jKojMSgBSV4vSKtfpXXyfvYH7JNABL/DTC4B36bK/vflFw5SjKQfKuJoiB90hGm4u9a1/wivbpgpRcC43x/csvxm3jfePeIXzCNSJIKR1b4hvwb7ZEr84Ka4FqThsk4bYXB9mNhhaNo0Yp6OMM3rcGPtIngNm5WrVvDnMdxKKjq/R9eZVcCXTOASDLF7bWc9yURidO5VEfQp2BCvZIfjrmPWgbleMWZr6oa7fv9cVYM1N2EiD0TCyKKDsr9O3EaL8IgYobYkfUktZ1yXGGN0G5co/f6xoWHfSxoMudx+UhX1rNoRSDDarzZJd4qYuk4UxsdEKWQ8Xz/G2XPcC7NVaTHaT7zFvJtvuA+PqP8s2RiM61oMzzP4mUa/bUauQMCPWR56kkNhKXIMsQFFrggj6KNOCh035Qv4TU/xddBe2Gvcr7v0UxqbEKGLCxoEkSlQQLi2UUVZcNhe6pXnU+HH3KGf6hl4zRoiZlsO1imSlES91f0xkNs/I0RGin4x1YwBKyvBD/1FmW/8xOYo78p1ekoLur0Vc2f48WlwQb/MUvrkjjhBHM9ZXh8SjqmYquoYK8GgrR5EJjruSucqepjLeEKkUOTxagcFa8o66kyhQw1jA5oQNwu83ib8WF9c86MrMmUeambYiM2q65NRGIt2Z6miVwvmtkm0XPRUc1R9xTwTtGHIxzBv+RI9GyQ6IkoeuCdkQF5RLTYeK+R4aRhXweVRxgn98QahyzoceDnmVMxxpLg5a3EK6GQQGbdbFZr3FOaHzNzh3zbGa3mYDx64MacUYpqUJjtcnBdwvjypnoCd8ob80gEl3816Pux/WL2AjeRcpVpknYePPt2kQbteB3Wo/Nv34+p+83zyyFuuI90ckkURb+hQzrHNo7O4sz9n6IgndBuVBrCPLQyXd+fAapegPKqGR1DHXt4dpauiWrj0wrbIsrvjt6ZRNbvJqOhEYh0rhAObAURgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_013hgvUQ2kc5sGPc2bqk9TPX\",\"name\":\"place_fact\",\"input\":{\"kind\":\"money\",\"amount\":\"\xA3500\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":1650,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":144,\"output_tokens_details\":{\"thinking_tokens\":71},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
+      string: "{\"model\":\"claude-haiku-5-5\",\"id\":\"msg_011CiQUz1FypyuSBBY7nBHNR\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS7AUKEAgkGAI4AUIIdGhpbmtpbmcSDKmW7Z1s2NMpb0hNNhoM6x9f/8o7e5YXHQs4IjCncw+Ji5VKC0W3PhID1dcMCT59GyET2p9iaaXsBnCp52YK/7hIXLCGem9y7fJeX+kqiQWsE6MH67sS7Pa0uWt8tTGoq5QzBgiLB/SfqPxDPK8ewBv5Sp/Os3E9/66QqagAmUe11BdRIfovOWFRBwX8C3I0RsNxgHGmz9j6Z8bOI6fuSVzDGVemCUlNHKiEFy30ZqNM+RQRgBQ5o3sHvi7ShJ0kc2JhL6BHxTmbNsm1aOB50o7eu9uzlwthSDlmTje/H97Ukt4sT1ticsSz47b4Ei0MIjy9i068VFxpscZsKX6aMCmufjG96x+kmsSzK+o73p7sdiDptvG4PsM2ecbzIU7jxdznBkPfA3QWUIApJC1LRbs2KzUAiyI24OF7PapN8Syw1CN934uvsatVcF1ATyUk3pvOuIpRV+cO9mnEZv1Mw6Aa2YQaNt3mEB1eHt1LuflArUNbZq0b4eonEscCWAA2Ziwg2xb6yPcSy/R4M6rsZIZkMFvbeN+1qPjM7TFLE7OfYhZBrgmoarj2P6pd4vDe6uMXYaMh8mb3qKuY3vPNYg7zYK4jr/p7YMPQMmIzSQjCz7IILJJp12E4yTR8z/L/hrutT9/FukXHV3NeJkBG9oSVC703/tY7LkS/vTnkymCjuySv0umEGZl+DErOdeHTg4WpTkTnuk/bGLdKRehk3J9QHmc89cxrH8wOtwDnEwjJULxYdUpCUJUE21sOSvJjvx1Sx5NJW2aIRlW233dneAe8O+mP8SZkPA0fLRBTbqb+mOcxmjDMM18dJeP9PHxxU78eG1eDutv7OBGcMoC+zSENY6ZYyjR+2fIwFukv9Ra6qmbcKTjBIHRbZFn+FnhgPgrsOsjN5nzrV4p426TFYK0QnUo0YjAZhCafN8XBDBka6iW5QRgKN+xPxirctnu5JI7Obxa1ff2lGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016DXkJP1Nj2ywxspQ3nLVMi\",\"name\":\"place_fact\",\"input\":{\"kind\":\"money\",\"amount\":\"\xA3500\"},\"caller\":{\"type\":\"direct\"}}],\"container\":null,\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":1971,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":{\"ephemeral_5m_input_tokens\":0,\"ephemeral_1h_input_tokens\":0},\"output_tokens\":115,\"output_tokens_details\":{\"thinking_tokens\":42},\"service_tier\":\"standard\",\"inference_geo\":\"global\",\"speed\":\"standard\"},\"diagnostics\":null}"
     headers:
       content-type:
       - application/json
@@ -84,7 +95,7 @@ interactions:
 - request:
     body: "{\"max_tokens\":1024,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Place:
       Lisbon, Portugal (town)\\nTrip's travel month: May 2027\\nLatest message from
-      the traveller: How much is \xA3500 in Lisbon?\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS2QYKEAgkGAI4AUIIdGhpbmtpbmcSDLMvZMEsxnOzCo1ZFBoM0eWV901s+ZcrDRBPIjCvqLu0GttcrVRfNuFT/LmSnvgAVcZhPMdn1uslfU3obSnUZodgMizpbg79gEBukRkq9gWTTjxh9wfeZvtBzlpQfthD+srBAWqzvBcpc/bGjD9jKojMSgBSV4vSKtfpXXyfvYH7JNABL/DTC4B36bK/vflFw5SjKQfKuJoiB90hGm4u9a1/wivbpgpRcC43x/csvxm3jfePeIXzCNSJIKR1b4hvwb7ZEr84Ka4FqThsk4bYXB9mNhhaNo0Yp6OMM3rcGPtIngNm5WrVvDnMdxKKjq/R9eZVcCXTOASDLF7bWc9yURidO5VEfQp2BCvZIfjrmPWgbleMWZr6oa7fv9cVYM1N2EiD0TCyKKDsr9O3EaL8IgYobYkfUktZ1yXGGN0G5co/f6xoWHfSxoMudx+UhX1rNoRSDDarzZJd4qYuk4UxsdEKWQ8Xz/G2XPcC7NVaTHaT7zFvJtvuA+PqP8s2RiM61oMzzP4mUa/bUauQMCPWR56kkNhKXIMsQFFrggj6KNOCh035Qv4TU/xddBe2Gvcr7v0UxqbEKGLCxoEkSlQQLi2UUVZcNhe6pXnU+HH3KGf6hl4zRoiZlsO1imSlES91f0xkNs/I0RGin4x1YwBKyvBD/1FmW/8xOYo78p1ekoLur0Vc2f48WlwQb/MUvrkjjhBHM9ZXh8SjqmYquoYK8GgrR5EJjruSucqepjLeEKkUOTxagcFa8o66kyhQw1jA5oQNwu83ib8WF9c86MrMmUeambYiM2q65NRGIt2Z6miVwvmtkm0XPRUc1R9xTwTtGHIxzBv+RI9GyQ6IkoeuCdkQF5RLTYeK+R4aRhXweVRxgn98QahyzoceDnmVMxxpLg5a3EK6GQQGbdbFZr3FOaHzNzh3zbGa3mYDx64MacUYpqUJjtcnBdwvjypnoCd8ob80gEl3816Pux/WL2AjeRcpVpknYePPt2kQbteB3Wo/Nv34+p+83zyyFuuI90ckkURb+hQzrHNo7O4sz9n6IgndBuVBrCPLQyXd+fAapegPKqGR1DHXt4dpauiWrj0wrbIsrvjt6ZRNbvJqOhEYh0rhAObAURgB\"},{\"type\":\"tool_use\",\"id\":\"toolu_013hgvUQ2kc5sGPc2bqk9TPX\",\"name\":\"place_fact\",\"input\":{\"kind\":\"money\",\"amount\":\"\xA3500\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_013hgvUQ2kc5sGPc2bqk9TPX\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":
+      the traveller: How much is \xA3500 in Lisbon?\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"CAQS7AUKEAgkGAI4AUIIdGhpbmtpbmcSDKmW7Z1s2NMpb0hNNhoM6x9f/8o7e5YXHQs4IjCncw+Ji5VKC0W3PhID1dcMCT59GyET2p9iaaXsBnCp52YK/7hIXLCGem9y7fJeX+kqiQWsE6MH67sS7Pa0uWt8tTGoq5QzBgiLB/SfqPxDPK8ewBv5Sp/Os3E9/66QqagAmUe11BdRIfovOWFRBwX8C3I0RsNxgHGmz9j6Z8bOI6fuSVzDGVemCUlNHKiEFy30ZqNM+RQRgBQ5o3sHvi7ShJ0kc2JhL6BHxTmbNsm1aOB50o7eu9uzlwthSDlmTje/H97Ukt4sT1ticsSz47b4Ei0MIjy9i068VFxpscZsKX6aMCmufjG96x+kmsSzK+o73p7sdiDptvG4PsM2ecbzIU7jxdznBkPfA3QWUIApJC1LRbs2KzUAiyI24OF7PapN8Syw1CN934uvsatVcF1ATyUk3pvOuIpRV+cO9mnEZv1Mw6Aa2YQaNt3mEB1eHt1LuflArUNbZq0b4eonEscCWAA2Ziwg2xb6yPcSy/R4M6rsZIZkMFvbeN+1qPjM7TFLE7OfYhZBrgmoarj2P6pd4vDe6uMXYaMh8mb3qKuY3vPNYg7zYK4jr/p7YMPQMmIzSQjCz7IILJJp12E4yTR8z/L/hrutT9/FukXHV3NeJkBG9oSVC703/tY7LkS/vTnkymCjuySv0umEGZl+DErOdeHTg4WpTkTnuk/bGLdKRehk3J9QHmc89cxrH8wOtwDnEwjJULxYdUpCUJUE21sOSvJjvx1Sx5NJW2aIRlW233dneAe8O+mP8SZkPA0fLRBTbqb+mOcxmjDMM18dJeP9PHxxU78eG1eDutv7OBGcMoC+zSENY6ZYyjR+2fIwFukv9Ra6qmbcKTjBIHRbZFn+FnhgPgrsOsjN5nzrV4p426TFYK0QnUo0YjAZhCafN8XBDBka6iW5QRgKN+xPxirctnu5JI7Obxa1ff2lGAE=\"},{\"type\":\"tool_use\",\"id\":\"toolu_016DXkJP1Nj2ywxspQ3nLVMi\",\"name\":\"place_fact\",\"input\":{\"kind\":\"money\",\"amount\":\"\xA3500\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_016DXkJP1Nj2ywxspQ3nLVMi\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":
       \\\"shown\\\", \\\"card\\\": {\\\"state\\\": \\\"filled\\\", \\\"kind\\\": \\\"money\\\",
       \\\"from_currency\\\": \\\"GBP\\\", \\\"to_currency\\\": \\\"EUR\\\", \\\"rate\\\":
       \\\"1.00\\\", \\\"rate_kind\\\": \\\"average\\\", \\\"conversion\\\": {\\\"amount\\\":
@@ -97,20 +108,28 @@ interactions:
       place, and writes the answer itself from the cards your tool calls return. You
       never write to the traveller. You get the place, the trip's travel month, the
       earlier turns and the traveller's latest message.\\n\\nCall `place_fact` for
-      what the question needs, and nothing more: at most four calls.\\n\\n- `map`:
+      the facts the question needs, and nothing more: at most four calls.\\n\\n- `map`:
       where the place is\\n- `place_intro`: what the place is, or what it is like\\n-
       `climate_chart`: typical weather, temperature and rain\\n- `sea_conditions`:
       sea temperature and swimming\\n- `daylight`: sunrise, sunset and hours of daylight\\n-
       `time_difference`: the time difference from the UK\\n- `public_holidays`: public
-      holidays\\n- `money`: currency and exchange rate\\n\\nPass `month` (1 to 12)
-      only for a month the question names. For two months, call once for each. Pass
-      `amount` only for money, as a sum in pounds exactly as the message writes it,
-      such as \\\"\xA3500\\\". Never add, multiply or convert.\\n\\nThen give the
-      structured result:\\n\\n- `show`: the kinds of the cards that answer the question,
-      the most useful first.\\n- `about`: `entry_or_safety` for a question about visas,
-      documents, entry rules, length of stay, health, crime, safety or walking at
-      night (call no tool); `other` when none of the facts can answer (call no tool);
-      otherwise `facts`. Those questions are never `facts`.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"place_fact\",\"description\":\"Get
+      holidays\\n- `money`: currency and exchange rate\\n\\nCall `search_guides`,
+      once, when the question asks what the place is like for something its travel
+      guide covers and no fact above answers it: for example food and drink, things
+      to see and do, areas, nightlife, shopping, vegetarian food, free things or things
+      to do with children. It takes nothing and gives back a status only: Layover
+      picks and quotes the guide's words itself.\\n\\nPass `month` (1 to 12) only
+      for a month the question names. For two months, call once for each. Pass `amount`
+      only for money, as a sum in pounds exactly as the message writes it, such as
+      \\\"\xA3500\\\". Never add, multiply or convert.\\n\\nThen give the structured
+      result:\\n\\n- `show`: the kinds of the cards that answer the question, the
+      most useful first.\\n- `about`: `entry_or_safety` for a question about visas,
+      documents, entry rules, length of stay, health, crime, safety, hospitals, tap
+      water, drugs and alcohol laws, local laws, how women or LGBT travellers are
+      treated, areas to avoid, what a place is like at night or walking at night (call
+      no tool, and never `search_guides`); `other` when neither the facts nor the
+      travel guide can answer (call no tool); otherwise `facts`, also when you called
+      only `search_guides`. Those questions are never `facts`.\\n\",\"tool_choice\":{\"type\":\"auto\"},\"tools\":[{\"type\":\"custom\",\"name\":\"place_fact\",\"description\":\"Get
       one fact about the place this question is about; Layover has already chosen
       the place. kind: map, place_intro (what the place is), climate_chart (typical
       weather), sea_conditions (sea temperature), daylight (sunrise and sunset), time_difference,
@@ -118,7 +137,10 @@ interactions:
       for a month the question names; call once for each month. With no month, the
       trip's month is used, and time_difference uses today's date. amount: only for
       money, a sum in pounds exactly as the question writes it, such as \\\"\xA3500\\\".
-      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}}]}"
+      Never add, multiply or convert it.\",\"input_schema\":{\"properties\":{\"amount\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Amount\"},\"kind\":{\"enum\":[\"map\",\"place_intro\",\"climate_chart\",\"sea_conditions\",\"daylight\",\"time_difference\",\"public_holidays\",\"money\",\"advice_card\"],\"title\":\"Kind\",\"type\":\"string\"},\"month\":{\"anyOf\":[{\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},{\"type\":\"null\"}],\"default\":null,\"title\":\"Month\"}},\"required\":[\"kind\"],\"title\":\"place_factArguments\",\"type\":\"object\"}},{\"type\":\"custom\",\"name\":\"search_guides\",\"description\":\"Search
+      the travel guide to the place this question is about, with the traveller's own
+      question; Layover has already chosen the place. It returns a status only: Layover
+      picks and quotes the passages itself. Not for entry, health or safety questions.\",\"input_schema\":{\"properties\":{},\"title\":\"search_guidesArguments\",\"type\":\"object\"}}]}"
     headers:
       accept:
       - application/json
@@ -131,13 +153,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '5291'
+      - '6159'
       content-type:
       - application/json
       host:
       - api.anthropic.com
       user-agent:
-      - agent-framework-python/1.27.0
+      - agent-framework-python/1.28.0
       x-stainless-arch:
       - arm64
       x-stainless-async:
@@ -162,7 +184,7 @@ interactions:
     uri: https://api.anthropic.com/v1/messages?beta=true
   response:
     body:
-      string: '{"model":"claude-haiku-5-5","id":"msg_011CiLS5sj6Xuiirh5Spt3bJ","type":"message","role":"assistant","content":[{"type":"text","text":"{\"show\":[\"money\"],\"about\":\"facts\"}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1938,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":18,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
+      string: '{"model":"claude-haiku-5-5","id":"msg_011CiQUz6wndykq8UhN24n8g","type":"message","role":"assistant","content":[{"type":"text","text":"{\"show\":[\"money\"],\"about\":\"facts\"}"}],"container":null,"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2230,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":18,"output_tokens_details":{"thinking_tokens":0},"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}'
     headers:
       content-type:
       - application/json

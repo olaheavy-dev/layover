@@ -8,6 +8,7 @@ only: it is never logged or sent anywhere.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -24,7 +25,7 @@ from app.contract.common import SourceLabel
 from app.contract.place import PlaceRef, TripPlace
 from app.contract.widgets.passages import Passage, Passages
 from app.guides.models import EMBEDDING, Guide, GuidePassageRow
-from app.guides.store import DATABASE_ERRORS, ensure_guide
+from app.guides.store import DATABASE_ERRORS, FETCH_LIMIT_S, ensure_guide
 from app.guides.vectors import GuideVectors, join_ranks
 from app.sources.errors import SourceFailed
 from app.sources.place_intro import LICENCE, SAFE
@@ -36,9 +37,32 @@ INDEX_URL = "https://en.wikivoyage.org/w/index.php"
 LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 # Far longer than a question, and short enough for PostgreSQL to read as one.
 MAX_QUESTION = 1000
+# The most passages added from the sections a question names.
+SECTION_LIMIT = 6
 # `SAFE` as PostgreSQL writes a word's edge.
 _SAFE_WORDS = SAFE.pattern.replace("\\b", "\\y")
+# Words of crime or danger. A quoted passage with one, or from "Stay safe", gets GOV.UK's travel
+# advice linked under it (owner, 25 Dec 2026). Wide on purpose: a passage caught by mistake only
+# adds a link.
+_CRIME_WORDS = re.compile(
+    r"\b(?:crimes?|criminals?|thefts?|thief|thieves|steal(?:s|ing)?|stolen"
+    r"|robb(?:ed|er|ers|ery|eries|ing)|mugg(?:ed|er|ers|ing|ings)|pick-?pocket(?:s|ed|ing)?"
+    r"|scam(?:s|med|mer|mers|ming)?|con (?:artists?|men|man|tricks?)|fraud\w*|rip(?:ped)?[- ]offs?"
+    r"|burgl\w*|violen(?:t|ce)|assault\w*|harass\w*|police|danger\w*|unsafe|safety"
+    r"|beware|watch (?:out|your)|belongings|spik(?:ed|ing)|riots?|terroris\w*"
+    r"|gangs?|dishonest|overcharg\w*|trick(?:s|ed|ing|sters?)?|rip(?:s|ped)? (?:you|them) off"
+    r"|wom[ae]n travell?ers?)\b",
+    re.IGNORECASE,
+)
+_SAFETY_SECTION = "stay safe"
 _ENGLISH: ColumnClause[str] = literal_column("'english'::regconfig")
+
+
+def is_safety_warning(section: str, heading: str, text: str) -> bool:
+    """Whether a passage warns about crime or safety."""
+    if _SAFETY_SECTION in (section.casefold(), heading.casefold()):
+        return True
+    return _CRIME_WORDS.search(f"{heading} {text}") is not None
 
 
 def revision_url(title: str, revision: int) -> str:
@@ -91,6 +115,24 @@ async def search_text(
             func.ts_rank_cd(GuidePassageRow.search, any_word).desc(),
             GuidePassageRow.position,
         )
+        .limit(limit)
+    )
+    return await _read(query, quotable, sessions)
+
+
+async def section_passages(
+    place_id: str,
+    sections: Sequence[str],
+    limit: int,
+    *,
+    sessions: async_sessionmaker[AsyncSession],
+    quotable: bool = False,
+) -> list[GuidePassage]:
+    """The first passages of the guide's sections of those names, in the page's order."""
+    query = (
+        _passages_of(place_id)
+        .where(func.lower(GuidePassageRow.section).in_([name.lower() for name in sections]))
+        .order_by(GuidePassageRow.position)
         .limit(limit)
     )
     return await _read(query, quotable, sessions)
@@ -217,9 +259,15 @@ def _card(
         place=place.name,
         about=PlaceRef(id=place.id, country=place.country),
         passages=passages or [],
+        title=f"Travel guide: {place.name}",
         missing=f"a travel guide to {place.name}" if state == "not_known" else None,
         sources=[label],
     )
+
+
+def unavailable_card(place: TripPlace) -> Passages:
+    """The guide could not be read."""
+    return _card(place, "error", SourceLabel(status="unavailable", source=WIKIVOYAGE))
 
 
 async def search_guides(
@@ -230,28 +278,45 @@ async def search_guides(
     client: httpx.AsyncClient,
     sessions: async_sessionmaker[AsyncSession],
     vectors: GuideVectors | None = None,
+    sections: Sequence[str] = (),
+    keep: Callable[[GuidePassage], bool] = lambda passage: True,
+    fetch_limit_s: float = FETCH_LIMIT_S,
 ) -> Passages:
     """The card that quotes the place's guide for a question: filled, empty when nothing is found,
     Not known when the place has no guide, or Unavailable.
 
     With `vectors` (`GUIDE_VECTORS` on) the passages are found by meaning too, and the two
-    rankings joined.
+    rankings joined. With `sections` (the chat's candidates for its picker) up to
+    `SECTION_LIMIT` more passages follow them, from the start of the guide's sections of those
+    names.
+
+    A passage `keep` refuses is left out.
 
     A passage whose own words say "safe" (or one of the words like it) is not quoted: Layover
     never says that of a place. Its heading may (owner, 25 Dec 2026)."""
     started = datetime.now(UTC)
     unavailable = SourceLabel(status="unavailable", source=WIKIVOYAGE)
     try:
-        if not await ensure_guide(place, client=client, sessions=sessions):
+        if not await ensure_guide(
+            place, client=client, sessions=sessions, fetch_limit_s=fetch_limit_s
+        ):
             return _card(place, "not_known", unavailable)
-        quoted = await _search(place, question, limit, sessions=sessions, vectors=vectors)
+        found_by_search = await _search(place, question, limit, sessions=sessions, vectors=vectors)
+        quoted = [p for p in found_by_search if keep(p)]
+        if sections:
+            found = {p.id for p in found_by_search}
+            # Enough rows that SECTION_LIMIT of them are new.
+            more = await section_passages(
+                place.id, sections, len(found) + SECTION_LIMIT, sessions=sessions, quotable=True
+            )
+            quoted += [p for p in more if p.id not in found and keep(p)][:SECTION_LIMIT]
         async with sessions() as session:
             guide = await session.get_one(Guide, place.id)
     except SourceFailed:
-        return _card(place, "error", unavailable)
+        return unavailable_card(place)
     except DATABASE_ERRORS as error:
         log.error("guide_not_read", source=WIKIVOYAGE, error=type(error).__name__)
-        return _card(place, "error", unavailable)
+        return unavailable_card(place)
     label = SourceLabel(
         status="live" if guide.fetched_at >= started else "cached",
         source=f"{WIKIVOYAGE}, {LICENCE}",
@@ -268,6 +333,7 @@ async def search_guides(
             url=p.url,
             source_name=WIKIVOYAGE,
             updated_on=p.revised_on,
+            crime_warning=is_safety_warning(p.section, p.heading, p.text),
         )
         for p in quoted
     ]

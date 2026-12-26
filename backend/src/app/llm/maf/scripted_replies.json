@@ -161,6 +161,30 @@
         }
       ],
       "search_topic": null
+    },
+    "What's Lisbon like for food?": {
+      "intent": "destination_facts",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
+      "search_topic": null
+    },
+    "What's Lisbon like for nightlife?": {
+      "intent": "destination_facts",
+      "confident": true,
+      "clarifying_question": null,
+      "search_places": [
+        {
+          "name": "Lisbon",
+          "country": null
+        }
+      ],
+      "search_topic": null
     }
   },
   "brief": {
@@ -297,6 +321,40 @@
             "month": 9
           }
         }
+      ]
+    },
+    "What's Lisbon like for food?": {
+      "show": [],
+      "about": "facts",
+      "tool_calls": [
+        {
+          "name": "search_guides",
+          "arguments": {}
+        }
+      ]
+    },
+    "What's Lisbon like for nightlife?": {
+      "show": [],
+      "about": "facts",
+      "tool_calls": [
+        {
+          "name": "search_guides",
+          "arguments": {}
+        }
+      ]
+    }
+  },
+  "guide": {
+    "What's Lisbon like for food?": {
+      "ids": [
+        "sample-guide-1",
+        "sample-guide-2",
+        "sample-guide-3"
+      ]
+    },
+    "What's Lisbon like for nightlife?": {
+      "ids": [
+        "sample-guide-4"
       ]
     }
   }

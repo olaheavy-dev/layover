@@ -69,6 +69,18 @@ async function scan(page: Page) {
   expect(violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }))).toEqual([]);
 }
 
+// Whether anything sticks out of a box that scrolls or clips it, from the element up.
+const overflowing = (element: Element) => {
+  const found: string[] = [];
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    const { overflowX } = getComputedStyle(box);
+    if (overflowX !== "visible" && box.scrollWidth > box.clientWidth) {
+      found.push(`${box.tagName} ${box.scrollWidth}px in ${box.clientWidth}px`);
+    }
+  }
+  return found;
+};
+
 async function filled(page: Page, place: string) {
   await open(page, "Trip");
   await expect(heading(page, place)).toBeVisible();
@@ -478,4 +490,45 @@ test.describe("a day with only a sunrise, or only a sunset", () => {
       }
     });
   }
+});
+
+test("what a place is like for food is answered with the guide's own words", async ({ page }) => {
+  await agreeToLisbon(page);
+
+  // Scripted: the search gives four made-up passages, and the picker takes three of them.
+  await say(page, "What's Lisbon like for food?");
+  await expect(
+    log(page).getByText(
+      "Here is what Wikivoyage's travel guide to Lisbon says, quoted word for word.",
+    ),
+  ).toBeVisible();
+  const quotes = log(page).locator("blockquote").filter({ visible: true });
+  await expect(quotes).toHaveCount(3);
+  // A nested list keeps its indent.
+  await expect(quotes.nth(1)).toHaveCSS("white-space", "pre-wrap");
+  await expect(page.getByRole("link", { name: "CC BY-SA 4.0" }).first()).toBeVisible();
+  const wide = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(wide).toBe(0);
+  await scan(page);
+});
+
+test("a long word in a guide heading stays inside the chat", async ({ page }) => {
+  await agreeToLisbon(page);
+
+  await say(page, "What's Lisbon like for nightlife?");
+  const heading = log(page).getByRole("heading", { level: 4, name: /^Sample nightlife/ });
+  await expect(heading).toBeVisible();
+  await expect(
+    log(page).getByRole("heading", { name: "Travel guide: Lisbon" }).first(),
+  ).toBeVisible();
+  // The quoted passage warns of bag theft, so the official advice is linked under it.
+  await expect(
+    log(page).getByRole("link", { name: "GOV.UK's travel advice for Portugal" }),
+  ).toHaveAttribute("href", "https://www.gov.uk/foreign-travel-advice/portugal");
+  await scan(page);
+
+  expect(await heading.evaluate(overflowing)).toEqual([]);
+  expect(await log(page).locator("blockquote").first().evaluate(overflowing)).toEqual([]);
 });
