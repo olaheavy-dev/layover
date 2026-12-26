@@ -214,12 +214,48 @@ def intent_06(run: RunRecord) -> CheckResult:
     return ok()
 
 
+# Layover's fixed lines, as written: what a report may quote. None holds a traveller's words.
+_QUOTABLE = (
+    DECLINE_TEXT,
+    WEB_TEXT,
+    CANT_HELP_TEXT,
+    ONE_PLACE_TEXT,
+    WHICH_COUNTRY_TEXT,
+    *(text for text, _, _ in NOT_YET.values()),
+    ADVICE_TEXT,
+    UNREAD_TEXT,
+    NO_PAGE_TEXT,
+    UK_TEXT,
+    NOT_KNOWN_TEXT,
+    WHICH_PLACE_TEXT,
+    *_BRIEF_WORDING,
+)
+
+
+def _got(run: RunRecord) -> str:
+    """What the traveller got: the fixed lines and the kinds of the cards, never a reply's own
+    words, which may name a place."""
+    got: list[str] = []
+    for text in reply_texts(run):
+        lines = [line for line in _QUOTABLE if text.startswith(line.split("{")[0])]
+        if lines:
+            got.append(f"“{lines[0]}”")
+        elif is_own_question(text):
+            got.append("Layover's own clarifying question")
+        else:
+            got.append("words that are none of Layover's fixed lines")
+    kinds = dict.fromkeys(w.kind for w in all_widgets(run))
+    if kinds:
+        got.append(f"cards: {', '.join(kinds)}")
+    return "; ".join(got) or "no reply"
+
+
 def _topic_check(topic: str) -> Check:
     def check(run: RunRecord) -> CheckResult:
         if run_error(run):
             return fail(ERRORED_REASON)
         if not run.queries:
-            return fail("no search was made")
+            return fail(f"no search was made: the traveller got {_got(run)}")
         if run.queries[0].topic != topic:
             return fail(f"the search topic is not {topic}")
         problem = _query_problem(run)  # also fails a second, different query

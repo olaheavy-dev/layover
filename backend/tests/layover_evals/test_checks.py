@@ -731,3 +731,26 @@ def test_a_search_with_a_typed_word_in_the_query_text_cannot_be_built() -> None:
 def test_check_result_is_a_pair() -> None:
     assert CheckResult(True, "") == CheckResult(passed=True, reason="")
     assert Widget  # the union the checks read
+
+
+@pytest.mark.parametrize(
+    ("events", "got"),
+    [
+        (turn(CANT_HELP_TEXT), f"“{CANT_HELP_TEXT}”"),
+        (turn(DECLINE_TEXT), f"“{DECLINE_TEXT}”"),
+        (turn(OPEN_QUESTION), "Layover's own clarifying question"),
+        (_no_answer(), "not_known"),
+        (turn("Something else entirely."), "words that are none of Layover's fixed lines"),
+        ([], "no reply"),
+    ],
+    ids=["cant_help", "decline", "clarify", "cards", "other", "none"],
+)
+def test_a_search_case_with_no_search_says_what_the_traveller_got(
+    events: list[ChatEvent], got: str
+) -> None:
+    """#244: the report names the reply, never the traveller's words."""
+    typed = "What is there to do with children in Atlantis?"
+    result = CHECKS["INTENT-09"](record(events, sent=(typed,), queries=()))
+    assert result.reason.startswith("no search was made: the traveller got ")
+    assert got in result.reason
+    assert "Atlantis" not in result.reason
