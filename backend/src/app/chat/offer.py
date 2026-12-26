@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
+from app.brief.budget import HEDGES, TRAIL_WORDS
 from app.brief.travel_time import (
     MONTHS,
     TravelTime,
@@ -110,9 +111,11 @@ _DETAILS = (
     r"(?:with )?(?:me and )?my (?:wife|husband|partner)",
     rf"(?:for )?(?:the )?(?:{_NUM} )?(?:adults?|children|child|kids?|people|of us)",
     rf"for {_NUM}|just me",
-    r"(?:(?:with )?(?:a |our )?(?:total )?budget (?:is |of )?)?(?:about |around |under |up to )?"
+    # The budget's words are the parser's (app/brief/budget.py). Its closing words are not taken
+    # where they would split "for two nights" or "for two children", read above.
+    rf"(?:(?:with )?(?:a |our )?(?:total )?budget (?:is |of )?)?(?:(?:{HEDGES}) )?"
     r"(?:£ ?\d[\d,]*(?:\.\d\d)?k?|\d[\d,]* pounds)"
-    r"(?: (?:in total|total|budget|for (?:both|all|us)))?",
+    rf"(?: budget|{TRAIL_WORDS}(?! (?:nights?|weeks?|days?|child|children|kids?)(?![\w'])))?",
 )
 _DETAIL = re.compile(rf"(?:{'|'.join(_DETAILS)})(?![\w'])")
 _POLITE = re.compile(

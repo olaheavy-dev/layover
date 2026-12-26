@@ -717,3 +717,23 @@ def test_a_long_run_of_town_questions_reads_each_message_a_few_times(pairs: int)
 
     assert state.asked_about == "Zzyzx"
     assert counted.read <= 6 * len(messages)
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        # The four of #501, which the budget parser already reads (#496).
+        "\u00a3800 for us both",
+        "\u00a3800 for two travellers",
+        "\u00a3800 for two in total",
+        "\u00a3800 for two altogether",
+        # And what already was a yes: words after a party, or after the amount.
+        "\u00a3800 for the two of us",
+        "\u00a3800 for two nights",
+        "\u00a3800 for two children",
+        "\u00a3800 budget",
+        "roughly \u00a3800 all in",
+    ],
+)
+def test_a_budget_after_yes_is_understood(rest: str) -> None:
+    assert read_answer(f"yes, {rest}", offer_for(LISBON, None)) == Answer("yes", rest)
