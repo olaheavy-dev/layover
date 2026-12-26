@@ -462,6 +462,8 @@ test.describe("the chat in a short window", () => {
       const one = await box(message);
       expect(one.height).toBeGreaterThanOrEqual(44);
       expect(one.height).toBeLessThanOrEqual(48);
+      // The placeholder is one line too, never cut through the middle of a second.
+      expect(await message.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
       const button = await box(send);
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
@@ -508,14 +510,21 @@ test.describe("the chat in a short window", () => {
   });
 });
 
-test("the conversation on the home page has a one-line box in a short window", async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto("/");
-  const message = page.getByRole("textbox", { name: "Message to Layover" });
-  // Before a first message there is no chat to make room for.
-  expect((await message.boundingBox())!.height).toBeGreaterThanOrEqual(52);
-  await message.fill(NOT_TRAVEL);
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
-  await expect.poll(async () => (await message.boundingBox())!.height).toBeLessThanOrEqual(48);
-});
+for (const { width, height } of SHORT) {
+  test(`the home page's conversation has a one-line box (${width} by ${height})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const message = page.getByRole("textbox", { name: "Message to Layover" });
+    const send = page.getByRole("button", { name: "Send" });
+    // Before a first message there is no chat to make room for.
+    expect((await message.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+    await message.fill(NOT_TRAVEL);
+    await send.click();
+    await expect(page.getByText("I can't help with that.")).toBeVisible();
+    await expect(message).toBeEnabled();
+    await expect.poll(async () => (await message.boundingBox())!.height).toBeLessThanOrEqual(48);
+    expect(await message.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  });
+}

@@ -147,7 +147,10 @@ export function Composer({
         autoComplete="off"
         style={{ maxHeight: compact ? SHORT_MAX_HEIGHT : `${MAX_LINES * 1.5}em` }}
         className={`placeholder:text-text-secondary resize-none bg-transparent px-2 text-base leading-normal outline-none disabled:opacity-60 ${
-          compact ? "min-h-11 min-w-24 flex-1 py-2.5" : "min-h-[3.25rem] w-full py-1"
+          compact
+            ? // A long placeholder ends in "…", not on a second line cut in half.
+              "min-h-11 min-w-24 flex-1 py-2.5 placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
+            : "min-h-[3.25rem] w-full py-1"
         }`}
       />
       <div className={`flex items-start justify-between gap-3 ${compact ? "ml-auto" : ""}`}>
