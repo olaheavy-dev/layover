@@ -42,11 +42,11 @@ export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 // Why the last run failed:
 // - `lost`: the page can't tell whether the message arrived: a network error, the proxy's 502 or
 //   504 or another server fault, leaving the page before the run started, or a refused retry of a
-//   message that may already have arrived;
+//   message that was lost;
 // - `refused`: the server refused a message it never kept (a 4xx, for example 409 while another
 //   reply is still running, or 503 while chat is closed), so the message was not sent;
 // - `unfinished`: the run started and ended before it finished (a RUN_ERROR, or a stream that
-//   ended early);
+//   ended early), or a retry of an unfinished or stopped answer did not start;
 // - `stopped`: the traveller pressed Stop.
 export type ChatFailure = "lost" | "refused" | "unfinished" | "stopped";
 
@@ -134,13 +134,13 @@ export type ChatState = {
   failure: ChatFailure | null;
   tripId: string | null;
   // Set while a run is going: whether RUN_STARTED, RUN_FINISHED or RUN_ERROR has arrived.
-  // `maybeKept`: an earlier try of this message may have reached the server.
+  // `earlier`: how the last try of this same message failed, when this run is a retry.
   run: {
     started: boolean;
     finished: boolean;
     errored: boolean;
     replyId: string;
-    maybeKept: boolean;
+    earlier: ChatFailure | null;
   } | null;
   // For the trip panel, from the live stream only, never the saved history: how many replies the
   // server has said it saved, and the newest brief card a reply has brought.
@@ -296,14 +296,12 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         messages: kept,
         status: "sending",
         failure: null,
-        // Any earlier try but a refusal may have left the message on the server, and a later
-        // refusal says nothing about that try.
         run: {
           started: false,
           finished: false,
           errored: false,
           replyId: action.replyId,
-          maybeKept: index !== -1 && state.failure !== "refused",
+          earlier: index === -1 ? null : state.failure,
         },
       };
     }
@@ -317,8 +315,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       }
       if (action.stopped) return { ...state, status: "error", failure: "stopped", run: null };
       if (!started) {
-        // Nothing reached a run: the traveller's message has no answer.
-        const failure = state.run.maybeKept ? "lost" : failureOf(action.status);
+        const { earlier } = state.run;
+        // A retry of an answer that was cut short or stopped: it is still unfinished, and the
+        // message is not marked, since it is not one that went missing.
+        if (earlier === "unfinished" || earlier === "stopped") {
+          return { ...state, status: "error", failure: "unfinished", run: null };
+        }
+        // Nothing reached a run: the traveller's message has no answer. A lost try may have left
+        // it on the server, and a later refusal says nothing about that.
+        const failure = earlier === "lost" ? "lost" : failureOf(action.status);
         const messages = state.messages.map((m, i) =>
           i === state.messages.length - 1 && m.role === "traveller"
             ? { ...m, unsent: true, mayHaveArrived: failure === "lost" }

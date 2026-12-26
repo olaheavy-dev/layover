@@ -8,7 +8,7 @@ import { PinsProvider } from "@/components/chat/pins";
 import { LISBON } from "@/lib/facts.testing";
 import { ChatColumn } from "@/components/layout/ChatColumn";
 import type { ChatMessage } from "@/lib/chat/client";
-import { fakeFetch, sampleRun, withTripCreated } from "@/lib/chat/testing";
+import { fakeFetch, sampleRun, sseBody, withTripCreated } from "@/lib/chat/testing";
 
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -236,13 +236,70 @@ describe("the connected chat", () => {
     },
   );
 
-  // The run started, so the server has the message: a refused retry can't say it was not sent.
-  it("a retry after an unfinished answer that is refused does not say it was not sent", async () => {
-    renderChat([{ events: sampleRun("declined").slice(0, 1) }, { status: 409 }]);
+  // An unfinished or stopped answer is not a message that went missing: a retry that does not
+  // start says the answer is not finished, and nothing about whether the message was sent.
+  const stillUnfinished = async () => {
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Layover could not finish this answer.");
+    expect(alert).not.toHaveTextContent("sent");
+    expect(within(log()).queryByText("Not sent")).not.toBeInTheDocument();
+  };
+
+  it.each([
+    ["is refused with a 409", { status: 409 }],
+    ["meets a network error", { error: new TypeError("Failed to fetch") }],
+  ])("a retry after an unfinished answer that %s says it is unfinished", async (_name, reply) => {
+    renderChat([{ events: sampleRun("declined").slice(0, 1) }, reply, reply]);
     await type("Hello");
     await screen.findByText("Layover could not finish this answer.");
     await again();
-    await lostAlert();
+    await stillUnfinished();
+    await again();
+    await stillUnfinished();
+  });
+
+  it("asking again after Stop, refused with a 409, says the answer is unfinished", async () => {
+    let calls = 0;
+    const events = sampleRun("declined").slice(0, 1);
+    render(
+      <ChatColumn
+        chat={{
+          tripId: TRIP,
+          fetch: async (_url, init) =>
+            calls++ > 0
+              ? new Response("{}", { status: 409 })
+              : new Response(
+                  new ReadableStream({
+                    start(controller) {
+                      controller.enqueue(new TextEncoder().encode(sseBody(events)));
+                      init.signal?.addEventListener("abort", () =>
+                        controller.error(new DOMException("Aborted", "AbortError")),
+                      );
+                    },
+                  }),
+                  { headers: { "content-type": "text/event-stream" } },
+                ),
+        }}
+      />,
+    );
+    await type("Hello");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Stop the answer" }));
+    });
+    await screen.findByText("You stopped this answer.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+    });
+    await stillUnfinished();
+  });
+
+  it("a retry of a refused message that is refused again still says it was not sent", async () => {
+    renderChat([{ status: 503 }, { status: 409 }]);
+    await type("Hello");
+    await screen.findByRole("alert");
+    await again();
+    expect(await screen.findByRole("alert")).toHaveTextContent("so it was not sent.");
+    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
   });
 
   // The home page is kept hidden while another page shows (React's Activity), which stops a run.
