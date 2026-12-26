@@ -80,7 +80,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 **Agent sandbox**
 - The model key is `SHARED_ANTHROPIC_API_KEY` (the backend reads `ANTHROPIC_API_KEY`). It is shared, so Layover's own $20 monthly limit is the only limit that is Layover's.
 - Heavy checks run one at a time (3.8 GB of memory, no swap; agent-workflows#78).
-- The push hook refuses any redirect on `git push`. Worktrees outside `/workspace` are refused (use `/workspace/.worktrees/`).
+- The push hook refuses any redirect on `git push`. Worktrees outside `/workspace` are refused (use `/workspace/.worktrees/`, excluded through `.git/info/exclude`; `.worktrees/` in `.gitignore` would make it the default).
 - Dependabot may replace a group pull request with a new one, so a batch plan names the group, not the number.
 - Refused or failing sites: `www.iata.org` and `docs.ag-ui.com` (proxy; infra#148), `ourairports.com` (certificate; its GitHub mirror works) and, at the last checks, `eslint.org` and `prettier.io`. `support.travelpayouts.com` refuses automated readers.
 
@@ -126,5 +126,5 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 **Process**
 - Speed-up proposals 3 and 4: decide whether unattended batches may use them ([speed-proposals.md](speed-proposals.md)). Proposal 1 is decided, but the rule text in AGENTS.md and the house rules does not say it yet.
 - agent-workflows#30 (pin Floorplan) is closed: uninstall `floorplan@floorplan` from the author's marketplace if it is still there. `third-party.md` still says "Not yet pinned".
-- Not yet logged as process issues: builders twice reported `make check-fast` as passing when it had failed (ask for pasted output), and the stop hook runs on a subagent's half-finished edits.
+- Not yet logged as process issues: builders twice reported `make check-fast` as passing when it had failed (ask for pasted output), one fix agent's own instructions told it not to write its report file, and the stop hook runs on a subagent's half-finished edits.
 - Weekly review, agent-workflows: #31, #32, #33, #35, #37, #38, #39, #40, #41, #43, #45, #51, #52, #54, #55, #58, #68, #73, #74, #75, #76, #77, #78, #108, #110. Also infra#148, house-template-base #58 and #59, house-template-fastapi #130 and #156.
