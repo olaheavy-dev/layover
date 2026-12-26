@@ -1058,3 +1058,27 @@ async def test_baseline_takes_a_bare_place_as_the_answer_to_which_place(
     assert isinstance(reply, SupervisorReply)
     assert reply.text == ADVICE_TEXT.format(name="Portugal")
     assert reply.checked == ("Checked travel advice for Portugal",)
+
+
+async def test_baseline_reads_the_waiting_questions_month_after_a_bare_place(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """Round 3 of the gate's review: the tools read the waiting question too, not "Porto"."""
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(
+        gateway,
+        [
+            *asks("Porto"),
+            tool_call("place_fact", kind="climate_chart", month=5),
+            facts_of("climate_chart"),
+        ],
+    )
+    state = PlaceState(in_words=(WHICH_PLACE_TEXT, "What's the weather like in May?"))
+    turn = Turn("Porto", [], BriefState(), places=state, today=date(2026, 12, 22))
+    [reply] = [
+        e.value
+        async for e in Baseline.on(models, server=facts_server, advise=advise).run(turn)
+        if e.kind == "output"
+    ]
+    assert isinstance(reply, SupervisorReply)
+    assert [w.kind for w in reply.widgets] == ["climate_chart"]

@@ -207,6 +207,10 @@ class _Run:
             await self.turn.routed(route)
 
     def choose(self, name: str, country: str | None) -> PlaceChosen:
+        # As the team: a bare place after "Which place do you mean?" asks the waiting question, for
+        # the tools (its month, its pounds) and the guards alike.
+        if earlier := earlier_question(self.turn.text, self.turn.places):
+            self.question = self.facts.question = earlier
         # A new place starts again: the reply never mixes two places' facts.
         self.facts.cards.clear()
         self.facts.asked.clear()
@@ -429,9 +433,6 @@ class Baseline:
         yield GraphEvent("started", "classify")
         run = _Run(turn, self.search)
         answer = await self._decide(run)
-        if answer.outcome == "facts" and run.named:
-            # As the team: a bare place after "Which place do you mean?" asks the waiting question.
-            run.question = earlier_question(turn.text, turn.places) or run.question
         guard = run.guard(answer)
         route = "research" if guard else _route_of(answer)
         await run.route(route)
