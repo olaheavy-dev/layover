@@ -189,9 +189,9 @@ export default async function HowItWorks() {
                   Real places side by side, never guessed by AI.
                 </h2>
                 <p className="text-text-secondary max-w-[34rem] text-lg">
-                  Tell Layover what you want in plain words and confirm your brief before anything
-                  is searched. Totals, currency conversions, and budget checks run in tested code.
-                  When a source has no answer, Layover says “Not known” instead of £0.
+                  Tell Layover what you want in plain words and confirm your brief before Layover
+                  plans your trip. Totals, currency conversions, and budget checks run in tested
+                  code. When a source has no answer, Layover says “Not known” instead of £0.
                 </p>
                 <ul aria-label="What a figure's label can say" className="flex flex-wrap gap-2">
                   {STATUS_PILLS.map(({ word, mark }) => (

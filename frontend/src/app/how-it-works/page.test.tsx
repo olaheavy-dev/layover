@@ -48,7 +48,7 @@ describe("/how-it-works", () => {
 
   it("explains the brief, the comparison and Not known", async () => {
     await open();
-    expect(screen.getByText(/confirm your brief before anything is searched/)).toBeInTheDocument();
+    expect(screen.getByText(/confirm your brief before Layover plans your trip\./)).toBeInTheDocument();
     expect(
       screen.getByText(/Totals, currency conversions, and budget checks run in tested code/),
     ).toBeInTheDocument();
