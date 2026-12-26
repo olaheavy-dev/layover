@@ -214,12 +214,14 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     return word in _OPENING and _opens(message, words, before)
 
 
-def _left_from(words: Sequence[re.Match[str]]) -> frozenset[int]:
-    """The words after "from", "out of" or "between" and before the next "to": where the
-    traveller leaves from, not the place they ask about."""
+def _left_from(message: str, words: Sequence[re.Match[str]]) -> frozenset[int]:
+    """The words after "from", "out of" or "between" and before the next "to" or the end of the
+    sentence: where the traveller leaves from, not the place they ask about."""
     found: set[int] = set()
-    leaving, before = False, ""
+    leaving, before, end = False, "", 0
     for at, word in enumerate(words):
+        if any(mark in message[end : word.start()] for mark in ".?!"):
+            leaving = False
         if leaving:
             found.add(at)
         now = word.group().lower()
@@ -227,7 +229,7 @@ def _left_from(words: Sequence[re.Match[str]]) -> frozenset[int]:
             leaving = False
         elif now in ("from", "between") or (before, now) == ("out", "of"):
             leaving = True
-        before = now
+        before, end = now, word.end()
     return frozenset(found)
 
 
@@ -238,7 +240,7 @@ def places_in(message: str, *, any_case: bool = False) -> list[str]:
     `any_case` reads any listed name in lower case too: enough to say a message is about
     somewhere, never enough to answer about it."""
     words = list(_WORD.finditer(message))
-    left = _left_from(words)
+    left = _left_from(message, words)
     found = [
         message[words[at].start() : words[end - 1].end()]
         for at, end in _places_at(message, words, any_case).items()

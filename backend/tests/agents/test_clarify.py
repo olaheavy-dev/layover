@@ -177,6 +177,10 @@ def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
         ("Rome, Italy: is it safe?", ["Italy"]),
         # Where the traveller leaves from is not the place they ask about.
         ("Is it safe to fly from Rome to Sharm?", []),
+        # Only until the sentence ends.
+        ("I fly from Leeds. Is Peru safe?", ["Peru"]),
+        ("i fly from leeds! is peru dangerous?", ["peru"]),
+        ("Is it safe to fly from Rome, Italy or Peru?", []),
         ("Is it safe to fly from London to Peru?", ["Peru"]),
         # Round 3: a lower-case name counts only for a country, a reviewed name or a short form.
         ("Is it safe to fly in hurricane season?", []),
