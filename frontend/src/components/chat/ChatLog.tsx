@@ -41,10 +41,16 @@ export function ChatLog({
     <InChatLog.Provider value>
       {messages.map((message, index) => {
         if (message.role === "traveller") {
-          return <TravellerMessage key={message.id} text={message.text} unsent={message.unsent} />;
+          return (
+            <TravellerMessage
+              key={message.id}
+              text={message.text}
+              unsent={message.unsent && !message.mayHaveArrived}
+            />
+          );
         }
         // The traveller's next message that reached Layover answers this reply's question, if there
-        // is one; a message marked "Not sent" answers nothing, so the buttons stay usable.
+        // is one; a message that got no answer (`unsent`) answers nothing, so the buttons stay usable.
         const next = messages.slice(index + 1).find((m) => m.role === "traveller" && !m.unsent);
         const answer = next && next.role === "traveller" ? next.text : null;
         return (
@@ -213,8 +219,8 @@ function FailureNotice({ failure, onRetry }: { failure: ChatFailure; onRetry: ()
       <div className="flex flex-col gap-2">
         {failure === "lost" ? (
           <p>
-            <strong>Lost connection.</strong> Layover could not be reached, so your message was not
-            sent.
+            <strong>Lost connection.</strong> Your message may not have been sent. You can try
+            again.
           </p>
         ) : null}
         {failure === "refused" ? (

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { PinsProvider } from "@/components/chat/pins";
@@ -194,15 +195,74 @@ describe("the connected chat", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("a message that never reached Layover is marked Not sent, with its text kept", async () => {
-    renderChat([{ error: new TypeError("Failed to fetch") }]);
-    await type("Hello");
+  // Owner, 26 Dec 2026: "Drop the promise". The page can't tell whether a message arrived when
+  // the reply to it is lost, so it never says it was not sent.
+  const LOST = "Lost connection. Your message may not have been sent. You can try again.";
+  const lostAlert = async () => {
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(
-      "Lost connection. Layover could not be reached, so your message was not sent.",
-    );
-    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
+    expect(alert).toHaveTextContent(LOST);
+    expect(alert).toHaveTextContent("Your text is kept above.");
+    expect(alert).not.toHaveTextContent("was not sent");
+    expect(within(log()).queryByText("Not sent")).not.toBeInTheDocument();
     expect(within(log()).getByText("Hello")).toBeInTheDocument();
+  };
+  const again = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+  };
+
+  it.each([
+    ["a network error", { error: new TypeError("Failed to fetch") }],
+    ["the proxy's 502", { status: 502 }],
+    ["the proxy's 504", { status: 504 }],
+    // A 500 may come after the server kept the message (a proxy whose connection broke).
+    ["a 500", { status: 500 }],
+  ])("%s says the message may not have been sent", async (_name, reply) => {
+    renderChat([reply]);
+    await type("Hello");
+    await lostAlert();
+  });
+
+  it.each([409, 503])(
+    "a retry after a lost reply that gets %i still says it may not have been sent",
+    async (status) => {
+      renderChat([{ error: new TypeError("Failed to fetch") }, { status }, { status }]);
+      await type("Hello");
+      await again();
+      await lostAlert();
+      await again();
+      await lostAlert();
+    },
+  );
+
+  // The run started, so the server has the message: a refused retry can't say it was not sent.
+  it("a retry after an unfinished answer that is refused does not say it was not sent", async () => {
+    renderChat([{ events: sampleRun("declined").slice(0, 1) }, { status: 409 }]);
+    await type("Hello");
+    await screen.findByText("Layover could not finish this answer.");
+    await again();
+    await lostAlert();
+  });
+
+  // The home page is kept hidden while another page shows (React's Activity), which stops a run.
+  it("coming back after leaving while Layover answered says the message may not have been sent", async () => {
+    const fetchOpen = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    const chat = <ChatColumn chat={{ tripId: TRIP, fetch: fetchOpen }} />;
+    const { rerender } = render(<Activity mode="visible">{chat}</Activity>);
+    await type("Hello");
+    await act(async () => {
+      rerender(<Activity mode="hidden">{chat}</Activity>);
+    });
+    await act(async () => {
+      rerender(<Activity mode="visible">{chat}</Activity>);
+    });
+    await lostAlert();
   });
 
   it("tells the page about a new trip once its first run has finished", async () => {
@@ -255,6 +315,7 @@ describe("the connected chat", () => {
       "Layover could not take your message just now, so it was not sent.",
     );
     expect(alert).not.toHaveTextContent("Lost connection");
+    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
   });
 
   it("puts Stop in Send's place while answering; Stop keeps the partial reply and offers Ask again", async () => {
