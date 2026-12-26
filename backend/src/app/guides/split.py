@@ -511,6 +511,7 @@ class _Reader:
         self.section = ""
         self.heading = ""
         self.words: list[str] = []  # the lines of the paragraph being read
+        self.begun = False  # words, a heading or other opening text has been seen
 
     def _templates(self, line: str) -> list[str]:
         return [self.taken[int(n)] for n in _SLOT.findall(line)]
@@ -518,6 +519,7 @@ class _Reader:
     def _put(
         self, kind: str, text: str | None = None, introduces: bool = False, marks: str = ""
     ) -> None:
+        self.begun = self.begun or kind not in _BEFORE_TEXT
         unit = _Unit(kind, self.section, self.heading, text, introduces, marks, introduces)
         self.units.append(unit)
 
@@ -596,11 +598,10 @@ class _Reader:
 
     def _leading_hatnote(self, line: str) -> bool:
         """An italic line pointing to another page, before anything of the opening text."""
-        worded = any(_SLOT.sub("", words).strip() for words in self.words)
-        if worded or self.section or any(u.kind not in _BEFORE_TEXT for u in self.units):
-            return False
         italic = _ITALIC_LINE.fullmatch(line.lstrip(": "))
-        text = _render(italic[1], taken=self.taken) if italic else None
+        if italic is None or self.begun:
+            return False
+        text = _render(italic[1], taken=self.taken)
         return text is not None and is_hatnote(text)
 
     def line(self, line: str) -> None:
@@ -626,6 +627,7 @@ class _Reader:
         item = _LIST_LINE.match(line)
         if item is None and bare_listing:
             item = _LIST_LINE.match(f"* {line}")
+        self.begun = self.begun or bool(_SLOT.sub("", line).strip())
         if item is None:
             self.words.append(line)
             return

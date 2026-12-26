@@ -11,7 +11,10 @@ shows "€65", `{{MAD|20}}` "20 dirham", `{{EUR|80|90}}` only "€80", `{{EUR|}}
 
 from __future__ import annotations
 
+import sys
 import time
+from types import FrameType
+from typing import Any
 
 import pytest
 
@@ -195,6 +198,44 @@ def test_split_stays_quick_on_a_page_built_to_slow_it(hostile: str) -> None:
     started = time.monotonic()
     split(hostile)
     assert time.monotonic() - started < 5
+
+
+def _steps(wikitext: str) -> int:
+    """The work `split` does in its own module: lines run and calls made, generators' too. A count,
+    so it is the same on a busy or a slow machine."""
+    path = split.__code__.co_filename
+    count = 0
+
+    def tracer(frame: FrameType, event: str, arg: object) -> Any:
+        nonlocal count
+        if frame.f_code.co_filename != path:
+            return None
+        count += 1
+        return tracer
+
+    before = sys.gettrace()
+    sys.settrace(tracer)
+    try:
+        split(wikitext)
+    finally:
+        sys.settrace(before)
+    return count
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "{{x}}\n",
+        "\n",
+        "[[File:A.jpg|thumb|A tram.]]\n",
+        "{{x}}\n''Not to be confused with Porto.''\n",
+    ],
+    ids=["templates", "blank lines", "pictures", "italic lines between templates"],
+)
+def test_split_does_work_in_step_with_the_length_of_a_page(lines: str) -> None:
+    """Working: four times the lines is about four times the work when each line is read once, and
+    about sixteen when each line rereads those before it. 8 is between the two."""
+    assert _steps(lines * 2000) < 8 * _steps(lines * 500)
 
 
 # An introduction and all it governs stay together, or none of it is stored.
