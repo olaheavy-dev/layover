@@ -37,11 +37,15 @@ Planned folder, added when its stage starts: `docs/architecture/` for system dia
 | [Evaluation report, build step 2](evaluations/reports/build-2.md) | Both designs on Haiku and Sonnet: quality, speed and tokens | Report, 8 Dec 2026 |
 | [Floorplan snapshot, build step 2](floorplan/build-2.html) | A map of the real code at the end of build step 2 | Snapshot, 8 Dec 2026 |
 | [Decision register](decisions/README.md) | Every decision's status and record | Current |
+| [Design direction](design/design-direction.md) | The visual rules locked in by the page-by-page design review (#296) | Approved, 13 Dec 2026 |
+| [Design reviews](design/reviews/) | One review for each redesigned page | Record |
+| Place list refreshes (`planning/places-refresh-<date>.md`) | What changed in the place list at each full refresh | Record |
+| [Speed proposals](planning/speed-proposals.md) | Ways to work faster, and which are decided | Record |
 | [Ordered backlog](planning/backlog.md) | Every open issue in order, by stage milestone, and the stage gate | Current |
 | [Status](planning/status.md) | Open pull requests, next steps, blockers and the owner's to-dos; overwritten every session | Current |
 | [Data sources](references/data-sources.md) | Each outside source's access, terms, limits and when it was checked | Current |
 | [Discovery sources](references/discovery-sources.md) | Candidate sources for events, dining, and UK rail, coach and flights, with their terms (#292) | Record, 13 Dec 2026 |
-| [Third-party documentation](references/third-party.md) | Official documentation links, and pinned versions once dependencies exist | Current |
+| [Third-party documentation](references/third-party.md) | Official documentation links, and pinned versions | Current |
 | [TripMate review, 19 Nov 2026](reviews/2026-11-19-tripmate-reference-review.md) | Lessons from a public tutorial travel planner | Record |
 
 Accepted decision records override anything in the documents that contradicts them. For process, `AGENTS.md` is the rulebook.

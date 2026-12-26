@@ -1,5 +1,7 @@
 # Mood-scene prompts
 
+**Dropped on 26 Dec 2026** (owner: "Drop them (Recommended)"; [register](../../decisions/README.md#register)). No mood scene is being made. The prompts below stay as a record.
+
 Prompts for the owner to run in ChatGPT, for the welcome screen and the "How Layover works" page only. **The owner makes the images. The agent does not generate or commit any image.** Each image is registered in `docs/assets/README.md` (source: ChatGPT with the prompt used, date, terms) before it is committed. `make check` fails on an image that is not registered.
 
 Written to the image rules in the [design brief](../brief.md#images) (owner: "AI for mood scenes only", 20 Nov 2026).
