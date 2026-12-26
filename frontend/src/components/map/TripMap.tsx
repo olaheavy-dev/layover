@@ -160,7 +160,8 @@ export function TripMap({
   const mapRef = useRef<Map | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  // Counts the map's changes of size: an island's zoom comes from the size, so it is framed again.
+  // Counts the map's changes of size: an island's zoom comes from the size, so it is framed again,
+  // as is a map that had no room to frame into.
   const [resizes, setResizes] = useState(0);
   // The height of the caption and the credit in the bottom right. The camera keeps clear of them
   // as well as of the panel or the sheet, so a pin or the plane is never under them.
@@ -240,6 +241,8 @@ export function TripMap({
   // a new padding is applied without moving it, until the next request.
   const padKey = JSON.stringify(framing);
   const panned = useRef(false);
+  // The last framing found no room, so the next size is framed.
+  const unframed = useRef(false);
   const lastSeq = useRef(seq);
   const lastPlace = useRef(placeId);
   useEffect(() => {
@@ -257,6 +260,19 @@ export function TripMap({
       ? { width: box.clientWidth - left - right, height: box.clientHeight - top - bottom }
       : undefined;
     const toPlace = chosen ? placeTarget(chosen, free) : null;
+    // The sheet and the caption can cover all of a short window's map, and framing into no room
+    // gives MapLibre a camera of NaN, which crashes the page. A box with no size (the map's tab is
+    // not open) says nothing about the room, so it is left as it was.
+    unframed.current =
+      box !== null &&
+      box.clientWidth > 0 &&
+      box.clientHeight > 0 &&
+      (box.clientWidth - left - right <= 0 || box.clientHeight - top - bottom <= 0);
+    // The padding is cleared, not kept: MapLibre adds the map's own padding to the next framing's.
+    if (unframed.current) {
+      map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+      return;
+    }
     // A place with no position: only the padding is applied, so the view stays.
     if (panned.current || (chosen && !toPlace)) {
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0, ...latest.current.padding });
@@ -305,7 +321,9 @@ export function TripMap({
             latest.current.onPan?.();
           });
           map.on("resize", () => {
-            if (latest.current.place?.kind === "island") setResizes((count) => count + 1);
+            if (latest.current.place?.kind === "island" || unframed.current) {
+              setResizes((count) => count + 1);
+            }
           });
           setReady(true);
         }}

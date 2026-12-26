@@ -739,6 +739,23 @@ describe("TripMap and the trip's place", () => {
     vi.restoreAllMocks();
   });
 
+  // The sheet and the caption can cover all of a short window's map. Framing into no room gives
+  // MapLibre a camera of NaN, so it waits for a size that leaves some.
+  it("does not frame into no room, and frames once the window gives some", async () => {
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(240);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(844);
+    render(<TripMap trip={lisbon} padding={{ bottom: 240 }} />);
+    const map = await mapOf();
+    act(() => map.emit("load"));
+    await waitFor(() => expect(map.paddings.length).toBeGreaterThan(0));
+    expect(map.fits).toHaveLength(0);
+    expect(map.paddings.at(-1)).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+    height.mockReturnValue(640);
+    act(() => map.emit("resize"));
+    await waitFor(() => expect(map.fits.length).toBeGreaterThan(0));
+    vi.restoreAllMocks();
+  });
+
   it("keeps the view for a place with no position", async () => {
     const { rerender } = render(<TripMap trip={empty} padding={{}} place={lisbonPlace} />);
     const map = await mapOf();

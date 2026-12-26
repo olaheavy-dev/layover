@@ -528,3 +528,35 @@ for (const { width, height } of SHORT) {
     expect(await message.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
   });
 }
+
+// A window so short that the sheet and the map's caption leave the map no free height. Framing the
+// trip into that room gave MapLibre a camera of NaN, and the page crashed (the step 3 gate).
+test.describe("a trip with no free map in a short window", () => {
+  for (const path of [TRIP, "/s/sample-lisbon"]) {
+    test(`${path} opens at 844x390`, async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.goto(path);
+      await expect(page.locator("[data-hidden-layers]").first()).toBeAttached();
+      // The camera moves after the map has loaded and after the caption's height is measured.
+      await page.waitForTimeout(1000);
+      // A crash in the camera is caught by the route's error page, not thrown to the window.
+      await expect(page.getByText("Something went wrong")).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
+    });
+  }
+
+  for (const width of [780, 844, 1024, 1200]) {
+    test(`turning a phone to ${width}x390 keeps the trip`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(TRIP);
+      await expect(page.locator("[data-hidden-layers]").first()).toBeAttached();
+      await page.setViewportSize({ width, height: 390 });
+      await page.waitForTimeout(1000);
+      await page.getByRole("tab", { name: "Chat" }).click();
+      await page.getByRole("tab", { name: "Trip" }).click();
+      await page.waitForTimeout(1000);
+      await expect(page.getByText("Something went wrong")).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeAttached();
+    });
+  }
+});
