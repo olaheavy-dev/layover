@@ -1035,3 +1035,26 @@ async def test_baseline_answers_the_question_that_was_waiting_for_a_pick(
     )
     assert asked == ["Do I need a visa? -> Portugal, Portugal"]
     assert reply.text == ADVICE_TEXT.format(name="Portugal")
+
+
+@pytest.mark.parametrize("current", [None, "Japan"], ids=["no_place", "a_trip_elsewhere"])
+async def test_baseline_takes_a_bare_place_as_the_answer_to_which_place(
+    models: AgentModels, facts_server: MCPServer, current: str | None
+) -> None:
+    """Round 3 of the gate's review: the waiting question is answered from the official page."""
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(gateway, [*asks("Portugal"), facts_of()])
+    state = PlaceState(
+        current=None if current is None else trip_to(current, current),
+        in_words=(WHICH_PLACE_TEXT, "Do I need a vaccine for malaria?"),
+    )
+    turn = Turn("Portugal", [], BriefState(), places=state, today=date(2026, 12, 22))
+    outputs = [
+        e.value
+        async for e in Baseline.on(models, server=facts_server, advise=advise).run(turn)
+        if e.kind == "output"
+    ]
+    [reply] = outputs
+    assert isinstance(reply, SupervisorReply)
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert reply.checked == ("Checked travel advice for Portugal",)

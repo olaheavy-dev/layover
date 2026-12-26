@@ -49,6 +49,7 @@ from app.chat.offer import (
     which_place,
 )
 from app.chat.offer import NO_SUCH_PLACE_TEXT as NO_SUCH_PLACE_TEXT
+from app.chat.offer import WHICH_PLACE_TEXT as WHICH_PLACE_TEXT
 from app.contract.intent import Departure, Intent
 from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets import Widget
@@ -103,8 +104,6 @@ NOT_YET_SAME_NAME_TEXT = "No problem. Ask to plan a trip to {name} whenever you 
 STAYS_TEXT = "Your trip stays about {name}."
 CHANGE_LATER_TEXT = "Say {use} at any time to change it."
 CARRY_ON_TEXT = "Carrying on without a place."
-# A question about a place that does not name one Layover can answer about.
-WHICH_PLACE_TEXT = "Which place do you mean?"
 CARRY_ON = "carry on without a place"
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}

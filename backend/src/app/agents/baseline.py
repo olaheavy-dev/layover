@@ -89,7 +89,7 @@ from app.brief.state import (
     next_step,
 )
 from app.brief.travel_time import travel_time
-from app.chat.offer import month_text
+from app.chat.offer import earlier_question, month_text
 from app.contract.facts import FactKind
 from app.contract.intent import Intent
 from app.contract.place import TripPlace
@@ -429,6 +429,9 @@ class Baseline:
         yield GraphEvent("started", "classify")
         run = _Run(turn, self.search)
         answer = await self._decide(run)
+        if answer.outcome == "facts" and run.named:
+            # As the team: a bare place after "Which place do you mean?" asks the waiting question.
+            run.question = earlier_question(turn.text, turn.places) or run.question
         guard = run.guard(answer)
         route = "research" if guard else _route_of(answer)
         await run.route(route)

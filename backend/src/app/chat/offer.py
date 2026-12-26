@@ -137,6 +137,8 @@ _FROM = re.compile(r"(?:(?:flying|leaving) )?from ")
 # read the next message as one), but a town that follows still leads back to the question (#451).
 MANY_NAMED_TEXT = "Layover has many places called {name}. Say the name and the country together."
 ASK_ONE_TEXT = "Ask about one place at a time."
+# A question about a place that does not name one Layover can answer about.
+WHICH_PLACE_TEXT = "Which place do you mean?"
 NO_SUCH_PLACE_TEXT = "Layover can't find that place."
 WHICH_TOWN_TEXT = "Which town in {name} should this trip be about? You can also say “{out}”."
 UNKNOWN_TEXT = "Layover can't find that place. Try a larger town nearby, or say “{out}”."
@@ -156,7 +158,8 @@ _WHICH_TOWN, _MORE_PLACES, _TOO_MANY, _MANY_NAMED = (
 
 def _answered_in_words(reply: str) -> bool:
     """Whether a reply is one of those said alone, above."""
-    return reply in (ASK_ONE_TEXT, NO_SUCH_PLACE_TEXT) or bool(_MANY_NAMED.fullmatch(reply))
+    said = (ASK_ONE_TEXT, WHICH_PLACE_TEXT, NO_SUCH_PLACE_TEXT)
+    return reply in said or bool(_MANY_NAMED.fullmatch(reply))
 
 
 _UNKNOWN = re.compile(
