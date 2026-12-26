@@ -218,7 +218,7 @@ How often labels show (owner: "One per card, prices always (Recommended)", 20 No
 | OpenStreetMap through Overpass (hotels and stops) | Live |
 | Foursquare Open Source Places (only if it is added: spec §6 keeps it waiting unless Overpass proves too slow) | Cached, with the dataset's release date |
 | Duffel and Nuitee sandboxes | Live, and always the sandbox label |
-| Holidays library and IANA time-zone database (offline, proposed for #26) | Cached, with the data's release date (owner, 20 Nov 2026) |
+| Holidays library and IANA time-zone database (offline) | Cached, with the data's release date (owner, 20 Nov 2026) |
 | Tavily web search | Its own label: "From a web search, not checked by Layover", with the retrieval date. Never Live or Cached |
 
 Map integrity (29 Nov 2026, from the design review; the owner did not need to choose these): the flight arc is a symbol, the map says the line is not the flight path, and it shows no distance or flight time unless tested code works them out. A day route has the caption "the order of the stops, not a walking route", and a stop with no coordinates is listed but not pinned. Photo pins are only for the compared places and the chosen place, because the photos are Unsplash photos of the named place; stops get numbered pins and the hotel gets an icon pin. With several airports, one arc is drawn from the airport of the cheapest cached fare shown, labelled with its code **(agent's call)**.
