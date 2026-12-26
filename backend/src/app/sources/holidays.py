@@ -2,14 +2,15 @@
 
 The library holds its rules in code, so a value is "cached" and dated by the library release
 (`data/holidays_release.json`). It covers national holidays only; local or regional ones may be
-missing, and the widget says so (`national_only`). A country with regions (`has_regions`) gets a
-regional line on an empty month. An unsupported country is "not known", never
-an empty list (decision 0011 rule 4).
+missing, and the widget says so (`national_only`). A country whose public holidays differ between
+its regions (`has_regions`) gets a regional line on an empty month. An unsupported country is
+"not known", never an empty list (decision 0011 rule 4).
 """
 
 import json
 import re
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 import holidays as holidays_lib
@@ -63,6 +64,23 @@ def name_language(country: str) -> str:
     return own if own in supported else "en_US"
 
 
+@cache
+def _regions_differ(code: str, years: range) -> bool:
+    """Whether any region's public holidays differ from the national ones in `years`. Listing
+    regions is not enough: Slovakia's are there for school holidays only (#473)."""
+    categories = ("public", *EXTRA_CATEGORIES.get(code, ()))
+
+    def days(region: str | None) -> set[date]:
+        return set(
+            holidays_lib.country_holidays(
+                code, subdiv=region, years=years, categories=categories
+            ).keys()
+        )
+
+    national = days(None)
+    return any(days(s) != national for s in holidays_lib.country_holidays(code).subdivisions)
+
+
 def national_holidays(
     country: str,
     year: int,
@@ -100,7 +118,7 @@ def national_holidays(
             categories=("public", *EXTRA_CATEGORIES.get(code, ())),
             language=name_language(code),
         )
-        has_regions = bool(calendar.subdivisions)
+        has_regions = _regions_differ(code, range(first[0], last[0] + 1))
     except NotImplementedError:
         # The raw code is never shown as the place: "this place", as for a code that is not two
         # letters (#83).

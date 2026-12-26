@@ -429,3 +429,35 @@ def test_a_range_within_one_month_has_no_end_month() -> None:
 
     assert (result.end_year, result.end_month) == (None, None)
     assert [h.day for h in result.holidays] == [date(2027, 5, 1), date(2027, 5, 27)]
+
+
+@pytest.mark.parametrize(
+    ("code", "month"),
+    [("SK", 6), ("AM", 2), ("AT", 2), ("BE", 2), ("MO", 3), ("NL", 2), ("NO", 2), ("PL", 2)],
+)
+def test_national_holidays_regions_that_keep_the_same_days_say_nothing_regional(
+    code: str, month: int
+) -> None:
+    """#473: the library lists regions for these countries, but no region's public holidays
+    differ from the national ones.
+
+    Working: for each code, `set(country_holidays(code, years=2027, subdiv=s))` equals
+    `set(country_holidays(code, years=2027))` for every `s` in `.subdivisions` (Slovakia's 8 are
+    listed for school holidays only). None of these months has a national holiday in 2027, so the
+    month is empty and must not say regional holidays may apply.
+    Source: `holidays` 0.111, the pinned version, read on 26 Dec 2026.
+    """
+    result = national_holidays(code, 2027, month)
+    assert result.has_regions is False
+
+
+@pytest.mark.parametrize(("code", "month"), [("DE", 3), ("ES", 3), ("PT", 2), ("GB", 8)])
+def test_national_holidays_regions_that_differ_say_regional_ones_may_apply(
+    code: str, month: int
+) -> None:
+    """Working (2027, days a region keeps and the country does not): DE, Berlin (BE) 8 Mar; ES,
+    Andalusia (AN) 1 Mar; PT, district 01 12 May; GB, England (ENG) 30 Aug. So each country's
+    public holidays differ between its regions, in every month of the year.
+    Source: `holidays` 0.111 `country_holidays(code, years=2027, subdiv=...)`, 26 Dec 2026.
+    """
+    assert national_holidays(code, 2027, month).has_regions is True
