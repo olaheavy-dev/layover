@@ -29,7 +29,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 251 | #490 | Yakassé-Feyassé is listed under France | Build 3 | `noticed` in the review of #435; the place list job |
 | 252 | #491 | Cook Islands, Niue and Tokelau are not in the place list | Build 3 | `noticed` in the review of #435; the place list job |
 | 268 | #418 | City of San Marino and Luxembourg City are hidden behind their country on the place list | Build 3 | `noticed` in #395; the owner chose "Use Wikidata's name (Recommended)" (21 Dec 2026); the place list job |
-| 249 | #487 | Some places have a Wikivoyage guide under another Wikidata item | Build 3 | `noticed` in the review of #436; the place list job |
 | 39 | #71 | Website major upgrades: OpenTelemetry SDK 3, ESLint 10, TypeScript 7, jsdom 31 | Build 3 | Waits for `@vercel/otel`, the ESLint plugins and typescript-eslint to support them; replaces Dependabot's #60 |
 | 41 | #73 | PR title check is cancelled when Dependabot rebases and renames a PR at once | Build 3 | `noticed` while triaging the Dependabot PRs; template candidate, owner-only (`.github/`) |
 | 43 | #76 | `backend/pyproject.toml` says Dependabot groups the agent-framework packages for review, but no such group exists | Build 3 | `noticed` in the 0013 review; template candidate, owner-only (`.github/`) |
