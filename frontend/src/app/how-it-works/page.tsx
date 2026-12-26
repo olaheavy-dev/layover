@@ -61,8 +61,9 @@ async function readSample(): Promise<Trip | null> {
 // "How Layover works" (Page 4 review v7, approved 13 Dec 2026): a hero with a live map and a sample
 // ledger, a row that shows how a comparison is labelled, the six promises, the sources drawer and
 // an honest footer line. Every figure on it is the sample trip's, labelled "Sample trip" (owner's
-// answer C1); the number of sources is the length of the list. No trip has been scored yet, so the
-// footer says so and shows no result (AGENTS.md, "Evaluations at each gate").
+// answer C1); the number of sources is the length of the list. The page shows no evaluation result:
+// trips have been scored (docs/evaluations/), and the footer says only that the results are not
+// shown here yet (owner, 26 Dec 2026).
 export default async function HowItWorks() {
   const trip = await readSample();
   const intro = trip?.place_widgets.find((widget) => widget.kind === "place_intro");
@@ -243,8 +244,8 @@ export default async function HowItWorks() {
                 </div>
               </div>
               <p className="text-text-secondary text-sm">
-                No evaluation results yet. Booking runs in sandbox mode only (no real booking or
-                payment).
+                Layover&apos;s evaluation results are not shown here yet. Booking runs in sandbox
+                mode only (no real booking or payment).
               </p>
             </section>
           </div>

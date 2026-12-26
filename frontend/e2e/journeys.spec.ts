@@ -253,7 +253,7 @@ test("/how-it-works shows the two rows, the promises, the drawer and no results"
   // Its own summary: a licence notice inside the drawer has one too.
   await page.locator("[data-sources-drawer] > summary").click();
   await expect(drawer.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  await expect(page.getByText(/No evaluation results yet/)).toBeVisible();
+  await expect(page.getByText(/evaluation results are not shown here yet/)).toBeVisible();
 });
 
 // Replaces "the welcome screen has the chat and the empty canvas": the v2 welcome page has the
