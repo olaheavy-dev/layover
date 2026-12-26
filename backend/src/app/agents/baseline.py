@@ -48,12 +48,11 @@ from app.agents.models import ANONYMOUS, AgentModels
 from app.agents.place_steps import (
     NO_SUCH_PLACE_TEXT,
     WHICH_PLACE_TEXT,
-    Question,
     asked_place,
     destinations,
     which_reply,
-    with_answer,
 )
+from app.agents.questions import behind_its_question
 from app.agents.research import (
     PLACE_TOOLS,
     Looked,
@@ -435,7 +434,7 @@ class Baseline:
         else:
             reply = Baseline._reply(run, answer, await self._guide(run, answer))
         yield GraphEvent("finished", route)
-        yield GraphEvent("output", route, reply)
+        yield GraphEvent("output", route, behind_its_question(reply, turn.brief))
 
     async def _guide(self, run: _Run, answer: BaselineAnswer) -> Quoted | None:
         """The guide card for a `facts` reply, with the passages the picker chose."""
@@ -508,8 +507,7 @@ class Baseline:
             # The search tool said why nothing was searched: the team's fixed wording, not the
             # model's own (`Supervisor._search`).
             if refused.reason == "which_country":
-                asked = Reply(WHICH_COUNTRY_TEXT.format(name=refused.name))
-                return with_answer(asked, Question(), run.turn.brief)
+                return Reply(WHICH_COUNTRY_TEXT.format(name=refused.name))
             if refused.reason == "two_places":
                 return Reply(ONE_PLACE_TEXT)
             return Reply(CANT_HELP_TEXT)
@@ -535,4 +533,4 @@ class Baseline:
             return not_known(answer.intent)
         if outcome == "not_yet" and answer.intent in _NOT_YET_ELSEWHERE:
             return Reply(_NOT_YET_ELSEWHERE[answer.intent][1])
-        return with_answer(Reply(clarifying_question(run.turn.text)), Question(), run.turn.brief)
+        return Reply(clarifying_question(run.turn.text))

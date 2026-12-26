@@ -55,7 +55,6 @@ from app.agents.place_steps import (
     WHICH_PLACE_TEXT,
     ExtractFn,
     PlaceAnswer,
-    Question,
     Reply,
     another_page,
     answer_reply,
@@ -73,6 +72,7 @@ from app.agents.place_steps import (
     with_brief,
     without_departure,
 )
+from app.agents.questions import behind_its_question
 from app.agents.research import (
     Looked,
     advised,
@@ -404,9 +404,12 @@ class Supervisor:
             default="clarify",
         )
 
-    def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
+    async def run(self, turn: Turn) -> AsyncIterator[GraphEvent]:
         """The graph's events: each step starting and finishing, then the `Reply` as output."""
-        return self._graph.run(turn)
+        async for event in self._graph.run(turn):
+            if event.kind == "output":
+                event = replace(event, value=behind_its_question(event.value, turn.brief))
+            yield event
 
     async def _classify(self, turn: Turn) -> Routed:
         routed = await self._route(turn)
@@ -563,7 +566,7 @@ class Supervisor:
         turn = routed.turn
         if routed.elsewhere:
             # The message points somewhere code can't read: asked, never the trip's place.
-            return with_answer(linked(which_reply(WHICH_PLACE_TEXT)), Question(), turn.brief)
+            return linked(which_reply(WHICH_PLACE_TEXT))
         asks = destinations(routed.places, turn.text)
         # A town named after "many places called ..." is asked the earlier question.
         # Only for a place the classifier read: "Nice" alone may be a word.
@@ -586,7 +589,7 @@ class Supervisor:
             reply = linked(target) if advice else target
             if any(isinstance(widget, Choices) for widget in reply.widgets):
                 # "Which one do you mean?": the answer follows the pick.
-                return with_answer(reply, Question(), turn.brief)
+                return reply
         question = question_about(asks, turn.places, "destination_facts")
         if question is not None and advice and another_page(asks, turn.places.current, target):
             question = None
@@ -603,12 +606,10 @@ class Supervisor:
         # Only a query built from the place and topic lists is searched (INTENT-05).
         query = search_for(routed.places, routed.topic, turn.places.current)
         if isinstance(query, Choices):
-            return with_answer(Reply("", [query]), Question(), turn.brief)
+            return Reply("", [query])
         if isinstance(query, NotSearchable):
             if query.reason == "which_country":
-                asked = Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
-                # A question of Layover's: the summary no longer waits for a "yes".
-                return with_answer(asked, Question(), turn.brief)
+                return Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
             if query.reason == "two_places":
                 return Reply(ONE_PLACE_TEXT)
             return Reply(CANT_HELP_TEXT)
@@ -646,5 +647,4 @@ class Supervisor:
     async def _clarify(self, routed: Routed) -> Reply:
         # Never the model's question: code writes it, from the traveller's own message.
         turn = routed.turn
-        asked = Reply(clarifying_question(turn.text))
-        return with_answer(asked, Question(), turn.brief)
+        return Reply(clarifying_question(turn.text))

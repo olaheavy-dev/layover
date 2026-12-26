@@ -39,6 +39,7 @@ from app.agents.guides import GUIDE_EMPTY_TEXT
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.place_steps import Reply as SupervisorReply
+from app.agents.questions import behind_its_question
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -397,7 +398,7 @@ def test_the_baselines_own_questions_stop_a_summary_waiting(country: bool) -> No
     run = _Run(Turn("Rome or Florence?", [], BriefState(brief_state="waiting")), None)
     if country:
         run.not_searchable = NotSearchable(reason="which_country", name="Valencia")
-    reply = Baseline._reply(run, answer_of("clarify"))
+    reply = behind_its_question(Baseline._reply(run, answer_of("clarify")), run.turn.brief)
     assert reply.brief is not None
     assert reply.brief.brief_state == "editing"
 
