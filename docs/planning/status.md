@@ -29,12 +29,12 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 ## Open pull requests
 
-- **Step 3's gate tidy-up:** the records (#509), the backend (#514) and the website (#515, this file came with it) are done. The Floorplan map is next, in its own pull request.
+- **Step 3's gate tidy-up** is done: the records (#509), the backend (#514), the website (#515) and the Floorplan map (this file came with it). Part 1 of the gate (#503) ends with the map.
 - **#123** (Dependabot, the website's npm major group): `make check` fails on `pnpm peers check` until other packages support the new versions. The owner keeps it open as the tracker (#71).
 
 ## Next steps
 
-1. **Finish part 1 of this gate:** the Floorplan map `docs/floorplan/build-3.html`, checked as AGENTS.md says, with its rows in `docs/README.md` and `third-party.md`. The map may raise CodeQL's `js/missing-origin-check` again (as alerts #19 and #21 did); the owner decides on the dismissal before the merge.
+1. **Part 1 of the step 3 gate is done** (review, tidy-up, triage, map). The map's CodeQL alert #23 is dismissed on the owner's decision (register, 26 Dec 2026). Part 2 is the paid run in January, step 4 below.
 2. **The place list, as one job with its own short plan** ("Right after the tidy-up (Recommended)", 26 Dec 2026): #467 (order by population from Wikidata), #490, #491, #418 (decided: use Wikidata's name) and #487.
 3. **The shared templates** ("After the place list (Recommended)", 26 Dec 2026; plan and answers: [batch D](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md)): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 and #345 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
 4. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
@@ -43,6 +43,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 ## Blockers and open decisions
 
 - **P6c (events, #326, now in step 7)** waits for Ticketmaster to approve the owner's access request (submitted 20 Dec 2026).
+- **CI's 30-minute limit (#517)** stopped a run of #515 with no failed test. The owner chose "Raise it to 45 minutes (Recommended)" on 26 Dec 2026; the change is in its own pull request, and goes to house-template-base with the other template changes.
 - **January's budget:** #456, and so closing the gate, waits for it.
 - **The sandbox's disk** was 92 to 97% full at times on 12 and 13 Dec 2026 (olaheavy-dev/infra#209, #333).
 - **The owner's decisions, needed later:**
@@ -125,6 +126,6 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 **Process**
 - Speed-up proposals 3 and 4: decide whether unattended batches may use them ([speed-proposals.md](speed-proposals.md)). Proposal 1 is decided, but the rule text in AGENTS.md and the house rules does not say it yet.
-- agent-workflows#30 (pin Floorplan) is closed: uninstall `floorplan@floorplan` from the author's marketplace if it is still there. `third-party.md` still says "Not yet pinned".
+- agent-workflows#30 (pin Floorplan) is closed: uninstall `floorplan@floorplan` from the author's marketplace if it is still there.
 - Not yet logged as process issues: builders twice reported `make check-fast` as passing when it had failed (ask for pasted output), one fix agent's own instructions told it not to write its report file, and the stop hook runs on a subagent's half-finished edits.
 - Weekly review, agent-workflows: #31, #32, #33, #35, #37, #38, #39, #40, #41, #43, #45, #51, #52, #54, #55, #58, #68, #73, #74, #75, #76, #77, #78, #108, #110. Also infra#148, house-template-base #58 and #59, house-template-fastapi #130 and #156.

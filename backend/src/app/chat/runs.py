@@ -5,7 +5,6 @@ process (a set rather than an `asyncio.Lock`, because a lock's `acquire` must be
 second run has to be refused at once, not queued). Layover runs one process per container
 (.claude/rules/fastapi.md); with more than one, a second run for the same trip could start in
 another process. The store's row lock (`app.trips.store`) still keeps saved messages in order.
-PR B's real run reuses `acquire_run`.
 """
 
 from __future__ import annotations
