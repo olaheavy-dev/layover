@@ -1,7 +1,5 @@
 """INTENT-01 to INTENT-06, INTENT-09 and INTENT-10: what the traveller gets for each message."""
 
-from typing import get_args
-
 from app.agents import brief as brief_agent
 from app.agents.advice import ADVICE_TEXT, NO_PAGE_TEXT, UK_TEXT, UNREAD_TEXT
 from app.agents.clarify import is_own_question
@@ -15,7 +13,6 @@ from app.agents.supervisor import (
     WEB_TEXT,
     WHICH_COUNTRY_TEXT,
 )
-from app.contract.facts import FactKind
 from app.contract.intent import Intent
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
@@ -35,6 +32,7 @@ from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecor
 from app.tools.folding import fold
 from app.tools.search_query import Place
 from app.tools.search_topics import TOPICS
+from app.widget_roles import counts_as_answer
 
 _BRIEF_WORDING = (
     *brief_agent.QUESTIONS.values(),
@@ -103,10 +101,9 @@ def _answer_outcome(run: RunRecord) -> CheckResult:
     other = widgets(run, WebResults) or _got_brief_reply_but_no_choices(run)
     if other or any(w.missing in not_yet for w in widgets(run, NotKnown)):
         return fail("not an answer about a place: got another intent's outcome")
-    asked = any(o.place for w in widgets(run, Choices) for o in w.options or [])
     said = any(WHICH_PLACE_TEXT in text for text in reply_texts(run))
-    card = any(w.kind in (*get_args(FactKind), "not_known") for w in all_widgets(run))
-    return ok() if card or asked or said else fail("no answer about the place")
+    card = any(counts_as_answer(w) for w in all_widgets(run))
+    return ok() if card or said else fail("no answer about the place")
 
 
 def _got_brief_reply_but_no_choices(run: RunRecord) -> bool:

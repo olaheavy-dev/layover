@@ -94,6 +94,7 @@ async def test_pinning_twice_returns_the_same_list(
         _sample("unloadable", "error"),
         UNKNOWN_KIND,
         {**_sample("passages", "empty"), "hidden": True},
+        _sample("not_known", "not_known"),
     ],
     ids=[
         "web_results",
@@ -104,6 +105,7 @@ async def test_pinning_twice_returns_the_same_list(
         "unloadable",
         "unknown_kind_reads_as_unloadable",
         "hidden_card",
+        "not_known",
     ],
 )
 async def test_unpinnable_kinds_answer_409(

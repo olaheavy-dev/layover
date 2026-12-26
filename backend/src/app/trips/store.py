@@ -36,6 +36,7 @@ from app.sources.fcdo_pages import advice_page, page_url, quoted_page
 from app.tools.place_match import same_place
 from app.trips.models import Trip, TripBrief, TripFact, TripMessage, TripPin
 from app.trips.stored_widgets import read_stored_widget
+from app.widget_roles import can_be_pinned
 
 Role = Literal["traveller", "layover"]
 OpenQuestion = Literal["place"]
@@ -78,14 +79,6 @@ class Unpinnable(Exception):
     def __init__(self, kind: str) -> None:
         super().__init__(kind)
         self.kind = kind
-
-
-# Kinds that never go to the trip's place: web results stay in the chat (decision 0011, 0017), a
-# card that failed to load has nothing to show, and the rest are the chat's own questions and the
-# trip's own sections rather than facts about the place.
-UNPINNABLE_KINDS = frozenset(
-    {"web_results", "unloadable", "choices", "brief_summary", "booking_approval", "place_offer"}
-)
 
 
 def new_trip_id() -> str:
@@ -327,10 +320,11 @@ async def pin_widget(
     under another place makes a second pin, so each place shows its own.
 
     Raises LookupError for an unknown trip, message or widget (the caller must not say which), and
-    `Unpinnable` for a widget that cannot be pinned: a kind in `UNPINNABLE_KINDS`, a card in the
-    `error` state or one that is never drawn, or, once the trip has a place, a card that is not
-    about it (`_is_about`). The check is made on every request, under the trip's lock, so it also
-    holds for a repeated request and for one that meets a change of place. The caller commits."""
+    `Unpinnable` for a widget that cannot be pinned: one `app.widget_roles` says is not (a kind, or
+    a card that is never drawn), a card in the `error` state, or, once the trip has a place, a card
+    that is not about it (`_is_about`). The check is made on every request, under the trip's lock,
+    so it also holds for a repeated request and for one that meets a change of place. The caller
+    commits."""
     await _lock_trip(session, trip_id)
     stored = await session.scalar(
         select(TripMessage.widgets).where(
@@ -340,8 +334,7 @@ async def pin_widget(
     if stored is None or not 0 <= widget_index < len(stored):
         raise LookupError("unknown widget")
     widget = read_stored_widget(stored[widget_index])
-    hidden = isinstance(widget, Passages) and widget.hidden
-    if widget.kind in UNPINNABLE_KINDS or widget.state == "error" or hidden:
+    if not can_be_pinned(widget) or widget.state == "error":
         raise Unpinnable(widget.kind)
     place = _stored_place(await session.scalar(select(Trip.place).where(Trip.id == trip_id)))
     if place and not _is_about(widget, place):
@@ -368,7 +361,8 @@ def _is_about(widget: Widget, place: TripPlace) -> bool:
     """Whether a card may go to a trip about `place`. Travel advice, the card or its quoted
     passages, is about a GOV.UK page, so it must be the page the place takes today; any other card
     with `about` must be about the place itself. A card of those kinds that does not say its place
-    is not about it. Other kinds have no `about`."""
+    is not about it. Of the other kinds only `not_known` has an `about`, and it is never
+    pinned (`app.widget_roles`), so it does not reach here."""
     if not isinstance(widget, PlaceWidget):
         return True
     if widget.about is None:

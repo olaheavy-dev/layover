@@ -32,7 +32,6 @@ from app.chat.offer import (
     Doubted,
     PlaceState,
     add_offered,
-    answers_a_question,
     asked_a_town,
     month_text,
     named_place,
@@ -86,6 +85,7 @@ from app.tools.search_query import NotSearchable, SearchQuery, build_query
 from app.tools.search_topics import TOPICS
 from app.trips.store import StoredMessage
 from app.trips.stored_widgets import read_stored_widget
+from app.widget_roles import answers_a_question
 
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
 # Answers the question asked before a pick named its place.
