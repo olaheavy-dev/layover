@@ -930,25 +930,35 @@ def grows_linearly[T, R](make: Callable[[int], T], run: Callable[[T], R], size: 
     """Fail when `run` on an input of `size` takes far more than 16 times as long as on one of
     size // 16; return its result on the large input. Time is the thread's CPU time
     (`time.thread_time`), not the wall clock: on a busy or throttled machine the large input's
-    one long run includes time spent waiting for a CPU (wall-clock ratios of 33 to 104 were seen,
-    #271), which the code under test did not use. So `run` must do all its work on the calling
-    thread, as the redactor does: work on another thread or process would not be counted. Linear
-    code takes about 16 times as long (15.7 to 18.8 times, measured on 13 Dec 2026 on a 2-vCPU
-    sandbox at load average about 4, idle and with two busy loops running); quadratic code far
-    more (250 to 283 times for repeated `list.insert(0, x)`, measured the same way). A ratio
-    rather than a number of seconds, so a slow machine doesn't fail it (#170). The small input is
-    run once untimed (warm-up), then timed five times with the fastest kept: a delay only ever
-    adds time. On a busy machine the load comes and goes between the two timings, so a ratio
-    between 32 and 64 is measured again, up to three times; one of 64 or more fails at once, as
-    load alone never gets that far."""
+    run includes time spent waiting for a CPU (wall-clock ratios of 33 to 104 were seen, #271),
+    which the code under test did not use. So `run` must do all its work on the calling thread,
+    as the redactor does: work on another thread or process would not be counted.
+
+    The two sides are timed alike (#354, #485): the large input once, against 16 runs of the
+    small one in a row, which is the same work for linear code. So both last about as long and
+    meet the same slow cores, interruptions and cold caches; one short run of the small input,
+    fastest of five, met fewer of them, and linear code measured 33 to 37 times as long on a busy
+    machine and in CI (14, 15 and 25 Dec 2026). Linear code takes about 16 times as long as one
+    small run; quadratic code about 256 times. A ratio rather than a number of seconds, so a slow
+    machine doesn't fail it (#170). The small input is run once untimed (warm-up). A ratio
+    between 32 and 64 is measured again, up to three times, keeping each side's fastest so far
+    (a delay only ever adds time); one of 64 or more fails at once, as load alone never gets
+    that far."""
     small, large = make(size // 16), make(size)
     run(small)
+
+    def sixteen(value: T) -> None:
+        for _ in range(16):
+            run(value)
+
+    large_s = batch_s = float("inf")
     ratios: list[float] = []
     for _ in range(3):
         started = time.thread_time()
         result = run(large)
-        took = time.thread_time() - started
-        ratios.append(took / min(seconds(run, small) for _ in range(5)))
+        large_s = min(large_s, time.thread_time() - started)
+        batch_s = min(batch_s, seconds(sixteen, small))
+        ratios.append(16 * large_s / batch_s)
         if ratios[-1] < 32:
             return result
         if ratios[-1] >= 64:
