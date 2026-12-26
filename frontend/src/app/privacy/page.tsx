@@ -30,6 +30,10 @@ export const metadata: Metadata = { title: "Privacy" };
 //    settings.py (`llm_model` "anthropic:...", `llm_redaction` "on", `llm_redact_kinds`),
 //    backend/src/app/llm/redaction_rules.py, backend/src/app/llm/maf/redaction.py; the owner's choice to
 //    name Anthropic (register, 14 Dec 2026, Question 9b). Not complete: its own docstrings say so.
+//    What the model does with them: it reads the message (backend/src/app/agents/classifier.py,
+//    `classify`), picks what to look up (agents/research.py, its tools) and picks the guide
+//    passages to quote by their IDs (agents/guides.py, `quoted`). Layover's code, not the model,
+//    picks the parts of GOV.UK's advice (agents/advice.py).
 // 8. Web search holds only a place from the fixed list and a topic: decision 0019, decision 0023 (the
 //    owner's "Allow it", 13 Dec 2026), backend/src/app/tools/search_query.py; Tavily keeps queries:
 //    docs/references/data-sources.md, Tavily row (its terms).
@@ -41,10 +45,13 @@ export const metadata: Metadata = { title: "Privacy" };
 //    /api/v1/explore/{slug}); Layover's backend then asks Overpass, the FSA ratings service and
 //    Wikivoyage, with the place's name or position from Layover's own list and never the visitor's
 //    position or IP address: backend/src/app/explore/service.py, backend/src/app/sources/ (osm_dining,
-//    osm_sights, fsa_ratings, wikivoyage_see), data-sources.md rows for each. Each answer is kept 24 hours
-//    in `source_cache` (backend/src/app/explore/cache.py). The search text is matched against the
-//    place list in the backend (backend/src/app/explore/places.py) and goes to no outside service.
-// 12. A place's facts: the outside calls carry a position, dates, a currency code or a page title only
+//    osm_sights, fsa_ratings, wikivoyage_see), data-sources.md rows for each. No dates are sent:
+//    `fetch_dining` and `fetch_sights` in explore/service.py take none. Each answer is reused for 24
+//    hours and stays in `source_cache` until a newer one replaces it
+//    (backend/src/app/explore/cache.py, `_stored` and `_keep`). The search text is matched against
+//    the place list in the backend (backend/src/app/explore/places.py) and goes to no outside service.
+// 12. A place's facts are fetched for the trip's place (backend/src/app/api/facts.py) and for a
+//    place asked about (backend/src/app/facts/asking.py). The outside calls carry a position, dates, a currency code or a page title only
 //    (build step 3 plan, "Global Constraints"; backend/src/app/sources/); daylight, time difference
 //    and holidays are offline libraries (astral, timezonefinder, holidays). The place and its facts
 //    are saved with the trip: backend/src/app/trips/models.py (trips.place, trip_facts). Travel
@@ -111,10 +118,10 @@ export default function Privacy() {
         <Part id="services" title="Other services">
           <p>
             <strong>AI model.</strong> Your messages go to Anthropic, which runs the AI model that
-            writes Layover&apos;s answers. Before they are sent, Layover replaces email addresses,
-            phone numbers, bank and card numbers, National Insurance and NHS numbers and dates of
-            birth with placeholders. This does not find everything, so please leave personal details
-            out of your messages.
+            reads your messages and chooses what Layover looks up and quotes. Before they are sent,
+            Layover replaces email addresses, phone numbers, bank and card numbers, National
+            Insurance and NHS numbers and dates of birth with placeholders. This does not find
+            everything, so please leave personal details out of your messages.
           </p>
           <p>
             <strong>Web search.</strong> For some travel questions Layover searches the web through
@@ -124,14 +131,15 @@ export default function Privacy() {
             Tavily keeps the searches it receives.
           </p>
           <p id="facts">
-            <strong>Place facts.</strong> When your trip has a place, Layover&apos;s own servers
-            fetch facts about it: the introduction from Wikivoyage or Wikipedia, weather and sea
-            averages from Open-Meteo, and the exchange rate from Frankfurter. These services receive
-            only the place&apos;s map position, dates, a currency code or the title of its page,
-            never your words or your trip. Layover also reads travel advice from GOV.UK, for your
-            trip&apos;s place or for a place you ask about entry or safety. GOV.UK receives only
-            which country&apos;s or territory&apos;s page is asked for. Daylight, the time
-            difference and public holidays are worked out on Layover&apos;s own servers.
+            <strong>Place facts.</strong> When your trip has a place, or you ask about a place,
+            Layover&apos;s own servers fetch facts about it: the introduction from Wikivoyage or
+            Wikipedia, weather and sea averages from Open-Meteo, and the exchange rate from
+            Frankfurter. These services receive only the place&apos;s map position, dates, a
+            currency code or the title of its page, never your words or your trip. Layover also
+            reads travel advice from GOV.UK, for your trip&apos;s place or for a place you ask about
+            entry or safety. GOV.UK receives only which country&apos;s or territory&apos;s page is
+            asked for. Daylight, the time difference and public holidays are worked out on
+            Layover&apos;s own servers.
           </p>
           <p id="guides">
             <strong>Travel guides.</strong> When you ask about a place, Layover&apos;s own servers
@@ -154,10 +162,10 @@ export default function Privacy() {
             <strong>Explore.</strong> When you open a place in Explore, Layover&apos;s own servers
             ask OpenStreetMap (through the Overpass service), the Food Standards Agency and
             Wikivoyage what they hold about it. They receive the place&apos;s name or map position
-            from Layover&apos;s list, and the dates. They do not receive your IP address or your
-            position. What you type in the search box is matched against Layover&apos;s own list of
-            places and goes to no outside service. Layover keeps each answer for 24 hours so that a
-            second visit is quick, and labels it Cached with its age.
+            from Layover&apos;s list. They do not receive your IP address or your position. What you
+            type in the search box is matched against Layover&apos;s own list of places and goes to
+            no outside service. Layover reuses each answer for 24 hours so that a second visit is
+            quick, and labels it Cached with its age.
           </p>
           <p>
             <strong>Fonts.</strong> Layover&apos;s fonts are served from its own site, not from a
