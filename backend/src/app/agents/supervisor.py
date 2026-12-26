@@ -47,7 +47,7 @@ from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, is_advice, linked
-from app.agents.clarify import clarifying_question, places_in, points_elsewhere
+from app.agents.clarify import clarifying_question, places_in
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.agents.place_steps import (
@@ -243,8 +243,8 @@ class Routed:
     places: tuple[PlaceAsk, ...] = ()
     topic: str | None = None
     answer: PlaceAnswer | None = None  # the "place" route only
-    # A misread advice question pointing somewhere code can't read.
-    elsewhere: bool = False
+    # A misread advice question in which code reads no place.
+    unnamed: bool = False
 
 
 # Fixed wording (listed in the PR for the owner's copy review); the side lines are in
@@ -463,14 +463,14 @@ class Supervisor:
             return Routed(turn, "clarify")
         intent, topic = result.intent, classified.topic
         asks = classified.places
-        elsewhere = False
+        unnamed = False
         read = advice_or_guide(turn.text, intent, topic)
         if read is not None:
-            if intent in MISREAD_INTENTS and not asks:
-                # The classifier reads no places for these, so code reads them.
+            if intent in MISREAD_INTENTS:
+                # Only a place code reads in the message is answered about, never the trip's:
+                # "no place" and "a place code can't read" look the same.
                 asks = tuple(PlaceAsk(name=name) for name in places_in(turn.text))
-                current = turn.places.current
-                elsewhere = points_elsewhere(turn.text, current.name if current else None)
+                unnamed = not destinations(asks, turn.text)
             intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
@@ -478,7 +478,7 @@ class Supervisor:
             "unsupported_travel": "search",
             "destination_facts": "research",
         }.get(intent, "not_yet")
-        return Routed(turn, route, intent=intent, places=asks, topic=topic, elsewhere=elsewhere)
+        return Routed(turn, route, intent=intent, places=asks, topic=topic, unnamed=unnamed)
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -564,8 +564,7 @@ class Supervisor:
         """A question about a place. Nothing about the trip changes; an offer of the place may
         follow the answer."""
         turn = routed.turn
-        if routed.elsewhere:
-            # The message points somewhere code can't read: asked, never the trip's place.
+        if routed.unnamed:
             return linked(which_reply(WHICH_PLACE_TEXT))
         asks = destinations(routed.places, turn.text)
         # A town named after "many places called ..." is asked the earlier question.

@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from functools import cache
 
 from app.contract.widgets.choices import MAX_PLACES
 from app.sources.fcdo_pages import known_name
 from app.tools.folding import fold
-from app.tools.place_match import ends_a_place, listed_name
+from app.tools.place_match import ends_a_place, listed_name, places
 
 OPEN_QUESTION = "What would you like Layover to help with?"
 ONE_PLACE_QUESTION = "Do you want to plan a trip to {name}, or ask a question about it?"
@@ -123,53 +124,15 @@ _BEFORE_A_PLACE = frozenset(
     {"to", "in", "for", "of", "from", "near", "around", "about", "visit", "and", "or"}
 )
 _OPENING = frozenset({"is", "are"})
-# After these, something that can't be read is somewhere else, not the trip's place.
-_POINTING = frozenset({"to", "in", "for", "into", "near", "visit", "visiting"})
-# What may follow one of those without naming a place: the agent's call, and too short a list
-# only means Layover asks which place.
-_ORDINARY_WORDS = """
-there here my the a an our your their his her its this that these those it me us them him
-we you i some any all each both no one two three someone anyone people
-woman women man men kid kids child children family families solo travellers tourists british brits
-fly go travel visit walk take get drive swim use be see stay drink eat bring carry enter pay book
-cycle hike ride catch cross leave return come head camp ski sail hire rent buy have do wear apply
-renew change transit connect
-abroad general case now night day week weekend month year morning afternoon evening today
-tonight tomorrow summer autumn winter spring fall january february march april may june july
-august september october november december monday tuesday wednesday thursday friday saturday
-sunday easter christmas half early late next
-malaria dengue zika vaccine vaccines vaccination vaccinations jab jabs visa visas passport
-passports entry
-"""
-_ORDINARY = frozenset(_ORDINARY_WORDS.split())
-
-
-# After "to the", "in the", "visit the" and the like, or an opening "Is": the common nouns that
-# name nowhere. Any other word there may be a place Layover can't read, whatever its case.
-_NOWHERE_WORDS = """
-metro underground subway tram trams train trains bus buses taxi taxis ferry public airport port
-harbour station centre center city town old area country region capital countryside beach beaches
-street streets hotel hostel apartment resort park museum market temple water sea tap food drink
-evening night day week weekend month summer winter moment first last next same whole local main
-"""
-_NOWHERE = frozenset(_NOWHERE_WORDS.split())
-# Before "visa" or "vaccine": the words that are a kind of one, not a place.
-_KINDS_WORDS = """
-tourist tourism transit work working entry exit business student study e electronic single
-multiple multi new visit visitor holiday travel schengen arrival valid need needs get want have
-apply applying requires require required requirement requirements compulsory mandatory
-recommended which what without with of for on and or not is are do does vaccine vaccines visa
-visas malaria rabies typhoid hepatitis covid tetanus polio fever measles booster
-"""
-_KINDS = frozenset(_KINDS_WORDS.split())
+# A listed name right before one of these is a place wherever it stands: "a Turkey visa".
 _NEEDS_A_PLACE = frozenset({"visa", "visas", "vaccine", "vaccines"})
-# "for my daughter Charlotte": a person, not a place.
-_PEOPLE_WORDS = """
-daughter son friend wife husband partner child baby mum mom mother dad father sister brother
-girlfriend boyfriend
-"""
-_PEOPLE = frozenset(_PEOPLE_WORDS.split())
-_WHOSE = frozenset({"my", "our", "a", "the"})
+
+
+@cache
+def _countries() -> frozenset[str]:
+    """The countries' names, folded: the one kind of name read at the start of a message ("Peru
+    entry requirements"). A town's may be an ordinary word there ("Metro", "Hurricane")."""
+    return frozenset(fold(p.name) for p in places() if p.kind == "country")
 
 
 def _how_safe(words: Sequence[re.Match[str]], at: int) -> bool:
@@ -220,7 +183,7 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     start, before = words[at].start(), at - 1
     phrase = message[start : words[end - 1].end()]
     after = words[end].group().lower() if end < len(words) else ""
-    if after in _NEEDS_A_PLACE and fold(phrase) not in _KINDS | _ORDINARY:
+    if after in _NEEDS_A_PLACE:
         return True  # "a Turkey visa"
     if [w.group().lower() for w in words[max(at - 2, 0) : at]] == ["how", "safe"]:
         return True  # "how safe Peru is"
@@ -233,7 +196,7 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     if lead.endswith(","):
         return True
     if before < 0:
-        return False
+        return fold(phrase) in _countries()
     word = words[before].group().lower()
     if word in _BEFORE_A_PLACE:
         return True
@@ -251,46 +214,6 @@ def places_in(message: str) -> list[str]:
         if _stands_as_a_place(message, words, at, end)
     ]
     return list(dict.fromkeys(found))
-
-
-def points_elsewhere(message: str, current: str | None) -> bool:
-    """Whether the message points at somewhere `places_in` can't read, so the trip's place
-    (`current`) must not stand in for it: something unknown after "to", "in" and the like, an
-    unknown word before "visa", or a listed name written elsewhere."""
-    words = list(_WORD.finditer(message))
-    spans = _places_at(message, words)
-    read = {at: end for at, end in spans.items() if _stands_as_a_place(message, words, at, end)}
-    said = [word.group().lower() for word in words]
-    inside = {n for at, end in read.items() for n in range(at, end)}
-    for at, end in spans.items():
-        phrase = message[words[at].start() : words[end - 1].end()]
-        a_person = at >= 2 and said[at - 1] in _PEOPLE and said[at - 2] in _WHOSE
-        ordinary = a_person or fold(phrase) in _ORDINARY | _NOWHERE | _KINDS
-        theirs = current is not None and fold(phrase) == fold(current)
-        if at and at not in read and phrase[0].isupper() and not ordinary and not theirs:
-            return True
-    for at, word in enumerate(said):
-        kind = at and at - 1 not in inside and fold(said[at - 1]) not in _KINDS | _ORDINARY
-        if word in _NEEDS_A_PLACE and kind:
-            return True  # "a Sharm visa"
-        pointing = word in _POINTING or (word in _OPENING and _opens(message, words, at))
-        if not pointing or at + 1 >= len(words):
-            continue
-        after = at + 1
-        if said[after] == "the" and after + 1 < len(words):
-            # "the old town" names nowhere; "the algarve" may.
-            after += 1
-            if after not in read and fold(said[after]) not in _NOWHERE | _ORDINARY:
-                return True
-            continue
-        if after in read or fold(said[after]) in _ORDINARY | _NOWHERE:
-            continue
-        if said[after].endswith("ing"):
-            continue
-        # After an opening "Is", an unknown word counts whatever else was read.
-        if word in _OPENING or words[after].group()[0].isupper() or not read:
-            return True
-    return False
 
 
 def question_for(names: Sequence[str]) -> str:

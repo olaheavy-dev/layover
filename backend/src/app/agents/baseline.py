@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
-from app.agents.clarify import clarifying_question
+from app.agents.clarify import clarifying_question, places_in
 from app.agents.classifier import conversation
 from app.agents.guides import Quoted, quoted
 from app.agents.models import ANONYMOUS, AgentModels
@@ -65,6 +65,7 @@ from app.agents.research import (
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
+    MISREAD_INTENTS,
     NOT_YET,
     ONE_PLACE_TEXT,
     WEB_TEXT,
@@ -173,6 +174,8 @@ class _Run:
     def __init__(self, turn: Turn, search: SearchFn | None) -> None:
         self.turn = turn
         self.question = question_asked(turn.text, turn.places)
+        # Whether the guard read the outcome as one an advice question may be misread as.
+        self.misread = False
         # The place and topic `web_search` was given, when the agent called it.
         self.searched: PlaceAsk | None = None
         self.topic: str | None = None
@@ -248,6 +251,7 @@ class _Run:
         if answer.outcome == "clarify":
             # Nothing was searched for want of a country: the question was a web search's.
             intent = None if self.not_searchable is None else "unsupported_travel"
+        self.misread = intent in MISREAD_INTENTS
         return advice_or_guide(self.question, intent, self.topic)
 
     async def search(self, query: SearchQuery) -> WebResults | SearchRefused:
@@ -336,7 +340,11 @@ async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     Every place the agent named is read together, as advice's, and as the team reads them: two
     places on different pages are one question too many, never an answer about the last. Where
     the traveller leaves from ("from London to Japan") is not one of them."""
-    asks = destinations(run.named, run.question)
+    named = run.named
+    if run.misread:
+        # As the team: the place code reads in the message, whatever the model named.
+        named = [PlaceAsk(name=name) for name in places_in(run.question)]
+    asks = destinations(named, run.question)
     if not asks:
         return linked(which_reply(WHICH_PLACE_TEXT))
     place = asked_place(asks, run.turn.places, advice=True, message=run.question)

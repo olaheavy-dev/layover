@@ -941,6 +941,11 @@ def searched(place: str, topic: str) -> list[Any]:
     ]
 
 
+def lisbon() -> TripPlace:
+    found = next(p for p in places() if (p.name, p.country) == ("Lisbon", "Portugal"))
+    return about_place(found)
+
+
 def only(outcome: Outcome, intent: Intent | None = None) -> list[Any]:
     answer = answer_of(outcome).model_copy(update={"intent": intent})
     return [Reply(answer.model_dump_json())]
@@ -973,16 +978,23 @@ async def test_baseline_leaves_an_advice_words_topic_with_the_search(models: Age
     assert reply.text == WEB_TEXT
 
 
-@pytest.mark.parametrize(
-    ("outcome", "intent"),
-    [("not_yet", "fares_and_transport"), ("not_yet", "itinerary"), ("decline", None)],
-)
-async def test_baseline_asks_which_place_for_a_misread_advice_question(
+MISREADINGS: list[tuple[Outcome, Intent | None]] = [
+    ("not_yet", "fares_and_transport"),
+    ("not_yet", "itinerary"),
+    ("decline", None),
+]
+
+
+@pytest.mark.parametrize(("outcome", "intent"), MISREADINGS)
+async def test_baseline_asks_which_place_for_a_misread_question_that_names_none(
     models: AgentModels, outcome: Outcome, intent: Intent | None
 ) -> None:
-    """The model named no place, so none is guessed: the question, with the official link."""
+    """As the team: never the trip's place, and the official link with the question."""
     reply, steps, asked = await guarded(
-        models, "Is it safe to fly to Lisbon right now?", only(outcome, intent)
+        models,
+        "Do I need a malaria vaccine?",
+        only(outcome, intent),
+        places=PlaceState(current=lisbon()),
     )
     assert asked == []
     assert reply.text == WHICH_PLACE_TEXT
@@ -990,6 +1002,15 @@ async def test_baseline_asks_which_place_for_a_misread_advice_question(
     assert isinstance(widget, NotKnown)
     assert str(widget.link) == TRAVEL_ADVICE
     assert steps == ["classify", "research"]
+
+
+@pytest.mark.parametrize(("outcome", "intent"), MISREADINGS)
+async def test_baseline_reads_a_misread_questions_place_as_the_team_does(
+    models: AgentModels, outcome: Outcome, intent: Intent | None
+) -> None:
+    text = "Is it safe to fly to Lisbon right now?"
+    _, _, asked = await guarded(models, text, only(outcome, intent))
+    assert asked == [f"{text} -> Lisbon, Portugal"]
 
 
 async def test_baseline_still_declines_with_no_place_named_and_none_on_the_trip(
