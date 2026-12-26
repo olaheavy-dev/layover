@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 25 Dec 2026: **waves 1 and 2 of build step 3 are built** (#429 to #438 and #369; see "Build step 3"). Next is step 3's gate. The real-model run (#456) waits for January 2027's budget. `orjson`, which had four dismissed alerts, has left the backend's lock file (#426). P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access request (see "Blockers").
+Last updated: 26 Dec 2026: **waves 1 and 2 of build step 3 are built** (#429 to #438 and #369; see "Build step 3"). Next is step 3's gate. The real-model run (#456) waits for January 2027's budget. `orjson`, which had four dismissed alerts, has left the backend's lock file (#426). P6c (Ticketmaster events) waits for Ticketmaster to approve the owner's access request (see "Blockers").
 
 ## Stage
 
@@ -181,7 +181,7 @@ The Design gate (#42, 20 Nov 2026) is recorded in its PR and in [its design](../
 
 **Start of the next session:**
 1. **Step 3's gate** (AGENTS.md, "Stage gates"): the whole-repository review, a tidy-up PR, the `noticed` issues triaged and the Floorplan snapshot. Its evaluation run is #456, from January 2027: run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest, then close #494 with its counts.
-2. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474, #478, #482, #483, #485, #486, #487, #488, #490, #491, #492, #494, #497, #499 and #500. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
+2. **Triage the new `noticed` issues:** #412, #414, #420, #422, #447, #450, #454, #455, #469, #470, #472, #473, #474, #478, #482, #483, #485, #486, #487, #488, #490, #491, #492, #494, #497, #499, #500 and #501. #416 (keep the climate row's space, with "Unavailable") and #418 (capitals under Wikidata's name) are decided and ready to plan (register, 21 Dec 2026).
 
 P6c (events from Ticketmaster; #326, [plan](../superpowers/plans/2026-12-14-pages-4-6-redesign.md)) waits for Ticketmaster (see "Blockers").
 

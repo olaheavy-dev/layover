@@ -100,6 +100,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 256 | #497 | Update `pillow` when its flaw is fixed, and remove the exception | Build 3 | From #437; waits for a fixed version |
 | 258 | #499 | Search the web when a place's guide has nothing? | Build 3 | From #438: the owner decides after trying it |
 | 259 | #500 | Should a tap water question show GOV.UK's health advice? | Build 3 | `noticed` while building #438 |
+| 260 | #501 | Budgets: a very long number raises an error, and four yeses with a budget are missed | Build 3 | `noticed` in #438's last review |
 | 47 | #81 | `money.py` has no function that rounds a part to the pound | Build 4 | `noticed` in PR C's final review |
 | 51 | #86 | TfL credit: check whether the Geomni UK Map data line applies to Layover's transport widget | Build 4 | `noticed` in PR D's reviews |
 | 68 | #115 | Contract fields for the comparison, cost and fare widgets (from #79) | Build 4 | `noticed`; step 4's plan proposes them for the owner |
