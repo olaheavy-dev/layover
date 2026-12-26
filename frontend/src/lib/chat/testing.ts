@@ -28,7 +28,7 @@ export function tripCreated(tripId: string): BaseEvent {
 
 /** The run as a first message that creates the trip `tripId` sends it: its own `trip_created`
  * names that trip, and a run without one gets it straight after `RUN_STARTED`, where the backend
- * sends it (PR B). Never two `trip_created` events in one run. */
+ * sends it. Never two `trip_created` events in one run. */
 export function withTripCreated(events: BaseEvent[], tripId: string): BaseEvent[] {
   const isTripCreated = (event: BaseEvent) =>
     event.type === "CUSTOM" && (event as { name?: string }).name === "trip_created";
