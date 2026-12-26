@@ -78,6 +78,12 @@ from app.agents.research import (
     asks_what_it_is_like,
     research,
 )
+from app.agents.side_lines import (
+    CANT_HELP_TEXT,
+    DECLINE_TEXT,
+    ONE_PLACE_TEXT,
+    WHICH_COUNTRY_TEXT,
+)
 from app.brief.state import BriefState, Extracted, is_confirmation, match_choice
 from app.brief.travel_time import TravelTime, travel_time
 from app.chat.offer import (
@@ -236,9 +242,8 @@ class Routed:
     answer: PlaceAnswer | None = None  # the "place" route only
 
 
-# Fixed wording (listed in the PR for the owner's copy review). The decline is the approved sample
-# wording (schemas/samples/chat/declined.json).
-DECLINE_TEXT = 'I can\'t help with that. I plan trips: try "Three days in Porto".'
+# Fixed wording (listed in the PR for the owner's copy review); the side lines are in
+# app/agents/side_lines.py.
 INSTEAD = "Plan a trip: tell Layover where you would fly from, when, and your budget"
 NOT_YET: dict[Intent, tuple[str, str, str]] = {
     # intent: (the reply, what is missing, why)
@@ -253,15 +258,11 @@ NOT_YET: dict[Intent, tuple[str, str, str]] = {
         "Layover can't look up fares or transport yet",
     ),
 }
-# The web search's replies (listed in the PR for the owner's copy review). "I can't help with that
-# yet" is the approved wording (information architecture, "Web search").
+# The web search's reply (listed in the PR for the owner's copy review).
 WEB_TEXT = (
     "These results come from a web search. Layover has not checked them. "
     "Layover can also help you plan a trip."
 )
-CANT_HELP_TEXT = "I can't help with that yet."
-WHICH_COUNTRY_TEXT = "Which country is {name} in? Tell Layover, and it will search for it."
-ONE_PLACE_TEXT = "Ask about one place at a time, and Layover will search for it."
 STEP_NAMES: dict[str, str] = {
     "classify": "Sorts your message",
     "brief": "Gathers your brief",

@@ -19,6 +19,7 @@ from datetime import date
 from typing import Literal
 
 from app.agents import brief as brief_agent
+from app.agents.side_lines import is_side_line
 from app.brief.state import BriefState, Extracted, next_step
 from app.brief.travel_time import TravelTime, months_named, travel_time
 from app.chat.offer import (
@@ -528,7 +529,9 @@ def open_airport_question(messages: Sequence[StoredMessage], today: date) -> tup
                 # A departure given since, and not usable: the brief said so.
                 if any(problem in message.text for problem in _DEPARTURE_PROBLEMS):
                     return ()
-                side = any(answers_a_question(w) for w in map(read_stored_widget, message.widgets))
+                side = is_side_line(message.text) or any(
+                    answers_a_question(w) for w in map(read_stored_widget, message.widgets)
+                )
                 if any(names_another_departure(t, asked, after_from=side) for t in waiting):
                     return ()
                 waiting = []

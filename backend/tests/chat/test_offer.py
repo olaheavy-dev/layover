@@ -667,6 +667,42 @@ def test_a_side_answer_of_any_kind_keeps_the_airport_question_open(
     assert kept == (asked if still_open else ())
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I can't help with that yet.",
+        "Which country is Newport in? Tell Layover, and it will search for it.",
+        "Ask about one place at a time, and Layover will search for it.",
+        "Ask about one place at a time.",
+        'I can\'t help with that. I plan trips: try "Three days in Porto".',
+        "What would you like Layover to help with?",
+        "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?",
+    ],
+)
+@pytest.mark.parametrize(
+    ("text", "still_open"),
+    [
+        pytest.param("Can I get a taxi in Edinburgh?", True, id="about_another_city"),
+        pytest.param("I'd fly from Edinburgh", False, id="leaves_from_it"),
+    ],
+)
+def test_a_side_reply_in_words_keeps_the_airport_question_open(
+    said: str, text: str, still_open: bool
+) -> None:
+    """A reply that is only one of Layover's fixed side lines answers no planning message."""
+    airports, asked = _airports_asked()
+    messages = [
+        _message(1, "traveller"),
+        airports,
+        replace(_message(3, "traveller"), text=text),
+        replace(_message(4, "layover"), text=said),
+    ]
+
+    kept = open_airport_question(messages, date(2026, 12, 22))
+
+    assert kept == (asked if still_open else ())
+
+
 @pytest.mark.parametrize("pairs", [50, 500])
 def test_a_long_run_of_town_questions_reads_each_message_a_few_times(pairs: int) -> None:
     """The same for the walk back through "which town?" answers (#451)."""
