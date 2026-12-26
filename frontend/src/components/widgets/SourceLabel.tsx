@@ -124,7 +124,11 @@ export function SourceLabel({
   const touchLink = touch && href !== null;
   return (
     // The dot sits on the status's first line (items-start inside).
-    <span data-source-label className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs">
+    <span
+      data-source-label
+      data-name-only={nameOnly || undefined}
+      className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs"
+    >
       {nameOnly ? (
         // The word's room is kept, empty, so the row wraps where its loading row did. The word is
         // drawn by CSS into a hidden box, so it is not in the page's text.
