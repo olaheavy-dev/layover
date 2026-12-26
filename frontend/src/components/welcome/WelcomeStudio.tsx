@@ -173,6 +173,8 @@ function Studio({ fetch, onOpen }: { fetch?: ChatConnection["fetch"]; onOpen: ()
             className={`${first("order-3")} ${started ? "pt-2 pb-3" : "mt-6"} flex flex-col gap-3 text-left`}
           >
             <Composer
+              // Before a first message there is no chat to make room for.
+              oneLineWhenShort={started}
               onSend={chat.send}
               onStop={chat.stop}
               busy={chat.busy}

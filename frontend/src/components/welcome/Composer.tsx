@@ -3,6 +3,7 @@
 import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
+import { useIsShort } from "@/components/layout/useIsShort";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat/client";
 import { insertAtCaret } from "@/lib/nearMe/insertAtCaret";
 
@@ -11,6 +12,8 @@ import { insertAtCaret } from "@/lib/nearMe/insertAtCaret";
 // method's text (`isComposing`) never sends. While Layover answers the box is disabled and Stop
 // takes Send's place (boards: chat-stop.html). Page 2's follow-up box reuses it with its own `placeholder`.
 const MAX_LINES = 8; // the box grows with its text up to 8 lines, then scrolls (agent's call, register 14 Dec 2026)
+// In a short window it starts at one line, beside Send, and grows to a fifth of the window (#470).
+const SHORT_MAX_HEIGHT = "20dvh";
 
 // What `insertRef` holds: puts a word into the box where the caret is, as if typed (the "Near me" chip
 // uses it). It returns false, and changes nothing, when the word would not fit in MAX_MESSAGE_LENGTH.
@@ -25,6 +28,7 @@ export function Composer({
   insertRef,
   placeholder = "Describe a trip in the UK or abroad — month, budget, starting point…",
   initialText,
+  oneLineWhenShort = false,
 }: {
   onSend: (text: string) => void;
   onStop?: () => void;
@@ -36,10 +40,13 @@ export function Composer({
   // Words to put in the box, focused and not sent (a link from Explore: `/?q=`). Set when it arrives
   // or changes; the traveller edits or sends them like any typed text.
   initialText?: string;
+  // In a short window (#470): one line, with Send beside it, so the chat keeps its room.
+  oneLineWhenShort?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const ownRef = useRef<HTMLTextAreaElement>(null);
   const input = inputRef ?? ownRef;
+  const compact = useIsShort() && oneLineWhenShort;
   // Whether the traveller was typing when the reply started: a disabled box drops its focus, so it
   // is given back when the reply ends.
   const refocus = useRef(false);
@@ -52,7 +59,7 @@ export function Composer({
     if (!element) return;
     element.style.height = "auto";
     element.style.height = `${element.scrollHeight}px`;
-  }, [draft, input]);
+  }, [draft, input, compact]);
 
   // After an insert, put the caret just after the word.
   useLayoutEffect(() => {
@@ -115,7 +122,9 @@ export function Composer({
         event.preventDefault();
         send();
       }}
-      className="bg-bg-secondary border-border-primary flex flex-col gap-2 rounded-3xl border p-3 shadow-(--shadow-composer) transition-shadow duration-(--duration-composer) ease-(--easing-studio) focus-within:shadow-(--shadow-focus)"
+      className={`bg-bg-secondary border-border-primary flex rounded-3xl border shadow-(--shadow-composer) transition-shadow duration-(--duration-composer) ease-(--easing-studio) focus-within:shadow-(--shadow-focus) ${
+        compact ? "flex-row flex-wrap items-end gap-2 p-1.5" : "flex-col gap-2 p-3"
+      }`}
     >
       <label htmlFor="chat-message" className="sr-only">
         Message to Layover
@@ -123,7 +132,7 @@ export function Composer({
       <textarea
         ref={input}
         id="chat-message"
-        rows={2}
+        rows={compact ? 1 : 2}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
@@ -136,11 +145,15 @@ export function Composer({
         disabled={busy}
         maxLength={MAX_MESSAGE_LENGTH}
         autoComplete="off"
-        style={{ maxHeight: `${MAX_LINES * 1.5}em` }}
-        className="placeholder:text-text-secondary min-h-[3.25rem] w-full resize-none bg-transparent px-2 py-1 text-base leading-normal outline-none disabled:opacity-60"
+        style={{ maxHeight: compact ? SHORT_MAX_HEIGHT : `${MAX_LINES * 1.5}em` }}
+        className={`placeholder:text-text-secondary resize-none bg-transparent px-2 text-base leading-normal outline-none disabled:opacity-60 ${
+          compact ? "min-h-11 min-w-24 flex-1 py-2.5" : "min-h-[3.25rem] w-full py-1"
+        }`}
       />
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">{footer}</div>
+      <div className={`flex items-start justify-between gap-3 ${compact ? "ml-auto" : ""}`}>
+        <div className={`flex min-w-0 flex-1 items-center gap-3 ${compact ? "empty:hidden" : ""}`}>
+          {footer}
+        </div>
         {busy && onStop ? (
           <button
             type="button"

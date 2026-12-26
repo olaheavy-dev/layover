@@ -209,9 +209,11 @@ function ChatFrame({
         {now}
       </div>
       {/* The phone's trip strip: it goes from 1280 px, where the trip is beside the chat (P1). */}
-      {strip ? <div className="trip:hidden px-4 pb-2 sm:px-6">{strip}</div> : null}
+      {/* Not in a short window, where the Trip tab still shows the trip (#470). */}
+      {strip ? <div className="trip:hidden short:hidden px-4 pb-2 sm:px-6">{strip}</div> : null}
       <div className="trip:px-5 px-4 pt-2 pb-4 sm:px-6">
         <Composer
+          oneLineWhenShort
           onSend={onSend}
           onStop={onStop}
           busy={busy}

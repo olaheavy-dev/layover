@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 
+import { NOT_TRAVEL } from "./chat";
 import { expect, LIBERTY_STYLE_URL, test } from "./fixtures";
 
 // The trip page's frame (Page 2 review, G2a): the chat column, the live map and the floating
@@ -421,3 +422,100 @@ for (const { width, height } of [
     for (const gap of result.gaps) expect(gap).toBeLessThanOrEqual(2);
   });
 }
+
+// #470 (owner, 26 Dec 2026: "Hide strip, one-line box"): a window under 34rem (544 px) tall, such
+// as a phone on its side or a page at 200% zoom, gives the chat the trip strip's room and most of
+// the message box's. The chat's floor is what is left of the window, measured on 26 Dec 2026:
+// window - header - tabs - one-line box (44 px, 12 px padding, 2 px border: 58) - the 24 px around
+// it. Before the change the chat had 16, 16, 16 and 46 px, and the page ran over the window.
+const SHORT = [
+  { width: 844, height: 390, chat: 136 }, // 390 - 106 - 66 - 58 - 24
+  { width: 195, height: 422, chat: 96 }, // 422 - 178 - 66 - 58 - 24
+  { width: 640, height: 400, chat: 146 }, // 400 - 106 - 66 - 58 - 24
+  { width: 720, height: 450, chat: 196 }, // 450 - 106 - 66 - 58 - 24
+];
+// Ordinary phones keep the strip and the taller box.
+const ORDINARY = [
+  { width: 390, height: 844 },
+  { width: 360, height: 640 },
+];
+
+test.describe("the chat in a short window", () => {
+  const open = async (page: import("@playwright/test").Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(TRIP);
+    await page.getByRole("tab", { name: "Chat" }).click();
+  };
+  const box = async (locator: import("@playwright/test").Locator) => (await locator.boundingBox())!;
+
+  for (const { width, height, chat } of SHORT) {
+    test(`${width} by ${height}: no trip strip, a one-line box, and room for the chat`, async ({
+      page,
+    }) => {
+      await open(page, width, height);
+      const message = page.getByRole("textbox", { name: "Message to Layover" });
+      const log = page.getByRole("region", { name: "Chat messages" });
+      const send = page.getByRole("button", { name: "Send" });
+      await expect(page.getByRole("group", { name: "Your trip so far" })).toBeHidden();
+      await expect(page.getByRole("tab", { name: "Trip" })).toBeVisible();
+      expect((await box(log)).height).toBeGreaterThanOrEqual(chat);
+      const one = await box(message);
+      expect(one.height).toBeGreaterThanOrEqual(44);
+      expect(one.height).toBeLessThanOrEqual(48);
+      const button = await box(send);
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      // Side by side, both whole inside the window.
+      expect(one.x + one.width).toBeLessThanOrEqual(button.x);
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
+      expect(button.y + button.height).toBeLessThanOrEqual(height);
+
+      // A long message still grows the box, to no more than a fifth of the window (to the pixel).
+      await message.fill("A long message about four nights somewhere warm. ".repeat(20));
+      const grown = await box(message);
+      expect(grown.height).toBeGreaterThan(one.height);
+      expect(grown.height).toBeLessThanOrEqual(height / 5 + 1);
+      const after = await box(send);
+      expect(after.y + after.height).toBeLessThanOrEqual(height);
+      expect((await box(log)).y + (await box(log)).height).toBeLessThanOrEqual(grown.y);
+      // The focused box shows its focus ring, on the card around it.
+      await message.focus();
+      await expect(page.locator("form", { has: message })).not.toHaveCSS("box-shadow", "none");
+    });
+  }
+
+  for (const { width, height } of ORDINARY) {
+    test(`${width} by ${height}: the trip strip and the two-line box stay`, async ({ page }) => {
+      await open(page, width, height);
+      await expect(page.getByRole("group", { name: "Your trip so far" })).toBeVisible();
+      const message = page.getByRole("textbox", { name: "Message to Layover" });
+      expect((await box(message)).height).toBeGreaterThanOrEqual(52);
+      expect((await box(page.getByRole("button", { name: "Send" }))).y).toBeGreaterThan(
+        (await box(message)).y + (await box(message)).height - 1,
+      );
+    });
+  }
+
+  test("turning the phone changes the box at once", async ({ page }) => {
+    await open(page, 390, 844);
+    const message = page.getByRole("textbox", { name: "Message to Layover" });
+    await message.fill("Hello");
+    const tall = (await box(message)).height;
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(async () => (await box(message)).height).toBeLessThanOrEqual(48);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await box(message)).height).toBe(tall);
+  });
+});
+
+test("the conversation on the home page has a one-line box in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  const message = page.getByRole("textbox", { name: "Message to Layover" });
+  // Before a first message there is no chat to make room for.
+  expect((await message.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  await message.fill(NOT_TRAVEL);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await expect.poll(async () => (await message.boundingBox())!.height).toBeLessThanOrEqual(48);
+});

@@ -11,6 +11,11 @@
    variant for this is named so that the repository's copy check, which reads the word "safe", is not triggered). */
 /* A window tall enough to hold something at the foot of the chat without hiding the reply. */
 @custom-variant roomy (@media (min-height: 37.5rem));
+/* A short window: the chat drops the trip strip and the message box is one line (#470; the owner's
+   "Hide strip, one-line box", 26 Dec 2026). Under 34rem (544 px) the trip page left the chat less
+   than 140 px: 16 to 46 px at 844x390, 195x422, 640x400 and 720x450, against 149 px at 375x553 and
+   236 px at 360x640, which keep the full layout. The same limit is in components/layout/useIsShort.ts. */
+@custom-variant short (@media (height < 34rem));
 @custom-variant motion-ok (@media (prefers-reduced-motion: no-preference));
 
 @theme inline {
