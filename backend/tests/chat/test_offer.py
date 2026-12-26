@@ -37,8 +37,11 @@ from app.chat.offer import (
 from app.contract.common import SourceLabel
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
+from app.contract.widgets import Widget
 from app.contract.widgets.choices import ChoiceOption, Choices
+from app.contract.widgets.passages import Passage, Passages
 from app.contract.widgets.place_offer import PlaceOffer
+from app.contract.widgets.web_results import WebResults
 from app.tools.airports import Choose, find_departure, group_value
 from app.tools.place_match import (
     OnePlace,
@@ -605,6 +608,62 @@ def test_the_airport_question_reads_each_message_a_few_times(pairs: int) -> None
 
     assert open_airport_question(counted, date(2026, 12, 22)) == asked
     assert counted.read <= 3 * len(messages)
+
+
+def _side_answers() -> dict[str, Widget]:
+    """The cards a question about Edinburgh gets outside the trip's own facts."""
+    cached = [SourceLabel(status="cached", source="A test", captured_at=datetime(2026, 12, 22, tzinfo=UTC))]
+    return {
+        "guide_quotes": Passages(
+            kind="passages",
+            state="filled",
+            place="Edinburgh",
+            passages=[
+                Passage.model_validate(
+                    {
+                        "id": "guide-1",
+                        "heading": "Eat",
+                        "text": "A made-up street has made-up cafes.",
+                        "url": "https://en.wikivoyage.org/x",
+                        "licence": "CC BY-SA 4.0",
+                        "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                        "source_name": "Wikivoyage",
+                        "updated_on": "2026-12-22",
+                    }
+                )
+            ],
+            sources=cached,
+        ),
+        "guide_with_nothing_to_quote": Passages(
+            kind="passages", state="empty", place="Edinburgh", hidden=True, sources=cached
+        ),
+        "web_results": WebResults(kind="web_results", state="empty", sources=[]),
+    }
+
+
+@pytest.mark.parametrize("card", _side_answers())
+@pytest.mark.parametrize(
+    ("text", "still_open"),
+    [
+        pytest.param("What's Edinburgh like for food?", True, id="about_another_city"),
+        pytest.param("I'd fly from Edinburgh, what's the food like?", False, id="leaves_from_it"),
+    ],
+)
+def test_a_side_answer_of_any_kind_keeps_the_airport_question_open(
+    card: str, text: str, still_open: bool
+) -> None:
+    """Codex on #502: a reply with only guide quotes read Edinburgh as the new departure."""
+    airports, asked = _airports_asked()
+    messages = [
+        _message(1, "traveller"),
+        airports,
+        replace(_message(3, "traveller"), text=text),
+        _message(4, "layover", _side_answers()[card]),
+    ]
+
+    kept = open_airport_question(messages, date(2026, 12, 22))
+
+    assert kept == (asked if still_open else ())
 
 
 @pytest.mark.parametrize("pairs", [50, 500])
