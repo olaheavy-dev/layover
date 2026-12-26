@@ -28,7 +28,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 227 | #467 | List the most likely place first when several share a name | Build 3 | Wave 1's visual review; the place list job, right after the tidy-up; needs a short plan |
 | 251 | #490 | Yakassé-Feyassé is listed under France | Build 3 | `noticed` in the review of #435; the place list job |
 | 252 | #491 | Cook Islands, Niue and Tokelau are not in the place list | Build 3 | `noticed` in the review of #435; the place list job |
-| 268 | #418 | City of San Marino and Luxembourg City are hidden behind their country on the place list | — | `noticed` in #395; the owner chose "Use Wikidata's name (Recommended)" (21 Dec 2026); the place list job |
+| 268 | #418 | City of San Marino and Luxembourg City are hidden behind their country on the place list | Build 3 | `noticed` in #395; the owner chose "Use Wikidata's name (Recommended)" (21 Dec 2026); the place list job |
 | 249 | #487 | Some places have a Wikivoyage guide under another Wikidata item | Build 3 | `noticed` in the review of #436; the place list job |
 | 39 | #71 | Website major upgrades: OpenTelemetry SDK 3, ESLint 10, TypeScript 7, jsdom 31 | Build 3 | Waits for `@vercel/otel`, the ESLint plugins and typescript-eslint to support them; replaces Dependabot's #60 |
 | 41 | #73 | PR title check is cancelled when Dependabot rebases and renames a PR at once | Build 3 | `noticed` while triaging the Dependabot PRs; template candidate, owner-only (`.github/`) |
@@ -67,6 +67,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 5 | `noticed` in the plan for #80 (batch B) |
 | 188 | #361 | Dining must not be wired to the agent before #350 settles the production Overpass host | Build 5 | `noticed` while building #304 |
+| 271 | #504 | The Trip tab has almost no room in a short window | Build 5 | `noticed` in the step 3 gate's visual review; the owner chooses the layout from pictures |
 | 194 | #373 | Map marks: a day stop badge covers the place pin at country scale, and the first camera glide at 1440 px | Build 5 | `noticed` in the G2d visual re-check (#241) |
 | 235 | #447 | A place that shares its name with another can miss its introduction | Build 5 | `noticed` during step 3 |
 | 250 | #488 | Long lists with an introduction are left out of the stored guides | Build 5 | `noticed` while building #436 |
@@ -95,9 +96,10 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 253 | #492 | Links inside quoted travel advice are dropped | Build 7 | `noticed` in the review of #435 |
 | 266 | #414 | The 'How it works' Wikidata row doesn't say what Layover takes from Wikidata | Build 7 | `noticed` |
 | 269 | #420 | TraceRow is its own live region inside the chat log | Build 7 | `noticed` |
-| 262 | #258 | Template: make check-fast run the tests, add make check-quick for the stop hook, run the stop hook from the repo root | — | Template change from #251's PR |
-| 263 | #296 | Design review epic: Studio & Map visual elevation (page by page) | — | The owner's page-by-page redesign; the order is in the issue |
-| 264 | #333 | Tracking: infra service request for sandbox disk space | — | Service request olaheavy-dev/infra#209 |
+| 272 | #505 | The daylight row can change height for far-north places on a small phone | Build 7 | `noticed`; named in #455 and not covered by its fix |
+| 262 | #258 | Template: make check-fast run the tests, add make check-quick for the stop hook, run the stop hook from the repo root | Build 3 | Template change from #251's PR |
+| 263 | #296 | Design review epic: Studio & Map visual elevation (page by page) | Build 7 | The owner's page-by-page redesign; the order is in the issue |
+| 264 | #333 | Tracking: infra service request for sandbox disk space | Build 7 | Service request olaheavy-dev/infra#209 |
 
 Milestones: Build 1: Foundation and data contract; Build 2: Chat, intents and the brief; Build 3: Facts about one place; Build 4: Fares and compare; Build 5: Itinerary and where to stay; Build 6: Sandbox booking; Build 7: Trip links and going public; Build 8: Earnings dashboard.
 

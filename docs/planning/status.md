@@ -36,7 +36,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 1. **Finish this gate's tidy-up:** the backend, website and records pull requests. The gate also needs the Floorplan map `docs/floorplan/build-3.html`, checked as AGENTS.md says, with its rows in `docs/README.md` and `third-party.md`.
 2. **The place list, as one job with its own short plan** ("Right after the tidy-up (Recommended)", 26 Dec 2026): #467 (order by population from Wikidata), #490, #491, #418 (decided: use Wikidata's name) and #487.
-3. **The shared templates** ("After the place list (Recommended)"): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone (and #258, which has none). Carry this gate's local fixes of #110 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
+3. **The shared templates** ("After the place list (Recommended)"): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
 4. **From January 2027, the paid evaluation run (#456):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
 5. **Step 4** (fares and compare).
 
