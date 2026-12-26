@@ -368,3 +368,63 @@ def test_no_fixed_line_calls_a_place_safe(text: str) -> None:
 
 def test_an_advice_question_is_still_caught_by_code() -> None:
     assert asks_advice("Is Lisbon safe?")
+
+
+# The words the step 3 gate found in the advice list but not here: each example question now
+# finds a part of the page, and on the recorded pages the right heading of it.
+_HEALTH_RISKS = ("health", "Vaccine recommendations and health risks")
+_EXAMPLES: list[tuple[str, tuple[str, str] | None]] = [
+    # question, (section, heading opened on the Portugal page); None: no part, the whole page
+    ("Do I need a GHIC for Spain?", ("health", "Healthcare in Portugal")),
+    ("Is Spain in Schengen?", ("entry", "New Schengen entry requirements")),
+    ("Can I overstay in Turkey?", ("entry", "Visa requirements")),
+    ("Do I need a work permit for Spain?", ("entry", "Visa requirements")),
+    ("Do I need travel insurance for Turkey?", None),
+    (
+        "Will I get altitude sickness in Cusco?",
+        _HEALTH_RISKS,
+    ),
+    ("Is there dengue in Bali?", _HEALTH_RISKS),
+    ("Is zika in Brazil?", _HEALTH_RISKS),
+    (
+        "Is there a disease outbreak in Bali?",
+        _HEALTH_RISKS,
+    ),
+    ("Are there mosquitoes in Goa?", _HEALTH_RISKS),
+    ("Do I need shots for Kenya?", _HEALTH_RISKS),
+    ("Which pharmacies are in Rome?", ("health", "Healthcare in Portugal")),
+    ("Can I bring my medicines to Dubai?", ("health", "Medication")),
+    ("Are there gangs in Naples?", ("safety", "Crime")),
+    ("Are there thieves in Rome?", ("safety", "Crime")),
+    ("Will the police hassle us in Marrakech?", ("safety", "Crime")),
+    ("Are there attacks in Paris?", ("safety", "Terrorism")),
+    ("What is the drinking age in the USA?", ("safety", "Laws and cultural differences")),
+]
+
+
+@pytest.mark.parametrize(("question", "found"), _EXAMPLES)
+async def test_an_advice_question_finds_its_part_of_the_page(
+    question: str, found: tuple[str, str] | None
+) -> None:
+    assert asks_advice(question)  # each one reaches this code
+    if found is None:
+        assert advice.sections_for(question) == ()
+        return
+    section, heading = found
+    assert section in advice.sections_for(question)
+    assert heading in opened(await about(question, "Portugal"))
+
+
+@pytest.mark.parametrize(
+    ("question", "heading"),
+    [
+        ("Do I need shots for Kenya?", "Vaccine recommendations and health risks"),
+        ("Is there dengue there?", "Vaccine recommendations and health risks"),
+        ("Do I need a GHIC?", "Healthcare in India"),
+        ("Are there thieves?", "Crime"),
+    ],
+)
+async def test_the_new_words_open_the_same_parts_of_another_page(
+    question: str, heading: str
+) -> None:
+    assert heading in opened(await about(question, "India"))

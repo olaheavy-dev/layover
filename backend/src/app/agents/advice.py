@@ -53,17 +53,20 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             ("entry",),
             r"visas?|passports?|etias|esta|eta|authori[sz]ation|entry|enter(?:ing)?|id cards?"
             r"|identity cards?|my id|documents?|paperwork|papers|how long (?:can|may|could)"
-            r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted",
+            r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted"
+            r"|schengen|overstay\w*|work(?:ing)? permits?",
         ),
         (
             ("health",),
             r"vaccin\w*|jabs?|inject\w*|immuni[sz]\w*|malaria|health\w*|water|medic\w*"
-            r"|doctors?|hospitals?",
+            r"|doctors?|hospitals?|pharmac\w*|shots|dengue|zika|disease\w*|mosquito\w*"
+            r"|altitude sickness|ghic|ehic|e111",
         ),
         (
             _SAFETY,
             r"(?:un)?safe\w*|danger\w*|dodgy|risk\w*|crimes?|criminals?(?! records?)"
             r"|pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|terroris\w*|night"
+            r"|gangs?|thieves|attacks?|police|drinking age"
             r"|after dark|alone|solo|on my own|by myself"
             r"|lgbt\w*|gay|lesbians?|bisexual|trans|transgender|transsexual|same[- ]sex"
             r"|homosexual\w*|queer|transport|taxis?|bus|buses|trains?"
@@ -86,17 +89,22 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
 _HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
     (re.compile(rf"\b(?:{asked})\b"), re.compile(heading))
     for asked, heading in (
-        (r"visas?|how long", r"visa"),
+        (r"visas?|how long|overstay\w*|work(?:ing)? permits?", r"visa"),
+        (r"schengen", r"schengen"),
         (r"passports?", r"passport"),
-        (r"vaccin\w*|jabs?|inject\w*|immuni\w*", r"vaccin"),
-        (r"water|food|malaria", r"health risk"),
+        (r"vaccin\w*|jabs?|inject\w*|immuni\w*|shots", r"vaccin"),
+        (
+            r"water|food|malaria|dengue|zika|disease\w*|mosquito\w*|altitude sickness",
+            r"health risk",
+        ),
+        (r"pharmac\w*|ghic|ehic|e111", r"healthcare"),
         (r"medic\w*", r"medic"),
         (
             r"pickpocket\w*|mugg\w*|theft|scam\w*|robb\w*|stolen|burgl\w*|crimes?"
-            r"|criminals?(?! records?)",
+            r"|criminals?(?! records?)|gangs?|thieves|police",
             r"crime|scam|theft",
         ),
-        (r"terroris\w*", r"terroris"),
+        (r"terroris\w*|attacks?", r"terroris"),
         (
             r"driv\w+|licen[cs]es?|roads?|car hire|hire a car|transport|taxis?|bus|buses|trains?",
             r"transport|road|driving|licen",
@@ -109,7 +117,7 @@ _HEADINGS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = tuple(
         (r"women|woman|female", r"laws and cultural|women"),
         (r"laws?|legal\w*|illegal|banned|allowed|dress|local customs", r"laws and cultural"),
         (
-            r"drugs?|alcohol|cannabis|weed|vap(?:e|es|ing)",
+            r"drugs?|alcohol|drinking age|cannabis|weed|vap(?:e|es|ing)",
             r"laws and cultural|cannabis|drug|alcohol",
         ),
         (r"protests?|demonstrat\w*|unrest|riots?", r"political|protest|demonstration"),
