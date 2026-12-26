@@ -64,12 +64,13 @@ def name_language(country: str) -> str:
     return own if own in supported else "en_US"
 
 
-# Belgium's Community days, which the library (0.111) holds in no category: 27 September (French
-# Community: decree of 3 July 1991,
-# https://www.federation-wallonie-bruxelles.be/qui-sommes-nous/la-fw-b-au-sein-de-la-belgique-federale/le-27-septembre)
-# and 15 November (German-speaking Community), both listed at
-# https://www.belgium.be/en/about_belgium/country/belgium_in_nutshell/symbols/national_holiday
-# (read 26 Dec 2026). A reviewed exception: no other country without its source.
+# Belgium's Community days: the library holds 27 September (French) and 15 November
+# (German-speaking) only under `school`, which is left out below (holidays 0.111,
+# `holidays/countries/belgium.py`: `_populate_subdiv_french_school_holidays` and
+# `_populate_subdiv_german_school_holidays`). For 27 September also the decree of 3 July 1991 (read
+# 26 Dec 2026):
+# https://www.federation-wallonie-bruxelles.be/qui-sommes-nous/la-fw-b-au-sein-de-la-belgique-federale/le-27-septembre
+# A reviewed exception: no other country without its source.
 _REGIONS_DIFFER_BY_REVIEW = frozenset({"BE"})
 # Categories that are no day off anywhere, so they say nothing about regional holidays.
 _NOT_HOLIDAYS = frozenset({"school", "unofficial", "workday"})

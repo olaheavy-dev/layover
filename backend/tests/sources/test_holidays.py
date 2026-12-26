@@ -467,15 +467,15 @@ def test_national_holidays_regions_that_differ_say_regional_ones_may_apply(
 def test_national_holidays_september_keeps_the_regional_line_for_austria_and_belgium(
     country: str,
 ) -> None:
-    """Regional days the library keeps outside `public` (Austria) or does not hold at all
+    """Regional days the library keeps outside `public` (Austria) or only under `school`
     (Belgium). Neither country has a national holiday in September 2027.
 
     Working: Austria, Salzburg marks 24 September (Rupert), which `holidays` 0.111 gives under
     another category than `public`. Belgium, the French Community marks 27 September.
     Source: Land Salzburg, "Am 24. September, dem Landesfeiertag" (21 Sept 2026, read 26 Dec
-    2026), https://service.salzburg.gv.at/lkorrj/detail?nachrid=72515 ; Fédération
-    Wallonie-Bruxelles, decree of 3 July 1991, "au 27 septembre" (read 26 Dec 2026),
-    https://www.federation-wallonie-bruxelles.be/qui-sommes-nous/la-fw-b-au-sein-de-la-belgique-federale/le-27-septembre
+    2026), https://service.salzburg.gv.at/lkorrj/detail?nachrid=72515 ; `holidays` 0.111,
+    `holidays/countries/belgium.py`, `_populate_subdiv_french_school_holidays` ("French Community
+    Day", 27 September, category `school`), read 26 Dec 2026.
     """
     result = national_holidays(country, 2027, 9)
     assert (result.state, result.has_regions) == ("empty", True)
