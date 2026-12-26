@@ -81,6 +81,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version merged as #384 on 15 Dec 2026 |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
+| 280 | #516 | The Share trip button on a trip does nothing yet | Build 7 | `noticed` while drawing the step 3 gate's map; hide it until step 7 or wire it then |
 | 57 | #92 | Website layout drift from the approved boards | Build 7 | `noticed` in PR D's visual review |
 | 59 | #96 | Aspire hosting packages in apphost/aspire.config.json get no update alerts | Build 7 | `noticed` in PR E's final review |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 7 | `noticed` in #165's review; layout polish before going public, with #92; found by the step 2 gate's review (no milestone before) |
