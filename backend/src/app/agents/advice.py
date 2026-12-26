@@ -54,8 +54,7 @@ _ASKS: tuple[tuple[tuple[fcdo.Section, ...], re.Pattern[str]], ...] = tuple(
             r"visas?|passports?|etias|esta|eta|authori[sz]ation|entry|enter(?:ing)?|id cards?"
             r"|identity cards?|my id|documents?|paperwork|papers|how long (?:can|may|could)"
             r"|(?<!local )customs|duty[- ]free|criminal records?|convictions?|convicted"
-            r"|schengen|overstay\w*|work(?:ing)? permits?"
-            r"|borders?(?! (?:areas?|towns?|villages?|regions?))",
+            r"|schengen|overstay\w*|work(?:ing)? permits?",
         ),
         (
             ("health",),
@@ -163,10 +162,16 @@ def _words(question: str) -> str:
     return _ANIMAL_ATTACK.sub("animals", words)
 
 
+# A border is an entry question, unless a safety word asks about the area there.
+_BORDER = re.compile(r"\bborders?\b")
+
+
 def sections_for(question: str) -> tuple[fcdo.Section, ...]:
     """The sections the question asks about; none when no word of it says which."""
     words = _words(question)
     found = [s for sections, asked in _ASKS if asked.search(words) for s in sections]
+    if "safety" not in found and _BORDER.search(words):
+        found.insert(0, "entry")
     return tuple(dict.fromkeys(found))
 
 

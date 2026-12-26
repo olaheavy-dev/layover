@@ -443,3 +443,15 @@ async def test_the_new_words_open_the_same_parts_of_another_page(
 @pytest.mark.parametrize("country", ["Portugal", "India"])
 async def test_an_animals_attack_never_opens_terrorism(question: str, country: str) -> None:
     assert "Terrorism" not in opened(await about(question, country))
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is it safe near the border with Pakistan?",
+        "Is the border with Spain dangerous?",
+        "Are there attacks near the border?",
+    ],
+)
+def test_a_border_in_a_safety_question_opens_the_safety_parts(question: str) -> None:
+    assert advice.sections_for(question) == ("warnings", "safety", "regional")
