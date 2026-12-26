@@ -47,7 +47,7 @@ from mcp.server.mcpserver import MCPServer
 
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, is_advice, linked
-from app.agents.clarify import clarifying_question
+from app.agents.clarify import clarifying_question, places_in
 from app.agents.classifier import Classified, TurnSummary, classify
 from app.agents.models import AgentModels
 from app.agents.place_steps import (
@@ -285,6 +285,42 @@ ADVICE_WORD_TOPICS = frozenset(
 GUIDE_TOPICS = frozenset(
     {"food", "vegetarian", "nightlife", "areas", "beaches", "free_things", "with_children"}
 )
+# The intents an advice question may be misread as. It goes to GOV.UK from these only when there
+# is a place to answer about: named in the message, or the trip's.
+MISREAD_INTENTS: frozenset[Intent] = frozenset({"fares_and_transport", "itinerary", "not_travel"})
+
+
+def advice_or_guide(
+    text: str, intent: Intent | None, topic: str | None, *, placed: bool
+) -> Literal["advice", "guide"] | None:
+    """Whether a message the model read as `intent` is a question about a place after all, for
+    the team and the baseline alike. None: the model's reading stands.
+
+    An advice question is the official page's, whatever it was read as (owner, 26 Dec 2026: "Yes,
+    always GOV.UK"), but never a plan, which may use these words in passing. "What's Lisbon like
+    for food?" asks what the place is like, which the travel guide answers, though its topic is
+    also one the web search takes (#438) or none at all. Drinking water is the web search's
+    (decision 0019), as are the other topics in ADVICE_WORD_TOPICS."""
+    if intent is None or intent == "plan_trip" or topic in ADVICE_WORD_TOPICS:
+        return None
+    if asks_advice(text) and (placed or intent not in MISREAD_INTENTS):
+        return "advice"
+    liked = asks_what_it_is_like(text) and (topic is None or topic in GUIDE_TOPICS)
+    return "guide" if liked and intent == "unsupported_travel" else None
+
+
+def question_asked(text: str, places: PlaceState) -> str:
+    """The question a message asks: its own words, but for a pick from "which one do you mean?",
+    the question that was waiting for it."""
+    choices = places.choices
+    if choices is None or choices.sets_place:
+        return text
+    option = pick_place(text, choices)
+    if option is None or option.place is None:
+        return text
+    return places.asked_about or text
+
+
 # What the trace says for each fact looked up, and for the travel guide.
 CHECKED: dict[Looked, str] = {
     "map": "Checked the map of {name}",
@@ -412,16 +448,15 @@ class Supervisor:
         if not result.confident or result.intent is None:
             return Routed(turn, "clarify")
         intent, topic = result.intent, classified.topic
-        # An advice question is the official page's, whatever web topic it was read as. "What's
-        # Lisbon like for food?" asks what the place is like, which the travel guide answers,
-        # though its topic is also one the web search takes (#438) or none at all. Drinking water
-        # is the web search's (decision 0019), as are the other topics in ADVICE_WORD_TOPICS.
-        liked = asks_what_it_is_like(turn.text) and (topic is None or topic in GUIDE_TOPICS)
-        if (
-            intent == "unsupported_travel"
-            and topic not in ADVICE_WORD_TOPICS
-            and (asks_advice(turn.text) or liked)
-        ):
+        asks = classified.places
+        if intent in MISREAD_INTENTS and not asks:
+            # The classifier reads no places for these, so code reads them.
+            asks = tuple(PlaceAsk(name=name) for name in places_in(turn.text))
+        placed = bool(destinations(asks, turn.text)) or turn.places.current is not None
+        read = advice_or_guide(turn.text, intent, topic, placed=placed)
+        if read is None:
+            asks = classified.places
+        else:
             intent, topic = "destination_facts", None
         route: Route = {  # type: ignore[assignment]
             "plan_trip": "brief",
@@ -429,7 +464,7 @@ class Supervisor:
             "unsupported_travel": "search",
             "destination_facts": "research",
         }.get(intent, "not_yet")
-        return Routed(turn, route, intent=intent, places=classified.places, topic=topic)
+        return Routed(turn, route, intent=intent, places=asks, topic=topic)
 
     async def _brief(self, routed: Routed) -> Reply:
         turn = routed.turn
@@ -477,7 +512,7 @@ class Supervisor:
             turn.places,
             turn.today,
             self._team.extract,
-            lambda place: self._ask(turn, turn.places.asked_about or turn.text, place),
+            lambda place: self._ask(turn, question_asked(turn.text, turn.places), place),
         )
 
     async def _ask(self, turn: Turn, question: str, place: TripPlace) -> Reply:

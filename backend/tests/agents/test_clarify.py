@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from app.agents.clarify import _MOST_PIECES, _SEPARATOR, clarifying_question
+from app.agents.clarify import _MOST_PIECES, _SEPARATOR, clarifying_question, places_in
 from app.tools.place_match import places
 
 OPEN = "What would you like Layover to help with?"
@@ -144,3 +144,22 @@ def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
     """The longest is "Dadra and Nagar Haveli and Daman and Diu": four pieces."""
     pieces = max(len(_SEPARATOR.split(place.name)[::2]) for place in places())
     assert pieces == _MOST_PIECES
+
+
+@pytest.mark.parametrize(
+    ("message", "names"),
+    [
+        ("Is it safe to fly to Lisbon right now?", ["Lisbon"]),
+        ("is it safe in lisbon?", ["lisbon"]),
+        ("Do I need a visa for the Netherlands or New Zealand?", ["Netherlands", "New Zealand"]),
+        ("Is the USA safe?", ["USA"]),
+        ("Is it safe to go to Nice?", ["Nice"]),
+        # Ordinary words that are also places' names.
+        ("Can I get my medication through security on the way there?", []),
+        ("Is there a risk of strikes, or is it nice and safe?", []),
+        ("Is it safe for a man travelling alone in March?", []),
+        ("Write me a poem about danger", []),
+    ],
+)
+def test_places_named_in_a_sentence(message: str, names: list[str]) -> None:
+    assert places_in(message) == names

@@ -13,6 +13,7 @@ import re
 from collections.abc import Sequence
 
 from app.contract.widgets.choices import MAX_PLACES
+from app.sources.fcdo_pages import known_name
 from app.tools.folding import fold
 from app.tools.place_match import ends_a_place, listed_name
 
@@ -32,6 +33,16 @@ southeast southwest sunrise sunset surprise tours west
 bay hillside lakeside marina mission normal oceanside panorama riverside uptown vineyard woodland
 """
 _NOT_PLACES = frozenset(_WORDS.split())
+# More ordinary words that are a listed place's own name, for reading places in a sentence.
+_SENTENCE_WORDS = "bath can male man mine mobile nice of police reading say split van"
+_IN_A_SENTENCE = frozenset(_SENTENCE_WORDS.split())
+# Of those and the words above, the ones a traveller also goes to: read only when written with a
+# capital after "to" or "in".
+_TRAVELLED_TO = frozenset({"bath", "mobile", "nice", "reading", "split"})
+# Short forms of countries, read only in capitals.
+_SHORT_FORMS = frozenset({"UAE", "UK", "USA"})
+_WORD = re.compile(r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*")
+_MOST_WORDS = 5
 # Listed names that take "the" in a sentence.
 _WITH_THE = frozenset(
     {
@@ -104,6 +115,33 @@ def places_listed(message: str) -> list[str]:
             return []
         names.append(name)
     return list(dict.fromkeys(names)) if len(names) > 1 else []
+
+
+def places_in(message: str) -> list[str]:
+    """The places a sentence names, each as written: a place's own name on the list, a reviewed
+    name such as "Holland", or a short form in capitals ("USA"). The longest name wins, and an
+    ordinary word that is also a place's name is not one. For a message the classifier reads no
+    places from (an advice question it read as something else)."""
+    words = list(_WORD.finditer(message))
+    found: list[str] = []
+    at = 0
+    while at < len(words):
+        for end in range(min(len(words), at + _MOST_WORDS), at, -1):
+            phrase = message[words[at].start() : words[end - 1].end()]
+            folded = fold(phrase)
+            if folded in _NOT_PLACES or folded in _IN_A_SENTENCE:
+                before = words[at - 1].group().lower() if at else ""
+                is_place = (
+                    folded in _TRAVELLED_TO and phrase[0].isupper() and before in ("to", "in")
+                )
+            else:
+                is_place = phrase in _SHORT_FORMS or bool(listed_name(phrase) or known_name(folded))
+            if is_place:
+                found.append(phrase)
+                at = end - 1
+                break
+        at += 1
+    return list(dict.fromkeys(found))
 
 
 def question_for(names: Sequence[str]) -> str:

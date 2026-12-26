@@ -27,12 +27,16 @@ from app.agents.supervisor import (
     WebSearchFailed,
 )
 from app.brief.state import BriefState, Extracted
+from app.chat.offer import PlaceState
 from app.contract.common import MoneyValue, SourceLabel
 from app.contract.intent import Intent, IntentResult
-from app.contract.widgets.not_known import NotKnown
+from app.contract.place import TripPlace
+from app.contract.widgets.choices import Choices
+from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
 from app.tools import search_query
 from app.tools.airports import Choose, Found, find_departure
+from app.tools.place_match import about_place, places
 from app.tools.query_check import SearchRefused, bound_trip
 from app.tools.search_query import Place, PlaceAsk, SearchQuery
 
@@ -439,3 +443,107 @@ async def test_no_trip_or_no_search_says_i_cant_help() -> None:
     reply, _ = await search_run(searches, "Can I take a pushchair on trams?", trip_id=None)
     assert reply.text == CANT_HELP_TEXT
     assert searches.queries == []
+
+
+# An advice question goes to GOV.UK whatever the classifier said (owner, 26 Dec 2026).
+
+
+@dataclass
+class Asked:
+    """Stands in for the research agent, noting the place code chose."""
+
+    places: list[str] = field(default_factory=list)
+
+    async def __call__(self, question: str, place: TripPlace, *rest: object) -> Reply:
+        self.places.append(f"{place.name}, {place.country}")
+        return Reply("advice")
+
+
+async def asked_about(
+    script: Script, text: str, trip: tuple[str, str] | None = None
+) -> tuple[Reply, list[str], Asked]:
+    """One turn as the real classifier gives it: no places for fares or a non-travel message."""
+    asked = Asked()
+    team = replace(script.team(), research=asked)
+    current = None
+    if trip is not None:
+        current = about_place(next(p for p in places() if (p.name, p.country) == trip))
+    turn = Turn(text, [], BriefState(), places=PlaceState(current=current))
+    steps: list[str] = []
+    reply: Reply | None = None
+    async for event in Supervisor(team).run(turn):
+        if event.kind == "started":
+            steps.append(event.step_id)
+        elif event.kind == "output":
+            reply = event.value
+    assert reply is not None
+    return reply, steps, asked
+
+
+MISREAD: list[Intent] = ["fares_and_transport", "itinerary", "not_travel"]
+
+
+@pytest.mark.parametrize("intent", MISREAD)
+async def test_an_advice_question_read_as_something_else_goes_to_gov_uk(intent: Intent) -> None:
+    reply, steps, asked = await asked_about(
+        Script(sure(intent)), "Is it safe to fly to Lisbon right now?"
+    )
+    assert steps == ["classify", "research"]
+    assert asked.places == ["Lisbon, Portugal"]
+    assert reply.text.startswith("advice")
+
+
+@pytest.mark.parametrize("intent", MISREAD)
+async def test_a_misread_advice_question_that_names_no_place_is_about_the_trips(
+    intent: Intent,
+) -> None:
+    _, steps, asked = await asked_about(
+        Script(sure(intent)), "Do I need a vaccine for malaria?", ("Lisbon", "Portugal")
+    )
+    assert steps == ["classify", "research"]
+    assert asked.places == ["Lisbon, Portugal"]
+
+
+async def test_a_misread_question_about_rome_gets_the_trips_rome() -> None:
+    _, _, asked = await asked_about(
+        Script(sure("fares_and_transport")),
+        "Is it safe to fly to Rome right now?",
+        ("Rome", "Italy"),
+    )
+    assert asked.places == ["Rome, Italy"]
+
+
+async def test_a_misread_question_about_rome_asks_which_one_with_the_official_link() -> None:
+    reply, _, asked = await asked_about(
+        Script(sure("fares_and_transport")), "Is it safe to fly to Rome right now?"
+    )
+    [widget] = reply.widgets
+    assert isinstance(widget, Choices)
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert asked.places == []
+
+
+@pytest.mark.parametrize(
+    ("intent", "text", "step"),
+    [
+        ("fares_and_transport", "How much are flights to Rome?", "not_yet"),
+        ("not_travel", "Write me a poem about danger", "decline"),
+        # No place named, and the trip has none: today's reply.
+        ("not_travel", "Do I need a vaccine for malaria?", "decline"),
+        ("fares_and_transport", "Are the taxis a scam?", "not_yet"),
+        ("fares_and_transport", "Is it safe to fly from Manchester?", "not_yet"),
+    ],
+)
+async def test_what_is_not_an_advice_question_about_a_place_does_not_change(
+    intent: Intent, text: str, step: str
+) -> None:
+    _, steps, asked = await asked_about(Script(sure(intent)), text)
+    assert steps == ["classify", step]
+    assert asked.places == []
+
+
+async def test_a_plan_that_uses_advices_words_stays_a_plan() -> None:
+    script = Script(sure("plan_trip"), places=(PlaceAsk(name="Lisbon"),))
+    _, steps, asked = await asked_about(script, "Somewhere safe, maybe Lisbon")
+    assert steps == ["classify", "brief"]
+    assert asked.places == []
