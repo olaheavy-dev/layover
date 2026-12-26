@@ -20,10 +20,11 @@ from typing import Any
 import httpx
 import pytest
 
+from app.contract.place import TripPlace
 from app.contract.widgets.place_intro import PlaceIntro
 from app.sources import osm_dining, place_intro
 from app.sources.place_intro import intro_for
-from tests.facts.places import LISBON
+from tests.facts.places import LISBON, TROMSO
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
 
 SITES = {"wikivoyage": "en.wikivoyage.org", "wikipedia": "en.wikipedia.org"}
@@ -54,9 +55,9 @@ def missing_page() -> httpx.Response:
 
 
 async def intro(
-    *answers: httpx.Response | Exception,
+    *answers: httpx.Response | Exception, place: TripPlace = LISBON
 ) -> tuple[PlaceIntro, list[httpx.Request]]:
-    """Lisbon's card, with the sites answering `answers` in order."""
+    """The card of `place` (Lisbon), with the sites answering `answers` in order."""
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -67,7 +68,7 @@ async def intro(
         return answer
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        return await intro_for(LISBON, client=client), seen
+        return await intro_for(place, client=client), seen
 
 
 def recorded(site: str) -> dict[str, Any]:
@@ -308,6 +309,49 @@ async def test_intro_for_a_failed_fallback_names_wikipedia() -> None:
     card, _ = await intro(missing_page(), httpx.ConnectTimeout("slow"))
     assert card.state == "error"
     assert [(s.status, s.source) for s in card.sources] == [("unavailable", "Wikipedia")]
+
+
+SICILY = LISBON.model_copy(update={"id": "Q4951156", "name": "Sicily", "kind": "island"})
+TULUM = LISBON.model_copy(update={"id": "Q277408", "name": "Tulum"})
+ALESUND = LISBON.model_copy(update={"id": "Q42900680", "name": "Ålesund"})
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("place", "item"),
+    [(TROMSO, "Q26087"), (ALESUND, "Q62266"), (TULUM, "Q725883"), (SICILY, "Q1460")],
+    ids=["Tromsø", "Ålesund", "Tulum", "Sicily"],
+)
+async def test_intro_for_quotes_the_guide_of_the_tables_item(place: TripPlace, item: str) -> None:
+    """Working: the place's own item has no guide; the table (app/data/guide_items.json) names the
+    guide's item, so the page about that item is quoted, the same one the chat reads."""
+    answer = page("Text.", qid=item, title=place.name)
+    card, seen = await intro(answer, place=place)
+
+    assert (card.intro_source, card.paragraphs) == ("wikivoyage", ["Text."])
+    assert seen[0].url.params["titles"] == place.name
+
+
+@pytest.mark.anyio
+async def test_intro_for_takes_the_places_own_item_before_the_tables() -> None:
+    card, _ = await intro(page("Text.", qid=TROMSO.id, title="Tromsø"), place=TROMSO)
+    assert card.intro_source == "wikivoyage"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "place",
+    [TROMSO, SICILY.model_copy(update={"id": "Q1"})],
+    ids=["a third item's page", "a namesake not in the table"],
+)
+async def test_intro_for_still_checks_which_item_the_page_is_about(place: TripPlace) -> None:
+    """Working: neither Q999 for Tromsø, nor Sicily's guide item Q1460 for a Sicily that is not in
+    the table, is a match, so Wikipedia is asked."""
+    item = "Q999" if place is TROMSO else "Q1460"
+    card, seen = await intro(page("Text.", qid=item), missing_page(), place=place)
+
+    assert card.state == "not_known"
+    assert len(seen) == 2
 
 
 def _record(site: str) -> None:

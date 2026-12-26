@@ -2,7 +2,8 @@
 
 The guide is the page the place's Wikidata item links to on Wikivoyage
 (https://www.wikidata.org/wiki/Special:ApiHelp/wbgetentities), so a shared name never gives another
-place's guide; the page must name that item itself and be no disambiguation page. Its current
+place's guide; the page must name that item itself and be no disambiguation page. A place whose
+item links to none may take another item's guide from the reviewed table (#487). Its current
 revision is read with its number and date (https://www.mediawiki.org/wiki/API:Revisions), so the
 words, the date and the link describe one version. The calls carry the item's ID and the page title
 only.
@@ -20,6 +21,7 @@ import structlog
 
 from app.sources import mediawiki
 from app.sources.errors import SourceFailed
+from app.sources.guide_items import guide_items
 from app.sources.wikivoyage_see import API_URL, WIKIVOYAGE
 
 log = structlog.get_logger()
@@ -80,6 +82,18 @@ def _title(payload: Any) -> str | None:
     return str(link["title"])
 
 
+async def _linked_title(qid: str, client: httpx.AsyncClient) -> str | None:
+    return _title(
+        await mediawiki.query(
+            WIKIDATA_URL,
+            sitelink_params(qid),
+            client=client,
+            limit_s=TIMEOUT_SECONDS,
+            max_bytes=MAX_BYTES,
+        )
+    )
+
+
 def _guide(payload: Any, qid: str) -> FetchedGuide | None:
     page = mediawiki.page_about(payload, qid)
     if page is None or "disambiguation" in page["pageprops"]:
@@ -98,19 +112,15 @@ def _guide(payload: Any, qid: str) -> FetchedGuide | None:
 
 async def fetch_guide(qid: str, *, client: httpx.AsyncClient) -> FetchedGuide | None:
     """The current revision of the guide for the Wikidata item `qid`, or None when it has none.
+    A place whose own item has none takes the guide of the item `guide_items` names for it.
     Raises `SourceFailed` when Wikidata or Wikivoyage cannot be read."""
     if not _QID.fullmatch(qid):
         return None
     try:
-        title = _title(
-            await mediawiki.query(
-                WIKIDATA_URL,
-                sitelink_params(qid),
-                client=client,
-                limit_s=TIMEOUT_SECONDS,
-                max_bytes=MAX_BYTES,
-            )
-        )
+        item, title = qid, await _linked_title(qid, client)
+        other = guide_items().get(qid)
+        if title is None and other is not None:
+            item, title = other.item, await _linked_title(other.item, client)
         if title is None:
             return None
         payload = await mediawiki.query(
@@ -120,7 +130,7 @@ async def fetch_guide(qid: str, *, client: httpx.AsyncClient) -> FetchedGuide | 
             limit_s=TIMEOUT_SECONDS,
             max_bytes=MAX_BYTES,
         )
-        return _guide(payload, qid)
+        return _guide(payload, item)
     except (httpx.HTTPError, ValueError, SourceFailed) as error:
         log.error("guide_failed", source=WIKIVOYAGE, error=type(error).__name__)
         raise SourceFailed(type(error).__name__) from error

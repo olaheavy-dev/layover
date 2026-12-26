@@ -9,6 +9,8 @@ unchanged but for footnote marks. The quote ends before the first paragraph that
 to the page. The call carries the place's name as the page title, and nothing else about the trip.
 
 The page is used only when its Wikidata item is the place's ID, and never a disambiguation page.
+For a place in the reviewed table of guide items (#487), Wikivoyage's page may name the table's
+item instead: it is the guide the chat reads.
 A page with nothing to quote, an answer over MAX_BYTES, or a paragraph to be quoted that is over
 MAX_PARAGRAPH characters, is unusable: an opening section is a few thousand characters (Lisbon's
 answers are under 4 kB), so more than that is not the text this card is for. Wikipedia is asked
@@ -30,6 +32,7 @@ from app.contract.place import TripPlace
 from app.contract.widgets.place_intro import PlaceIntro
 from app.sources import mediawiki
 from app.sources.errors import SourceFailed
+from app.sources.guide_items import guide_items
 
 log = structlog.get_logger()
 
@@ -107,10 +110,11 @@ async def _opening(
     site: _Site, place: TripPlace, *, client: httpx.AsyncClient
 ) -> _Opening | _Unused:
     """The page's address and opening paragraphs, or why there is nothing to use."""
+    other = guide_items().get(place.id) if site is WIKIVOYAGE else None
     try:
         payload = await mediawiki.query(
             site.api_url,
-            request_params(place.name),
+            request_params(other.title if other else place.name),
             client=client,
             limit_s=TIMEOUT_SECONDS,
             max_bytes=MAX_BYTES,
@@ -118,6 +122,8 @@ async def _opening(
     except mediawiki.PageTooLarge:
         return "unusable"
     page = mediawiki.page_about(payload, place.id)
+    if page is None and other is not None:
+        page = mediawiki.page_about(payload, other.item)
     if page is None or "disambiguation" in page["pageprops"]:
         return "unmatched"
     extract = page.get("extract")
