@@ -34,7 +34,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 ## Next steps
 
-1. **Part 1 of the step 3 gate is done** (review, tidy-up, triage, map). If the map raises CodeQL's `js/missing-origin-check` again (as alerts #16, #19 and #21 did), the owner decides on the dismissal before other work merges. Part 2 is the paid run in January, step 4 below.
+1. **Part 1 of the step 3 gate is done** (review, tidy-up, triage, map). The map's CodeQL alert #23 is dismissed on the owner's decision (register, 26 Dec 2026). Part 2 is the paid run in January, step 4 below.
 2. **The place list, as one job with its own short plan** ("Right after the tidy-up (Recommended)", 26 Dec 2026): #467 (order by population from Wikidata), #490, #491, #418 (decided: use Wikidata's name) and #487.
 3. **The shared templates** ("After the place list (Recommended)", 26 Dec 2026; plan and answers: [batch D](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md)): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 and #345 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
 4. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
@@ -43,7 +43,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 ## Blockers and open decisions
 
 - **P6c (events, #326, now in step 7)** waits for Ticketmaster to approve the owner's access request (submitted 20 Dec 2026).
-- **CI's 30-minute limit (#517)** stopped a run of #515 with no failed test. The owner chooses: raise it to 45 minutes (recommended) or split the browser tests.
+- **CI's 30-minute limit (#517)** stopped a run of #515 with no failed test. The owner chose "Raise it to 45 minutes (Recommended)" on 26 Dec 2026; the change is in its own pull request, and goes to house-template-base with the other template changes.
 - **January's budget:** #456, and so closing the gate, waits for it.
 - **The sandbox's disk** was 92 to 97% full at times on 12 and 13 Dec 2026 (olaheavy-dev/infra#209, #333).
 - **The owner's decisions, needed later:**
