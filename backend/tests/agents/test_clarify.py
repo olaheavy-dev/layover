@@ -167,6 +167,9 @@ def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
         ("Are the Canary Islands safe?", ["Canary Islands"]),
         ("Is Nice safe to fly to?", ["Nice"]),
         ("Rome, Italy: is it safe?", ["Italy"]),
+        # Where the traveller leaves from is not the place they ask about.
+        ("Is it safe to fly from Rome to Sharm?", []),
+        ("Is it safe to fly from London to Peru?", ["Peru"]),
     ],
 )
 def test_places_named_in_a_sentence(message: str, names: list[str]) -> None:

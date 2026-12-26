@@ -119,9 +119,10 @@ def places_listed(message: str) -> list[str]:
     return list(dict.fromkeys(names)) if len(names) > 1 else []
 
 
-# A word in a sentence is a place only right after one of these, or after a comma.
+# A word in a sentence is a place only right after one of these, or after a comma. "from" is left
+# out: where the traveller leaves from is not the place they ask about.
 _BEFORE_A_PLACE = frozenset(
-    {"to", "in", "for", "of", "from", "near", "around", "about", "visit", "and", "or"}
+    {"to", "in", "for", "of", "near", "around", "about", "visit", "and", "or"}
 )
 _OPENING = frozenset({"is", "are"})
 # A listed name right before one of these is a place wherever it stands: "a Turkey visa".
