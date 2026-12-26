@@ -28,7 +28,7 @@ Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), primary na
   - Right: Plain-language explanation of confirming the brief before searching, tested-code maths, and `"Not known"` instead of `£0`, with 3 tactile status pills (`Live`, `Cached, with age`, `Not known (never £0)`).
 - **Closing Trust, Data Sources & CTA Band:**
   - **Six promises** as scannable pills (`No invented facts`, `Freshness on every figure`, `Maths done in code`, `Missing is never £0`, `No scraping`, `Official FCDO links`) beside an on-page expandable **`See all 17 data sources & licences ⌄`** (`<details>`) drawer (keeping all 17 sources, what each gives, and their terms checked 19 Nov 2026 accessible inside Layover without sending travellers to GitHub).
-  - Open closing bar: **"Ready for your next break?"** with `Explore places` and **`+ Start planning`** pills, above the honest footer line: *"No evaluation results yet. Booking runs in sandbox mode only (no real booking or payment)."*
+  - Open closing bar: **"Ready for your next break?"** with `Explore places` and **`+ Start planning`** pills, above the honest footer line: *"No evaluation results yet. Booking runs in sandbox mode only (no real booking or payment)."* *(Changed 26 Dec 2026: the footer now reads "Layover's evaluation results are not shown here yet.", because an evaluation has run; and the page now says "confirm your brief before Layover plans your trip", because questions and a chosen place are looked up at once.)*
 - **Copy rule (owner 13 Dec 2026):** No em-dashes (`—`) in traveller-facing copy; use clean full stops, commas, or colons.
 
 ## 3. Matched Before vs. Proposed (v7) renders
@@ -52,6 +52,6 @@ Inherits all tokens, typography (`Source Serif 4` + `Source Sans 3`), primary na
 - **Direct visual inspection:** Inspected exported WebPs across desktop, tablet, and mobile in both themes; fixed `.photo-scrim` stacking so `Sample data, not real` anchors cleanly at top-left, added a dark translucent pill behind `Photo: João Reguengos / Unsplash` for legibility, and stripped every em-dash from visible copy.
 - **Implementation guardrails:**
   - Preserve the exact production S3 suitcase SVG in `frontend/src/components/layout/Logo.tsx` untouched.
-  - Keep all 17 data sources (`frontend/src/app/how-it-works/content.ts`) rendered inside the on-page `<details>` drawer with exact provider links, `Gives`, and `Terms` (checked 19 Nov 2026), and keep `"No evaluation results yet"` honest until real evaluations exist.
+  - Keep all 17 data sources (`frontend/src/app/how-it-works/content.ts`) rendered inside the on-page `<details>` drawer with exact provider links, `Gives`, and `Terms` (checked 19 Nov 2026), and keep `"No evaluation results yet"` honest until real evaluations exist. *(Changed 26 Dec 2026: the footer now reads "Layover's evaluation results are not shown here yet.", because an evaluation has run; and the page now says "confirm your brief before Layover plans your trip", because questions and a chosen place are looked up at once.)*
   - No GitHub links on `/how-it-works`, and no em-dashes (`—`) in traveller copy.
   - Calm CSS hover/focus transitions (`150 ms`–`200 ms`), disabled under `prefers-reduced-motion: reduce`.
