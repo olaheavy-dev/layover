@@ -5,7 +5,7 @@
 
 An AI travel planner for UK-based holidaymakers, built as a portfolio project with real travel APIs.
 
-Status: build step 2 finished (gate #232); build step 3 next. See [`docs/planning/status.md`](docs/planning/status.md).
+Status: build step 3 built (waves 1 and 2); its gate (#503) is open. Build step 4 next. See [`docs/planning/status.md`](docs/planning/status.md).
 
 - **What it is and where it's going:** [`docs/README.md`](docs/README.md)
 - **How it's built and decided:** [`docs/decisions/`](docs/decisions/)

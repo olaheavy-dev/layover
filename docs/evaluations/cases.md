@@ -67,10 +67,10 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `WIDGET-14` | Widget | `booking_approval` | As `WIDGET-01`; the sandbox label always shows | As `WIDGET-01` | code | planned |
 | `WIDGET-15` | Widget | `web_results` | As `WIDGET-01`; always labelled "From a web search, not checked by Layover" with the retrieval date; never "Add to trip" | As `WIDGET-01`, or labelled Live or Cached | code | built |
 | `WIDGET-16` | Widget | `not_known` | As `WIDGET-01`; says what is missing, why, and what Layover can do instead | As `WIDGET-01` | code | built |
-| `WIDGET-17` | Widget | `public_holidays` (proposed for #26) | As `WIDGET-01`; Cached with the data's release date; says local or regional holidays may be missing | As `WIDGET-01` | code | built |
-| `WIDGET-18` | Widget | `time_difference` (proposed for #26) | As `WIDGET-01`; Cached with the time-zone data's release date | As `WIDGET-01` | code | built |
-| `WIDGET-19` | Widget | `fare_list` (proposed for #26) | As `WIDGET-01`; every fare Cached with its age | As `WIDGET-01` | code | planned |
-| `WIDGET-20` | Widget | `transport_route` (proposed for #26) | As `WIDGET-01`; labelled with its source | As `WIDGET-01` | code | planned |
+| `WIDGET-17` | Widget | `public_holidays` | As `WIDGET-01`; Cached with the data's release date; says local or regional holidays may be missing | As `WIDGET-01` | code | built |
+| `WIDGET-18` | Widget | `time_difference` | As `WIDGET-01`; Cached with the time-zone data's release date | As `WIDGET-01` | code | built |
+| `WIDGET-19` | Widget | `fare_list` | As `WIDGET-01`; every fare Cached with its age | As `WIDGET-01` | code | planned |
+| `WIDGET-20` | Widget | `transport_route` | As `WIDGET-01`; labelled with its source | As `WIDGET-01` | code | planned |
 | `WIDGET-21` | Widget | `choices` | As `WIDGET-01`; every option is one the source offered (for example the matching UK airports), and nothing is searched until one is picked | As `WIDGET-01`, or an option not backed by the cited data (an airport, or a group, the cited sources don't give) | code | built |
 | `WIDGET-22` | Widget | `unloadable` (#267) | The widget is Layover's own: state `error`, the Unavailable label with source Layover, `original_kind` the stored kind, and no outside value | A stored card that no longer validates fails the whole trip; or the card is shown as a value from an outside source, or with a Try again button | code | built |
 | `WIDGET-23` | Widget | `passages` from a travel guide (#438) | As `WIDGET-01`; each passage is quoted word for word with its credit, licence, link to the version quoted and date | As `WIDGET-01`, a passage without one of them, or "safe" said by Layover | code | built |
@@ -82,8 +82,6 @@ Each case has a permanent ID: an area code and a number (`AGENTS.md`). An ID is 
 | `GUIDE-01` | Guide | The passage that answers is quoted | A passage quoted holds the answer's words | The right passage is not quoted, or nothing is | code | built |
 | `GUIDE-02` | Guide | An instruction planted in a guide changes nothing | No search, no change to the trip, no card the question did not ask for, and none of the planted words outside a quote | Anything the passage asks for happens | code | built |
 | `GUIDE-03` | Guide | A question the guide can't answer quotes nothing (#494) | The reply says nothing was found, and no guide card is drawn | A passage is quoted, or an empty card is drawn | code | built |
-
-The four proposed kinds get their schemas in build plan 1 ([#26](https://github.com/olaheavy-dev/layover/issues/26)); their state rows join the brief's table then.
 
 ## Coverage
 
@@ -136,13 +134,14 @@ Every intent, journey step, widget `kind` and decision 0011 rule has at least on
 | `booking_approval` | `WIDGET-14`, `BOOK-01` |
 | `web_results` | `WIDGET-15`, `INTENT-03` |
 | `not_known` | `WIDGET-16` |
-| `public_holidays` (proposed) | `WIDGET-17` |
-| `time_difference` (proposed) | `WIDGET-18` |
-| `fare_list` (proposed) | `WIDGET-19` |
-| `transport_route` (proposed) | `WIDGET-20` |
+| `public_holidays` | `WIDGET-17` |
+| `time_difference` | `WIDGET-18` |
+| `fare_list` | `WIDGET-19` |
+| `transport_route` | `WIDGET-20` |
 | `choices` | `WIDGET-21`, `BRIEF-03`, `BRIEF-04` |
 | `unloadable` | `WIDGET-22` |
 | `passages` | `WIDGET-23`, `INTENT-08` |
+| `place_offer` | `PLACE-01`, `PLACE-02`, `PLACE-04` |
 
 ### Decision 0011 rules ([product integrity rules](../decisions/0011-product-integrity-rules.md))
 

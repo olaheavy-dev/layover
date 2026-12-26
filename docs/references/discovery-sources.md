@@ -73,7 +73,7 @@ National Rail's feeds now sign up through the [Rail Data Marketplace](https://ra
 - Its [API reference](https://travelpayouts.github.io/slate/) lists no countries or routes; it says prices are "found by our users during the most recent 48 hours" and "the data is transferred from the cache". So a route appears only if people searched it recently.
 - Its help pages (the [Data API article](https://support.travelpayouts.com/hc/en-us/articles/203956163) and the [FAQ](https://support.travelpayouts.com/hc/en-us/articles/204529267-FAQ-about-Aviasales-API)) returned 403 to automated reading on 13 Dec 2026: not checked, blocked.
 
-**Next step:** one `live` call per UK route with the existing token, recorded under `tests/recorded/` as usual. An empty answer means "no fare found", never a zero price (rule 4).
+**Next step:** one `live` call per UK route with the existing token, recorded under `backend/tests/recorded/` as usual. An empty answer means "no fare found", never a zero price (rule 4).
 
 ## Comparable product: Round (roundplaces.com)
 
