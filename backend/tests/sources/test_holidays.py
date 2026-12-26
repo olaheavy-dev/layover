@@ -406,8 +406,9 @@ def test_holiday_name_language_gb(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[Any] = []
 
     def spy(*args: Any, **kwargs: Any) -> Any:
-        if "years" in kwargs:
-            asked.append(kwargs.get("language"))
+        # The calendar whose names are shown; the ones that compare regions name no language.
+        if "years" in kwargs and "language" in kwargs:
+            asked.append(kwargs["language"])
         return real(*args, **kwargs)
 
     monkeypatch.setattr("app.sources.holidays.holidays_lib.country_holidays", spy)
@@ -429,3 +430,53 @@ def test_a_range_within_one_month_has_no_end_month() -> None:
 
     assert (result.end_year, result.end_month) == (None, None)
     assert [h.day for h in result.holidays] == [date(2027, 5, 1), date(2027, 5, 27)]
+
+
+@pytest.mark.parametrize(
+    ("code", "month"),
+    [("SK", 6), ("AM", 2), ("MO", 3), ("NL", 2), ("NO", 2), ("PL", 2)],
+)
+def test_national_holidays_regions_that_keep_the_same_days_say_nothing_regional(
+    code: str, month: int
+) -> None:
+    """#473: the library lists regions for these countries, but no region's public holidays
+    differ from the national ones.
+
+    Working: for each code, `set(country_holidays(code, years=2027, subdiv=s))` equals
+    `set(country_holidays(code, years=2027))` for every `s` in `.subdivisions` (Slovakia's 8 are
+    listed for school holidays only). None of these months has a national holiday in 2027, so the
+    month is empty and must not say regional holidays may apply.
+    Source: `holidays` 0.111, the pinned version, read on 26 Dec 2026.
+    """
+    result = national_holidays(code, 2027, month)
+    assert result.has_regions is False
+
+
+@pytest.mark.parametrize(("code", "month"), [("DE", 3), ("ES", 3), ("PT", 2), ("GB", 8)])
+def test_national_holidays_regions_that_differ_say_regional_ones_may_apply(
+    code: str, month: int
+) -> None:
+    """Working (2027, days a region keeps and the country does not): DE, Berlin (BE) 8 Mar; ES,
+    Andalusia (AN) 1 Mar; PT, district 01 12 May; GB, England (ENG) 30 Aug. So each country's
+    public holidays differ between its regions, in every month of the year.
+    Source: `holidays` 0.111 `country_holidays(code, years=2027, subdiv=...)`, 26 Dec 2026.
+    """
+    assert national_holidays(code, 2027, month).has_regions is True
+
+
+@pytest.mark.parametrize("country", ["AT", "BE"])
+def test_national_holidays_september_keeps_the_regional_line_for_austria_and_belgium(
+    country: str,
+) -> None:
+    """Regional days the library keeps outside `public` (Austria) or only under `school`
+    (Belgium). Neither country has a national holiday in September 2027.
+
+    Working: Austria, Salzburg marks 24 September (Rupert), which `holidays` 0.111 gives under
+    another category than `public`. Belgium, the French Community marks 27 September.
+    Source: Land Salzburg, "Am 24. September, dem Landesfeiertag" (21 Sept 2026, read 26 Dec
+    2026), https://service.salzburg.gv.at/lkorrj/detail?nachrid=72515 ; `holidays` 0.111,
+    `holidays/countries/belgium.py`, `_populate_subdiv_french_school_holidays` ("French Community
+    Day", 27 September, category `school`), read 26 Dec 2026.
+    """
+    result = national_holidays(country, 2027, 9)
+    assert (result.state, result.has_regions) == ("empty", True)

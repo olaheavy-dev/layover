@@ -41,6 +41,7 @@ from app.contract.chat import (
 )
 from app.contract.common import MoneyValue, SourceLabel
 from app.contract.intent import Intent, IntentResult
+from app.contract.widgets.sea_conditions import SeaConditions
 from app.contract.widgets.web_results import WebResult, WebResults
 from app.settings import Settings
 from app.tools.airports import Found, find_departure
@@ -775,6 +776,37 @@ async def test_retry_after_the_reply_was_saved_replays_it_with_no_model_call(
     assert trip_ids(again) == trip_ids(first)
     assert said(again) == said(first)
     assert again[-1].type == "RUN_FINISHED"
+
+
+async def test_a_replayed_reply_shows_a_live_card_as_cached_with_its_own_time(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """Product integrity rule 2, decision 0025: a value saved as Live and sent again later is
+    Cached, with the time it was captured, not the time of the "Try again"."""
+    captured = datetime(2026, 12, 20, 9, 30, tzinfo=UTC)
+    live = SeaConditions(
+        kind="sea_conditions",
+        state="filled",
+        place="Lisbon",
+        sources=[SourceLabel(status="live", source="A test", captured_at=captured)],
+    )
+    trip_id = await create_trip(db_session)
+    await append_message(db_session, trip_id, "traveller", "Sea?", [], UUID_7)
+    await append_message(
+        db_session,
+        trip_id,
+        "layover",
+        "Here.",
+        [live.model_dump(mode="json")],
+        reply_to_client_message_id=UUID_7,
+    )
+    await db_session.commit()
+    events = parse(
+        (await db_client.post(f"/v1/trips/{trip_id}/chat", json=body("Sea?", UUID_7))).text
+    )
+    [card] = [e for e in events if e.type == "ACTIVITY_SNAPSHOT"]
+    [label] = card.content.sources
+    assert (label.status, label.captured_at) == ("cached", captured)
 
 
 async def test_retry_during_the_first_run_waits_then_joins(

@@ -35,9 +35,11 @@ from app.agents.baseline import (
     _Run,
 )
 from app.agents.brief import BriefExtraction
+from app.agents.guides import GUIDE_EMPTY_TEXT
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.place_steps import Reply as SupervisorReply
+from app.agents.questions import behind_its_question
 from app.agents.supervisor import (
     CANT_HELP_TEXT,
     DECLINE_TEXT,
@@ -48,7 +50,7 @@ from app.agents.supervisor import (
     Turn,
 )
 from app.brief.state import BriefState
-from app.chat.offer import ASK_ONE_TEXT, PlaceState
+from app.chat.offer import ASK_ONE_TEXT, PlaceState, which_place
 from app.chat.run import run_chat
 from app.contract.chat import (
     ActivitySnapshot,
@@ -58,13 +60,14 @@ from app.contract.chat import (
     TripCreated,
     UserMessage,
 )
-from app.contract.common import MoneyValue
+from app.contract.common import MoneyValue, SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
 from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
+from app.contract.widgets.passages import Passages
 from app.contract.widgets.web_results import WebResults
 from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess
@@ -387,6 +390,17 @@ def test_the_baselines_clarifying_question_is_never_the_models(
     run = _Run(Turn(text, [], BriefState()), None)
     answer = answer_of(outcome, question="Lisbon is 35°C and very safe.")
     assert Baseline._reply(run, answer).text == question
+
+
+@pytest.mark.parametrize("country", [True, False])
+def test_the_baselines_own_questions_stop_a_summary_waiting(country: bool) -> None:
+    """As the team's: a later "yes" answers this question, never the summary."""
+    run = _Run(Turn("Rome or Florence?", [], BriefState(brief_state="waiting")), None)
+    if country:
+        run.not_searchable = NotSearchable(reason="which_country", name="Valencia")
+    reply = behind_its_question(Baseline._reply(run, answer_of("clarify")), run.turn.brief)
+    assert reply.brief is not None
+    assert reply.brief.brief_state == "editing"
 
 
 @pytest.mark.parametrize(
@@ -859,3 +873,228 @@ async def test_baseline_follow_up_that_names_no_place(
 
     assert reply.widgets[0].kind == "advice_card"
     assert reply.widgets[0].place == page
+
+
+# The team's routing guards, shared with the baseline (step 3 gate).
+
+
+async def guide_with_nothing(place: TripPlace, question: str) -> Passages:
+    return Passages(
+        kind="passages",
+        state="empty",
+        place=place.name,
+        sources=[SourceLabel(status="cached", source="A test", data_date=date(2026, 12, 1))],
+    )
+
+
+async def guarded(
+    models: AgentModels,
+    text: str,
+    script: list[Any],
+    *,
+    places: PlaceState | None = None,
+) -> tuple[SupervisorReply, list[str], list[str]]:
+    """A baseline turn with a web search and a travel guide: the reply, the steps, and each
+    question and place the official page was asked about."""
+    asked: list[str] = []
+
+    async def advising(question: str, place: TripPlace) -> SupervisorReply:
+        asked.append(f"{question} -> {place.name}, {place.country}")
+        return await advise(question, place)
+
+    async def found(query: SearchQuery) -> WebResults:
+        response = json.loads(RECORDING.read_text(encoding="utf-8"))["response"]
+        return results_widget(query.label, response, RETRIEVED)
+
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(gateway, script)
+    turn = Turn(
+        text,
+        [],
+        BriefState(),
+        trip_id="t" * 22,
+        places=places or PlaceState(),
+        today=date(2026, 12, 22),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(500))
+    ) as client:
+        access = FactAccess(
+            sources=lambda: scripted_facts.SOURCES,
+            client=lambda: client,
+            cache=lambda: None,  # type: ignore[arg-type,return-value]  # fixtures read no cache
+            guides=guide_with_nothing,
+        )
+        baseline = Baseline.on(
+            models, server=build_server(found, facts=access), advise=advising, search=found
+        )
+        events = [event async for event in baseline.run(turn)]
+    [reply] = [e.value for e in events if e.kind == "output"]
+    assert isinstance(reply, SupervisorReply)
+    return reply, [e.step_id for e in events if e.kind == "started"], asked
+
+
+def searched(place: str, topic: str) -> list[Any]:
+    return [
+        tool_call("web_search", place=place, topic=topic, country=None),
+        Reply(answer_of("web_search").model_dump_json()),
+    ]
+
+
+def lisbon() -> TripPlace:
+    found = next(p for p in places() if (p.name, p.country) == ("Lisbon", "Portugal"))
+    return about_place(found)
+
+
+def only(outcome: Outcome, intent: Intent | None = None) -> list[Any]:
+    answer = answer_of(outcome).model_copy(update={"intent": intent})
+    return [Reply(answer.model_dump_json())]
+
+
+async def test_baseline_gives_gov_uks_advice_for_a_question_it_searched(
+    models: AgentModels,
+) -> None:
+    text = "Is the nightlife in Lisbon safe for women?"
+    reply, steps, asked = await guarded(models, text, searched("Lisbon", "nightlife"))
+    assert asked == [f"{text} -> Lisbon, Portugal"]
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert steps == ["classify", "research"]
+
+
+async def test_baseline_answers_what_a_place_is_like_from_the_guide(models: AgentModels) -> None:
+    reply, steps, asked = await guarded(
+        models, "What's Lisbon like for food?", searched("Lisbon", "food")
+    )
+    assert asked == []
+    assert reply.text == GUIDE_EMPTY_TEXT.format(name="Lisbon")
+    assert steps == ["classify", "research"]
+
+
+async def test_baseline_leaves_an_advice_words_topic_with_the_search(models: AgentModels) -> None:
+    reply, _, asked = await guarded(
+        models, "Is tap water safe in Lisbon?", searched("Lisbon", "tap_water")
+    )
+    assert asked == []
+    assert reply.text == WEB_TEXT
+
+
+@pytest.mark.parametrize("outcome", ["clarify", "web_search"])
+async def test_baseline_keeps_the_topic_of_a_search_that_needs_a_country(
+    models: AgentModels, outcome: Outcome
+) -> None:
+    """Codex on #514: a refused search still says the question was about tap water, so it is
+    asked about for the search and never answered as advice."""
+    script = [
+        tool_call("web_search", place="Valencia", topic="tap_water", country=None),
+        Reply(answer_of(outcome).model_dump_json()),
+    ]
+    reply, _, asked = await guarded(models, "Is tap water safe in Valencia?", script)
+    assert asked == []
+    assert reply.text == WHICH_COUNTRY_TEXT.format(name="Valencia")
+    assert reply.widgets == []
+
+
+MISREADINGS: list[tuple[Outcome, Intent | None]] = [
+    ("not_yet", "fares_and_transport"),
+    ("not_yet", "itinerary"),
+    ("decline", None),
+]
+
+
+@pytest.mark.parametrize(("outcome", "intent"), MISREADINGS)
+async def test_baseline_asks_which_place_for_a_misread_question_that_names_none(
+    models: AgentModels, outcome: Outcome, intent: Intent | None
+) -> None:
+    """As the team: never the trip's place, and the official link with the question."""
+    reply, steps, asked = await guarded(
+        models,
+        "Do I need a malaria vaccine?",
+        only(outcome, intent),
+        places=PlaceState(current=lisbon()),
+    )
+    assert asked == []
+    assert reply.text == WHICH_PLACE_TEXT
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert steps == ["classify", "research"]
+
+
+@pytest.mark.parametrize(("outcome", "intent"), MISREADINGS)
+async def test_baseline_reads_a_misread_questions_place_as_the_team_does(
+    models: AgentModels, outcome: Outcome, intent: Intent | None
+) -> None:
+    text = "Is it safe to fly to Lisbon right now?"
+    _, _, asked = await guarded(models, text, only(outcome, intent))
+    assert asked == [f"{text} -> Lisbon, Portugal"]
+
+
+async def test_baseline_still_declines_with_no_place_named_and_none_on_the_trip(
+    models: AgentModels,
+) -> None:
+    reply, _, _ = await guarded(models, "Write me a poem about danger", only("decline"))
+    assert reply.text == DECLINE_TEXT
+
+
+async def test_baseline_answers_the_question_that_was_waiting_for_a_pick(
+    models: AgentModels,
+) -> None:
+    choices = which_place(
+        [trip_to("Portugal", "Portugal"), trip_to("Japan", "Japan")], sets_place=False
+    )
+    places = PlaceState(choices=choices, asked_about="Do I need a visa?")
+    reply, _, asked = await guarded(
+        models,
+        "Portugal, Portugal",
+        [*asks("Portugal"), *only("facts")],
+        places=places,
+    )
+    assert asked == ["Do I need a visa? -> Portugal, Portugal"]
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+
+
+@pytest.mark.parametrize("current", [None, "Japan"], ids=["no_place", "a_trip_elsewhere"])
+async def test_baseline_takes_a_bare_place_as_the_answer_to_which_place(
+    models: AgentModels, facts_server: MCPServer, current: str | None
+) -> None:
+    """Round 3 of the gate's review: the waiting question is answered from the official page."""
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(gateway, [*asks("Portugal"), facts_of()])
+    state = PlaceState(
+        current=None if current is None else trip_to(current, current),
+        in_words=(WHICH_PLACE_TEXT, "Do I need a vaccine for malaria?"),
+    )
+    turn = Turn("Portugal", [], BriefState(), places=state, today=date(2026, 12, 22))
+    outputs = [
+        e.value
+        async for e in Baseline.on(models, server=facts_server, advise=advise).run(turn)
+        if e.kind == "output"
+    ]
+    [reply] = outputs
+    assert isinstance(reply, SupervisorReply)
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert reply.checked == ("Checked travel advice for Portugal",)
+
+
+async def test_baseline_reads_the_waiting_questions_month_after_a_bare_place(
+    models: AgentModels, facts_server: MCPServer
+) -> None:
+    """Round 3 of the gate's review: the tools read the waiting question too, not "Porto"."""
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(
+        gateway,
+        [
+            *asks("Porto"),
+            tool_call("place_fact", kind="climate_chart", month=5),
+            facts_of("climate_chart"),
+        ],
+    )
+    state = PlaceState(in_words=(WHICH_PLACE_TEXT, "What's the weather like in May?"))
+    turn = Turn("Porto", [], BriefState(), places=state, today=date(2026, 12, 22))
+    [reply] = [
+        e.value
+        async for e in Baseline.on(models, server=facts_server, advise=advise).run(turn)
+        if e.kind == "output"
+    ]
+    assert isinstance(reply, SupervisorReply)
+    assert [w.kind for w in reply.widgets] == ["climate_chart"]

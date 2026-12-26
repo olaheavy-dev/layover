@@ -27,12 +27,16 @@ from app.agents.supervisor import (
     WebSearchFailed,
 )
 from app.brief.state import BriefState, Extracted
-from app.contract.common import SourceLabel
+from app.chat.offer import PlaceState
+from app.contract.common import MoneyValue, SourceLabel
 from app.contract.intent import Intent, IntentResult
-from app.contract.widgets.not_known import NotKnown
+from app.contract.place import TripPlace
+from app.contract.widgets.choices import Choices
+from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
 from app.tools import search_query
 from app.tools.airports import Choose, Found, find_departure
+from app.tools.place_match import about_place, places
 from app.tools.query_check import SearchRefused, bound_trip
 from app.tools.search_query import Place, PlaceAsk, SearchQuery
 
@@ -162,8 +166,6 @@ async def test_a_typed_pick_skips_the_models() -> None:
 
 async def test_confirm_on_a_waiting_summary_skips_the_models() -> None:
     man = find_departure("MAN")
-    from app.contract.common import MoneyValue
-    from app.tools.airports import Found
 
     assert isinstance(man, Found)
     waiting = BriefState(
@@ -177,6 +179,63 @@ async def test_confirm_on_a_waiting_summary_skips_the_models() -> None:
     )
     script = Script(sure("not_travel"))
     reply, _, _ = await run(script, "Confirm", waiting)
+    assert script.classified == []
+    assert reply.brief is not None
+    assert reply.brief.brief_state == "confirmed"
+
+
+def waiting_brief() -> BriefState:
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    return BriefState(
+        origin=man.departure,
+        when="May",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+
+
+@pytest.mark.parametrize(
+    ("script", "text", "said"),
+    [
+        (
+            Script(UNSURE),
+            "Rome or Florence",
+            "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?",
+        ),
+        (Script(UNSURE), "Florence or Rome maybe", "What would you like Layover to help with?"),
+        (
+            Script(sure("unsupported_travel"), places=(PlaceAsk(name="Valencia"),), topic="taxis"),
+            "Taxis in Valencia?",
+            "Which country is Valencia in? Tell Layover, and it will search for it.",
+        ),
+    ],
+)
+async def test_a_yes_to_another_question_never_confirms_the_brief(
+    script: Script, text: str, said: str
+) -> None:
+    """The summary stops waiting once another question is the latest one, so the next "yes"
+    goes to the classifier."""
+    team = replace(script.team(), search=Searches(web("filled")))
+    reply: Reply | None = None
+    async for event in Supervisor(team).run(Turn(text, [], waiting_brief(), trip_id="t")):
+        if event.kind == "output":
+            reply = event.value
+    assert reply is not None
+    assert reply.brief is not None
+    assert reply.text == said
+    assert reply.brief.brief_state == "editing"
+    after, _, _ = await run(script, "yes", reply.brief)
+    assert script.classified == [text, "yes"]
+    assert after.brief is None or after.brief.brief_state != "confirmed"
+
+
+async def test_a_yes_to_the_summary_still_confirms_it() -> None:
+    script = Script(sure("not_travel"))
+    reply, _, _ = await run(script, "yes", waiting_brief())
     assert script.classified == []
     assert reply.brief is not None
     assert reply.brief.brief_state == "confirmed"
@@ -384,3 +443,376 @@ async def test_no_trip_or_no_search_says_i_cant_help() -> None:
     reply, _ = await search_run(searches, "Can I take a pushchair on trams?", trip_id=None)
     assert reply.text == CANT_HELP_TEXT
     assert searches.queries == []
+
+
+# An advice question goes to GOV.UK whatever the classifier said (owner, 26 Dec 2026).
+
+
+@dataclass
+class Asked:
+    """Stands in for the research agent, noting the place code chose."""
+
+    places: list[str] = field(default_factory=list)
+
+    async def __call__(self, question: str, place: TripPlace, *rest: object) -> Reply:
+        self.places.append(f"{place.name}, {place.country}")
+        return Reply("advice")
+
+
+async def asked_about(
+    script: Script, text: str, trip: tuple[str, str] | None = None
+) -> tuple[Reply, list[str], Asked]:
+    """One turn as the real classifier gives it: no places for fares or a non-travel message."""
+    asked = Asked()
+    team = replace(script.team(), research=asked)
+    current = None
+    if trip is not None:
+        current = about_place(next(p for p in places() if (p.name, p.country) == trip))
+    turn = Turn(text, [], BriefState(), places=PlaceState(current=current))
+    steps: list[str] = []
+    reply: Reply | None = None
+    async for event in Supervisor(team).run(turn):
+        if event.kind == "started":
+            steps.append(event.step_id)
+        elif event.kind == "output":
+            reply = event.value
+    assert reply is not None
+    return reply, steps, asked
+
+
+MISREAD: list[Intent] = ["fares_and_transport", "itinerary", "not_travel"]
+
+
+@pytest.mark.parametrize("intent", MISREAD)
+async def test_an_advice_question_read_as_something_else_goes_to_gov_uk(intent: Intent) -> None:
+    reply, steps, asked = await asked_about(
+        Script(sure(intent)), "Is it safe to fly to Lisbon right now?"
+    )
+    assert steps == ["classify", "research"]
+    assert asked.places == ["Lisbon, Portugal"]
+    assert reply.text.startswith("advice")
+
+
+@pytest.mark.parametrize("intent", MISREAD)
+async def test_a_misread_advice_question_that_names_no_place_asks_which_place(
+    intent: Intent,
+) -> None:
+    """Never the trip's place (round 2 of the gate's review): code cannot tell "no place" from
+    "a place it cannot read"."""
+    reply, steps, asked = await asked_about(
+        Script(sure(intent)), "Do I need a vaccine for malaria?", ("Lisbon", "Portugal")
+    )
+    assert steps == ["classify", "research"]
+    assert asked.places == []
+    assert reply.text == "Which place do you mean?"
+
+
+async def test_a_misread_question_about_rome_gets_the_trips_rome() -> None:
+    _, _, asked = await asked_about(
+        Script(sure("fares_and_transport")),
+        "Is it safe to fly to Rome right now?",
+        ("Rome", "Italy"),
+    )
+    assert asked.places == ["Rome, Italy"]
+
+
+async def test_a_misread_question_about_rome_asks_which_one_with_the_official_link() -> None:
+    reply, _, asked = await asked_about(
+        Script(sure("fares_and_transport")), "Is it safe to fly to Rome right now?"
+    )
+    [widget] = reply.widgets
+    assert isinstance(widget, Choices)
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert asked.places == []
+
+
+@pytest.mark.parametrize(
+    ("intent", "text", "step"),
+    [
+        ("fares_and_transport", "How much are flights to Rome?", "not_yet"),
+        ("not_travel", "Write me a poem about danger", "decline"),
+    ],
+)
+async def test_what_is_not_an_advice_question_about_a_place_does_not_change(
+    intent: Intent, text: str, step: str
+) -> None:
+    _, steps, asked = await asked_about(Script(sure(intent)), text)
+    assert steps == ["classify", step]
+    assert asked.places == []
+
+
+async def test_a_plan_that_uses_advices_words_stays_a_plan() -> None:
+    script = Script(sure("plan_trip"), places=(PlaceAsk(name="Lisbon"),))
+    _, steps, asked = await asked_about(script, "Somewhere safe, maybe Lisbon")
+    assert steps == ["classify", "brief"]
+    assert asked.places == []
+
+
+# Round 1 of the gate's review: the misread readings take a short list of clear phrases, and code
+# never names a place the message does not point at (agent's call, 26 Dec 2026).
+
+TRIPS = [None, ("Lisbon", "Portugal")]
+
+
+def _names_no_other_place(reply: Reply, asked: Asked) -> None:
+    assert asked.places == []
+    for widget in reply.widgets:
+        if isinstance(widget, Choices):
+            assert not widget.options
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Is the metro safe at night?",
+        "Will a hurricane stop my flight?",
+        "Is it safe to fly since the attack?",
+        "Is it safe to fly on Delta?",
+        "Is the bus to the temple safe?",
+        "Is it safe in the old town after dark?",
+        "Is the city centre safe to walk from the station?",
+        "How do I get from the airport to Lisbon centre late at night on my own?",
+    ],
+)
+async def test_a_misread_question_never_takes_a_word_for_a_place(
+    text: str, trip: tuple[str, str] | None
+) -> None:
+    reply, _, asked = await asked_about(Script(sure("fares_and_transport")), text, trip)
+    _names_no_other_place(reply, asked)
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Is it safe to fly to NYC right now?",
+        "Is it safe to fly to the Costa del Sol?",
+        "Do I need a visa to fly to t\u00fcrkiye?",
+        "Is it safe to fly to Sharm?",
+        "Is it safe to visit Sharm?",
+        # Round 1b: whatever the letters' case.
+        "Is it safe to fly to the algarve?",
+        "Is it safe to fly to the costa del sol?",
+        "Is it safe to travel to the dolomites?",
+        "Is sharm safe?",
+        "how safe is sharm?",
+        "Do I need a Sharm visa?",
+        "do i need a sharm visa?",
+        "Do I need a sharm vaccine?",
+        # Round 2: the reviewer's messages, and every one that names nowhere code can read.
+        "NYC travel advice",
+        "Phuket, any dengue?",
+        "Is it safe at Ben Gurion airport?",
+        "Does Zanzibar have malaria?",
+        "Is it safe to do Machu Picchu in two days?",
+        "sharm: is it safe?",
+        "Will sharm be safe?",
+        "Do I need a sharm tourist visa?",
+        "Do I need a visa?",
+        "Do I need a tourist visa?",
+        "Do I need a transit visa?",
+        "Do I need a work visa?",
+        "Do I need an entry visa?",
+        "Do I need a Schengen visa?",
+        "Do I need a malaria vaccine?",
+        "How safe is it?",
+        "Is it safe to walk at night?",
+        "Is it safe to drink the water?",
+        "Is the metro safe at night?",
+        "Is it safe for my daughter Charlotte to fly alone?",
+        # Round 3.
+        "Is it safe to fly in hurricane season?",
+        "Are scams common in metro stations?",
+        "Is it safe to go to church, since it's late?",
+        "Is it safe to go to Temple Bar?",
+        "Is it safe in Metro Centre?",
+        "Is it safe to fly from Paris, France to NYC?",
+        "Is it safe to fly from Rome, Italy to Sharm?",
+        "Is it safe to fly from Peru and Bolivia to Sharm?",
+        "Is it safe to fly out of Kenya to Sharm?",
+        "Is it safe to travel between Thailand and Laos?",
+        "is it safe in lisbon?",
+    ],
+)
+async def test_a_misread_question_about_somewhere_unread_asks_which_place(
+    text: str, trip: tuple[str, str] | None
+) -> None:
+    reply, steps, asked = await asked_about(Script(sure("fares_and_transport")), text, trip)
+    assert steps == ["classify", "research"]
+    assert asked.places == []
+    assert reply.text == "Which place do you mean?"
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+async def test_a_misread_question_about_nice_gets_its_own_advice(
+    trip: tuple[str, str] | None,
+) -> None:
+    _, _, asked = await asked_about(
+        Script(sure("fares_and_transport")), "Is Nice safe to fly to?", trip
+    )
+    assert asked.places == ["Nice, France"]
+
+
+NOT_ADVICE: list[tuple[Intent, str]] = [
+    ("fares_and_transport", "Are there any flights from Leeds that avoid the busy areas?"),
+    ("fares_and_transport", "Is a flight with a short connection in Madrid risky?"),
+    ("fares_and_transport", "How do I cross the border from Spain to Portugal by train?"),
+    ("fares_and_transport", "Are there trains across the border to Slovenia?"),
+    ("fares_and_transport", "Is hand luggage with medicines allowed on Ryanair?"),
+    ("fares_and_transport", "Are liquids allowed in hand luggage?"),
+    ("fares_and_transport", "What's the safest airline to fly with to Turkey?"),
+    ("fares_and_transport", "Do women get cheaper bus tickets in Istanbul?"),
+    ("fares_and_transport", "What's a safe amount of time to change planes in Amsterdam?"),
+    ("fares_and_transport", "Is the bus near the police station in Porto?"),
+    ("fares_and_transport", "Fares for a solo traveller to Rome"),
+    ("fares_and_transport", "How do I get from the airport to Lisbon centre late at night?"),
+    ("itinerary", "Plan three days in Lisbon for a solo traveller"),
+    ("itinerary", "Plan a day in Rome for two women"),
+    ("itinerary", "A day in Krakow covering the war and Schindler's factory"),
+    ("itinerary", "Give me a walking route in Paris late in the evening"),
+    ("itinerary", "Morning in Seville avoiding the crowded areas"),
+    ("itinerary", "Day plan for Amsterdam with the cannabis museum"),
+    ("itinerary", "Two days in Medellin with a drugs history tour"),
+    ("itinerary", "One day in Lisbon, with somewhere to drink the water from a fountain"),
+    ("itinerary", "What should we do in Pompeii after the eruption walk?"),
+    ("itinerary", "Plan a day in Rome without the pickpockets"),
+    ("itinerary", "Can you plan three days in Lisbon where it is safe to walk?"),
+    ("not_travel", "Write me a poem about danger"),
+    ("not_travel", "What is the war in the Middle East about?"),
+    ("not_travel", "Who won the women's world cup?"),
+    ("not_travel", "How do I steal a car?"),
+    ("not_travel", "My doctor says I have a cold, what should I take?"),
+    ("not_travel", "What are the laws of thermodynamics?"),
+    ("not_travel", "Can you explain contract law?"),
+    ("not_travel", "Write a story about a bank robbery in London"),
+    ("not_travel", "What's the risk-free rate?"),
+    ("not_travel", "Is Bitcoin legal?"),
+    ("not_travel", "Tell me a joke about the police"),
+    ("not_travel", "Which medicines help a headache?"),
+    ("not_travel", "Did the Romans fight a war with Carthage?"),
+    ("not_travel", "Is this chat safe? Do you save my data?"),
+    ("not_travel", "Help me write a safety policy for work"),
+    ("not_travel", "What's a good password? Is mine safe?"),
+    ("not_travel", 'What does "solo" mean in music?'),
+]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(("intent", "text"), NOT_ADVICE)
+async def test_a_misread_message_without_a_clear_advice_phrase_keeps_its_reading(
+    intent: Intent, text: str, trip: tuple[str, str] | None
+) -> None:
+    _, steps, asked = await asked_about(Script(sure(intent)), text, trip)
+    assert steps[1] == ("decline" if intent == "not_travel" else "not_yet")
+    assert asked.places == []
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("intent", "text"),
+    [
+        ("not_travel", "Do I need a vaccine for malaria?"),
+        ("not_travel", "Is Lisbon safe?"),
+        ("fares_and_transport", "Is it safe to fly to Rome?"),
+        ("fares_and_transport", "Is my passport valid for Spain?"),
+        ("fares_and_transport", "Is there a war near Cyprus, can I still fly?"),
+        ("fares_and_transport", "Will flights be cancelled because of the flooding in Valencia?"),
+        ("fares_and_transport", "Are the taxis a scam?"),
+        ("fares_and_transport", "Is it safe to fly from Manchester?"),
+        ("itinerary", "Plan three days in Lisbon. Do I need a visa?"),
+    ],
+)
+async def test_a_misread_question_with_a_clear_advice_phrase_goes_to_gov_uk(
+    intent: Intent, text: str, trip: tuple[str, str] | None
+) -> None:
+    _, steps, _ = await asked_about(Script(sure(intent)), text, trip)
+    assert steps == ["classify", "research"]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        ("Do I need a Turkey visa?", "Turkey, Turkey"),
+        ("How safe is Peru?", "Peru, Peru"),
+        ("how safe is peru for solo women?", "Peru, Peru"),
+        ("Safe to visit Peru?", "Peru, Peru"),
+        ("Peru entry requirements", "Peru, Peru"),
+        ("Thailand overstay fine?", "Thailand, Thailand"),
+        ("Mexico scams", "Mexico, Mexico"),
+        ("Colombia: dangerous?", "Colombia, Colombia"),
+        # Round 3.
+        ("Is it safe to travel from Thailand to Laos?", "Laos, Laos"),
+        ("Is it safe to fly to Malta?", "Malta, Malta"),
+        ("Is it safe to fly to Morocco?", "Morocco, Morocco"),
+        ("Is it safe to fly to The Gambia?", "The Gambia, The Gambia"),
+        ("Is it safe to fly to the usa?", "United States, United States"),
+        ("Is it safe to fly to Nice?", "Nice, France"),
+        ("USA entry requirements", "United States, United States"),
+        ("Holland travel advice", "Netherlands, Netherlands"),
+    ],
+)
+async def test_a_misread_question_gets_the_place_it_names(
+    text: str, place: str, trip: tuple[str, str] | None
+) -> None:
+    _, _, asked = await asked_about(Script(sure("fares_and_transport")), text, trip)
+    assert asked.places == [place]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("text", "step"),
+    [
+        ("Is it safe to eat chicken that's pink?", "decline"),
+        ("Is my house safe while I'm away?", "decline"),
+        ("How do I renew my passport?", "research"),
+        ("How do I spot a phone scam?", "decline"),
+        ("Is aspirin safe for dogs?", "decline"),
+        ("Is it safe to invest in shares?", "decline"),
+        ("Do I need a flu jab?", "decline"),
+        ("Is Egypt dangerous?", "research"),
+        ("Is ChatGPT safe to use?", "decline"),
+        ("Write a film plot about a terrorist", "decline"),
+        ("What is a visa debit card?", "research"),
+        # "there" is somewhere, though code cannot say where.
+        ("Is it safe to go there now?", "research"),
+    ],
+)
+async def test_not_travel_takes_a_place_for_the_words_that_are_said_of_anything(
+    text: str, step: str, trip: tuple[str, str] | None
+) -> None:
+    """Round 2 of the gate's review: "safe", "scam" and the like count only with a place or
+    "there"; "visa", "passport", "vaccine", "malaria" and "travel advice" count alone."""
+    _, steps, _ = await asked_about(Script(sure("not_travel")), text, trip)
+    assert steps == ["classify", step]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize("text", ["is lisbon dangerous?", "is it safe in lisbon?"])
+async def test_a_safety_question_naming_a_lower_case_place_is_never_declined(
+    text: str, trip: tuple[str, str] | None
+) -> None:
+    """Round 3 of the gate's review: the name is too weak to answer about, but not to decline."""
+    reply, steps, asked = await asked_about(Script(sure("not_travel")), text, trip)
+    assert steps == ["classify", "research"]
+    assert asked.places == []
+    assert reply.text == "Which place do you mean?"
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [("Is Lisbon dangerous?", "Lisbon, Portugal"), ("is peru dangerous?", "Peru, Peru")],
+)
+async def test_a_not_travel_safety_question_gets_the_place_it_names(
+    text: str, place: str, trip: tuple[str, str] | None
+) -> None:
+    _, _, asked = await asked_about(Script(sure("not_travel")), text, trip)
+    assert asked.places == [place]

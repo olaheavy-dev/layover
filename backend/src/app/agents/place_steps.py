@@ -19,6 +19,7 @@ from datetime import date
 from typing import Literal
 
 from app.agents import brief as brief_agent
+from app.agents.side_lines import is_side_line
 from app.brief.state import BriefState, Extracted, next_step
 from app.brief.travel_time import TravelTime, months_named, travel_time
 from app.chat.offer import (
@@ -32,7 +33,6 @@ from app.chat.offer import (
     Doubted,
     PlaceState,
     add_offered,
-    answers_a_question,
     asked_a_town,
     month_text,
     named_place,
@@ -49,6 +49,7 @@ from app.chat.offer import (
     which_place,
 )
 from app.chat.offer import NO_SUCH_PLACE_TEXT as NO_SUCH_PLACE_TEXT
+from app.chat.offer import WHICH_PLACE_TEXT as WHICH_PLACE_TEXT
 from app.contract.intent import Departure, Intent
 from app.contract.place import TRIP_PLACE_KINDS, TripPlace
 from app.contract.widgets import Widget
@@ -86,6 +87,7 @@ from app.tools.search_query import NotSearchable, SearchQuery, build_query
 from app.tools.search_topics import TOPICS
 from app.trips.store import StoredMessage
 from app.trips.stored_widgets import read_stored_widget
+from app.widget_roles import answers_a_question
 
 ExtractFn = Callable[[str, BriefState, str | None], Awaitable[Extracted]]
 # Answers the question asked before a pick named its place.
@@ -102,8 +104,6 @@ NOT_YET_SAME_NAME_TEXT = "No problem. Ask to plan a trip to {name} whenever you 
 STAYS_TEXT = "Your trip stays about {name}."
 CHANGE_LATER_TEXT = "Say {use} at any time to change it."
 CARRY_ON_TEXT = "Carrying on without a place."
-# A question about a place that does not name one Layover can answer about.
-WHICH_PLACE_TEXT = "Which place do you mean?"
 CARRY_ON = "carry on without a place"
 _CARRY_ON_WORDS = frozenset(
     {"carry on without a place", "carry on", "no", "no thanks", "not yet", "skip"}
@@ -528,7 +528,9 @@ def open_airport_question(messages: Sequence[StoredMessage], today: date) -> tup
                 # A departure given since, and not usable: the brief said so.
                 if any(problem in message.text for problem in _DEPARTURE_PROBLEMS):
                     return ()
-                side = any(answers_a_question(w) for w in map(read_stored_widget, message.widgets))
+                side = is_side_line(message.text) or any(
+                    answers_a_question(w) for w in map(read_stored_widget, message.widgets)
+                )
                 if any(names_another_departure(t, asked, after_from=side) for t in waiting):
                     return ()
                 waiting = []

@@ -134,6 +134,56 @@ _ADVICE = re.compile(
 )
 
 
+# For a message the classifier read as fares, a day plan or not about travel (`MISREAD_INTENTS`,
+# supervisor.py): only these clear phrases make it an advice question. `_ADVICE` is too wide
+# there, where "borders", "medicines", "war" or "solo" are mostly said in passing (agent's call,
+# 26 Dec 2026).
+_CLEAR = re.compile(
+    r"\b(?:visas?|passports?|vaccin\w*|malaria|dengue|zika|etias|schengen|overstay\w*|ghic"
+    r"|travel (?:advice|insurance)|entry requirements?)\b"
+)
+# Said of anything ("a phone scam", "aspirin safe for dogs"): with "safe", below.
+_OF_ANYTHING = re.compile(r"\b(?:jabs?|dangerous|pickpocket\w*|terroris\w*|scams?|scamm\w+)\b")
+_SAFE = re.compile(
+    r"(?:\b(?:is|are|be|feel)\b[^.?!]{0,40}?\b(?:un)?safe\b|\bhow (?:un)?safe\b"
+    r"|\bsafe(?= to (?:visit|travel|go|fly|walk|drink|swim)\b))"
+    r"(?! (?:amount|time|bet|seat)\b)"
+)
+# "Is this chat safe?", "Is my password safe?": about Layover or an account, not a place.
+_NOT_A_PLACES_SAFETY = re.compile(
+    r"\b(?:this (?:chat|app|site|website)|layover|passwords?|(?:my|your) data)\b"
+)
+# A flight may be cancelled by these; a day plan's war museum is not advice.
+_FARES_ONLY = re.compile(r"\b(?:war|flood(?:s|ed|ing)?)\b")
+_SENTENCE = re.compile(r"[^.?!;]+[.?!;]*")
+_ASKING = re.compile(r"(?:is|are|am|do|does|can|could|will|would|should)\b")
+_PLANNING = re.compile(r"\b(?:plan|itinerary|route)\b")
+
+
+def asks_clear_advice(
+    question: str, *, fares: bool = False, plan: bool = False, somewhere: bool = True
+) -> bool:
+    """Whether a message holds a clear entry, health or safety phrase. `fares` adds war and
+    floods. With `plan` (read as a day plan) the phrase counts only in a sentence that is a
+    question of its own, not in the plan asked for. Without `somewhere` (a message not about
+    travel that names no place), "safe", "scam" and the like don't count."""
+    text = _read(question)
+    if plan:
+        sentences = (one.strip() for one in _SENTENCE.findall(text))
+        text = " ".join(
+            one
+            for one in sentences
+            if (one.endswith("?") or _ASKING.match(one)) and not _PLANNING.search(one)
+        )
+    if _CLEAR.search(text) or (fares and _FARES_ONLY.search(text)):
+        return True
+    if not somewhere:
+        return False
+    if _OF_ANYTHING.search(text):
+        return True
+    return _SAFE.search(text) is not None and not _NOT_A_PLACES_SAFETY.search(text)
+
+
 # "What's Lisbon like for food?", "What is the nightlife like there?": what a place is like, which
 # the classifier's prompt may read as a topic for the web search.
 _LIKE = re.compile(

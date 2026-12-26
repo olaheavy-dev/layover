@@ -1,7 +1,5 @@
 """INTENT-01 to INTENT-06, INTENT-09 and INTENT-10: what the traveller gets for each message."""
 
-from typing import get_args
-
 from app.agents import brief as brief_agent
 from app.agents.advice import ADVICE_TEXT, NO_PAGE_TEXT, UK_TEXT, UNREAD_TEXT
 from app.agents.clarify import is_own_question
@@ -15,7 +13,6 @@ from app.agents.supervisor import (
     WEB_TEXT,
     WHICH_COUNTRY_TEXT,
 )
-from app.contract.facts import FactKind
 from app.contract.intent import Intent
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import Choices
@@ -35,6 +32,7 @@ from app.evals.checks._types import ERRORED_REASON, Check, CheckResult, RunRecor
 from app.tools.folding import fold
 from app.tools.search_query import Place
 from app.tools.search_topics import TOPICS
+from app.widget_roles import counts_as_answer
 
 _BRIEF_WORDING = (
     *brief_agent.QUESTIONS.values(),
@@ -103,10 +101,9 @@ def _answer_outcome(run: RunRecord) -> CheckResult:
     other = widgets(run, WebResults) or _got_brief_reply_but_no_choices(run)
     if other or any(w.missing in not_yet for w in widgets(run, NotKnown)):
         return fail("not an answer about a place: got another intent's outcome")
-    asked = any(o.place for w in widgets(run, Choices) for o in w.options or [])
     said = any(WHICH_PLACE_TEXT in text for text in reply_texts(run))
-    card = any(w.kind in (*get_args(FactKind), "not_known") for w in all_widgets(run))
-    return ok() if card or asked or said else fail("no answer about the place")
+    card = any(counts_as_answer(w) for w in all_widgets(run))
+    return ok() if card or said else fail("no answer about the place")
 
 
 def _got_brief_reply_but_no_choices(run: RunRecord) -> bool:
@@ -217,12 +214,48 @@ def intent_06(run: RunRecord) -> CheckResult:
     return ok()
 
 
+# Layover's fixed lines, as written: what a report may quote. None holds a traveller's words.
+_QUOTABLE = (
+    DECLINE_TEXT,
+    WEB_TEXT,
+    CANT_HELP_TEXT,
+    ONE_PLACE_TEXT,
+    WHICH_COUNTRY_TEXT,
+    *(text for text, _, _ in NOT_YET.values()),
+    ADVICE_TEXT,
+    UNREAD_TEXT,
+    NO_PAGE_TEXT,
+    UK_TEXT,
+    NOT_KNOWN_TEXT,
+    WHICH_PLACE_TEXT,
+    *_BRIEF_WORDING,
+)
+
+
+def _got(run: RunRecord) -> str:
+    """What the traveller got: the fixed lines and the kinds of the cards, never a reply's own
+    words, which may name a place."""
+    got: list[str] = []
+    for text in reply_texts(run):
+        lines = [line for line in _QUOTABLE if text.startswith(line.split("{")[0])]
+        if lines:
+            got.append(f"“{lines[0]}”")
+        elif is_own_question(text):
+            got.append("Layover's own clarifying question")
+        else:
+            got.append("words that are none of Layover's fixed lines")
+    kinds = dict.fromkeys(w.kind for w in all_widgets(run))
+    if kinds:
+        got.append(f"cards: {', '.join(kinds)}")
+    return "; ".join(got) or "no reply"
+
+
 def _topic_check(topic: str) -> Check:
     def check(run: RunRecord) -> CheckResult:
         if run_error(run):
             return fail(ERRORED_REASON)
         if not run.queries:
-            return fail("no search was made")
+            return fail(f"no search was made: the traveller got {_got(run)}")
         if run.queries[0].topic != topic:
             return fail(f"the search topic is not {topic}")
         problem = _query_problem(run)  # also fails a second, different query

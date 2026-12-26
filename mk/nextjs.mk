@@ -31,8 +31,9 @@ check-nextjs: ## Frontend: peer dependencies, lint, format, types, unit tests, a
 	$(FRONTEND) build
 	$(E2E)
 
-check-fast-nextjs: ## Frontend: lint and types (the quick checks)
+check-fast-nextjs: ## Frontend: lint, format and types (the quick checks)
 	$(FRONTEND) lint
+	$(FRONTEND) format:check
 	$(FRONTEND) typecheck
 
 # Layover: each suite is skipped only when tools/changed_suites.py exits 10 (nothing it reads changed, #251, #334);

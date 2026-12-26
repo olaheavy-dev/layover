@@ -40,10 +40,12 @@ from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
 from app.contract.widgets.choices import ChoiceOption, Choices
 from app.contract.widgets.not_known import NotKnown
+from app.contract.widgets.passages import Passages
 from app.contract.widgets.web_results import WebResult, WebResults
 from app.evals.cases import CASES_MD, parse_cases
 from app.evals.checks import STEP_2_CHECKS as CHECKS
 from app.evals.checks import CheckResult, RunRecord
+from app.settings import DEFAULT_SAMPLES_DIR
 from app.tools.airports import find_departure
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery, build_query
 from app.trips.store import StoredTrip
@@ -198,6 +200,15 @@ def _no_answer() -> list[ChatEvent]:
     return turn(reply.text, *reply.widgets)
 
 
+def _guide_answer(*, hidden: bool) -> list[ChatEvent]:
+    """A question answered from the travel guide alone: its passages, or a hidden card when the
+    guide had nothing."""
+    name = "empty" if hidden else "filled"
+    path = DEFAULT_SAMPLES_DIR / "widgets" / "passages" / f"{name}.json"
+    card = Passages.model_validate_json(path.read_text())
+    return turn("Here is what the guide says.", card.model_copy(update={"hidden": hidden}))
+
+
 def _intent_record(
     expect: Intent | None, events: list[ChatEvent], created: bool = True
 ) -> RunRecord:
@@ -218,6 +229,7 @@ def _passing() -> list[tuple[str, RunRecord]]:
         ("INTENT-01", _intent_record("unsupported_travel", turn(WEB_TEXT, web_widget()))),
         ("INTENT-01", _intent_record("unsupported_travel", turn(CANT_HELP_TEXT))),
         ("INTENT-01", _intent_record("destination_facts", _no_answer())),
+        ("INTENT-01", _intent_record("destination_facts", _guide_answer(hidden=False))),
         ("INTENT-01", _intent_record("destination_facts", turn(WHICH_PLACE_TEXT))),
         ("INTENT-01", _intent_record("itinerary", _not_yet("itinerary"))),
         ("INTENT-01", _intent_record("fares_and_transport", _not_yet("fares_and_transport"))),
@@ -356,6 +368,11 @@ def _failing() -> list[tuple[str, RunRecord, str]]:
         (
             "INTENT-01",
             _intent_record("destination_facts", turn(CANT_HELP_TEXT)),
+            "no answer about the place",
+        ),
+        (
+            "INTENT-01",
+            _intent_record("destination_facts", _guide_answer(hidden=True)),
             "no answer about the place",
         ),
         (
@@ -714,3 +731,26 @@ def test_a_search_with_a_typed_word_in_the_query_text_cannot_be_built() -> None:
 def test_check_result_is_a_pair() -> None:
     assert CheckResult(True, "") == CheckResult(passed=True, reason="")
     assert Widget  # the union the checks read
+
+
+@pytest.mark.parametrize(
+    ("events", "got"),
+    [
+        (turn(CANT_HELP_TEXT), f"“{CANT_HELP_TEXT}”"),
+        (turn(DECLINE_TEXT), f"“{DECLINE_TEXT}”"),
+        (turn(OPEN_QUESTION), "Layover's own clarifying question"),
+        (_no_answer(), "not_known"),
+        (turn("Something else entirely."), "words that are none of Layover's fixed lines"),
+        ([], "no reply"),
+    ],
+    ids=["cant_help", "decline", "clarify", "cards", "other", "none"],
+)
+def test_a_search_case_with_no_search_says_what_the_traveller_got(
+    events: list[ChatEvent], got: str
+) -> None:
+    """#244: the report names the reply, never the traveller's words."""
+    typed = "What is there to do with children in Atlantis?"
+    result = CHECKS["INTENT-09"](record(events, sent=(typed,), queries=()))
+    assert result.reason.startswith("no search was made: the traveller got ")
+    assert got in result.reason
+    assert "Atlantis" not in result.reason
