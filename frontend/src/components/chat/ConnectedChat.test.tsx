@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { PinsProvider } from "@/components/chat/pins";
 import { LISBON } from "@/lib/facts.testing";
 import { ChatColumn } from "@/components/layout/ChatColumn";
 import type { ChatMessage } from "@/lib/chat/client";
-import { fakeFetch, sampleRun, withTripCreated } from "@/lib/chat/testing";
+import { fakeFetch, sampleRun, sseBody, withTripCreated } from "@/lib/chat/testing";
 
 const TRIP = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -194,15 +195,131 @@ describe("the connected chat", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("a message that never reached Layover is marked Not sent, with its text kept", async () => {
-    renderChat([{ error: new TypeError("Failed to fetch") }]);
-    await type("Hello");
+  // Owner, 26 Dec 2026: "Drop the promise". The page can't tell whether a message arrived when
+  // the reply to it is lost, so it never says it was not sent.
+  const LOST = "Lost connection. Your message may not have been sent. You can try again.";
+  const lostAlert = async () => {
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(
-      "Lost connection. Layover could not be reached, so your message was not sent.",
-    );
-    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
+    expect(alert).toHaveTextContent(LOST);
+    expect(alert).toHaveTextContent("Your text is kept above.");
+    expect(alert).not.toHaveTextContent("was not sent");
+    expect(within(log()).queryByText("Not sent")).not.toBeInTheDocument();
     expect(within(log()).getByText("Hello")).toBeInTheDocument();
+  };
+  const again = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+  };
+
+  it.each([
+    ["a network error", { error: new TypeError("Failed to fetch") }],
+    ["the proxy's 502", { status: 502 }],
+    ["the proxy's 504", { status: 504 }],
+    // A 500 may come after the server kept the message (a proxy whose connection broke).
+    ["a 500", { status: 500 }],
+  ])("%s says the message may not have been sent", async (_name, reply) => {
+    renderChat([reply]);
+    await type("Hello");
+    await lostAlert();
+  });
+
+  it.each([409, 503])(
+    "a retry after a lost reply that gets %i still says it may not have been sent",
+    async (status) => {
+      renderChat([{ error: new TypeError("Failed to fetch") }, { status }, { status }]);
+      await type("Hello");
+      await again();
+      await lostAlert();
+      await again();
+      await lostAlert();
+    },
+  );
+
+  // An unfinished or stopped answer is not a message that went missing: a retry that does not
+  // start says the answer is not finished, and nothing about whether the message was sent.
+  const stillUnfinished = async () => {
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Layover could not finish this answer.");
+    expect(alert).not.toHaveTextContent("sent");
+    expect(within(log()).queryByText("Not sent")).not.toBeInTheDocument();
+  };
+
+  it.each([
+    ["is refused with a 409", { status: 409 }],
+    ["meets a network error", { error: new TypeError("Failed to fetch") }],
+  ])("a retry after an unfinished answer that %s says it is unfinished", async (_name, reply) => {
+    renderChat([{ events: sampleRun("declined").slice(0, 1) }, reply, reply]);
+    await type("Hello");
+    await screen.findByText("Layover could not finish this answer.");
+    await again();
+    await stillUnfinished();
+    await again();
+    await stillUnfinished();
+  });
+
+  it("asking again after Stop, refused with a 409, says the answer is unfinished", async () => {
+    let calls = 0;
+    const events = sampleRun("declined").slice(0, 1);
+    render(
+      <ChatColumn
+        chat={{
+          tripId: TRIP,
+          fetch: async (_url, init) =>
+            calls++ > 0
+              ? new Response("{}", { status: 409 })
+              : new Response(
+                  new ReadableStream({
+                    start(controller) {
+                      controller.enqueue(new TextEncoder().encode(sseBody(events)));
+                      init.signal?.addEventListener("abort", () =>
+                        controller.error(new DOMException("Aborted", "AbortError")),
+                      );
+                    },
+                  }),
+                  { headers: { "content-type": "text/event-stream" } },
+                ),
+        }}
+      />,
+    );
+    await type("Hello");
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Stop the answer" }));
+    });
+    await screen.findByText("You stopped this answer.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+    });
+    await stillUnfinished();
+  });
+
+  it("a retry of a refused message that is refused again still says it was not sent", async () => {
+    renderChat([{ status: 503 }, { status: 409 }]);
+    await type("Hello");
+    await screen.findByRole("alert");
+    await again();
+    expect(await screen.findByRole("alert")).toHaveTextContent("so it was not sent.");
+    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
+  });
+
+  // The home page is kept hidden while another page shows (React's Activity), which stops a run.
+  it("coming back after leaving while Layover answered says the message may not have been sent", async () => {
+    const fetchOpen = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    const chat = <ChatColumn chat={{ tripId: TRIP, fetch: fetchOpen }} />;
+    const { rerender } = render(<Activity mode="visible">{chat}</Activity>);
+    await type("Hello");
+    await act(async () => {
+      rerender(<Activity mode="hidden">{chat}</Activity>);
+    });
+    await act(async () => {
+      rerender(<Activity mode="visible">{chat}</Activity>);
+    });
+    await lostAlert();
   });
 
   it("tells the page about a new trip once its first run has finished", async () => {
@@ -255,6 +372,7 @@ describe("the connected chat", () => {
       "Layover could not take your message just now, so it was not sent.",
     );
     expect(alert).not.toHaveTextContent("Lost connection");
+    expect(within(log()).getByText("Not sent")).toBeInTheDocument();
   });
 
   it("puts Stop in Send's place while answering; Stop keeps the partial reply and offers Ask again", async () => {

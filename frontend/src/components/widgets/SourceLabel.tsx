@@ -61,6 +61,7 @@ export function SourceLabel({
   now: given,
   touch = false,
   tight = false,
+  nameOnly = false,
 }: {
   label: Label;
   now?: Date;
@@ -69,6 +70,9 @@ export function SourceLabel({
   // With `touch`: the link's 44 px box is drawn over 10 px of the space above and below, so the row
   // takes 24 px but the target stays 44 px. The caller leaves 20 px between rows (`SourceLabels`).
   tight?: boolean;
+  // The source and its link without a status word, for a row that has no value to call Live or
+  // Cached and already says "Unavailable" (owner, 26 Dec 2026).
+  nameOnly?: boolean;
 }) {
   // The `now` prop wins, then the page's TimeProvider, then the clock.
   const time = useTime();
@@ -120,21 +124,34 @@ export function SourceLabel({
   const touchLink = touch && href !== null;
   return (
     // The dot sits on the status's first line (items-start inside).
-    <span data-source-label className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs">
-      <span
-        className={`inline-flex min-h-6 items-start gap-1 ${touchLink && !tight ? "py-3.5" : "py-1"} ${colour}`}
-      >
-        {tip ? (
-          <AgeTooltip word={text} age={tip}>
-            {icon}
-          </AgeTooltip>
-        ) : (
-          <>
-            {icon}
-            <span>{text}</span>
-          </>
-        )}
-      </span>
+    <span
+      data-source-label
+      data-name-only={nameOnly || undefined}
+      className="inline-flex flex-nowrap items-start gap-x-1.5 text-xs"
+    >
+      {nameOnly ? (
+        // The word's room is kept, empty, so the row wraps where its loading row did. The word is
+        // drawn by CSS into a hidden box, so it is not in the page's text.
+        <span aria-hidden="true" className="invisible inline-flex min-h-6 items-start gap-1 py-1">
+          <span className="size-3" />
+          <span className="before:content-['Live']" />
+        </span>
+      ) : (
+        <span
+          className={`inline-flex min-h-6 items-start gap-1 ${touchLink && !tight ? "py-3.5" : "py-1"} ${colour}`}
+        >
+          {tip ? (
+            <AgeTooltip word={text} age={tip}>
+              {icon}
+            </AgeTooltip>
+          ) : (
+            <>
+              {icon}
+              <span>{text}</span>
+            </>
+          )}
+        </span>
+      )}
       {href ? (
         <a
           href={href}

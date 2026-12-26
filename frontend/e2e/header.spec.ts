@@ -84,6 +84,8 @@ test("the Plan | Explore switcher is hidden below 640 px on every page", async (
   isMobile,
 }) => {
   test.skip(isMobile, "this test sets its own widths");
+  // It loads 17 pages in turn, which has taken up to 23 s of the 30 s limit.
+  test.slow();
   for (const path of [...WITH_SWITCHER, ...WITHOUT_SWITCHER]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);

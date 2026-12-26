@@ -48,7 +48,9 @@ describe("/how-it-works", () => {
 
   it("explains the brief, the comparison and Not known", async () => {
     await open();
-    expect(screen.getByText(/confirm your brief before anything is searched/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/confirm your brief before Layover plans your trip\./),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Totals, currency conversions, and budget checks run in tested code/),
     ).toBeInTheDocument();
@@ -250,7 +252,7 @@ describe("/how-it-works", () => {
 
   it("says over which days the terms were checked", async () => {
     const { container } = await open();
-    expect(container.textContent).toContain("checked between 19 Nov and 22 Dec 2026");
+    expect(container.textContent).toContain("checked between 19 Nov and 25 Dec 2026");
   });
 
   it("no longer names sunrise-sunset.org as a source", async () => {
@@ -282,7 +284,7 @@ describe("/how-it-works", () => {
     // One "Not known" message is enough: no empty photo box and no extra line under the status pills.
     expect(screen.queryByText(/The sample trip/)).not.toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.getByText(/No evaluation results yet/)).toBeInTheDocument();
+    expect(screen.getByText(/evaluation results are not shown here yet/)).toBeInTheDocument();
   });
 
   it("is read at request time, before the sample, and not baked in at build", async () => {
@@ -359,9 +361,12 @@ describe("/how-it-works", () => {
     expect(screen.getByRole("link", { name: "Start planning" })).toHaveAttribute("href", "/");
   });
 
-  it("says there are no evaluation results yet and invents none", async () => {
+  it("says evaluation results are not shown here yet and invents none", async () => {
     const { container } = await open();
-    expect(screen.getByText(/No evaluation results yet/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Layover's evaluation results are not shown here yet\./),
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/No evaluation results/);
     expect(container.textContent).not.toMatch(/\d+(\.\d+)?\s*%/);
   });
 

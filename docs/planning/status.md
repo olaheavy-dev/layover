@@ -29,12 +29,12 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 ## Open pull requests
 
-- **Step 3's gate tidy-up:** the records (#509), then the backend (this file came with it), then the website, which takes its own issues off the [backlog](backlog.md).
+- **Step 3's gate tidy-up:** the records (#509), the backend (#514) and the website (#515, this file came with it) are done. The Floorplan map is next, in its own pull request.
 - **#123** (Dependabot, the website's npm major group): `make check` fails on `pnpm peers check` until other packages support the new versions. The owner keeps it open as the tracker (#71).
 
 ## Next steps
 
-1. **Finish this gate's tidy-up:** the backend, website and records pull requests. The gate also needs the Floorplan map `docs/floorplan/build-3.html`, checked as AGENTS.md says, with its rows in `docs/README.md` and `third-party.md`. The map may raise CodeQL's `js/missing-origin-check` again (as alerts #19 and #21 did); the owner decides on the dismissal before the merge.
+1. **Finish part 1 of this gate:** the Floorplan map `docs/floorplan/build-3.html`, checked as AGENTS.md says, with its rows in `docs/README.md` and `third-party.md`. The map may raise CodeQL's `js/missing-origin-check` again (as alerts #19 and #21 did); the owner decides on the dismissal before the merge.
 2. **The place list, as one job with its own short plan** ("Right after the tidy-up (Recommended)", 26 Dec 2026): #467 (order by population from Wikidata), #490, #491, #418 (decided: use Wikidata's name) and #487.
 3. **The shared templates** ("After the place list (Recommended)", 26 Dec 2026; plan and answers: [batch D](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md)): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 and #345 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
 4. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).

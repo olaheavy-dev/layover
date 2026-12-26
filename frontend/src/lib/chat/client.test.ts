@@ -142,8 +142,8 @@ describe("useChat", () => {
     },
   );
 
-  it.each([502, 504])(
-    "the proxy's %i (backend unreachable or too slow) is a lost connection",
+  it.each([500, 502, 504])(
+    "a %i, from which the page can't tell whether the message arrived, is a lost connection",
     async (status) => {
       const { result } = await sendWith([{ status }], TRIP);
       expect(result.current.failure).toBe("lost");

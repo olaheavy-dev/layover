@@ -253,7 +253,7 @@ test("/how-it-works shows the two rows, the promises, the drawer and no results"
   // Its own summary: a licence notice inside the drawer has one too.
   await page.locator("[data-sources-drawer] > summary").click();
   await expect(drawer.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  await expect(page.getByText(/No evaluation results yet/)).toBeVisible();
+  await expect(page.getByText(/evaluation results are not shown here yet/)).toBeVisible();
 });
 
 // Replaces "the welcome screen has the chat and the empty canvas": the v2 welcome page has the
@@ -460,4 +460,31 @@ test.describe("the chat", () => {
     await expect(log.getByText("Already in your trip")).toHaveCount(0);
     expect(pinCalls).toBe(0);
   });
+});
+
+// #469: Next keeps the home page hidden while the trip shows (cacheComponents, React's Activity),
+// and runs its effects again when Back shows it: the home page must not open the trip a second time.
+test("Back from a new trip shows the home page, and a second trip still opens", async ({
+  page,
+}) => {
+  const tripId = await newTrip(page);
+  const trip = new RegExp(`/trip/${tripId}$`);
+
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  // Long enough for a second push to have happened.
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("group", { name: "Or try one of these" })).toBeVisible();
+  await expect(page.getByRole("log", { name: "Conversation with Layover" })).toBeEmpty();
+
+  await page.goForward();
+  await expect(page).toHaveURL(trip);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("textbox", { name: "Message to Layover" }).fill(FULL_BRIEF);
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.waitForURL(/\/trip\/[A-Za-z0-9_-]{22}$/);
+  await expect(page).not.toHaveURL(trip);
 });

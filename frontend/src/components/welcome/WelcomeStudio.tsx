@@ -2,7 +2,7 @@
 
 import { MapPin, Plane, ShieldAlert, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { ChatLog, ChatNow } from "@/components/chat/ChatLog";
 import { markJustStarted, useChatScroll } from "@/components/chat/useChatScroll";
@@ -25,14 +25,38 @@ const ICONS = { sun: Sun, "map-pin": MapPin, "shield-alert": ShieldAlert, plane:
 // Once a first message is sent the same column holds the conversation: the h1 stays on top, the
 // log fills the middle, and the message box docks at the bottom, so it is always on screen. A first
 // message that makes a trip opens /trip/{id}; one Layover declines stays here.
+//
+// Next keeps this page, hidden, while the trip shows (`cacheComponents`: React's Activity), with its
+// state, and runs its effects again when Back shows it, which would open the same trip again (#469).
+// So a page that has opened a trip starts afresh as it is hidden. Docs:
+// node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md, "Resetting form state on
+// submit".
 export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
+  const [visit, setVisit] = useState(0);
+  const opened = useRef(false);
+  const markOpened = useCallback(() => {
+    opened.current = true;
+  }, []);
+  useLayoutEffect(
+    () => () => {
+      if (!opened.current) return;
+      opened.current = false;
+      setVisit((previous) => previous + 1);
+    },
+    [],
+  );
+  return <Studio key={visit} fetch={fetch} onOpen={markOpened} />;
+}
+
+function Studio({ fetch, onOpen }: { fetch?: ChatConnection["fetch"]; onOpen: () => void }) {
   const router = useRouter();
   const openTrip = useCallback(
     (tripId: string) => {
       markJustStarted(tripId);
+      onOpen();
       router.push(tripPath(tripId));
     },
-    [router],
+    [router, onOpen],
   );
   const chat = useConnectedChat<HTMLTextAreaElement>({
     tripId: null,
@@ -102,7 +126,7 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
               : {})}
             className={
               started
-                ? "roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3"
+                ? "roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 relative flex min-h-0 flex-1 flex-col overflow-y-auto pb-3"
                 : "contents"
             }
           >
@@ -149,6 +173,8 @@ export function WelcomeStudio({ fetch }: { fetch?: ChatConnection["fetch"] }) {
             className={`${first("order-3")} ${started ? "pt-2 pb-3" : "mt-6"} flex flex-col gap-3 text-left`}
           >
             <Composer
+              // Before a first message there is no chat to make room for.
+              oneLineWhenShort={started}
               onSend={chat.send}
               onStop={chat.stop}
               busy={chat.busy}

@@ -59,6 +59,8 @@ async function heights(page: Page, specimen: string, selector: string) {
 // The placeholders drawn for the trip panel also hold at the narrowest and widest common phones:
 // a text near the wrapping edge can be the same height at one width and not at the next (#369).
 const PHONE_SPECIMENS = [
+  "row-cost_estimate",
+  "row-climate_chart",
   "row-money",
   "row-daylight",
   "row-sea_conditions",
@@ -152,6 +154,28 @@ for (const width of CARD_WIDTHS) {
     }
     // Every widget is checked, then all the gaps are listed at once.
     expect(gaps).toEqual([]);
+  });
+}
+
+// #416: a source with no months for the place fills the row with "Unavailable" in the room the
+// loading row held.
+for (const width of [360, 390, 430, 1024]) {
+  test(`a weather row with no months keeps its loading height (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(GALLERY);
+    await page.evaluate(() => document.fonts.ready);
+    const [before = 0] = await heights(page, "row-climate_chart-loading", "li");
+    const [after = 0] = await heights(page, "row-climate_chart-no-months", "li");
+    expect(Math.abs(before - after)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+    // The room kept for a longer label and sentence is left under the reason, never between the
+    // heading and it.
+    const row = page.locator('[data-specimen="row-climate_chart-no-months"] li');
+    const heading = (await row.getByRole("heading").boundingBox())!;
+    const reason = (await row
+      .getByText("Not enough years of weather data for this place")
+      .boundingBox())!;
+    expect(heading.height).toBeLessThanOrEqual(28);
+    expect(reason.y - (heading.y + heading.height)).toBeLessThanOrEqual(4);
   });
 }
 

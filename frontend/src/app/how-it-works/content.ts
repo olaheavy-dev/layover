@@ -4,8 +4,9 @@
 
 import currencies from "@/components/widgets/currencyExponents.json";
 
-// When the terms of every source below were checked (docs/references/data-sources.md).
-export const SOURCES_CHECKED = "between 19 Nov and 22 Dec 2026";
+// The first and the latest date on which a source below was checked: the dates in its row of
+// docs/references/data-sources.md and docs/references/third-party.md.
+export const SOURCES_CHECKED = "between 19 Nov and 25 Dec 2026";
 
 // The six promises, as the approved Page 4 pills (docs/design/reviews/how-it-works/review.md, v7).
 // They have no explanation lines (owner's answer to Q1, 14 Dec 2026: "Drop them"); decision 0011 and

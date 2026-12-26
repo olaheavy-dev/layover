@@ -134,4 +134,36 @@ describe("Privacy", () => {
         "the AI model reads your question and some passages from the guide.",
     );
   });
+
+  // The owner's wording, four lines approved on 26 Dec 2026 ("Approve all four (Recommended)").
+  const serviceWords = () =>
+    (document.getElementById("services")?.textContent ?? "").replace(/\s+/g, " ");
+
+  it("says what the AI model does with your messages", () => {
+    render(<Privacy />);
+    expect(serviceWords()).toContain(
+      "which runs the AI model that reads your messages and chooses what Layover looks up and quotes.",
+    );
+  });
+
+  it("says place facts are also fetched for a place you ask about", () => {
+    render(<Privacy />);
+    expect(serviceWords()).toContain(
+      "When your trip has a place, or you ask about a place, Layover's own servers fetch facts about it:",
+    );
+  });
+
+  it("says Explore's sources receive the place only, with no dates", () => {
+    render(<Privacy />);
+    expect(serviceWords()).toContain(
+      "They receive the place's name or map position from Layover's list. They do not receive",
+    );
+  });
+
+  it("says Explore reuses an answer for 24 hours, without saying it is then deleted", () => {
+    render(<Privacy />);
+    expect(serviceWords()).toContain(
+      "Layover reuses each answer for 24 hours so that a second visit is quick",
+    );
+  });
 });

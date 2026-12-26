@@ -101,23 +101,136 @@ test.describe("Cached label tooltip with a mouse", () => {
   test("stays open while the mouse moves from the word onto it, and closes when it leaves", async ({
     page,
   }) => {
+    // The page's clock is held, so how long the real mouse takes on a busy machine cannot matter
+    // (#440): only `runFor` lets the 300 ms close delay pass.
+    await page.clock.install();
     await page.goto(PAGE);
     const label = page.locator(WITH_LINK).locator("visible=true").first();
     const word = label.locator(WORD);
     const tooltip = label.getByRole("tooltip");
     await word.scrollIntoViewIfNeeded();
     const from = (await word.boundingBox())!;
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    const x = from.x + from.width / 2;
+    await page.mouse.move(x, from.y + from.height / 2);
     await expect(tooltip).toBeVisible();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const to = (await tooltip.boundingBox())!;
-    // Few steps: each waits for the browser, and on a busy machine 40 of them spent longer in the
-    // 16 px gap than the close delay (#440). Five, about 7 px apart, still stop inside the gap.
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
-    // Longer than the close delay, so a tooltip that closed on the way would be gone by now.
-    await page.waitForTimeout(600);
+    const gap = from.y - (to.y + to.height);
+    expect(gap).toBeGreaterThan(0);
+    // Into the gap, for less than the close delay.
+    await page.mouse.move(x, from.y - gap / 2);
+    await page.clock.runFor(200);
+    await expect(tooltip).toBeVisible();
+    // Onto the tooltip, for longer than it: reaching the tooltip stopped the close.
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2);
+    await page.clock.runFor(600);
     await expect(tooltip).toBeVisible();
     // Away from both: it closes.
-    await page.mouse.move(to.x + to.width / 2, Math.max(0, to.y - 150), { steps: 5 });
+    await page.mouse.move(to.x + to.width / 2, Math.max(0, to.y - 150));
+    await page.clock.runFor(400);
     await expect(tooltip).toBeHidden();
   });
 });
+
+// #422: a label near the top of what scrolls has no room for the age above it, where it would be
+// cut off. The age then opens below the label, clear of its source link (decision 0025).
+for (const [where, path] of [
+  ["the shared trip's page", PAGE],
+  ["the trip panel's sheet", "/trip/sample-lisbon"],
+] as const) {
+  for (const how of ["tap", "hover", "keyboard"] as const) {
+    test.describe(`with no room above, on ${where}, by ${how}`, () => {
+      if (how === "hover") test.use({ hasTouch: false, isMobile: false });
+
+      test("the age opens below the label, whole, and never over its source link", async ({
+        page,
+      }) => {
+        await page.goto(path);
+        const label = page.locator(WITH_LINK).locator("visible=true").first();
+        const word = label.locator(WORD);
+        const tooltip = label.getByRole("tooltip");
+        // The label to the very top of what scrolls it (the sheet, or else the page). The section
+        // index that sticks there is unstuck for the test, so that nothing lies over the label, as
+        // nothing does at the top of the chat. Returns where the top is on the screen.
+        const toTheTop = () =>
+          word.evaluate((el) => {
+            const source = el.closest("[data-source-label]")!;
+            let box = el.parentElement!;
+            while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+            for (const nav of box.querySelectorAll("nav")) nav.style.position = "static";
+            const target = box.getBoundingClientRect().top;
+            box.scrollBy({ top: source.getBoundingClientRect().top - target, behavior: "instant" });
+            return target;
+          });
+        let top = 0;
+        if (how === "keyboard") {
+          // Away from the word and back with Tab, which does not scroll to a word in view.
+          await word.focus();
+          await page.keyboard.press("Shift+Tab");
+          top = await toTheTop();
+          await page.keyboard.press("Tab");
+          await expect(word).toBeFocused();
+        } else {
+          top = await toTheTop();
+          if (how === "tap") await word.tap();
+          else await word.hover();
+        }
+        await expect(tooltip).toBeVisible();
+        const tip = (await tooltip.boundingBox())!;
+        const link = (await label.locator("a").boundingBox())!;
+        // The label is where it was put: at the top, not somewhere with room above.
+        expect(Math.abs((await label.boundingBox())!.y - top)).toBeLessThanOrEqual(2);
+        expect(tip.y, "below the word").toBeGreaterThan((await word.boundingBox())!.y);
+        const overlap =
+          tip.x < link.x + link.width &&
+          link.x < tip.x + tip.width &&
+          tip.y < link.y + link.height &&
+          link.y < tip.y + tip.height;
+        expect(overlap, JSON.stringify({ tip, link })).toBe(false);
+        // Nothing cuts it off or lies over it: its corners are its own.
+        const whole = await tooltip.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [
+            [r.left + 4, r.top + 4],
+            [r.right - 4, r.bottom - 4],
+          ].every(([x, y]) => el.contains(document.elementFromPoint(x!, y!)));
+        });
+        expect(whole).toBe(true);
+      });
+    });
+  }
+}
+
+// Scrolling with the age open moves its label: the age is placed again, not left where it was cut.
+for (const [where, path] of [
+  ["the shared trip's page", PAGE],
+  ["the trip panel's sheet", "/trip/sample-lisbon"],
+] as const) {
+  test(`an open age moves below its label when a scroll takes the room above, on ${where}`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const label = page.locator(WITH_LINK).locator("visible=true").first();
+    const word = label.locator(WORD);
+    const tooltip = label.getByRole("tooltip");
+    // Puts the label this far under the top of what scrolls it, with the sticky index unstuck.
+    const scrollTo = (under: number) =>
+      word.evaluate((el, gap) => {
+        const source = el.closest("[data-source-label]")!;
+        let box = el.parentElement!;
+        while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+        for (const nav of box.querySelectorAll("nav")) nav.style.position = "static";
+        const by = source.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
+        box.scrollBy({ top: by, behavior: "instant" });
+      }, under);
+    const above = async () =>
+      (await tooltip.boundingBox())!.y < (await word.boundingBox())!.y ? "above" : "below";
+    await scrollTo(100);
+    await word.tap();
+    await expect.poll(above).toBe("above");
+    await scrollTo(0);
+    await expect.poll(above).toBe("below");
+    await scrollTo(100);
+    await expect.poll(above).toBe("above");
+  });
+}

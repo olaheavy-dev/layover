@@ -821,7 +821,8 @@ test("with new facts, a sheet left at peek opens to show the place", async ({ pa
 // The first line of the status word and of the source name start level, in every label shown.
 const offsets = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll("[data-source-label]")]
+    // A label that names its source only has no status word to be level with.
+    [...document.querySelectorAll("[data-source-label]:not([data-name-only])")]
       .filter((label) => label.getClientRects().length > 0 && label.children.length > 1)
       .map((label) => {
         const firstLine = (element: Element) => {

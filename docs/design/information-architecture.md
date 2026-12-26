@@ -105,7 +105,7 @@ The owner chose "Yes, one page (Recommended)":
 2. The agent team as a diagram: the supervisor, the brief agent, the three research agents, the itinerary agent and booking ([0012](../decisions/0012-agent-team.md)).
 3. The integrity rules in plain words ([0011](../decisions/0011-product-integrity-rules.md)).
 4. The data sources, with their terms.
-5. The evaluation score, with the size of its trip set, and the team against the single-agent baseline. Until scores exist, the page says "no evaluation results yet".
+5. The evaluation score, with the size of its trip set, and the team against the single-agent baseline. Until scores exist, the page says "no evaluation results yet". *(Changed 26 Dec 2026: the footer now reads "Layover's evaluation results are not shown here yet.", because an evaluation has run; and the page now says "confirm your brief before Layover plans your trip", because questions and a chosen place are looked up at once.)*
 6. A link to the GitHub repository.
 
 ## User flows
