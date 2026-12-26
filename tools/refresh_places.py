@@ -66,6 +66,14 @@ and `source.query` still describe the list.
 Why: a web search query is built from a place on this list, never from the traveller's own words
 (docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md). Wikidata is CC0.
 
+A row takes its country by the country's Wikidata ID, never from the label in its own answer, and a country
+in the compared list keeps the name it has there. The four queries can be answered differently while a label
+is being changed (Ireland, Q27, on 26 Dec 2026: "Ireland" in one and "Republic of Ireland" in another), which
+split the country in two; and saved trips, the disputed-places table and other data files are keyed by the
+country's name. When Wikidata would give another name, the tool keeps ours, adds Wikidata's label as an alias
+and prints it under "Needs the owner". Only a country new to the list takes its name from the label and the
+short-name rule.
+
 A capital whose label is its country's name ("Luxembourg") is named with Wikidata's alias "X City", or
 else "City of X", and keeps the old label as an alias (#418). With neither alias it stays out. No name is
 made up.
@@ -486,7 +494,8 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
     short: dict[str, str] = {}
     for b in payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]:
         label = _label(b, "item")
-        aliases = b["aliases"]["value"].split("|") if "aliases" in b else []
+        # "mul" too: Wikidata moves a short name there (Ireland, Q27, 26 Dec 2026).
+        aliases = [a for key in ("aliases", "mulAliases") if key in b for a in b[key]["value"].split("|")]
         for prefix in _LONG_PREFIXES:
             if label.startswith(prefix) and label[len(prefix) :] in aliases:
                 short[label] = label[len(prefix) :]
@@ -524,11 +533,36 @@ def _capital_name(b: dict[str, Any], country_id: str, name: str, country: str, r
     return name
 
 
-def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = None) -> list[Row]:
+def _listed_countries(
+    payloads: dict[str, dict[str, Any]], known: dict[str, str], notes: list[str]
+) -> dict[str, str]:
+    """Each country entry's name, by ID: the one in `known`, else Wikidata's label, shortened where it has a short
+    name. A kept name that differs from Wikidata's goes into `notes`."""
+    short = _short_country_names(payloads)
+    names: dict[str, str] = {}
+    for b in payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]:
+        cid, label = _qid(b["item"]["value"]), _label(b, "item")
+        given = short.get(label, label)
+        names[cid] = known.get(cid) or given
+        if given and names[cid] != given:
+            notes.append(f"{cid} keeps the country name {names[cid]!r}; Wikidata now gives {given!r}")
+    return names
+
+
+def parse_results(
+    payloads: dict[str, dict[str, Any]],
+    recorded: Row | None = None,
+    known: dict[str, str] | None = None,
+    notes: list[str] | None = None,
+) -> list[Row]:
     """Wikidata's JSON results into the place list: one entry per name and country, the United Kingdom included.
 
-    `recorded` is the recorded alias list (`load_extra_aliases`); without it no alias is added or removed by hand."""
+    `recorded` is the recorded alias list (`load_extra_aliases`); without it no alias is added or removed by hand.
+    `known` is the country names of the compared list, by ID, which are kept; `notes` takes a line for each one
+    Wikidata would now name otherwise."""
     short = _short_country_names(payloads)
+    known = known or {}
+    countries = _listed_countries(payloads, known, [] if notes is None else notes)
     # An item Wikidata also reaches under another country is not listed under the United Kingdom: Saint Helier
     # (Jersey) comes back through the UK too (P17/P17), and so do Suakin (Sudan) and the islands Ireland and Cyprus. It
     # stays in its own country only, and must not be listed twice (decision 0023, the same rule `uk_names` had).
@@ -551,7 +585,10 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
                 continue
             name = _label(b, "item")
             country_id = _qid(b["country"]["value"])
-            country = _label(b, "country")
+            # By ID. The row's own label is read only for a country with no entry at all, which the queries,
+            # asking for one set of countries, do not give.
+            label = _label(b, "country")
+            country = countries.get(country_id) or known.get(country_id) or short.get(label, label)
             if country_id == UK and (item in elsewhere or item in NOT_UK):
                 continue
             if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
@@ -559,10 +596,9 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
             raw = b["aliases"]["value"] if "aliases" in b else ""
             if "mulAliases" in b:
                 raw += "|" + _mul_aliases(b["mulAliases"]["value"])
-            if name in short and kind == "country":
-                raw += "|" + name  # the long name stays findable as an alias
-                name = short[name]
-            country = short.get(country, country)
+            if kind == "country" and countries.get(item) not in (None, name):
+                raw += "|" + name  # Wikidata's label stays findable as an alias
+                name = countries[item]
             if kind == "place":
                 renamed = _capital_name(b, country_id, name, country, raw)
                 if renamed != name:
@@ -1155,6 +1191,14 @@ def main(
         print(f"Wrote {args.output}: {found} of {len(document['places'])} entries have a position.")
         return 0
 
+    compare = args.compare_with or DEFAULT_COMPARE
+    try:
+        old_places = load_document(compare)["places"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        old_places = []  # nothing readable to compare with
+        print(f"Could not compare with {compare} ({type(error).__name__}), so no move between countries is listed.")
+    known = {p["id"]: p["country"] for p in old_places if p["kind"] == "country"}
+    renamed: list[str] = []
     queries = build_queries()
     added = load_added(args.added)["places"]
     if added:
@@ -1162,12 +1206,13 @@ def main(
     try:
         results = fetch(queries)
         table = load_disputed(args.disputed)
-        parsed = parse_results(results, load_extra_aliases(args.aliases))
+        parsed = parse_results(results, load_extra_aliases(args.aliases), known, renamed)
         listed = {(row["id"], row["name"]) for row in parsed}
         for row in added:
             if (row["wikidata"], row["name"]) not in listed:
                 raise SystemExit(f"added-places.json: {row['wikidata']} ({row['name']!r}) is not in the place list, so nothing was written.")
         places, notes = apply_disputed(parsed, table)
+        notes = renamed + notes
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1
@@ -1191,7 +1236,6 @@ def main(
         "formerly": formerly(table),
         "places": places,
     }
-    compare = args.compare_with or DEFAULT_COMPARE
     if compare.exists():
         refusal = _drop_problems(compare, places)
         if refusal and not args.accept_drop:
@@ -1204,11 +1248,6 @@ def main(
             return 1
         if refusal:
             print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
-    try:
-        old_places = load_document(compare)["places"]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        old_places = []  # nothing readable to compare with
-        print(f"Could not compare with {compare} ({type(error).__name__}), so no move between countries is listed.")
     if old_places:
         position_problems = _position_problems(old_places, places)
         if position_problems and not args.accept_position_loss:
