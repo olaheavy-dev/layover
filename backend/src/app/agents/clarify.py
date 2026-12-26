@@ -214,13 +214,21 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     return word in _OPENING and _opens(message, words, before)
 
 
+def _sentence_ends(word: str, gap: str) -> bool:
+    """Whether a sentence ends in the gap after this word. The full stop of "St." or "U.S." does
+    not end one; "UK." does."""
+    if "?" in gap or "!" in gap:
+        return True
+    return "." in gap and (len(word) > 2 or word.upper() in _SHORT_FORMS)
+
+
 def _left_from(message: str, words: Sequence[re.Match[str]]) -> frozenset[int]:
     """The words after "from", "out of" or "between" and before the next "to" or the end of the
     sentence: where the traveller leaves from, not the place they ask about."""
     found: set[int] = set()
     leaving, before, end = False, "", 0
     for at, word in enumerate(words):
-        if any(mark in message[end : word.start()] for mark in ".?!"):
+        if _sentence_ends(before, message[end : word.start()]):
             leaving = False
         if leaving:
             found.add(at)
