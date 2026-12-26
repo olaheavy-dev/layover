@@ -113,3 +113,16 @@ def test_production_refuses_baseline() -> None:
             database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
             agent_design="baseline",
         )
+
+
+def test_production_refuses_redaction_off() -> None:
+    """/privacy says common contact, bank and ID details are replaced before a message goes to
+    Anthropic (#381)."""
+    with pytest.raises(ValueError, match="LLM_REDACTION"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            database_url=SecretStr("postgresql+psycopg://a:b@db.internal/app"),
+            llm_redaction="off",
+        )
+    assert Settings(_env_file=None, llm_redaction="off").llm_redaction == "off"

@@ -213,6 +213,8 @@ class Settings(BaseSettings):
             problems.append("CHAT_REPLIES=scripted answers from a script, never real replies")
         if self.agent_design == "baseline":
             problems.append("AGENT_DESIGN=baseline is for the evaluations only")
+        if self.llm_redaction == "off":
+            problems.append("LLM_REDACTION=off sends personal details to the model provider")
         if problems:
             raise ValueError("production settings: " + "; ".join(problems))
         return self
