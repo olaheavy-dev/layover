@@ -113,6 +113,17 @@ function LoadingDetail({ lines }: { lines: LoadingLine[] }) {
   );
 }
 
+// The rest of a loading row's label, as a bar the length of the words.
+function LabelRest({ placeholder }: { placeholder: LoadingShape }) {
+  if (!placeholder.labelRest) return null;
+  return (
+    <>
+      {" "}
+      <TextBar>{placeholder.labelRest}</TextBar>
+    </>
+  );
+}
+
 // One fact of the trip panel (Page 2 render): the label and its detail on the left, the figure in
 // serif with tabular numerals and its source on the right. `figure={null}` is a missing value and
 // says "Not known", never zero (decision 0011 rule 4). `extra` is for what must stay in view
@@ -168,34 +179,52 @@ export function FactRow({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
-          <h3 id={labelId} tabIndex={-1} className="scroll-mt-16 text-base font-semibold">
-            {label}
-            {(loading || holdShape) && placeholder?.labelRest ? (
-              <span aria-hidden="true" className={loading ? undefined : "invisible"}>
-                {" "}
-                <TextBar>{placeholder.labelRest}</TextBar>
-              </span>
+          {/* A row that holds the loading row's room stacks an unseen copy of its heading and detail
+              under the real ones in one grid cell: the row is as tall as the taller of the two, and
+              the spare height is below the words. */}
+          <div className={holdShape ? "grid" : "contents"}>
+            {holdShape && placeholder ? (
+              <div
+                className="invisible col-start-1 row-start-1 flex flex-col gap-0.5"
+                aria-hidden="true"
+              >
+                <div className="text-base font-semibold">
+                  {label}
+                  <LabelRest placeholder={placeholder} />
+                </div>
+                {placeholder.detail ? (
+                  <div className="text-sm">
+                    <LoadingDetail lines={placeholder.detail} />
+                  </div>
+                ) : null}
+              </div>
             ) : null}
-          </h3>
-          {holdShape && placeholder?.detail ? (
-            // One grid cell for both, so the row is as tall as the taller of the two.
-            <div className="text-text-secondary grid text-sm">
-              <div className="invisible col-start-1 row-start-1" aria-hidden="true">
-                <LoadingDetail lines={placeholder.detail} />
-              </div>
-              <div className="col-start-1 row-start-1">{detail}</div>
+            <div
+              className={
+                holdShape ? "col-start-1 row-start-1 flex flex-col gap-0.5 self-start" : "contents"
+              }
+            >
+              <h3 id={labelId} tabIndex={-1} className="scroll-mt-16 text-base font-semibold">
+                {label}
+                {loading && placeholder ? (
+                  <span aria-hidden="true">
+                    <LabelRest placeholder={placeholder} />
+                  </span>
+                ) : null}
+              </h3>
+              {detail ? (
+                <div className="text-text-secondary text-sm">{detail}</div>
+              ) : loading ? (
+                placeholder?.detail ? (
+                  <div className="text-text-secondary text-sm" aria-hidden="true">
+                    <LoadingDetail lines={placeholder.detail} />
+                  </div>
+                ) : (
+                  <Skeleton className="my-0.5 h-4 w-40" />
+                )
+              ) : null}
             </div>
-          ) : detail ? (
-            <div className="text-text-secondary text-sm">{detail}</div>
-          ) : loading ? (
-            placeholder?.detail ? (
-              <div className="text-text-secondary text-sm" aria-hidden="true">
-                <LoadingDetail lines={placeholder.detail} />
-              </div>
-            ) : (
-              <Skeleton className="my-0.5 h-4 w-40" />
-            )
-          ) : null}
+          </div>
         </div>
         <div className="ml-auto flex max-w-full flex-col items-end gap-0.5 text-right">
           <div className="font-display text-xl font-semibold tabular-nums">

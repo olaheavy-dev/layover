@@ -167,6 +167,15 @@ for (const width of [360, 390, 430, 1024]) {
     const [before = 0] = await heights(page, "row-climate_chart-loading", "li");
     const [after = 0] = await heights(page, "row-climate_chart-no-months", "li");
     expect(Math.abs(before - after)).toBeLessThanOrEqual(CARD_TOLERANCE_PX);
+    // The room kept for a longer label and sentence is left under the reason, never between the
+    // heading and it.
+    const row = page.locator('[data-specimen="row-climate_chart-no-months"] li');
+    const heading = (await row.getByRole("heading").boundingBox())!;
+    const reason = (await row
+      .getByText("Not enough years of weather data for this place")
+      .boundingBox())!;
+    expect(heading.height).toBeLessThanOrEqual(28);
+    expect(reason.y - (heading.y + heading.height)).toBeLessThanOrEqual(4);
   });
 }
 
