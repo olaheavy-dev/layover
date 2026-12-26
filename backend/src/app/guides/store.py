@@ -37,8 +37,8 @@ MAX_AGE = timedelta(days=30)
 RETRY_PASSING = timedelta(minutes=5)
 RETRY_FAILED = timedelta(hours=1)
 RETRY_NO_GUIDE = timedelta(days=1)
-# How long the two calls for a guide may take together. Ending here, not at the caller's limit,
-# leaves time to use a stored copy and to note the wait.
+# How long the calls for a guide (two, or three through the table) may take together. Ending here,
+# not at the caller's limit, leaves time to use a stored copy and to note the wait.
 FETCH_LIMIT_S = 8.0
 # The database failing to answer or to hold a value. A mistake in a query is not among them.
 DATABASE_ERRORS = (OperationalError, DataError, PoolTimeout)

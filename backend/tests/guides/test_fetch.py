@@ -24,7 +24,7 @@ from app.guides import fetch
 from app.guides.fetch import fetch_guide
 from app.sources.errors import SourceFailed
 from app.sources.wikivoyage_see import API_URL
-from tests.guides.wiki import Page, Wiki, recorded, recorded_client
+from tests.guides.wiki import Page, Wiki, recorded, recorded_client, sitelinks
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets
 
 # The generic client name recordings are made with: no project name or address in the call.
@@ -221,3 +221,28 @@ async def test_fetch_guide_checks_that_the_page_names_the_tables_item() -> None:
     wiki = Wiki({"Q26087": Page("Tromsø", "Text.", item="Q999")})
     async with wiki.client() as client:
         assert await fetch_guide("Q42328401", client=client) is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "failure", [httpx.ReadTimeout("slow"), httpx.Response(429)], ids=["timeout", "429"]
+)
+async def test_fetch_guide_raises_when_the_tables_item_cannot_be_read(
+    failure: httpx.Response | Exception,
+) -> None:
+    """Working: the place's own item answers with no guide, then the call for the table's item
+    fails: that is not "no guide"."""
+    seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params["ids"])
+        if len(seen) == 1:
+            return httpx.Response(200, json=sitelinks("Q42328401", None))
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        with pytest.raises(SourceFailed):
+            await fetch_guide("Q42328401", client=client)
+    assert seen == ["Q42328401", "Q26087"]

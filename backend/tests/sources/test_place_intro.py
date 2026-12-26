@@ -22,7 +22,7 @@ import pytest
 
 from app.contract.place import TripPlace
 from app.contract.widgets.place_intro import PlaceIntro
-from app.sources import osm_dining, place_intro
+from app.sources import guide_items, osm_dining, place_intro
 from app.sources.place_intro import intro_for
 from tests.facts.places import LISBON, TROMSO
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
@@ -352,6 +352,44 @@ async def test_intro_for_still_checks_which_item_the_page_is_about(place: TripPl
 
     assert card.state == "not_known"
     assert len(seen) == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "hatnote",
+    [
+        '"TAS" redirects here. For other users, see Tas. For the airport, see Tashkent#By plane.',
+        "Not to be confused with Kristiansund in West Norway or Kristianstad in Sweden.",
+    ],
+    ids=["Tasmania", "Kristiansand"],
+)
+async def test_intro_for_skips_a_leading_hatnote(hatnote: str) -> None:
+    """Working: the first line points to another page, so the three paragraphs start after it.
+    Source: the extracts of Tasmania and Kristiansand, 26 Dec 2026 (tests/sources/test_hatnotes.py).
+    """
+    card, _ = await intro(page(f"{hatnote}\nOne.\nTwo.\nThree.\nFour."))
+    assert card.paragraphs == ["One.", "Two.", "Three."]
+
+
+@pytest.mark.anyio
+async def test_intro_for_wikipedia_never_takes_the_tables_item() -> None:
+    """Working: Wikivoyage has no page, and Wikipedia's page names Tromsø's guide item (Q26087),
+    which is the municipality there, not the city: nothing to quote."""
+    card, _ = await intro(missing_page(), page("Text.", qid="Q26087"), place=TROMSO)
+    assert card.state == "not_known"
+
+
+@pytest.mark.anyio
+async def test_intro_for_asks_for_the_tables_title_when_it_differs_from_the_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Working: a made-up row whose guide is titled otherwise than the place."""
+    row = {TROMSO.id: guide_items.GuideItem("Q26087", "Tromsø region")}
+    monkeypatch.setattr(guide_items, "guide_items", lambda: row)
+    card, seen = await intro(page("Text.", qid="Q26087", title="Tromsø region"), place=TROMSO)
+
+    assert card.paragraphs == ["Text."]
+    assert seen[0].url.params["titles"] == "Tromsø region"
 
 
 def _record(site: str) -> None:

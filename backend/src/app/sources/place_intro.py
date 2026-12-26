@@ -9,8 +9,10 @@ unchanged but for footnote marks. The quote ends before the first paragraph that
 to the page. The call carries the place's name as the page title, and nothing else about the trip.
 
 The page is used only when its Wikidata item is the place's ID, and never a disambiguation page.
-For a place in the reviewed table of guide items (#487), Wikivoyage's page may name the table's
-item instead: it is the guide the chat reads.
+For a place in the reviewed table of guide items (#487), Wikivoyage is asked for the table's
+title first, not the place's name, and its page may name the table's item instead: it is the guide
+the chat reads. Wikipedia is never matched by the table.
+Hatnotes before the opening text ("Not to be confused with...") are skipped.
 A page with nothing to quote, an answer over MAX_BYTES, or a paragraph to be quoted that is over
 MAX_PARAGRAPH characters, is unusable: an opening section is a few thousand characters (Lisbon's
 answers are under 4 kB), so more than that is not the text this card is for. Wikipedia is asked
@@ -32,7 +34,8 @@ from app.contract.place import TripPlace
 from app.contract.widgets.place_intro import PlaceIntro
 from app.sources import mediawiki
 from app.sources.errors import SourceFailed
-from app.sources.guide_items import guide_items
+from app.sources.guide_items import guide_page, title_to_ask
+from app.sources.hatnotes import is_hatnote
 
 log = structlog.get_logger()
 
@@ -88,6 +91,8 @@ def _paragraphs(extract: str) -> list[str]:
         text = _FOOTNOTE.sub("", line).strip()
         if not text:
             continue
+        if not found and is_hatnote(text):
+            continue
         if len(found) == PARAGRAPHS or _MARKUP.search(text) or SAFE.search(text):
             break
         if len(text) > MAX_PARAGRAPH:
@@ -110,20 +115,18 @@ async def _opening(
     site: _Site, place: TripPlace, *, client: httpx.AsyncClient
 ) -> _Opening | _Unused:
     """The page's address and opening paragraphs, or why there is nothing to use."""
-    other = guide_items().get(place.id) if site is WIKIVOYAGE else None
+    guide = site is WIKIVOYAGE
     try:
         payload = await mediawiki.query(
             site.api_url,
-            request_params(other.title if other else place.name),
+            request_params(title_to_ask(place.id, place.name) if guide else place.name),
             client=client,
             limit_s=TIMEOUT_SECONDS,
             max_bytes=MAX_BYTES,
         )
     except mediawiki.PageTooLarge:
         return "unusable"
-    page = mediawiki.page_about(payload, place.id)
-    if page is None and other is not None:
-        page = mediawiki.page_about(payload, other.item)
+    page = (guide_page if guide else mediawiki.page_about)(payload, place.id)
     if page is None or "disambiguation" in page["pageprops"]:
         return "unmatched"
     extract = page.get("extract")

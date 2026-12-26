@@ -7,7 +7,8 @@ Wikivoyage row). The page text is CC BY-SA 4.0: a listing's text is shown with t
 label, which links to the guide page.
 
 The guide is trusted only when its Wikidata item (`pageprops.wikibase_item`) is the place's own
-QID, so a page title that leads to another place gives no guide. A listing is read from a
+QID, or the item the reviewed table of guide items names for the place (#487), so a page title
+that leads to another place gives no guide. A listing is read from a
 `{{see}}` template (https://en.wikivoyage.org/wiki/Template:See): `name`, `wikidata`, `content`.
 It is read as MediaWiki reads it (https://www.mediawiki.org/wiki/Help:Templates): parameter names
 keep their case, the last of a repeated one wins, and an unnamed value is numbered. A listing the
@@ -28,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, HttpUrl, ValidationError
 
 from app.sources import mediawiki
 from app.sources.errors import SourceFailed
+from app.sources.guide_items import guide_page, title_to_ask
 
 log = structlog.get_logger()
 
@@ -272,7 +274,7 @@ def _listings(wikitext: str) -> dict[str, SeeListing]:
 
 
 def _read(payload: Any, qid: str) -> Guide | None:
-    entry = mediawiki.page_about(payload, qid)
+    entry = guide_page(payload, qid)
     if entry is None:
         return None
     try:
@@ -291,12 +293,13 @@ def _read(payload: Any, qid: str) -> Guide | None:
 
 async def guide_for(title: str, qid: str, *, client: httpx.AsyncClient) -> Guide | None:
     """The guide for `title` when its Wikidata item is `qid`, else None (no page, or another
-    place's page). Raises `SourceFailed` on a timeout, any answer other than 200, an API error
-    (`ratelimited` included, with no retry) or an answer it cannot read."""
+    place's page). For a place in the table of guide items (#487), the table's title is asked for
+    and its item is accepted too. Raises `SourceFailed` on a timeout, any answer other than 200, an
+    API error (`ratelimited` included, with no retry) or an answer it cannot read."""
     try:
         payload = await mediawiki.query(
             API_URL,
-            request_params(title),
+            request_params(title_to_ask(qid, title)),
             client=client,
             limit_s=TIMEOUT_SECONDS,
             max_bytes=MAX_BYTES,

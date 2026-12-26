@@ -44,6 +44,9 @@ is left saying something else:
 - a paragraph with a sentence over MAX_PASSAGE, and a listing over it;
 - tables, pictures, maps, banners and boxed notes.
 
+A hatnote, an italic line before the opening text that points to another page, is left out
+(`app.sources.hatnotes`).
+
 A heading that cannot be shown, or is over MAX_HEADING, gives way to the section's, and a section's
 to the page's title. A page that would store over MAX_PASSAGES passages or MAX_STORED characters
 is refused.
@@ -60,6 +63,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 from app.sources.errors import SourceFailed
+from app.sources.hatnotes import is_hatnote
 from app.sources.wikivoyage_see import (
     cut,
     listing_content,
@@ -493,6 +497,11 @@ _QUALIFYING = frozenset({"note", "table", "unread"})
 _NOTES = frozenset({"infobox", "quote", "warningbox"})
 
 
+# A line that is one italic run, and what may stand before the first words of a page.
+_ITALIC_LINE = re.compile(r"''(?!')((?:(?!'').)+)''\.?")
+_BEFORE_TEXT = frozenset({"break", "box", "note", "unread"})
+
+
 class _Reader:
     """The page's lines as units."""
 
@@ -585,8 +594,19 @@ class _Reader:
         else:
             self.heading = heading or self.section
 
+    def _leading_hatnote(self, line: str) -> bool:
+        """An italic line pointing to another page, before anything of the opening text."""
+        worded = any(_SLOT.sub("", words).strip() for words in self.words)
+        if worded or self.section or any(u.kind not in _BEFORE_TEXT for u in self.units):
+            return False
+        italic = _ITALIC_LINE.fullmatch(line.lstrip(": "))
+        text = _render(italic[1], taken=self.taken) if italic else None
+        return text is not None and is_hatnote(text)
+
     def line(self, line: str) -> None:
         line = line.strip()
+        if self._leading_hatnote(line):
+            return
         templates = self._templates(line)
         alone = bool(templates) and not _SLOT.sub("", line).strip()
         if line == _TABLE:

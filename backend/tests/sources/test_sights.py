@@ -13,7 +13,7 @@ import httpx
 import pytest
 
 from app.contract.widgets._parts import GeoPoint
-from app.sources import sights
+from app.sources import guide_items, sights
 
 POINT = GeoPoint(lat=38.708, lon=-9.139)
 
@@ -172,3 +172,40 @@ async def test_no_sights_is_empty_not_error() -> None:
     assert result.state == "empty"
     assert result.sights == []
     assert [(s.source, s.status) for s in result.sources] == [("OpenStreetMap", "live")]
+
+
+KRISTIANSAND = "Q26772254"  # its guide's item is Q2415 (app/data/guide_items.json)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("item", [KRISTIANSAND, "Q2415"], ids=["its own", "the table's"])
+async def test_sights_join_the_guide_of_the_places_item_or_the_tables(item: str) -> None:
+    elements = [element(1, "The Museum", "Q1000001")]
+    async with router({"elements": elements}, guide_payload(SEE, qid=item)) as client:
+        result = await sights.sights_for(
+            "Kristiansand", POINT, KRISTIANSAND, "Kristiansand", client=client
+        )
+    assert result.sights[0].summary == "About the museum."
+
+
+@pytest.mark.anyio
+async def test_sights_ask_for_the_tables_title_and_check_its_item(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Working: a made-up row with another title; then a page about a third item joins nothing."""
+    row = {KRISTIANSAND: guide_items.GuideItem("Q2415", "Kristiansand region")}
+    monkeypatch.setattr(guide_items, "guide_items", lambda: row)
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "overpass.private.coffee":
+            return httpx.Response(200, json={"elements": [element(1, "The Museum", "Q1000001")]})
+        seen.append(request.url.params["titles"])
+        return httpx.Response(200, json=guide_payload(SEE, qid="Q1"))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await sights.sights_for(
+            "Kristiansand", POINT, KRISTIANSAND, "Kristiansand", client=client
+        )
+    assert seen == ["Kristiansand region"]
+    assert result.sights[0].summary is None
