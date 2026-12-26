@@ -218,7 +218,7 @@ How often labels show (owner: "One per card, prices always (Recommended)", 20 No
 | OpenStreetMap through Overpass (hotels and stops) | Live |
 | Foursquare Open Source Places (only if it is added: spec §6 keeps it waiting unless Overpass proves too slow) | Cached, with the dataset's release date |
 | Duffel and Nuitee sandboxes | Live, and always the sandbox label |
-| Holidays library and IANA time-zone database (offline, proposed for #26) | Cached, with the data's release date (owner, 20 Nov 2026) |
+| Holidays library and IANA time-zone database (offline) | Cached, with the data's release date (owner, 20 Nov 2026) |
 | Tavily web search | Its own label: "From a web search, not checked by Layover", with the retrieval date. Never Live or Cached |
 
 Map integrity (29 Nov 2026, from the design review; the owner did not need to choose these): the flight arc is a symbol, the map says the line is not the flight path, and it shows no distance or flight time unless tested code works them out. A day route has the caption "the order of the stops, not a walking route", and a stop with no coordinates is listed but not pinned. Photo pins are only for the compared places and the chosen place, because the photos are Unsplash photos of the named place; stops get numbered pins and the hotel gets an icon pin. With several airports, one arc is drawn from the airport of the cheapest cached fare shown, labelled with its code **(agent's call)**.
@@ -232,11 +232,11 @@ Owner's answers on 20 Nov 2026, after the agent compared homescout's image direc
 | Role | Where | Source | Rules |
 |---|---|---|---|
 | Place photos | Place cards, the chosen place, the shared trip | Unsplash, real photos of the named place (owner: "Download and register (Recommended)"): three or four, downloaded, resized under 1 MB each, with the photographer, the link and the licence in the register. The Unsplash licence is read again before the first download | A photo shows the place it names. When no photo exists, the designed fallback shows |
-| Mood scenes | Welcome and "How Layover works" only | Made by the owner with ChatGPT (OpenAI) from prompts the agent writes, as in homescout (owner: "AI for mood scenes only") | Never a named or recognisable place, never on a place card or next to a result, so no picture suggests a real place. No readable signs, brand logos or faces. The alt text starts "Illustrative photo:", and the page footer says "Some photos on this site are AI-generated illustrations". OpenAI's sharing and publication policy is read again by hand before Layover goes public |
+| Mood scenes | None: dropped on 26 Dec 2026 (owner: "Drop them (Recommended)"; [register](../decisions/README.md#register)) | Not being made | No mood scene is on a page. The rules they had are kept with the [prompts](boards/mood-scene-prompts.md) |
 | Illustrations | Welcome, empty states, errors, link not found | The style the owner picks in the side-by-side test | Decorative, with a text alternative, and never carrying information that the text does not give (as in homescout) |
 | Map pictures | The trip screens on the boards | Committed screenshots of the real OpenFreeMap Liberty map (`docs/design/boards/maps/`), framed for 390 and 1440 px and only cropped in between **(agent's call)** (owner: "Screenshots of real tiles (Recommended)", 29 Nov 2026) | Each one registered in `docs/assets/README.md`, with the OpenStreetMap and OpenMapTiles credit on the screen. OpenFreeMap's terms say users may not "Collect data from the service in automated ways, except for offline downloads" ([terms](https://openfreemap.org/tos/)). The owner chose "Accept as is" on 29 Nov 2026 and gave no further reason; the question put the line as being about bulk data collection, not a few views opened in a browser as a visitor would |
 
-**Why AI only for mood scenes** **(agent's reason)**: a generated picture of Lisbon would be an invented fact about a real place (decision 0011, rule 1). A generated suitcase by a window is not.
+**Why AI only for mood scenes** **(agent's reason; kept as a record, the scenes were dropped on 26 Dec 2026)**: a generated picture of Lisbon would be an invented fact about a real place (decision 0011, rule 1). A generated suitcase by a window is not.
 
 ## Sample content on the boards
 
