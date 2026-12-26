@@ -66,6 +66,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 273 | #506 | Rare wordings of a misread safety question can pick up the wrong place | Build 4 | `noticed` in the step 3 gate's reviews; #456's run says how often a question is misread |
 | 276 | #510 | A short reply to "Which place do you mean?" can lose the first question | Build 4 | `noticed` in the step 3 gate's last backend review |
 | 282 | #520 | Some guides' notes about other pages are still quoted as an introduction | Build 4 | `noticed` on the pull request for #487 |
+| 281 | #517 | CI's 30-minute limit stops a slow run whose tests all pass | Build 4 | `noticed` on #515; the owner chose 45 minutes (26 Dec 2026) |
 | 275 | #508 | Split the two largest chat modules by job | Build 4 | `noticed` in the step 3 gate's review; before step 4 adds fares to them |
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 5 | `noticed` in the plan for #80 (batch B) |
@@ -80,6 +81,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 27 | #48 | Privacy notice: the first version is at `/privacy` (#297); still open: how long trips are kept, the visitor limit's IP hash, LangSmith, and what each data lookup receives | Build 7 | `noticed` in the build step 1 brainstorm; first version merged as #384 on 15 Dec 2026 |
 | 37 | #66 | Rate limits for the public API routes | Build 7 | `noticed` in PR B's security review |
 | 55 | #90 | A shared trip can still reveal how many people are travelling | Build 7 | `noticed` in PR D's reviews; owner's privacy decision |
+| 280 | #516 | The Share trip button on a trip does nothing yet | Build 7 | `noticed` while drawing the step 3 gate's map; hide it until step 7 or wire it then |
 | 57 | #92 | Website layout drift from the approved boards | Build 7 | `noticed` in PR D's visual review |
 | 59 | #96 | Aspire hosting packages in apphost/aspire.config.json get no update alerts | Build 7 | `noticed` in PR E's final review |
 | 94 | #168 | Board pages scroll sideways at 390 px (the phone frame is 408 px wide) | Build 7 | `noticed` in #165's review; layout polish before going public, with #92; found by the step 2 gate's review (no milestone before) |
