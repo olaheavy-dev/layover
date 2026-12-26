@@ -135,8 +135,8 @@ export function Composer({
       <div
         className={
           compact
-            ? // Beside "Near me" and Send the box keeps room to read what is typed, or they wrap.
-              `relative flex flex-1 ${footer ? "min-w-[min(10rem,100%)]" : "min-w-24"}`
+            ? // On a narrow screen, beside "Near me" and Send, the box keeps room to read what is typed.
+              `relative flex min-w-24 flex-1 ${footer ? "max-sm:min-w-[min(10rem,100%)]" : ""}`
             : "contents"
         }
       >

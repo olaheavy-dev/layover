@@ -580,6 +580,21 @@ test("the home page's conversation gives the box its own row at 320 by 500", asy
   expect(past).toBe(0);
 });
 
+// Only a narrow window needs that: a wide, short one keeps its single row beside "Near me".
+test("the home page's conversation keeps one row at 1440 by 500", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await page.goto("/");
+  const message = page.getByRole("textbox", { name: "Message to Layover" });
+  await message.fill(NOT_TRAVEL);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("I can't help with that.")).toBeVisible();
+  await expect(message).toBeEnabled();
+  await expect.poll(async () => (await message.boundingBox())!.height).toBeLessThanOrEqual(48);
+  const box = (await message.boundingBox())!;
+  const send = (await page.getByRole("button", { name: "Send" }).boundingBox())!;
+  expect(send.y).toBeLessThan(box.y + box.height);
+});
+
 // A window so short that the sheet and the map's caption leave the map no free height. Framing the
 // trip into that room gave MapLibre a camera of NaN, and the page crashed (the step 3 gate).
 test.describe("a trip with no free map in a short window", () => {
