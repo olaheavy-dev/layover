@@ -35,6 +35,7 @@ from app.agents.baseline import (
     _Run,
 )
 from app.agents.brief import BriefExtraction
+from app.agents.guides import GUIDE_EMPTY_TEXT
 from app.agents.models import AgentModels
 from app.agents.place_steps import WHICH_PLACE_TEXT
 from app.agents.place_steps import Reply as SupervisorReply
@@ -48,7 +49,7 @@ from app.agents.supervisor import (
     Turn,
 )
 from app.brief.state import BriefState
-from app.chat.offer import ASK_ONE_TEXT, PlaceState
+from app.chat.offer import ASK_ONE_TEXT, PlaceState, which_place
 from app.chat.run import run_chat
 from app.contract.chat import (
     ActivitySnapshot,
@@ -58,13 +59,14 @@ from app.contract.chat import (
     TripCreated,
     UserMessage,
 )
-from app.contract.common import MoneyValue
+from app.contract.common import MoneyValue, SourceLabel
 from app.contract.facts import FactKind
 from app.contract.intent import Departure, Intent
 from app.contract.place import TripPlace
 from app.contract.widgets.choices import Choices
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.not_known import TRAVEL_ADVICE, NotKnown
+from app.contract.widgets.passages import Passages
 from app.contract.widgets.web_results import WebResults
 from app.facts import scripted as scripted_facts
 from app.facts.asking import FactAccess
@@ -870,3 +872,144 @@ async def test_baseline_follow_up_that_names_no_place(
 
     assert reply.widgets[0].kind == "advice_card"
     assert reply.widgets[0].place == page
+
+
+# The team's routing guards, shared with the baseline (step 3 gate).
+
+
+async def guide_with_nothing(place: TripPlace, question: str) -> Passages:
+    return Passages(
+        kind="passages",
+        state="empty",
+        place=place.name,
+        sources=[SourceLabel(status="cached", source="A test", data_date=date(2026, 12, 1))],
+    )
+
+
+async def guarded(
+    models: AgentModels,
+    text: str,
+    script: list[Any],
+    *,
+    places: PlaceState | None = None,
+) -> tuple[SupervisorReply, list[str], list[str]]:
+    """A baseline turn with a web search and a travel guide: the reply, the steps, and each
+    question and place the official page was asked about."""
+    asked: list[str] = []
+
+    async def advising(question: str, place: TripPlace) -> SupervisorReply:
+        asked.append(f"{question} -> {place.name}, {place.country}")
+        return await advise(question, place)
+
+    async def found(query: SearchQuery) -> WebResults:
+        response = json.loads(RECORDING.read_text(encoding="utf-8"))["response"]
+        return results_widget(query.label, response, RETRIEVED)
+
+    gateway = await models.gateway("brief")
+    MafHarness().install_scripted(gateway, script)
+    turn = Turn(
+        text,
+        [],
+        BriefState(),
+        trip_id="t" * 22,
+        places=places or PlaceState(),
+        today=date(2026, 12, 22),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(500))
+    ) as client:
+        access = FactAccess(
+            sources=lambda: scripted_facts.SOURCES,
+            client=lambda: client,
+            cache=lambda: None,  # type: ignore[arg-type,return-value]  # fixtures read no cache
+            guides=guide_with_nothing,
+        )
+        baseline = Baseline.on(
+            models, server=build_server(found, facts=access), advise=advising, search=found
+        )
+        events = [event async for event in baseline.run(turn)]
+    [reply] = [e.value for e in events if e.kind == "output"]
+    assert isinstance(reply, SupervisorReply)
+    return reply, [e.step_id for e in events if e.kind == "started"], asked
+
+
+def searched(place: str, topic: str) -> list[Any]:
+    return [
+        tool_call("web_search", place=place, topic=topic, country=None),
+        Reply(answer_of("web_search").model_dump_json()),
+    ]
+
+
+def only(outcome: Outcome, intent: Intent | None = None) -> list[Any]:
+    answer = answer_of(outcome).model_copy(update={"intent": intent})
+    return [Reply(answer.model_dump_json())]
+
+
+async def test_baseline_gives_gov_uks_advice_for_a_question_it_searched(
+    models: AgentModels,
+) -> None:
+    text = "Is the nightlife in Lisbon safe for women?"
+    reply, steps, asked = await guarded(models, text, searched("Lisbon", "nightlife"))
+    assert asked == [f"{text} -> Lisbon, Portugal"]
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")
+    assert steps == ["classify", "research"]
+
+
+async def test_baseline_answers_what_a_place_is_like_from_the_guide(models: AgentModels) -> None:
+    reply, steps, asked = await guarded(
+        models, "What's Lisbon like for food?", searched("Lisbon", "food")
+    )
+    assert asked == []
+    assert reply.text == GUIDE_EMPTY_TEXT.format(name="Lisbon")
+    assert steps == ["classify", "research"]
+
+
+async def test_baseline_leaves_an_advice_words_topic_with_the_search(models: AgentModels) -> None:
+    reply, _, asked = await guarded(
+        models, "Is tap water safe in Lisbon?", searched("Lisbon", "tap_water")
+    )
+    assert asked == []
+    assert reply.text == WEB_TEXT
+
+
+@pytest.mark.parametrize(
+    ("outcome", "intent"),
+    [("not_yet", "fares_and_transport"), ("not_yet", "itinerary"), ("decline", None)],
+)
+async def test_baseline_asks_which_place_for_a_misread_advice_question(
+    models: AgentModels, outcome: Outcome, intent: Intent | None
+) -> None:
+    """The model named no place, so none is guessed: the question, with the official link."""
+    reply, steps, asked = await guarded(
+        models, "Is it safe to fly to Lisbon right now?", only(outcome, intent)
+    )
+    assert asked == []
+    assert reply.text == WHICH_PLACE_TEXT
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+    assert steps == ["classify", "research"]
+
+
+async def test_baseline_still_declines_with_no_place_named_and_none_on_the_trip(
+    models: AgentModels,
+) -> None:
+    reply, _, _ = await guarded(models, "Write me a poem about danger", only("decline"))
+    assert reply.text == DECLINE_TEXT
+
+
+async def test_baseline_answers_the_question_that_was_waiting_for_a_pick(
+    models: AgentModels,
+) -> None:
+    choices = which_place(
+        [trip_to("Portugal", "Portugal"), trip_to("Japan", "Japan")], sets_place=False
+    )
+    places = PlaceState(choices=choices, asked_about="Do I need a visa?")
+    reply, _, asked = await guarded(
+        models,
+        "Portugal, Portugal",
+        [*asks("Portugal"), *only("facts")],
+        places=places,
+    )
+    assert asked == ["Do I need a visa? -> Portugal, Portugal"]
+    assert reply.text == ADVICE_TEXT.format(name="Portugal")

@@ -21,6 +21,11 @@ the team's does (app/agents/clarify.py). A `facts` reply is written by the same 
 as the research agent's. A travel guide's passages are picked by the research agent's picker
 (app/agents/guides.py): this agent, which can change the trip and search the web, never reads
 them. The baseline offers no place for the trip.
+
+The team's routing guards are shared (`advice_or_guide` and `question_asked`, supervisor.py): an
+advice question goes to the official page whatever the outcome, a question about what a place is
+like goes to the travel guide, and a pick from "which one do you mean?" answers the question that
+was waiting. A place is only ever one the model named; with none, the reply asks which place.
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ from pydantic import BaseModel, ConfigDict
 from app.agents import brief as brief_agent
 from app.agents.advice import AdviceFn, linked
 from app.agents.brief import BriefExtraction
-from app.agents.clarify import clarifying_question
+from app.agents.clarify import clarifying_question, places_in
 from app.agents.classifier import conversation
 from app.agents.guides import Quoted, quoted
 from app.agents.models import ANONYMOUS, AgentModels
@@ -70,8 +75,10 @@ from app.agents.supervisor import (
     SearchFn,
     Turn,
     WebSearchFailed,
+    advice_or_guide,
     checked_lines,
     not_known,
+    question_asked,
 )
 from app.brief.state import (
     BriefState,
@@ -97,6 +104,7 @@ from app.tools.airports import Found
 from app.tools.place_match import same_place
 from app.tools.query_check import SearchRefused, bind_trip
 from app.tools.search_query import NotSearchable, PlaceAsk, SearchQuery
+from mcp import Client
 
 FEATURE = "baseline"
 Outcome = Literal["brief", "web_search", "facts", "decline", "not_yet", "clarify"]
@@ -165,6 +173,10 @@ class _Run:
 
     def __init__(self, turn: Turn, search: SearchFn | None) -> None:
         self.turn = turn
+        self.question = question_asked(turn.text, turn.places)
+        # The place and topic `web_search` was given, when the agent called it.
+        self.searched: PlaceAsk | None = None
+        self.topic: str | None = None
         self._search = search
         self.step: BriefStep | None = None
         self.web: WebResults | SearchRefused | None = None
@@ -180,7 +192,7 @@ class _Run:
             when=travel_time(turn.brief.when, turn.today),
             today=turn.today,
             saved=turn.saved if held else (),
-            question=turn.text,
+            question=self.question,
         )
         self.unclear: Reply | None = None  # why `ask_about` could choose no place
         self.asks: list[PlaceAsk] = []  # every place `ask_about` was given, each once
@@ -203,7 +215,7 @@ class _Run:
         ask = PlaceAsk(name=name, country=country)
         if ask not in self.asks:
             self.asks.append(ask)
-        target = asked_place([ask], self.turn.places, advice=asks_advice(self.turn.text))
+        target = asked_place([ask], self.turn.places, advice=asks_advice(self.question))
         # The guide searched for this place still answers; another place's does not.
         same = isinstance(target, TripPlace) and previous is not None and previous.id == target.id
         if not same:
@@ -219,11 +231,35 @@ class _Run:
 
     def observe(self, refused: NotSearchable) -> None:
         self.not_searchable = refused
+        if refused.name:
+            self.searched = PlaceAsk(name=refused.name)
+
+    @property
+    def named(self) -> list[PlaceAsk]:
+        """Every place the model named: to `ask_about`, else to `web_search`."""
+        if self.asks:
+            return self.asks
+        return [] if self.searched is None else [self.searched]
+
+    def guard(self, answer: BaselineAnswer) -> Literal["advice", "guide"] | None:
+        """The team's guard on the agent's outcome, for an outcome that is not `facts`."""
+        if answer.outcome == "facts":
+            return None
+        intent = _INTENT_OF.get(answer.outcome, answer.intent)
+        if answer.outcome == "clarify":
+            # Nothing was searched for want of a country: the question was a web search's.
+            intent = None if self.not_searchable is None else "unsupported_travel"
+        read = [PlaceAsk(name=name) for name in places_in(self.question)]
+        placed = bool(destinations([*self.named, *read], self.question))
+        placed = placed or self.turn.places.current is not None
+        return advice_or_guide(self.question, intent, self.topic, placed=placed)
 
     async def search(self, query: SearchQuery) -> WebResults | SearchRefused:
         # The trip is made before the search, as the team's search route does: the checked search
         # runs only against a trip that exists.
         await self.route("search")
+        self.searched = PlaceAsk(name=query.place.name, country=query.place.country)
+        self.topic = query.topic
         if self._search is None:  # the server is built with a search only when there is one
             raise BaselineError("no search")
         self.web = await self._search(query)
@@ -304,20 +340,28 @@ async def _advice_reply(run: _Run, advise: AdviceFn) -> Reply:
     Every place the agent named is read together, as advice's, and as the team reads them: two
     places on different pages are one question too many, never an answer about the last. Where
     the traveller leaves from ("from London to Japan") is not one of them."""
-    asks = destinations(run.asks, run.turn.text)
+    asks = destinations(run.named, run.question)
     if not asks:
         return linked(which_reply(WHICH_PLACE_TEXT))
-    place = asked_place(asks, run.turn.places, advice=True, message=run.turn.text)
+    place = asked_place(asks, run.turn.places, advice=True, message=run.question)
     if isinstance(place, Reply):
         return linked(place if place.text else replace(place, text=NO_SUCH_PLACE_TEXT))
     asked: list[tuple[Looked, bool]] = []
     reply = await advised(
-        run.turn.text,
+        run.question,
         place,
         advise=advise,
         on_tool=lambda kind, got: asked.append((kind, got)),
     )
     return replace(reply, checked=checked_lines(asked, place))
+
+
+# The intent each outcome stands for, for the team's guard; `not_yet` names its own.
+_INTENT_OF: dict[Outcome, Intent] = {
+    "brief": "plan_trip",
+    "web_search": "unsupported_travel",
+    "decline": "not_travel",
+}
 
 
 # A `not_yet` that names one of these gets the route and the fixed reply the team gives it.
@@ -381,13 +425,16 @@ class Baseline:
         yield GraphEvent("started", "classify")
         run = _Run(turn, self.search)
         answer = await self._decide(run)
-        route = _route_of(answer)
+        guard = run.guard(answer)
+        route = "research" if guard else _route_of(answer)
         await run.route(route)
         yield GraphEvent("finished", "classify")
         yield GraphEvent("started", route)
-        about_entry = answer.about == "entry_or_safety" or asks_advice(run.turn.text)
-        if answer.outcome == "facts" and about_entry:
+        about_entry = answer.about == "entry_or_safety" or asks_advice(run.question)
+        if guard == "advice" or (answer.outcome == "facts" and about_entry):
             reply = await _advice_reply(run, self.advise)
+        elif guard == "guide":
+            reply = await self._guide_reply(run, answer)
         else:
             reply = Baseline._reply(run, answer, await self._guide(run, answer))
         yield GraphEvent("finished", route)
@@ -398,7 +445,23 @@ class Baseline:
         place, card = run.facts.place, run.facts.guides
         if answer.outcome != "facts" or run.unclear is not None or place is None or card is None:
             return None
-        return await quoted(run.turn.text, place, card, models=self.models)
+        return await quoted(run.question, place, card, models=self.models)
+
+    async def _guide_reply(self, run: _Run, answer: BaselineAnswer) -> Reply:
+        """What the place is like, from its travel guide, when the agent searched the web."""
+        asks = destinations(run.named, run.question)
+        if not asks:
+            return which_reply(WHICH_PLACE_TEXT)
+        place = asked_place(asks, run.turn.places)
+        if isinstance(place, Reply):
+            return place if place.text else replace(place, text=NO_SUCH_PLACE_TEXT)
+        run.unclear, run.facts.place = None, place
+        run.facts.guides, run.facts.guide_asked = None, False
+        with bind_place(run.facts):
+            async with Client(self.server) as client:
+                await client.call_tool("search_guides", {})
+        said = answer.model_copy(update={"outcome": "facts", "show": [], "about": "facts"})
+        return _facts_reply(run, said, await self._guide(run, said))
 
     async def _decide(self, run: _Run) -> BaselineAnswer:
         gateway = await self.models.gateway("brief")
