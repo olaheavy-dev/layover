@@ -2,7 +2,7 @@
 uncached Overpass calls (issue #326, P6a).
 
 Expected failure before `app.explore.cache` and its tables exist: the import fails.
-Real PostgreSQL, rolled back after each test (never mocked).
+Real PostgreSQL (never mocked); what a test stores is deleted when it ends.
 
 Working: the cap and the time to live are the figures the plan set (24 hours; a day's cap of
 `DAILY_CAP`, well inside Private.coffee's "free and unlimited access", docs/references/
@@ -12,16 +12,19 @@ data-sources.md, checked 14 Dec 2026). A test names the figures it uses, so a ch
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import NullPool, delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.contract.common import SourceLabel
 from app.contract.dining import DiningResult
 from app.contract.explore import SightsResult
-from app.explore.cache import DAILY_CAP, TTL, SourceCache, cacheable
+from app.explore.cache import DAILY_CAP, TTL, KeptFor, SourceCache, cacheable
+from app.explore.models import SourceCacheRow, SourceCall, SourceCallDay
 
 pytestmark = pytest.mark.anyio
 
@@ -56,14 +59,44 @@ def clock() -> Clock:
     return Clock()
 
 
-@pytest.fixture
-def cache_for(db_session: AsyncSession, clock: Clock) -> Callable[..., SourceCache]:
-    sessionmaker = async_sessionmaker(
-        bind=db_session.bind, join_transaction_mode="create_savepoint", expire_on_commit=False
-    )
+class WatchedCache(SourceCache):
+    """`looked` is set once the request has read the store for the first time. Nothing is awaited
+    between that and joining the fetch in flight, so whoever sees it set knows the request is in."""
 
-    def make(daily_cap: int = DAILY_CAP) -> SourceCache:
-        return SourceCache(sessionmaker, clock=clock, daily_cap=daily_cap)
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.looked = asyncio.Event()
+
+    async def _stored(self, source: str, key: str, ttl: KeptFor) -> dict[str, Any] | None:
+        try:
+            return await super()._stored(source, key, ttl)
+        finally:
+            self.looked.set()
+
+
+Sessions = async_sessionmaker[AsyncSession]
+
+
+@pytest.fixture
+async def sessions(database_url: str) -> AsyncIterator[Sessions]:
+    """Every session has its own connection, as in the app: requests that run together must not
+    share one, whose savepoints close in any order on a busy machine (#513). What the test stored
+    is deleted at the end."""
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        yield maker
+    finally:
+        async with maker() as session, session.begin():
+            for table in (SourceCacheRow, SourceCall, SourceCallDay):
+                await session.execute(delete(table))
+        await engine.dispose()
+
+
+@pytest.fixture
+def cache_for(sessions: Sessions, clock: Clock) -> Callable[..., WatchedCache]:
+    def make(daily_cap: int = DAILY_CAP) -> WatchedCache:
+        return WatchedCache(sessions, clock=clock, daily_cap=daily_cap)
 
     return make
 
@@ -92,7 +125,7 @@ class Fetches:
 
 
 async def test_a_repeat_is_cached_with_its_age(
-    cache_for: Callable[..., SourceCache], clock: Clock
+    cache_for: Callable[..., WatchedCache], clock: Clock
 ) -> None:
     """Working: fetched at 09:00 and asked again at 09:00 + 3 h 10 min, the answer is the stored
     one (one fetch in all), its label is Cached, and its `captured_at` is still 09:00, so the
@@ -109,7 +142,7 @@ async def test_a_repeat_is_cached_with_its_age(
 
 
 async def test_a_stale_entry_is_refetched(
-    cache_for: Callable[..., SourceCache], clock: Clock
+    cache_for: Callable[..., WatchedCache], clock: Clock
 ) -> None:
     """Working: the time to live is 24 hours. At 23 h 59 min the entry is used; at 24 h 1 min
     it is fetched again (2 fetches in all) and the new answer is live."""
@@ -126,7 +159,7 @@ async def test_a_stale_entry_is_refetched(
 
 
 async def test_different_places_and_sources_have_their_own_entries(
-    cache_for: Callable[..., SourceCache],
+    cache_for: Callable[..., WatchedCache],
 ) -> None:
     cache, fetch = cache_for(), Fetches(empty_dining())
     await whole(cache, "dining:york", fetch)
@@ -136,16 +169,14 @@ async def test_different_places_and_sources_have_their_own_entries(
 
 
 async def test_a_stored_answer_that_no_longer_validates_is_a_miss(
-    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+    cache_for: Callable[..., WatchedCache], sessions: Sessions
 ) -> None:
     """A row written by an older version of the contract (here: a made-up payload) is fetched
     again and replaced, never a 500."""
-    from app.explore.models import SourceCacheRow
-
-    db_session.add(
-        SourceCacheRow(source="overpass", key="dining:york", payload={"old": 1}, fetched_at=T0)
-    )
-    await db_session.flush()
+    async with sessions() as session, session.begin():
+        session.add(
+            SourceCacheRow(source="overpass", key="dining:york", payload={"old": 1}, fetched_at=T0)
+        )
     cache, fetch = cache_for(), Fetches(empty_dining())
     result = await whole(cache, "dining:york", fetch)
     assert fetch.calls == 1
@@ -155,7 +186,7 @@ async def test_a_stored_answer_that_no_longer_validates_is_a_miss(
     assert again.sources[0].status == "cached"
 
 
-async def test_a_failed_answer_is_not_kept(cache_for: Callable[..., SourceCache]) -> None:
+async def test_a_failed_answer_is_not_kept(cache_for: Callable[..., WatchedCache]) -> None:
     """An error is never stored, so the next visit asks again instead of showing a 24-hour
     outage."""
     cache, fetch = cache_for(), Fetches(failed_dining())
@@ -165,7 +196,7 @@ async def test_a_failed_answer_is_not_kept(cache_for: Callable[..., SourceCache]
     assert fetch.calls == 2
 
 
-async def test_a_partial_answer_is_not_kept(cache_for: Callable[..., SourceCache]) -> None:
+async def test_a_partial_answer_is_not_kept(cache_for: Callable[..., WatchedCache]) -> None:
     """A filled answer with an Unavailable label (the guide failed) is not stored either."""
     partial = SightsResult(place="York", state="empty", sights=[], sources=[OSM_LIVE])
     assert cacheable(partial)
@@ -176,7 +207,7 @@ async def test_a_partial_answer_is_not_kept(cache_for: Callable[..., SourceCache
     assert not cacheable(failed_dining())
 
 
-async def test_over_the_cap_is_unavailable(cache_for: Callable[..., SourceCache]) -> None:
+async def test_over_the_cap_is_unavailable(cache_for: Callable[..., WatchedCache]) -> None:
     """Working: with a cap of 2, the first two uncached calls fetch and the third is refused
     (None: the caller shows the section as Unavailable, never as an empty list). A cached answer
     is still served over the cap, and `capped=False` calls (Wikivoyage) are not counted."""
@@ -193,7 +224,7 @@ async def test_over_the_cap_is_unavailable(cache_for: Callable[..., SourceCache]
 
 
 async def test_the_cap_restarts_each_day(
-    cache_for: Callable[..., SourceCache], clock: Clock
+    cache_for: Callable[..., WatchedCache], clock: Clock
 ) -> None:
     cache, fetch = cache_for(daily_cap=1), Fetches(empty_dining())
     assert await cache.through("overpass", "a", DiningResult, fetch, capped=True) is not None
@@ -203,7 +234,7 @@ async def test_the_cap_restarts_each_day(
 
 
 async def test_a_failed_fetch_still_counts_against_the_cap(
-    cache_for: Callable[..., SourceCache],
+    cache_for: Callable[..., WatchedCache],
 ) -> None:
     """A refused or timed-out call used the server too, so it is counted: the cap is on calls
     made, not on answers kept."""
@@ -214,50 +245,57 @@ async def test_a_failed_fetch_still_counts_against_the_cap(
 
 
 class SlowFetch(Fetches):
-    """A fetch that takes 150 ms, so other requests arrive while it is in flight. `started` is set
-    when the first call begins."""
+    """A fetch that lasts until `release` is set, so other requests arrive while it is in flight.
+    `started` is set when the first call begins."""
 
-    def __init__(self, result: DiningResult, delay: float = 0.15) -> None:
+    def __init__(self, result: DiningResult) -> None:
         super().__init__(result)
         self.started = asyncio.Event()
-        self.delay = delay
+        self.release = asyncio.Event()
 
     async def __call__(self) -> DiningResult:
         self.calls += 1
         self.started.set()
-        await asyncio.sleep(self.delay)
+        await self.release.wait()
         return self.result
 
 
+# Only so that a broken test ends: nothing here waits for a set time.
+GIVE_UP_S = 30
+
+
+async def arrive(
+    cache_for: Callable[..., WatchedCache], key: str, fetch: SlowFetch
+) -> asyncio.Task[DiningResult | None]:
+    """A request, with its own cache as each request builds one, that has looked in the store."""
+    cache = cache_for()
+    task = asyncio.ensure_future(cache.through("overpass", key, DiningResult, fetch, capped=True))
+    await asyncio.wait_for(cache.looked.wait(), GIVE_UP_S)
+    return task
+
+
 async def burst(
-    cache_for: Callable[..., SourceCache], keys: list[str], fetches: dict[str, SlowFetch]
+    cache_for: Callable[..., WatchedCache], keys: list[str], fetches: dict[str, SlowFetch]
 ) -> list[DiningResult | None]:
-    """One request per key in `keys`, each with its own SourceCache (as each request builds one).
-    The first starts alone, so the rest arrive while it is in flight."""
-
-    async def one(key: str) -> DiningResult | None:
-        return await cache_for().through("overpass", key, DiningResult, fetches[key], capped=True)
-
-    first = asyncio.ensure_future(one(keys[0]))
-    await asyncio.wait_for(fetches[keys[0]].started.wait(), timeout=5)
-    rest = []
-    for key in keys[1:]:  # one at a time, as a single test connection takes one query at a time
-        rest.append(asyncio.ensure_future(one(key)))
-        await asyncio.sleep(0.01)
-    return [await first, *[await r for r in rest]]
+    """One request per key in `keys`. Every fetch is in flight and every request has arrived
+    before any fetch ends."""
+    tasks = []
+    for key in keys:
+        tasks.append(await arrive(cache_for, key, fetches[key]))
+        await asyncio.wait_for(fetches[key].started.wait(), GIVE_UP_S)
+    for fetch in fetches.values():
+        fetch.release.set()
+    return await asyncio.wait_for(asyncio.gather(*tasks), GIVE_UP_S)
 
 
-async def calls_today(db_session: AsyncSession) -> int:
-    from sqlalchemy import func, select
-
-    from app.explore.models import SourceCallDay
-
-    total = await db_session.scalar(select(func.coalesce(func.sum(SourceCallDay.calls), 0)))
+async def calls_today(sessions: Sessions) -> int:
+    async with sessions() as session:
+        total = await session.scalar(select(func.coalesce(func.sum(SourceCallDay.calls), 0)))
     return int(total or 0)
 
 
 async def test_a_burst_for_one_place_makes_one_call_and_spends_one_unit(
-    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+    cache_for: Callable[..., WatchedCache], sessions: Sessions
 ) -> None:
     """Working: 6 requests for the same uncached place arrive while it is in flight. The first
     fetches (1 source call, 1 unit of the day's allowance); the other 5 wait for it and share its
@@ -265,12 +303,12 @@ async def test_a_burst_for_one_place_makes_one_call_and_spends_one_unit(
     fetch = SlowFetch(empty_dining())
     results = await burst(cache_for, ["dining:York:Q1"] * 6, {"dining:York:Q1": fetch})
     assert fetch.calls == 1
-    assert await calls_today(db_session) == 1
+    assert await calls_today(sessions) == 1
     assert all(r is not None and r.state == "empty" for r in results)
 
 
 async def test_a_burst_behind_a_failed_fetch_shares_the_failure_without_spending_more(
-    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+    cache_for: Callable[..., WatchedCache], sessions: Sessions
 ) -> None:
     """Chosen: waiters behind a failed fetch get the same Unavailable answer and do not retry,
     so a burst on a failing server spends 1 unit, not one each. The error is not stored, so the
@@ -278,7 +316,7 @@ async def test_a_burst_behind_a_failed_fetch_shares_the_failure_without_spending
     fetch = SlowFetch(failed_dining())
     results = await burst(cache_for, ["dining:York:Q1"] * 4, {"dining:York:Q1": fetch})
     assert fetch.calls == 1
-    assert await calls_today(db_session) == 1
+    assert await calls_today(sessions) == 1
     assert all(r is not None and r.state == "error" for r in results)
     later = await whole(cache_for(), "dining:York:Q1", fetch)
     assert fetch.calls == 2
@@ -286,20 +324,20 @@ async def test_a_burst_behind_a_failed_fetch_shares_the_failure_without_spending
 
 
 async def test_different_keys_still_run_together(
-    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+    cache_for: Callable[..., WatchedCache], sessions: Sessions
 ) -> None:
-    # The second takes longer, so the two never touch the test's single connection together.
+    """Both fetches are in flight before either ends (see `burst`)."""
     fetches = {
         "dining:York:Q1": SlowFetch(empty_dining()),
-        "dining:Lisbon:Q2": SlowFetch(empty_dining(), delay=0.5),
+        "dining:Lisbon:Q2": SlowFetch(empty_dining()),
     }
     await burst(cache_for, list(fetches), fetches)
     assert [f.calls for f in fetches.values()] == [1, 1]
-    assert await calls_today(db_session) == 2
+    assert await calls_today(sessions) == 2
 
 
 async def test_the_registry_leaves_nothing_behind(
-    cache_for: Callable[..., SourceCache],
+    cache_for: Callable[..., WatchedCache],
 ) -> None:
     """After a burst, a failed fetch and a fetch that raises, no key is left in flight."""
     from app.explore import cache as cache_module
@@ -317,26 +355,16 @@ async def test_the_registry_leaves_nothing_behind(
 
 
 async def start_burst(
-    cache_for: Callable[..., SourceCache], fetch: SlowFetch, waiters: int
+    cache_for: Callable[..., WatchedCache], fetch: SlowFetch, waiters: int
 ) -> tuple[asyncio.Task[DiningResult | None], list[asyncio.Task[DiningResult | None]]]:
-    """A leader task in its fetch, then `waiters` tasks waiting on it (started 10 ms apart)."""
-
-    def request() -> asyncio.Task[DiningResult | None]:
-        return asyncio.ensure_future(
-            cache_for().through("overpass", "dining:York:Q1", DiningResult, fetch, capped=True)
-        )
-
-    leader = request()
-    await asyncio.wait_for(fetch.started.wait(), timeout=5)
-    others = []
-    for _ in range(waiters):
-        others.append(request())
-        await asyncio.sleep(0.01)
-    return leader, others
+    """A leader task in its fetch, then `waiters` tasks waiting on it."""
+    leader = await arrive(cache_for, "dining:York:Q1", fetch)
+    await asyncio.wait_for(fetch.started.wait(), GIVE_UP_S)
+    return leader, [await arrive(cache_for, "dining:York:Q1", fetch) for _ in range(waiters)]
 
 
 async def test_cancelling_one_waiter_does_not_hurt_the_others(
-    cache_for: Callable[..., SourceCache], db_session: AsyncSession
+    cache_for: Callable[..., WatchedCache], sessions: Sessions
 ) -> None:
     """A request timeout or a client leaving cancels its own wait only. The leader and the
     other waiters still get the answer (asyncio.shield, no InvalidStateError), and the source
@@ -346,29 +374,32 @@ async def test_cancelling_one_waiter_does_not_hurt_the_others(
     fetch = SlowFetch(empty_dining())
     leader, waiters = await start_burst(cache_for, fetch, 3)
     waiters[1].cancel()
-    done = await asyncio.wait_for(asyncio.gather(leader, *waiters, return_exceptions=True), 5)
+    fetch.release.set()
+    done = await asyncio.wait_for(
+        asyncio.gather(leader, *waiters, return_exceptions=True), GIVE_UP_S
+    )
     assert isinstance(done[2], asyncio.CancelledError)
     for answer in (done[0], done[1], done[3]):
         assert isinstance(answer, DiningResult)
         assert answer.state == "empty"
     assert fetch.calls == 1
-    assert await calls_today(db_session) == 1
+    assert await calls_today(sessions) == 1
     assert cache_module.in_flight() == 0
 
 
 async def test_cancelling_the_leader_does_not_leave_waiters_hanging(
-    cache_for: Callable[..., SourceCache],
+    cache_for: Callable[..., WatchedCache],
 ) -> None:
     """Chosen: waiters behind a leader that was cancelled mid-fetch get None, the same
     "Unavailable" answer as an over-the-cap place, and do not retry. None of them waits for ever
-    (a 5 s limit in the test), and nothing is left in flight. The cancelled leader's own
+    (the fetch here never ends), and nothing is left in flight. The cancelled leader's own
     CancelledError still reaches its caller."""
     from app.explore import cache as cache_module
 
-    fetch = SlowFetch(empty_dining(), delay=30)
+    fetch = SlowFetch(empty_dining())
     leader, waiters = await start_burst(cache_for, fetch, 2)
     leader.cancel()
-    answers = await asyncio.wait_for(asyncio.gather(*waiters), 5)
+    answers = await asyncio.wait_for(asyncio.gather(*waiters), GIVE_UP_S)
     assert answers == [None, None]
     with pytest.raises(asyncio.CancelledError):
         await leader
