@@ -562,6 +562,24 @@ for (const [name, path] of [
   });
 }
 
+// At 320 px, "Near me" and Send beside the box left it too narrow to read what is typed.
+test("the home page's conversation gives the box its own row at 320 by 500", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.goto("/");
+  const message = page.getByRole("textbox", { name: "Message to Layover" });
+  await message.fill(NOT_TRAVEL);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("I can't help with that.")).toBeVisible();
+  await expect(message).toBeEnabled();
+  await expect.poll(async () => (await message.boundingBox())!.height).toBeLessThanOrEqual(48);
+  const box = (await message.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(160);
+  const near = (await page.getByRole("button", { name: "Near me" }).boundingBox())!;
+  expect(near.y).toBeGreaterThanOrEqual(box.y + box.height);
+  const past = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(past).toBe(0);
+});
+
 // A window so short that the sheet and the map's caption leave the map no free height. Framing the
 // trip into that room gave MapLibre a camera of NaN, and the page crashed (the step 3 gate).
 test.describe("a trip with no free map in a short window", () => {

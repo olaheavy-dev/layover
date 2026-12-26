@@ -132,7 +132,14 @@ export function Composer({
       </label>
       {/* The wrapper is a box only in the short window; the text area keeps its place in the page,
           so turning a phone never takes the focus or the caret. */}
-      <div className={compact ? "relative flex min-w-24 flex-1" : "contents"}>
+      <div
+        className={
+          compact
+            ? // Beside "Near me" and Send the box keeps room to read what is typed, or they wrap.
+              `relative flex flex-1 ${footer ? "min-w-[min(10rem,100%)]" : "min-w-24"}`
+            : "contents"
+        }
+      >
         <textarea
           ref={input}
           id="chat-message"
