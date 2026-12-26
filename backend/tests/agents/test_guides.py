@@ -854,6 +854,11 @@ async def test_the_baseline_keeps_the_guide_when_the_place_does_not_change(
 # --- A slow Wikivoyage and a stored copy ---------------------------------------------------
 
 
+# The fetch is stopped at 0.7 of this, and the stored copy is read in the rest: 0.9 s, so a busy
+# machine has time for it (0.15 s was too little).
+SLOW_LIMIT_S = 3.0
+
+
 async def test_a_slow_refresh_answers_with_the_stored_copy_and_waits(
     guide_sessions: Sessions,
 ) -> None:
@@ -865,7 +870,7 @@ async def test_a_slow_refresh_answers_with_the_stored_copy_and_waits(
         async with guide_sessions() as session, session.begin():
             await session.execute(update(Guide).values(fetched_at=old))
         wiki.meanwhile = lambda: asyncio.sleep(30)
-        search = guide_search(lambda: client, lambda: guide_sessions, limit_s=0.5)
+        search = guide_search(lambda: client, lambda: guide_sessions, limit_s=SLOW_LIMIT_S)
         card = await search(LISBON, FOOD)
         calls = len(wiki.seen)
         again = await search(LISBON, FOOD)
@@ -879,7 +884,7 @@ async def test_a_slow_refresh_answers_with_the_stored_copy_and_waits(
 async def test_a_slow_first_fetch_is_not_tried_again_at_once(guide_sessions: Sessions) -> None:
     wiki = Wiki({"Q597": GUIDE}, meanwhile=lambda: asyncio.sleep(30))
     async with wiki.client() as client:
-        search = guide_search(lambda: client, lambda: guide_sessions, limit_s=0.5)
+        search = guide_search(lambda: client, lambda: guide_sessions, limit_s=SLOW_LIMIT_S)
         card = await search(LISBON, FOOD)
         calls = len(wiki.seen)
         again = await search(LISBON, FOOD)
