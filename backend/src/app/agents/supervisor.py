@@ -319,7 +319,9 @@ def advice_or_guide(
             text,
             fares=intent == "fares_and_transport",
             plan=intent == "itinerary",
-            somewhere=intent != "not_travel" or bool(places_in(text)) or _says_there(text),
+            somewhere=intent != "not_travel"
+            or bool(places_in(text, any_case=True))
+            or _says_there(text),
         )
         return "advice" if clear else None
     if asks_advice(text):

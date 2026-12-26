@@ -789,3 +789,30 @@ async def test_not_travel_takes_a_place_for_the_words_that_are_said_of_anything(
     "there"; "visa", "passport", "vaccine", "malaria" and "travel advice" count alone."""
     _, steps, _ = await asked_about(Script(sure("not_travel")), text, trip)
     assert steps == ["classify", step]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize("text", ["is lisbon dangerous?", "is it safe in lisbon?"])
+async def test_a_safety_question_naming_a_lower_case_place_is_never_declined(
+    text: str, trip: tuple[str, str] | None
+) -> None:
+    """Round 3 of the gate's review: the name is too weak to answer about, but not to decline."""
+    reply, steps, asked = await asked_about(Script(sure("not_travel")), text, trip)
+    assert steps == ["classify", "research"]
+    assert asked.places == []
+    assert reply.text == "Which place do you mean?"
+    [widget] = reply.widgets
+    assert isinstance(widget, NotKnown)
+    assert str(widget.link) == TRAVEL_ADVICE
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [("Is Lisbon dangerous?", "Lisbon, Portugal"), ("is peru dangerous?", "Peru, Peru")],
+)
+async def test_a_not_travel_safety_question_gets_the_place_it_names(
+    text: str, place: str, trip: tuple[str, str] | None
+) -> None:
+    _, _, asked = await asked_about(Script(sure("not_travel")), text, trip)
+    assert asked.places == [place]

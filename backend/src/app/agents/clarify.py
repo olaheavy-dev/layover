@@ -152,11 +152,11 @@ def _reviewed_or_short(phrase: str) -> bool:
     return phrase.upper() in _SHORT_FORMS or known_name(fold(phrase)) is not None
 
 
-def _places_at(message: str, words: Sequence[re.Match[str]]) -> dict[int, int]:
+def _places_at(message: str, words: Sequence[re.Match[str]], any_case: bool) -> dict[int, int]:
     """Where a place's name starts and ends, in words: a place's own name on the list, a
     reviewed name such as "Holland", or a short form ("USA"). In lower case only a country, a
-    reviewed name or a short form counts: "hurricane" and "since" are towns too. The longest
-    wins."""
+    reviewed name or a short form counts, unless `any_case`: "hurricane" and "since" are towns
+    too. The longest wins."""
     found: dict[int, int] = {}
     at = 0
     while at < len(words):
@@ -176,7 +176,7 @@ def _places_at(message: str, words: Sequence[re.Match[str]]) -> dict[int, int]:
                     and (before in ("to", "in") or asked)
                 )
             else:
-                town = not phrase[0].islower() and listed_name(phrase) is not None
+                town = (any_case or not phrase[0].islower()) and listed_name(phrase) is not None
                 is_place = town or folded in _countries() or _reviewed_or_short(phrase)
             if is_place:
                 found[at] = end
@@ -231,15 +231,17 @@ def _left_from(words: Sequence[re.Match[str]]) -> frozenset[int]:
     return frozenset(found)
 
 
-def places_in(message: str) -> list[str]:
+def places_in(message: str, *, any_case: bool = False) -> list[str]:
     """The places a sentence names, each as written, where a place is written: "the metro" and
     "on Delta" name none. An ordinary word that is also a place's name is not one. For a message
-    the classifier reads no places from (an advice question it read as something else)."""
+    the classifier reads no places from (an advice question it read as something else).
+    `any_case` reads any listed name in lower case too: enough to say a message is about
+    somewhere, never enough to answer about it."""
     words = list(_WORD.finditer(message))
     left = _left_from(words)
     found = [
         message[words[at].start() : words[end - 1].end()]
-        for at, end in _places_at(message, words).items()
+        for at, end in _places_at(message, words, any_case).items()
         if at not in left and _stands_as_a_place(message, words, at, end)
     ]
     return list(dict.fromkeys(found))
