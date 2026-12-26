@@ -433,7 +433,7 @@ def test_a_range_within_one_month_has_no_end_month() -> None:
 
 @pytest.mark.parametrize(
     ("code", "month"),
-    [("SK", 6), ("AM", 2), ("AT", 2), ("BE", 2), ("MO", 3), ("NL", 2), ("NO", 2), ("PL", 2)],
+    [("SK", 6), ("AM", 2), ("MO", 3), ("NL", 2), ("NO", 2), ("PL", 2)],
 )
 def test_national_holidays_regions_that_keep_the_same_days_say_nothing_regional(
     code: str, month: int
@@ -461,3 +461,21 @@ def test_national_holidays_regions_that_differ_say_regional_ones_may_apply(
     Source: `holidays` 0.111 `country_holidays(code, years=2027, subdiv=...)`, 26 Dec 2026.
     """
     assert national_holidays(code, 2027, month).has_regions is True
+
+
+@pytest.mark.parametrize("country", ["AT", "BE"])
+def test_national_holidays_september_keeps_the_regional_line_for_austria_and_belgium(
+    country: str,
+) -> None:
+    """Regional days the library keeps outside `public` (Austria) or does not hold at all
+    (Belgium). Neither country has a national holiday in September 2027.
+
+    Working: Austria, Salzburg marks 24 September (Rupert), which `holidays` 0.111 gives under
+    another category than `public`. Belgium, the French Community marks 27 September.
+    Source: Land Salzburg, "Am 24. September, dem Landesfeiertag" (21 Sept 2026, read 26 Dec
+    2026), https://service.salzburg.gv.at/lkorrj/detail?nachrid=72515 ; Fédération
+    Wallonie-Bruxelles, decree of 3 July 1991, "au 27 septembre" (read 26 Dec 2026),
+    https://www.federation-wallonie-bruxelles.be/qui-sommes-nous/la-fw-b-au-sein-de-la-belgique-federale/le-27-septembre
+    """
+    result = national_holidays(country, 2027, 9)
+    assert (result.state, result.has_regions) == ("empty", True)

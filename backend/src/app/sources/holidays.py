@@ -64,21 +64,40 @@ def name_language(country: str) -> str:
     return own if own in supported else "en_US"
 
 
+# Belgium's Community days, which the library (0.111) holds in no category: 27 September (French
+# Community: decree of 3 July 1991,
+# https://www.federation-wallonie-bruxelles.be/qui-sommes-nous/la-fw-b-au-sein-de-la-belgique-federale/le-27-septembre)
+# and 15 November (German-speaking Community), both listed at
+# https://www.belgium.be/en/about_belgium/country/belgium_in_nutshell/symbols/national_holiday
+# (read 26 Dec 2026). A reviewed exception: no other country without its source.
+_REGIONS_DIFFER_BY_REVIEW = frozenset({"BE"})
+# Categories that are no day off anywhere, so they say nothing about regional holidays.
+_NOT_HOLIDAYS = frozenset({"school", "unofficial", "workday"})
+
+
 @cache
 def _regions_differ(code: str, years: range) -> bool:
-    """Whether any region's public holidays differ from the national ones in `years`. Listing
-    regions is not enough: Slovakia's are there for school holidays only (#473)."""
-    categories = ("public", *EXTRA_CATEGORIES.get(code, ()))
+    """Whether any region's holidays differ from the national ones in `years`, in any category
+    the library has bar `_NOT_HOLIDAYS`: Austria's state days are not in `public` (#473). Listing
+    regions is not enough: Slovakia's are there for school holidays only."""
+    if code in _REGIONS_DIFFER_BY_REVIEW:
+        return True
+    calendar = holidays_lib.country_holidays(code)
 
-    def days(region: str | None) -> set[date]:
+    def days(region: str | None, category: str) -> set[date]:
         return set(
             holidays_lib.country_holidays(
-                code, subdiv=region, years=years, categories=categories
+                code, subdiv=region, years=years, categories=(category,)
             ).keys()
         )
 
-    national = days(None)
-    return any(days(s) != national for s in holidays_lib.country_holidays(code).subdivisions)
+    for category in calendar.supported_categories:
+        if category in _NOT_HOLIDAYS:
+            continue
+        national = days(None, category)
+        if any(days(region, category) != national for region in calendar.subdivisions):
+            return True
+    return False
 
 
 def national_holidays(
