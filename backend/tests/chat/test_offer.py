@@ -612,7 +612,8 @@ def test_the_airport_question_reads_each_message_a_few_times(pairs: int) -> None
 
 def _side_answers() -> dict[str, Widget]:
     """The cards a question about Edinburgh gets outside the trip's own facts."""
-    cached = [SourceLabel(status="cached", source="A test", captured_at=datetime(2026, 12, 22, tzinfo=UTC))]
+    read_on = datetime(2026, 12, 22, tzinfo=UTC)
+    cached = [SourceLabel(status="cached", source="A test", captured_at=read_on)]
     return {
         "guide_quotes": Passages(
             kind="passages",
