@@ -2,6 +2,8 @@
 
 Status: Accepted (19 Nov 2026)
 
+Amended (26 Dec 2026), to record what build step 3 built; the text below is unchanged. GOV.UK's page is read when it is needed and quoted by section: it is not stored in pieces or searched. Only the Wikivoyage guides are stored and searched, by text; search by meaning is behind a switch (`GUIDE_VECTORS`) that is off. There is no help or policy text yet. Owner chose "Add the note (Recommended)" in a prompt window on 26 Dec 2026; no reason given.
+
 ## Context
 
 Some travel knowledge changes by the minute (fares, weather, exchange rates); some is long text that changes slowly (entry rules, safety advice, destination guides). The owner asked whether a knowledge graph is needed or overkill.
