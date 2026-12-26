@@ -1,7 +1,6 @@
 """Evals call the real model: `make eval` runs them (never `make check` or CI) with a real key,
-under the daily budget, against the throwaway test database. With LANGSMITH_API_KEY set, results are
-uploaded as a LangSmith experiment (with LangChain, the model calls as its child runs; MAF's
-calls are traced only outside tests); without it they only run locally.
+under the daily budget, against the throwaway test database. Layover never uploads them to
+LangSmith, with or without a key (decision 0016): they only run locally.
 
 They run through the same harness as the shared parity tests (tests/harness/), on the real
 provider instead of a scripted one, so the same evals hold for whichever framework the project chose
