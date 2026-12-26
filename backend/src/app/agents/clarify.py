@@ -144,6 +144,45 @@ passports entry
 _ORDINARY = frozenset(_ORDINARY_WORDS.split())
 
 
+# After "to the", "in the", "visit the" and the like, or an opening "Is": the common nouns that
+# name nowhere. Any other word there may be a place Layover can't read, whatever its case.
+_NOWHERE_WORDS = """
+metro underground subway tram trams train trains bus buses taxi taxis ferry public airport port
+harbour station centre center city town old area country region capital countryside beach beaches
+street streets hotel hostel apartment resort park museum market temple water sea tap food drink
+evening night day week weekend month summer winter moment first last next same whole local main
+"""
+_NOWHERE = frozenset(_NOWHERE_WORDS.split())
+# Before "visa" or "vaccine": the words that are a kind of one, not a place.
+_KINDS_WORDS = """
+tourist tourism transit work working entry exit business student study e electronic single
+multiple multi new visit visitor holiday travel schengen arrival valid need needs get want have
+apply applying requires require required requirement requirements compulsory mandatory
+recommended which what without with of for on and or not is are do does vaccine vaccines visa
+visas malaria rabies typhoid hepatitis covid tetanus polio fever measles booster
+"""
+_KINDS = frozenset(_KINDS_WORDS.split())
+_NEEDS_A_PLACE = frozenset({"visa", "visas", "vaccine", "vaccines"})
+# "for my daughter Charlotte": a person, not a place.
+_PEOPLE_WORDS = """
+daughter son friend wife husband partner child baby mum mom mother dad father sister brother
+girlfriend boyfriend
+"""
+_PEOPLE = frozenset(_PEOPLE_WORDS.split())
+_WHOSE = frozenset({"my", "our", "a", "the"})
+
+
+def _how_safe(words: Sequence[re.Match[str]], at: int) -> bool:
+    """Whether the "is" or "are" at `at` follows "how safe"."""
+    return at >= 2 and [w.group().lower() for w in words[at - 2 : at]] == ["how", "safe"]
+
+
+def _opens(message: str, words: Sequence[re.Match[str]], at: int) -> bool:
+    """Whether the "is" or "are" at `at` opens a sentence, or follows "how safe"."""
+    before = message[: words[at].start()].rstrip()
+    return not before or before[-1] in ".?!" or _how_safe(words, at)
+
+
 def _places_at(message: str, words: Sequence[re.Match[str]]) -> dict[int, int]:
     """Where a place's name starts and ends, in words: a place's own name on the list, a
     reviewed name such as "Holland", or a short form in capitals ("USA"). The longest wins."""
@@ -180,6 +219,11 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     comma, or after an opening "Is" or "Are", with "the" between only for a name that takes it."""
     start, before = words[at].start(), at - 1
     phrase = message[start : words[end - 1].end()]
+    after = words[end].group().lower() if end < len(words) else ""
+    if after in _NEEDS_A_PLACE and fold(phrase) not in _KINDS | _ORDINARY:
+        return True  # "a Turkey visa"
+    if [w.group().lower() for w in words[max(at - 2, 0) : at]] == ["how", "safe"]:
+        return True  # "how safe Peru is"
     if before >= 0 and words[before].group().lower() == "the":
         short = phrase.upper() in _SHORT_FORMS or known_name(fold(phrase))
         if _name(f"the {phrase}") not in _WITH_THE and not short:
@@ -193,8 +237,7 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     word = words[before].group().lower()
     if word in _BEFORE_A_PLACE:
         return True
-    opening = message[: words[before].start()].rstrip()
-    return word in _OPENING and (not opening or opening[-1] in ".?!")
+    return word in _OPENING and _opens(message, words, before)
 
 
 def places_in(message: str) -> list[str]:
@@ -212,31 +255,40 @@ def places_in(message: str) -> list[str]:
 
 def points_elsewhere(message: str, current: str | None) -> bool:
     """Whether the message points at somewhere `places_in` can't read, so the trip's place
-    (`current`) must not stand in for it: something unknown after "to", "in" and the like, or
-    a listed name written elsewhere ("a Turkey visa")."""
+    (`current`) must not stand in for it: something unknown after "to", "in" and the like, an
+    unknown word before "visa", or a listed name written elsewhere."""
     words = list(_WORD.finditer(message))
     spans = _places_at(message, words)
     read = {at: end for at, end in spans.items() if _stands_as_a_place(message, words, at, end)}
+    said = [word.group().lower() for word in words]
+    inside = {n for at, end in read.items() for n in range(at, end)}
     for at, end in spans.items():
         phrase = message[words[at].start() : words[end - 1].end()]
-        ordinary = fold(phrase) in _ORDINARY
+        a_person = at >= 2 and said[at - 1] in _PEOPLE and said[at - 2] in _WHOSE
+        ordinary = a_person or fold(phrase) in _ORDINARY | _NOWHERE | _KINDS
         theirs = current is not None and fold(phrase) == fold(current)
         if at and at not in read and phrase[0].isupper() and not ordinary and not theirs:
             return True
-    for at, word in enumerate(words[:-1]):
-        if word.group().lower() not in _POINTING:
+    for at, word in enumerate(said):
+        kind = at and at - 1 not in inside and fold(said[at - 1]) not in _KINDS | _ORDINARY
+        if word in _NEEDS_A_PLACE and kind:
+            return True  # "a Sharm visa"
+        pointing = word in _POINTING or (word in _OPENING and _opens(message, words, at))
+        if not pointing or at + 1 >= len(words):
             continue
         after = at + 1
-        if words[after].group().lower() == "the" and after + 1 < len(words):
-            # "the old town" names nowhere; "the Costa del Sol" does.
+        if said[after] == "the" and after + 1 < len(words):
+            # "the old town" names nowhere; "the algarve" may.
             after += 1
-            if after not in read and words[after].group()[0].isupper():
+            if after not in read and fold(said[after]) not in _NOWHERE | _ORDINARY:
                 return True
             continue
-        spoken = words[after].group()
-        if after in read or fold(spoken) in _ORDINARY or spoken.lower().endswith("ing"):
+        if after in read or fold(said[after]) in _ORDINARY | _NOWHERE:
             continue
-        if spoken[0].isupper() or not read:
+        if said[after].endswith("ing"):
+            continue
+        # After an opening "Is", an unknown word counts whatever else was read.
+        if word in _OPENING or words[after].group()[0].isupper() or not read:
             return True
     return False
 

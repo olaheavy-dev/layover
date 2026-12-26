@@ -589,7 +589,16 @@ async def test_a_misread_question_never_takes_a_word_for_a_place(
         "Is it safe to fly to Sharm?",
         "Is it safe to visit Sharm?",
         "Is it safe to fly from Rome to Sharm?",
-        "Do I need a Turkey visa?",
+        # Round 1b: whatever the letters' case.
+        "Is it safe to fly to the algarve?",
+        "Is it safe to fly to the costa del sol?",
+        "Is it safe to travel to the dolomites?",
+        "Is it safe to fly to Rome and visit the dolomites?",
+        "Is sharm safe?",
+        "how safe is sharm?",
+        "Do I need a Sharm visa?",
+        "do i need a sharm visa?",
+        "Do I need a sharm vaccine?",
     ],
 )
 async def test_a_misread_question_about_somewhere_unread_asks_which_place(
@@ -688,3 +697,45 @@ async def test_a_misread_question_with_a_clear_advice_phrase_goes_to_gov_uk(
 ) -> None:
     _, steps, _ = await asked_about(Script(sure(intent)), text, trip)
     assert steps == ["classify", "research"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Do I need a visa?",
+        "Do I need a tourist visa?",
+        "Do I need a transit visa?",
+        "Do I need a work visa?",
+        "Do I need an entry visa?",
+        "Do I need a Schengen visa?",
+        "Do I need a malaria vaccine?",
+        "How safe is it?",
+        "Is it safe to walk at night?",
+        "Is it safe to drink the water?",
+        "Is the metro safe at night?",
+        "Is it safe for my daughter Charlotte to fly alone?",
+    ],
+)
+async def test_a_misread_question_that_names_nowhere_is_about_the_trips_place(text: str) -> None:
+    _, steps, asked = await asked_about(
+        Script(sure("fares_and_transport")), text, ("Lisbon", "Portugal")
+    )
+    assert steps == ["classify", "research"]
+    assert asked.places == ["Lisbon, Portugal"]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        ("Do I need a Turkey visa?", "Turkey, Turkey"),
+        ("How safe is Peru?", "Peru, Peru"),
+        ("how safe is peru for solo women?", "Peru, Peru"),
+        ("Safe to visit Peru?", "Peru, Peru"),
+    ],
+)
+async def test_a_misread_question_gets_the_place_it_names(
+    text: str, place: str, trip: tuple[str, str] | None
+) -> None:
+    _, _, asked = await asked_about(Script(sure("fares_and_transport")), text, trip)
+    assert asked.places == [place]

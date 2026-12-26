@@ -143,7 +143,11 @@ _CLEAR = re.compile(
     r"|travel (?:advice|insurance)|entry requirements?"
     r"|dangerous|pickpocket\w*|terroris\w*|scams?|scamm\w+)\b"
 )
-_SAFE = re.compile(r"\b(?:is|are|be|feel)\b[^.?!]{0,40}?\b(?:un)?safe\b(?! (?:amount|time)\b)")
+_SAFE = re.compile(
+    r"(?:\b(?:is|are|be|feel)\b[^.?!]{0,40}?\b(?:un)?safe\b|\bhow (?:un)?safe\b"
+    r"|\bsafe(?= to (?:visit|travel|go|fly|walk|drink|swim)\b))"
+    r"(?! (?:amount|time|bet|seat)\b)"
+)
 # "Is this chat safe?", "Is my password safe?": about Layover or an account, not a place.
 _NOT_A_PLACES_SAFETY = re.compile(
     r"\b(?:this (?:chat|app|site|website)|layover|passwords?|(?:my|your) data)\b"
