@@ -235,8 +235,8 @@ class _Run:
         self.facts.saved = self.turn.saved if held else ()
         return PlaceChosen(status="chosen", name=target.name, country=target.country)
 
-    def observe(self, refused: NotSearchable) -> None:
-        self.not_searchable = refused
+    def observe(self, refused: NotSearchable, topic: str) -> None:
+        self.not_searchable, self.topic = refused, topic
         if refused.name:
             self.searched = PlaceAsk(name=refused.name)
 

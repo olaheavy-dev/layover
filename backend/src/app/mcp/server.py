@@ -71,12 +71,12 @@ SearchFn = Callable[[SearchQuery], Awaitable[WebResults | SearchRefused]]
 def build_server(
     search: SearchFn,
     *,
-    on_not_searchable: Callable[[NotSearchable], None] | None = None,
+    on_not_searchable: Callable[[NotSearchable, str], None] | None = None,
     facts: asking.FactAccess | None = None,
 ) -> MCPServer:
-    """`on_not_searchable` (the baseline's) is told why a question could not be searched, so its
-    reply can use the same fixed wording as the team's. Without `facts`, `place_fact` and
-    `search_guides` answer that there is no place."""
+    """`on_not_searchable` (the baseline's) is told why a question could not be searched, and the
+    topic it was about, so its reply can use the same fixed wording and guards as the team's.
+    Without `facts`, `place_fact` and `search_guides` answer that there is no place."""
     server = MCPServer(
         "layover",
         instructions=(
@@ -101,12 +101,12 @@ def build_server(
         except ValidationError:
             refused = NotSearchable(reason="no_place")  # longer than any listed name
             if on_not_searchable is not None:
-                on_not_searchable(refused)
+                on_not_searchable(refused, topic)
             return refused
         query = build_query([ask], topic)
         if isinstance(query, NotSearchable):
             if on_not_searchable is not None:
-                on_not_searchable(query)
+                on_not_searchable(query, topic)
             return query
         return await search(query)
 

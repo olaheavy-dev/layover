@@ -978,6 +978,22 @@ async def test_baseline_leaves_an_advice_words_topic_with_the_search(models: Age
     assert reply.text == WEB_TEXT
 
 
+@pytest.mark.parametrize("outcome", ["clarify", "web_search"])
+async def test_baseline_keeps_the_topic_of_a_search_that_needs_a_country(
+    models: AgentModels, outcome: Outcome
+) -> None:
+    """Codex on #514: a refused search still says the question was about tap water, so it is
+    asked about for the search and never answered as advice."""
+    script = [
+        tool_call("web_search", place="Valencia", topic="tap_water", country=None),
+        Reply(answer_of(outcome).model_dump_json()),
+    ]
+    reply, _, asked = await guarded(models, "Is tap water safe in Valencia?", script)
+    assert asked == []
+    assert reply.text == WHICH_COUNTRY_TEXT.format(name="Valencia")
+    assert reply.widgets == []
+
+
 MISREADINGS: list[tuple[Outcome, Intent | None]] = [
     ("not_yet", "fares_and_transport"),
     ("not_yet", "itinerary"),
