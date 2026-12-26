@@ -20,6 +20,7 @@ import pytest
 
 from app.sources import osm_dining, wikivoyage_see
 from app.sources.errors import SourceFailed
+from app.sources.mediawiki import PageTooLarge
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets, load_recording
 
 WIKIVOYAGE_API = "https://en.wikivoyage.org/w/api.php"
@@ -423,3 +424,15 @@ async def test_a_picture_inside_a_listing_is_not_part_of_its_words(
 
     assert found is not None
     assert found.content == shown
+
+
+@pytest.mark.anyio
+async def test_an_answer_over_the_size_limit_is_not_read_to_the_end() -> None:
+    """A MediaWiki page holds 2 MB of wikitext at most; 5,000,001 bytes is over the limit."""
+
+    def huge(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b" " * 5_000_001)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(huge)) as client:
+        with pytest.raises(PageTooLarge):
+            await wikivoyage_see.guide_for("Lisbon", "Q597", client=client)
