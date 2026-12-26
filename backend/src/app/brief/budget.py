@@ -58,10 +58,18 @@ _PATTERNS = _patterns()
 _HEDGE = re.compile(r"^(?:about|around|roughly|approx\.?|approximately|up to|max|maximum|under) ")
 
 # "budget" or "budget of" before the figure, and "in total" and its kin after it, only say the
-# figure is the whole budget. Each is dropped once, at the very end, so "£800 total in total"
-# stays unclear.
+# figure is the whole budget. So does "for two": a number of people makes it the total for them all
+# (owner, 26 Dec 2026, #496), and never changes the figure or the number of travellers. One person
+# is left out, as "for one" may be a price each; so is "for two nights". Each is dropped once, at
+# the very end, so "£800 total in total" stays unclear.
 _LEAD = re.compile(r"^budget(?: of)? ")
-_TRAIL = re.compile(r" (?:in total|total|altogether|all in|all-in)$")
+_TOTAL = r" (?:in total|total|altogether|all in|all-in)"
+_TWO_OR_MORE = r"(?:[2-9]|[1-9]\d|two|three|four|five|six|seven|eight|nine|ten)"
+_PARTY = (
+    rf" for (?:(?:the )?{_TWO_OR_MORE}(?: of us| people| adults| travellers)?"
+    r"|both(?: of us)?|us(?: both| all)?|all(?: of us)?)"
+)
+_TRAIL = re.compile(rf"(?:{_TOTAL}(?:{_PARTY})?|{_PARTY}(?:{_TOTAL})?)$")
 
 
 def _amount(groups: re.Match[str]) -> Decimal:

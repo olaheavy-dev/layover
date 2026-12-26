@@ -329,7 +329,6 @@ def test_parse_budget_euro_total_is_named_not_converted() -> None:
         "£800 per person",
         "£800 each",
         "£800 pp",
-        "£800 for both of us",
         "in total",
         "budget",
         "£0 in total",
@@ -345,3 +344,80 @@ def test_parse_budget_total_phrase_does_not_make_unclear_text_clear(text: str) -
     exact total (a zero budget is a likely slip, decision 0011 rule 4).
     """
     assert parse_budget(text) == Unclear(text)
+
+
+# --- "for two" and its kin (#496) ---
+
+
+def test_parse_budget_for_two_is_the_total() -> None:
+    """Working: "£800 for two" is 800 pounds for everyone, never 800 x 2; 800 x 100 = 80,000 pence.
+
+    Source: the owner's answer of 26 Dec 2026, "Yes, it's the total" (decision register, #496);
+    1 pound = 100 pence (GBP's minor-unit exponent 2, backend/src/app/data/currencies.json, ISO
+    4217 List One).
+    """
+    for text in (
+        "£800 for two",
+        "about £800 for two",
+        "about £800 for 2",
+        "£800 for the two of us",
+        "£800 for two of us",
+        "£800 for both of us",
+        "£800 for us both",
+        "£800 for all of us",
+        "£800 for 2 people",
+        "800 pounds for two adults",
+        "budget of £800 for four",
+        "£800 in total for two",
+        "£800 for two in total",
+    ):
+        assert parse_budget(text) == pence(80_000), text
+
+
+def test_parse_budget_a_price_for_each_person_stays_unclear() -> None:
+    """Working: a price for each person is not the total, and one person's share of a trip for more
+    is not either, so no figure is worked out.
+
+    Source: the owner's answer of 26 Dec 2026 (decision register, #496): "£800 each" and "£800 per
+    person" are still asked about.
+    """
+    for text in (
+        "£800 each",
+        "£800 each for two",
+        "£800 for two each",
+        "£800pp",
+        "£800pp for two",
+        "£800 per person",
+        "£800 per person for two",
+        "£800 for each of us",
+        "£800 for one",
+        "£800 for 1",
+        "£800 for 1 person",
+    ):
+        assert parse_budget(text) == Unclear(text), text
+
+
+def test_parse_budget_for_a_time_or_a_part_of_the_trip_stays_unclear() -> None:
+    """Working: "for two nights" or "for flights" may be a part of the budget, so no figure is
+    worked out.
+
+    Source: the traveller's words; only a number of people is the owner's answer of 26 Dec 2026
+    (decision register, #496).
+    """
+    for text in (
+        "£800 for two nights",
+        "£800 for 2 weeks",
+        "£800 for flights",
+        "£800 for two for flights",
+        "£800 for two for two",
+        "£800 for 0",
+    ):
+        assert parse_budget(text) == Unclear(text), text
+
+
+def test_parse_budget_other_currency_for_two_is_still_named() -> None:
+    """Working: "€900 for two" names euros; no conversion, so no figure is worked out.
+
+    Source: the traveller's words "€900 for two"; ISO 4217 code EUR for the euro sign.
+    """
+    assert parse_budget("€900 for two") == OtherCurrency("EUR")
