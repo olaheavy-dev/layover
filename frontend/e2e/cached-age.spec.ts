@@ -101,23 +101,33 @@ test.describe("Cached label tooltip with a mouse", () => {
   test("stays open while the mouse moves from the word onto it, and closes when it leaves", async ({
     page,
   }) => {
+    // The page's clock is held, so how long the real mouse takes on a busy machine cannot matter
+    // (#440): only `runFor` lets the 300 ms close delay pass.
+    await page.clock.install();
     await page.goto(PAGE);
     const label = page.locator(WITH_LINK).locator("visible=true").first();
     const word = label.locator(WORD);
     const tooltip = label.getByRole("tooltip");
     await word.scrollIntoViewIfNeeded();
     const from = (await word.boundingBox())!;
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    const x = from.x + from.width / 2;
+    await page.mouse.move(x, from.y + from.height / 2);
     await expect(tooltip).toBeVisible();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const to = (await tooltip.boundingBox())!;
-    // Few steps: each waits for the browser, and on a busy machine 40 of them spent longer in the
-    // 16 px gap than the close delay (#440). Five, about 7 px apart, still stop inside the gap.
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
-    // Longer than the close delay, so a tooltip that closed on the way would be gone by now.
-    await page.waitForTimeout(600);
+    const gap = from.y - (to.y + to.height);
+    expect(gap).toBeGreaterThan(0);
+    // Into the gap, for less than the close delay.
+    await page.mouse.move(x, from.y - gap / 2);
+    await page.clock.runFor(200);
+    await expect(tooltip).toBeVisible();
+    // Onto the tooltip, for longer than it: reaching the tooltip stopped the close.
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2);
+    await page.clock.runFor(600);
     await expect(tooltip).toBeVisible();
     // Away from both: it closes.
-    await page.mouse.move(to.x + to.width / 2, Math.max(0, to.y - 150), { steps: 5 });
+    await page.mouse.move(to.x + to.width / 2, Math.max(0, to.y - 150));
+    await page.clock.runFor(400);
     await expect(tooltip).toBeHidden();
   });
 });
