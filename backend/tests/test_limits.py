@@ -74,3 +74,32 @@ async def test_a_streamed_body_to_a_typed_endpoint_is_a_413_not_a_parse_error(
     )
     assert response.status_code == 413
     assert response.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.parametrize(
+    ("declared", "instance"),
+    # A declared length is refused before routing, so no route is matched yet; a streamed body is
+    # refused while the matched route reads it.
+    [(True, "unmatched"), (False, "/things/{thing_id}")],
+    ids=["content_length", "streamed"],
+)
+async def test_a_413_never_holds_the_raw_path(
+    small_app: FastAPI, declared: bool, instance: str
+) -> None:
+    """#160: a path can hold a private ID, so the instance is the route's template."""
+
+    @small_app.post("/things/{thing_id}")
+    async def thing(thing_id: str, request: Request) -> int:
+        return len(await request.body())
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"x" * 11
+
+    response = await post(
+        small_app,
+        "/things/0f8fad5b-d9cb-469f-a165-70867728950e",
+        content=b"x" * 11 if declared else chunks(),
+    )
+    assert response.status_code == 413
+    assert response.json()["instance"] == instance
+    assert "0f8fad5b" not in response.text
