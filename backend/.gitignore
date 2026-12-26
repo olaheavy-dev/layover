@@ -1,5 +1,6 @@
 # Owned by house-template-fastapi.
-.venv/
+# No trailing slash: it would not match a symlinked .venv, as a worktree may have (#346).
+.venv
 __pycache__/
 *.py[cod]
 .mypy_cache/
