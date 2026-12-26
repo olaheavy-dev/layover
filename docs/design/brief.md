@@ -236,7 +236,7 @@ Owner's answers on 20 Nov 2026, after the agent compared homescout's image direc
 | Illustrations | Welcome, empty states, errors, link not found | The style the owner picks in the side-by-side test | Decorative, with a text alternative, and never carrying information that the text does not give (as in homescout) |
 | Map pictures | The trip screens on the boards | Committed screenshots of the real OpenFreeMap Liberty map (`docs/design/boards/maps/`), framed for 390 and 1440 px and only cropped in between **(agent's call)** (owner: "Screenshots of real tiles (Recommended)", 29 Nov 2026) | Each one registered in `docs/assets/README.md`, with the OpenStreetMap and OpenMapTiles credit on the screen. OpenFreeMap's terms say users may not "Collect data from the service in automated ways, except for offline downloads" ([terms](https://openfreemap.org/tos/)). The owner chose "Accept as is" on 29 Nov 2026 and gave no further reason; the question put the line as being about bulk data collection, not a few views opened in a browser as a visitor would |
 
-**Why AI only for mood scenes** **(agent's reason)**: a generated picture of Lisbon would be an invented fact about a real place (decision 0011, rule 1). A generated suitcase by a window is not.
+**Why AI only for mood scenes** **(agent's reason; kept as a record, the scenes were dropped on 26 Dec 2026)**: a generated picture of Lisbon would be an invented fact about a real place (decision 0011, rule 1). A generated suitcase by a window is not.
 
 ## Sample content on the boards
 

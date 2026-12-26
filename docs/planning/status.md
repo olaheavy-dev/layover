@@ -34,10 +34,10 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 ## Next steps
 
-1. **Finish this gate's tidy-up:** the backend, website and records pull requests. The gate also needs the Floorplan map `docs/floorplan/build-3.html`, checked as AGENTS.md says, with its rows in `docs/README.md` and `third-party.md`.
+1. **Finish this gate's tidy-up:** the backend, website and records pull requests. The gate also needs the Floorplan map `docs/floorplan/build-3.html`, checked as AGENTS.md says, with its rows in `docs/README.md` and `third-party.md`. The map may raise CodeQL's `js/missing-origin-check` again (as alerts #19 and #21 did); the owner decides on the dismissal before the merge.
 2. **The place list, as one job with its own short plan** ("Right after the tidy-up (Recommended)", 26 Dec 2026): #467 (order by population from Wikidata), #490, #491, #418 (decided: use Wikidata's name) and #487.
-3. **The shared templates** ("After the place list (Recommended)"): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
-4. **From January 2027, the paid evaluation run (#456):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
+3. **The shared templates** ("After the place list (Recommended)", 26 Dec 2026; plan and answers: [batch D](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md)): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 and #345 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
+4. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
 5. **Step 4** (fares and compare).
 
 ## Blockers and open decisions
@@ -82,7 +82,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 - Heavy checks run one at a time (3.8 GB of memory, no swap; agent-workflows#78).
 - The push hook refuses any redirect on `git push`. Worktrees outside `/workspace` are refused (use `/workspace/.worktrees/`, excluded through `.git/info/exclude`; `.worktrees/` in `.gitignore` would make it the default).
 - Dependabot may replace a group pull request with a new one, so a batch plan names the group, not the number.
-- Refused or failing sites: `www.iata.org` and `docs.ag-ui.com` (proxy; infra#148), `ourairports.com` (certificate; its GitHub mirror works) and, at the last checks, `eslint.org` and `prettier.io`. `support.travelpayouts.com` refuses automated readers.
+- Refused or failing sites: `www.iata.org`, `docs.ag-ui.com` (proxy; infra#148) and `ourairports.com` (certificate; its GitHub mirror works). `support.travelpayouts.com` refuses automated readers.
 
 ## Owner to-dos
 
@@ -111,7 +111,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 **Copy reviews** (the wording ships as written; the linked text lists it)
 - Steps 1 and 2: #94, #98, #163 (PR A), #200 (web search, and whether the rule card on "How Layover works" names the fifth label), #187 (PR C), #189 (PR B), #224 (PR E1), decision 0019's two replies (#216) and its topic words.
-- Batch B: climate chart, holidays, currency and rate lines ([plan](../superpowers/plans/2026-12-09-batch-b-widgets-contract.md)). The line of #295, "No national public holidays in {Month} {year}. Regional holidays may still apply." shows for most countries. Holiday names in American English where a country has no English of its own.
+- Batch B: climate chart, holidays, currency and rate lines ([plan](../superpowers/plans/2026-12-09-batch-b-widgets-contract.md)). The line of #295, "No national public holidays in {Month} {year}. Regional holidays may still apply." shows for most countries. Holiday names in American English where a country has no English of its own, and local names in others, such as Hong Kong's "The first day of January".
 - #250: the cost estimate and the compare card word the over-budget line differently; decide whether they match. "Source: Not known" now shows on every filled widget with no source label.
 - #282 ("Cached, downloaded {date}"), #291 (the card that cannot load), #285 (the failed web search footer).
 - Batch G: the renders' words against the shipped ones (register, 14 Dec 2026, C1; on the shared trip, "as of {date}" is now in the age tooltip).
