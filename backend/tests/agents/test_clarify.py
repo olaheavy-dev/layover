@@ -140,6 +140,14 @@ def test_a_long_list_is_quick(piece: str) -> None:
     assert time.perf_counter() - start < 2
 
 
+@pytest.mark.parametrize("piece", ["from to ", "from Rome, ", "out of Peru and "])
+def test_places_in_a_long_message_is_quick(piece: str) -> None:
+    places_in("Is Peru safe?")  # reads the list of places once
+    start = time.perf_counter()
+    places_in(piece * (4_000 // len(piece)))
+    assert time.perf_counter() - start < 2
+
+
 def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
     """The longest is "Dadra and Nagar Haveli and Daman and Diu": four pieces."""
     pieces = max(len(_SEPARATOR.split(place.name)[::2]) for place in places())
@@ -150,7 +158,7 @@ def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
     ("message", "names"),
     [
         ("Is it safe to fly to Lisbon right now?", ["Lisbon"]),
-        ("is it safe in lisbon?", ["lisbon"]),
+        ("is it safe in lisbon?", []),  # round 3: a lower-case town asks
         ("Do I need a visa for the Netherlands or New Zealand?", ["Netherlands", "New Zealand"]),
         ("Is the USA safe?", ["USA"]),
         ("Is it safe to go to Nice?", ["Nice"]),
@@ -170,6 +178,30 @@ def test_no_listed_name_has_more_pieces_than_are_joined() -> None:
         # Where the traveller leaves from is not the place they ask about.
         ("Is it safe to fly from Rome to Sharm?", []),
         ("Is it safe to fly from London to Peru?", ["Peru"]),
+        # Round 3: a lower-case name counts only for a country, a reviewed name or a short form.
+        ("Is it safe to fly in hurricane season?", []),
+        ("Are scams common in metro stations?", []),
+        ("Is it safe to go to church, since it's late?", []),
+        ("Is it safe to travel to holland?", ["holland"]),
+        # A name followed by another capitalised word is part of that word's name.
+        ("Is it safe to go to Temple Bar?", []),
+        ("Is it safe in Metro Centre?", []),
+        ("Is it safe to go to Jordan Aviation?", []),
+        # Nothing between "from", "out of" or "between" and the next "to" counts.
+        ("Is it safe to fly from Paris, France to NYC?", []),
+        ("Is it safe to fly from Rome, Italy to Sharm?", []),
+        ("Is it safe to fly from Peru and Bolivia to Sharm?", []),
+        ("Is it safe to fly out of Kenya to Sharm?", []),
+        ("Is it safe to travel between Thailand and Laos?", []),
+        ("Is it safe to travel from Thailand to Laos?", ["Laos"]),
+        ("Is it safe to fly to Malta?", ["Malta"]),
+        ("Is it safe to fly to Morocco?", ["Morocco"]),
+        ("Is it safe to fly to The Gambia?", ["The Gambia"]),
+        ("Is it safe to fly to Rome?", ["Rome"]),
+        ("Is it safe to fly to Nice?", ["Nice"]),
+        # A short form or a reviewed name may open the message, as a country's name does.
+        ("USA entry requirements", ["USA"]),
+        ("Holland travel advice", ["Holland"]),
     ],
 )
 def test_places_named_in_a_sentence(message: str, names: list[str]) -> None:

@@ -621,6 +621,18 @@ async def test_a_misread_question_never_takes_a_word_for_a_place(
         "Is it safe to drink the water?",
         "Is the metro safe at night?",
         "Is it safe for my daughter Charlotte to fly alone?",
+        # Round 3.
+        "Is it safe to fly in hurricane season?",
+        "Are scams common in metro stations?",
+        "Is it safe to go to church, since it's late?",
+        "Is it safe to go to Temple Bar?",
+        "Is it safe in Metro Centre?",
+        "Is it safe to fly from Paris, France to NYC?",
+        "Is it safe to fly from Rome, Italy to Sharm?",
+        "Is it safe to fly from Peru and Bolivia to Sharm?",
+        "Is it safe to fly out of Kenya to Sharm?",
+        "Is it safe to travel between Thailand and Laos?",
+        "is it safe in lisbon?",
     ],
 )
 async def test_a_misread_question_about_somewhere_unread_asks_which_place(
@@ -733,6 +745,15 @@ async def test_a_misread_question_with_a_clear_advice_phrase_goes_to_gov_uk(
         ("Thailand overstay fine?", "Thailand, Thailand"),
         ("Mexico scams", "Mexico, Mexico"),
         ("Colombia: dangerous?", "Colombia, Colombia"),
+        # Round 3.
+        ("Is it safe to travel from Thailand to Laos?", "Laos, Laos"),
+        ("Is it safe to fly to Malta?", "Malta, Malta"),
+        ("Is it safe to fly to Morocco?", "Morocco, Morocco"),
+        ("Is it safe to fly to The Gambia?", "The Gambia, The Gambia"),
+        ("Is it safe to fly to the usa?", "United States, United States"),
+        ("Is it safe to fly to Nice?", "Nice, France"),
+        ("USA entry requirements", "United States, United States"),
+        ("Holland travel advice", "Netherlands, Netherlands"),
     ],
 )
 async def test_a_misread_question_gets_the_place_it_names(

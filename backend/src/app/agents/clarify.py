@@ -119,8 +119,7 @@ def places_listed(message: str) -> list[str]:
     return list(dict.fromkeys(names)) if len(names) > 1 else []
 
 
-# A word in a sentence is a place only right after one of these, or after a comma. "from" is left
-# out: where the traveller leaves from is not the place they ask about.
+# A word in a sentence is a place only right after one of these, or after a comma.
 _BEFORE_A_PLACE = frozenset(
     {"to", "in", "for", "of", "near", "around", "about", "visit", "and", "or"}
 )
@@ -131,8 +130,9 @@ _NEEDS_A_PLACE = frozenset({"visa", "visas", "vaccine", "vaccines"})
 
 @cache
 def _countries() -> frozenset[str]:
-    """The countries' names, folded: the one kind of name read at the start of a message ("Peru
-    entry requirements"). A town's may be an ordinary word there ("Metro", "Hurricane")."""
+    """The countries' names, folded: with short forms and reviewed names, the only ones read in
+    lower case or at the start of a message ("Peru entry requirements"). A town's may be an
+    ordinary word there ("Metro", "Hurricane")."""
     return frozenset(fold(p.name) for p in places() if p.kind == "country")
 
 
@@ -147,9 +147,16 @@ def _opens(message: str, words: Sequence[re.Match[str]], at: int) -> bool:
     return not before or before[-1] in ".?!" or _how_safe(words, at)
 
 
+def _reviewed_or_short(phrase: str) -> bool:
+    """Whether the words are a short form ("usa") or a reviewed name such as "Holland"."""
+    return phrase.upper() in _SHORT_FORMS or known_name(fold(phrase)) is not None
+
+
 def _places_at(message: str, words: Sequence[re.Match[str]]) -> dict[int, int]:
     """Where a place's name starts and ends, in words: a place's own name on the list, a
-    reviewed name such as "Holland", or a short form in capitals ("USA"). The longest wins."""
+    reviewed name such as "Holland", or a short form ("USA"). In lower case only a country, a
+    reviewed name or a short form counts: "hurricane" and "since" are towns too. The longest
+    wins."""
     found: dict[int, int] = {}
     at = 0
     while at < len(words):
@@ -169,7 +176,8 @@ def _places_at(message: str, words: Sequence[re.Match[str]]) -> dict[int, int]:
                     and (before in ("to", "in") or asked)
                 )
             else:
-                is_place = phrase in _SHORT_FORMS or bool(listed_name(phrase) or known_name(folded))
+                town = not phrase[0].islower() and listed_name(phrase) is not None
+                is_place = town or folded in _countries() or _reviewed_or_short(phrase)
             if is_place:
                 found[at] = end
                 at = end - 1
@@ -183,25 +191,44 @@ def _stands_as_a_place(message: str, words: Sequence[re.Match[str]], at: int, en
     comma, or after an opening "Is" or "Are", with "the" between only for a name that takes it."""
     start, before = words[at].start(), at - 1
     phrase = message[start : words[end - 1].end()]
-    after = words[end].group().lower() if end < len(words) else ""
-    if after in _NEEDS_A_PLACE:
+    after = words[end].group() if end < len(words) else ""
+    # "Temple Bar", "Metro Centre": the next capitalised word makes it another name.
+    if after[:1].isupper() and not message[words[end - 1].end() : words[end].start()].strip():
+        return False
+    if after.lower() in _NEEDS_A_PLACE:
         return True  # "a Turkey visa"
     if [w.group().lower() for w in words[max(at - 2, 0) : at]] == ["how", "safe"]:
         return True  # "how safe Peru is"
     if before >= 0 and words[before].group().lower() == "the":
-        short = phrase.upper() in _SHORT_FORMS or known_name(fold(phrase))
-        if _name(f"the {phrase}") not in _WITH_THE and not short:
+        if _name(f"the {phrase}") not in _WITH_THE and not _reviewed_or_short(phrase):
             return False
         start, before = words[before].start(), before - 1
     lead = message[:start].rstrip()
     if lead.endswith(","):
         return True
     if before < 0:
-        return fold(phrase) in _countries()
+        return fold(phrase) in _countries() or _reviewed_or_short(phrase)
     word = words[before].group().lower()
     if word in _BEFORE_A_PLACE:
         return True
     return word in _OPENING and _opens(message, words, before)
+
+
+def _left_from(words: Sequence[re.Match[str]]) -> frozenset[int]:
+    """The words after "from", "out of" or "between" and before the next "to": where the
+    traveller leaves from, not the place they ask about."""
+    found: set[int] = set()
+    leaving, before = False, ""
+    for at, word in enumerate(words):
+        if leaving:
+            found.add(at)
+        now = word.group().lower()
+        if now == "to":
+            leaving = False
+        elif now in ("from", "between") or (before, now) == ("out", "of"):
+            leaving = True
+        before = now
+    return frozenset(found)
 
 
 def places_in(message: str) -> list[str]:
@@ -209,10 +236,11 @@ def places_in(message: str) -> list[str]:
     "on Delta" name none. An ordinary word that is also a place's name is not one. For a message
     the classifier reads no places from (an advice question it read as something else)."""
     words = list(_WORD.finditer(message))
+    left = _left_from(words)
     found = [
         message[words[at].start() : words[end - 1].end()]
         for at, end in _places_at(message, words).items()
-        if _stands_as_a_place(message, words, at, end)
+        if at not in left and _stands_as_a_place(message, words, at, end)
     ]
     return list(dict.fromkeys(found))
 
