@@ -62,3 +62,8 @@ def test_the_table_names_its_source_licence_and_date() -> None:
     assert source["licence"] == "CC0"
     assert source["url"].startswith("https://")
     assert date.fromisoformat(source["downloaded"])
+
+
+def test_a_settlement_on_a_larger_island_has_no_row() -> None:
+    """Askøy (Q10419861) is a settlement; the guide of that name covers the whole island."""
+    assert "Q10419861" not in guide_items()
