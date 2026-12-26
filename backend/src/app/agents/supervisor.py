@@ -38,6 +38,7 @@ The trip's state is loaded and saved by the caller (app/chat/run.py), never kept
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
@@ -295,6 +296,10 @@ GUIDE_TOPICS = frozenset(
 MISREAD_INTENTS: frozenset[Intent] = frozenset({"fares_and_transport", "itinerary", "not_travel"})
 
 
+def _says_there(text: str) -> bool:
+    return re.search(r"\bthere\b", text, re.IGNORECASE) is not None
+
+
 def advice_or_guide(
     text: str, intent: Intent | None, topic: str | None
 ) -> Literal["advice", "guide"] | None:
@@ -311,7 +316,10 @@ def advice_or_guide(
         return None
     if intent in MISREAD_INTENTS:
         clear = asks_clear_advice(
-            text, fares=intent == "fares_and_transport", plan=intent == "itinerary"
+            text,
+            fares=intent == "fares_and_transport",
+            plan=intent == "itinerary",
+            somewhere=intent != "not_travel" or bool(places_in(text)) or _says_there(text),
         )
         return "advice" if clear else None
     if asks_advice(text):

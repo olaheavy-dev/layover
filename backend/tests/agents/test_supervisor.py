@@ -740,3 +740,31 @@ async def test_a_misread_question_gets_the_place_it_names(
 ) -> None:
     _, _, asked = await asked_about(Script(sure("fares_and_transport")), text, trip)
     assert asked.places == [place]
+
+
+@pytest.mark.parametrize("trip", TRIPS, ids=["no_trip", "lisbon_trip"])
+@pytest.mark.parametrize(
+    ("text", "step"),
+    [
+        ("Is it safe to eat chicken that's pink?", "decline"),
+        ("Is my house safe while I'm away?", "decline"),
+        ("How do I renew my passport?", "research"),
+        ("How do I spot a phone scam?", "decline"),
+        ("Is aspirin safe for dogs?", "decline"),
+        ("Is it safe to invest in shares?", "decline"),
+        ("Do I need a flu jab?", "decline"),
+        ("Is Egypt dangerous?", "research"),
+        ("Is ChatGPT safe to use?", "decline"),
+        ("Write a film plot about a terrorist", "decline"),
+        ("What is a visa debit card?", "research"),
+        # "there" is somewhere, though code cannot say where.
+        ("Is it safe to go there now?", "research"),
+    ],
+)
+async def test_not_travel_takes_a_place_for_the_words_that_are_said_of_anything(
+    text: str, step: str, trip: tuple[str, str] | None
+) -> None:
+    """Round 2 of the gate's review: "safe", "scam" and the like count only with a place or
+    "there"; "visa", "passport", "vaccine", "malaria" and "travel advice" count alone."""
+    _, steps, _ = await asked_about(Script(sure("not_travel")), text, trip)
+    assert steps == ["classify", step]
