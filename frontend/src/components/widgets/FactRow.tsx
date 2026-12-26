@@ -54,7 +54,11 @@ export type LoadingShape = {
   // A small line under the source labels (the advice row's "Layover’s copy").
   sourceNote?: string;
   sources?: [status: string, name: string, link?: "link"][];
+  // The rest of the label, where the filled row's label is longer (a weather row names its months).
+  labelRest?: string;
   // Lines of the paragraph under the row (the `extra`), and a 44 px link under it when true.
+  // `extraBold` is its opening words that the filled row draws in bold, which are wider (#455).
+  extraBold?: string;
   extra?: string;
   link?: boolean;
 };
@@ -151,6 +155,12 @@ export function FactRow({
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
           <h3 id={labelId} tabIndex={-1} className="scroll-mt-16 text-base font-semibold">
             {label}
+            {loading && placeholder?.labelRest ? (
+              <span aria-hidden="true">
+                {" "}
+                <TextBar>{placeholder.labelRest}</TextBar>
+              </span>
+            ) : null}
           </h3>
           {detail ? (
             <div className="text-text-secondary text-sm">{detail}</div>
@@ -209,6 +219,13 @@ export function FactRow({
         <>
           {placeholder?.extra ? (
             <p className="text-sm" aria-hidden="true">
+              {placeholder.extraBold ? (
+                <>
+                  <strong>
+                    <TextBar>{placeholder.extraBold}</TextBar>
+                  </strong>{" "}
+                </>
+              ) : null}
               <TextBar>{placeholder.extra}</TextBar>
             </p>
           ) : null}

@@ -285,6 +285,8 @@ function ClimateRow({ widget }: { widget: Climate }) {
         figure={null}
         source={null}
         placeholder={{
+          // The filled row's label names its months, and takes a second line on a narrow phone.
+          labelRest: names.length > 0 ? undefined : "in April, May and June",
           detail: [
             "May: highs of 22°C, lows of 14°C and 5 rainy days, typically.",
             { small: "Averages for 1991–2020" },

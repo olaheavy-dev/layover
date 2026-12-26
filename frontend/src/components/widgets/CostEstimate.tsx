@@ -374,8 +374,8 @@ function CostRow({ widget }: { widget: Cost }) {
             ["Cached", "Travelpayouts"],
             ["Cached", "Wikivoyage, Lisbon"],
           ],
-          extra:
-            "About £20 under your £800 budget on the known costs. The costs that are not known could take it over.",
+          extraBold: "About £20 under your £800 budget on the known costs.",
+          extra: "The costs that are not known could take it over.",
         }}
       />
     );

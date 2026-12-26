@@ -59,6 +59,8 @@ async function heights(page: Page, specimen: string, selector: string) {
 // The placeholders drawn for the trip panel also hold at the narrowest and widest common phones:
 // a text near the wrapping edge can be the same height at one width and not at the next (#369).
 const PHONE_SPECIMENS = [
+  "row-cost_estimate",
+  "row-climate_chart",
   "row-money",
   "row-daylight",
   "row-sea_conditions",
