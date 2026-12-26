@@ -27,14 +27,12 @@
 | #487: how many places are affected? | 57 places have no guide on their own item but one with the same title on the area Wikidata puts them in or makes them the capital of (Sicily, Palawan, Bohol, Kristiansand, Tromsø, Ålesund). Tulum is one more, found by hand |
 | #490: what is wrong? | Wikidata's only country statement for Yakassé-Feyassé is "Paris" |
 
-## Decisions the owner makes
+## The owner's decisions (prompt window, 26 Dec 2026; no reasons given)
 
-1. **The order (#467):** sitelinks (recommended) or population, which the register names today.
-2. **Cook Islands, Niue and Tokelau (#491):** Rarotonga, Aitutaki and Niue can also be a trip's place (recommended), or the three are listed for questions only.
-3. **Yakassé-Feyassé (#490):** moved to Ivory Coast as a recorded data error, with an already saved trip left as it was saved (recommended) or corrected too.
-4. **Names with more than seven places (Victoria, San José):** still ask for the country (recommended), or offer the best-known seven.
-
-The tasks below follow the recommendations and change if the owner chooses otherwise.
+1. **The order (#467):** "Best known first (Recommended)", by sitelinks. This replaces "by population".
+2. **Cook Islands, Niue and Tokelau (#491):** "Add three islands too (Recommended)": Rarotonga, Aitutaki and Niue can also be a trip's place; Tokelau is for questions only.
+3. **Yakassé-Feyassé (#490):** "Move it, keep old trips (Recommended)".
+4. **Names with more than seven places (Victoria, San José):** "Keep asking (Recommended)", so nothing changes.
 
 ## Global Constraints
 
