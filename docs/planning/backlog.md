@@ -66,6 +66,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 237 | #454 | The lines showing what Layover checked are lost on reload | Build 4 | `noticed` during step 3 |
 | 273 | #506 | Rare wordings of a misread safety question can pick up the wrong place | Build 4 | `noticed` in the step 3 gate's reviews; #456's run says how often a question is misread |
 | 276 | #510 | A short reply to "Which place do you mean?" can lose the first question | Build 4 | `noticed` in the step 3 gate's last backend review |
+| 281 | #517 | CI's 30-minute limit stops a slow run whose tests all pass | Build 4 | `noticed` on #515; the owner chooses: raise the limit, or split the browser tests |
 | 275 | #508 | Split the two largest chat modules by job | Build 4 | `noticed` in the step 3 gate's review; before step 4 adds fares to them |
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |
 | 135 | #245 | Holidays: choose a place's region so regional holidays (England's Easter Monday, August bank holiday) can show | Build 5 | `noticed` in the plan for #80 (batch B) |
