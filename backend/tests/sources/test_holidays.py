@@ -406,8 +406,9 @@ def test_holiday_name_language_gb(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[Any] = []
 
     def spy(*args: Any, **kwargs: Any) -> Any:
-        if "years" in kwargs:
-            asked.append(kwargs.get("language"))
+        # The calendar whose names are shown; the ones that compare regions name no language.
+        if "years" in kwargs and "language" in kwargs:
+            asked.append(kwargs["language"])
         return real(*args, **kwargs)
 
     monkeypatch.setattr("app.sources.holidays.holidays_lib.country_holidays", spy)
