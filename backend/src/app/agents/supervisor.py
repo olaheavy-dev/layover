@@ -556,7 +556,9 @@ class Supervisor:
             return with_answer(Reply("", [query]), Question(), turn.brief)
         if isinstance(query, NotSearchable):
             if query.reason == "which_country":
-                return Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
+                asked = Reply(WHICH_COUNTRY_TEXT.format(name=query.name))
+                # A question of Layover's: the summary no longer waits for a "yes".
+                return with_answer(asked, Question(), turn.brief)
             if query.reason == "two_places":
                 return Reply(ONE_PLACE_TEXT)
             return Reply(CANT_HELP_TEXT)
@@ -593,4 +595,6 @@ class Supervisor:
 
     async def _clarify(self, routed: Routed) -> Reply:
         # Never the model's question: code writes it, from the traveller's own message.
-        return Reply(clarifying_question(routed.turn.text))
+        turn = routed.turn
+        asked = Reply(clarifying_question(turn.text))
+        return with_answer(asked, Question(), turn.brief)

@@ -27,7 +27,7 @@ from app.agents.supervisor import (
     WebSearchFailed,
 )
 from app.brief.state import BriefState, Extracted
-from app.contract.common import SourceLabel
+from app.contract.common import MoneyValue, SourceLabel
 from app.contract.intent import Intent, IntentResult
 from app.contract.widgets.not_known import NotKnown
 from app.contract.widgets.web_results import WebResult, WebResults
@@ -162,8 +162,6 @@ async def test_a_typed_pick_skips_the_models() -> None:
 
 async def test_confirm_on_a_waiting_summary_skips_the_models() -> None:
     man = find_departure("MAN")
-    from app.contract.common import MoneyValue
-    from app.tools.airports import Found
 
     assert isinstance(man, Found)
     waiting = BriefState(
@@ -177,6 +175,63 @@ async def test_confirm_on_a_waiting_summary_skips_the_models() -> None:
     )
     script = Script(sure("not_travel"))
     reply, _, _ = await run(script, "Confirm", waiting)
+    assert script.classified == []
+    assert reply.brief is not None
+    assert reply.brief.brief_state == "confirmed"
+
+
+def waiting_brief() -> BriefState:
+    man = find_departure("MAN")
+    assert isinstance(man, Found)
+    return BriefState(
+        origin=man.departure,
+        when="May",
+        nights=5,
+        adults=2,
+        budget=MoneyValue(amount_minor=80_000, currency="GBP"),
+        feel="warm",
+        brief_state="waiting",
+    )
+
+
+@pytest.mark.parametrize(
+    ("script", "text", "said"),
+    [
+        (
+            Script(UNSURE),
+            "Rome or Florence",
+            "Do you want to plan a trip to Rome or Florence, or ask a question about one of them?",
+        ),
+        (Script(UNSURE), "Florence or Rome maybe", "What would you like Layover to help with?"),
+        (
+            Script(sure("unsupported_travel"), places=(PlaceAsk(name="Valencia"),), topic="taxis"),
+            "Taxis in Valencia?",
+            "Which country is Valencia in? Tell Layover, and it will search for it.",
+        ),
+    ],
+)
+async def test_a_yes_to_another_question_never_confirms_the_brief(
+    script: Script, text: str, said: str
+) -> None:
+    """The summary stops waiting once another question is the latest one, so the next "yes"
+    goes to the classifier."""
+    team = replace(script.team(), search=Searches(web("filled")))
+    reply: Reply | None = None
+    async for event in Supervisor(team).run(Turn(text, [], waiting_brief(), trip_id="t")):
+        if event.kind == "output":
+            reply = event.value
+    assert reply is not None
+    assert reply.brief is not None
+    assert reply.text == said
+    assert reply.brief.brief_state == "editing"
+    after, _, _ = await run(script, "yes", reply.brief)
+    assert script.classified == [text, "yes"]
+    assert after.brief is None or after.brief.brief_state != "confirmed"
+
+
+async def test_a_yes_to_the_summary_still_confirms_it() -> None:
+    script = Script(sure("not_travel"))
+    reply, _, _ = await run(script, "yes", waiting_brief())
     assert script.classified == []
     assert reply.brief is not None
     assert reply.brief.brief_state == "confirmed"

@@ -389,6 +389,17 @@ def test_the_baselines_clarifying_question_is_never_the_models(
     assert Baseline._reply(run, answer).text == question
 
 
+@pytest.mark.parametrize("country", [True, False])
+def test_the_baselines_own_questions_stop_a_summary_waiting(country: bool) -> None:
+    """As the team's: a later "yes" answers this question, never the summary."""
+    run = _Run(Turn("Rome or Florence?", [], BriefState(brief_state="waiting")), None)
+    if country:
+        run.not_searchable = NotSearchable(reason="which_country", name="Valencia")
+    reply = Baseline._reply(run, answer_of("clarify"))
+    assert reply.brief is not None
+    assert reply.brief.brief_state == "editing"
+
+
 @pytest.mark.parametrize(
     ("intent", "text", "route"),
     [
