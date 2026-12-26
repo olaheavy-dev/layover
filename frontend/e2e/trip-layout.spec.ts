@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 
-import { NOT_TRAVEL } from "./chat";
+import { NOT_TRAVEL, newTrip } from "./chat";
 import { expect, LIBERTY_STYLE_URL, test } from "./fixtures";
 
 // The trip page's frame (Page 2 review, G2a): the chat column, the live map and the floating
@@ -559,4 +559,17 @@ test.describe("a trip with no free map in a short window", () => {
       await expect(page.getByRole("region", { name: "Your trip", exact: true })).toBeAttached();
     });
   }
+});
+
+// The brief card's hidden "(edit)" labels are positioned absolutely. Outside a positioned scroller
+// they stayed where the chat's overflow put them, and the whole page scrolled past the window.
+test("a brief card in the chat never makes the page scroll past a short window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 407 });
+  await newTrip(page);
+  await expect(page.getByRole("button", { name: /\(edit\)$/ }).first()).toBeAttached();
+  const past = () =>
+    page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  await expect.poll(past).toBe(0);
 });

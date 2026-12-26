@@ -126,7 +126,7 @@ function Studio({ fetch, onOpen }: { fetch?: ChatConnection["fetch"]; onOpen: ()
               : {})}
             className={
               started
-                ? "roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 flex min-h-0 flex-1 flex-col overflow-y-auto pb-3"
+                ? "roomy:has-data-failure:scroll-pb-36 roomy:has-data-failure:pb-0 relative flex min-h-0 flex-1 flex-col overflow-y-auto pb-3"
                 : "contents"
             }
           >
