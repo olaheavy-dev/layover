@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-import { FactRow, RowSources, UnavailableFigure } from "./FactRow";
+import { FactRow, RowSources, UnavailableFigure, type LoadingShape } from "./FactRow";
 import { joinNames, monthName, plural } from "./format";
 import { NotKnown, NotKnownValue } from "./NotKnown";
 import { ErrorNote, frameState } from "./PlaceParts";
@@ -277,25 +277,19 @@ function ClimateRow({ widget }: { widget: Climate }) {
   const label = names.length > 0 ? `Weather in ${joinNames(names)}` : "Weather";
   const source = <RowSources labels={widget.sources} />;
   const more = <ClimateChart widget={widget} />;
+  // What the loading row holds room for, which a row with no months keeps (#416).
+  const shape: LoadingShape = {
+    // The filled row's label names its months, and takes a second line on a narrow phone.
+    labelRest: names.length > 0 ? undefined : "in April, May and June",
+    detail: [
+      "May: highs of 22°C, lows of 14°C and 5 rainy days, typically.",
+      { small: "Averages for 1991–2020" },
+    ],
+    figure: "22°C",
+    sources: [["Live", "Open-Meteo"]],
+  };
   if (widget.state === "loading") {
-    return (
-      <FactRow
-        label={label}
-        loading
-        figure={null}
-        source={null}
-        placeholder={{
-          // The filled row's label names its months, and takes a second line on a narrow phone.
-          labelRest: names.length > 0 ? undefined : "in April, May and June",
-          detail: [
-            "May: highs of 22°C, lows of 14°C and 5 rainy days, typically.",
-            { small: "Averages for 1991–2020" },
-          ],
-          figure: "22°C",
-          sources: [["Live", "Open-Meteo"]],
-        }}
-      />
-    );
+    return <FactRow label={label} loading figure={null} source={null} placeholder={shape} />;
   }
   if (widget.state === "error") {
     return (
@@ -351,9 +345,13 @@ function ClimateRow({ widget }: { widget: Climate }) {
           ) : null}
         </span>
       }
-      figure={months.length > 0 ? high : null}
+      // With no months there is nothing to show where they would be: "Unavailable", in the room the
+      // loading row held (owner, 21 Dec 2026: "Keep space, Unavailable"; #416).
+      figure={months.length > 0 ? high : <UnavailableFigure />}
       source={source}
       more={months.length > 0 ? more : undefined}
+      holdShape={months.length === 0}
+      placeholder={shape}
     />
   );
 }

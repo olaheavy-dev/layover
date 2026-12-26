@@ -103,6 +103,16 @@ function LoadingDetailLine({ line }: { line: LoadingLine }) {
   );
 }
 
+function LoadingDetail({ lines }: { lines: LoadingLine[] }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      {lines.map((line, index) => (
+        <LoadingDetailLine key={index} line={line} />
+      ))}
+    </div>
+  );
+}
+
 // One fact of the trip panel (Page 2 render): the label and its detail on the left, the figure in
 // serif with tabular numerals and its source on the right. `figure={null}` is a missing value and
 // says "Not known", never zero (decision 0011 rule 4). `extra` is for what must stay in view
@@ -117,6 +127,7 @@ export function FactRow({
   more,
   loading = false,
   placeholder,
+  holdShape = false,
 }: {
   label: React.ReactNode;
   detail?: React.ReactNode;
@@ -135,6 +146,10 @@ export function FactRow({
   // their length (see `TextBar`); they follow the typical filled row of the widget, and a row with
   // more or fewer lines than that still moves a little.
   placeholder?: LoadingShape;
+  // The row has its answer, but less of it than the loading row held room for: it keeps that room
+  // (the label's second line, the detail's lines and the "Show details" line), so it does not
+  // shrink (#416).
+  holdShape?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const loadingRole = useLoadingRole();
@@ -155,21 +170,27 @@ export function FactRow({
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
           <h3 id={labelId} tabIndex={-1} className="scroll-mt-16 text-base font-semibold">
             {label}
-            {loading && placeholder?.labelRest ? (
-              <span aria-hidden="true">
+            {(loading || holdShape) && placeholder?.labelRest ? (
+              <span aria-hidden="true" className={loading ? undefined : "invisible"}>
                 {" "}
                 <TextBar>{placeholder.labelRest}</TextBar>
               </span>
             ) : null}
           </h3>
-          {detail ? (
+          {holdShape && placeholder?.detail ? (
+            // One grid cell for both, so the row is as tall as the taller of the two.
+            <div className="text-text-secondary grid text-sm">
+              <div className="invisible col-start-1 row-start-1" aria-hidden="true">
+                <LoadingDetail lines={placeholder.detail} />
+              </div>
+              <div className="col-start-1 row-start-1">{detail}</div>
+            </div>
+          ) : detail ? (
             <div className="text-text-secondary text-sm">{detail}</div>
           ) : loading ? (
             placeholder?.detail ? (
-              <div className="text-text-secondary flex flex-col gap-0.5 text-sm" aria-hidden="true">
-                {placeholder.detail.map((line, index) => (
-                  <LoadingDetailLine key={index} line={line} />
-                ))}
+              <div className="text-text-secondary text-sm" aria-hidden="true">
+                <LoadingDetail lines={placeholder.detail} />
               </div>
             ) : (
               <Skeleton className="my-0.5 h-4 w-40" />
@@ -235,13 +256,13 @@ export function FactRow({
         extra
       )}
       <RetryButton describedBy={labelId} />
-      {loading ? (
+      {loading || holdShape ? (
         // Where a filled row has its 44 px "Show details" button and the (empty) box its details
-        // open in: every row kind but a climate row with no months has them, so the row does not
-        // grow when it fills (#324).
+        // open in, so the row does not grow when it fills (#324), or shrink when there are no
+        // details to open (#416).
         <>
           <span
-            className="inline-flex min-h-11 items-center gap-1 self-start text-sm"
+            className={`inline-flex min-h-11 items-center gap-1 self-start text-sm ${loading ? "" : "invisible"}`}
             aria-hidden="true"
           >
             <TextBar>Show details</TextBar>

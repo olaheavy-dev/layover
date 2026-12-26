@@ -233,6 +233,22 @@ describe("ClimateChart as a fact row", () => {
     expect(screen.queryByText(/°C/)).not.toBeInTheDocument();
   });
 
+  // #416 (owner, 21 Dec 2026: "Keep space, Unavailable"). The reason is the backend's own
+  // (sources/climate.py, NOT_ENOUGH_YEARS).
+  it.each(["filled", "not_known"] as const)(
+    "a %s row with no months says Unavailable and why, never a figure",
+    async (state) => {
+      const sample = await sampleOf("climate_chart", "filled");
+      const missing = "Not enough years of weather data for this place";
+      renderRow(<ClimateChart variant="row" widget={{ ...sample, state, months: [], missing }} />);
+      expect(screen.getByText("Unavailable")).toBeInTheDocument();
+      expect(screen.getByText(missing)).toBeInTheDocument();
+      expect(screen.queryByText("Not known")).not.toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/\d°C/);
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    },
+  );
+
   it("the not_known row says Not known and why", async () => {
     renderRow(<ClimateChart variant="row" widget={await sampleOf("climate_chart", "not_known")} />);
     expect(screen.getByText("Not known")).toBeInTheDocument();

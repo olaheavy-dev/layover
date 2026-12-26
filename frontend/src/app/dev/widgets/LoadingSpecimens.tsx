@@ -80,6 +80,19 @@ function RowPair({ kind, name, samples }: { kind: string; name: string; samples:
   );
 }
 
+// A weather row whose source has no months for the place (#416): it keeps the loading row's room.
+// The reason is the backend's own (sources/climate.py, NOT_ENOUGH_YEARS).
+function NoMonthsRow({ samples }: { samples: SampleWidget[] }) {
+  const widget = samples.find((s) => s.kind === "climate_chart" && s.state === "filled")?.widget;
+  if (widget?.kind !== "climate_chart") return null;
+  const missing = "Not enough years of weather data for this place";
+  return (
+    <ul data-specimen="row-climate_chart-no-months">
+      <Widget widget={{ ...widget, state: "not_known", months: [], missing }} variant="row" />
+    </ul>
+  );
+}
+
 // The trip panel's list of the map's places, for a trip with a place and no hotel or stops yet.
 function MapPlacesPair({ samples }: { samples: SampleWidget[] }) {
   const map = samples.find((s) => s.kind === "map" && s.state === "filled")?.widget;
@@ -150,6 +163,7 @@ export function LoadingSpecimens({
       {ROW_KINDS.map((kind) => (
         <Specimen key={kind} name={`${kind} row`} title={`${kind} row · loading, then filled`}>
           <RowPair kind={kind} name={`row-${kind}`} samples={samples} />
+          {kind === "climate_chart" ? <NoMonthsRow samples={samples} /> : null}
         </Specimen>
       ))}
       {CARD_KINDS.map((kind) => (
