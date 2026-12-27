@@ -62,7 +62,7 @@
 - Modify: decision 0026's "Known exception" paragraph; the register line of 26 Dec 2026 and `status.md`, which say "by population"; comments that quote the list's totals
 - Test: `backend/tests/tools/test_place_match.py`, `backend/tests/sources/test_fcdo.py`, `backend/tests/data/test_disputed_places.py`
 
-**Data contract:** `place_links.json` is `{"about": str, "source": {"name", "url", "licence", "downloaded"}, "links": {"Q1492": 246}}`, holding only places that can be a trip's place and share a name or an alias with another. A place with no figure is left out, never written as 0. `downloaded` equals the date in `places.json`; a test checks it.
+**Data contract:** `place_links.json` is `{"about": str, "source": {"name", "url", "licence", "downloaded"}, "links": {"Q1492": 246}}`, holding every listing that shares a name or an alias with another: towns and islands, and countries and regions too, because a safety question offers those. A place with no figure is left out, never written as 0. `downloaded` equals the date in `places.json`; a test checks it.
 
 **Interfaces:** `place_match._links() -> dict[str, int]`. One shared sort key, `(-links, country, name, id)` with a place that has no figure last, is used by `match`, by `_advice_meant` ("Is Barcelona safe?") and by Explore's choices and search ties.
 

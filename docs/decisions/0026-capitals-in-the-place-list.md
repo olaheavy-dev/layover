@@ -20,7 +20,7 @@ The owner chose in a prompt window on 20 Dec 2026: "Keep capitals (Recommended)"
 
 - `backend/src/app/data/places.json` is refreshed by the tool, with its source and capture date. The pull request lists every place the rule adds.
 - Tests: `tools/test_refresh_places.py` (`test_a_capital_under_the_floor_is_kept`, `test_the_population_query_keeps_capitals`, `test_a_non_capital_under_the_floor_is_still_dropped`) and `ExploreLanding.test.tsx`.
-- **Known exception (not decided here):** City of San Marino and Luxembourg City are current capitals, but their English labels equal their country's name, so the old rule "a country entry beats a place of the same name" hides them. `/explore/san-marino` says the list has none. This needs an owner choice and is tracked in #418.
+- **A capital named as its country is is listed too (#418, 26 Dec 2026).** City of San Marino and Luxembourg City are current capitals whose English labels equal their country's name, so the old rule "a country entry beats a place of the same name" hid them. The owner chose "Use Wikidata's name (Recommended)" on 21 Dec 2026: the capital takes Wikidata's alias "X City", or else "City of X", keeps its old label as an alias, and never takes a made-up name. With neither alias it stays out. The same rule brings in Djibouti City (agent's call, in the register).
 - A country is listed once: a region, settlement or island row with a country entry's own Wikidata ID is dropped (Ireland, Q27, which Wikidata labels "Republic of Ireland" and also reaches as an island). The tool's short-name rule also takes "Republic of " off a country label when Wikidata lists the short form as an alias.
 - 0020 and 0023 carry an "Amended by 0026" line; their text is not rewritten.
 
