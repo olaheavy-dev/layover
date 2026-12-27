@@ -23,8 +23,8 @@ from app.guides.models import Guide, GuidePassageRow, GuideRetry
 from app.guides.split import split
 from app.guides.store import ensure_guide
 from app.sources.errors import SourceFailed
-from tests.facts.places import LISBON
-from tests.guides.wiki import Page, Wiki, recorded, recorded_client
+from tests.facts.places import LISBON, TROMSO
+from tests.guides.wiki import Page, Wiki, recorded, recorded_client, sitelinks
 
 pytestmark = pytest.mark.anyio
 
@@ -323,3 +323,21 @@ async def test_a_long_page_is_split_off_the_event_loop(
     await ensure(Wiki({"Q597": NEW}), sessions)
     assert threads
     assert threading.get_ident() not in threads
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_a_failed_call_for_the_tables_item_is_not_stored_as_no_guide(
+    sessions: Sessions, status: int
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.params["ids"] == TROMSO.id:
+            return httpx.Response(200, json=sitelinks(TROMSO.id, None))
+        return httpx.Response(status)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        with pytest.raises(SourceFailed):
+            await ensure_guide(TROMSO, client=client, sessions=sessions)
+    async with sessions() as session:
+        noted = await session.get(GuideRetry, TROMSO.id)
+    assert noted is not None
+    assert noted.failed

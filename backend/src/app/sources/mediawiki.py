@@ -2,8 +2,11 @@
 (https://www.mediawiki.org/wiki/API:Query): one `GET` for one page by its title, with the project's
 User-Agent (https://foundation.wikimedia.org/wiki/Policy:User-Agent_policy) and no retry.
 
-A page is used only when its Wikidata item is the place's own, so a title that leads to another
-place gives nothing.
+A stored guide takes up to three such calls: its title from Wikidata, asked again for another item
+when the place is in the table of guide items (`app.sources.guide_items`), then the page.
+
+A page is used only when its Wikidata item is the place's own, or the table's item for the place,
+so a title that leads to another place gives nothing.
 """
 
 from __future__ import annotations

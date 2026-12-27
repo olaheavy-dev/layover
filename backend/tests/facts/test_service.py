@@ -23,13 +23,14 @@ from app.contract.facts import DATED_KINDS, FactAbsent, FactKind, FactReady
 from app.contract.widgets import Widget
 from app.contract.widgets.climate_chart import ClimateChart
 from app.contract.widgets.money import Money
+from app.contract.widgets.place_intro import PlaceIntro
 from app.contract.widgets.public_holidays import PublicHolidays
 from app.contract.widgets.sea_conditions import SeaConditions
 from app.facts import FactContext, FactSource, kinds, registry, scripted
 from app.facts.service import due, expected, gather
 from app.sources import time_difference
 from app.trips.store import StoredFact
-from tests.facts.places import LISBON, LONDON, NOWHERE, days, month
+from tests.facts.places import LISBON, LONDON, NOWHERE, TROMSO, days, month
 
 pytestmark = pytest.mark.anyio
 
@@ -676,3 +677,38 @@ async def test_a_failed_recalculation_after_a_new_release_keeps_the_saved_card(
     assert found == [("daylight", saved)]
     assert kept == []
     assert due([failing], old, ctx, None) == [failing]
+
+
+INTRO = next(s for s in registry.SOURCES if s.kind == "place_intro")
+
+
+async def test_a_saved_introduction_is_due_again_for_a_place_in_the_guide_table(
+    ctx: FactContext,
+) -> None:
+    """Working: Tromsø is in app/data/guide_items.json (guide item Q26087) and Lisbon is not, so
+    an introduction saved with no params is asked for again for Tromsø only, and only once."""
+    saved = [_stored("place_intro", "", None)]
+    tromso = _with(ctx, place=TROMSO)
+
+    assert due([INTRO], saved, tromso, None) == [INTRO]
+    assert due([INTRO], saved, ctx, None) == []
+    assert due([INTRO], [_stored("place_intro", INTRO.params(tromso), None)], tromso, None) == []
+
+
+async def test_a_failed_refetch_for_the_guide_table_keeps_the_saved_introduction(
+    ctx: FactContext,
+) -> None:
+    saved = PlaceIntro(
+        kind="place_intro",
+        state="filled",
+        place="Tromsø",
+        paragraphs=["Saved."],
+        intro_source="wikipedia",
+        sources=[LABEL],
+    )
+    stored = [_stored("place_intro", "", saved)]
+
+    [(_, card)] = [item async for item in gather(_with(ctx, place=TROMSO), [INTRO], stored=stored)]
+
+    assert isinstance(card, PlaceIntro)
+    assert card.paragraphs == ["Saved."]

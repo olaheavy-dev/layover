@@ -29,7 +29,6 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 251 | #490 | Yakassé-Feyassé is listed under France | Build 3 | `noticed` in the review of #435; the place list job |
 | 252 | #491 | Cook Islands, Niue and Tokelau are not in the place list | Build 3 | `noticed` in the review of #435; the place list job |
 | 268 | #418 | City of San Marino and Luxembourg City are hidden behind their country on the place list | Build 3 | `noticed` in #395; the owner chose "Use Wikidata's name (Recommended)" (21 Dec 2026); the place list job |
-| 249 | #487 | Some places have a Wikivoyage guide under another Wikidata item | Build 3 | `noticed` in the review of #436; the place list job |
 | 39 | #71 | Website major upgrades: OpenTelemetry SDK 3, ESLint 10, TypeScript 7, jsdom 31 | Build 3 | Waits for `@vercel/otel`, the ESLint plugins and typescript-eslint to support them; replaces Dependabot's #60 |
 | 41 | #73 | PR title check is cancelled when Dependabot rebases and renames a PR at once | Build 3 | `noticed` while triaging the Dependabot PRs; template candidate, owner-only (`.github/`) |
 | 43 | #76 | `backend/pyproject.toml` says Dependabot groups the agent-framework packages for review, but no such group exists | Build 3 | `noticed` in the 0013 review; template candidate, owner-only (`.github/`) |
@@ -66,6 +65,7 @@ The build order is approved ([01 §4](../product/01-research-and-direction.md#4-
 | 237 | #454 | The lines showing what Layover checked are lost on reload | Build 4 | `noticed` during step 3 |
 | 273 | #506 | Rare wordings of a misread safety question can pick up the wrong place | Build 4 | `noticed` in the step 3 gate's reviews; #456's run says how often a question is misread |
 | 276 | #510 | A short reply to "Which place do you mean?" can lose the first question | Build 4 | `noticed` in the step 3 gate's last backend review |
+| 282 | #520 | Some guides' notes about other pages are still quoted as an introduction | Build 4 | `noticed` on the pull request for #487 |
 | 281 | #517 | CI's 30-minute limit stops a slow run whose tests all pass | Build 4 | `noticed` on #515; the limit is 45 minutes (owner, 26 Dec 2026); close it after five runs in a row finish |
 | 275 | #508 | Split the two largest chat modules by job | Build 4 | `noticed` in the step 3 gate's review; before step 4 adds fares to them |
 | 69 | #116 | Contract fields for the map, hotel and itinerary widgets (from #79) | Build 5 | `noticed`; step 5's plan proposes them for the owner |

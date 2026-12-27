@@ -24,7 +24,7 @@ from app.guides import fetch
 from app.guides.fetch import fetch_guide
 from app.sources.errors import SourceFailed
 from app.sources.wikivoyage_see import API_URL
-from tests.guides.wiki import Page, Wiki, recorded, recorded_client
+from tests.guides.wiki import Page, Wiki, recorded, recorded_client, sitelinks
 from tests.recorded_check import RECORDED_DIR, Recording, find_secrets
 
 # The generic client name recordings are made with: no project name or address in the call.
@@ -170,3 +170,79 @@ async def test_fetch_guide_reads_no_answer_over_5_mb() -> None:
     async with Wiki({"Q597": Page("Lisbon", "x" * 5_000_000)}).client() as client:
         with pytest.raises(SourceFailed):
             await fetch_guide("Q597", client=client)
+
+
+# Places with no guide on their own item, and the item of their guide (app/data/guide_items.json).
+ON_ANOTHER_ITEM = [
+    ("Q42328401", "Q26087", "Tromsø"),
+    ("Q42900680", "Q62266", "Ålesund"),
+    ("Q277408", "Q725883", "Tulum"),
+    ("Q4951156", "Q1460", "Sicily"),
+]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("place", "item", "title"), ON_ANOTHER_ITEM)
+async def test_fetch_guide_reads_the_guide_of_the_tables_item(
+    place: str, item: str, title: str
+) -> None:
+    wiki = Wiki({item: Page(title, "Text.")})
+    async with wiki.client() as client:
+        guide = await fetch_guide(place, client=client)
+    assert guide is not None
+    assert guide.title == title
+    assert [r.url.params.get("ids") for r in wiki.seen[:2]] == [place, item]
+
+
+@pytest.mark.anyio
+async def test_fetch_guide_never_reads_the_table_for_a_place_with_its_own_guide() -> None:
+    wiki = Wiki({"Q42328401": Page("Own", "Own."), "Q26087": Page("Tromsø", "Other.")})
+    async with wiki.client() as client:
+        guide = await fetch_guide("Q42328401", client=client)
+    assert guide is not None
+    assert guide.title == "Own"
+    assert [r.url.params.get("ids") for r in wiki.seen] == ["Q42328401", None]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("namesake", ["Q2530831", "Q938384"], ids=["Argentina", "Colombia"])
+async def test_fetch_guide_gives_a_namesake_elsewhere_no_guide(namesake: str) -> None:
+    """Working: Puerto Rico in Argentina and in Colombia share their name with the island (Q2076337,
+    whose guide's item is Q1183) and are not in the table, so only their own item is asked about.
+    Source: app/data/places.json."""
+    wiki = Wiki({"Q1183": Page("Puerto Rico", "Text.")})
+    async with wiki.client() as client:
+        assert await fetch_guide(namesake, client=client) is None
+    assert len(wiki.seen) == 1
+
+
+@pytest.mark.anyio
+async def test_fetch_guide_checks_that_the_page_names_the_tables_item() -> None:
+    wiki = Wiki({"Q26087": Page("Tromsø", "Text.", item="Q999")})
+    async with wiki.client() as client:
+        assert await fetch_guide("Q42328401", client=client) is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "failure", [httpx.ReadTimeout("slow"), httpx.Response(429)], ids=["timeout", "429"]
+)
+async def test_fetch_guide_raises_when_the_tables_item_cannot_be_read(
+    failure: httpx.Response | Exception,
+) -> None:
+    """Working: the place's own item answers with no guide, then the call for the table's item
+    fails: that is not "no guide"."""
+    seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params["ids"])
+        if len(seen) == 1:
+            return httpx.Response(200, json=sitelinks("Q42328401", None))
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        with pytest.raises(SourceFailed):
+            await fetch_guide("Q42328401", client=client)
+    assert seen == ["Q42328401", "Q26087"]
