@@ -44,7 +44,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 ## Blockers and open decisions
 
 - **P6c (events, #326, now in step 7)** waits for Ticketmaster to approve the owner's access request (submitted 20 Dec 2026).
-- **CI's 30-minute limit (#517)** stopped a run of #515 with no failed test. The owner chose "Raise it to 45 minutes (Recommended)" on 26 Dec 2026; the change is in its own pull request, and goes to house-template-base with the other template changes.
+- **CI's 30-minute limit (#517)** stopped a run of #515 with no failed test. The owner chose "Raise it to 45 minutes (Recommended)" on 26 Dec 2026; `ci.yml` has it now. It goes to house-template-base with the other template changes (house-template-base#63). Close #517 after five runs in a row finish.
 - **January's budget:** #456, and so closing the gate, waits for it.
 - **The sandbox's disk** was 92 to 97% full at times on 12 and 13 Dec 2026 (olaheavy-dev/infra#209, #333).
 - **The owner's decisions, needed later:**
