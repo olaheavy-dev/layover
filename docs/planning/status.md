@@ -47,6 +47,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
    - **To ask the owner:** the FastAPI template adds `tenacity` to its `maf` extra (#198), but Agent Framework's MCP tools also need `mcp`. Both, one or neither? Layover has both. The review was to check the licences and the need first.
    - **To mention to the owner:** a problem's `instance` becomes the route, not the address asked for, in every project that takes the FastAPI update.
    - **Then Layover's own update.** The nextjs layer can't go from v0.3.0 to the new version with `copier update`; it needs `copier recopy` once, which overwrites Layover's edits to template files. Follow "Update a project" in that template's README, on a branch, and read every overwritten line. Expect conflicts in the base layer too (seven files). It changes `.claude/hooks/`, so the owner merges it.
+   - **For the owner to decide:** house-template-fastapi has four open Dependabot alerts on `orjson` (one critical), with no fixed version on 27 Dec 2026. The owner dismissed the same kind of alerts in Layover in December; the template's are still open.
    - #126 stays parked.
 3. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
 4. **Step 4** (fares and compare). Do #508 first (split the two largest chat modules).
