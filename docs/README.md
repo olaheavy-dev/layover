@@ -36,6 +36,7 @@ Planned folder, added when its stage starts: `docs/architecture/` for system dia
 | [Floorplan snapshot, build step 1](floorplan/build-1.html) | A map of the real code at the end of build step 1 | Snapshot, 23 Nov 2026 |
 | [Evaluation report, build step 2](evaluations/reports/build-2.md) | Both designs on Haiku and Sonnet: quality, speed and tokens | Report, 8 Dec 2026 |
 | [Floorplan snapshot, build step 2](floorplan/build-2.html) | A map of the real code at the end of build step 2 | Snapshot, 8 Dec 2026 |
+| [Floorplan snapshot, build step 3](floorplan/build-3.html) | A map of the real code at the end of build step 3 | Snapshot, 26 Dec 2026 |
 | [Decision register](decisions/README.md) | Every decision's status and record | Current |
 | [Design direction](design/design-direction.md) | The visual rules locked in by the page-by-page design review (#296) | Approved, 13 Dec 2026 |
 | [Design reviews](design/reviews/) | One review for each redesigned page | Record |

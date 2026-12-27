@@ -19,7 +19,7 @@ export function placesOf(widget: MapData): { place: Place; note: string | null }
 }
 
 // The places as a list with links. The list always has everything a map would show, so a map that
-// cannot load loses nothing. No map library is installed yet, so no tiles are drawn.
+// cannot load loses nothing.
 export function PlaceList({ places }: { places: { place: Place; note: string | null }[] }) {
   return (
     <ul className="flex flex-col gap-2" aria-label="Places on the map">
