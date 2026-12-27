@@ -140,6 +140,8 @@ ADVICE_COUNTRIES = ("Q6250", "Q26988", "Q34020", "Q36823")
 # Places under the floor that join by ID, each with its reason (#491).
 ADDED_PATH = Path(__file__).resolve().parent / "data" / "added-places.json"
 # The sitelink counts, written beside the list (#467).
+# The names the list keeps when Wikidata changes them (owner, 27 Dec 2026), by ID, each with its reason and source.
+KEPT_PATH = Path(__file__).resolve().parent / "data" / "kept-names.json"
 LINKS_NAME = "place_links.json"
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
@@ -546,6 +548,13 @@ def _listed_countries(
         names[cid] = known.get(cid) or given
         if given and names[cid] != given:
             notes.append(f"{cid} keeps the country name {names[cid]!r}; Wikidata now gives {given!r}")
+    ids: dict[str, list[str]] = {}
+    for cid, name in names.items():
+        if name and not re.fullmatch(r"Q\d+", name):
+            ids.setdefault(name, []).append(cid)
+    shared = [f"{' and '.join(found)} are both {name!r}" for name, found in sorted(ids.items()) if len(found) > 1]
+    if shared:
+        raise SystemExit(f"Two countries have one name, so nothing was written: {'; '.join(shared)}.")
     return names
 
 
@@ -591,14 +600,16 @@ def parse_results(
             country = countries.get(country_id) or known.get(country_id) or short.get(label, label)
             if country_id == UK and (item in elsewhere or item in NOT_UK):
                 continue
+            label_given, listed = name, countries.get(item, "") if kind == "country" else ""
+            if listed and not re.fullmatch(r"Q\d+", listed):
+                name = listed  # also when Wikidata gives no label: a country never loses its entry
             if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
                 continue  # no English or mul label (Wikidata may return the bare Q-number)
             raw = b["aliases"]["value"] if "aliases" in b else ""
             if "mulAliases" in b:
                 raw += "|" + _mul_aliases(b["mulAliases"]["value"])
-            if kind == "country" and countries.get(item) not in (None, name):
-                raw += "|" + name  # Wikidata's label stays findable as an alias
-                name = countries[item]
+            if label_given != name and not re.fullmatch(r"Q\d+", label_given):
+                raw += "|" + label_given  # Wikidata's label stays findable as an alias
             if kind == "place":
                 renamed = _capital_name(b, country_id, name, country, raw)
                 if renamed != name:
@@ -632,20 +643,62 @@ def parse_results(
     return sorted(rows, key=lambda p: (p["name"], p["country"]))
 
 
+def _check_countries(rows: list[Row]) -> None:
+    """Stops the tool when places are listed under a country that has no country entry."""
+    listed = {row["country"] for row in rows if row["kind"] == "country"}
+    missing = sorted({row["country"] for row in rows} - listed)
+    if missing:
+        raise SystemExit(f"No country entry for {', '.join(missing)}, so nothing was written.")
+
+
+def load_kept(path: Path | None = None) -> Row:
+    """The table of kept names as written in `tools/data/kept-names.json`."""
+    return json.loads((path or KEPT_PATH).read_text(encoding="utf-8"))
+
+
+def apply_kept_names(rows: list[Row], table: Row, notes: list[str]) -> list[Row]:
+    """The places with the kept names applied (a new list, sorted as `render` writes it).
+
+    The name Wikidata gives stays findable as an alias. A row never adds an entry: one that matches no place stops
+    the tool, and so does a name another entry of the same country has. `notes` takes a line for each change."""
+    out = [{**row, "aliases": list(row["aliases"])} for row in rows]
+    for entry in table["places"]:
+        qid, name = entry["wikidata"], entry["name"]
+        found = [row for row in out if row["id"] == qid]
+        if not found:
+            raise SystemExit(f"kept-names.json: {qid} ({name!r}) is not in the place list, so nothing was written.")
+        for row in found:
+            if row["name"] == name:
+                continue
+            if any(other["id"] != qid and (other["name"], other["country"]) == (name, row["country"]) for other in out):
+                raise SystemExit(f"kept-names.json: another entry of {row['country']} is called {name!r}, so nothing was written.")
+            note = f"{qid} keeps the name {name!r}; Wikidata now gives {row['name']!r}"
+            if note not in notes:
+                notes.append(note)
+            aliases = {a for a in [*row["aliases"], row["name"]] if _fold(a) != _fold(name)}
+            row["name"], row["aliases"] = name, sorted(aliases)
+    return sorted(out, key=lambda p: (p["name"], p["country"]))
+
+
 def _shared_key(name: str) -> str:
     """A name as the app's `fold` reads it: `_search_fold`, with its apostrophes and invisible characters."""
     visible = "".join(c for c in name if unicodedata.category(c) != "Cf")
     return _search_fold(re.sub("[\u2019\u2018\u201b\u02bc\u02bb\u2032\u00b4\u0060\uff07]", "'", visible))
 
 
-def build_links(rows: list[Row]) -> dict[str, int]:
-    """Each ID that shares a name or an alias with another listing, and its sitelink count, in ID order. A listing
-    with no count is left out."""
+def _shared_ids(rows: list[Row]) -> set[str]:
+    """The IDs that share a name or an alias with another listing."""
     named: dict[str, set[tuple[str, str]]] = {}
     for row in rows:
         for name in (row["name"], *row["aliases"]):
             named.setdefault(_shared_key(name), set()).add((row["id"], row["country"]))
-    shared = {qid for listings in named.values() if len(listings) > 1 for qid, _ in listings}
+    return {qid for listings in named.values() if len(listings) > 1 for qid, _ in listings}
+
+
+def build_links(rows: list[Row]) -> dict[str, int]:
+    """Each ID that shares a name or an alias with another listing, and its sitelink count, in ID order. A listing
+    with no count is left out."""
+    shared = _shared_ids(rows)
     links = {row["id"]: row["links"] for row in rows if row["id"] in shared and row.get("links")}
     return {qid: links[qid] for qid in sorted(links, key=lambda q: (len(q), q))}
 
@@ -863,6 +916,20 @@ def fetch_positions(ids: list[str]) -> dict[str, str]:
             if "positions" in b and b["positions"]["value"]:
                 found[_qid(b["item"]["value"])] = b["positions"]["value"]
     return found
+
+
+def build_links_query(ids: list[str]) -> str:
+    """The sitelink count of these items only, for `--apply-tables`."""
+    bad = [i for i in ids if not re.fullmatch(r"Q[0-9]+", i)]
+    if bad:
+        raise ValueError(f"{len(bad)} IDs are not Q-numbers")
+    values = " ".join("wd:" + i for i in ids)
+    return _PREFIXES + f"SELECT ?item ?sites WHERE {{\n  VALUES ?item {{ {values} }}\n  ?item wikibase:sitelinks ?sites\n}}"
+
+
+def fetch_rows(query: str) -> list[Any]:
+    """One small query's rows, tried up to 3 times."""
+    return _tries(query, 3)
 
 
 def _fetch_one(query: str) -> dict[str, Any]:
@@ -1106,6 +1173,62 @@ def _refuse_position_loss(problems: list[str]) -> None:
     )
 
 
+def apply_tables(
+    document: Row,
+    links: dict[str, int],
+    added: Row,
+    kept: Row,
+    extra: Row,
+    notes: list[str],
+    ask: Callable[[str], list[Any]],
+) -> tuple[Row, dict[str, int]]:
+    """The committed list with the hand-kept tables applied, and its link figures, as a full refresh would make them.
+
+    Only two things are asked of Wikidata (through `ask`): an added item the list does not hold yet, and the link
+    count of a listing that now shares a name and has no figure. Every other entry is as it was, and the source
+    block keeps its download date and records what was fetched under "applied"."""
+    places = [dict(p) for p in document["places"]]
+    listed = {p["id"] for p in places}
+    wanted = [row["wikidata"] for row in added["places"] if row["wikidata"] not in listed]
+    query, new = "", []
+    if wanted:
+        query = build_added_query(wanted)
+        known = {p["id"]: p["country"] for p in places if p["kind"] == "country"}
+        new = parse_results({"added": {"results": {"bindings": ask(query)}}}, known=known)
+        taken = {(p["name"], p["country"]) for p in places}
+        for row in new:
+            if (row["name"], row["country"]) in taken:
+                raise SystemExit(f"added-places.json: {row['country']} already has a {row['name']!r}, so nothing was written.")
+    places = apply_kept_names(places + new, kept, notes)
+    names = {(p["id"], p["name"]) for p in places}
+    for row in added["places"]:
+        if (row["wikidata"], row["name"]) not in names:
+            raise SystemExit(f"added-places.json: {row['wikidata']} ({row['name']!r}) is not in the place list, so nothing was written.")
+    places = apply_alias_rules(places, extra)
+    _check_countries(places)
+
+    figures = {**links, **{p["id"]: p["links"] for p in new if p.get("links")}}
+    missing = sorted(_shared_ids(places) - set(figures), key=lambda q: (len(q), q))
+    fetched: list[str] = []
+    for chunk in chunks(missing, POSITION_CHUNK):
+        for b in ask(build_links_query(chunk)):
+            figures[_qid(b["item"]["value"])] = int(float(b["sites"]["value"]))
+            fetched.append(_qid(b["item"]["value"]))
+
+    source = dict(document["source"])
+    if wanted or fetched:
+        before = source.get("applied", {})
+        source["applied"] = {
+            "name": "Wikidata, for the hand-kept tables only, with the list not queried again",
+            "date": datetime.now(timezone.utc).date().isoformat(),
+            "fetched_by_id": sorted({*before.get("fetched_by_id", []), *wanted}),
+            "sitelinks_by_id": sorted({*before.get("sitelinks_by_id", []), *fetched}),
+            "query": query or before.get("query", ""),
+        }
+    made = build_links([{**p, "links": figures.get(p["id"])} for p in places])
+    return {**document, "source": source, "places": places}, made
+
+
 def _write_whole(path: Path, text: str) -> None:
     """Write to a temporary file in the same folder, then swap it in: an interrupted run leaves the old file whole."""
     temporary = path.with_name(path.name + ".tmp")
@@ -1120,6 +1243,7 @@ def main(
     argv: list[str] | None = None,
     fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch,
     fetch_positions: Callable[[list[str]], dict[str, str]] = fetch_positions,
+    fetch_rows: Callable[[str], list[Any]] = fetch_rows,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -1147,6 +1271,12 @@ def main(
         action="store_true",
         help="apply the table of places in disputed areas to the file given by --output, with no download",
     )
+    parser.add_argument(
+        "--apply-tables",
+        action="store_true",
+        help="apply the added places, kept names and alias list to the file given by --output, fetching only what it lacks",
+    )
+    parser.add_argument("--kept", type=Path, default=KEPT_PATH, help="the names the list keeps (default: tools/data/kept-names.json)")
     parser.add_argument("--disputed", type=Path, default=DISPUTED_PATH, help="the table of places in disputed areas (default: tools/data/disputed-places.json)")
     parser.add_argument("--added", type=Path, default=ADDED_PATH, help="the places added by ID (default: tools/data/added-places.json)")
     parser.add_argument("--aliases", type=Path, default=ALIASES_PATH, help="the recorded alias list (default: tools/data/place-aliases.json)")
@@ -1156,6 +1286,20 @@ def main(
         document, removed = reapply_alias_rules(load_document(args.output), load_extra_aliases(args.aliases))
         _write_whole(args.output, render(document))
         print(f"Rewrote {args.output}: removed {sum(removed.values())} aliases ({json.dumps(removed, sort_keys=True)}).")
+        return 0
+
+    if args.apply_tables:
+        document = load_document(args.output)
+        beside = args.output.with_name(LINKS_NAME)
+        links = json.loads(beside.read_text(encoding="utf-8"))["links"]
+        notes: list[str] = []
+        made, figures = apply_tables(
+            document, links, load_added(args.added), load_kept(args.kept), load_extra_aliases(args.aliases), notes, fetch_rows
+        )
+        _write_whole(args.output, render(made))
+        _write_whole(beside, render_links(figures, made["source"]["downloaded"]))
+        print(f"Rewrote {args.output}: {len(document['places'])} entries before, {len(made['places'])} after.")
+        _needs_owner(notes)
         return 0
 
     if args.apply_disputed:
@@ -1207,12 +1351,14 @@ def main(
         results = fetch(queries)
         table = load_disputed(args.disputed)
         parsed = parse_results(results, load_extra_aliases(args.aliases), known, renamed)
+        parsed = apply_kept_names(parsed, load_kept(args.kept), renamed)
         listed = {(row["id"], row["name"]) for row in parsed}
         for row in added:
             if (row["wikidata"], row["name"]) not in listed:
                 raise SystemExit(f"added-places.json: {row['wikidata']} ({row['name']!r}) is not in the place list, so nothing was written.")
         places, notes = apply_disputed(parsed, table)
         notes = renamed + notes
+        _check_countries(places)
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1

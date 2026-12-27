@@ -424,4 +424,17 @@ def match(asks: Sequence[PlaceAsk]) -> Matched:
         return MorePlaces()
     if not _choosable(pool[0]):
         return WhichTown(tuple(dict.fromkeys(place.name for place in pool)))
-    return SeveralPlaces(tuple(sorted(pool, key=lambda p: place_order(p.id, p.country, p.name))))
+    # Each name's places together, in the order asked; a place with a unique name has no figure,
+    # so ordering by the figures alone would put it after every place of the other name.
+    asked: dict[tuple[str, str], int] = {}
+    for n, (_, found) in enumerate(each):
+        for place in found:
+            asked.setdefault((place.id, place.country), n)
+    return SeveralPlaces(
+        tuple(
+            sorted(
+                pool,
+                key=lambda p: (asked[p.id, p.country], place_order(p.id, p.country, p.name)),
+            )
+        )
+    )

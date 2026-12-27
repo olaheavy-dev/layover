@@ -18,6 +18,20 @@
       "reason": "Wikidata holds \"US\" only as a multi-language (mul) alias (read 14 Dec 2026), and Layover doesn't read two-letter mul aliases, because 92 of them made new \"which country?\" clashes (for example \"UK\" for India's Uttarakhand and the United Kingdom), owner 14 Dec 2026.",
       "issue": 308,
       "added": "2026-12-14"
+    },
+    {
+      "wikidata": "Q61",
+      "alias": "DC",
+      "reason": "Wikidata holds \"DC\" for Washington, D.C. only as a multi-language (mul) alias (read 27 Dec 2026), and Layover doesn't read two-letter mul aliases. Without this row the name gives only Dasmariñas, with no question. The agent's call, as for \"US\" (#308).",
+      "issue": 467,
+      "added": "2026-12-27"
+    },
+    {
+      "wikidata": "Q61",
+      "alias": "D.C.",
+      "reason": "Wikidata holds \"D.C.\" for Washington, D.C. only as a multi-language (mul) alias (read 27 Dec 2026), and Layover doesn't read two-letter mul aliases. Without this row the name gives only Dasmariñas, with no question. The agent's call, as for \"US\" (#308).",
+      "issue": 467,
+      "added": "2026-12-27"
     }
   ],
   "remove": [
@@ -34,6 +48,13 @@
       "reason": "Vandalism on Wikidata, not another name of San Pablo Atlazalpan (read in the refresh of 26 Dec 2026).",
       "issue": 467,
       "added": "2026-12-26"
+    },
+    {
+      "wikidata": "Q8652",
+      "alias": "Vice City",
+      "reason": "The name of a video game's city, not a name of Miami that a traveller would use (new in the refresh of 26 Dec 2026).",
+      "issue": 467,
+      "added": "2026-12-27"
     }
   ]
 }

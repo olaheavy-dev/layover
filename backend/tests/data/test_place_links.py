@@ -61,8 +61,8 @@ def test_no_figure_is_zero_and_every_one_is_of_a_listed_place() -> None:
     assert set(links) <= listed
 
 
-def test_every_place_in_every_question_the_list_can_produce_has_a_figure() -> None:
-    """A question offers places that share a name or an alias, so each of those has one."""
+def test_every_listing_that_shares_a_name_or_alias_has_a_figure() -> None:
+    """The places one name can offer share that name or alias, so each of those has a figure."""
     named: dict[str, set[tuple[str, str]]] = {}
     for place in places():
         for name in (place.name, *place.aliases):

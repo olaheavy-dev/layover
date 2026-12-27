@@ -66,6 +66,40 @@ def test_two_named_places_are_both_offered() -> None:
     ]
 
 
+def test_two_named_places_keep_the_order_they_were_asked_in() -> None:
+    """Each name's places stay together, and only those that share a name are ordered by how
+    well known they are."""
+    balis = several(PlaceAsk(name="Bali"))
+    assert several(PlaceAsk(name="Tenerife"), PlaceAsk(name="Bali")) == [
+        ("Tenerife", "Spain"),
+        *balis,
+    ]
+    assert several(PlaceAsk(name="Bali"), PlaceAsk(name="Tenerife")) == [
+        *balis,
+        ("Tenerife", "Spain"),
+    ]
+
+
+@pytest.mark.parametrize("code", ["DC", "D.C."])
+def test_dc_offers_washington_first(code: str) -> None:
+    assert several(PlaceAsk(name=code))[0] == ("Washington, D.C.", "United States")
+
+
+@pytest.mark.parametrize("name", ["Ferizaj", "Uroševac"])
+def test_a_kept_name_is_shown_and_wikidatas_still_finds_it(name: str) -> None:
+    """Owner, 27 Dec 2026, "Keep Ferizaj"."""
+    assert (one(name).id, one(name).name) == ("Q738901", "Ferizaj")
+
+
+def test_pointe_a_pitre_stays_on_the_list() -> None:
+    """Owner, 27 Dec 2026, "Keep it by name"."""
+    assert one("Pointe-à-Pitre").id == "Q335322"
+
+
+def test_a_video_game_name_is_not_miami() -> None:
+    assert isinstance(match(ask("Vice City")), NoPlace)
+
+
 def test_the_same_place_named_twice_is_one() -> None:
     found = match([PlaceAsk(name="Lisbon"), PlaceAsk(name="Lisbon", country="Portugal")])
     assert isinstance(found, OnePlace)
