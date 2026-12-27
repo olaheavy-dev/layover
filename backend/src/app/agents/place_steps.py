@@ -78,6 +78,7 @@ from app.tools.place_match import (
     about_place,
     could_mean,
     meanings,
+    place_order,
     same_place,
     trip_place,
 )
@@ -246,7 +247,10 @@ def _advice_meant(ask: PlaceAsk, current: TripPlace | None) -> TripPlace | Reply
     pages: dict[str, list[TripPlace]] = {}
     for place in found:
         pages.setdefault(_page_key(place), []).append(place)
-    chosen = sorted((_best(name, held) for held in pages.values()), key=lambda p: p.country)
+    chosen = sorted(
+        (_best(name, held) for held in pages.values()),
+        key=lambda p: place_order(p.id, p.country, p.name),
+    )
     if len(chosen) == 1:
         return chosen[0]
     if len(chosen) > MAX_PLACES:

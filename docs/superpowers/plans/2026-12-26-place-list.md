@@ -59,7 +59,7 @@
 - Create: `backend/src/app/data/place_links.json`, `docs/planning/places-refresh-<date>.md`
 - Modify: `backend/src/app/data/places.json` (made by the tool), `backend/src/app/tools/place_match.py`, `backend/src/app/agents/place_steps.py`, `backend/src/app/explore/places.py`
 - Modify, each by its own refresh tool where it has one: `country_codes.json` (CK, NU, TK), `country_currencies.json`, `territory_currencies.json`, `fcdo_pages.json`, `trip_islands.json`, and `frontend/src/lib/nearMe/towns.json`
-- Modify: decision 0026's "Known exception" paragraph; the register line of 26 Dec 2026 and `status.md`, which say "by population"; comments that quote the list's totals
+- Modify: a new decision record, 0028, that decides 0026's "Known exception"; the register line of 26 Dec 2026 and `status.md`, which say "by population"; comments that quote the list's totals
 - Test: `backend/tests/tools/test_place_match.py`, `backend/tests/sources/test_fcdo.py`, `backend/tests/data/test_disputed_places.py`
 
 **Data contract:** `place_links.json` is `{"about": str, "source": {"name", "url", "licence", "downloaded"}, "links": {"Q1492": 246}}`, holding every listing that shares a name or an alias with another: towns and islands, and countries and regions too, because a safety question offers those. A place with no figure is left out, never written as 0. `downloaded` equals the date in `places.json`; a test checks it.

@@ -35,7 +35,8 @@ def test_every_island_is_in_the_place_list() -> None:
     assert [(row["island_id"], row["town_id"]) for row in ISLANDS] == [
         (row["island_id"], row["town_id"]) for row in reviewed
     ]
-    assert len(ISLANDS) == 22  # spec section 11: 20 islands and 2 city-states
+    # Spec section 11: 20 islands and 2 city-states; #491 added Rarotonga, Aitutaki and Niue.
+    assert len(ISLANDS) == 25
     for row in ISLANDS:
         assert row["island_id"] in ENTRIES
 

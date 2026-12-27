@@ -4,7 +4,7 @@
     "name": "Wikidata (sitelinks, P131, P36 and P1376)",
     "url": "https://query-next.wikidata.org/sparql",
     "licence": "CC0",
-    "downloaded": "2026-12-26"
+    "downloaded": "2026-12-27"
   },
   "places": [
     {"place": "Q1014139", "guide": "Q1089070", "title": "Old Bridge", "link": "in", "read": "2026-12-26"},

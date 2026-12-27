@@ -85,18 +85,19 @@ def test_western_sahara_holidays_are_not_known(month: int) -> None:
     assert [s.status for s in card.sources] == ["unavailable"]
 
 
-def test_the_western_sahara_currency_is_dated_the_day_its_row_was_read() -> None:
-    """The rest of the currency file was downloaded earlier; this row was read on 24 Dec 2026."""
+def test_the_western_sahara_currency_is_dated_the_day_its_file_was_read() -> None:
+    """Its rows were once read on 24 Dec 2026, after the rest of each file. Both files were read
+    whole on 26 Dec 2026, so no row carries a date of its own."""
     currency = currency_for("Q6250")
     assert currency is not None
-    assert currency.source.data_date == date(2026, 12, 24)
+    assert currency.source.data_date == date(2026, 12, 26)
     area = currencies_at("EH")
     assert area is not None
-    assert area.source.data_date == date(2026, 12, 24)
+    assert area.source.data_date == date(2026, 12, 26)
     codes = json.loads(
         (Path(__file__).resolve().parents[2] / "src/app/data/country_codes.json").read_text("utf-8")
     )
-    assert codes["read"] == {"Q6250": "2026-12-24"}
+    assert "read" not in codes
 
 
 @pytest.mark.parametrize(
@@ -217,3 +218,14 @@ def test_a_wrong_extra_country_in_wikidata_is_gone(
     named = match([PlaceAsk(name=name, country=wrong)])
     assert isinstance(named, NoPlace)
     assert named.reason == "unknown"
+
+
+def test_yakasse_feyasse_is_under_ivory_coast() -> None:
+    """Wikidata's only country statement is "Paris"; its description and position put it in
+    Ivory Coast (read 26 Dec 2026; owner, 26 Dec 2026: "Move it, keep old trips")."""
+    assert _listed("Q3571353") == ["Ivory Coast"]
+    matched = match([PlaceAsk(name="Yakassé-Feyassé")])
+    assert isinstance(matched, OnePlace)
+    assert matched.place.country == "Ivory Coast"
+    named = match([PlaceAsk(name="Yakassé-Feyassé", country="France")])
+    assert isinstance(named, NoPlace)

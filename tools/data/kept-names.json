@@ -1,0 +1,6 @@
+{
+  "about": "Names the place list keeps when Wikidata changes them (owner, 27 Dec 2026). Hand-kept, read by tools/refresh_places.py. Each row: the Wikidata ID, the name the list shows, why, the source (the title of the English Wikipedia article), the day that title was read and the day of the decision. Wikidata's own name stays findable as an alias. A row never adds a place, and one that matches no place stops the tool.",
+  "places": [
+    {"wikidata": "Q738901", "name": "Ferizaj", "reason": "Wikidata renamed the city of Kosovo to the Serbian name, Uroševac, on 25 Dec 2026. The English Wikipedia article is still called Ferizaj. Owner: \"Keep Ferizaj\".", "source": "https://en.wikipedia.org/wiki/Ferizaj", "read": "2026-12-27", "date": "2026-12-27"}
+  ]
+}

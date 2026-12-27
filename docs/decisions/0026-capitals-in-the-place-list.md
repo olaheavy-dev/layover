@@ -1,6 +1,6 @@
 # 0026. National capitals stay on the place list
 
-Status: Accepted (20 Dec 2026). Amends [0020](0020-place-list-rules.md) (which settlements and islands the place list keeps) and [0023](0023-uk-places-searchable.md) (the UK follows the same rule as abroad). The rest of both stands.
+Status: Accepted (20 Dec 2026). Amends [0020](0020-place-list-rules.md) (which settlements and islands the place list keeps) and [0023](0023-uk-places-searchable.md) (the UK follows the same rule as abroad). The rest of both stands. Amended by [0028](0028-named-exceptions-in-the-place-list.md) (27 Dec 2026), which decides the known exception below: a capital named as its country is is listed too.
 
 ## Context
 

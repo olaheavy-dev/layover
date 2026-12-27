@@ -66,6 +66,40 @@ def test_two_named_places_are_both_offered() -> None:
     ]
 
 
+def test_two_named_places_keep_the_order_they_were_asked_in() -> None:
+    """Each name's places stay together, and only those that share a name are ordered by how
+    well known they are."""
+    balis = several(PlaceAsk(name="Bali"))
+    assert several(PlaceAsk(name="Tenerife"), PlaceAsk(name="Bali")) == [
+        ("Tenerife", "Spain"),
+        *balis,
+    ]
+    assert several(PlaceAsk(name="Bali"), PlaceAsk(name="Tenerife")) == [
+        *balis,
+        ("Tenerife", "Spain"),
+    ]
+
+
+@pytest.mark.parametrize("code", ["DC", "D.C."])
+def test_dc_offers_washington_first(code: str) -> None:
+    assert several(PlaceAsk(name=code))[0] == ("Washington, D.C.", "United States")
+
+
+@pytest.mark.parametrize("name", ["Ferizaj", "Uroševac"])
+def test_a_kept_name_is_shown_and_wikidatas_still_finds_it(name: str) -> None:
+    """Owner, 27 Dec 2026, "Keep Ferizaj"."""
+    assert (one(name).id, one(name).name) == ("Q738901", "Ferizaj")
+
+
+def test_pointe_a_pitre_stays_on_the_list() -> None:
+    """Owner, 27 Dec 2026, "Keep it by name"."""
+    assert one("Pointe-à-Pitre").id == "Q335322"
+
+
+def test_a_video_game_name_is_not_miami() -> None:
+    assert isinstance(match(ask("Vice City")), NoPlace)
+
+
 def test_the_same_place_named_twice_is_one() -> None:
     found = match([PlaceAsk(name="Lisbon"), PlaceAsk(name="Lisbon", country="Portugal")])
     assert isinstance(found, OnePlace)
@@ -169,3 +203,53 @@ def test_more_places_than_one_question_holds_asks_for_one() -> None:
 
 def test_one_name_with_eight_matches_is_still_said_by_name() -> None:
     assert match([PlaceAsk(name="Porto"), PlaceAsk(name="Victoria")]) == TooManyPlaces("Victoria")
+
+
+# The capitals named as their country is (#418), and the three islands (#491).
+@pytest.mark.parametrize("name", ["San Marino", "Luxembourg"])
+def test_a_country_s_name_alone_still_means_the_country(name: str) -> None:
+    found = one(name)
+    assert (found.kind, found.name) == ("country", name)
+    assert trip_place(found) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "place_id"),
+    [
+        ("City of San Marino", "Q1848"),
+        ("Luxembourg City", "Q1842"),
+        ("Djibouti City", "Q3604"),
+    ],
+)
+def test_a_capital_named_as_its_country_is_its_own_place(name: str, place_id: str) -> None:
+    assert one(name).id == place_id
+
+
+@pytest.mark.parametrize("name", ["Rarotonga", "Aitutaki", "Niue"])
+def test_a_trip_can_be_about_each_of_the_three_islands(name: str) -> None:
+    place = trip_place(one(name))
+    assert place is not None
+    assert place.kind == "island"
+    assert place.facts_at is not None
+
+
+def test_a_trip_to_the_cook_islands_asks_for_a_town_that_has_an_answer() -> None:
+    """The country can't be a trip's place, so a town or island is asked for; one answers."""
+    assert trip_place(one("Cook Islands")) is None
+    assert one("Rarotonga", "Cook Islands").country == "Cook Islands"
+
+
+def test_the_three_bring_no_other_town_and_nassau_still_needs_no_question() -> None:
+    listed = {
+        (p.name, p.country)
+        for p in place_match.places()
+        if p.country in ("Cook Islands", "Niue", "Tokelau")
+    }
+    assert listed == {
+        ("Aitutaki", "Cook Islands"),
+        ("Cook Islands", "Cook Islands"),
+        ("Niue", "Niue"),
+        ("Rarotonga", "Cook Islands"),
+        ("Tokelau", "Tokelau"),
+    }
+    assert one("Nassau").country == "The Bahamas"

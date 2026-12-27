@@ -1,0 +1,8 @@
+{
+  "about": "Places below the population floor that join or stay on the list by Wikidata ID (#491; owner, 26 Dec 2026: \"Add three islands too\", and 27 Dec 2026). Hand-kept, read by tools/refresh_places.py, which reads the name, aliases, country and position from Wikidata. Each row: the ID, the name (the tool stops if the list calls it something else), why it is here, the Wikidata item and the day it was read. Niue, the third island, is already a country entry under the same ID, so it needs no row here.",
+  "places": [
+    {"wikidata": "Q471793", "name": "Rarotonga", "reason": "The Cook Islands' main island. It has fewer than 15,000 people, and the owner chose that a trip can be about it.", "source": "https://www.wikidata.org/wiki/Q471793", "read": "2026-12-26"},
+    {"wikidata": "Q223379", "name": "Aitutaki", "reason": "An island of the Cook Islands. Wikidata gives it no population, and the owner chose that a trip can be about it.", "source": "https://www.wikidata.org/wiki/Q223379", "read": "2026-12-26"},
+    {"wikidata": "Q335322", "name": "Pointe-à-Pitre", "reason": "The best-known city of Guadeloupe. Wikidata now gives it 14,328 people, under the 15,000 floor. Owner, 27 Dec 2026: \"Keep it by name\".", "source": "https://www.wikidata.org/wiki/Q335322", "read": "2026-12-27"}
+  ]
+}

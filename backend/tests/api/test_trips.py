@@ -18,6 +18,7 @@ from app.api import trips as trip_routes
 from app.contract.place import TripPlace
 from app.contract.widgets import Widget
 from app.contract.widgets.brief_summary import BriefSummary
+from app.tools.place_match import places
 from app.trips.models import TripMessage
 from app.trips.store import (
     append_message,
@@ -216,3 +217,26 @@ async def test_a_working_trip_says_which_date_has_passed(
     await save_brief(db_session, trip_id, brief, None)
     trip = (await db_client.get(f"/v1/trips/{trip_id}")).json()
     assert trip["passed_key"] == passed
+
+
+async def test_a_trip_saved_for_yakasse_feyasse_under_france_opens_as_saved(
+    db_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    """#490 (owner, 26 Dec 2026: "Move it, keep old trips"): the list now has the town under
+    Ivory Coast, and a trip saved before keeps France and its code."""
+    [listed] = [p for p in places() if p.id == "Q3571353"]
+    assert listed.country == "Ivory Coast"
+    saved = {
+        "id": "Q3571353",
+        "name": "Yakassé-Feyassé",
+        "country": "France",
+        "country_code": "FR",
+        "kind": "town",
+        "position": {"lat": 6.95, "lon": -3.4167},
+        "facts_at": None,
+    }
+    trip_id = await create_trip(db_session)
+    await set_place(db_session, trip_id, TripPlace.model_validate(saved))
+    response = await db_client.get(f"/v1/trips/{trip_id}")
+    assert response.status_code == 200
+    assert response.json()["place"] == saved

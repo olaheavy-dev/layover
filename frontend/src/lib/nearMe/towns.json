@@ -1,5 +1,5 @@
 {
-  "source": {"from": "backend/src/app/data/places.json", "downloaded": "2026-12-21", "licence": "CC0"},
+  "source": {"from": "backend/src/app/data/places.json", "downloaded": "2026-12-26", "licence": "CC0"},
   "box": [49.0, -11.0, 61.5, 2.5],
   "towns": [
     ["Abbeville", 50.1053, 1.8353, 0],
@@ -129,6 +129,7 @@
     ["Handley's Corner", 54.2497, -4.5906, 0],
     ["Highlander, Isle of Man", 54.1903, -4.5811, 0],
     ["Injebreck", 54.2329, -4.5231, 0],
+    ["Kewaigue", 54.1428, -4.5109, 0],
     ["Kirk Michael", 54.2847, -4.5882, 0],
     ["Laxey", 54.2278, -4.4019, 0],
     ["Lonan", 54.212, -4.406, 0],

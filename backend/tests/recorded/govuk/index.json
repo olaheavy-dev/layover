@@ -1,6 +1,6 @@
 {
  "provider": "govuk",
- "captured_at": "2026-12-25",
+ "captured_at": "2026-12-26",
  "source": "https://www.gov.uk/api/content/foreign-travel-advice",
  "request": {
   "method": "GET",

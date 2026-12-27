@@ -11,7 +11,9 @@ a trip, `match` also reads the reviewed island list (`data/trip_islands.json`):
   a country's alias ("Kos" is the island, not Kosovo);
 - more than `MAX_PLACES` places are too many to list.
 
-Matches in different countries are never ranked: they are all offered.
+Matches in different countries are all offered, best known first (#467): by how many Wikipedia and
+sister-site pages link to each (`data/place_links.json`, Wikidata, CC0). The figure only orders
+them; it is never shown, and nothing is chosen by it.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from app.tools.folding import fold
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "places.json"
 _ISLANDS = _DATA.parent / "trip_islands.json"
+_LINKS = _DATA.parent / "place_links.json"
 
 # The country key of the UK entries in the file, and what a traveller may call it, folded: a UK
 # nation given as the country means the United Kingdom (decision 0023).
@@ -200,6 +203,20 @@ def _positions() -> dict[str, GeoPoint]:
             if len(row) > 4 and row[4]:
                 found[row[0]] = GeoPoint(lat=row[4][0], lon=row[4][1])
     return found
+
+
+@cache
+def _links() -> dict[str, int]:
+    """The sitelink count of each place that shares a name, by Wikidata ID."""
+    links: dict[str, int] = json.loads(_LINKS.read_text(encoding="utf-8"))["links"]
+    return links
+
+
+def place_order(place_id: str, country: str, name: str) -> tuple[bool, int, str, str, str]:
+    """The sort key of places offered together: best known first, then country, name and ID. A
+    place with no figure comes after those that have one."""
+    links = _links().get(place_id)
+    return (links is None, -(links or 0), country, name, place_id)
 
 
 def list_label() -> SourceLabel:
@@ -407,4 +424,17 @@ def match(asks: Sequence[PlaceAsk]) -> Matched:
         return MorePlaces()
     if not _choosable(pool[0]):
         return WhichTown(tuple(dict.fromkeys(place.name for place in pool)))
-    return SeveralPlaces(tuple(sorted(pool, key=lambda p: (p.country, p.name, p.id))))
+    # Each name's places together, in the order asked; a place with a unique name has no figure,
+    # so ordering by the figures alone would put it after every place of the other name.
+    asked: dict[tuple[str, str], int] = {}
+    for n, (_, found) in enumerate(each):
+        for place in found:
+            asked.setdefault((place.id, place.country), n)
+    return SeveralPlaces(
+        tuple(
+            sorted(
+                pool,
+                key=lambda p: (asked[p.id, p.country], place_order(p.id, p.country, p.name)),
+            )
+        )
+    )

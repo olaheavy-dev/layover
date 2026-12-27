@@ -52,7 +52,10 @@ def _open_place(slug: str) -> places.Entry:
     if entry is None:
         options = places.choices(slug)
         if options:
-            name = options[0].place.name
+            # The name is spelled as before, by country then name ("Lohne", not "Löhne"), whatever
+            # order the choices come in.
+            spelled = min(options, key=lambda o: (o.place.country, o.place.name, o.place.qid))
+            name = spelled.place.name
             one_country = len({o.place.country for o in options}) == 1
             raise Problem(
                 409,

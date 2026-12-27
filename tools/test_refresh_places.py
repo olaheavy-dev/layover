@@ -62,6 +62,8 @@ def payloads(countries=(), regions=(), settlements=(), islands=()) -> dict:
 COMMITTED_LIST = r.DEFAULT_COMPARE
 REAL_ALIASES = r.ALIASES_PATH
 REAL_DISPUTED = r.DISPUTED_PATH
+REAL_ADDED = r.ADDED_PATH
+REAL_KEPT = r.KEPT_PATH
 _EMPTY_ALIASES: tempfile.TemporaryDirectory
 
 
@@ -78,6 +80,13 @@ def setUpModule() -> None:
     empty_table = Path(_EMPTY_ALIASES.name) / "disputed-places.json"
     empty_table.write_text('{"countries": [], "places": []}', encoding="utf-8")
     r.DISPUTED_PATH = empty_table
+    # ... nor the real table of places added by ID (#491).
+    empty_added = Path(_EMPTY_ALIASES.name) / "added-places.json"
+    empty_added.write_text('{"places": []}', encoding="utf-8")
+    r.ADDED_PATH = empty_added
+    empty_kept = Path(_EMPTY_ALIASES.name) / "kept-names.json"
+    empty_kept.write_text('{"places": []}', encoding="utf-8")
+    r.KEPT_PATH = empty_kept
 
 
 def tearDownModule() -> None:
@@ -1855,6 +1864,477 @@ class DisputedPlaces(unittest.TestCase):
         rows, notes = r.apply_disputed(document["places"], r.load_disputed(REAL_DISPUTED))
         self.assertEqual(r.render({**document, "places": rows, "formerly": r.formerly(r.load_disputed(REAL_DISPUTED))}), r.render(document))
         self.assertEqual(notes, [])
+
+
+def links(row: dict, count: int, field: str = "sitelinks") -> dict:
+    """The row with Wikidata's sitelink count: ?sitelinks in the place queries, ?wikiLinks in the others."""
+    return {**row, field: {"type": "literal", "value": str(count)}}
+
+
+def capital_of(row: dict, *states: str) -> dict:
+    """The row as the settlements query returns a capital: ?capitals holds the states it is the capital of."""
+    value = "|".join(f"http://www.wikidata.org/entity/{q}" for q in states)
+    return {**row, "capitals": {"type": "literal", "value": value}}
+
+
+LUXEMBOURG = b("Q32", "Luxembourg", "Q32", "Luxembourg")
+
+
+class CapitalsNamedAsTheirCountry(unittest.TestCase):
+    """#418: a capital with its country's name takes Wikidata's own "X City", or else "City of X"."""
+
+    def found(self, aliases: str, capitals: tuple[str, ...] = ("Q32",), mul: str = "") -> list[tuple[str, str, list[str]]]:
+        city = b("Q1842", "Luxembourg", "Q32", "Luxembourg", aliases=aliases, population="134000")
+        if mul:
+            city["mulAliases"] = {"type": "literal", "value": mul}
+        if capitals:
+            city = capital_of(city, *capitals)
+        rows = r.parse_results(payloads(countries=[LUXEMBOURG], settlements=[city]))
+        return [(p["id"], p["name"], p["aliases"]) for p in rows if p["kind"] == "place"]
+
+    def test_the_settlements_query_says_which_state_a_place_is_the_capital_of(self) -> None:
+        for name in ("settlements", "islands"):
+            query = r.build_queries()[name]
+            self.assertIn('(GROUP_CONCAT(DISTINCT STR(?capitalIn); separator="|") AS ?capitals)', query)
+            self.assertIn("OPTIONAL { ?country p:P36 ?held . ?held ps:P36 ?item", query)
+            self.assertIn("BIND(?country AS ?capitalIn) }", query)
+
+    def test_x_city_comes_first_and_the_old_label_stays_an_alias(self) -> None:
+        self.assertEqual(
+            self.found("City of Luxembourg|Luxembourg City"),
+            [("Q1842", "Luxembourg City", ["City of Luxembourg", "Luxembourg"])],
+        )
+
+    def test_city_of_x_when_there_is_no_x_city(self) -> None:
+        self.assertEqual(self.found("City of Luxembourg"), [("Q1842", "City of Luxembourg", ["Luxembourg"])])
+
+    def test_a_mul_alias_counts(self) -> None:
+        self.assertEqual(self.found("", mul="Luxembourg City"), [("Q1842", "Luxembourg City", ["Luxembourg"])])
+
+    def test_with_neither_alias_it_stays_out(self) -> None:
+        self.assertEqual(self.found("Lux"), [])
+
+    def test_a_place_that_is_not_that_states_capital_keeps_the_old_rule(self) -> None:
+        self.assertEqual(self.found("Luxembourg City", capitals=()), [])
+        self.assertEqual(self.found("Luxembourg City", capitals=("Q142",)), [])
+
+    def test_a_capital_with_another_name_is_not_renamed(self) -> None:
+        city = capital_of(b("Q597", "Lisbon", "Q45", "Portugal", aliases="Lisbon City", population="545796"), "Q45")
+        rows = r.parse_results(payloads(countries=[PORTUGAL], settlements=[city]))
+        self.assertIn("Lisbon", [p["name"] for p in rows])
+
+
+class Links(unittest.TestCase):
+    """#467: the sitelink count of each place that shares a name, in a file of its own."""
+
+    def test_the_country_and_region_queries_ask_for_the_count_under_another_name(self) -> None:
+        # Another name, so the count never changes which of two same-named items the list keeps.
+        for name in ("countries", "regions"):
+            query = r.build_queries()[name]
+            self.assertIn("(MAX(?sites) AS ?wikiLinks)", query)
+            self.assertIn("wikibase:sitelinks ?sites", query)
+
+    def test_a_regions_count_does_not_make_it_beat_the_town_of_its_name(self) -> None:
+        region = links(b("Q1", "Braga", "Q45", "Portugal"), 900, "wikiLinks")
+        town = links(b("Q2", "Braga", "Q45", "Portugal", population="140000"), 5)
+        rows = r.parse_results(payloads(countries=[PORTUGAL], regions=[region], settlements=[town]))
+        self.assertEqual([(p["id"], p["links"]) for p in rows if p["name"] == "Braga"], [("Q2", 5)])
+
+    def test_only_listings_that_share_a_name_or_an_alias_have_a_figure(self) -> None:
+        def row(qid: str, name: str, country: str, count: int | None = None, aliases: tuple[str, ...] = (), kind: str = "place") -> dict:
+            made = {"id": qid, "name": name, "aliases": list(aliases), "country": country, "kind": kind}
+            return made if count is None else {**made, "links": count}
+
+        rows = [
+            row("Q1492", "Barcelona", "Spain", 246),
+            row("Q2", "Barcelona", "Venezuela", 40),
+            row("Q3", "Big Town", "Spain", 12, aliases=("Pôrto",)),
+            row("Q4", "Porto", "Portugal", 190),
+            row("Q5", "Alone", "Spain", 99),
+            row("Q6", "Nowhere", "Spain", aliases=("Barcelona",)),  # no figure: left out, never 0
+            row("Q7", "Zero", "Spain", 0),
+            row("Q8", "Zero", "Peru", 3),
+            row("Q1218", "Jerusalem", "Israel", 320),  # one ID under two countries is two listings
+            row("Q1218", "Jerusalem", "Palestine", 320),
+        ]
+        self.assertEqual(r.build_links(rows), {"Q2": 40, "Q3": 12, "Q4": 190, "Q8": 3, "Q1218": 320, "Q1492": 246})
+
+    def test_apostrophes_fold_as_the_app_reads_them(self) -> None:
+        rows = [
+            {"id": "Q1", "name": "O\u02bcHara", "aliases": [], "country": "A", "links": 4},
+            {"id": "Q2", "name": "O'Hara", "aliases": [], "country": "B", "links": 5},
+        ]
+        self.assertEqual(r.build_links(rows), {"Q1": 4, "Q2": 5})
+
+    def test_main_writes_the_links_file_beside_the_list_with_the_same_date(self) -> None:
+        answer = payloads(
+            countries=[PORTUGAL, b("Q29", "Spain", "Q29", "Spain")],
+            settlements=[
+                links(b("Q10", "Santarém", "Q45", "Portugal", population="30000"), 80),
+                links(b("Q11", "Santarem", "Q29", "Spain", population="30000"), 7),
+            ],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(r.main(["--output", str(out)], fetch=lambda _: answer), 0)
+            made = json.loads((Path(tmp) / "place_links.json").read_text(encoding="utf-8"))
+            listed = json.loads(out.read_text(encoding="utf-8"))["source"]
+        self.assertEqual(made["links"], {"Q10": 80, "Q11": 7})
+        self.assertEqual(made["source"], {"name": "Wikidata", "url": r.SPARQL_URL, "licence": "CC0", "downloaded": listed["downloaded"]})
+        self.assertTrue(made["about"])
+
+
+def kept_row(qid: str, name: str) -> dict:
+    return {"wikidata": qid, "name": name, "reason": "x", "source": "y", "read": "2026-12-27", "date": "2026-12-27"}
+
+
+FERIZAJ = {"id": "Q738901", "name": "Uroševac", "aliases": [], "country": "Kosovo", "kind": "place"}
+
+
+class KeptNames(unittest.TestCase):
+    """Owner, 27 Dec 2026, "Keep Ferizaj": the list keeps a name Wikidata has changed, and still finds the new one."""
+
+    def test_the_kept_name_is_shown_and_wikidatas_name_stays_findable(self) -> None:
+        notes: list[str] = []
+        found = r.apply_kept_names([FERIZAJ], {"places": [kept_row("Q738901", "Ferizaj")]}, notes)
+        self.assertEqual([(p["name"], p["aliases"]) for p in found], [("Ferizaj", ["Uroševac"])])
+        self.assertEqual(notes, ["Q738901 keeps the name 'Ferizaj'; Wikidata now gives 'Uroševac'"])
+        self.assertEqual(FERIZAJ["name"], "Uroševac")  # the rows given are not changed
+
+    def test_a_list_that_already_has_the_name_is_not_changed(self) -> None:
+        listed = {**FERIZAJ, "name": "Ferizaj", "aliases": ["Uroševac"]}
+        notes: list[str] = []
+        self.assertEqual(r.apply_kept_names([listed], {"places": [kept_row("Q738901", "Ferizaj")]}, notes), [listed])
+        self.assertEqual(notes, [])
+
+    def test_a_row_that_matches_no_entry_stops_the_tool_and_adds_nothing(self) -> None:
+        with self.assertRaises(SystemExit) as stopped:
+            r.apply_kept_names([FERIZAJ], {"places": [kept_row("Q1", "Nowhere")]}, [])
+        self.assertIn("Q1", str(stopped.exception))
+
+    def test_a_kept_name_another_entry_of_the_country_has_stops_the_tool(self) -> None:
+        other = {**FERIZAJ, "id": "Q2", "name": "Ferizaj"}
+        with self.assertRaises(SystemExit):
+            r.apply_kept_names([FERIZAJ, other], {"places": [kept_row("Q738901", "Ferizaj")]}, [])
+
+    def test_a_full_refresh_applies_the_table(self) -> None:
+        answer = payloads(
+            countries=[b("Q1246", "Kosovo", "Q1246", "Kosovo")],
+            settlements=[b("Q738901", "Uroševac", "Q1246", "Kosovo", population="42000")],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "kept.json"
+            table.write_text(json.dumps({"places": [kept_row("Q738901", "Ferizaj")]}), encoding="utf-8")
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(r.main(["--output", str(out), "--kept", str(table)], fetch=lambda _: answer), 0)
+            self.assertIn(("Ferizaj", ["Uroševac"]), [(p["name"], p["aliases"]) for p in r.load_document(out)["places"]])
+            self.assertIn("keeps the name 'Ferizaj'", said.getvalue())
+
+    def test_every_row_of_the_real_table_has_a_reason_a_source_and_dates(self) -> None:
+        rows = r.load_kept(REAL_KEPT)["places"]
+        self.assertEqual([(row["wikidata"], row["name"]) for row in rows], [("Q738901", "Ferizaj")])
+        for row in rows:
+            self.assertTrue(row["reason"].strip(), row)
+            self.assertEqual(row["source"], "https://en.wikipedia.org/wiki/Ferizaj")
+            self.assertRegex(row["read"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertRegex(row["date"], r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ApplyTables(unittest.TestCase):
+    """Owner, 27 Dec 2026, "Approve the rest": the answers reach the approved list without querying it again."""
+
+    FRANCE = b("Q142", "France", "Q142", "France")
+    KOSOVO = b("Q1246", "Kosovo", "Q1246", "Kosovo")
+    BASSE_TERRE = b("Q1", "Basse-Terre", "Q142", "France", aliases="La Pointe", population="20000")
+    UROSEVAC = b("Q738901", "Uroševac", "Q1246", "Kosovo", population="42000")
+
+    @staticmethod
+    def linked(row: dict, count: int) -> dict:
+        return {**row, "sitelinks": {"type": "literal", "value": str(count)}}
+
+    def tables(self, tmp: str) -> list[str]:
+        added, kept = Path(tmp) / "added.json", Path(tmp) / "kept.json"
+        added.write_text(json.dumps({"places": [{"wikidata": "Q335322", "name": "Pointe-à-Pitre"}]}), encoding="utf-8")
+        kept.write_text(json.dumps({"places": [kept_row("Q738901", "Ferizaj")]}), encoding="utf-8")
+        return ["--added", str(added), "--kept", str(kept)]
+
+    def pointe(self) -> dict:
+        return self.linked(b("Q335322", "Pointe-à-Pitre", "Q142", "France", aliases="La Pointe", population="14328"), 60)
+
+    def test_only_what_is_missing_is_fetched_and_the_result_is_a_refreshs(self) -> None:
+        start = payloads(countries=[self.FRANCE, self.KOSOVO], settlements=[self.BASSE_TERRE, self.UROSEVAC])
+        sent: list[str] = []
+
+        def rows(query: str) -> list:
+            sent.append(query)
+            if "?sites" in query and "?itemLabel" not in query:
+                return [{"item": {"value": "http://www.wikidata.org/entity/Q1"}, "sites": {"value": "7"}}]
+            return [self.pointe()]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out, full = Path(tmp) / "places.json", Path(tmp) / "full" / "places.json"
+            full.parent.mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(r.main(["--output", str(out)], fetch=lambda _: start), 0)
+                before = r.load_document(out)["source"]
+                self.assertEqual(r.main(["--output", str(out), "--apply-tables", *self.tables(tmp)], fetch_rows=rows), 0)
+                first = out.read_bytes(), out.with_name(r.LINKS_NAME).read_bytes()
+                asked = list(sent)
+                self.assertEqual(r.main(["--output", str(out), "--apply-tables", *self.tables(tmp)], fetch_rows=rows), 0)
+                answer = payloads(
+                    countries=[self.FRANCE, self.KOSOVO],
+                    settlements=[self.linked(self.BASSE_TERRE, 7), self.UROSEVAC],
+                )
+                answer["added"] = payload(self.pointe())
+                self.assertEqual(r.main(["--output", str(full), *self.tables(tmp)], fetch=lambda _: answer), 0)
+
+            self.assertEqual(asked[0], r.build_added_query(["Q335322"]))
+            self.assertEqual(len(asked), 2)
+            self.assertIn("VALUES ?item { wd:Q1 }", asked[1])  # the one newly shared listing with no figure
+            self.assertEqual(sent, asked)  # a second run asks for nothing
+            self.assertEqual((out.read_bytes(), out.with_name(r.LINKS_NAME).read_bytes()), first)
+            made, again = r.load_document(out), r.load_document(full)
+            self.assertEqual(made["places"], again["places"])
+            links, full_links = (json.loads(p.with_name(r.LINKS_NAME).read_text(encoding="utf-8")) for p in (out, full))
+            self.assertEqual(links["links"], {"Q1": 7, "Q335322": 60})
+            self.assertEqual(links, full_links)
+            self.assertEqual(made["source"]["downloaded"], before["downloaded"])
+            self.assertEqual(made["source"]["query"], before["query"])
+            self.assertEqual(made["source"]["applied"]["fetched_by_id"], ["Q335322"])
+            self.assertEqual(made["source"]["applied"]["sitelinks_by_id"], ["Q1"])
+            self.assertEqual(made["source"]["applied"]["query"], r.build_added_query(["Q335322"]))
+
+    def test_both_routes_apply_the_alias_rows_after_the_kept_names(self) -> None:
+        answer = payloads(countries=[self.KOSOVO], settlements=[self.UROSEVAC])
+        with tempfile.TemporaryDirectory() as tmp:
+            kept, aliases, added = (Path(tmp) / f"{n}.json" for n in ("kept", "aliases", "added"))
+            kept.write_text(json.dumps({"places": [kept_row("Q738901", "Ferizaj")]}), encoding="utf-8")
+            added.write_text(json.dumps({"places": []}), encoding="utf-8")
+            aliases.write_text(json.dumps({"add": [], "remove": [{"wikidata": "Q738901", "alias": "Uroševac"}]}), encoding="utf-8")
+            tables = ["--kept", str(kept), "--aliases", str(aliases), "--added", str(added)]
+            out = Path(tmp) / "places.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(r.main(["--output", str(out), *tables], fetch=lambda _: answer), 0)
+                full = r.load_document(out)["places"]
+                self.assertEqual(r.main(["--output", str(out), "--apply-tables", *tables], fetch_rows=lambda _: []), 0)
+            self.assertEqual([p["aliases"] for p in full if p["id"] == "Q738901"], [[]])
+            self.assertEqual(full, r.load_document(out)["places"])
+
+    def test_a_shared_name_with_no_figure_from_wikidata_stops_the_tool(self) -> None:
+        start = payloads(countries=[self.FRANCE, self.KOSOVO], settlements=[self.BASSE_TERRE, self.UROSEVAC])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.main(["--output", str(out)], fetch=lambda _: start)
+            before = out.read_bytes()
+            with self.assertRaisesRegex(SystemExit, "Q1"), contextlib.redirect_stdout(io.StringIO()):
+                r.main(
+                    ["--output", str(out), "--apply-tables", *self.tables(tmp)],
+                    fetch_rows=lambda query: [self.pointe()] if "?itemLabel" in query else [],
+                )
+            self.assertEqual(out.read_bytes(), before)
+
+    def test_an_added_item_wikidata_does_not_return_stops_the_tool(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            answer = payloads(countries=[self.FRANCE, self.KOSOVO], settlements=[self.UROSEVAC])
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.main(["--output", str(out)], fetch=lambda _: answer)
+            before = out.read_bytes()
+            with self.assertRaises(SystemExit) as stopped:
+                r.main(["--output", str(out), "--apply-tables", *self.tables(tmp)], fetch_rows=lambda _: [])
+            self.assertIn("Q335322", str(stopped.exception))
+            self.assertEqual(out.read_bytes(), before)
+
+
+class AddedById(unittest.TestCase):
+    """#491: Rarotonga and Aitutaki are under the population floor, so they join by ID, with a reason."""
+
+    COOKS = b("Q26988", "Cook Islands", "Q26988", "Cook Islands")
+
+    def run_main(self, answer: dict, *ids: str) -> tuple[dict, dict]:
+        asked: dict = {}
+
+        def fake(queries: dict) -> dict:
+            asked.update(queries)
+            return answer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "added.json"
+            rows = [{"wikidata": q, "name": "Rarotonga", "reason": "x", "source": "y", "read": "2026-12-26"} for q in ids]
+            table.write_text(json.dumps({"places": rows}), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(r.main(["--output", str(out), "--added", str(table)], fetch=fake), 0)
+            return asked, r.load_document(out)
+
+    def test_the_query_asks_for_these_items_only_with_no_population_floor(self) -> None:
+        query = r.build_added_query(["Q471793", "Q223379"])
+        self.assertIn("VALUES ?item { wd:Q471793 wd:Q223379 }", query)
+        self.assertNotIn("FILTER(?pop", query)
+        self.assertIn("?article schema:about ?item", query)
+        with self.assertRaises(ValueError):
+            r.build_added_query(["Rarotonga"])
+
+    def test_an_added_item_is_listed_as_a_place_and_the_query_is_recorded(self) -> None:
+        answer = {**payloads(countries=[self.COOKS]), "added": payload(b("Q471793", "Rarotonga", "Q26988", "Cook Islands"))}
+        asked, document = self.run_main(answer, "Q471793")
+        self.assertIn("wd:Q471793", asked["added"])
+        self.assertIn(("Q471793", "place"), [(p["id"], p["kind"]) for p in document["places"]])
+        self.assertIn("# added", document["source"]["query"])
+
+    def test_an_added_item_wikidata_does_not_return_stops_the_tool(self) -> None:
+        with self.assertRaises(SystemExit) as stopped:
+            self.run_main(payloads(countries=[self.COOKS]), "Q471793")
+        self.assertIn("Q471793", str(stopped.exception))
+
+    def test_every_row_of_the_real_table_has_a_reason_a_source_and_a_date(self) -> None:
+        rows = r.load_added(REAL_ADDED)["places"]
+        self.assertEqual([row["wikidata"] for row in rows], ["Q471793", "Q223379", "Q335322"])
+        for row in rows:
+            self.assertTrue(row["reason"].strip(), row)
+            self.assertEqual(row["source"], f"https://www.wikidata.org/wiki/{row['wikidata']}")
+            self.assertRegex(row["read"], r"^\d{4}-\d{2}-\d{2}$")
+
+
+class RecordedRows(unittest.TestCase):
+    def test_the_washington_codes_and_the_video_game_name_are_recorded(self) -> None:
+        table = r.load_extra_aliases(REAL_ALIASES)
+        self.assertLessEqual({("Q61", "DC"), ("Q61", "D.C.")}, {(row["wikidata"], row["alias"]) for row in table["add"]})
+        self.assertIn(("Q8652", "Vice City"), {(row["wikidata"], row["alias"]) for row in table["remove"]})
+
+
+class AdviceCountries(unittest.TestCase):
+    def test_every_query_counts_the_cook_islands_niue_and_tokelau_as_countries(self) -> None:
+        for query in [*r.build_queries().values(), *r.build_territory_queries().values()]:
+            for qid in ("wd:Q26988", "wd:Q34020", "wd:Q36823"):
+                self.assertIn(qid, query)
+
+    def test_they_bring_no_other_town(self) -> None:
+        # They are not territories, so the floor of 15,000 applies to their towns: none reaches it.
+        for qid in ("Q26988", "Q34020", "Q36823"):
+            self.assertNotIn(qid, r.NOT_UK)
+
+
+
+def mul(row: dict, aliases: str) -> dict:
+    return {**row, "mulAliases": {"type": "literal", "value": aliases}}
+
+
+class CountryNames(unittest.TestCase):
+    """A row takes its country by the country's ID, and a listed country keeps its name. On 26 Dec 2026
+    Wikidata was changing Ireland's (Q27) English label: one query answered "Ireland" and another
+    "Republic of Ireland", with the English alias "Ireland" gone to "mul"."""
+
+    @staticmethod
+    def answers(countries_label: str, regions_label: str) -> dict:
+        return payloads(
+            countries=[mul(b("Q27", countries_label, "Q27", countries_label, aliases="Irish Republic|Southern Ireland"), "Ireland")],
+            regions=[b("Q93195", "Ulster", "Q27", regions_label)],
+            settlements=[b("Q36647", "Cork", "Q27", "Ireland", population="222000")],
+        )
+
+    def rows(self, answer: dict, known: dict[str, str] | None = None) -> tuple[set[tuple[str, str]], list[str]]:
+        notes: list[str] = []
+        found = r.parse_results(answer, known=known, notes=notes)
+        return {(p["id"], p["country"]) for p in found}, notes
+
+    ALL = {("Q27", "Ireland"), ("Q93195", "Ireland"), ("Q36647", "Ireland")}
+
+    def test_two_labels_for_one_country_give_one_country(self) -> None:
+        for countries_label, regions_label in (("Republic of Ireland", "Ireland"), ("Ireland", "Republic of Ireland"), ("Republic of Ireland", "Republic of Ireland")):
+            for known in (None, {"Q27": "Ireland"}):
+                with self.subTest(countries=countries_label, regions=regions_label, known=known):
+                    self.assertEqual(self.rows(self.answers(countries_label, regions_label), known)[0], self.ALL)
+
+    def test_a_listed_country_keeps_its_name_and_the_new_label_is_an_alias_and_reported(self) -> None:
+        notes: list[str] = []
+        answer = payloads(
+            countries=[b("Q869", "Siam", "Q869", "Siam")],
+            settlements=[b("Q1861", "Bangkok", "Q869", "Siam", population="5000000")],
+        )
+        found = r.parse_results(answer, known={"Q869": "Thailand"}, notes=notes)
+        self.assertEqual({(p["id"], p["name"], p["country"]) for p in found}, {("Q869", "Thailand", "Thailand"), ("Q1861", "Bangkok", "Thailand")})
+        self.assertEqual([p["aliases"] for p in found if p["kind"] == "country"], [["Siam"]])
+        self.assertEqual(notes, ["Q869 keeps the country name 'Thailand'; Wikidata now gives 'Siam'"])
+
+    def test_a_country_with_an_unchanged_name_is_not_reported(self) -> None:
+        self.assertEqual(self.rows(self.answers("Ireland", "Ireland"), {"Q27": "Ireland"})[1], [])
+
+    def test_a_new_country_still_takes_its_short_name(self) -> None:
+        netherlands = b("Q29999", "Kingdom of the Netherlands", "Q29999", "Kingdom of the Netherlands", aliases="Netherlands")
+        town = b("Q727", "Amsterdam", "Q29999", "Kingdom of the Netherlands", population="900000")
+        for answer in (payloads(countries=[netherlands], settlements=[town]),):
+            found, notes = self.rows(answer, {"Q45": "Portugal"})
+            self.assertEqual(found, {("Q29999", "Netherlands"), ("Q727", "Netherlands")})
+            self.assertEqual(notes, [])
+
+    def test_a_disputed_place_still_takes_the_table_country(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out, table = Path(tmp) / "places.json", Path(tmp) / "disputed-places.json"
+            table.write_text(json.dumps({"read": "2026-12-24", "countries": [], "places": [entry("Q128499", "Ukraine")]}), encoding="utf-8")
+            before = [
+                {"id": q, "name": n, "aliases": [], "country": n, "kind": "country"}
+                for q, n in (("Q212", "Ukraine"), ("Q159", "Russia"))
+            ]
+            out.write_text(r.render({"source": {}, "places": before}), encoding="utf-8")
+            answer = payloads(
+                countries=[b("Q212", "Ukraina", "Q212", "Ukraina"), b("Q159", "Russia", "Q159", "Russia")],
+                settlements=[b("Q128499", "Yalta", "Q159", "Russia", population="76000")],
+            )
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                code = r.main(["--output", str(out), "--compare-with", str(out), "--disputed", str(table), "--accept-drop"], fetch=lambda _: answer)
+            self.assertEqual(code, 0)
+            self.assertIn(("Q128499", "Ukraine"), [(p["id"], p["country"]) for p in r.load_document(out)["places"]])
+            self.assertIn("Needs the owner", said.getvalue())
+            self.assertIn("Q212 keeps the country name 'Ukraine'; Wikidata now gives 'Ukraina'", said.getvalue())
+
+    def test_a_country_with_no_label_keeps_its_known_name_and_its_entry(self) -> None:
+        for label in ("", "Q869"):
+            with self.subTest(label=label):
+                answer = payloads(
+                    countries=[b("Q869", label, "Q869", label)],
+                    settlements=[b("Q1861", "Bangkok", "Q869", label, population="5000000")],
+                )
+                found = r.parse_results(answer, known={"Q869": "Thailand"})
+                self.assertEqual(
+                    {(p["id"], p["name"], p["country"], p["kind"]) for p in found},
+                    {("Q869", "Thailand", "Thailand", "country"), ("Q1861", "Bangkok", "Thailand", "place")},
+                )
+                self.assertEqual([p["aliases"] for p in found if p["kind"] == "country"], [[]])
+
+    def test_two_countries_with_one_name_stop_the_tool(self) -> None:
+        answer = payloads(countries=[b("Q869", "Thailand", "Q869", "Thailand"), b("Q1", "Siam", "Q1", "Siam")])
+        for known in ({"Q1": "Thailand"}, {"Q869": "Siam"}):
+            with self.subTest(known=known), self.assertRaises(SystemExit) as stopped:
+                r.parse_results(answer, known=known)
+            for said in ("Q869", "Q1"):
+                self.assertIn(said, str(stopped.exception))
+
+    def test_towns_of_a_country_with_no_country_entry_stop_the_tool(self) -> None:
+        answer = payloads(
+            countries=[PORTUGAL],
+            settlements=[b("Q1861", "Bangkok", "Q869", "Thailand", population="5000000")],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stdout(io.StringIO()):
+                r.main(["--output", str(out)], fetch=lambda _: answer)
+            self.assertIn("Thailand", str(stopped.exception))
+            self.assertFalse(out.exists())
+
+    def test_the_first_run_with_no_earlier_list_works(self) -> None:
+        answer = self.answers("Republic of Ireland", "Ireland")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                code = r.main(["--output", str(out), "--compare-with", str(Path(tmp) / "none.json")], fetch=lambda _: answer)
+            self.assertEqual(code, 0)
+            self.assertEqual(sorted(json.loads(out.read_text(encoding="utf-8"))["places"]), ["Ireland"])
+
 
 if __name__ == "__main__":
     unittest.main()

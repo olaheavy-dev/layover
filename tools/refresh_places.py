@@ -26,7 +26,7 @@ country entry, its first-level regions (England, Scotland, Wales, Northern Irela
 of 15,000 people or more (or a national capital, decision 0026) with an English Wikipedia article; an item Wikidata
 also reaches under another country (Saint Helier
 under Jersey, Suakin under Sudan) is listed only there. The tool never types a place or a position: the list is only
-what Wikidata returns. Two hand-kept inputs change that. The first is the table of places in disputed areas,
+what Wikidata returns. Hand-kept tables change that. The first is the table of places in disputed areas,
 tools/data/disputed-places.json (#287, owner's choice, 24 Dec 2026: "Follow GOV.UK"). For each place it names the
 country whose GOV.UK travel advice page covers it, with the page, a quote and the date read; the place is left once,
 under that country (or left out, where the row names another entry for the same area). It also holds the Western
@@ -66,14 +66,44 @@ and `source.query` still describe the list.
 Why: a web search query is built from a place on this list, never from the traveller's own words
 (docs/superpowers/specs/2026-12-04-web-search-place-and-topic-design.md). Wikidata is CC0.
 
+A row takes its country by the country's Wikidata ID, never from the label in its own answer, and a country
+in the compared list keeps the name it has there. The four queries can be answered differently while a label
+is being changed (Ireland, Q27, on 26 Dec 2026: "Ireland" in one and "Republic of Ireland" in another), which
+split the country in two; and saved trips, the disputed-places table and other data files are keyed by the
+country's name. When Wikidata would give another name, the tool keeps ours, adds Wikidata's label as an alias
+and prints it under "Needs the owner". Only a country new to the list takes its name from the label and the
+short-name rule.
+
+A capital whose label is its country's name ("Luxembourg") is named with Wikidata's alias "X City", or
+else "City of X", and keeps the old label as an alias (#418). With neither alias it stays out. No name is
+made up.
+
+The Cook Islands, Niue and Tokelau are not sovereign states on Wikidata. They are country entries because
+GOV.UK has a travel advice page for them (#491). tools/data/added-places.json adds Rarotonga and Aitutaki by
+ID, under the population floor, each with its reason; a row Wikidata returns nothing for stops the tool.
+
+tools/data/kept-names.json keeps a name the list had when Wikidata changes it (Ferizaj, owner, 27 Dec 2026),
+with Wikidata's new name as an alias; each row has its reason, source and dates, and one that matches no entry
+stops the tool. Two countries with one name, or places under a country with no country entry, stop it too.
+
+`--apply-tables` applies the added places, the kept names and the recorded alias list to the file given by
+--output without querying the whole list again. It asks Wikidata only for an added item the file does not hold,
+and for the link count of a listing that newly shares a name, and records both under `source.applied`. The same
+tables give the same entries in a full refresh. It trusts the file it is given: there is no drop guard here, a row
+deleted from a table is not undone, and the table of disputed places is not applied. A full refresh does all three.
+
+A full refresh also writes place_links.json beside the list (#467): how many Wikipedia and sister-site pages
+link to each listing that shares a name or an alias with another (Wikidata's sitelink count, CC0). The app
+puts the best-known place first with it. A listing with no count is left out, never written as 0.
+
 When a name appears twice in one country, the item with more Wikipedia links (then the more populous) is kept. A name in two countries
 (Valencia in Spain and Venezuela) keeps both. Four queries run, not one, because a query that takes too
 long is stopped; the settlement and island queries also run for groups
 of countries (a `VALUES ?country` line added when the query is sent), halving a group the service
 stops.
 
-The file's `source.query` holds the four templates from `build_queries` and the two territory templates
-from `build_territory_queries`. The queries actually sent are
+The file's `source.query` holds the four templates from `build_queries`, the two territory templates
+from `build_territory_queries` and the query for the places added by ID. The queries actually sent are
 those templates with the `VALUES ?country` line (`_run_for_countries`) and, for a country fetched in
 bands, the narrowed population filter (`_band_query`): the templates plus this code reproduce them.
 
@@ -113,9 +143,16 @@ DEFAULT_COMPARE = DEFAULT_OUTPUT
 ALIASES_PATH = Path(__file__).resolve().parent / "data" / "place-aliases.json"
 # Places in disputed areas and the country each takes, hand-kept (#287).
 DISPUTED_PATH = Path(__file__).resolve().parent / "data" / "disputed-places.json"
-# Western Sahara (Q6250): not a sovereign state on Wikidata, and a country entry here because GOV.UK has a travel
-# advice page for it (#287). It joins the country set, so a place Wikidata puts only there is listed too.
-ADVICE_COUNTRIES = ("Q6250",)
+# Western Sahara (Q6250), the Cook Islands (Q26988), Niue (Q34020) and Tokelau (Q36823): not sovereign states on
+# Wikidata, and country entries here because GOV.UK has a travel advice page for each (#287, #491). They join the
+# country set, so a place Wikidata puts only there is listed too, under the same population floor as anywhere.
+ADVICE_COUNTRIES = ("Q6250", "Q26988", "Q34020", "Q36823")
+# Places under the floor that join by ID, each with its reason (#491).
+ADDED_PATH = Path(__file__).resolve().parent / "data" / "added-places.json"
+# The names the list keeps when Wikidata changes them (owner, 27 Dec 2026), by ID, each with its reason and source.
+KEPT_PATH = Path(__file__).resolve().parent / "data" / "kept-names.json"
+# The sitelink counts, written beside the list (#467).
+LINKS_NAME = "place_links.json"
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
 TIMEOUT_SECONDS = 120
@@ -213,6 +250,9 @@ def _country_set(var: str) -> str:
 
 
 _SOVEREIGN = _country_set("country")
+# The sitelink count of a country or region. Not ?sitelinks: that one decides which of two items of one name the
+# list keeps, and countries and regions have never counted there.
+_WIKI_LINKS = "  OPTIONAL { ?item wikibase:sitelinks ?sites }\n"
 # A national capital stays whatever its population (decision 0026, owner's choice, 20 Dec 2026, #395): the item is
 # "capital of" (P1376) a sovereign state that still exists, and that state's capital statement (P36) for it has no
 # end date and is not deprecated. The end-date test leaves out former capitals (Memphis, Edo) and the odd P1376 on a
@@ -225,6 +265,14 @@ _CAPITAL = (
     "FILTER NOT EXISTS { ?capitalStatement pq:P582 [] } "
     "?capitalStatement wikibase:rank ?capitalRank . FILTER(?capitalRank != wikibase:DeprecatedRank) "
     "OPTIONAL { ?item wdt:P1082 ?pop }"
+)
+# ?capitalIn is the row's country when the item is its current capital (#418). Its own OPTIONAL, not the variable of
+# the floor's capital branch: a large capital matches both halves of that UNION, and QLever leaves a joined list out
+# altogether when one of its rows has no value.
+_CAPITAL_FLAG = (
+    "  OPTIONAL { ?country p:P36 ?held . ?held ps:P36 ?item ; wikibase:rank ?heldRank . "
+    "FILTER(?heldRank != wikibase:DeprecatedRank) FILTER NOT EXISTS { ?held pq:P582 [] } "
+    "BIND(?country AS ?capitalIn) }\n"
 )
 _POPULATION = f"  {{ ?item wdt:P1082 ?pop . FILTER(?pop >= {MIN_POPULATION}) }} UNION {{ {_CAPITAL} }}\n"
 
@@ -242,6 +290,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
     article = f"  {_ARTICLE}\n" if territory else f"  OPTIONAL {{ {_ARTICLE} }}\n"
     return _PREFIXES + (
         "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (MAX(?pop) AS ?population) (MAX(?links) AS ?sitelinks) "
+        '(GROUP_CONCAT(DISTINCT STR(?capitalIn); separator="|") AS ?capitals) '
         '(COUNT(DISTINCT ?article) AS ?articles) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator="|") AS ?mulAliases) '
         + _POSITIONS_SELECT
         + " WHERE {\n"
@@ -251,6 +300,7 @@ def _population_query(kind_clause: str, territory: bool = False) -> str:
         f"{camps}"
         "  ?item wikibase:sitelinks ?links .\n"
         f"  {_TERRITORY_COUNTRY if territory else _ITEM_COUNTRY} {_SOVEREIGN}"
+        f"{_CAPITAL_FLAG}"
         + _TAIL.replace("?countryMul ?population", "?countryMul")
     )
 
@@ -259,10 +309,11 @@ def build_queries() -> dict[str, str]:
     """The four SPARQL queries, by name."""
     countries = _PREFIXES + (
         "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator=\"|\") AS ?mulAliases) "
-        "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) " + _POSITIONS_SELECT + " WHERE {\n"
+        "(GROUP_CONCAT(DISTINCT ?short; separator=\"|\") AS ?shortNames) (MAX(?sites) AS ?wikiLinks) " + _POSITIONS_SELECT + " WHERE {\n"
         f"  {_country_set('item')}"
         "  BIND(?item AS ?country)\n"
         '  OPTIONAL { ?item wdt:P1813 ?short . FILTER(LANG(?short) = "en") }\n'
+        f"{_WIKI_LINKS}"
         + _TAIL.replace(" ?population", "").replace(
             '  OPTIONAL { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") }\n',
             # The English Wikipedia title is a common name too: "China" for "People's Republic of China".
@@ -273,13 +324,14 @@ def build_queries() -> dict[str, str]:
         )
     )
     regions = _PREFIXES + (
-        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator=\"|\") AS ?mulAliases) "
+        "SELECT ?item ?itemLabel ?itemMul ?country ?countryLabel ?countryMul (GROUP_CONCAT(DISTINCT ?alias; separator=\"|\") AS ?aliases) (GROUP_CONCAT(DISTINCT ?mulAlias; separator=\"|\") AS ?mulAliases) (MAX(?sites) AS ?wikiLinks) "
         + _POSITIONS_SELECT
         + " WHERE {\n"
         f"  {_SOVEREIGN}"
         # Regions of the country, and of a country (Q6256) that is part of it (the Dutch provinces).
         "  { ?country wdt:P150 ?item } UNION { ?part wdt:P17 ?country . ?part wdt:P31 wd:Q6256 . ?part wdt:P150 ?item }\n"
         "  FILTER NOT EXISTS { ?item wdt:P576 [] }\n"
+        f"{_WIKI_LINKS}"
         + _TAIL.replace(" ?population", "")
     )
     return {
@@ -303,6 +355,20 @@ def build_territory_queries() -> dict[str, str]:
         "settlements": _population_query(_SETTLEMENT_KIND, territory=True),
         "islands": _population_query(_ISLAND_KIND, territory=True),
     }
+
+
+def load_added(path: Path | None = None) -> Row:
+    """The table of places added by ID, as written in `tools/data/added-places.json`."""
+    return json.loads((path or ADDED_PATH).read_text(encoding="utf-8"))
+
+
+def build_added_query(ids: list[str]) -> str:
+    """The query for the places added by ID: as a territory's, so with no population floor, an English Wikipedia
+    article required. The IDs go into the query text, so each must be a Q-number."""
+    bad = [i for i in ids if not re.fullmatch(r"Q[0-9]+", i)]
+    if bad:
+        raise ValueError(f"{len(bad)} IDs are not Q-numbers")
+    return _population_query("VALUES ?item { " + " ".join("wd:" + i for i in ids) + " }", territory=True)
 
 
 def _qid(uri: str) -> str:
@@ -429,7 +495,7 @@ def _position(positions: str) -> list[float] | None:
     return [lat, lon]
 
 
-_KINDS = {"countries": "country", "regions": "region", "settlements": "place", "islands": "place"}
+_KINDS = {"countries": "country", "regions": "region", "settlements": "place", "islands": "place", "added": "place"}
 
 
 _LONG_PREFIXES = ("Kingdom of the ", "Kingdom of ", "People's Republic of ", "Republic of ")
@@ -440,7 +506,8 @@ def _short_country_names(payloads: dict[str, dict[str, Any]]) -> dict[str, str]:
     short: dict[str, str] = {}
     for b in payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]:
         label = _label(b, "item")
-        aliases = b["aliases"]["value"].split("|") if "aliases" in b else []
+        # "mul" too: Wikidata moves a short name there (Ireland, Q27, 26 Dec 2026).
+        aliases = [a for key in ("aliases", "mulAliases") if key in b for a in b[key]["value"].split("|")]
         for prefix in _LONG_PREFIXES:
             if label.startswith(prefix) and label[len(prefix) :] in aliases:
                 short[label] = label[len(prefix) :]
@@ -457,11 +524,64 @@ def _population_value(b: dict[str, Any]) -> float:
         return 0.0
 
 
-def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = None) -> list[Row]:
+def _links_value(b: dict[str, Any]) -> int:
+    """The row's sitelink count, or 0 when the answer has none."""
+    try:
+        return int(float(b.get("sitelinks", b.get("wikiLinks", {}))["value"]))
+    except (KeyError, ValueError):
+        return 0
+
+
+def _capital_name(b: dict[str, Any], country_id: str, name: str, country: str, raw: str) -> str:
+    """The name of a capital whose label is its country's name: Wikidata's alias "X City", or else "City of X",
+    as Wikidata writes it (#418). The name as it was for any other place, and when neither alias exists."""
+    capitals = {_qid(uri) for uri in b.get("capitals", {}).get("value", "").split("|")}
+    if country_id not in capitals or _fold(name) != _fold(country):
+        return name
+    aliases = {_fold(a): a for a in sorted(raw.split("|"), reverse=True) if _useful_alias(a)}
+    for wanted in (f"{name} City", f"City of {name}"):
+        if _fold(wanted) in aliases:
+            return aliases[_fold(wanted)]
+    return name
+
+
+def _listed_countries(
+    payloads: dict[str, dict[str, Any]], known: dict[str, str], notes: list[str]
+) -> dict[str, str]:
+    """Each country entry's name, by ID: the one in `known`, else Wikidata's label, shortened where it has a short
+    name. A kept name that differs from Wikidata's goes into `notes`."""
+    short = _short_country_names(payloads)
+    names: dict[str, str] = {}
+    for b in payloads.get("countries", {"results": {"bindings": []}})["results"]["bindings"]:
+        cid, label = _qid(b["item"]["value"]), _label(b, "item")
+        given = short.get(label, label)
+        names[cid] = known.get(cid) or given
+        if given and names[cid] != given:
+            notes.append(f"{cid} keeps the country name {names[cid]!r}; Wikidata now gives {given!r}")
+    ids: dict[str, list[str]] = {}
+    for cid, name in names.items():
+        if name and not re.fullmatch(r"Q\d+", name):
+            ids.setdefault(name, []).append(cid)
+    shared = [f"{' and '.join(found)} are both {name!r}" for name, found in sorted(ids.items()) if len(found) > 1]
+    if shared:
+        raise SystemExit(f"Two countries have one name, so nothing was written: {'; '.join(shared)}.")
+    return names
+
+
+def parse_results(
+    payloads: dict[str, dict[str, Any]],
+    recorded: Row | None = None,
+    known: dict[str, str] | None = None,
+    notes: list[str] | None = None,
+) -> list[Row]:
     """Wikidata's JSON results into the place list: one entry per name and country, the United Kingdom included.
 
-    `recorded` is the recorded alias list (`load_extra_aliases`); without it no alias is added or removed by hand."""
+    `recorded` is the recorded alias list (`load_extra_aliases`); without it no alias is added or removed by hand.
+    `known` is the country names of the compared list, by ID, which are kept; `notes` takes a line for each one
+    Wikidata would now name otherwise."""
     short = _short_country_names(payloads)
+    known = known or {}
+    countries = _listed_countries(payloads, known, [] if notes is None else notes)
     # An item Wikidata also reaches under another country is not listed under the United Kingdom: Saint Helier
     # (Jersey) comes back through the UK too (P17/P17), and so do Suakin (Sudan) and the islands Ireland and Cyprus. It
     # stays in its own country only, and must not be listed twice (decision 0023, the same rule `uk_names` had).
@@ -484,18 +604,26 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
                 continue
             name = _label(b, "item")
             country_id = _qid(b["country"]["value"])
-            country = _label(b, "country")
+            # By ID. The row's own label is read only for a country with no entry at all, which the queries,
+            # asking for one set of countries, do not give.
+            label = _label(b, "country")
+            country = countries.get(country_id) or known.get(country_id) or short.get(label, label)
             if country_id == UK and (item in elsewhere or item in NOT_UK):
                 continue
+            label_given, listed = name, countries.get(item, "") if kind == "country" else ""
+            if listed and not re.fullmatch(r"Q\d+", listed):
+                name = listed  # also when Wikidata gives no label: a country never loses its entry
             if not name or not country or re.fullmatch(r"Q\d+", name) or re.fullmatch(r"Q\d+", country):
                 continue  # no English or mul label (Wikidata may return the bare Q-number)
             raw = b["aliases"]["value"] if "aliases" in b else ""
             if "mulAliases" in b:
                 raw += "|" + _mul_aliases(b["mulAliases"]["value"])
-            if name in short and kind == "country":
-                raw += "|" + name  # the long name stays findable as an alias
-                name = short[name]
-            country = short.get(country, country)
+            if label_given != name and not re.fullmatch(r"Q\d+", label_given):
+                raw += "|" + label_given  # Wikidata's label stays findable as an alias
+            if kind == "place":
+                renamed = _capital_name(b, country_id, name, country, raw)
+                if renamed != name:
+                    raw, name = raw + "|" + name, renamed
             aliases = _clean_aliases(name, raw)
             aliases = [a for a in aliases if _fold(a) not in GENERIC_ALIASES]
             if kind == "country" and "shortNames" in b:
@@ -513,6 +641,8 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
             position = _position(b["positions"]["value"]) if "positions" in b else None
             if position is not None:
                 row["position"] = position
+            if _links_value(b) > 0:
+                row["links"] = _links_value(b)
             key = (name, country)
             # A country entry beats a place of the same name in the same country (Luxembourg, Japan);
             # otherwise the item with more Wikipedia links wins, then the more populous.
@@ -521,6 +651,78 @@ def parse_results(payloads: dict[str, dict[str, Any]], recorded: Row | None = No
                 best[key] = (rank, row)
     rows = apply_alias_rules([row for _, row in best.values()], recorded)
     return sorted(rows, key=lambda p: (p["name"], p["country"]))
+
+
+def _check_countries(rows: list[Row]) -> None:
+    """Stops the tool when places are listed under a country that has no country entry."""
+    listed = {row["country"] for row in rows if row["kind"] == "country"}
+    missing = sorted({row["country"] for row in rows} - listed)
+    if missing:
+        raise SystemExit(f"No country entry for {', '.join(missing)}, so nothing was written.")
+
+
+def load_kept(path: Path | None = None) -> Row:
+    """The table of kept names as written in `tools/data/kept-names.json`."""
+    return json.loads((path or KEPT_PATH).read_text(encoding="utf-8"))
+
+
+def apply_kept_names(rows: list[Row], table: Row, notes: list[str]) -> list[Row]:
+    """The places with the kept names applied (a new list, sorted as `render` writes it).
+
+    The name Wikidata gives stays findable as an alias. A row never adds an entry: one that matches no place stops
+    the tool, and so does a name another entry of the same country has. `notes` takes a line for each change."""
+    out = [{**row, "aliases": list(row["aliases"])} for row in rows]
+    for entry in table["places"]:
+        qid, name = entry["wikidata"], entry["name"]
+        found = [row for row in out if row["id"] == qid]
+        if not found:
+            raise SystemExit(f"kept-names.json: {qid} ({name!r}) is not in the place list, so nothing was written.")
+        for row in found:
+            if row["name"] == name:
+                continue
+            if any(other["id"] != qid and (other["name"], other["country"]) == (name, row["country"]) for other in out):
+                raise SystemExit(f"kept-names.json: another entry of {row['country']} is called {name!r}, so nothing was written.")
+            note = f"{qid} keeps the name {name!r}; Wikidata now gives {row['name']!r}"
+            if note not in notes:
+                notes.append(note)
+            aliases = {a for a in [*row["aliases"], row["name"]] if _fold(a) != _fold(name)}
+            row["name"], row["aliases"] = name, sorted(aliases)
+    return sorted(out, key=lambda p: (p["name"], p["country"]))
+
+
+def _shared_key(name: str) -> str:
+    """A name as the app's `fold` reads it: `_search_fold`, with its apostrophes and invisible characters."""
+    visible = "".join(c for c in name if unicodedata.category(c) != "Cf")
+    return _search_fold(re.sub("[\u2019\u2018\u201b\u02bc\u02bb\u2032\u00b4\u0060\uff07]", "'", visible))
+
+
+def _shared_ids(rows: list[Row]) -> set[str]:
+    """The IDs that share a name or an alias with another listing."""
+    named: dict[str, set[tuple[str, str]]] = {}
+    for row in rows:
+        for name in (row["name"], *row["aliases"]):
+            named.setdefault(_shared_key(name), set()).add((row["id"], row["country"]))
+    return {qid for listings in named.values() if len(listings) > 1 for qid, _ in listings}
+
+
+def build_links(rows: list[Row]) -> dict[str, int]:
+    """Each ID that shares a name or an alias with another listing, and its sitelink count, in ID order. A listing
+    with no count is left out."""
+    shared = _shared_ids(rows)
+    links = {row["id"]: row["links"] for row in rows if row["id"] in shared and row.get("links")}
+    return {qid: links[qid] for qid in sorted(links, key=lambda q: (len(q), q))}
+
+
+def render_links(links: dict[str, int], downloaded: str) -> str:
+    """place_links.json, one place per line."""
+    about = (
+        "How many Wikipedia and sister-site pages link to each place that shares a name or an alias with another "
+        "(Wikidata's sitelink count). It orders those places, best known first, and is never shown (#467). A place "
+        "with no figure is left out. Made by tools/refresh_places.py."
+    )
+    source = {"name": "Wikidata", "url": SPARQL_URL, "licence": "CC0", "downloaded": downloaded}
+    body = ",\n".join(f"    {json.dumps(qid)}: {count}" for qid, count in links.items())
+    return f'{{\n  "about": {json.dumps(about)},\n  "source": {json.dumps(source)},\n  "links": {{\n{body}\n  }}\n}}\n'
 
 
 def load_extra_aliases(path: Path = ALIASES_PATH) -> Row:
@@ -726,6 +928,20 @@ def fetch_positions(ids: list[str]) -> dict[str, str]:
     return found
 
 
+def build_links_query(ids: list[str]) -> str:
+    """The sitelink count of these items only, for `--apply-tables`."""
+    bad = [i for i in ids if not re.fullmatch(r"Q[0-9]+", i)]
+    if bad:
+        raise ValueError(f"{len(bad)} IDs are not Q-numbers")
+    values = " ".join("wd:" + i for i in ids)
+    return _PREFIXES + f"SELECT ?item ?sites WHERE {{\n  VALUES ?item {{ {values} }}\n  ?item wikibase:sitelinks ?sites\n}}"
+
+
+def fetch_rows(query: str) -> list[Any]:
+    """One small query's rows, tried up to 3 times."""
+    return _tries(query, 3)
+
+
 def _fetch_one(query: str) -> dict[str, Any]:
     agent = os.environ.get("WIKIDATA_USER_AGENT") or DEFAULT_USER_AGENT
     url = SPARQL_URL + "?" + urllib.parse.urlencode({"query": query})
@@ -830,6 +1046,8 @@ def fetch(queries: dict[str, str]) -> dict[str, dict[str, Any]]:
     group in half whenever the service stops it.
     """
     results = {name: _fetch_one(queries[name]) for name in ("countries", "regions")}
+    if "added" in queries:
+        results["added"] = {"results": {"bindings": _tries(queries["added"], 3)}}
     countries = _country_ids(results["countries"])
     territory = build_territory_queries()
     for name in ("settlements", "islands"):
@@ -856,7 +1074,7 @@ def render(document: Row) -> str:
     Places are grouped by country, and a place is a short list in the order of "fields"; the aliases come
     last and are left out when empty; the position `[lat, lon]` follows them (an empty aliases list holds
     their place when there is a position and no alias). The field names and each country's name are written
-    once, not 46,000 times, which keeps the file about a quarter smaller than one object per place.
+    once, not for each of the 38,000 places, which keeps the file about a quarter smaller than one object per place.
     """
     groups: dict[str, list[str]] = {}
     for p in document["places"]:
@@ -965,6 +1183,65 @@ def _refuse_position_loss(problems: list[str]) -> None:
     )
 
 
+def apply_tables(
+    document: Row,
+    links: dict[str, int],
+    added: Row,
+    kept: Row,
+    extra: Row,
+    notes: list[str],
+    ask: Callable[[str], list[Any]],
+) -> tuple[Row, dict[str, int]]:
+    """The committed list with the hand-kept tables applied, and its link figures, as a full refresh would make them.
+
+    Only two things are asked of Wikidata (through `ask`): an added item the list does not hold yet, and the link
+    count of a listing that now shares a name and has no figure. Every other entry is as it was, and the source
+    block keeps its download date and records what was fetched under "applied"."""
+    places = [dict(p) for p in document["places"]]
+    listed = {p["id"] for p in places}
+    wanted = [row["wikidata"] for row in added["places"] if row["wikidata"] not in listed]
+    query, new = "", []
+    if wanted:
+        query = build_added_query(wanted)
+        known = {p["id"]: p["country"] for p in places if p["kind"] == "country"}
+        new = parse_results({"added": {"results": {"bindings": ask(query)}}}, known=known)
+        taken = {(p["name"], p["country"]) for p in places}
+        for row in new:
+            if (row["name"], row["country"]) in taken:
+                raise SystemExit(f"added-places.json: {row['country']} already has a {row['name']!r}, so nothing was written.")
+    places = apply_kept_names(places + new, kept, notes)
+    names = {(p["id"], p["name"]) for p in places}
+    for row in added["places"]:
+        if (row["wikidata"], row["name"]) not in names:
+            raise SystemExit(f"added-places.json: {row['wikidata']} ({row['name']!r}) is not in the place list, so nothing was written.")
+    places = apply_alias_rules(places, extra)
+    _check_countries(places)
+
+    figures = {**links, **{p["id"]: p["links"] for p in new if p.get("links")}}
+    missing = sorted(_shared_ids(places) - set(figures), key=lambda q: (len(q), q))
+    fetched: list[str] = []
+    for chunk in chunks(missing, POSITION_CHUNK):
+        for b in ask(build_links_query(chunk)):
+            figures[_qid(b["item"]["value"])] = int(float(b["sites"]["value"]))
+            fetched.append(_qid(b["item"]["value"]))
+    without = [i for i in missing if i not in figures]
+    if without:
+        raise SystemExit(f"Wikidata gave no sitelink count for {', '.join(without)}, so nothing was written.")
+
+    source = dict(document["source"])
+    if wanted or fetched:
+        before = source.get("applied", {})
+        source["applied"] = {
+            "name": "Wikidata, for the hand-kept tables only, with the list not queried again",
+            "date": datetime.now(timezone.utc).date().isoformat(),
+            "fetched_by_id": sorted({*before.get("fetched_by_id", []), *wanted}),
+            "sitelinks_by_id": sorted({*before.get("sitelinks_by_id", []), *fetched}),
+            "query": query or before.get("query", ""),
+        }
+    made = build_links([{**p, "links": figures.get(p["id"])} for p in places])
+    return {**document, "source": source, "places": places}, made
+
+
 def _write_whole(path: Path, text: str) -> None:
     """Write to a temporary file in the same folder, then swap it in: an interrupted run leaves the old file whole."""
     temporary = path.with_name(path.name + ".tmp")
@@ -979,6 +1256,7 @@ def main(
     argv: list[str] | None = None,
     fetch: Callable[[dict[str, str]], dict[str, dict[str, Any]]] = fetch,
     fetch_positions: Callable[[list[str]], dict[str, str]] = fetch_positions,
+    fetch_rows: Callable[[str], list[Any]] = fetch_rows,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -1006,7 +1284,14 @@ def main(
         action="store_true",
         help="apply the table of places in disputed areas to the file given by --output, with no download",
     )
+    parser.add_argument(
+        "--apply-tables",
+        action="store_true",
+        help="apply the added places, kept names and alias list to the file given by --output, fetching only what it lacks",
+    )
+    parser.add_argument("--kept", type=Path, default=KEPT_PATH, help="the names the list keeps (default: tools/data/kept-names.json)")
     parser.add_argument("--disputed", type=Path, default=DISPUTED_PATH, help="the table of places in disputed areas (default: tools/data/disputed-places.json)")
+    parser.add_argument("--added", type=Path, default=ADDED_PATH, help="the places added by ID (default: tools/data/added-places.json)")
     parser.add_argument("--aliases", type=Path, default=ALIASES_PATH, help="the recorded alias list (default: tools/data/place-aliases.json)")
     args = parser.parse_args(argv)
 
@@ -1014,6 +1299,20 @@ def main(
         document, removed = reapply_alias_rules(load_document(args.output), load_extra_aliases(args.aliases))
         _write_whole(args.output, render(document))
         print(f"Rewrote {args.output}: removed {sum(removed.values())} aliases ({json.dumps(removed, sort_keys=True)}).")
+        return 0
+
+    if args.apply_tables:
+        document = load_document(args.output)
+        beside = args.output.with_name(LINKS_NAME)
+        links = json.loads(beside.read_text(encoding="utf-8"))["links"]
+        notes: list[str] = []
+        made, figures = apply_tables(
+            document, links, load_added(args.added), load_kept(args.kept), load_extra_aliases(args.aliases), notes, fetch_rows
+        )
+        _write_whole(args.output, render(made))
+        _write_whole(beside, render_links(figures, made["source"]["downloaded"]))
+        print(f"Rewrote {args.output}: {len(document['places'])} entries before, {len(made['places'])} after.")
+        _needs_owner(notes)
         return 0
 
     if args.apply_disputed:
@@ -1049,11 +1348,31 @@ def main(
         print(f"Wrote {args.output}: {found} of {len(document['places'])} entries have a position.")
         return 0
 
+    compare = args.compare_with or DEFAULT_COMPARE
+    try:
+        old_places = load_document(compare)["places"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        old_places = []  # nothing readable to compare with
+        print(f"Could not compare with {compare} ({type(error).__name__}), so no move between countries is listed.")
+    known = {p["id"]: p["country"] for p in old_places if p["kind"] == "country"}
+    renamed: list[str] = []
     queries = build_queries()
+    added = load_added(args.added)["places"]
+    if added:
+        queries["added"] = build_added_query([row["wikidata"] for row in added])
     try:
         results = fetch(queries)
         table = load_disputed(args.disputed)
-        places, notes = apply_disputed(parse_results(results, load_extra_aliases(args.aliases)), table)
+        parsed = parse_results(results, load_extra_aliases(args.aliases), known, renamed)
+        # The alias rows run again: a kept name puts Wikidata's own name back as an alias, which a row may remove.
+        parsed = apply_alias_rules(apply_kept_names(parsed, load_kept(args.kept), renamed), load_extra_aliases(args.aliases))
+        listed = {(row["id"], row["name"]) for row in parsed}
+        for row in added:
+            if (row["wikidata"], row["name"]) not in listed:
+                raise SystemExit(f"added-places.json: {row['wikidata']} ({row['name']!r}) is not in the place list, so nothing was written.")
+        places, notes = apply_disputed(parsed, table)
+        notes = renamed + notes
+        _check_countries(places)
     except QueryTimeout as error:
         print(f"The Query Service timed out, so nothing was written: {error}.", file=sys.stderr)
         return 1
@@ -1077,7 +1396,6 @@ def main(
         "formerly": formerly(table),
         "places": places,
     }
-    compare = args.compare_with or DEFAULT_COMPARE
     if compare.exists():
         refusal = _drop_problems(compare, places)
         if refusal and not args.accept_drop:
@@ -1090,11 +1408,6 @@ def main(
             return 1
         if refusal:
             print("Accepted (--accept-drop):\n  " + "\n  ".join(refusal))
-    try:
-        old_places = load_document(compare)["places"]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        old_places = []  # nothing readable to compare with
-        print(f"Could not compare with {compare} ({type(error).__name__}), so no move between countries is listed.")
     if old_places:
         position_problems = _position_problems(old_places, places)
         if position_problems and not args.accept_position_loss:
@@ -1104,6 +1417,9 @@ def main(
             print("Accepted (--accept-position-loss):\n  " + "\n  ".join(position_problems))
         notes += _changes(old_places, places)
     _write_whole(args.output, render(document))
+    links = build_links(places)
+    _write_whole(args.output.with_name(LINKS_NAME), render_links(links, document["source"]["downloaded"]))
+    print(f"Wrote {args.output.with_name(LINKS_NAME)}: a figure for {len(links)} places that share a name.")
     print(f"Wrote {args.output}: {counts['country']} countries, {counts['region']} regions, {counts['place']} places.")
     _needs_owner(notes)
     return 0
