@@ -997,7 +997,7 @@ def render(document: Row) -> str:
     Places are grouped by country, and a place is a short list in the order of "fields"; the aliases come
     last and are left out when empty; the position `[lat, lon]` follows them (an empty aliases list holds
     their place when there is a position and no alias). The field names and each country's name are written
-    once, not 46,000 times, which keeps the file about a quarter smaller than one object per place.
+    once, not for each of the 38,000 places, which keeps the file about a quarter smaller than one object per place.
     """
     groups: dict[str, list[str]] = {}
     for p in document["places"]:

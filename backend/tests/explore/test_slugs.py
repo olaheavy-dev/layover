@@ -2,8 +2,8 @@
 
 Expected failure before `app.explore.places` exists: the import fails.
 
-Working (counted on 24 Dec 2026 in backend/src/app/data/places.json, Wikidata, CC0): the file lists
-38,429 entries; 13 Wikidata IDs appear under more than one country (for example Q1218, Jerusalem,
+Working (counted on 26 Dec 2026 in backend/src/app/data/places.json, Wikidata, CC0): the file lists
+38,448 entries; 13 Wikidata IDs appear under more than one country (for example Q1218, Jerusalem,
 under Israel and Palestine), so an entry is a (country, QID) pair. A slug is the lower-case ASCII
 of the name; a name shared across countries adds "-{country}"; a slug still shared inside one
 country adds "-{qid}" in lower case.
@@ -11,6 +11,8 @@ country adds "-{qid}" in lower case.
 
 import json
 from pathlib import Path
+
+import pytest
 
 from app.explore import places
 from app.explore.places import slug_stem
@@ -94,3 +96,15 @@ def test_a_slug_with_the_former_country_opens_today_s_entry() -> None:
     found = places.resolve("yalta-russia")
     assert found is not None
     assert (found.place.qid, found.place.country) == ("Q128499", "Ukraine")
+
+
+@pytest.mark.parametrize(
+    ("country", "capital"),
+    [("san-marino", "City of San Marino"), ("luxembourg", "Luxembourg City")],
+)
+def test_a_country_offers_its_capital_named_as_it_is(country: str, capital: str) -> None:
+    """#418: the capital was hidden behind the country entry of the same name."""
+    entry = places.find(country)
+    assert entry is not None
+    assert entry.kind == "country"
+    assert capital in [town.place.name for town in places.towns_for(entry, limit=1000)]

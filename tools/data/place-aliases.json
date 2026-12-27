@@ -27,6 +27,13 @@
       "reason": "One side's term for a disputed territory; Layover takes no view of its own.",
       "issue": 287,
       "added": "2026-12-24"
+    },
+    {
+      "wikidata": "Q20240260",
+      "alias": "el panteón de Adolf hitler",
+      "reason": "Vandalism on Wikidata, not another name of San Pablo Atlazalpan (read in the refresh of 26 Dec 2026).",
+      "issue": 467,
+      "added": "2026-12-26"
     }
   ]
 }

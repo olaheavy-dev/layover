@@ -127,7 +127,7 @@ def test_every_listed_place_resolves() -> None:
         ("Western Sahara", "Western Sahara", "western-sahara"),
         ("Saint Martin", "France", "st-martin-and-st-barthelemy"),
         ("Saint Martin", "Netherlands", "sint-maarten"),
-        ("Yakassé-Feyassé", "France", "cote-d-ivoire"),
+        ("Yakassé-Feyassé", "Ivory Coast", "cote-d-ivoire"),
         ("Jerusalem", "Israel", "israel"),
         ("Jerusalem", "Palestine", "palestine"),
     ],
@@ -562,3 +562,29 @@ async def test_live_record_the_page(slug: str) -> None:
     text = json.dumps(record.model_dump(mode="json"), ensure_ascii=False, indent=1)
     text = _ADDRESS.sub("[address removed]", text)  # a recording holds no email address
     path.write_text(text + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["Cook Islands", "Niue", "Tokelau"])
+def test_each_pacific_island_country_takes_the_page_of_all_three(name: str) -> None:
+    """GOV.UK has one page for the three (its index, read 25 Dec 2026)."""
+    page = advice_page(listed(name, name))
+    assert page == AdvicePage("cook-islands-tokelau-and-niue", "Cook Islands, Tokelau and Niue")
+
+
+def test_a_trip_saved_for_yakasse_feyasse_under_france_takes_ivory_coasts_page() -> None:
+    """The saved trip is read as it was saved: it keeps France. Only the advice page is looked
+    up in today's list (#490)."""
+    saved = TripPlace(
+        id="Q3571353",
+        name="Yakassé-Feyassé",
+        country="France",
+        country_code="FR",
+        kind="town",
+        position=GeoPoint(lat=6.95, lon=-3.4167),
+        facts_at=None,
+    )
+    page = advice_page(saved)
+    assert page is not None
+    assert page.slug == "cote-d-ivoire"
+    assert listed_today(saved).country == "Ivory Coast"
+    assert (saved.country, saved.country_code) == ("France", "FR")
