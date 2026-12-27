@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session by the agent that ran it (AGENTS.md, "How work flows"); git history keeps the earlier ones.
 
-Last updated: 27 Dec 2026, during build step 3's gate ([#503](https://github.com/olaheavy-dev/layover/issues/503)).
+Last updated: 27 Dec 2026, at the end of the session. Next: finish the three template pull requests (step 2 below).
 
 ## Where we are
 
@@ -29,23 +29,33 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 ## Open pull requests
 
-- **Step 3's gate tidy-up** is done: the records (#509), the backend (#514), the website (#515) and the Floorplan map (this file came with it). Part 1 of the gate (#503) ends with the map.
+- **[house-template-base#64](https://github.com/olaheavy-dev/house-template-base/pull/64)**: ready for the owner to merge, but only together with the other two templates (step 2 below).
 - **#123** (Dependabot, the website's npm major group): `make check` fails on `pnpm peers check` until other packages support the new versions. The owner keeps it open as the tracker (#71).
 
 ## Next steps
 
-1. **Part 1 of the step 3 gate is done** (review, tidy-up, triage, map). The map's CodeQL alert #23 is dismissed on the owner's decision (register, 26 Dec 2026). Part 2 is the paid run in January, step 4 below.
-2. **The place list, as one job with [its own short plan](../superpowers/plans/2026-12-26-place-list.md)** ("Right after the tidy-up (Recommended)", 26 Dec 2026), in two pull requests:
-   - **The list itself (#467, #418, #490, #491) is built**, in the pull request that carries this line: the best-known place first (by how many pages Wikidata links to it), hidden capitals, Yakassé-Feyassé and three island countries. The owner approved the [refresh report](places-refresh-2026-12-26.md) on 27 Dec 2026. Decision [0028](../decisions/0028-named-exceptions-in-the-place-list.md) records its named exceptions.
-   - **#487 is built** (the plan's PR 2): 41 towns and islands whose guide is on another Wikidata item now get it, on the introduction card and in the chat; 9 were left out on reading (`tools/data/guide-items.json`). A place that was asked about before may wait up to a day for its guide (the stored "no guide" answer).
-3. **The shared templates** ("After the place list (Recommended)", 26 Dec 2026; plan and answers: [batch D](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md)): one pull request each for base, fastapi and nextjs, merged by the owner, then one `copier update`. The template issues are in the Build 3 milestone. Carry this gate's local fixes of #110 and #345 (`AGENTS.md`) and #412 (`make check-fast`) upstream too. #126 stays parked.
-4. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
-5. **Step 4** (fares and compare).
+1. **Done:** part 1 of the step 3 gate (review, tidy-up, triage, map), and the place list job ([plan](../superpowers/plans/2026-12-26-place-list.md)): #467, #418, #490 and #491 in #523, #487 in #521. Part 2 of the gate is the paid run in January, step 3 below.
+2. **The shared templates** ("After the place list (Recommended)", 26 Dec 2026; plan and answers: [batch D](../superpowers/plans/2026-12-09-batch-d-template-upstreams.md)). Each template repository has a branch named `feat/layover-upstreams`. The owner merges all three, close together: the fast check runs a layer's tests only when both the base and that layer are new.
+
+   | Template | Where it is | What is left |
+   |---|---|---|
+   | base | [#64](https://github.com/olaheavy-dev/house-template-base/pull/64): Codex found no major issues, all checks pass | The owner's merge, with the other two |
+   | nextjs | Built and reviewed twice; 136 tests pass. Branch pushed, no pull request yet | The third review, stopped at the end of the session, of the last six commits (`git diff 8267725..HEAD`: the `copier update` fixes, house-template-nextjs#35). Then the pull request and Codex |
+   | fastapi | Built; 308 tests pass, and four rendered variants pass their full checks. Branch pushed, no pull request yet | The first fresh review, stopped at the end of the session (privacy of IDs in problems, logs and spans first). Then the pull request and Codex |
+
+   - **Merge order:** house-template-nextjs#24 first (Dependabot's `next` 16.4.5: without it a coding agent's build stops on every other run), then the three pull requests, then the release pull requests.
+   - **To ask the owner:** the FastAPI template adds `tenacity` to its `maf` extra (#198), but Agent Framework's MCP tools also need `mcp`. Both, one or neither? Layover has both. The review was to check the licences and the need first.
+   - **To mention to the owner:** a problem's `instance` becomes the route, not the address asked for, in every project that takes the FastAPI update.
+   - **Then Layover's own update.** The nextjs layer can't go from v0.3.0 to the new version with `copier update`; it needs `copier recopy` once, which overwrites Layover's edits to template files. Follow "Update a project" in that template's README, on a branch, and read every overwritten line. Expect conflicts in the base layer too (seven files). It changes `.claude/hooks/`, so the owner merges it.
+   - **For the owner to decide:** house-template-fastapi has four open Dependabot alerts on `orjson` (one critical), with no fixed version on 27 Dec 2026. The owner dismissed the same kind of alerts in Layover in December; the template's are still open.
+   - #126 stays parked.
+3. **From January 2027, the paid evaluation run (#456, `make eval-step3`):** $6 to $10 (a reviewer's estimate; $284 is only the ceiling), inside $20 a month. Run `INTENT-08`, `INTENT-11`, `WIDGET-23` and `GUIDE-01` to `GUIDE-03` with the rest. It closes #494 with its counts, informs #499 and closes the gate (#503).
+4. **Step 4** (fares and compare). Do #508 first (split the two largest chat modules).
 
 ## Blockers and open decisions
 
 - **P6c (events, #326, now in step 7)** waits for Ticketmaster to approve the owner's access request (submitted 20 Dec 2026).
-- **CI's 30-minute limit (#517)** stopped a run of #515 with no failed test. The owner chose "Raise it to 45 minutes (Recommended)" on 26 Dec 2026; `ci.yml` has it now. It goes to house-template-base with the other template changes (house-template-base#63). Close #517 after five runs in a row finish.
+- **CI's time limit (#517)** is 45 minutes now (owner, 26 Dec 2026); the template's copy is in house-template-base#64. The pull request runs of #519, #521 and #523 took about 27, 22 and 26 minutes. Close #517 after five runs in a row finish; if they stay over 25 minutes, propose splitting the browser tests.
 - **January's budget:** #456, and so closing the gate, waits for it.
 - **The sandbox's disk** was 92 to 97% full at times on 12 and 13 Dec 2026 (olaheavy-dev/infra#209, #333).
 - **The owner's decisions, needed later:**
@@ -96,7 +106,7 @@ Batch H is merged apart from P6c, events from Ticketmaster ([plan](../superpower
 
 **Soon**
 - Check the island list in section 11 of step 3's design: the town each island's weather is measured at.
-- Merge the template pull requests and their releases when they are opened (including those for #329 and #339), then the `copier update` (owner-only: `.claude/hooks/`).
+- Merge the three template pull requests together, in the order in "Next steps", step 2, when all three are ready, then Layover's own template update (owner-only: `.claude/hooks/`).
 - Add `TEMPLATE_UPDATE_TOKEN` to the `template-update` environment (a fine-grained token with contents and pull requests write). Without it, template updates arrive as an issue.
 - olaheavy-dev/infra#203: list the three house templates in the sandbox notes, pull requests only.
 - infra#209: more disk, or a cache cleanup policy.
