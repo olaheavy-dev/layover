@@ -89,7 +89,8 @@ stops the tool. Two countries with one name, or places under a country with no c
 `--apply-tables` applies the added places, the kept names and the recorded alias list to the file given by
 --output without querying the whole list again. It asks Wikidata only for an added item the file does not hold,
 and for the link count of a listing that newly shares a name, and records both under `source.applied`. The same
-tables give the same entries in a full refresh.
+tables give the same entries in a full refresh. It trusts the file it is given: there is no drop guard here, a row
+deleted from a table is not undone, and the table of disputed places is not applied. A full refresh does all three.
 
 A full refresh also writes place_links.json beside the list (#467): how many Wikipedia and sister-site pages
 link to each listing that shares a name or an alias with another (Wikidata's sitelink count, CC0). The app
@@ -148,9 +149,9 @@ DISPUTED_PATH = Path(__file__).resolve().parent / "data" / "disputed-places.json
 ADVICE_COUNTRIES = ("Q6250", "Q26988", "Q34020", "Q36823")
 # Places under the floor that join by ID, each with its reason (#491).
 ADDED_PATH = Path(__file__).resolve().parent / "data" / "added-places.json"
-# The sitelink counts, written beside the list (#467).
 # The names the list keeps when Wikidata changes them (owner, 27 Dec 2026), by ID, each with its reason and source.
 KEPT_PATH = Path(__file__).resolve().parent / "data" / "kept-names.json"
+# The sitelink counts, written beside the list (#467).
 LINKS_NAME = "place_links.json"
 # Generic on purpose: it names no person and no project.
 DEFAULT_USER_AGENT = "places-refresh/1.0 (python-urllib)"
@@ -1223,6 +1224,9 @@ def apply_tables(
         for b in ask(build_links_query(chunk)):
             figures[_qid(b["item"]["value"])] = int(float(b["sites"]["value"]))
             fetched.append(_qid(b["item"]["value"]))
+    without = [i for i in missing if i not in figures]
+    if without:
+        raise SystemExit(f"Wikidata gave no sitelink count for {', '.join(without)}, so nothing was written.")
 
     source = dict(document["source"])
     if wanted or fetched:
@@ -1360,7 +1364,8 @@ def main(
         results = fetch(queries)
         table = load_disputed(args.disputed)
         parsed = parse_results(results, load_extra_aliases(args.aliases), known, renamed)
-        parsed = apply_kept_names(parsed, load_kept(args.kept), renamed)
+        # The alias rows run again: a kept name puts Wikidata's own name back as an alias, which a row may remove.
+        parsed = apply_alias_rules(apply_kept_names(parsed, load_kept(args.kept), renamed), load_extra_aliases(args.aliases))
         listed = {(row["id"], row["name"]) for row in parsed}
         for row in added:
             if (row["wikidata"], row["name"]) not in listed:

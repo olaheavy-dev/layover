@@ -2106,6 +2106,36 @@ class ApplyTables(unittest.TestCase):
             self.assertEqual(made["source"]["applied"]["sitelinks_by_id"], ["Q1"])
             self.assertEqual(made["source"]["applied"]["query"], r.build_added_query(["Q335322"]))
 
+    def test_both_routes_apply_the_alias_rows_after_the_kept_names(self) -> None:
+        answer = payloads(countries=[self.KOSOVO], settlements=[self.UROSEVAC])
+        with tempfile.TemporaryDirectory() as tmp:
+            kept, aliases, added = (Path(tmp) / f"{n}.json" for n in ("kept", "aliases", "added"))
+            kept.write_text(json.dumps({"places": [kept_row("Q738901", "Ferizaj")]}), encoding="utf-8")
+            added.write_text(json.dumps({"places": []}), encoding="utf-8")
+            aliases.write_text(json.dumps({"add": [], "remove": [{"wikidata": "Q738901", "alias": "Uroševac"}]}), encoding="utf-8")
+            tables = ["--kept", str(kept), "--aliases", str(aliases), "--added", str(added)]
+            out = Path(tmp) / "places.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(r.main(["--output", str(out), *tables], fetch=lambda _: answer), 0)
+                full = r.load_document(out)["places"]
+                self.assertEqual(r.main(["--output", str(out), "--apply-tables", *tables], fetch_rows=lambda _: []), 0)
+            self.assertEqual([p["aliases"] for p in full if p["id"] == "Q738901"], [[]])
+            self.assertEqual(full, r.load_document(out)["places"])
+
+    def test_a_shared_name_with_no_figure_from_wikidata_stops_the_tool(self) -> None:
+        start = payloads(countries=[self.FRANCE, self.KOSOVO], settlements=[self.BASSE_TERRE, self.UROSEVAC])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "places.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.main(["--output", str(out)], fetch=lambda _: start)
+            before = out.read_bytes()
+            with self.assertRaisesRegex(SystemExit, "Q1"), contextlib.redirect_stdout(io.StringIO()):
+                r.main(
+                    ["--output", str(out), "--apply-tables", *self.tables(tmp)],
+                    fetch_rows=lambda query: [self.pointe()] if "?itemLabel" in query else [],
+                )
+            self.assertEqual(out.read_bytes(), before)
+
     def test_an_added_item_wikidata_does_not_return_stops_the_tool(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "places.json"
