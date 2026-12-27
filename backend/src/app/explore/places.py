@@ -27,6 +27,7 @@ from app.contract.explore import ExplorePlace
 from app.contract.widgets._parts import GeoPoint
 from app.sources.osm_dining import distance_metres
 from app.tools.folding import fold
+from app.tools.place_match import place_order
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "places.json"
 MAX_RESULTS = 8
@@ -193,10 +194,13 @@ def towns_for(entry: Entry, limit: int = MAX_RESULTS) -> tuple[Entry, ...]:
     return tuple(towns[:limit])
 
 
+def _order(entry: Entry) -> tuple[bool, int, str, str, str]:
+    return place_order(entry.place.qid, entry.place.country, entry.place.name)
+
+
 def choices(slug: str) -> tuple[Entry, ...]:
-    """The places a shared name could mean, by country then name; () when the slug is not one."""
-    found = _shared_names().get(slug, ())
-    return tuple(sorted(found, key=lambda e: (e.place.country, e.place.name, e.place.qid)))
+    """The places a shared name could mean, best known first; () when the slug is not one."""
+    return tuple(sorted(_shared_names().get(slug, ()), key=_order))
 
 
 @cache
@@ -219,18 +223,19 @@ def _index() -> tuple[list[str], list[tuple[Entry, bool]]]:
 
 def search(query: str) -> list[ExplorePlace]:
     """At most 8 places whose name or alias starts with `query`; a query under 2 characters gives
-    []. An exact name comes first, then a name before an alias, then the shorter name."""
+    []. An exact name comes first, then a name before an alias, then the shorter name; places of
+    one name come best known first."""
     needle = fold(query)
     if len(needle) < MIN_QUERY:
         return []
     keys, rows = _index()
     start = bisect.bisect_left(keys, needle)
-    ranked: dict[str, tuple[tuple[bool, bool, int, str], Entry]] = {}
+    ranked: dict[str, tuple[tuple[Any, ...], Entry]] = {}
     for i in range(start, min(start + _MAX_SCANNED, len(keys))):
         if not keys[i].startswith(needle):
             break
         entry, is_alias = rows[i]
-        rank = (keys[i] != needle, is_alias, len(keys[i]), entry.place.slug)
+        rank = (keys[i] != needle, is_alias, len(keys[i]), keys[i], _order(entry))
         known = ranked.get(entry.place.slug)
         if known is None or rank < known[0]:
             ranked[entry.place.slug] = (rank, entry)

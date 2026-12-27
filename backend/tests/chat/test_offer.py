@@ -192,9 +192,9 @@ def test_which_barcelona_for_a_trip_ends_with_not_yet() -> None:
     assert choices.question == "Which Barcelona should this trip be about?"
     assert choices.options is not None
     assert [o.label for o in choices.options] == [
-        "Barcelona, Philippines",
-        "Barcelona, Spain",
+        "Barcelona, Spain",  # best known first (#467; owner, 26 Dec 2026)
         "Barcelona, Venezuela",
+        "Barcelona, Philippines",
         "Not yet",
     ]
     assert choices.sets_place
