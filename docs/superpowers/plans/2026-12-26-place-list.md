@@ -86,6 +86,11 @@
 - [ ] **Step 2: the tool** finds candidates: the area is one Wikidata says the place is in (P131) or is the capital of (P36, P1376), and the guide's title equals the place's name. A title with a qualifier such as "(department)" is about the wider area and is left out.
 - [ ] **Step 3: review each row** by reading the guide's first lines. Tulum's row (guide item Q725883) is added by hand, with the reason. Every row is right before release, because a stored guide outlives a removed row; removing one later also deletes that place's stored guide.
 - [ ] **Step 4:** `fetch_guide` uses the table's item only when the place's own item has no guide. The check that the page names the item it was found by stays.
+- [ ] **Step 5 (from the review):** the place card, Explore's sights and an introduction that was saved earlier use the same table. A note about another page ("Not to be confused with…") is never quoted as the introduction, and a real opening sentence is never taken for one. A lookup that fails is never stored as "no guide". Reading a guide takes time in step with its length, whatever it holds.
+
+**The rule for a row:** the guide mostly describes the town, or the island when the listed place is the island.
+
+**Tests that prove it:** `backend/tests/guides/test_fetch.py`, `test_split.py` and `test_store.py`; `backend/tests/sources/test_place_intro.py` and `test_hatnotes.py`; `backend/tests/data/test_guide_items.py`; `tools/test_refresh_guide_items.py`. The pull request names the test for each criterion of #487.
 
 ## Not in this job
 
