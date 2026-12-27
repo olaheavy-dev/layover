@@ -26,7 +26,7 @@ country entry, its first-level regions (England, Scotland, Wales, Northern Irela
 of 15,000 people or more (or a national capital, decision 0026) with an English Wikipedia article; an item Wikidata
 also reaches under another country (Saint Helier
 under Jersey, Suakin under Sudan) is listed only there. The tool never types a place or a position: the list is only
-what Wikidata returns. Two hand-kept inputs change that. The first is the table of places in disputed areas,
+what Wikidata returns. Hand-kept tables change that. The first is the table of places in disputed areas,
 tools/data/disputed-places.json (#287, owner's choice, 24 Dec 2026: "Follow GOV.UK"). For each place it names the
 country whose GOV.UK travel advice page covers it, with the page, a quote and the date read; the place is left once,
 under that country (or left out, where the row names another entry for the same area). It also holds the Western
@@ -81,6 +81,15 @@ made up.
 The Cook Islands, Niue and Tokelau are not sovereign states on Wikidata. They are country entries because
 GOV.UK has a travel advice page for them (#491). tools/data/added-places.json adds Rarotonga and Aitutaki by
 ID, under the population floor, each with its reason; a row Wikidata returns nothing for stops the tool.
+
+tools/data/kept-names.json keeps a name the list had when Wikidata changes it (Ferizaj, owner, 27 Dec 2026),
+with Wikidata's new name as an alias; each row has its reason, source and dates, and one that matches no entry
+stops the tool. Two countries with one name, or places under a country with no country entry, stop it too.
+
+`--apply-tables` applies the added places, the kept names and the recorded alias list to the file given by
+--output without querying the whole list again. It asks Wikidata only for an added item the file does not hold,
+and for the link count of a listing that newly shares a name, and records both under `source.applied`. The same
+tables give the same entries in a full refresh.
 
 A full refresh also writes place_links.json beside the list (#467): how many Wikipedia and sister-site pages
 link to each listing that shares a name or an alias with another (Wikidata's sitelink count, CC0). The app
