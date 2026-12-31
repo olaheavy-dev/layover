@@ -18,15 +18,15 @@ exclude-newer-span = "P7D"
 
 [[package]]
 name = "agent-framework-anthropic"
-version = "1.0.0b261112"
+version = "1.0.0b261215"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "agent-framework-core" },
     { name = "anthropic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/83/2b/45e65852273e7458feb6e9ff252ad2ed135a6d858f0199727b62532dce5b/agent_framework_anthropic-1.0.0b261112.tar.gz", hash = "sha256:a4c1719d0d852fef210cb22632a297edf0b2866ae5ee9fe8bf2f2aab543058f8", size = 29700, upload-time = "2026-11-12T18:25:01.606Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/88/4a/c94edcb0e7d40dda606d082a619b40d57435dffa84a95498d5970c1d3fdd/agent_framework_anthropic-1.0.0b261215.tar.gz", hash = "sha256:c4dabbca631b50e503608df1f822e5de57181fe9eccb4a0254e56cc63d24cb30", size = 29690, upload-time = "2026-12-15T21:07:00.586Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cb/91/022925268219872aedbfa0b06465f79257ff72990424ec0847070bf71ab5/agent_framework_anthropic-1.0.0b261112-py3-none-any.whl", hash = "sha256:44403e124ef70b28982ac76ebe34324db41198450d38068aee77fb6a485e2336", size = 32202, upload-time = "2026-11-12T18:25:41.513Z" },
+    { url = "https://files.pythonhosted.org/packages/33/84/647df47c9cfe15ccd0eb85e3d662220e8bf31a5996c05b6b4ef96c5e061c/agent_framework_anthropic-1.0.0b261215-py3-none-any.whl", hash = "sha256:4aaf25c64eab2ee8b6a1c005acd4a48583f3b232fa0369d0e4b1bd4be6468822", size = 32203, upload-time = "2026-12-15T21:07:22.139Z" },
 ]
 
 [[package]]
@@ -284,7 +284,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "agent-framework-anthropic", marker = "extra == 'maf'", specifier = "==1.0.0b261112" },
+    { name = "agent-framework-anthropic", marker = "extra == 'maf'", specifier = "==1.0.0b261215" },
     { name = "agent-framework-core", marker = "extra == 'maf'", specifier = "==1.28.0" },
     { name = "agent-framework-openai", marker = "extra == 'maf'", specifier = "==1.19.0" },
     { name = "alembic", marker = "extra == 'db'", specifier = ">=1.20.1" },
